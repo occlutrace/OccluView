@@ -1,10 +1,12 @@
 use glam::{DVec3, Vec3};
 
+/// Two non-adjacent edges closer than this fraction of the shorter edge reject the rim.
 const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
+/// Edge pairs checked before the simplicity test gives up and returns false.
 const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 200_000_000;
 
-/// Whether the closed polyline has no crossing or mid-segment contact; budget exhaustion returns false.
+/// No crossing or near contact except shared exact endpoints; budget exhaustion is false.
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
     if n < 4 {

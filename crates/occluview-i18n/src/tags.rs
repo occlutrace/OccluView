@@ -4,13 +4,13 @@
 pub const FALLBACK_TAG: &str = "en";
 
 /// Canonical tags the resolver may return; unavailable ones render English.
-pub const KNOWN_TAGS: &[&str] = &[
+const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
 ];
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier; `None` for empty, over-long or malformed tags, `C`, and `POSIX`.
+/// Canonicalize a raw locale identifier; `None` for empty, over-long or shape-invalid tags, `C`, and `POSIX`.
 pub fn canonicalize(raw: &str) -> Option<String> {
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
@@ -125,7 +125,7 @@ pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     FALLBACK_TAG
 }
 
-/// Canonical tag from [`KNOWN_TAGS`], or `None`.
+/// Canonical tag from `KNOWN_TAGS`, or `None`.
 pub fn validate_explicit(raw: &str) -> Option<&'static str> {
     let canonical = canonicalize(raw.trim())?;
     KNOWN_TAGS
@@ -195,6 +195,14 @@ mod tests {
         assert_eq!(resolve(&["zh-TW", "ja-JP"]), "ja");
         assert_eq!(resolve(&["xx", "fr-CA"]), "fr");
         assert_eq!(resolve(&["pt-PT", "zh-Hant"]), "en");
+    }
+
+    #[test]
+    fn colon_separated_members_are_tried_in_order() {
+        assert_eq!(resolve(&["pt-PT:de-DE"]), "de");
+        assert_eq!(resolve(&["zh-Hant:ja-JP"]), "ja");
+        assert_eq!(resolve(&["de-DE:ja-JP"]), "de");
+        assert_eq!(resolve(&["pt-PT", "zh-Hant:fr-CA"]), "fr");
     }
 
     #[test]

@@ -8,8 +8,6 @@ pub(crate) mod os;
 pub(crate) mod preference;
 #[cfg(test)]
 pub(crate) mod wireframes;
-#[cfg(test)]
-pub(crate) use wireframes as shots;
 pub(crate) mod tags;
 
 include!(concat!(env!("OUT_DIR"), "/message_ids.rs"));
@@ -26,6 +24,18 @@ fn missing_marker(id: &str) -> String {
     format!("⟦{id}⟧")
 }
 
+fn render_tag_in(
+    catalogs: &HashMap<&'static str, Catalog>,
+    active_tag: &'static str,
+) -> &'static str {
+    if catalogs.contains_key(active_tag) {
+        active_tag
+    } else {
+        FALLBACK_TAG
+    }
+}
+
+/// Fluent message id produced by the build-time `message_id!` macro.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub(crate) struct MessageId(&'static str);
 
@@ -44,23 +54,32 @@ pub(crate) fn platform_shortcut_text(text: &str) -> String {
     platform_shortcut_text_for(text, cfg!(target_os = "macos"))
 }
 
-/// Apply the macOS key names when `macos` is true; otherwise collapse the
-/// catalog's `Strg/⌘` to `Strg`.
+/// Apply the macOS key names when `macos` is true; otherwise collapse each
+/// modifier pair to its PC name.
 fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
-    if !macos {
-        return text.replace("Strg/⌘", "Strg");
-    }
+    let pairs: &[(&str, &str)] = if macos {
+        &[
+            ("Ctrl/Command", "⌘"),
+            ("Ctrl/Cmd", "⌘"),
+            ("Strg/Command", "⌘"),
+            ("Strg/Cmd", "⌘"),
+            ("Strg/⌘", "⌘"),
+            ("Ctrl/⌘", "⌘"),
+            ("Ctrl", "⌘"),
+            ("Strg", "⌘"),
+        ]
+    } else {
+        &[
+            ("Ctrl/Command", "Ctrl"),
+            ("Ctrl/Cmd", "Ctrl"),
+            ("Strg/Command", "Strg"),
+            ("Strg/Cmd", "Strg"),
+            ("Strg/⌘", "Strg"),
+            ("Ctrl/⌘", "Ctrl"),
+        ]
+    };
     let mut rendered = text.to_owned();
-    for (source, native) in [
-        ("Ctrl/Command", "⌘"),
-        ("Ctrl/Cmd", "⌘"),
-        ("Strg/Command", "⌘"),
-        ("Strg/Cmd", "⌘"),
-        ("Strg/⌘", "⌘"),
-        ("Ctrl/⌘", "⌘"),
-        ("Ctrl", "⌘"),
-        ("Strg", "⌘"),
-    ] {
+    for &(source, native) in pairs {
         rendered = rendered.replace(source, native);
     }
     rendered
@@ -68,6 +87,7 @@ fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
 
 pub(crate) const NATIVE_TITLE_KEY: MessageId = message_id!("app-window-title");
 
+/// Display name of `tag` in its own language; unknown tags return `tag`.
 pub(crate) fn endonym(tag: &'static str) -> &'static str {
     match tag {
         "en" => "English",
@@ -96,6 +116,8 @@ pub(crate) struct StartupSnapshot {
     pub diagnostic: Option<SidecarDiagnostic>,
 }
 
+/// Embedded catalogs and the resolved language state; missing messages fall back
+/// to English and a missing English id renders the `⟦id⟧` marker.
 pub(crate) struct LocaleManager {
     catalogs: HashMap<&'static str, Catalog>,
     fallback: Catalog,
@@ -106,10 +128,13 @@ impl LocaleManager {
     /// Builds embedded catalogs; an invalid catalog falls back at runtime.
     fn build_all() -> (HashMap<&'static str, Catalog>, Catalog) {
         let mut catalogs = HashMap::new();
-        for tag in EMBEDDED_TAGS {
+        for &tag in EMBEDDED_TAGS {
+            if tag == FALLBACK_TAG {
+                continue;
+            }
             match Catalog::build(tag) {
                 Ok(catalog) => {
-                    catalogs.insert(*tag, catalog);
+                    catalogs.insert(tag, catalog);
                 }
                 Err(error) => {
                     tracing::warn!(tag, %error, "embedded catalog is broken; using English");
@@ -123,6 +148,7 @@ impl LocaleManager {
         (catalogs, fallback)
     }
 
+    /// Load catalogs, saved preference and OS locale; `None` means `Auto` with no diagnostic.
     pub(crate) fn startup(
         state_dir: Option<&Path>,
         source: &dyn os::OsLocaleSource,
@@ -134,11 +160,7 @@ impl LocaleManager {
         };
         let auto_resolved = os::resolve_with(source);
         let active_tag = preference.effective_tag(auto_resolved);
-        let render_tag = if catalogs.contains_key(active_tag) {
-            active_tag
-        } else {
-            FALLBACK_TAG
-        };
+        let render_tag = render_tag_in(&catalogs, active_tag);
         let snapshot = StartupSnapshot {
             preference,
             auto_resolved,
@@ -184,7 +206,7 @@ impl LocaleManager {
     }
 
     pub(crate) fn window_title(&self) -> String {
-        self.text(NATIVE_TITLE_KEY)
+        self.tr(NATIVE_TITLE_KEY)
     }
 
     pub(crate) fn set_preference(&mut self, preference: UiLanguagePreference) {
@@ -197,18 +219,12 @@ impl LocaleManager {
     /// Re-reads the OS locale and selects System.
     pub(crate) fn use_system_language(&mut self, source: &dyn os::OsLocaleSource) {
         let auto_resolved = os::resolve_with(source);
-        self.snapshot.preference = UiLanguagePreference::Auto;
         self.snapshot.auto_resolved = auto_resolved;
-        self.snapshot.active_tag = auto_resolved;
-        self.snapshot.render_tag = self.render_tag_for(auto_resolved);
+        self.set_preference(UiLanguagePreference::Auto);
     }
 
     fn render_tag_for(&self, active_tag: &'static str) -> &'static str {
-        if self.catalogs.contains_key(active_tag) {
-            active_tag
-        } else {
-            FALLBACK_TAG
-        }
+        render_tag_in(&self.catalogs, active_tag)
     }
 
     fn active_catalog(&self) -> &Catalog {
@@ -217,13 +233,8 @@ impl LocaleManager {
             .unwrap_or(&self.fallback)
     }
 
-    /// Resolves a message with per-message English fallback.
-    pub(crate) fn text(&self, id: MessageId) -> String {
-        self.text_with(id, None)
-    }
-
     pub(crate) fn tr(&self, id: MessageId) -> String {
-        self.text(id)
+        self.text_with(id, None)
     }
 
     pub(crate) fn tr_with(&self, id: MessageId, pairs: &[(&str, &str)]) -> String {

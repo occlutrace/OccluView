@@ -34,22 +34,22 @@ fn describe_sculpt_failure(locale: &crate::i18n::LocaleManager, failure: &Sculpt
             crate::i18n::message_id!("sculpt-failure-kernel-pool"),
             &[("detail", detail.as_str())],
         ),
-        SculptFailure::MissingUndoBaseline => locale.text(crate::i18n::message_id!(
+        SculptFailure::MissingUndoBaseline => locale.tr(crate::i18n::message_id!(
             "sculpt-failure-missing-undo-baseline"
         )),
         SculptFailure::ShadowPoisoned => {
-            locale.text(crate::i18n::message_id!("sculpt-failure-shadow-poisoned"))
+            locale.tr(crate::i18n::message_id!("sculpt-failure-shadow-poisoned"))
         }
         SculptFailure::ShadowShapeMismatch => {
-            locale.text(crate::i18n::message_id!("sculpt-failure-shadow-shape"))
+            locale.tr(crate::i18n::message_id!("sculpt-failure-shadow-shape"))
         }
-        SculptFailure::InvalidVertexIndex => locale.text(crate::i18n::message_id!(
+        SculptFailure::InvalidVertexIndex => locale.tr(crate::i18n::message_id!(
             "sculpt-failure-invalid-vertex-index"
         )),
-        SculptFailure::WorkerStatePoisoned => locale.text(crate::i18n::message_id!(
+        SculptFailure::WorkerStatePoisoned => locale.tr(crate::i18n::message_id!(
             "sculpt-failure-worker-state-poisoned"
         )),
-        SculptFailure::VertexCountChanged => locale.text(crate::i18n::message_id!(
+        SculptFailure::VertexCountChanged => locale.tr(crate::i18n::message_id!(
             "sculpt-failure-vertex-count-changed"
         )),
         SculptFailure::TopologyRebuild { detail } => locale.tr_with(

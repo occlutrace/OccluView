@@ -1,7 +1,19 @@
 use std::mem::size_of;
 use std::ptr::addr_of;
 
+use glam::Vec3;
+
 use super::*;
+
+#[test]
+fn default_vertex_matches_the_at_constructor() {
+    assert_eq!(Vertex::default(), Vertex::at(Vec3::ZERO));
+    assert_eq!(
+        Vertex::default().color,
+        [255, 255, 255, 255],
+        "default must use the opaque white missing-color value"
+    );
+}
 
 #[test]
 fn vertex_layout_has_uv_appended() {

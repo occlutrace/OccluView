@@ -11,7 +11,7 @@ const LIVE_RESPACE_SETTLED_SHARE: f64 = 0.02;
 const LIVE_RESPACE_VERTEX_SETTLED_SHARE: f64 = 0.05;
 
 impl SculptSession {
-    /// Whether live remeshing may run: armed, journal under budget, footprint non-empty.
+    /// Whether live remeshing may run: armed, stroke journal under cap, footprint non-empty.
     pub(super) fn live_topology_open(&self) -> bool {
         self.remesh_armed && self.topo_budget_open && !self.region_points.is_empty()
     }
@@ -24,9 +24,9 @@ impl SculptSession {
         let tolerance = Self::tolerance_for_target_mm(target);
         let share = policy.max_operations_per_dab / 3;
         let mut journal = std::mem::take(&mut self.topo_journal);
+        let append_base = self.live_tris;
         self.begin_op_stage(share);
         self.split_footprint_edges(dab, policy, &mut journal);
-        let append_base = self.live_tris;
         let region = std::mem::take(&mut self.region_points);
         self.begin_op_stage(share);
         self.collapse_footprint(
@@ -53,7 +53,7 @@ impl SculptSession {
         self.topo_budget_open = bytes < policy.max_journal_bytes_per_stroke as u64;
     }
 
-    /// Refresh brush normals for the groups the remesh stages touched.
+    /// Refresh brush normals for the touched groups and neighbors; `topo_touched` stays set.
     fn refresh_remesh_brush_normals(&mut self) {
         if self.topo_touched.is_empty() {
             return;

@@ -19,7 +19,7 @@ pub struct GpuMeshUniform {
     pub has_texture: u32,
     /// 1 = paint back-facing fragments red for orientation review.
     pub show_orientation: u32,
-    /// 0 = shade with the neutral material instead of vertex colors.
+    /// 0 = ignore vertex colors and the attached texture, shading with the neutral material.
     pub show_vertex_colors: u32,
     /// 0 = do not sample the attached texture.
     pub show_texture: u32,
@@ -37,7 +37,7 @@ pub struct GpuMeshUniform {
     pub contact_stop_count: u32,
     /// 1 = overlay colors are paint, not a measurement.
     pub overlay_paint: u32,
-    /// Padding to a 16-byte struct size for the uniform buffer.
+    /// Padding rounding the struct size to a 16-byte multiple for the uniform layout.
     pub contact_padding: [u32; 2],
 }
 

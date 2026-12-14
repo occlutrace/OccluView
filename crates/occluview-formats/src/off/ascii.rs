@@ -8,6 +8,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use super::bounded_capacity;
 use crate::error::FormatError;
 
+/// Read admitted ASCII OFF bytes starting with `OFF`, with any BOM already stripped.
 pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "OFF (ascii)",

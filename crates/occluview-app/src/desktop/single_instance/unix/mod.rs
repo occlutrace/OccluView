@@ -1,17 +1,19 @@
+use std::io::{Read, Write};
+use std::net::Shutdown;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use eframe::egui;
+
 use super::protocol::{
     is_capability_probe, is_native_request, parse_request, serialize_request,
     CAPABILITY_ACK, CAPABILITY_PROBE, OPEN_REQUEST_ACK, MAX_REQUEST_BYTES,
 };
 use super::{OpenRequest, SingleInstance};
-use anyhow::{Context, Result};
-use eframe::egui;
-use std::io::{Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-#[cfg(test)]
-use std::path::Path;
-use std::path::PathBuf;
-use std::sync::mpsc;
-use std::thread;
 
 const SOCKET_NAME: &str = "open-requests.sock";
 const LOCK_FILE_NAME: &str = "single-instance.lock";
@@ -87,7 +89,7 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
     {
         return NativeSocketOutcome::Unavailable;
     }
-    if stream.write_all(payload).is_err() || stream.shutdown(std::net::Shutdown::Write).is_err() {
+    if stream.write_all(payload).is_err() || stream.shutdown(Shutdown::Write).is_err() {
         return NativeSocketOutcome::Unconfirmed;
     }
     let mut response = [0u8; OPEN_REQUEST_ACK.len()];
@@ -98,7 +100,7 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
     }
 }
 
-fn probe_socket(path: &std::path::Path) -> bool {
+fn probe_socket(path: &Path) -> bool {
     let Ok(mut stream) = UnixStream::connect(path) else {
         return false;
     };
@@ -109,7 +111,7 @@ fn probe_socket(path: &std::path::Path) -> bool {
             .set_write_timeout(Some(SOCKET_WRITE_TIMEOUT))
             .is_err()
         || stream.write_all(&CAPABILITY_PROBE).is_err()
-        || stream.shutdown(std::net::Shutdown::Write).is_err()
+        || stream.shutdown(Shutdown::Write).is_err()
     {
         return false;
     }
@@ -117,15 +119,20 @@ fn probe_socket(path: &std::path::Path) -> bool {
     stream.read_exact(&mut response).is_ok() && &response == CAPABILITY_ACK
 }
 
+fn xdg_runtime_dir_from(value: Option<PathBuf>) -> Option<PathBuf> {
+    value.filter(|base| base.is_absolute())
+}
+
+fn xdg_runtime_dir() -> Option<PathBuf> {
+    xdg_runtime_dir_from(std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from))
+}
+
 fn socket_path() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .map(|base| base.join("occluview").join(SOCKET_NAME))
+    xdg_runtime_dir().map(|base| base.join("occluview").join(SOCKET_NAME))
 }
 
 fn lock_file_path() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
+    xdg_runtime_dir()
         .map(|base| base.join("occluview").join(LOCK_FILE_NAME))
         .or_else(|| {
             crate::desktop::app_paths::app_state_dir().map(|base| base.join(LOCK_FILE_NAME))
@@ -173,10 +180,10 @@ fn bind_socket_listener() -> std::io::Result<UnixListener> {
     UnixListener::bind(path)
 }
 
-/// Read bound for socket peers, so a silent peer cannot wedge the listener.
-const SOCKET_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-/// Write bound for native requests and acknowledgements.
-const SOCKET_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+/// Timeout for one socket read, so a peer that sends nothing times out.
+const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
+/// Timeout for one socket write to a peer.
+const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn handle_socket_open_request(
     mut stream: UnixStream,

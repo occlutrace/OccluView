@@ -7,8 +7,10 @@ use std::time::Instant;
 use eframe::egui;
 
 use occluview_core::Camera;
+use occluview_mesh_edit::scene::SectionCache;
 use occluview_render::{Offscreen, PreparedScene};
 
+use crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION;
 use crate::invalidation::RenderInvalidation;
 use crate::live_viewport::SharedLiveViewport;
 use crate::viewer::DEFAULT_RENDER_EXTENT_PX;
@@ -36,7 +38,7 @@ pub(super) struct RenderState {
     pub(super) rendered: Option<RenderedFrame>,
     pub(super) invalidation: RenderInvalidation,
     /// Content-keyed cache of the section contour for the active cut plane.
-    pub(super) section_cache: occluview_mesh_edit::scene::SectionCache,
+    pub(super) section_cache: SectionCache,
 }
 
 impl RenderState {
@@ -60,7 +62,7 @@ impl RenderState {
             }
         }
         self.offscreen.as_ref().map_or(
-            crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION,
+            MAX_RENDER_TEXTURE_DIMENSION,
             |offscreen| offscreen.renderer().granted_texture_dimension(),
         )
     }
@@ -80,7 +82,7 @@ impl RenderState {
                 / f32::from(DEFAULT_RENDER_EXTENT_PX[1]),
             rendered: None,
             invalidation: RenderInvalidation::new(),
-            section_cache: occluview_mesh_edit::scene::SectionCache::new(),
+            section_cache: SectionCache::new(),
         }
     }
 }

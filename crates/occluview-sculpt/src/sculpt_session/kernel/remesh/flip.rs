@@ -31,7 +31,7 @@ struct FlipPlan {
 
 impl SculptSession {
     /// Flip the shared diagonal of `(a, b)` when valence or shape improves and the link stays manifold.
-    #[allow(clippy::too_many_arguments, reason = "the edge, diagonal limit, tolerance and journal are separate inputs")]
+    #[expect(clippy::too_many_arguments, reason = "the edge, diagonal limit, tolerance and journal are separate inputs")]
     pub(in crate::sculpt_session::kernel) fn try_flip_edge(
         &mut self,
         a: u32,
@@ -46,7 +46,7 @@ impl SculptSession {
         self.commit_flip_edge(plan, journal)
     }
 
-    /// Whether the four links stay one fan with `new_faces` replacing `t0` and `t1`.
+    /// Whether the four links stay one fan, the new diagonal `(c, d)` is unused, and `new_faces` replace `t0` and `t1`.
     #[expect(clippy::too_many_arguments, reason = "four corners, two face slots and the two replacement faces")]
     fn flip_result_is_manifold(
         &self,
@@ -163,10 +163,7 @@ impl SculptSession {
             .copied()
             .unwrap_or(u32::MAX);
         // Winding is checked later by `replacement_preserves_boundary`.
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 || incident[0] == incident[1] {
             return None;
         }
@@ -267,7 +264,7 @@ impl SculptSession {
                 self.group_v(groups1[1]),
                 self.group_v(groups1[2]),
             );
-            // Valence decides; quality is a veto with the same epsilon.
+            // Valence can accept unless shape falls past the epsilon; shape can also accept outright.
             let valence_improves = valence_after + FLIP_GATE_EPSILON < valence_before;
             let quality_holds = q0.min(q1) + FLIP_GATE_EPSILON >= old_quality;
             let quality_improves = q0.min(q1) > old_quality + FLIP_GATE_EPSILON;
@@ -361,8 +358,8 @@ impl SculptSession {
         true
     }
 
-    /// Flip every admissible footprint edge within the budget.
-    #[allow(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
+    /// Flip admissible footprint edges up to `max_candidates_per_dab` within the budget.
+    #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn flip_footprint(
         &mut self,
         region: &[SurfacePoint],

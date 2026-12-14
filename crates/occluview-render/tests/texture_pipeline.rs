@@ -4,12 +4,13 @@
 
 mod common;
 
+use occluview_core::MeshTexture;
+use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen, SceneDrawEntry};
+
 use common::{
     camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform,
     test_render_deadline, textured_triangle_mesh,
 };
-use occluview_core::MeshTexture;
-use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
 
 fn checkerboard_texture() -> MeshTexture {
     MeshTexture::new(
@@ -40,7 +41,7 @@ fn textured_triangle_renders_checkerboard() {
         ..identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0)
     };
 
-    let entries = [occluview_render::SceneDrawEntry {
+    let entries = [SceneDrawEntry {
         mesh: &mesh,
         uniform: &uniform,
         texture: Some(&gpu_tex),
@@ -54,6 +55,7 @@ fn textured_triangle_renders_checkerboard() {
     ))
     .expect("render scene");
 
+    // The dark test background clears to 10 in RGBA8.
     let bg = [10, 10, 10, 255];
     let mut non_bg = 0usize;
     let mut red_dominant = 0usize;

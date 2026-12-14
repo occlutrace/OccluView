@@ -46,7 +46,6 @@ impl SculptSession {
             start_positions.insert(group, self.group_v(group));
             shares.push((group, share, normal));
         }
-        let no_overrides: FxHashMap<u32, DVec3> = FxHashMap::default();
         let mut pulled: FxHashMap<u32, DVec3> = FxHashMap::default();
         for &(group, _, normal) in &shares {
             let start = start_positions[&group];
@@ -54,7 +53,7 @@ impl SculptSession {
                 gain: RELAX_LAMBDA,
                 here: start,
                 primary: &start_positions,
-                fallback: &no_overrides,
+                fallback: &start_positions,
             };
             if let Some(next) = self.relax_pass(group, normal, pass) {
                 pulled.insert(group, next);

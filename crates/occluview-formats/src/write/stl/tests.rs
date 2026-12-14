@@ -210,3 +210,14 @@ fn a_non_finite_triangle_writes_a_finite_facet_normal() {
         .collect();
     assert_eq!(normal, [0.0, 0.0, 1.0]);
 }
+
+#[test]
+fn an_out_of_range_index_error_names_the_stl_format() {
+    let mesh = occluview_core::test_support::simple_triangle_mesh(Some("sample"))
+        .expect("sample mesh");
+    let error = mesh_vertex_position(&mesh, 3).expect_err("index 3 is outside the mesh");
+    assert!(
+        error.to_string().starts_with("malformed STL at offset 0:"),
+        "the export diagnostic must name the format: {error}"
+    );
+}

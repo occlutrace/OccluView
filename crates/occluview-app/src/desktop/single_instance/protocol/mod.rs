@@ -1,11 +1,13 @@
-use super::OpenRequest;
-use anyhow::{bail, Context, Result};
-
 #[cfg(unix)]
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 #[cfg(windows)]
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
+
+use anyhow::{bail, Context, Result};
+
+use super::OpenRequest;
+
 const REQUEST_MAGIC: &[u8; 4] = b"OCVQ";
 const REQUEST_VERSION_PATHS_ONLY: u16 = 1;
 const REQUEST_VERSION_WITH_TOKEN: u16 = 2;
@@ -19,8 +21,9 @@ const NATIVE_PATH_CODEC_WINDOWS_UTF16LE: u8 = 2;
 pub(super) const CAPABILITY_PROBE: [u8; REQUEST_HEADER_BYTES] = [
     b'O', b'C', b'V', b'Q', 0, 0, 0, 0, 0, 0, 0, 0,
 ];
-/// Acknowledged only after the request is recognized and queued.
+/// Reply to a path-free capability probe; the probe is never queued.
 pub(super) const CAPABILITY_ACK: &[u8; 8] = b"OCVA\x01\x00\x01\x00";
+/// Reply to a native-path request after it has been parsed and queued.
 pub(super) const OPEN_REQUEST_ACK: &[u8; 8] = b"OCVA\x01\x00\x02\x00";
 const FALLBACK_ACK_MAGIC: &[u8; 4] = b"OCFA";
 const FALLBACK_ACK_HEADER_BYTES: usize = 8;
@@ -439,7 +442,6 @@ fn decode_native_path(bytes: &[u8]) -> Result<PathBuf> {
         bail!("native single-instance paths are unsupported on this operating system")
     }
 }
-
 
 #[cfg(test)]
 mod tests;

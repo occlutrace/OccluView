@@ -17,6 +17,7 @@ use occluview_align::{
 
 use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
+/// Wall allowance for every search in this target. A safety timeout, not a performance budget.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 struct Accuracy<'a> {

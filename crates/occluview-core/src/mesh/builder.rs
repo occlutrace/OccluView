@@ -1,3 +1,6 @@
+use std::collections::hash_map::Entry;
+use std::collections::HashMap;
+
 use super::{Mesh, Vertex};
 use crate::error::CoreError;
 
@@ -51,7 +54,7 @@ impl MeshBuilder {
         self
     }
 
-    /// Bound geometry by source size; over-budget pushes are dropped and finalization fails.
+    /// Set the byte budget to `input_bytes * MAX_GEOMETRY_BYTES_PER_INPUT_BYTE`; over-budget pushes are dropped and finalization fails.
     #[inline]
     #[must_use]
     pub const fn from_input_of(mut self, input_bytes: usize) -> Self {
@@ -93,11 +96,8 @@ impl MeshBuilder {
         idx
     }
 
-    /// Assign per-corner UVs, splitting vertices that need several; a length mismatch or an out-of-range index leaves the builder unchanged.
+    /// Assign per-corner UVs, splitting vertices that need several; a length mismatch or an out-of-range index leaves the builder unchanged. Copies created for a seam count against the byte budget like pushed vertices.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
-        use std::collections::hash_map::Entry;
-        use std::collections::HashMap;
-
         // `-0.0` and `0.0` are one coordinate; others compare by bits.
         let key = |uv: [f32; 2]| uv.map(|value| if value == 0.0 { 0 } else { value.to_bits() });
         if uvs.len() != self.indices.len() {
@@ -183,14 +183,14 @@ impl MeshBuilder {
         })
     }
 
-    /// Finalize into a [`Mesh`], validating indices.
+    /// Finalize into a [`Mesh`]; point-cloud builders ignore pushed indices, triangle builders validate them.
     /// # Errors
     /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new`].
     pub fn build(self) -> Result<Mesh, CoreError> {
         self.finish(Mesh::new)
     }
 
-    /// Finalize for rendering rather than editing.
+    /// Finalize for rendering rather than editing; point-cloud builders ignore pushed indices and triangle builders use preview normal handling.
     /// # Errors
     /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new_for_preview`].
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {

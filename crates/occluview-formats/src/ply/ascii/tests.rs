@@ -364,3 +364,14 @@ fn ascii_non_finite_vertex_coordinate_is_refused() {
         "unexpected refusal: {error}"
     );
 }
+
+#[test]
+fn ascii_float_declared_list_counts_accept_integral_values() {
+    let face = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list float int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3.0 0 1 2\n";
+    let mesh = read(&parse_ascii_fixture(face)).expect("integral float face list count");
+    assert_eq!(mesh.triangle_count(), 1);
+
+    let vertex = "ply\nformat ascii 1.0\nelement vertex 1\nproperty list float int neighbors\nproperty float x\nproperty float y\nproperty float z\nend_header\n1.0 7 1 2 3\n";
+    let mesh = read(&parse_ascii_fixture(vertex)).expect("integral float vertex list count");
+    assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
+}

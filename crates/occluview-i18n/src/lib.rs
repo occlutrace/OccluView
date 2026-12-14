@@ -64,9 +64,14 @@ impl NumberFormat {
     }
 
     /// Render `value` with `fraction_digits` decimals and this format's separators;
-    /// `0` omits the separator and non-finite values render as `NaN`, `inf` or `-inf`.
+    /// `0` omits the decimal separator; non-finite values render as `NaN`, `inf` or `-inf`.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
+        let value = if value.to_bits() == (-0.0_f64).to_bits() {
+            0.0
+        } else {
+            value
+        };
         let rendered = format!("{value:.fraction_digits$}");
         let (integer, fraction) = rendered.split_once('.').unwrap_or((rendered.as_str(), ""));
         let mut out = self.group_digits(integer);
@@ -266,7 +271,7 @@ fn join_errors<T: std::fmt::Display>(errors: &[T]) -> String {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
+    #![expect(clippy::expect_used, reason = "tests assert on catalog output")]
 
     use super::*;
 
@@ -358,6 +363,12 @@ mod tests {
     }
 
     #[test]
+    fn negative_zero_renders_without_a_sign() {
+        assert_eq!(NumberFormat::for_tag("en").decimal(-0.0, 2), "0.00");
+        assert_eq!(NumberFormat::for_tag("de").decimal(-0.0, 2), "0,00");
+    }
+
+    #[test]
     fn non_finite_values_render_without_separators() {
         let format = NumberFormat::for_tag("en");
         assert_eq!(format.decimal(f64::NAN, 2), "NaN");
@@ -375,5 +386,20 @@ mod tests {
             .format("counted", Some(&params))
             .expect("message renders");
         assert!(rendered.contains("items"), "{rendered}");
+    }
+
+    #[test]
+    fn invalid_tags_and_sources_are_rejected() {
+        assert!(Catalog::build("xx").is_err());
+        assert!(Catalog::from_source("not a tag", "key = value\n").is_err());
+        assert!(Catalog::from_source("en", "key = { $unclosed\n").is_err());
+    }
+
+    #[test]
+    fn empty_fallback_has_the_fallback_tag_and_no_messages() {
+        let fallback = Catalog::empty_fallback();
+        assert_eq!(fallback.tag(), tags::FALLBACK_TAG);
+        assert_eq!(fallback.number_format(), NumberFormat::for_tag("en"));
+        assert_eq!(fallback.text("app-window-title"), None);
     }
 }
