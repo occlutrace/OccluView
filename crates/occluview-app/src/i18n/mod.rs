@@ -60,18 +60,7 @@ fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
         ("Ctrl/⌘", "⌘"),
         ("Ctrl", "⌘"),
         ("Strg", "⌘"),
-    ];
-    const CONTROL: &[(&str, &str)] = &[
-        ("Ctrl/Command", "Ctrl"),
-        ("Ctrl/Cmd", "Ctrl"),
-        ("Strg/Command", "Strg"),
-        ("Strg/Cmd", "Strg"),
-        ("Strg/⌘", "Strg"),
-        ("Ctrl/⌘", "Ctrl"),
-    ];
-    let mut rendered = text.to_owned();
-    let replacements = if macos { COMMAND } else { CONTROL };
-    for &(source, native) in replacements {
+    ] {
         rendered = rendered.replace(source, native);
     }
     rendered

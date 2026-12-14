@@ -407,7 +407,7 @@ fn show_occluding_panel(ctx: &egui::Context) {
 fn sculpt_reentry_after_an_overlay_leaves_the_hidden_surface_untouched() {
     let (mut app, base) = flat_sculpt_fixture();
     let ctx = egui::Context::default();
-    crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_mm(
+    crate::mesh_editor::overlay::set_sculpt_radius_mm(
         &ctx,
         super::workspace::id::SceneKey::INITIAL,
         SculptTip::Ball,
