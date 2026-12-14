@@ -64,9 +64,14 @@ impl NumberFormat {
     }
 
     /// Render `value` with `fraction_digits` decimals and this format's separators;
-    /// `0` omits the separator and non-finite values render as `NaN`, `inf` or `-inf`.
+    /// `0` omits the decimal separator; non-finite values render as `NaN`, `inf` or `-inf`.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
+        let value = if value.to_bits() == (-0.0_f64).to_bits() {
+            0.0
+        } else {
+            value
+        };
         let rendered = format!("{value:.fraction_digits$}");
         let (integer, fraction) = rendered.split_once('.').unwrap_or((rendered.as_str(), ""));
         let mut out = self.group_digits(integer);
@@ -355,6 +360,12 @@ mod tests {
     fn zero_fraction_digits_omit_the_decimal_separator() {
         assert_eq!(NumberFormat::for_tag("en").decimal(1234.0, 0), "1,234");
         assert_eq!(NumberFormat::for_tag("de").decimal(1234.0, 0), "1.234");
+    }
+
+    #[test]
+    fn negative_zero_renders_without_a_sign() {
+        assert_eq!(NumberFormat::for_tag("en").decimal(-0.0, 2), "0.00");
+        assert_eq!(NumberFormat::for_tag("de").decimal(-0.0, 2), "0,00");
     }
 
     #[test]

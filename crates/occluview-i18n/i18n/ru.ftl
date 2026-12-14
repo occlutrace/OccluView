@@ -42,8 +42,8 @@ error-add-title = Не удаётся добавить файл
 help-title = Управление с клавиатуры и мыши
 help-close = Закрыть
 
-help-basic-tools = Редактирование / Совмещение / Сечение
-help-basic-sculpt = Добавить/убрать / Сгладить
+help-basic-tools = Правка / Сопоставление / Сечение
+help-basic-sculpt = Добавить/Удалить / Сгладить
 help-basic-close-scene = Закрыть сцену по вкладке или заголовку
 workspace-middle-close-hint = Средняя кнопка — закрыть сцену
 help-section-navigation = Навигация
@@ -603,7 +603,7 @@ align-mask-automatic = Автопометка
 align-mask-automatic-hint = Совмещать только по малой области у концов стрелок
 align-mask-automatic-report = Совмещение только у концов стрелок
 align-mask-automatic-report-one = { $name }: совмещение только вокруг концов стрелок
-align-mask-automatic-empty = Совпадение по всей поверхности: область накрыла весь скан, поэтому ничего не исключено
+align-mask-automatic-empty = Совмещение по всей поверхности: область накрыла весь скан, поэтому ничего не исключено
 
 align-status-half-dropped = Незавершённая стрелка убрана
 align-status-turned = Пара развёрнута

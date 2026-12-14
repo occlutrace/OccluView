@@ -10,7 +10,7 @@ pub const KNOWN_TAGS: &[&str] = &[
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier; `None` for empty, over-long or malformed tags, `C`, and `POSIX`.
+/// Canonicalize a raw locale identifier; `None` for empty, over-long or shape-invalid tags, `C`, and `POSIX`.
 pub fn canonicalize(raw: &str) -> Option<String> {
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix

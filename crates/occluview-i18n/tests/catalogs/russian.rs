@@ -231,6 +231,29 @@ fn russian_bridge_disc_limit_is_a_complete_sentence() {
 }
 
 #[test]
+fn russian_automatic_mask_report_names_matching() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("align-mask-automatic-empty")
+        .expect("renders");
+    assert!(text.contains("Совмещение по всей поверхности"), "{text}");
+    assert!(!text.contains("Совпадение"), "{text}");
+}
+
+#[test]
+fn russian_help_basic_rows_name_the_visible_controls() {
+    let catalog = Catalog::build("ru").expect("ru builds");
+    assert_eq!(
+        catalog.text("help-basic-tools").as_deref(),
+        Some("Правка / Сопоставление / Сечение")
+    );
+    assert_eq!(
+        catalog.text("help-basic-sculpt").as_deref(),
+        Some("Добавить/Удалить / Сгладить")
+    );
+}
+
+#[test]
 fn russian_closed_running_session_keeps_scans_as_seen() {
     let text = Catalog::build("ru")
         .expect("ru builds")
