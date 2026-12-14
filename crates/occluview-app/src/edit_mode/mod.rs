@@ -1,35 +1,46 @@
+mod gesture;
+
+mod scene_sync;
+
+mod face_selection;
+
+mod screen_polygon;
+
+mod selection_commands;
+
+mod face_selection_set;
+
+mod session;
+
+mod state;
+
+mod undo;
+
+#[cfg(test)]
+mod controller_tests;
 #[cfg(test)]
 mod multi_layer_selection_tests;
 #[cfg(test)]
-mod controller_tests;
-mod gesture;
-mod scene_sync;
-#[cfg(test)]
 mod scene_sync_tests;
-mod face_selection;
-mod screen_polygon;
-mod selection_commands;
-mod face_selection_set;
-mod session;
 #[cfg(test)]
 mod session_multi_layer_tests;
 #[cfg(test)]
 mod session_tests;
-mod state;
 #[cfg(test)]
 mod state_tests;
 #[cfg(test)]
 mod test_accessors;
 #[cfg(test)]
 mod test_fixtures;
-mod undo;
+
+use occluview_core::SceneMeshId;
 
 use crate::app::workspace::history::{
     DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT, EditCheckpointId, HistoryCommandId,
     HistoryDirection, HistoryStepInfo, WorkspaceHistory, WorkspaceHistoryHandle,
 };
 use crate::app::workspace::id::SceneKey;
-use occluview_core::SceneMeshId;
+
 pub(crate) use face_selection::ScreenPolygonSelectionRequest;
 use face_selection_set::FaceSelectionSet;
 use gesture::SelectGesture;
