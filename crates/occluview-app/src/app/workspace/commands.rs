@@ -32,6 +32,11 @@ impl LayerIds {
         Self(vec![id])
     }
 
+    #[cfg(test)]
+    pub(crate) fn many(ids: Vec<SceneMeshId>) -> Self {
+        Self(ids)
+    }
+
     #[must_use]
     pub(in crate::app) fn as_slice(&self) -> &[SceneMeshId] {
         &self.0
