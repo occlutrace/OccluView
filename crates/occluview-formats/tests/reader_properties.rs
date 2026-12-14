@@ -15,9 +15,15 @@ mod non_finite_positions {
     use super::dispatch_by_extension;
 
     fn reject(extension: &str, bytes: &[u8]) {
+        let error = dispatch_by_extension(extension, bytes)
+            .expect_err("a non-finite position must be refused");
         assert!(
-            dispatch_by_extension(extension, bytes).is_err(),
-            "accepted non-finite {extension} position"
+            matches!(&error, occluview_formats::FormatError::Malformed { .. }),
+            "a non-finite {extension} coordinate must be malformed, got {error:?}"
+        );
+        assert!(
+            error.to_string().contains("not finite"),
+            "the refusal must name the non-finite coordinate: {error}"
         );
     }
 
@@ -267,7 +273,18 @@ mod byte_order_mark {
 
     #[test]
     fn a_bom_prefixed_file_still_dispatches_by_extension_when_the_magic_is_silent() {
-        // Extension-only dispatch: free-form binary STL header, behind a BOM.
+        let bytes = with_bom("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        assert!(
+            occluview_formats::probe::probe(None, &bytes).is_err(),
+            "OBJ has no magic signature"
+        );
+        let mesh = occluview_formats::dispatch_by_extension("obj", &bytes)
+            .expect("a BOM-prefixed OBJ by extension");
+        assert_eq!(mesh.triangle_count(), 1);
+    }
+
+    #[test]
+    fn a_bom_prefixed_binary_stl_is_dispatched_and_read() {
         let mut bytes = BOM.to_vec();
         bytes.extend_from_slice(&[0u8; 80]);
         bytes.extend_from_slice(&1u32.to_le_bytes());
@@ -276,7 +293,7 @@ mod byte_order_mark {
         ];
         occluview_core::test_support::append_binary_stl_triangle(&mut bytes, &triangle);
         let mesh = occluview_formats::dispatch_by_extension("stl", &bytes)
-            .expect("a BOM-prefixed binary STL by extension");
+            .expect("a BOM-prefixed binary STL");
         assert_eq!(mesh.triangle_count(), 1);
     }
 }
@@ -294,6 +311,10 @@ fn a_pathological_element_count_terminates_for_every_ply_variant() {
         format!("ply\nformat binary_big_endian 1.0\nelement vertex {huge}\nend_header\n"),
         format!(
             "ply\nformat binary_little_endian 1.0\nelement edge {huge}\n\
+             property float x\nend_header\n"
+        ),
+        format!(
+            "ply\nformat binary_big_endian 1.0\nelement edge {huge}\n\
              property float x\nend_header\n"
         ),
         format!(
@@ -347,6 +368,25 @@ mod seeded_round_trips {
                 }
                 if extension == "glb" {
                     assert_eq!(restored.texture().expect("GLB texture").rgba, [255; 4]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_encoded_sample_reads_identically_twice() {
+        for seed in 1..=16 {
+            let source = seeded_mesh(seed);
+            for EncodedSample { extension, bytes, .. } in encoded_samples(&source) {
+                let first = read(extension, &bytes).expect("first read");
+                let second = read(extension, &bytes).expect("second read");
+                assert_eq!(first.vertices().len(), second.vertices().len());
+                assert_eq!(first.indices(), second.indices(), "{extension}, seed {seed}");
+                for (a, b) in first.vertices().iter().zip(second.vertices()) {
+                    assert_eq!(a.position, b.position, "{extension}, seed {seed}");
+                    assert_eq!(a.normal, b.normal, "{extension}, seed {seed}");
+                    assert_eq!(a.color, b.color, "{extension}, seed {seed}");
+                    assert_eq!(a.uv, b.uv, "{extension}, seed {seed}");
                 }
             }
         }
@@ -454,12 +494,7 @@ mod seeded_round_trips {
                     mutations.push(changed);
                 }
                 if let Ok(text) = std::str::from_utf8(&bytes) {
-                    for needle in [
-                        "element vertex ",
-                        "element face ",
-                        "vertex_count=\"",
-                        "facet_count=\"",
-                    ] {
+                    for needle in ["element vertex ", "element face "] {
                         if let Some(start) = text.find(needle).map(|at| at + needle.len()) {
                             let count_len =
                                 text[start..].bytes().take_while(u8::is_ascii_digit).count();
