@@ -1,10 +1,11 @@
+use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
+
 use crate::{
     component_at_triangle, crop_to_selected_faces, delete_selected_faces, fill_holes,
     fill_selected_holes, invert_orientation, repair_mesh, selected_connected_components,
     EditVertex, FaceSelection, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshEditReport,
     MeshEditResult as KernelEditResult, MeshTopology, RepairOptions, RepairReport,
 };
-use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
 
 /// A core mesh rebuilt after a face edit, with its report.
 #[derive(Clone, Debug)]
