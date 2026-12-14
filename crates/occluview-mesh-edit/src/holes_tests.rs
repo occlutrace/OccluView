@@ -104,6 +104,7 @@ fn lasso_majority_selection_closes_a_large_rim() {
     assert_eq!(unselected.report.filled_holes, 0);
     assert_eq!(unselected.report.warnings.len(), 1);
 
+    // A selection raises the edge cap to `CLOSE_HOLES_EDGE_CEILING`, above this rim.
     let selection = first_n_selected(64, 64);
     let selected = fill_holes(&mesh, Some(&selection), tight).expect("selected large rim");
     assert_eq!(selected.report.filled_holes, 1);

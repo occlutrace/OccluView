@@ -1,4 +1,4 @@
-//! Tests for a marked fill.
+//! Marked fill scenarios: rim hold, cap shape, loose pieces and rim teeth.
 
 use crate::{
     fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology,
@@ -14,8 +14,8 @@ fn close_holes_options() -> MeshEditOptions {
     }
 }
 
-/// A flat `nu` by `nv` quad sheet without the quads `open` selects, with each
-/// triangle's quad.
+/// A flat `nu` by `nv` quad sheet with the quads where `open` returns true omitted,
+/// and each remaining triangle's quad coordinates.
 fn sheet(
     nu: usize,
     nv: usize,
@@ -45,6 +45,7 @@ fn sheet(
     (mesh, quads)
 }
 
+/// The same mesh with every triangle corner as its own vertex.
 fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     let vertices: Vec<EditVertex> = mesh
         .indices
@@ -151,6 +152,7 @@ fn faces_the_mark_does_not_reach_come_back_untouched() {
     assert_eq!(open_edges(&result.mesh), open_edges(&welded) - 4 * 4);
 }
 
+/// Open-ended circular tube with `sectors` columns and `rings` rows.
 fn tube(sectors: usize, rings: usize, radius: f32, row_height: f32) -> MeshEditBuffers {
     let vertices = (0..=rings)
         .flat_map(|row| {
@@ -368,10 +370,12 @@ fn hole_with(extra: &[[u32; 3]], marked: bool) -> (MeshEditBuffers, FaceSelectio
     (mesh, FaceSelection::new(mark), surface)
 }
 
+/// Vertex index `(i, j)` in the `30 x 30` sheet fixture.
 fn sheet_vertex(i: usize, j: usize) -> u32 {
     (j * 31 + i) as u32
 }
 
+/// The two triangles of quad `(i, j)` in the `30 x 30` sheet fixture.
 fn sheet_quad(i: usize, j: usize) -> [[u32; 3]; 2] {
     [
         [
