@@ -1,5 +1,5 @@
-//! What a reading counts: patches, contacts and area. Each test asserts a value
-//! known by construction from its geometry.
+//! What a reading counts: contact clusters, area, and penetration depth. Each
+//! test asserts a value known by construction from its geometry.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 

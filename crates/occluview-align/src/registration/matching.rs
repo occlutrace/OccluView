@@ -6,18 +6,23 @@ use rayon::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Match {
+    /// Ordinal in the moving cloud.
     pub moving: u32,
+    /// Ordinal in the fixed cloud.
     pub fixed: u32,
-    pub distance: f32,
-    pub mutual: bool,
+    /// Sum of squared differences of the two descriptions.
+    distance: f32,
+    /// Whether the forward and backward search both chose this pair.
+    mutual: bool,
 }
 
 const BLOCK: usize = 24;
 /// Fixed lane count keeps the sum order, and the result, machine-independent.
 const SUMS_PER_BLOCK: usize = 8;
+// The chunked sums read whole descriptor blocks and whole lanes.
 const _: () = assert!(DESCRIPTOR_LEN.is_multiple_of(BLOCK) && BLOCK.is_multiple_of(SUMS_PER_BLOCK));
 
-/// Squared distance, abandoned once it passes `limit`.
+/// Squared distance, or a value above `limit` once the running sum passes it.
 fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     let mut total = 0f32;
     for (left, right) in a
@@ -67,7 +72,8 @@ fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -
         .collect()
 }
 
-/// At most `limit` pairs, mutual ones first, then by rising distance.
+/// At most `limit` pairs, mutual ones first, then rising distance, ties by
+/// moving and then fixed ordinal.
 pub(super) fn match_descriptions(
     moving: &[Descriptor],
     fixed: &[Descriptor],
