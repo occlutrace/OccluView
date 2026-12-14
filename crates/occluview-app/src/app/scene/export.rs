@@ -247,7 +247,7 @@ impl SceneContext<'_> {
         let failed = failures.len();
 
         if written > 0 {
-            self.persistence.last_export_dir = Some(directory.clone());
+            self.remember_export_folder(&directory);
         }
         if !successful_layers.is_empty() {
             // Failed layers stay dirty; successful ones need no second export.
@@ -301,7 +301,8 @@ impl SceneContext<'_> {
 }
 
 /// Write one batch layer without replacing an existing file. A collision advances
-/// to the next numbered name.
+/// to the next numbered name; after 1024 attempts the export fails with
+/// `FormatError::Io(AlreadyExists)`.
 fn write_layer_export_new_with_retry(
     initial_path: &Path,
     directory: &Path,

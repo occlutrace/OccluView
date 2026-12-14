@@ -1,35 +1,52 @@
 use super::*;
-use crate::app::settings::about::centered_about_row;
+use crate::app::information_dialog::InformationDialog;
+use crate::app::settings::about::ABOUT_DIALOG_ID;
+
+fn information_modal_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> bool {
+    let id = egui::Id::new("information-modal-backdrop-contract");
+    let mut should_close = false;
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(standard_screen()),
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            let response =
+                show_information_modal(ui.ctx(), id, egui::vec2(320.0, 240.0), "Close", |ui| {
+                    ui.set_min_size(egui::vec2(160.0, 96.0));
+                });
+            should_close = response.should_close();
+        },
+    )
+    .drop_without_applying_deltas();
+    should_close
+}
 
 #[test]
 fn modal_response_closes_on_a_backdrop_click() {
     let ctx = egui::Context::default();
-    assert!(!run_modal_frame(&ctx, Vec::new()).should_close);
-    assert!(!run_modal_frame(&ctx, Vec::new()).should_close);
+    assert!(!information_modal_frame(&ctx, Vec::new()));
+    assert!(!information_modal_frame(&ctx, Vec::new()));
 
     let backdrop = egui::pos2(4.0, 4.0);
-    assert!(
-        !run_modal_frame(
-            &ctx,
-            vec![
-                egui::Event::PointerMoved(backdrop),
-                pointer_button(backdrop, true),
-            ],
-        )
-        .should_close
-    );
-    let release = run_modal_frame(
+    assert!(!information_modal_frame(
         &ctx,
         vec![
             egui::Event::PointerMoved(backdrop),
-            pointer_button(backdrop, false),
+            pointer_button(backdrop, true),
         ],
-    );
+    ));
     assert!(
-        release.backdrop_clicked,
-        "the raw click should reach the modal backdrop"
+        information_modal_frame(
+            &ctx,
+            vec![
+                egui::Event::PointerMoved(backdrop),
+                pointer_button(backdrop, false),
+            ],
+        ),
+        "releasing on the backdrop must close the dialog"
     );
-    assert!(release.should_close);
 }
 
 #[test]
@@ -90,7 +107,8 @@ fn scrollable_information_modal_stays_near_its_declared_size() -> anyhow::Result
 fn about_modal_does_not_cycle_through_repeated_sizing_passes() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 768.0));
-    let id = egui::Id::new("information-modal-about-stability-contract");
+    let mut app = OccluViewApp::new_for_tests(ctx.clone());
+    app.ui.information_dialog = InformationDialog::About;
     let mut rects = Vec::new();
 
     for _ in 0..12 {
@@ -100,33 +118,14 @@ fn about_modal_does_not_cycle_through_repeated_sizing_passes() -> anyhow::Result
                 ..Default::default()
             },
             |ui| {
-                show_information_modal(ui.ctx(), id, egui::vec2(320.0, 240.0), "Close", |ui| {
-                    ui.set_width(304.0_f32.min(ui.available_width()));
-                    ui.vertical_centered(|ui| {
-                        ui.label("OccluView");
-                        ui.label("Mesh Repair · Mesh Editing for dental CAD");
-                        ui.label("Version 1.1.1");
-                    });
-                    ui.add_space(6.0);
-                    ui.separator();
-                    ui.add_space(4.0);
-                    centered_about_row(ui, 270.0, |ui| {
-                        ui.label("Website");
-                        ui.label("Source");
-                    });
-                    ui.add_space(2.0);
-                    centered_about_row(ui, 270.0, |ui| {
-                        ui.label("Third-party licenses");
-                    });
-                    ui.add_space(2.0);
-                    centered_about_row(ui, 146.0, |ui| {
-                        ui.label("Apache License 2.0");
-                    });
-                });
+                let Some(mut scene) = app.active_context() else {
+                    panic!("live test scene missing");
+                };
+                scene.show_about_dialog(ui.ctx());
             },
         )
         .drop_without_applying_deltas();
-        rects.push(popup_rect(&ctx, id)?);
+        rects.push(popup_rect(&ctx, egui::Id::new(ABOUT_DIALOG_ID))?);
     }
 
     let stable_tail = &rects[6..];

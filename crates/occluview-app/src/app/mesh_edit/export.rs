@@ -140,9 +140,14 @@ impl SceneContext<'_> {
         let Some(parent) = written.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
             return;
         };
-        self.persistence.last_export_dir = Some(parent.to_path_buf());
+        self.remember_export_folder(parent);
+    }
+
+    /// Record `directory` as the export folder; persisted when the setting is on.
+    pub(in crate::app) fn remember_export_folder(&mut self, directory: &Path) {
+        self.persistence.last_export_dir = Some(directory.to_path_buf());
         if self.persistence.settings.remember_export_dir {
-            self.persistence.settings.last_export_dir = parent.to_str().map(str::to_owned);
+            self.persistence.settings.last_export_dir = directory.to_str().map(str::to_owned);
             self.persistence.settings_persistence.mark_dirty();
         }
     }
