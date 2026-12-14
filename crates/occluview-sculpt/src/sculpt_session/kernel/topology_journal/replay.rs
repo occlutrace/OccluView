@@ -454,8 +454,9 @@ impl SculptSession {
         }
     }
 
-    /// Groups of every face the journal changes, plus retired groups, below `limit`.
-    /// Must run before appended vertices are truncated.
+    /// Groups of every face the journal changes, plus retired groups, below `limit`;
+    /// corners past the live vertex array are skipped. Must run before appended vertices
+    /// are truncated.
     fn journal_corner_groups(&self, journal: &TopoJournal, limit: u32) -> Vec<u32> {
         let present = self.verts.len() / 3;
         let mut groups: Vec<u32> = Vec::new();
