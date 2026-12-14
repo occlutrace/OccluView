@@ -1,6 +1,10 @@
-use super::{recent_scene_hover, recent_scene_label, PathBuf};
-use crate::desktop::recent_files::RecentFiles;
+use std::path::PathBuf;
+
 use eframe::egui;
+
+use crate::app_files::{recent_scene_hover, recent_scene_label};
+use crate::desktop::recent_files::RecentFiles;
+use crate::i18n::LocaleManager;
 
 /// Popup id; the -v1 suffix keeps this layout's egui state separate.
 const RECENT_FILES_POPUP_ID: &str = "recent-files-dropdown-v1";
@@ -14,10 +18,12 @@ pub(super) enum RecentFilesAction {
     Clear,
 }
 
+/// Show the recent-files menu for `trigger` and return the picked action.
+/// A picked action also closes the menu; `None` means nothing was picked.
 pub(super) fn show_recent_files_popup(
     trigger: &egui::Response,
     recent_files: &RecentFiles,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<RecentFilesAction> {
     let action = egui::Popup::from_toggle_button_response(trigger)
         .id(recent_files_popup_id())

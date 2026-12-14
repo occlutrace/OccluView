@@ -12,7 +12,7 @@ use crate::bridge_split_overlay::{
 };
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::section_view::{SectionMainView, SectionViewFrame};
-use crate::edit_mode::state::{BusyFinish, EditModeCommand};
+use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::viewer::viewport_ray;
 use occluview_core::{Camera, SceneMesh, SceneMeshId};
 
@@ -64,8 +64,8 @@ impl SceneContext<'_> {
         }
 
         let object_radius = {
-            let world_diagonal = entry.mesh.bbox_cached().size().length()
-                * crate::sculpt::sculpt_tool::mean_uniform_scale(&entry.transform);
+            let world_diagonal = entry.mesh.bbox().size().length()
+                * crate::sculpt::tool::mean_uniform_scale(&entry.transform);
             (0.22 * world_diagonal).max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
         };
 
@@ -396,14 +396,13 @@ impl SceneContext<'_> {
         } = frame_context;
         // The gizmo paint pass uses the same avoid rect, so a gizmo click never
         // moves or grabs the disc.
-        let super::app_cut::ViewportPointer {
+        let super::cut_view::ViewportPointer {
             pointer,
             over_section_panel,
             over_viewport,
         } = self.viewport_pointer(
             ctx,
             *viewport_rect,
-            scene,
             self.tools.bridge_split_section.slice_visible(),
         );
         let pointer = pointer.filter(|_| self.input_allowed);
@@ -480,7 +479,7 @@ impl SceneContext<'_> {
         let undoable = self.document.edit_mode.last_edit_undoable();
         let applied = apply_preview_to_scene(scene, preview.guard.target, &preview.result);
         let Ok(applied) = applied else {
-            let _ = self.document.edit_mode.finish_layer_edit_noop(token);
+            let _ = self.document.edit_mode.finish_edit_noop(token);
             self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-preview-stale"));
             return;
         };
@@ -595,15 +594,15 @@ fn to_bridge_pose(
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
+    use super::*;
     use crate::app::align::drag::AlignDrag;
     use crate::app::app_test_support::{named_scene, test_app};
+    use crate::cut::cut_manipulator::DiscPose;
     use glam::{Affine3A, Vec3};
     use std::sync::Arc;
 
     #[test]
     fn bridge_size_control_changes_the_remembered_radius_before_placement() {
-        use super::*;
-
         let mut app = test_app("bridge-radius-control");
         let scene = named_scene("jaw", 0.0);
         let entry = &scene.meshes()[0];
@@ -634,9 +633,6 @@ mod tests {
 
     #[test]
     fn bridge_section_close_cancels_the_separator_without_editing_the_scene() {
-        use super::*;
-        use crate::cut::cut_manipulator::DiscPose;
-
         let mut app = test_app("bridge-section-close");
         let scene = Arc::new(named_scene("jaw", 0.0));
         let source = scene.meshes()[0].mesh.clone();

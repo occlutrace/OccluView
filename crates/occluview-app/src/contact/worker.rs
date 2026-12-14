@@ -37,6 +37,7 @@ pub(crate) enum ContactFailure {
 pub(crate) struct ContactJob {
     /// Generation that scopes results; another generation's result is stale.
     pub(crate) generation: u64,
+    /// Assigned by `ContactWorker::submit`; the value the caller passes is ignored.
     pub(crate) request_id: u64,
     pub(crate) keys: ContactJobKeys,
     /// World-space subject vertex positions, xyz triples.
@@ -51,8 +52,9 @@ pub(crate) struct ContactJob {
 pub(crate) enum ContactOutcome {
     /// A field landed, one value per vertex on each side.
     Measured {
-        /// Signed millimetres per subject vertex, in subject vertex order.
+        /// Signed millimeters per subject vertex, in subject vertex order.
         subject_signed_mm: Vec<f32>,
+        /// Signed millimeters per antagonist vertex, in antagonist vertex order.
         antagonist_signed_mm: Vec<f32>,
         stats: ContactStats,
         diagnostics: ContactDiagnostics,
@@ -60,6 +62,7 @@ pub(crate) enum ContactOutcome {
     Failed(ContactFailure),
 }
 
+/// A finished job: the generation and request it answers, and what it produced.
 pub(crate) struct ContactCompletion {
     pub(crate) generation: u64,
     pub(crate) request_id: u64,
@@ -72,11 +75,13 @@ struct QueueState {
     shutdown: bool,
 }
 
+/// Job slot and wake signal; the queue lock is always taken before the running-token lock.
 struct JobQueue {
     state: Mutex<QueueState>,
     wake: Condvar,
 }
 
+/// Handle to the measurement thread, its queue, and the completions it published.
 pub(crate) struct ContactWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<ContactCompletion>>>,
@@ -261,6 +266,7 @@ impl ContactWorker {
     }
 
     /// Queue a job, replacing any queued job and cancelling the current run.
+    /// Returns the request id, or `None` when the worker has failed or cannot be used.
     #[must_use]
     pub(crate) fn submit(&self, job: ContactJob) -> Option<u64> {
         self.submit_with_queue_hook(job, || {})
@@ -532,5 +538,5 @@ fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "contact_worker_tests.rs"]
+#[path = "worker_tests.rs"]
 mod tests;

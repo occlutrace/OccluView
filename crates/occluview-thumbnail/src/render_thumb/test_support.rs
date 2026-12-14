@@ -1,5 +1,3 @@
-//! Test-only signal for the file pixel cache.
-
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -17,8 +15,7 @@ pub(in crate::render_thumb) fn notify_thumbnail_file_cache_changed() {
     changed.notify_all();
 }
 
-/// Wait until `cached` reports true, re-checking it with the notification lock held so an
-/// insert between the check and the wait is not missed; returns false when `timeout` expires.
+/// Wait until `cached` is true or `timeout` expires; returns false on timeout.
 pub(in crate::render_thumb) fn wait_for_thumbnail_file_cache(
     timeout: Duration,
     mut cached: impl FnMut() -> bool,

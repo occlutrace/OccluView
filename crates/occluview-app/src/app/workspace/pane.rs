@@ -1,18 +1,23 @@
 //! Pane chrome: one header per visible scene and the split divider.
 
-use eframe::egui::{pos2, vec2, Rect};
+use eframe::egui::{self, pos2, vec2, Rect};
 
 use super::pane_geometry::pane_header_rect;
 use super::pointer::VisiblePane;
 use crate::app::workspace::commands::WorkspaceCommand;
 use crate::app::workspace::input::{GestureKind, PaneTarget};
-use crate::app::workspace::layout::{EffectiveLayout, WorkspaceLayout};
-use crate::app::{egui, OccluViewApp};
+use crate::app::workspace::layout::{
+    DEFAULT_RATIO, EffectiveLayout, MAX_RATIO, MIN_RATIO, WorkspaceLayout,
+};
+use crate::app::OccluViewApp;
 use crate::ui::icons::AppIcon;
 
 impl OccluViewApp {
     /// Draw one pane header and queue its activate, close, and layout commands.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the header paints, routes, and queues for one pane in a single pass"
+    )]
     pub(super) fn show_pane_header(
         &mut self,
         ui: &mut egui::Ui,
@@ -194,14 +199,14 @@ impl OccluViewApp {
         layout: EffectiveLayout,
         ctx: &egui::Context,
         modal_open: bool,
-    ) -> Option<Rect> {
+    ) {
         let EffectiveLayout::SideBySide {
             left,
             right,
             divider,
         } = layout
         else {
-            return None;
+            return;
         };
         let tokens = crate::ui::ui_theme::ThemeTokens::from_ui(ui);
         let id = egui::Id::new("workspace-scene-divider");
@@ -214,17 +219,17 @@ impl OccluViewApp {
             .tr(crate::i18n::message_id!("workspace-divider"));
         let current_ratio = match self.workspace.layout {
             WorkspaceLayout::SideBySide { ratio, .. } => ratio,
-            WorkspaceLayout::Single { .. } => return Some(divider),
+            WorkspaceLayout::Single { .. } => return,
         };
         if modal_open {
             crate::ui::accessibility::slider(&response, &label, false, f64::from(current_ratio));
-            return Some(divider);
+            return;
         }
 
         let mut ratio = current_ratio;
         crate::ui::accessibility::slider(&response, &label, true, f64::from(ratio));
         if response.double_clicked() {
-            ratio = 0.5;
+            ratio = DEFAULT_RATIO;
         } else if response.dragged_by(egui::PointerButton::Primary)
             && self
                 .workspace
@@ -235,7 +240,7 @@ impl OccluViewApp {
             if let Some(pointer) = ctx.input(|input| input.pointer.interact_pos()) {
                 let content_width = (left.rect.width() + right.rect.width()).max(1.0);
                 ratio = ((pointer.x - left.rect.left() - divider.width() * 0.5) / content_width)
-                    .clamp(0.05, 0.95);
+                    .clamp(MIN_RATIO, MAX_RATIO);
             }
         } else if response.has_focus() {
             let step = 0.05;
@@ -249,7 +254,7 @@ impl OccluViewApp {
                 ratio += step;
             }
             if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Home)) {
-                ratio = 0.5;
+                ratio = DEFAULT_RATIO;
             }
         }
         let next_layout = self.workspace.layout.with_ratio(ratio);
@@ -271,7 +276,6 @@ impl OccluViewApp {
                 egui::StrokeKind::Inside,
             );
         }
-        Some(divider)
     }
 }
 

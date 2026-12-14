@@ -1,8 +1,21 @@
+//! Wheel input for the viewport: `raw_*` reads the unsmoothed delta without
+//! consuming events, `take_*` drains events and clears egui's smoothed delta.
+//! A Shift wheel folds its vertical component into x.
+
 use crate::app_settings::ScrollBehavior;
 use eframe::egui;
 
-/// Sum raw wheel events into a pixel delta, converting line and page units.
-pub(super) fn wheel_delta_from_events(
+fn shift_folded_delta(delta: egui::Vec2, modifiers: egui::Modifiers) -> egui::Vec2 {
+    if modifiers.shift {
+        egui::vec2(delta.x + delta.y, 0.0)
+    } else {
+        delta
+    }
+}
+
+/// Sum raw wheel events into a pixel delta: Point in pixels, Line by
+/// `line_scroll_speed`, and Page by `page_height`. Shift folds y into x.
+fn wheel_delta_from_events(
     events: &[egui::Event],
     line_scroll_speed: f32,
     page_height: f32,
@@ -23,9 +36,7 @@ pub(super) fn wheel_delta_from_events(
             egui::MouseWheelUnit::Line => line_scroll_speed * *delta,
             egui::MouseWheelUnit::Page => page_height * *delta,
         };
-        if modifiers.shift {
-            delta = egui::vec2(delta.x + delta.y, 0.0);
-        }
+        delta = shift_folded_delta(delta, *modifiers);
         sum + delta
     })
 }
@@ -41,17 +52,14 @@ fn point_scroll_delta_from_events(events: &[egui::Event]) -> egui::Vec2 {
         else {
             return sum;
         };
-        let delta = if modifiers.shift {
-            egui::vec2(delta.x + delta.y, 0.0)
-        } else {
-            *delta
-        };
+        let delta = shift_folded_delta(*delta, *modifiers);
         sum + delta
     })
 }
 
-/// Consume pixel-unit scroll events so precision scroll surfaces can pan the viewport.
-pub(super) fn take_raw_point_wheel_delta(ctx: &egui::Context) -> egui::Vec2 {
+/// Consume only pixel-unit wheel events and clear the smoothed delta, leaving
+/// line and page events for `raw_wheel_delta`.
+fn take_raw_point_wheel_delta(ctx: &egui::Context) -> egui::Vec2 {
     ctx.input_mut(|input| {
         let has_point_events = input.raw.events.iter().any(|event| {
             matches!(
@@ -105,7 +113,8 @@ pub(super) fn raw_wheel_delta(ctx: &egui::Context) -> egui::Vec2 {
     })
 }
 
-/// Read and selectively drain wheel input before later viewport consumers run.
+/// Consume every wheel event, sum the pixel delta, and clear the smoothed
+/// delta so egui does not apply the same scroll again.
 pub(super) fn take_raw_wheel_delta(ctx: &egui::Context) -> egui::Vec2 {
     let line_scroll_speed = ctx.options(|options| options.input_options.line_scroll_speed);
     ctx.input_mut(|input| {

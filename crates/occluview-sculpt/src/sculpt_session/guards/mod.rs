@@ -8,24 +8,23 @@ mod layer;
 mod step;
 mod triangle;
 
-/// Rollback waves attempted before the fallback that zeroes every proposal.
+/// Maximum rollback retry waves before the fallback restores every proposal.
 const MAX_ROLLBACK_WAVES: usize = 24;
 
-/// Smallest allowed ratio of a face's doubled area to the area it is compared
-/// against in rollback, split and remesh checks.
+/// Smallest doubled-area share of a reference face that a face may keep.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 
-/// One-sided draw floor, in mm squared of doubled area.
+/// Doubled-area floor in mm squared; below it a face counts as unpaintable and may not shrink.
 pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 
-/// Face-normal/view cosine magnitude below which a face counts as edge-on.
+/// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
 pub(super) const EDGE_ON_COS: f64 = 0.15;
 
-/// Smallest remaining share of the pre-step distance to a neighbor.
+/// Minimum fraction of a neighbor's pre-step distance a step keeps.
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {
-    /// Pre-dab position: the snapshot where this dab stamped the group, else current.
+    /// Pre-dab position of `group` in millimeters; live position when not snapshotted.
     pub(super) fn pre_group(&self, group: u32) -> DVec3 {
         if self.snapshot_stamp[group as usize] == self.snapshot_generation {
             let p = self.pre_pos[group as usize];
@@ -35,9 +34,7 @@ impl SculptSession {
         }
     }
 
-    /// Clamp an Erode target so wallward motion stops at half of the measured
-    /// thickness beyond a 0.8 mm margin, floored at zero; the whole step is
-    /// scaled, so tangential motion survives.
+    /// Clamp an Erode target at the wall reserve; scaling the step keeps tangential motion.
     pub(super) fn guard_remove_wall(
         &mut self,
         group: u32,
@@ -80,8 +77,7 @@ impl SculptSession {
     }
 }
 
-/// Estimate of the doubled-area error from `f32` position storage, for both
-/// measures, in square millimeters.
+/// Doubled-area rounding error from `f32` storage, in mm squared, for both measures.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

@@ -9,8 +9,7 @@ pub(super) fn padded_bytes_per_row(width: u32) -> u32 {
     unpadded.div_ceil(256) * 256
 }
 
-/// Copy the first `width * 4` bytes of each row of `height` rows, skipping the
-/// `row_stride_bytes` padding; `None` when `data` is shorter than the strided rows.
+/// Copy the first `width * 4` bytes of each row, skipping padding; `None` if `data` is short.
 fn copy_rows(data: &[u8], row_stride_bytes: u32, size_px: [u16; 2]) -> Option<Vec<u8>> {
     let [width_px, height_px] = size_px;
     let row_bytes = usize::from(width_px) * 4;
@@ -73,9 +72,7 @@ impl Offscreen {
         )
     }
 
-    /// Map `output_buffer` and copy its rows in framebuffer order with row padding
-    /// removed, waiting under `deadline`. Returns `ReadbackTimeout` on an expired
-    /// deadline and `Surface` on a GPU fault, map or poll error, or a short buffer.
+    /// Copy mapped rows in framebuffer order, skipping padding; [`RenderError::Surface`] if the range is short.
     pub(super) fn read_back_extent(
         &self,
         output_buffer: &wgpu::Buffer,
@@ -93,8 +90,7 @@ impl Offscreen {
             submission_index: None,
             timeout: poll_timeout,
         });
-        // `poll` does not surface a refused allocation or lost device, and a
-        // blank frame would be cached as a valid thumbnail.
+        // `poll` hides allocation and device faults; a blank frame would be cached as a valid thumbnail.
         if let Some(error) = self.renderer.take_gpu_error() {
             output_buffer.unmap();
             return Err(RenderError::Surface(error));
@@ -113,7 +109,6 @@ impl Offscreen {
             ))),
         };
         if let Err(error) = mapped {
-            // Cancel the pending map before the buffer is dropped.
             output_buffer.unmap();
             return Err(error);
         }

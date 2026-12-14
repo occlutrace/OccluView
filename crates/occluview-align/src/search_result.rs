@@ -1,16 +1,13 @@
-//! Input and result types for scan-to-scan registration, in millimeters.
+//! Result types for scan-to-scan registration, in millimeters.
 //!
 //! A pose corrects the snapshotted moving frame; missing evidence is explicit, never zero.
 
 use std::time::Duration;
 
-use glam::{DAffine3, DVec3};
-
-use occluview_geometry::surface::Soup;
-
+use crate::search_input::SearchSettings;
 use crate::{FitRejection, Rigid};
 
-/// Evidence class; accepting a pose does not change this class.
+/// Evidence class of a candidate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Confidence {
     /// Every cutoff met with complete verification.
@@ -19,8 +16,7 @@ pub enum Confidence {
     Probable,
     /// Evidence exists but motion is unobservable or a rival is close.
     Ambiguous,
-    /// Evidence is missing, invalid, below a support or agreement cutoff, or a
-    /// blocking reason is present; the default.
+    /// No evidence, an unmet cutoff, or a blocking reason; the default.
     #[default]
     Weak,
 }
@@ -40,18 +36,6 @@ pub enum Completion {
     ResourceLimit,
 }
 
-/// How the two surfaces' normals must agree.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum NormalPolicy {
-    /// Faces must point the same way.
-    #[default]
-    Match,
-    /// Faces must point opposite ways.
-    Opposed,
-    /// Either facing is accepted.
-    Unsigned,
-}
-
 /// Why a measurement is absent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MissingReason {
@@ -61,41 +45,6 @@ pub enum MissingReason {
     Degenerate,
     /// No value was recorded; the default.
     NotEvaluated,
-}
-
-/// Group of input scalars that validation names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum InputField {
-    /// Moving mesh vertex positions in mm.
-    MovingPositions,
-    /// Fixed mesh vertex positions in mm.
-    FixedPositions,
-    /// Moving `world_from_local` entries.
-    MovingAffine,
-    /// Fixed `world_from_local` entries.
-    FixedAffine,
-    /// Seed quaternion components.
-    SeedRotation,
-    /// Seed translation in mm.
-    SeedTranslation,
-    /// Landmark point in the moving local frame.
-    LandmarkMoving,
-    /// Landmark point in the fixed local frame.
-    LandmarkFixed,
-    /// Landmark normal components.
-    LandmarkNormals,
-}
-
-/// Why registration input was rejected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AlignmentInputError {
-    /// A non-finite scalar was found before searching.
-    NonFinite {
-        /// Group containing the scalar.
-        field: InputField,
-        /// Offset within that group.
-        index: usize,
-    },
 }
 
 /// An explicit measurement or an explicit absence of evidence.
@@ -184,7 +133,7 @@ pub enum EvidenceReason {
     CloseRival,
     /// Too little nearby surface faces as the policy asks.
     PolicyConflict,
-    /// Size trend exceeds one percent, suggesting units or deformation.
+    /// Size trend exceeds one percent.
     SuspectedUnitsOrDeformation,
     /// Some normals are missing or inconsistent.
     MissingNormals,
@@ -196,7 +145,7 @@ pub enum EvidenceReason {
     InvalidSeed,
     /// The landmark fit was rejected; the reason is retained.
     LandmarkRejected(FitRejection),
-    /// No firm score lead over rivals was measured.
+    /// The score lead over rivals is unmeasured, interrupted, or unexplored.
     UniquenessNotEstablished,
     /// Some triangles named vertices outside the mesh.
     InvalidTopology,
@@ -222,14 +171,11 @@ pub struct ResidualSummary {
 pub struct CandidateEvidence {
     /// Eligible surface area of each scan in square mm, moving then fixed.
     pub eligible_area_mm2: Metric<[f64; 2]>,
-    /// Whether each scan was measured on its triangles (true) or an even cloud
-    /// (false), moving then fixed.
+    /// True when measured on triangles, false on an even cloud; moving then fixed.
     pub original_surface_exact: [bool; 2],
-    /// Share of each eligible area seated within 0.2 mm and facing as the
-    /// policy asks, moving then fixed.
+    /// Share of each eligible area within 0.2 mm, moving then fixed.
     pub coverage_02: Metric<[f64; 2]>,
-    /// Share of each eligible area within 0.5 mm and facing as the policy
-    /// asks, moving then fixed.
+    /// Share of each eligible area within 0.5 mm, moving then fixed.
     pub coverage_05: Metric<[f64; 2]>,
     /// Smaller of the two common areas in square mm.
     pub common_area_mm2: Metric<f64>,
@@ -239,7 +185,7 @@ pub struct CandidateEvidence {
     pub euclidean_mm: Metric<ResidualSummary>,
     /// Share of common area seated within 0.2 mm across both directions.
     pub inlier_ratio: Metric<f64>,
-    /// Fewer grid cells the two readings occupy.
+    /// Distinct 1 mm cells with a corresponding point; the smaller direction.
     pub effective_cells: Metric<u32>,
     /// Share of nearby area within 0.5 mm whose normals face as the policy asks.
     pub orientation_fraction: Metric<f64>,
@@ -253,8 +199,7 @@ pub struct CandidateEvidence {
     pub weak_twists: Vec<[f64; 6]>,
     /// Score lead over the best rival as a share of own score, capped at one.
     pub rival_gap: Metric<f64>,
-    /// RMS over probes not used for seating over the RMS of those used, with
-    /// the used RMS floored at 0.02 mm.
+    /// Held-out RMS over seating RMS, the seating RMS floored at 0.02 mm.
     pub holdout_ratio: Metric<f64>,
     /// Largest center drift (mm) and turn (degrees) when each eighth of the surface is left out.
     pub jackknife_mm_deg: Metric<[f64; 2]>,
@@ -272,43 +217,6 @@ pub struct CandidateEvidence {
     pub rival_probes_complete: bool,
 }
 
-/// How wide a search to run.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum SearchProfile {
-    /// All seed families with full verification.
-    #[default]
-    Standard,
-    /// Only the caller's seeds and landmarks (identity when no seed is given),
-    /// with no look-alike or principal-frame starts; never Verified.
-    Local,
-}
-
-/// Which triangles may match.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum RegionPolicy {
-    /// Every unmasked triangle.
-    #[default]
-    AllEligible,
-    /// Selects every unmasked triangle, like `AllEligible`; no separate region
-    /// input exists.
-    ReferenceRoi,
-}
-
-/// Policies and budget for one search.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SearchSettings {
-    /// How the surfaces' normals must agree.
-    pub normal_policy: NormalPolicy,
-    /// How wide a search to run.
-    pub profile: SearchProfile,
-    /// Returned pose cap, effective range 1 through 5.
-    pub top_k: usize,
-    /// Which triangles may match.
-    pub reference_regions: RegionPolicy,
-    /// Wall allowance including validation.
-    pub wall_limit: Duration,
-}
-
 /// Starts and survivors of one seed family.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FamilyEvidence {
@@ -320,7 +228,7 @@ pub struct FamilyEvidence {
     pub retained: u32,
 }
 
-/// Completed work counts; elapsed wall time is reported but not reproducible.
+/// Work counts; elapsed time is reported but not reproducible.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SearchWork {
     /// Counts per seed family.
@@ -382,62 +290,4 @@ pub struct AlignmentSearchResult {
     pub work: SearchWork,
     /// Settings and input identity behind the result.
     pub provenance: SearchProvenance,
-}
-
-impl SearchSettings {
-    /// Settings for `profile` with the default policy, five poses, and its wall allowance.
-    pub fn for_profile(profile: SearchProfile) -> Self {
-        Self {
-            normal_policy: NormalPolicy::Match,
-            profile,
-            top_k: 5,
-            reference_regions: RegionPolicy::AllEligible,
-            wall_limit: Duration::from_secs(match profile {
-                SearchProfile::Standard => 10,
-                SearchProfile::Local => 5,
-            }),
-        }
-    }
-}
-
-impl Default for SearchSettings {
-    fn default() -> Self {
-        Self::for_profile(SearchProfile::Standard)
-    }
-}
-
-/// A borrowed mesh and its authored local-to-world frame; non-finite scalars
-/// are rejected by input validation. Geometry is never mutated.
-#[derive(Clone, Copy, Debug)]
-pub struct MeshInput<'a> {
-    /// Borrowed geometry; never mutated.
-    pub soup: Soup<'a>,
-    /// Authored local-to-world frame.
-    pub world_from_local: DAffine3,
-    /// Caller revision counter for this geometry.
-    pub revision: u64,
-}
-
-/// One landmark correspondence in the two local frames.
-#[derive(Clone, Copy, Debug)]
-pub struct PointPair {
-    /// Moving point in the moving local frame, in mm.
-    pub moving_local: DVec3,
-    /// Matching fixed point in the fixed local frame, in mm.
-    pub fixed_local: DVec3,
-    /// Optional outward normals in each local frame, moving then fixed.
-    pub normals_local: Option<[DVec3; 2]>,
-}
-
-/// Complete immutable registration input. Empty seed list starts at identity.
-#[derive(Clone, Copy, Debug)]
-pub struct AlignmentInput<'a> {
-    /// Scan to correct.
-    pub moving: MeshInput<'a>,
-    /// Scan that stays put.
-    pub fixed: MeshInput<'a>,
-    /// Optional operator constraints; an unusable set is reported, not fatal.
-    pub landmarks: &'a [PointPair],
-    /// Caller seed poses; an empty slice starts at identity.
-    pub seeds: &'a [Rigid],
 }

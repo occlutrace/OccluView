@@ -1,4 +1,5 @@
-//! Contact state, request identity, and display helpers.
+//! State of one contact reading: pair, mode, penetration depth, stored fields,
+//! and request in flight.
 
 use occluview_contact::{
     ContactLaw, ContactScale, ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS,
@@ -7,20 +8,15 @@ use occluview_core::{Scene, SceneMeshId};
 use occluview_render::ContactFieldTexels;
 use std::sync::Arc;
 
-use crate::align::align_geometry::AlignGeometry;
+use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
-
-pub(crate) use super::packing::{contact_field_width, CONTACT_FIELD_TEXTURE_WIDTH};
-pub(crate) use super::readout::{field_value_at, reading_of};
-pub(crate) use super::selection::{
-    antagonist_candidates, antagonist_for, can_read_contacts, contact_job_keys,
-};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {
     #[default]
+    /// Articulating-paper marks; only the contact band is painted.
     Marks,
-    /// How close the antagonist is everywhere.
+    /// Proximity band: gaps are painted out to the law's far edge.
     Approach,
 }
 
@@ -49,15 +45,17 @@ impl ContactMode {
     pub(crate) const ALL: [Self; 2] = [Self::Marks, Self::Approach];
 }
 
+/// The marked layer (subject) and the surface it is read against (antagonist).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactPair {
     pub(crate) subject: SceneMeshId,
     pub(crate) antagonist: SceneMeshId,
 }
 
+/// A submitted job and the pair it measures, matched when the answer returns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactRequest {
-    pub(crate) id: u64,
+    pub(crate) request_id: u64,
     pub(crate) keys: ContactJobKeys,
     pub(crate) pair: ContactPair,
 }
@@ -71,6 +69,7 @@ pub(crate) enum ContactStatus {
     SubjectUnusable,
     /// The surface the reading runs against is hidden or is not a surface.
     AntagonistUnusable,
+    /// Neither layer found the other within reach.
     NoOverlap,
     Failed(ContactFailure),
 }
@@ -98,14 +97,20 @@ impl ContactStatus {
 
 pub(crate) struct ContactLayerField {
     pub(crate) layer: SceneMeshId,
-    /// Signed millimetres per vertex, in the layer's vertex order.
+    /// Signed millimeters per vertex in the layer's vertex order: negative is
+    /// penetration depth, positive a gap, and infinite where unmeasured.
     pub(crate) signed_mm: Arc<Vec<f32>>,
+    /// Packed field texels the renderer uploads.
     pub(crate) texels: Arc<ContactFieldTexels>,
-    /// Monotone identity of `texels`.
+    /// Identity of texels; the renderer re-uploads when it changes.
     pub(crate) revision: u64,
 }
 
-#[allow(clippy::struct_excessive_bools)]
+/// One reading: pair, measurement keys, painted fields, and the worker.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the four flags track independent reading state"
+)]
 pub(crate) struct ContactState {
     pair: Option<ContactPair>,
     mode: ContactMode,
@@ -162,7 +167,7 @@ impl ContactState {
         self.mode
     }
 
-    /// The depth the ramp reads fully loaded at, in millimetres.
+    /// Penetration depth mapped to the red stop, in millimeters.
     pub(crate) fn load_mm(&self) -> f64 {
         self.load_mm
     }
@@ -233,8 +238,7 @@ impl ContactState {
             if self.fields.is_empty() {
                 self.status = None;
             } else {
-                self.fields.clear();
-                self.measured = None;
+                self.drop_fields();
                 self.status = Some(ContactStatus::Remeasuring);
             }
         }
@@ -246,6 +250,7 @@ impl ContactState {
         self.override_active
     }
 
+    /// Clamp a requested penetration depth to `LOAD_MIN_MM..=LOAD_MAX_MM`; returns whether it moved.
     pub(crate) fn set_load_mm(&mut self, load_mm: f64) -> bool {
         if !load_mm.is_finite() {
             return false;
@@ -305,7 +310,7 @@ impl ContactState {
         keys: ContactJobKeys,
     ) -> Option<ContactRequest> {
         self.in_flight
-            .filter(|request| request.id == request_id && request.keys == keys)
+            .filter(|request| request.request_id == request_id && request.keys == keys)
     }
 
     pub(crate) fn needs_measurement(&self, keys: ContactJobKeys) -> bool {
@@ -315,6 +320,7 @@ impl ContactState {
             && self.failed != Some(keys)
     }
 
+    /// Store a matching answer; `false` when held or the request is no longer in flight.
     pub(crate) fn store_measured(
         &mut self,
         request: ContactRequest,
@@ -322,7 +328,7 @@ impl ContactState {
         antagonist_field: ContactLayerField,
         stats: ContactStats,
     ) -> bool {
-        if self.held || self.matching_request(request.id, request.keys).is_none() {
+        if self.held || self.matching_request(request.request_id, request.keys).is_none() {
             return false;
         }
         self.fields.clear();
@@ -369,6 +375,7 @@ impl ContactState {
         self.status = Some(ContactStatus::Failed(ContactFailure::WorkerFailed));
     }
 
+    /// Next identity for a newly packed field.
     pub(crate) fn take_revision(&mut self) -> u64 {
         self.next_revision = self.next_revision.wrapping_add(1);
         self.next_revision
@@ -411,12 +418,14 @@ impl ContactState {
         self.worker.as_ref()
     }
 
+    /// Drop the painted fields, their measurement keys, and their statistics.
     pub(crate) fn drop_fields(&mut self) {
         self.fields.clear();
         self.measured = None;
         self.stats = None;
     }
 
+    /// Whether the last status is a failure that offers a retry.
     pub(crate) fn refused(&self) -> bool {
         matches!(self.status, Some(ContactStatus::Failed(_)))
     }
@@ -440,6 +449,7 @@ impl ContactState {
         self.failed = None;
     }
 
+    /// Close the reading when a pair member left the scene; returns the layers to repaint.
     pub(crate) fn forget_missing(&mut self, scene: &Scene) -> Vec<SceneMeshId> {
         let Some(pair) = self.pair else {
             return Vec::new();

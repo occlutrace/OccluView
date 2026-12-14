@@ -1,6 +1,7 @@
-use crate::APP_EXE_NAME;
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Storage::FileSystem::GetFileAttributesW;
+
+use crate::APP_EXE_NAME;
 
 /// App exe beside `dll_path`; `None` if it is missing.
 pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {

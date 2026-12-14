@@ -38,7 +38,7 @@ pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     })
 }
 
-/// Sculpt brush uniform layout; group 3 of the Sculpt feedback pass.
+/// Sculpt brush uniform layout (group 3, Sculpt feedback pass).
 pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview sculpt brush layout"),
@@ -72,8 +72,7 @@ pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupL
     })
 }
 
-/// Clip plane uniform layout; group 3 in the mesh pass and group 2 in the
-/// Sculpt feedback and Sculpt tool passes.
+/// Clip plane uniform layout (group 3 in mesh, group 2 elsewhere).
 pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview clip plane layout"),
@@ -90,8 +89,7 @@ pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLa
     })
 }
 
-/// Texture layout (group 2): colour, filtering sampler, and the packed
-/// contact field. The field shares this group to stay within four bind groups.
+/// Texture layout (group 2): colour, filtering sampler, contact field.
 pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview texture layout"),
@@ -126,8 +124,7 @@ pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayou
     })
 }
 
-/// Cap color uniform layout; group 1 of the cap fill pass. Its one binding is the
-/// `vec4<f32>` cap color declared as `CapUniform` in `cap.wgsl`.
+/// Cap colour uniform layout (group 1 of the cap fill pass).
 pub(super) fn cap_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview cap color layout"),

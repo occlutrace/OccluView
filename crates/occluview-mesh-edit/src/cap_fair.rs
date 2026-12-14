@@ -1,32 +1,27 @@
-//! Cap shape: the surface that carries the scan across a hole.
-//! Does not refine the cap or touch the scan.
+//! Cap shape across a hole. Does not refine the cap or move the scan.
 
 use glam::Vec3;
 
 use super::cap_refine::RefinedCap;
 use crate::numeric::count_as_f32;
 
-/// Most relaxation sweeps per level.
 const MAX_FAIR_SWEEPS: usize = 160;
-/// Stop when no vertex moves more than this fraction of the cap scale.
+
+/// Stop when no vertex moves more than this fraction of the cap's half-diagonal.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
-/// Clamp on a triangle's cotangents; near-degenerate triangles would otherwise
-/// dominate the hinge weights.
+
+/// Clamp on triangle cotangents so near-degenerate hinges do not dominate the weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
-/// Scan-side hinge data for one rim edge: the cotangent conormal of the scan
-/// triangle across the edge and that triangle's area.
+/// Scan-side rim support across one rim edge: unnormalized cotangent-weighted conormal and scan triangle area, both zero when the scan triangle is missing or degenerate.
 #[derive(Copy, Clone, Debug, Default)]
 pub(super) struct RimSupport {
-    /// Cotangent-weighted conormal across the rim edge; not normalized.
     pub(super) conormal: Vec3,
-    /// Area of the scan triangle in mm²; zero when there is none.
     area: f32,
 }
 
 impl RimSupport {
-    /// Build from the scan triangle `[from, to, apex]` across the rim edge
-    /// `from..to`; zero for a degenerate or non-finite triangle.
+    /// Build from the scan triangle `[from, to, apex]` across rim edge `from..to`; zero for a degenerate or non-finite triangle.
     pub(super) fn across(from: Vec3, to: Vec3, apex: Vec3) -> Self {
         CotangentFrame::at([from, to, apex]).map_or_else(Self::default, |face| Self {
             conormal: face.cotangents[0] * (apex - to) + face.cotangents[1] * (apex - from),
@@ -35,13 +30,13 @@ impl RimSupport {
     }
 }
 
+/// Cotangents at the three corners and area of one triangle; cotangents are clamped to `COTANGENT_LIMIT`.
 struct CotangentFrame {
     cotangents: [f32; 3],
     area: f32,
 }
 
 impl CotangentFrame {
-    /// `None` for a triangle with no area or a non-finite corner.
     fn at(points: [Vec3; 3]) -> Option<Self> {
         let doubled = (points[1] - points[0])
             .cross(points[2] - points[0])
@@ -63,16 +58,14 @@ impl CotangentFrame {
     }
 }
 
-/// Fairing mode at the rim: `Tangent` adds the scan's across-rim conormal to
-/// the bending energy; `Position` uses the rim positions alone.
+/// Fairing mode: `Tangent` adds the scan conormal; `Position` uses the rim positions alone.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Continuity {
     Tangent,
     Position,
 }
 
-/// Positions of the generated vertices of `cap`, in `cap.generated` order.
-/// `rim` is in ring order; `support[i]` spans the edge to vertex `i + 1`.
+/// Generated positions in `cap.generated` order; rim vertices keep theirs, `support[i]` spans rim edge `i -> i + 1`, and `Continuity::Position` ignores it.
 pub(super) fn shape_cap(
     rim: &[Vec3],
     cap: &RefinedCap,
@@ -136,7 +129,29 @@ pub(super) fn shape_cap(
 struct Side {
     edge: (usize, usize),
     face: usize,
-    apex: usize,
+    corner: usize,
+}
+
+fn hinge_support(
+    edge_sides: &[Side],
+    rim_len: usize,
+    support: &[RimSupport],
+) -> Option<(f32, Vec3)> {
+    match *edge_sides {
+        [_, _] => Some((0.0, Vec3::ZERO)),
+        [Side { edge: (u, v), .. }] if v < rim_len => {
+            let rim_edge = if v == u + 1 {
+                u
+            } else if u == 0 && v + 1 == rim_len {
+                v
+            } else {
+                return None;
+            };
+            let support = support.get(rim_edge)?;
+            (support.area > 0.0).then_some((support.area, support.conormal))
+        }
+        _ => None,
+    }
 }
 
 struct LevelHinges {
@@ -144,7 +159,6 @@ struct LevelHinges {
     weights: Vec<f32>,
     fixed: Vec<Vec3>,
     offsets: Vec<usize>,
-    /// Per-vertex `(hinge, coefficient)` pairs in compressed row order.
     hinge_terms: Vec<(usize, f32)>,
 }
 
@@ -171,12 +185,12 @@ impl LevelHinges {
             if faces[face].is_none() {
                 continue;
             }
-            for apex in 0..3 {
-                let (u, v) = (triangle[(apex + 1) % 3], triangle[(apex + 2) % 3]);
+            for corner in 0..3 {
+                let (u, v) = (triangle[(corner + 1) % 3], triangle[(corner + 2) % 3]);
                 sides.push(Side {
                     edge: (u.min(v), u.max(v)),
                     face,
-                    apex,
+                    corner,
                 });
             }
         }
@@ -186,39 +200,20 @@ impl LevelHinges {
         let mut fixed: Vec<Vec3> = Vec::new();
         let mut entries: Vec<(usize, usize, f32)> = Vec::new();
         for edge_sides in sides.chunk_by(|left, right| left.edge == right.edge) {
-            let mut area = 0.0_f32;
-            let mut scan = Vec3::ZERO;
-            match *edge_sides {
-                [_, _] => {}
-                [Side { edge: (u, v), .. }] if v < rim_len => {
-                    let rim_edge = if v == u + 1 {
-                        u
-                    } else if u == 0 && v + 1 == rim_len {
-                        v
-                    } else {
-                        continue;
-                    };
-                    match support.get(rim_edge) {
-                        Some(support) if support.area > 0.0 => {
-                            area = support.area;
-                            scan = support.conormal;
-                        }
-                        _ => continue,
-                    }
-                }
-                _ => continue,
-            }
+            let Some((mut area, scan)) = hinge_support(edge_sides, rim_len, support) else {
+                continue;
+            };
             let hinge = weights.len();
             for side in edge_sides {
                 let Some(face) = faces[side.face].as_ref() else {
                     continue;
                 };
                 let triangle = triangles[side.face];
-                let (u, v) = ((side.apex + 1) % 3, (side.apex + 2) % 3);
+                let (u, v) = ((side.corner + 1) % 3, (side.corner + 2) % 3);
                 entries.push((triangle[u], hinge, -face.cotangents[v]));
                 entries.push((triangle[v], hinge, -face.cotangents[u]));
                 entries.push((
-                    triangle[side.apex],
+                    triangle[side.corner],
                     hinge,
                     face.cotangents[u] + face.cotangents[v],
                 ));
@@ -248,7 +243,6 @@ impl LevelHinges {
         }
     }
 
-    /// Move the interior to the minimum of the summed bending energy.
     fn relax(&self, positions: &mut [Vec3]) {
         let count = positions.len();
         let mut bend = self.fixed.clone();
@@ -296,7 +290,7 @@ impl LevelHinges {
     }
 }
 
-/// Half the bounding-box diagonal; the cap is shaped in units of it.
+/// Half the bounding-box diagonal of `positions`; returns 1.0 when the box has no finite positive extent.
 fn cap_scale(positions: &[Vec3]) -> f32 {
     let mut lo = Vec3::splat(f32::MAX);
     let mut hi = Vec3::splat(f32::MIN);

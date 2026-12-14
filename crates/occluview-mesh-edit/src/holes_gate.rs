@@ -1,5 +1,4 @@
-//! Fill gating: loop collection with pinch splitting, the scan-border guard, size caps,
-//! and rim ownership.
+//! Fill gating: boundary-loop walking, scan-border threshold, size caps, rim hold, soup guard.
 
 use std::collections::{HashMap, HashSet};
 
@@ -7,28 +6,27 @@ use glam::Vec3;
 
 use super::holes_region::MarkedFaces;
 use super::holes_walk::{
-    split_loop_at_coincident_positions, vertex_position, walk_boundary_loop, BoundaryNextMap,
-    DirectedEdgeOwners, BoundaryWalk,
+    split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, DirectedEdgeOwners,
+    BoundaryWalk,
 };
 use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
+use crate::holes_earclip::vertex_position;
 
-/// A rim must reach this share of the largest rim's perimeter to count as border.
 const BORDER_RIM_RATIO: f64 = 0.5;
 
-/// Share of the bbox diagonal a border rim must also reach.
 const BORDER_BBOX_FRACTION: f64 = 0.5;
 
-/// With one rim, the diagonal test alone decides.
 const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 
-/// Per-vertex flags for the marked faces and for faces at the region edge.
 pub(super) struct MarkedCorners {
     pub(super) marked_corners: Vec<bool>,
     pub(super) edge_corners: Vec<bool>,
 }
 
-/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops.
+/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops. Updates
+/// `stats`: an open chain stopped at a region-edge vertex counts as partial once if it touches
+/// a marked corner; a short loop or other open chain counts as damaged if its start is marked.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
     next_boundary_vertex: &BoundaryNextMap,
@@ -56,6 +54,7 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
+                // Partial chains reaching an existing rim share its slot and count once.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {
@@ -74,16 +73,15 @@ pub(super) fn collect_boundary_loops(
                     }
                     rim_for_vertex.extend(path.into_iter().map(|vertex| (vertex, rim_slot)));
                 } else if pointed_at {
-                    stats.skipped_degenerate += 1;
+                    stats.skipped_damaged += 1;
                 }
                 continue;
             }
         };
         if boundary_loop.len() < 3 {
-            stats.skipped_degenerate += usize::from(pointed_at);
+            stats.skipped_damaged += usize::from(pointed_at);
             continue;
         }
-        // A pinched loop merges with the border; split it.
         for part in split_loop_at_coincident_positions(mesh, boundary_loop) {
             let perimeter = rim_perimeter_mm(mesh, &part)?;
             loops.push((part, perimeter));
@@ -92,7 +90,6 @@ pub(super) fn collect_boundary_loops(
     Ok(loops)
 }
 
-/// Perimeter at or above which a rim counts as the scan border.
 pub(super) fn border_perimeter_threshold(
     mesh: &MeshEditBuffers,
     loops: &[(Vec<usize>, f64)],
@@ -137,8 +134,6 @@ fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     }
 }
 
-/// Whether a rim is over the edge cap or the optional perimeter cap. With a selection
-/// the edge cap is at least `CLOSE_HOLES_EDGE_CEILING`.
 pub(super) fn rim_exceeds_size_cap(
     boundary_loop: &[usize],
     perimeter_mm: f64,
@@ -158,6 +153,7 @@ pub(super) fn rim_exceeds_size_cap(
         .is_some_and(|limit_mm| perimeter_mm > f64::from(limit_mm))
 }
 
+/// How much a face selection covers a rim; see [`rim_hold`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum RimHold {
     Held,
@@ -165,7 +161,9 @@ pub(super) enum RimHold {
     Untouched,
 }
 
-/// Whether the mark holds a rim: half its edges marked and every owner inside.
+/// Whether `mark` holds a rim. `Held` when at least half the rim edges, rounded up, have a
+/// marked owner and every rim edge with an owner has it inside the mark's reach; `Partial`
+/// when at least one rim edge is marked but the rim is not held; `Untouched` when none are marked.
 pub(super) fn rim_hold(
     boundary_loop: &[usize],
     owner_by_edge: &DirectedEdgeOwners,
@@ -184,7 +182,7 @@ pub(super) fn rim_hold(
     }
     if marked == 0 {
         RimHold::Untouched
-    // `marked / loop_len >= 0.5`, in integers to stay exact.
+    // Integer form of `marked / loop_len >= 0.5`.
     } else if out_of_reach || 2 * marked < loop_len {
         RimHold::Partial
     } else {
@@ -203,7 +201,7 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
     Ok(perimeter)
 }
 
-/// Refuse a large triangle soup whose corners are not shared: filling it is quadratic.
+/// Refuse a large unshared-corner triangle soup: filling it is quadratic.
 pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
     let triangles = mesh.triangle_count();
     const SOUP_MIN_TRIANGLES: usize = 20_000;
@@ -232,4 +230,38 @@ pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEdi
              welded by position)"
         ),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rim_exceeds_size_cap;
+    use crate::MeshEditOptions;
+
+    #[test]
+    fn selection_raises_the_edge_cap_to_the_close_holes_ceiling() {
+        let options = MeshEditOptions {
+            max_boundary_loop: 10,
+            ..MeshEditOptions::default()
+        };
+        let boundary_loop = vec![0_usize; 100];
+        assert!(
+            !rim_exceeds_size_cap(&boundary_loop, 0.0, true, options),
+            "a selection raises the edge cap to the ceiling"
+        );
+        assert!(
+            rim_exceeds_size_cap(&boundary_loop, 0.0, false, options),
+            "without a selection the option limit applies"
+        );
+    }
+
+    #[test]
+    fn rim_perimeter_cap_is_exceeded_only_above_the_limit() {
+        let options = MeshEditOptions {
+            max_rim_perimeter_mm: Some(2.0),
+            ..MeshEditOptions::default()
+        };
+        let boundary_loop = [0_usize, 1, 2];
+        assert!(!rim_exceeds_size_cap(&boundary_loop, 2.0, false, options));
+        assert!(rim_exceeds_size_cap(&boundary_loop, 2.5, false, options));
+    }
 }

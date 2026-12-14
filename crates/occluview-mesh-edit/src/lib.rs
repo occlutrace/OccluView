@@ -1,22 +1,6 @@
-//! Mesh editing for `occluview-core` meshes: pure geometry edits with their
-//! validation, plus the adapter that runs those edits on the core model.
-//!
-//! Face edits reject point clouds. `delete_selected_faces` and
-//! `crop_to_selected_faces` need one selection bit per triangle, `invert_orientation`
-//! takes an optional one, and all three recompute normals from the output winding.
-//! `fill_holes` and `fill_selected_holes` close boundary loops in indexed triangles;
-//! with `heal_boundary_rims` they first weld an STL-style soup. `repair_mesh` runs
-//! the repair pipeline, including a rim-fill pass; `split_bridge` cuts a closed
-//! oriented manifold with a separator disc. `plane_section` intersects a mesh with a
-//! plane into contour polylines, and `scene` does this per visible layer in world
-//! space. Kernel coordinates are millimeters in mesh space;
-//! `bridge_split_mesh_in_world` interprets its request in world space and returns
-//! source-local parts.
-//!
-//! The `*_in_mesh` functions adapt `occluview_core::Mesh` data. Those that rebuild
-//! a mesh keep the source name and the source texture when an output vertex has a
-//! non-zero UV; the component queries return indices only. No UI, renderer, or
-//! product CAD state.
+//! Mesh editing for `occluview-core` meshes: pure geometry edits and the core
+//! adapter. Face edits recompute normals; hole filling closes boundary loops;
+//! bridge splits cut closed manifolds; plane sections produce contours.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
@@ -34,7 +18,6 @@
     )
 )]
 
-// Edits, selection and reports.
 mod component_pick;
 mod components;
 mod core_adapter;
@@ -45,7 +28,6 @@ mod repair;
 mod types;
 mod validate;
 
-// Hole filling and boundary-loop capping.
 mod cap_delaunay;
 mod cap_fair;
 mod cap_guard;
@@ -60,13 +42,11 @@ mod holes_gate;
 mod holes_region;
 mod holes_walk;
 
-// Bridge splitting, plane sections and scene contours.
 mod bridge_split;
 pub mod scene;
 mod section;
 mod world_bridge_split;
 
-// Shared topology, buffers and numeric helpers.
 mod adjacency;
 mod attributes;
 mod error;

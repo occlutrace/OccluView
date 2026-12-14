@@ -1,38 +1,53 @@
+mod gesture;
+
+mod scene_sync;
+
+mod face_selection;
+
+mod screen_polygon;
+
+mod selection_commands;
+
+mod face_selection_set;
+
+mod session;
+
+mod state;
+
+mod undo;
+
+#[cfg(test)]
+mod controller_tests;
 #[cfg(test)]
 mod multi_layer_selection_tests;
 #[cfg(test)]
-mod controller_tests;
-mod gesture;
-mod scene_sync;
-#[cfg(test)]
 mod scene_sync_tests;
-mod selection;
-mod selection_geometry;
-mod selection_ops;
-mod selection_set;
-mod session;
 #[cfg(test)]
 mod session_multi_layer_tests;
 #[cfg(test)]
 mod session_tests;
-pub(crate) mod state;
 #[cfg(test)]
 mod state_tests;
-mod undo;
+#[cfg(test)]
+mod test_accessors;
+#[cfg(test)]
+mod test_fixtures;
+
+use occluview_core::SceneMeshId;
 
 use crate::app::workspace::history::{
     DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT, EditCheckpointId, HistoryCommandId,
     HistoryDirection, HistoryStepInfo, WorkspaceHistory, WorkspaceHistoryHandle,
 };
 use crate::app::workspace::id::SceneKey;
-use occluview_core::SceneMeshId;
-pub(crate) use selection::ScreenPolygonSelectionRequest;
-use selection_set::FaceSelectionSet;
-pub(crate) use gesture::SelectGesture;
-pub(crate) use state::{EditModeCommand, EditModeState, EditSessionToken};
-// History/session enums are consumed by tests across modules only.
+
+pub(crate) use face_selection::ScreenPolygonSelectionRequest;
+use face_selection_set::FaceSelectionSet;
+use gesture::SelectGesture;
+use state::EditModeState;
+pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 #[cfg(test)]
-pub(crate) use state::{BusyFinish, LayerKey};
+pub(crate) use state::LayerKey;
 pub(in crate::edit_mode) use undo::checkpoint_bytes;
 pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
 
@@ -42,6 +57,8 @@ pub(crate) enum EditSessionStartFailure {
     HistoryCapacityUnavailable,
 }
 
+/// Edit-mode state for one document: per-layer face marks, the session and busy
+/// state machine, and the scene-scoped undo journal.
 pub(crate) struct EditModeController {
     state: EditModeState,
     history: WorkspaceHistoryHandle,
@@ -66,6 +83,7 @@ impl Default for EditModeController {
 }
 
 impl EditModeController {
+    /// Controller over a new journal with the given step and byte limits, scoped to no scene.
     pub(crate) fn new(max_undo_count: usize, max_undo_bytes: usize) -> Self {
         Self::new_with_history(
             WorkspaceHistory::shared(max_undo_count, max_undo_bytes),
@@ -73,6 +91,9 @@ impl EditModeController {
         )
     }
 
+    /// Controller over a journal shared with the workspace, recording steps under
+    /// `scene_key` and keeping the journal's limits at or below `max_undo_count`
+    /// steps and `max_undo_bytes` bytes.
     pub(crate) fn new_for_scene(
         history: WorkspaceHistoryHandle,
         scene_key: SceneKey,
@@ -118,7 +139,7 @@ impl EditModeController {
         matches!(self.gesture, SelectGesture::Object)
     }
 
-    /// Arm or disarm lasso capture. Returns true when the gesture changed.
+    /// Arm or disarm lasso capture; disarming returns to marquee. True when the gesture changed.
     pub(crate) fn set_lasso_armed(&mut self, armed: bool) -> bool {
         self.set_gesture(if armed {
             SelectGesture::Lasso
@@ -127,6 +148,7 @@ impl EditModeController {
         })
     }
 
+    /// Arm or disarm object mode; disarming returns to marquee. True when the gesture changed.
     pub(crate) fn set_object_mode(&mut self, active: bool) -> bool {
         self.set_gesture(if active {
             SelectGesture::Object
@@ -155,6 +177,7 @@ impl EditModeController {
         self.edit_checkpoint.is_some()
     }
 
+    /// The failure recorded by the last `begin_face_selection`, consumed on read.
     pub(crate) fn take_session_start_failure(&mut self) -> Option<EditSessionStartFailure> {
         self.session_start_failure.take()
     }
@@ -168,28 +191,14 @@ impl EditModeController {
         true
     }
 
-    #[cfg(test)]
-    pub(crate) fn state(&self) -> &EditModeState {
-        &self.state
-    }
-
-    #[cfg(test)]
-    pub(crate) fn active_layer(&self) -> Option<LayerKey> {
-        self.state.active_layer()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn undo_len(&self) -> usize {
-        self.history.borrow().undo_len(self.history_scope)
-    }
-
     pub(crate) fn next_history_step(&self, direction: HistoryDirection) -> Option<HistoryStepInfo> {
         self.history
             .borrow()
             .top_step(self.history_scope, direction)
     }
 
-    /// Move to a fresh scene lifetime after Replace.
+    /// Start a new scene lifetime under `new_key`; the session and the previous
+    /// scope's steps are dropped.
     pub(crate) fn rebind_scene_scope(&mut self, new_key: SceneKey) {
         self.clear();
         self.history_scope = Some(new_key);

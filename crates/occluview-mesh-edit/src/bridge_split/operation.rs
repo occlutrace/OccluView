@@ -4,6 +4,7 @@ use super::cap::{
     cap_open_part_with_provenance, cap_surface_part_best_effort_with_provenance,
 };
 use super::clip::{clip_bridge_open, clip_bridge_surface_open};
+use super::lineage::ClipProvenance;
 use super::validate::{
     validate_separation, validate_output, validate_vertex_attributes,
     validate_vertex_positions_and_uvs,
@@ -11,17 +12,14 @@ use super::validate::{
 use super::{BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};
 use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers};
 
-/// Split one closed bridge mesh into two closed parts.
-///
-/// The mesh is cut at `±kerf_mm / 2` around the separator plane; `part_a` is the
-/// positive side of `request.normal` and `part_b` the negative side. Input buffers
-/// are not modified. All-or-nothing: a failing rim, cap or output check returns an
-/// error and no partial result.
-///
+/// Split one single closed, oriented manifold bridge mesh into two closed parts at the planes
+/// `±kerf_mm / 2` along the normalized `request.normal` through `request.center`.
+/// Part A is the positive side and part B the negative side.
 /// # Errors
-///
-/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, a bad
-/// disc, a missed cut, or output that fails validation.
+/// Returns [`BridgeSplitError`] for malformed buffers, empty, degenerate, disconnected or
+/// non-manifold input, an invalid request, a disc that is too small or above the limit, a
+/// missed or tangent cut, a damaged or ambiguous cut rim, a failed cap, invalid capped output,
+/// or parts closer than `kerf_mm`.
 pub fn split_bridge(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -29,7 +27,6 @@ pub fn split_bridge(
     let prepared = clone_with_rebuilt_normals(mesh)?;
     let open = clip_bridge_open(&prepared, request)?;
     let normal = request.normal.as_dvec3().normalize();
-    // Caps face out of each part: -normal for the positive side, +normal for the negative side.
     let (positive_mesh, positive_loop_count) =
         cap_open_part_with_provenance(
             open.part_a,
@@ -62,16 +59,12 @@ pub fn split_bridge(
     })
 }
 
-/// Clip an open surface and cap only simple closed cut rims.
-///
-/// The mesh is cut at `±kerf_mm / 2` around the separator plane; `part_a` is the
-/// positive side of `request.normal`. Capping is best effort, so open borders stay
-/// open and `report.parts_closed` is always false.
-///
+/// Clip one triangle mesh surface and cap only simple closed cut rims; a refused rim stays
+/// open, so the parts may remain open and `report.parts_closed` is false.
 /// # Errors
-///
-/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, a bad
-/// disc, a missed cut, or output that fails validation.
+/// Returns [`BridgeSplitError`] for malformed buffers, an invalid request, a disc that is too
+/// small or above the limit, a missed or tangent cut, non-finite output attributes, or parts
+/// closer than `kerf_mm`.
 pub fn split_bridge_surface(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -108,7 +101,6 @@ pub fn split_bridge_surface(
     })
 }
 
-/// Clone the mesh with normals rebuilt from winding; the caller's buffers stay untouched.
 fn clone_with_rebuilt_normals(
     mesh: &MeshEditBuffers,
 ) -> Result<MeshEditBuffers, BridgeSplitError> {
@@ -119,10 +111,11 @@ fn clone_with_rebuilt_normals(
     Ok(prepared)
 }
 
+/// Cap a surface part, falling back to the strict rim walker and then to the uncapped part.
 fn cap_surface_rims_best_effort(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
-    provenance: &super::clip::ClipProvenance,
+    provenance: &ClipProvenance,
     expected_normal: DVec3,
 ) -> (MeshEditBuffers, usize) {
     match cap_surface_part_best_effort_with_provenance(
@@ -139,7 +132,7 @@ fn cap_surface_rims_best_effort(
             expected_normal,
         ) {
             Ok((capped, loops)) => (capped, loops),
-            // Open or branching cut paths stay uncapped: filling across anatomy is worse.
+            // Open or branching cut paths stay uncapped and report zero capped loops.
             Err(_) => (mesh, 0),
         },
     }

@@ -6,12 +6,10 @@ use super::primitive::emit_primitive;
 use super::schema;
 use crate::error::FormatError;
 
-/// Nodes already entered; a repeated index is malformed, which bounds cycles and
-/// rejects shared child nodes.
+/// Nodes already entered; a repeat is malformed, bounding cycles and shared children.
 struct VisitedNodes(Vec<bool>);
 
-/// Node nesting limit, root at 0; a node at depth `MAX_NODE_DEPTH` is rejected
-/// before it recurses.
+/// Exclusive node nesting bound; a node at this depth is rejected.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
@@ -39,7 +37,7 @@ enum SceneMaterial {
     Assigned(usize),
 }
 
-/// One document traversal: builder, material state and a visit set spanning every root.
+/// Walks the scene nodes and appends their triangle primitives to one builder.
 pub(super) struct SceneWalk<'a> {
     doc: &'a schema::Document,
     bin_chunk: &'a [u8],
@@ -64,7 +62,6 @@ impl<'a> SceneWalk<'a> {
         }
     }
 
-    /// Emit `node_idx` and everything under it, placed by `parent_transform`.
     pub(super) fn emit_node(
         &mut self,
         node_idx: usize,
@@ -73,7 +70,6 @@ impl<'a> SceneWalk<'a> {
         self.node_at_depth(node_idx, parent_transform, 0)
     }
 
-    /// Material index shared by every emitted primitive, if the walk saw one.
     pub(super) fn material(&self) -> Option<usize> {
         match self.material {
             SceneMaterial::Assigned(index) => Some(index),
@@ -196,5 +192,45 @@ mod tests {
         let error = node_transform(&node).expect_err("a four-element matrix is malformed");
         assert!(matches!(&error, FormatError::Malformed { .. }), "{error}");
         assert!(error.to_string().contains("16"), "{error}");
+    }
+
+    #[test]
+    fn a_node_reference_out_of_range_is_rejected() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({}))
+            .expect("empty document");
+        let mut builder = MeshBuilder::new();
+        let mut walk = SceneWalk::new(&doc, &[], &mut builder);
+        let error = walk
+            .emit_node(0, Mat4::IDENTITY)
+            .expect_err("a node index past the document must be rejected");
+        assert!(error.to_string().contains("node out of range"), "{error}");
+    }
+
+    #[test]
+    fn a_mesh_reference_out_of_range_is_rejected() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "nodes": [{"mesh": 1}]
+        }))
+        .expect("node with an unknown mesh");
+        let mut builder = MeshBuilder::new();
+        let mut walk = SceneWalk::new(&doc, &[], &mut builder);
+        let error = walk
+            .emit_node(0, Mat4::IDENTITY)
+            .expect_err("a mesh index past the document must be rejected");
+        assert!(error.to_string().contains("mesh out of range"), "{error}");
+    }
+
+    #[test]
+    fn a_zero_rotation_quaternion_leaves_the_node_unrotated() {
+        let node: schema::Node = serde_json::from_value(serde_json::json!({
+            "rotation": [0.0, 0.0, 0.0, 0.0],
+            "translation": [1.0, 2.0, 3.0]
+        }))
+        .expect("node with a zero quaternion");
+        let transform = node_transform(&node).expect("zero rotation");
+        assert_eq!(
+            transform.transform_point3(Vec3::new(1.0, 0.0, 0.0)),
+            Vec3::new(2.0, 2.0, 3.0)
+        );
     }
 }

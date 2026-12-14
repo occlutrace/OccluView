@@ -4,9 +4,7 @@ use super::{
 };
 
 /// Split selected triangles into edge-connected components.
-///
-/// Soup input is welded first; triangles joined only at a vertex stay separate.
-/// Components and members are ascending.
+/// Soup input is welded first; triangles joined only at a vertex stay separate, and output is ascending.
 ///
 /// # Errors
 /// Fails on point clouds, malformed triangles, or a mismatched selection.
@@ -40,7 +38,6 @@ pub fn selected_connected_components(
     Ok(group_by_root(&dense, &mut union_find))
 }
 
-/// Union triangles sharing an undirected edge.
 fn union_shared_edges(
     indices: &[u32],
     dense: &[usize],
@@ -77,7 +74,6 @@ fn union_shared_edges(
     Ok(())
 }
 
-/// Bucket dense triangles by root, keeping members and components ascending.
 fn group_by_root(dense: &[usize], union_find: &mut UnionFind) -> Vec<Vec<usize>> {
     let mut root_slot = vec![usize::MAX; dense.len()];
     let mut components: Vec<Vec<usize>> = Vec::new();
@@ -252,7 +248,6 @@ mod tests {
         assert!(components.is_empty());
     }
 
-    /// Explode a welded mesh into STL soup: three fresh vertices per corner.
     fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
         let mut vertices = Vec::with_capacity(mesh.indices.len());
         let mut indices = Vec::with_capacity(mesh.indices.len());
@@ -348,7 +343,6 @@ mod tests {
 
     #[test]
     fn single_triangle_soup_island_is_a_valid_component() {
-        // A tiny sliver island (one triangle) is still a valid, panic-free part.
         let mesh = MeshEditBuffers {
             vertices: vec![
                 EditVertex::at([0.0, 0.0, 0.0]),

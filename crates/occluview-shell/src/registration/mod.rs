@@ -1,13 +1,6 @@
 //! Self-registration for the shell DLL and the shell-association notification.
-//!
-//! `DllRegisterServer` writes both handler CLSIDs, the approved-extension and
-//! preview-handler lists, the per-extension and `SystemFileAssociations` handler
-//! keys and, when the app exe sits beside the DLL, the `MeshFile.{EXT}` ProgIDs,
-//! `.ext` fallback values, Open with entries and file icons.
-//!
-//! `DllUnregisterServer` deletes the CLSID and ProgID trees unconditionally and
-//! removes the handler, `.ext` default, Open with and icon values that name
-//! OccluView. A missing key counts as success.
+//! `DllRegisterServer` writes the handler CLSIDs, extension lists and per-extension keys.
+//! `DllUnregisterServer` removes them best effort; a missing key counts as success.
 
 // FFI needs raw pointers and ABI casts; the matching lints are relaxed here.
 #![allow(
@@ -27,6 +20,11 @@ mod clsid;
 mod paths;
 mod registry;
 
+use windows::Win32::Foundation::{E_FAIL, S_OK};
+use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
+use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+use windows::core::{HRESULT, HSTRING};
+
 use associations::{
     LEGACY_OCCLUVIEW_PROGID, register_extension, register_extension_fallback, register_open_with,
     register_preview_extension, register_progid, register_system_extension,
@@ -44,15 +42,8 @@ use registry::delete_tree;
 
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID, own_unpinned_dll_module};
 use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
-use windows::Win32::Foundation::{E_FAIL, S_OK};
-use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
-use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
-use windows::core::{HRESULT, HSTRING};
 
-/// Register the shell DLL.
-///
-/// Writes the CLSIDs, handler lists, per-extension keys, ProgIDs, Open with
-/// entries and icons. Returns `E_FAIL` if any write fails.
+/// Register the shell DLL; returns `E_FAIL` if any write fails.
 #[no_mangle]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -68,10 +59,7 @@ pub extern "system" fn DllRegisterServer() -> HRESULT {
     )
 }
 
-/// Unregister the shell DLL.
-///
-/// Removes the CLSIDs, handler lists, per-extension keys and ownership-marked
-/// ProgID and icon values. Returns `E_FAIL` if a CLSID removal fails.
+/// Unregister the shell DLL; returns `E_FAIL` when a CLSID removal fails.
 #[no_mangle]
 pub extern "system" fn DllUnregisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -87,7 +75,7 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
     )
 }
 
-/// Write every registry entry; idempotent, and ProgID registration needs the app exe beside the DLL.
+/// Write every registry entry in order; a failure leaves earlier writes in place.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;
@@ -132,20 +120,20 @@ fn unregister_all() -> windows::core::Result<()> {
     let _ = unregister_approved_shell_extension();
     let _ = unregister_preview_handlers_list();
     for &ext in SUPPORTED_EXTENSIONS {
-        unregister_extension_entries(ext, app_path.as_ref());
+        unregister_extension_entries(ext, app_path.as_ref(), &dll_path);
     }
     let _ = delete_tree(&HSTRING::from(LEGACY_OCCLUVIEW_PROGID));
     notify_shell_associations_changed();
     Ok(())
 }
 
-fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>) {
+fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>, dll_path: &HSTRING) {
     let _ = unregister_extension(ext);
     let _ = unregister_preview_extension(ext);
     let _ = unregister_system_extension(ext);
     let _ = unregister_system_preview_extension(ext);
     let _ = unregister_open_with(ext);
-    let _ = unregister_extension_fallback(ext, app_path);
+    let _ = unregister_extension_fallback(ext, app_path, dll_path);
     let _ = unregister_progid(ext);
 }
 

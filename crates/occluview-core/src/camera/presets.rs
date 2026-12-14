@@ -6,35 +6,35 @@ use crate::bbox::Aabb;
 
 use super::{framing::fit_orthographic_view, Camera};
 
-/// Named dental viewpoints: occlusal, buccal, lingual, mesial and distal.
+/// Named dental viewpoints; occlusal looks down, the others along ±X or ±Z.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
-    /// Occlusal, raised above the occlusal plane.
+    /// Looking down at the model.
     Occlusal,
-    /// Buccal, from +Z.
+    /// View from +Z, looking along -Z.
     Buccal,
-    /// Lingual, from -Z.
+    /// View from -Z, looking along +Z.
     Lingual,
-    /// Mesial, from +X.
+    /// View from +X, looking along -X.
     Mesial,
-    /// Distal, from -X.
+    /// View from -X, looking along +X.
     Distal,
 }
 
 /// Principal axis direction used by the axis gizmo and axis snapping.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraAxisView {
-    /// Eye on the positive X side of the target.
+    /// Eye on the +X side, looking toward -X.
     PositiveX,
-    /// Eye on the negative X side of the target.
+    /// Eye on the -X side, looking toward +X.
     NegativeX,
-    /// Eye on the positive Y side of the target.
+    /// Eye above, looking down along -Y.
     PositiveY,
-    /// Eye on the negative Y side of the target.
+    /// Eye below, looking up along +Y.
     NegativeY,
-    /// Eye on the positive Z side of the target.
+    /// Eye on the +Z side, looking toward -Z.
     PositiveZ,
-    /// Eye on the negative Z side of the target.
+    /// Eye on the -Z side, looking toward +Z.
     NegativeZ,
 }
 
@@ -62,7 +62,7 @@ impl CameraAxisView {
         }
     }
 
-    /// Unit vector along this axis; the eye lies on this side of the target in this view.
+    /// Unit vector from the target toward the eye for this view.
     #[must_use]
     pub const fn direction(self) -> Vec3 {
         match self {
@@ -75,6 +75,7 @@ impl CameraAxisView {
         }
     }
 
+    /// Yaw and pitch in radians that place the eye on this axis.
     #[must_use]
     const fn axis_yaw_pitch(self) -> (f32, f32) {
         match self {
@@ -110,9 +111,7 @@ impl CameraPreset {
         }
     }
 
-    /// Frame `bbox`; centers the view on the box. Returns `Camera::default()`
-    /// for an empty or non-finite box, or when the fitted view height or eye
-    /// distance would not be finite.
+    /// Frame `bbox` for this preset; `Camera::default()` on an invalid box, a negative or non-finite `fovy`, a `fovy` at or above π, or a non-finite fit.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {
@@ -125,9 +124,16 @@ impl CameraPreset {
     }
 }
 
+/// Frame `bbox` at `yaw`/`pitch`; half diagonal (1 mm floor) radius; default on an invalid box, `fovy` or fit.
 fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
     let mut camera = Camera::default();
-    if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
+    if bbox.is_empty()
+        || !bbox.min.is_finite()
+        || !bbox.max.is_finite()
+        || !fovy.is_finite()
+        || fovy < 0.0
+        || fovy >= core::f32::consts::PI
+    {
         return camera;
     }
 
@@ -145,7 +151,7 @@ fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
 }
 
 impl Camera {
-    /// Snap the camera rig to an axis-aligned view around the orbit pivot.
+    /// Set yaw and pitch to axis and rotate target about orbit_pivot; distance and clip unchanged.
     pub fn snap_to_axis(&mut self, axis: CameraAxisView) {
         let orientation_before = self.resolved_orientation();
         let (yaw, pitch) = axis.axis_yaw_pitch();

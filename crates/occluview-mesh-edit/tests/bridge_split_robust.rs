@@ -1,17 +1,16 @@
-//! Robust-CSG bridge-split tests (feature `robust-csg`): overlap unioning,
-//! shared prepared sources, import-residue repair, and the disc safety ceiling.
+//! Robust-CSG bridge-split tests (feature `robust-csg`): f32-collapse fallback,
+//! overlap unioning, shared prepared sources, finite-disc bounds, and import-residue repair.
 
 #![cfg(feature = "robust-csg")]
 #![expect(
     clippy::expect_used,
-    reason = "fixtures use expect for setup"
+    reason = "tests use expect for fixture setup and split assertions"
 )]
 
 mod common;
 
 use std::sync::Arc;
 
-use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::{
@@ -19,6 +18,8 @@ use occluview_mesh_edit::{
     normalize_bridge_split_input, prepare_bridge_split_source, BridgeSplitError,
     BridgeSplitRequest, CoreBridgeSplitError, PreparedBridgeSplitSource,
 };
+
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 
 fn cube_with_precision_sliver() -> Mesh {
     let positions = [
@@ -196,6 +197,26 @@ fn prepared_overlap_source_is_thread_safe_and_reused() {
     assert_eq!(first.part_a.indices(), second.part_a.indices());
     assert_eq!(first.part_b.vertices(), second.part_b.vertices());
     assert_eq!(first.part_b.indices(), second.part_b.indices());
+
+    let concurrent = std::thread::scope(|scope| {
+        let left = scope.spawn(|| {
+            bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request)
+        });
+        let right = scope.spawn(|| {
+            bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request)
+        });
+        [
+            left.join().expect("left split thread").expect("left split"),
+            right.join().expect("right split thread").expect("right split"),
+        ]
+    });
+    for result in &concurrent {
+        assert_eq!(result.part_a.vertices(), first.part_a.vertices());
+        assert_eq!(result.part_a.indices(), first.part_a.indices());
+        assert_eq!(result.part_b.vertices(), first.part_b.vertices());
+        assert_eq!(result.part_b.indices(), first.part_b.indices());
+        assert_eq!(result.report, first.report);
+    }
 }
 
 #[test]

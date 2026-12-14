@@ -1,4 +1,4 @@
-//! Plane-mesh cross-section kernel; deterministic, on-plane vertices count as positive.
+//! Plane-mesh cross-sections: cuts indexed triangles into polyline contours.
 
 mod kernel;
 mod plane;

@@ -1,16 +1,6 @@
-//! Signed, offer-only update checks.
-//!
-//! [`check_for_update`] fetches `latest.json` and its detached minisign
-//! signature, verifies the signature against [`UPDATE_PUBKEYS`] before parsing,
-//! and offers a release only when it has higher semver precedence than the
-//! running build. [`download_update`] streams the artifact for [`PLATFORM`]
-//! under a fixed byte cap, checks its SHA-256 and signature, and renames it into
-//! place only when both match. [`verify_and_launch_installer`] repeats those
-//! checks on the stored file, then hands it to the OS.
-//!
-//! The shipped agent refuses plain HTTP, including redirect hops, and nothing is
-//! installed without an explicit call to the handoff. The `_with` variants take
-//! an explicit URL or key list instead of the compiled-in defaults.
+//! Signed, offer-only update checks. Fetches and verifies `latest.json` and offers
+//! a release only above the running semver; nothing is installed without an
+//! explicit handoff call, and plain HTTP is refused.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -39,12 +29,10 @@ pub const MANIFEST_SIG_URL: &str =
 /// Minisign public key for release manifests and installer artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
-/// Every key an installed copy accepts; the list permits staged key rotation.
+/// Every key an installed copy accepts.
 pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
-/// Manifest platform keys a release can carry; `scripts/write-latest-json.py`
-/// always writes the Windows and Linux entries and adds `macos-aarch64` only
-/// for a notarized package.
+/// Manifest platform keys a release can carry; macOS appears only when notarized.
 pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "macos-aarch64"];
 
 /// Wire-format version of `latest.json`; a field changing meaning bumps it.
@@ -60,6 +48,7 @@ pub const PLATFORM: &str = "windows-x86_64";
 /// Manifest platform key for a Linux x86_64 build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
+/// Manifest platform key for a macOS aarch64 build.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
 /// Manifest platform key for a build with no published artifact.
@@ -88,7 +77,7 @@ const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
 /// Failures raised while checking, downloading, verifying, or launching an update.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
-    /// Transport, HTTP status, or response-size limit failure, with its detail message.
+    /// Transport, HTTP status, or size-limit failure, with its message.
     #[error("update check failed: {0}")]
     Http(String),
     /// Manifest or installer signature did not verify against the trusted keys.
@@ -100,7 +89,7 @@ pub enum UpdateError {
     /// Installer exceeds the size limit, on disk or during download.
     #[error("update installer exceeds the size limit")]
     ArtifactTooLarge,
-    /// Manifest content is invalid or unsupported; holds the reason.
+    /// Manifest content is invalid or unsupported.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
     /// Release publishes no artifact for [`PLATFORM`].
@@ -109,7 +98,7 @@ pub enum UpdateError {
     /// File access, artifact body read, or process spawn failed.
     #[error("update download I/O error: {0}")]
     Io(#[from] std::io::Error),
-    /// Download directory was refused; holds the reason.
+    /// Download directory was refused.
     #[error("refusing to download an installer into a shared directory: {0}")]
     UnsafeDownloadDir(String),
     /// In-app install is not available on this system.
@@ -149,7 +138,7 @@ struct PlatformArtifact {
 }
 
 impl AvailableUpdate {
-    /// Report whether an installer artifact exists for this platform.
+    /// Whether an installer artifact exists for this platform.
     #[must_use]
     pub fn downloadable(&self) -> bool {
         self.artifact.is_some()

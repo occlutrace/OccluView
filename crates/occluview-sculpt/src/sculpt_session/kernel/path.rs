@@ -20,7 +20,6 @@ impl SculptSession {
         self.dab_path.len() >= 2
     }
 
-    /// Distance in millimeters of `position` from the swept path, or from `center` for a press or hold.
     pub(super) fn support_distance(&self, position: DVec3, center: DVec3) -> f64 {
         if self.path_is_active() {
             self.path_distance(position)
@@ -29,8 +28,7 @@ impl SculptSession {
         }
     }
 
-    /// Per-step policy: the per-dab operation, candidate and journal budgets scale with
-    /// the number of dabs the swept step stands for.
+    /// Standard remesh policy with the per-dab operation, candidate and journal byte caps scaled by `step_dabs`.
     pub(super) fn step_remesh_policy(&self) -> RemeshPolicy {
         let mut policy = RemeshPolicy::standard();
         let dabs = self.step_dabs();
@@ -40,7 +38,6 @@ impl SculptSession {
         policy
     }
 
-    /// Dab doses the swept path stands for: path length over dab spacing, capped.
     pub(super) fn step_dabs(&self) -> usize {
         if !self.path_is_active() || !(self.dab_path_spacing > 0.0) {
             return 1;
@@ -66,8 +63,7 @@ impl SculptSession {
             .fold(f64::INFINITY, f64::min)
     }
 
-    /// Length-weighted mean stamp weight at `point` over the swept path; zero when the
-    /// path has no length.
+    /// Length-weighted mean stamp weight at `point`, clamped to `[0, 1]`; zero when the path has no length.
     pub(super) fn path_mean_stamp(&self, point: DVec3, radius: f64) -> f64 {
         let mut stamped = 0.0;
         let mut length = 0.0;
@@ -84,7 +80,6 @@ impl SculptSession {
         }
     }
 
-    /// Candidate groups within `radius` plus half the longest segment; the caller filters.
     pub(super) fn path_candidates(&mut self, radius: f64, out: &mut Vec<u32>) {
         out.clear();
         let longest = self

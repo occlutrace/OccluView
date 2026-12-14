@@ -1,30 +1,45 @@
-//! Application integration for contact readings and their viewport display.
+//! Contact readings for one viewport: open and close a pair, keep the reading
+//! in step with the scene, submit measurements, and turn answers into per-layer
+//! paint sources. The reading's state and worker live in `crate::contact`.
+//!
+//! The strip, details popover, and pointer readout live in `bar`, `details`, and
+//! `hover`.
 
-pub(super) mod bar;
-pub(super) mod details;
+mod bar;
+mod details;
 mod hover;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod layout_tests;
+
+pub(in crate::app) use bar::occupied_contact_bar_rect;
+pub(in crate::app) use details::contact_details_rect;
+
+use std::sync::Arc;
 
 use eframe::egui;
 use occluview_contact::ContactLengthUnit;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
-use occluview_render::{ContactFieldTexels, ContactPaintSource, GpuMeshUniform};
-use std::sync::Arc;
+use occluview_render::{
+    ContactFieldTexels, ContactPaintSource, GpuMeshUniform, PreparedSceneSource,
+    PreparedSceneTopology, PreparedSceneUpdate,
+};
 
 use super::SceneContext;
 use crate::app_settings::UnitDisplay;
 use crate::contact::worker::{ContactCompletion, ContactFailure, ContactJob, ContactOutcome};
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::contact::state::{
-    can_read_contacts, contact_job_keys, ContactLayerField, ContactPair, ContactRequest,
-    ContactState, ContactStatus, CONTACT_FIELD_TEXTURE_WIDTH,
+    ContactLayerField, ContactPair, ContactRequest, ContactState, ContactStatus,
 };
+use crate::contact::{can_read_contacts, contact_job_keys, CONTACT_FIELD_TEXTURE_WIDTH};
 
 impl SceneContext<'_> {
     pub(super) fn apply_contact_context_action(
         &mut self,
         scene: &Scene,
-        request: crate::layer_actions::LayerContextRequest,
+        request: LayerContextRequest,
     ) {
         let Some(entry) = scene.meshes().get(request.index) else {
             return;
@@ -33,7 +48,7 @@ impl SceneContext<'_> {
             return;
         }
         match request.action {
-            crate::layer_actions::LayerContextAction::Contacts => {
+            LayerContextAction::Contacts => {
                 let label = crate::layers_overlay::layer_label(
                     &self.document.current_paths,
                     entry,
@@ -47,7 +62,7 @@ impl SceneContext<'_> {
                     ));
                 }
             }
-            crate::layer_actions::LayerContextAction::HideContacts
+            LayerContextAction::HideContacts
                 if self.tools.contacts.is_open() =>
             {
                 let ctx = self.ui.repaint_ctx.clone();
@@ -63,7 +78,7 @@ impl SceneContext<'_> {
     }
 
     pub(super) fn begin_contacts_from_layer(&mut self, scene: &Scene, layer: SceneMeshId) -> bool {
-        let Some(antagonist) = crate::contact::state::antagonist_for(scene, layer) else {
+        let Some(antagonist) = crate::contact::antagonist_for(scene, layer) else {
             // The scene may have changed since the menu was drawn.
             self.scene_ui.status_message = Some(
                 self.ui
@@ -100,6 +115,16 @@ impl SceneContext<'_> {
         // Re-prepare layers without the contact fields.
         self.mark_scene_materials_changed();
         ctx.request_repaint();
+    }
+
+    /// Change the patch rule; stored fields are dropped and the reading is measured again.
+    pub(super) fn set_contacts_flatten_patches(&mut self, next: bool) {
+        if !self.tools.contacts.set_flatten_patches(next) {
+            return;
+        }
+        self.tools.contacts.drop_fields();
+        self.mark_scene_materials_changed();
+        self.submit_contacts_job();
     }
 
     pub(super) fn sync_contacts_with_scene(&mut self, ctx: &egui::Context) {
@@ -236,14 +261,14 @@ impl SceneContext<'_> {
                 flatten_patches: flatten,
             },
         });
-        let Some(id) = submitted else {
+        let Some(request_id) = submitted else {
             tracing::warn!("contact reading could not be submitted to its worker");
             self.tools.contacts.mark_unavailable(keys);
             return;
         };
         self.tools
             .contacts
-            .mark_submitted(ContactRequest { id, keys, pair }, status);
+            .mark_submitted(ContactRequest { request_id, keys, pair }, status);
     }
 
     fn completion_still_describes_the_scene(&self, request: &ContactRequest) -> bool {
@@ -289,7 +314,7 @@ impl SceneContext<'_> {
         if !self.completion_still_describes_the_scene(&request) {
             self.tools
                 .contacts
-                .mark_answer_dropped(request.id, request.keys);
+                .mark_answer_dropped(request.request_id, request.keys);
             return true;
         }
         match completion.outcome {
@@ -308,7 +333,7 @@ impl SceneContext<'_> {
                     contacts = stats.contacts,
                     "contact field applied"
                 );
-                // The request ceiling is refused by wgpu; use the granted limit.
+                // Pack to the limit wgpu granted; it refuses a texture above that size.
                 let texture_limit = self.render.granted_texture_dimension();
                 let Some((subject_field, antagonist_field)) = pack_fields(
                     &mut self.tools.contacts,
@@ -318,7 +343,7 @@ impl SceneContext<'_> {
                     texture_limit,
                 ) else {
                     self.tools.contacts.mark_failed(
-                        request.id,
+                        request.request_id,
                         request.keys,
                         ContactFailure::WorkerFailed,
                     );
@@ -334,7 +359,7 @@ impl SceneContext<'_> {
                     // answer or its request stays in flight.
                     self.tools
                         .contacts
-                        .mark_answer_dropped(request.id, request.keys);
+                        .mark_answer_dropped(request.request_id, request.keys);
                     return true;
                 }
                 if diagnostics.subject_measured == 0 && diagnostics.antagonist_measured == 0 {
@@ -347,7 +372,7 @@ impl SceneContext<'_> {
             ContactOutcome::Failed(failure) => {
                 self.tools
                     .contacts
-                    .mark_failed(request.id, request.keys, failure)
+                    .mark_failed(request.request_id, request.keys, failure)
             }
         }
     }
@@ -367,13 +392,13 @@ impl SceneContext<'_> {
     pub(super) fn prepared_scene_sources<'a>(
         &self,
         scene: &'a Scene,
-    ) -> Vec<occluview_render::PreparedSceneSource<'a>> {
+    ) -> Vec<PreparedSceneSource<'a>> {
         scene
             .meshes()
             .iter()
             .map(|entry| {
                 let (uniform, contact) = self.prepared_layer_paint(entry);
-                occluview_render::PreparedSceneSource {
+                PreparedSceneSource {
                     mesh: &entry.mesh,
                     uniform,
                     visible: entry.visible,
@@ -387,14 +412,14 @@ impl SceneContext<'_> {
     pub(super) fn prepared_scene_updates(
         &self,
         scene: &Scene,
-    ) -> Vec<occluview_render::PreparedSceneUpdate> {
+    ) -> Vec<PreparedSceneUpdate> {
         scene
             .meshes()
             .iter()
             .map(|entry| {
                 let (uniform, contact) = self.prepared_layer_paint(entry);
-                occluview_render::PreparedSceneUpdate {
-                    topology: occluview_render::PreparedSceneTopology::from_mesh(&entry.mesh),
+                PreparedSceneUpdate {
+                    topology: PreparedSceneTopology::from_mesh(&entry.mesh),
                     uniform,
                     visible: entry.visible,
                     wireframe: entry.wireframe,
@@ -426,6 +451,27 @@ fn contact_length_unit(unit: UnitDisplay) -> ContactLengthUnit {
     match unit {
         UnitDisplay::Millimeters => ContactLengthUnit::Millimeters,
         UnitDisplay::Inches => ContactLengthUnit::Inches,
+    }
+}
+
+pub(super) fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
+    match status {
+        ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
+        // A drag, a moved scene, or a discarded answer leaves a measurement owed.
+        ContactStatus::Remeasuring => {
+            crate::i18n::message_id!("contact-status-remeasuring-hint")
+        }
+        ContactStatus::NeedsAntagonist => {
+            crate::i18n::message_id!("contact-status-needs-second-hint")
+        }
+        ContactStatus::SubjectUnusable => {
+            crate::i18n::message_id!("contact-status-subject-unusable-hint")
+        }
+        ContactStatus::AntagonistUnusable => {
+            crate::i18n::message_id!("contact-status-antagonist-unusable-hint")
+        }
+        ContactStatus::NoOverlap => crate::i18n::message_id!("contact-status-no-overlap-hint"),
+        ContactStatus::Failed(_) => crate::i18n::message_id!("contact-status-failed-hint"),
     }
 }
 
@@ -466,7 +512,7 @@ fn field_texel_width(field: Option<&ContactLayerField>) -> u32 {
 
 /// Pack one field. `texture_limit` is the granted `max_texture_dimension_2d`.
 fn pack_contact_field(values: &[f32], texture_limit: u32) -> Option<Arc<ContactFieldTexels>> {
-    let width = crate::contact::state::contact_field_width(values.len(), texture_limit)?;
+    let width = crate::contact::contact_field_width(values.len(), texture_limit)?;
     let packed = occluview_contact::pack_field_texels(values, width);
     ContactFieldTexels::new(packed.rgba, packed.width, packed.height).map(Arc::new)
 }

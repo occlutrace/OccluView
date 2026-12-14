@@ -7,6 +7,8 @@ between members must point from a higher rank to a lower one.
 
 Ranks are non-negative integers.
 
+Exit status 2 means cargo metadata could not be run.
+
 Run from the repository root.
 """
 import json
@@ -48,14 +50,26 @@ def check_ranks(metadata):
 
 def main():
     """Check workspace layer ranks from cargo metadata and return the exit status."""
-    metadata = json.loads(
-        subprocess.run(
+    try:
+        result = subprocess.run(
             ["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
             check=True,
             capture_output=True,
             text=True,
-        ).stdout
-    )
+        )
+    except FileNotFoundError:
+        print("layer ranks: cargo was not found on PATH", file=sys.stderr)
+        return 2
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.strip()
+        suffix = f": {detail}" if detail else ""
+        message = (
+            "layer ranks: cargo metadata failed with exit status "
+            f"{error.returncode}{suffix}"
+        )
+        print(message, file=sys.stderr)
+        return 2
+    metadata = json.loads(result.stdout)
     problems = check_ranks(metadata)
     for problem in problems:
         print(problem, file=sys.stderr)

@@ -1,11 +1,13 @@
-//! Per-layer section contours for a `Scene`, in world space (`f64`). Point clouds
-//! and invisible layers contribute none.
+//! Plane sections of a `Scene`, in world space (`f64`); point clouds and hidden layers contribute nothing.
+
+use std::sync::Arc;
+
+use glam::{Affine3A, DAffine3, DMat3, DVec3};
+
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
-use glam::{Affine3A, DAffine3, DMat3, DVec3};
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
-use std::sync::Arc;
 
 fn contributes_contour(entry: &SceneMesh) -> bool {
     !entry.mesh.is_point_cloud() && entry.visible
@@ -14,21 +16,21 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 /// The section contour of one scene layer, in world space (`f64`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerSection {
-    /// Scene layer that produced these contours.
+    /// `Scene` mesh id of the layer these contours came from.
     pub layer_id: SceneMeshId,
-    /// Contours in world space (`f64`), one entry per connected section curve.
+    /// Contours in world space, ordered by their first point.
     pub polylines: Vec<SectionPolyline>,
 }
 
 /// Per-layer section contours for a scene, in world space (`f64`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
-    /// Contours per contributing layer; point clouds and hidden layers are omitted.
+    /// One entry per visible triangle mesh that produced a contour.
     pub per_layer: Vec<LayerSection>,
 }
 
 impl SceneSection {
-    /// Compute world-space contours for every included layer.
+    /// Compute world-space contours for every visible triangle mesh layer.
     #[must_use]
     pub fn compute(scene: &Scene, plane: SectionPlane) -> Self {
         let mut per_layer = Vec::new();
@@ -164,8 +166,7 @@ impl SectionCache {
         Self::default()
     }
 
-    /// Returns the cached section when the scene and plane fingerprint match,
-    /// otherwise computes and caches a new one.
+    /// Returns the cached section on a hit, otherwise computes and caches one.
     pub fn get_or_compute(&mut self, scene: &Scene, plane: SectionPlane) -> Arc<SceneSection> {
         let key = section_key(scene, plane);
         if let Some((cached_key, cached)) = &self.cached {

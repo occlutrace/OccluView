@@ -8,8 +8,6 @@ pub use bytes::{
     FileBytes, OpenedFileBytes, read_file_bytes, read_file_bytes_with_limit,
     read_opened_file_bytes_with_limit,
 };
-#[cfg(test)]
-pub(crate) use batch::import_batches;
 
 use std::path::Path;
 
@@ -18,58 +16,39 @@ use occluview_core::Mesh;
 use crate::dispatch::LoadedMesh;
 use crate::error::FormatError;
 
-/// Default file-size limit for the path-based readers, in bytes (1 GiB).
+/// Default file-size limit for the path-based readers, in bytes.
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
-/// Byte budget used to group one import batch; a batch always takes its first file.
+/// Byte budget for grouping one import batch; a batch always takes its first file.
 pub const IMPORT_BATCH_BUDGET_BYTES: u64 = 512 << 20;
 
 /// Maximum files in one import batch, parsed in parallel.
 pub const IMPORT_PARALLELISM: usize = 2;
 
 /// Read one file into a mesh using reconstructed shading.
-///
-/// A companion image beside the file is attached when the mesh has texture
-/// coordinates. A missing image is not an error.
-///
 /// # Errors
-///
-/// Returns [`FormatError`] when the format is unsupported or deferred, the file
-/// exceeds [`MAX_IMPORT_BYTES`], the memory estimate exceeds the import budget,
-/// the file cannot be read, or the reader rejects its bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file(path: &Path) -> Result<Mesh, FormatError> {
     read_file_loaded(path).map(|loaded| loaded.mesh)
 }
 
 /// Read one file into geometry plus its format and unit interpretation, using reconstructed shading.
-///
 /// # Errors
-///
-/// Returns [`FormatError`] when the format is unsupported or deferred, the file
-/// exceeds [`MAX_IMPORT_BYTES`], the memory estimate exceeds the import budget,
-/// the file cannot be read, or the reader rejects its bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_loaded(path: &Path) -> Result<LoadedMesh, FormatError> {
     read_file_loaded_shaded(path, crate::MeshShading::Reconstructed)
 }
 
-/// Read one file into a mesh, applying the chosen shading where supported.
-///
+/// Read one file into a mesh with the chosen shading where supported.
 /// # Errors
-///
-/// Returns [`FormatError`] when the format is unsupported or deferred, the file
-/// exceeds [`MAX_IMPORT_BYTES`], the memory estimate exceeds the import budget,
-/// the file cannot be read, or the reader rejects its bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }
 
-/// Read one file into geometry plus its format and unit interpretation, applying the chosen shading where supported.
-///
+/// Read one file into geometry, format and units with the chosen shading where supported.
 /// # Errors
-///
-/// Returns [`FormatError`] when the format is unsupported or deferred, the file
-/// exceeds [`MAX_IMPORT_BYTES`], the memory estimate exceeds the import budget,
-/// the file cannot be read, or the reader rejects its bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_loaded_shaded(
     path: &Path,
     shading: crate::MeshShading,
@@ -78,12 +57,9 @@ pub fn read_file_loaded_shaded(
 }
 
 /// As [`read_file_loaded_shaded`], with `limit` bounding the primary file read.
-///
+/// A companion image is attached when the mesh has texture coordinates and no texture yet.
 /// # Errors
-///
-/// Returns [`FormatError`] when the format is unsupported or deferred, the file
-/// exceeds `limit`, the memory estimate exceeds the import budget, the file
-/// cannot be read, or the reader rejects its bytes.
+/// [`FormatError`] for an unsupported or deferred format, a file over `limit` or the memory budget, or unreadable or rejected bytes.
 pub fn read_file_loaded_shaded_with_limit(
     path: &Path,
     shading: crate::MeshShading,

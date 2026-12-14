@@ -1,11 +1,10 @@
 mod bounds;
 pub(super) mod contact;
+mod device;
 mod live;
 mod offscreen;
 mod scene;
 mod uniform;
 
 #[cfg(test)]
-mod characterization_tests;
-#[cfg(test)]
-mod tests;
+mod offscreen_tests;

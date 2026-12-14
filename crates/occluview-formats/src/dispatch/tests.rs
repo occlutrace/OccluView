@@ -1,7 +1,7 @@
+use std::io::Write;
+
 use super::*;
 use crate::read::tests::one_triangle_binary_stl;
-use crate::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
-use std::io::Write;
 
 fn zip_with_file(path: &str, bytes: &[u8]) -> Vec<u8> {
     let mut cursor = std::io::Cursor::new(Vec::new());
@@ -75,6 +75,14 @@ fn a_gltf_json_file_is_deferred_with_a_glb_export_hint() {
 }
 
 #[test]
+fn a_bom_prefixed_gltf_json_is_deferred_with_a_glb_export_hint() {
+    let json = b"\xef\xbb\xbf{\"asset\":{\"version\":\"2.0\"}}";
+    let error = dispatch_by_extension("gltf", json).expect_err(".gltf (JSON) has no reader");
+    assert!(matches!(error, FormatError::Deferred { .. }));
+    assert!(error.to_string().contains(".glb"), "{error}");
+}
+
+#[test]
 fn obj_dispatches_and_reads() {
     let obj = b"v 0 0 0 255 128 0\nv 1 0 0 0 255 0\nv 0 1 0 0 0 255\nf 1 2 3\n";
     let mesh = dispatch_by_extension("obj", obj).expect("OBJ should read");
@@ -119,16 +127,19 @@ fn refuses_a_ply_header_that_claims_more_vertices_than_the_scene_budget() {
 }
 
 #[test]
-fn scene_admission_includes_memory_retained_by_existing_layers() {
-    let directory = tempfile::tempdir().expect("tempdir");
-    let path = directory.path().join("tri.stl");
-    std::fs::write(&path, one_triangle_binary_stl()).expect("write STL");
+fn dispatch_by_kind_reads_binary_stl() {
+    let bytes = one_triangle_binary_stl();
+    let mesh = dispatch_by_kind(FormatKind::Stl, &bytes).expect("STL should read");
+    assert_eq!(mesh.triangle_count(), 1);
+}
 
-    let error = read_files_with_memory_budget(
-        std::slice::from_ref(&path),
-        SCENE_IMPORT_MEMORY_BUDGET_BYTES - 1,
-    )
-    .expect_err("the existing scene and source buffer exceed the budget");
-
-    assert!(matches!(error.1, FormatError::MemoryBudgetExceeded { .. }));
+#[test]
+fn dispatch_by_kind_defers_json_gltf_with_a_glb_export_hint() {
+    let json = br#"{"asset":{"version":"2.0"}}"#;
+    let error = dispatch_by_kind(FormatKind::Gltf, json).expect_err(".gltf (JSON) has no reader");
+    assert!(matches!(error, FormatError::Deferred { .. }));
+    assert!(
+        error.to_string().contains(".glb"),
+        "the operator message must offer the .glb export: {error}"
+    );
 }

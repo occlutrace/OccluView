@@ -1,11 +1,11 @@
-//! The Align Scans and Brush windows, and the viewport actions they dispatch:
-//! undo click, role swap, fit, measure, history steps, Cancel, and Done.
+//! The Align Scans panel frame: draw the windows, apply their settings and commands, and
+//! run the fit, measure, swap, history and Done actions.
 
 use eframe::egui;
 
 use super::super::SceneContext;
-use crate::align::align_panel::{AlignPanelAction, AlignTab};
-use crate::align::align_worker::AlignWorker;
+use crate::align::panel::{AlignPanelAction, AlignTab};
+use crate::align::worker::AlignWorker;
 use crate::align::settings::fit_inputs_changed;
 
 fn heatmap_is_authorized(tab: AlignTab, fit_ready: bool) -> bool {
@@ -24,8 +24,8 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// A stationary right-click removes the last pending point or the last pair.
-    /// Returns whether it consumed the click; otherwise the scene menu gets it.
+    /// A stationary right-click removes the last pending point or pair; returns whether it
+    /// consumed the click.
     pub(super) fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
@@ -38,7 +38,7 @@ impl SceneContext<'_> {
                 input.pointer.motion().unwrap_or(input.pointer.delta()),
             )
         });
-        // Tracked here too: this frame never reaches the camera path.
+        // Track the gesture here too: a consumed click never reaches the camera path.
         if pressed {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
@@ -89,13 +89,12 @@ impl SceneContext<'_> {
         let brush_was_armed = brush_armed;
         let mut drop_pending = false;
         let moved = self.align_session_moved();
-        let panel_roles = self.align_roles();
-        let brush_roles = self.align_roles();
-        let action = crate::align::align_panel::show(
+        let roles = self.align_roles();
+        let action = crate::align::panel::show(
             ctx,
             viewport_rect,
             egui::Id::new(self.scene_key),
-            crate::align::align_panel::AlignPanelView {
+            crate::align::panel::AlignPanelView {
                 tool: &self.tools.align.tool,
                 layer_count: self
                     .document
@@ -114,7 +113,7 @@ impl SceneContext<'_> {
                     self.tools.align.tab,
                     self.alignment_measurement_ready(),
                 ),
-                roles: panel_roles,
+                roles: roles.clone(),
                 busy,
                 worker_failed,
                 moved,
@@ -130,21 +129,21 @@ impl SceneContext<'_> {
 
         let mut mask_command = None;
         if brush_armed {
-            match crate::align::align_panel_brush::show(
+            match crate::align::panel::brush::show(
                 ctx,
                 egui::Id::new(self.scene_key),
-                crate::align::align_panel_brush::BrushPanelView {
+                crate::align::panel::brush::BrushPanelView {
                     viewport_rect,
                     brush: &mut brush,
-                    roles: brush_roles.as_ref(),
+                    roles: roles.as_ref(),
                     enabled: !busy,
                     locale: &self.ui.locale,
                 },
             ) {
-                Some(crate::align::align_panel_brush::BrushPanelAction::Mask(command)) => {
+                Some(crate::align::panel::brush::BrushPanelAction::Mask(command)) => {
                     mask_command = Some(command);
                 }
-                Some(crate::align::align_panel_brush::BrushPanelAction::Close) => brush_armed = false,
+                Some(crate::align::panel::brush::BrushPanelAction::Close) => brush_armed = false,
                 None => {}
             }
         }
@@ -162,8 +161,7 @@ impl SceneContext<'_> {
         self.tools.align.constraint = constraint;
         self.tools.align.brush = brush;
         if fit_inputs_changed(previous_settings, settings) {
-            // A running job's generation dies when an input moves, so abandon it
-            // unconditionally; stale inputs must not arm the claim.
+            // A moved input kills a running job's generation, so abandon it unconditionally.
             if self.tools.align.fitted.is_some() {
                 self.forget_align_fit(
                     &self
@@ -213,12 +211,11 @@ impl SceneContext<'_> {
         }
     }
 
-    /// The two layer names the role row shows; `None` until both roles are set
-    /// and still in the scene.
+    /// The two layer names the role row shows; `None` until both roles resolve in the scene.
     pub(super) fn align_roles(
         &self,
-    ) -> Option<crate::align::align_panel_roles::AlignRoles> {
-        Some(crate::align::align_panel_roles::AlignRoles {
+    ) -> Option<crate::align::panel::roles::AlignRoles> {
+        Some(crate::align::panel::roles::AlignRoles {
             moving: self.layer_display_name(self.tools.align.tool.moving_layer()?)?,
             fixed: self.layer_display_name(self.tools.align.tool.fixed_layer()?)?,
             implied: self.tools.align.tool.roles_are_implied(),
@@ -254,8 +251,7 @@ impl SceneContext<'_> {
         self.tools.align.status = Some(named);
     }
 
-    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and
-    /// the map measured one direction is forgotten.
+    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and the old fit is dropped.
     pub(super) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();
@@ -279,7 +275,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Dental CAD "Back": drop the half-placed point, else the last whole arrow.
+    /// Drop the half-placed point, else the last whole arrow.
     fn undo_align_arrow(&mut self) -> bool {
         if !self.tools.align.tool.back() {
             return false;
@@ -303,11 +299,14 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{action_for_tab, worker_needs_poll, heatmap_is_authorized};
-    use crate::align::align_panel::{AlignPanelAction, AlignTab};
-    use crate::align::align_worker::{AlignFailure, AlignOutcome, AlignWorker};
-    use eframe::egui;
     use std::sync::mpsc;
+
+    use eframe::egui;
+
+    use crate::align::panel::{AlignPanelAction, AlignTab};
+    use crate::align::worker::{AlignFailure, AlignOutcome, AlignWorker};
+
+    use super::{action_for_tab, heatmap_is_authorized, worker_needs_poll};
 
     #[test]
     fn manual_tab_never_authorizes_a_heatmap_from_stale_readiness() {
@@ -334,7 +333,7 @@ mod tests {
 
     #[test]
     fn removing_an_arrow_discards_the_fit_that_used_it() -> anyhow::Result<()> {
-        use crate::align::align_tool::AlignPoint;
+        use crate::align::tool::AlignPoint;
         use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
         use glam::{Affine3A, DQuat, DVec3, Vec3};
         use occluview_align::Rigid;

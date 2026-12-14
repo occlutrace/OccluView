@@ -1,9 +1,8 @@
-use super::protocol::{parse_request, serialize_request, MAX_REQUEST_BYTES};
-use super::{OpenRequest, SingleInstance, FALLBACK_POLL_INTERVAL};
-use anyhow::{bail, Context, Result};
-use eframe::egui;
 use std::sync::mpsc;
 use std::thread;
+
+use anyhow::{bail, Context, Result};
+use eframe::egui;
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Foundation::{
     CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, ERROR_MORE_DATA, ERROR_PIPE_CONNECTED, HANDLE,
@@ -25,6 +24,9 @@ use windows::Win32::System::Pipes::{
     PIPE_TYPE_MESSAGE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, OpenProcessToken};
+
+use super::protocol::{parse_request, serialize_request, MAX_REQUEST_BYTES};
+use super::{OpenRequest, SingleInstance, FALLBACK_POLL_INTERVAL};
 
 const PIPE_BUFFER_BYTES: u32 = 256 * 1024;
 const PIPE_WAIT_TIMEOUT_MS: u32 = 150;

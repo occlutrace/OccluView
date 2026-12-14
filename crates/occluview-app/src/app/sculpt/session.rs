@@ -2,22 +2,21 @@
 
 use std::sync::Arc;
 
-use super::super::SceneContext;
-use super::geometry::is_sculptable;
-use super::wheel;
-use super::wheel::apply_sculpt_wheel_settings;
-use crate::sculpt::sculpt_tool::uniform_scale_factor;
-use crate::sculpt::sculpt_worker::SculptWorker;
 use eframe::egui;
-use occluview_core::SceneMeshId;
+use occluview_core::{Scene, SceneMeshId};
+
+use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
+use crate::sculpt::worker::SculptWorker;
+
+use super::super::SceneContext;
+use super::wheel::{self, apply_sculpt_wheel_settings};
 
 impl SceneContext<'_> {
-    /// Ensures a worker session: `true` when one is ready; otherwise starts preparation and
-    /// returns `false` until it lands. A stale index, a mismatched layer, an unsculptable mesh,
-    /// or a transform that is not a positive uniform scale also returns `false`.
+    /// Ensures a worker session, starting preparation if needed; `true` when one is ready.
+    /// A stale index, wrong layer, unsculptable mesh or non-uniform scale also returns `false`.
     pub(super) fn ensure_sculpt_session_for_layer(
         &mut self,
-        scene: &Arc<occluview_core::Scene>,
+        scene: &Arc<Scene>,
         index: usize,
         layer_id: SceneMeshId,
     ) -> bool {
@@ -43,8 +42,7 @@ impl SceneContext<'_> {
             .queue_preparation(Arc::clone(scene), index)
     }
 
-    /// Prepares the edit layer in the background before the first brush press, falling
-    /// back to the only sculptable layer when no session layer resolves.
+    /// Prepares the edit layer in the background before the first brush press.
     pub(in crate::app) fn prepare_armed_sculpt_session(&mut self) {
         let Some(scene) = self.document.scene.clone() else {
             return;
@@ -90,7 +88,7 @@ impl SceneContext<'_> {
     }
 
     /// Installs a finished preparation when it still matches the open scene and session,
-    /// otherwise drops pending presses. A failure is shown in the status line.
+    /// otherwise drops pending presses. A failure goes to the status line.
     pub(in crate::app) fn poll_sculpt_preparation(&mut self, ctx: &egui::Context) {
         let Some(result) = self.tools.sculpt.poll_preparation() else {
             return;
@@ -125,7 +123,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Stroke-in-flight marker read by the save, export, close, and scene-load guards.
     pub(in crate::app) fn sculpt_has_live_work(&self) -> bool {
         self.document.unsaved_sculpt_stroke
     }
@@ -148,9 +145,8 @@ impl SceneContext<'_> {
         self.render.invalidation.sculpt_topology_changed();
     }
 
-    /// Ctrl + wheel changes strength, Shift + wheel changes the radius; Ctrl wins when
-    /// both are held. Returns `true` when the gesture is consumed, including while a
-    /// finishing stroke owns the wheel.
+    /// Ctrl + wheel changes strength, Shift + wheel the radius; Ctrl wins when both are held.
+    /// Returns whether the gesture is consumed, including while a finishing stroke owns the wheel.
     pub(in crate::app) fn adjust_sculpt_brush_from_wheel(
         &mut self,
         ctx: &egui::Context,
@@ -180,7 +176,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Put the non-uniform scale refusal in the status line.
     fn set_nonuniform_scale_status(&mut self) {
         self.scene_ui.status_message = Some(
             self.ui

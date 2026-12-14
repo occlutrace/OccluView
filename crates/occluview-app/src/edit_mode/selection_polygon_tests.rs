@@ -1,26 +1,17 @@
-#![allow(clippy::panic)]
+use occluview_core::{Mesh, Vertex};
 
+use super::super::screen_polygon::{
+    polygon_contains, triangle_intersects_polygon, ScreenPoint,
+};
+use super::super::test_fixtures::{
+    box_polygon, dense_lasso_fixture, grid_mesh, lasso_over_dense_mesh, ortho_camera,
+    polygon_selected, viewport_rect,
+};
 use super::*;
-use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
 
-pub(super) fn ortho_camera_above() -> Camera {
-    Camera {
-        target: Vec3::ZERO,
-        orbit_pivot: Vec3::ZERO,
-        distance: 100.0,
-        yaw: 0.0,
-        pitch: 0.0,
-        orientation: None,
-        projection: CameraProjection::Orthographic,
-        orthographic_height: 100.0,
-        fovy: 45.0_f32.to_radians(),
-        near: 0.1,
-        far: 10_000.0,
-    }
-}
-
-pub(super) fn box_polygon(min: egui::Pos2, max: egui::Pos2) -> Vec<egui::Pos2> {
-    vec![min, egui::pos2(max.x, min.y), max, egui::pos2(min.x, max.y)]
+fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
+    let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
+    polygon_contains(ScreenPoint::new(point), &polygon)
 }
 
 #[test]
@@ -35,7 +26,7 @@ fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() 
     };
     selection.write_face(0, true);
     let before = selection.clone();
-    let camera = ortho_camera_above();
+    let camera = ortho_camera();
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
     for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         for unmark in [false, true] {
@@ -83,8 +74,8 @@ fn screen_polygon_selection_takes_faces_overlapping_outline_not_disjoint_ones() 
     let Some(mut selection) = FaceSelectionState::empty_for_layer(layer_id, 2) else {
         panic!("required test setup or expected result was missing");
     };
-    let camera = ortho_camera_above();
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
+    let camera = ortho_camera();
+    let viewport = viewport_rect();
     let polygon = box_polygon(egui::pos2(100.0, 100.0), egui::pos2(300.0, 300.0));
 
     let changed = selection.select_screen_polygon(
@@ -127,8 +118,8 @@ fn screen_polygon_selection_surface_mode_excludes_back_faces() {
     let Some(mut surface) = FaceSelectionState::empty_for_layer(layer_id, 2) else {
         panic!("required test setup or expected result was missing");
     };
-    let camera = ortho_camera_above();
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
+    let camera = ortho_camera();
+    let viewport = viewport_rect();
     let polygon = box_polygon(egui::pos2(100.0, 100.0), egui::pos2(300.0, 300.0));
 
     surface
@@ -187,8 +178,8 @@ fn screen_polygon_selection_accumulates_and_shift_unmarks() {
     let Some(mut selection) = FaceSelectionState::empty_for_layer(layer_id, 2) else {
         panic!("required test setup or expected result was missing");
     };
-    let camera = ortho_camera_above();
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
+    let camera = ortho_camera();
+    let viewport = viewport_rect();
     let left = box_polygon(egui::pos2(110.0, 100.0), egui::pos2(195.0, 320.0));
     let right = box_polygon(egui::pos2(205.0, 100.0), egui::pos2(290.0, 320.0));
 
@@ -254,38 +245,16 @@ fn screen_polygon_selection_accumulates_and_shift_unmarks() {
 
 #[test]
 fn screen_polygon_marquee_selects_every_enclosed_face_on_dense_mesh() {
-    let side: u32 = 8;
-    let mut vertices = Vec::new();
-    for y in 0..=side {
-        for x in 0..=side {
-            let fx = f32::from(u16::try_from(x).unwrap_or(0));
-            let fy = f32::from(u16::try_from(y).unwrap_or(0));
-            vertices.push(Vertex::at(Vec3::new(fx - 4.0, fy - 4.0, 0.0)));
-        }
-    }
-    let mut indices = Vec::new();
-    let stride = side + 1;
-    for y in 0..side {
-        for x in 0..side {
-            let base = y * stride + x;
-            indices.extend_from_slice(&[base, base + 1, base + stride]);
-            indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
-        }
-    }
-    let triangle_count = indices.len() / 3;
-    let mesh = Mesh::new(Some("grid".into()), vertices, indices);
-    assert!(mesh.is_ok(), "grid mesh should construct");
-    let Ok(mesh) = mesh else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh = grid_mesh(8, 4.0, "grid");
+    let triangle_count = mesh.triangle_count();
     let mut scene = Scene::new();
     let layer_index = scene.add(SceneMesh::new(mesh));
     let layer_id = scene.meshes()[layer_index].id();
     let Some(mut selection) = FaceSelectionState::empty_for_layer(layer_id, triangle_count) else {
         panic!("required test setup or expected result was missing");
     };
-    let camera = ortho_camera_above();
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
+    let camera = ortho_camera();
+    let viewport = viewport_rect();
     let marquee = box_polygon(egui::pos2(50.0, 50.0), egui::pos2(350.0, 350.0));
 
     let changed = selection.select_screen_polygon(
@@ -301,36 +270,6 @@ fn screen_polygon_marquee_selects_every_enclosed_face_on_dense_mesh() {
 
     assert_eq!(changed, Some(true));
     assert_eq!(selection.selected_count(), triangle_count);
-}
-
-// Run one supplied outline over `mesh` and return (selected, total).
-fn polygon_selected(
-    mesh: Mesh,
-    camera: &Camera,
-    polygon: &[egui::Pos2],
-    through_mesh: bool,
-) -> (usize, usize) {
-    let triangle_count = mesh.triangle_count();
-    let mut scene = Scene::new();
-    let layer_index = scene.add(SceneMesh::new(mesh));
-    let layer_id = scene.meshes()[layer_index].id();
-    let Some(mut selection) = FaceSelectionState::empty_for_layer(layer_id, triangle_count) else {
-        return (0, triangle_count);
-    };
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
-    selection
-        .select_screen_polygon(
-            &scene,
-            camera,
-            ScreenPolygonSelectionRequest {
-                viewport_rect: viewport,
-                polygon_px: polygon,
-                unmark: false,
-                through_mesh,
-            },
-        )
-        .unwrap_or(false);
-    (selection.selected_count(), triangle_count)
 }
 
 #[test]
@@ -349,7 +288,7 @@ fn micro_triangle_selects_in_surface_mode_when_zoomed() {
     let Ok(micro) = micro else {
         panic!("required test setup or expected result was missing");
     };
-    let mut camera = ortho_camera_above();
+    let mut camera = ortho_camera();
     camera.orthographic_height = 0.1;
     let lasso = box_polygon(egui::pos2(150.0, 150.0), egui::pos2(250.0, 250.0));
     let (sel, total) = polygon_selected(micro, &camera, &lasso, false);
@@ -376,9 +315,9 @@ fn zero_area_triangle_still_skipped_in_surface_mode() {
         panic!("required test setup or expected result was missing");
     };
     let lasso = box_polygon(egui::pos2(100.0, 100.0), egui::pos2(300.0, 300.0));
-    let (surface_sel, _) = polygon_selected(sliver.clone(), &ortho_camera_above(), &lasso, false);
+    let (surface_sel, _) = polygon_selected(sliver.clone(), &ortho_camera(), &lasso, false);
     assert_eq!(surface_sel, 0, "zero-area triangle has no facing side");
-    let (through_sel, _) = polygon_selected(sliver, &ortho_camera_above(), &lasso, true);
+    let (through_sel, _) = polygon_selected(sliver, &ortho_camera(), &lasso, true);
     assert_eq!(through_sel, 1, "through mode still takes what it touches");
 }
 
@@ -399,7 +338,7 @@ fn small_lasso_on_a_huge_flat_quad_marks_both_triangles() {
         panic!("required test setup or expected result was missing");
     };
     let lasso = box_polygon(egui::pos2(180.0, 180.0), egui::pos2(220.0, 220.0));
-    let (sel, total) = polygon_selected(quad, &ortho_camera_above(), &lasso, false);
+    let (sel, total) = polygon_selected(quad, &ortho_camera(), &lasso, false);
     assert_eq!(total, 2, "quad is two triangles");
     assert_eq!(
         sel, 2,
@@ -423,7 +362,7 @@ fn lasso_fully_inside_one_giant_triangle_marks_it() {
         panic!("required test setup or expected result was missing");
     };
     let lasso = box_polygon(egui::pos2(180.0, 180.0), egui::pos2(220.0, 220.0));
-    let (sel, total) = polygon_selected(triangle, &ortho_camera_above(), &lasso, false);
+    let (sel, total) = polygon_selected(triangle, &ortho_camera(), &lasso, false);
     assert_eq!(total, 1);
     assert_eq!(sel, 1, "a lasso inside a giant triangle must mark it");
 }
@@ -444,86 +383,12 @@ fn lasso_edge_crossing_big_triangle_marks_it() {
         panic!("required test setup or expected result was missing");
     };
     let lasso = box_polygon(egui::pos2(10.0, 290.0), egui::pos2(390.0, 310.0));
-    let (sel, total) = polygon_selected(triangle, &ortho_camera_above(), &lasso, false);
+    let (sel, total) = polygon_selected(triangle, &ortho_camera(), &lasso, false);
     assert_eq!(total, 1);
     assert_eq!(
         sel, 1,
         "a lasso edge slicing through a triangle must mark it"
     );
-}
-
-fn circular_lasso(point_count: u32, radius: f32) -> Vec<egui::Pos2> {
-    let center = egui::pos2(200.0, 200.0);
-    let point_count_f = f32::from(u16::try_from(point_count).unwrap_or(1)).max(1.0);
-    (0..point_count)
-        .map(|i| {
-            let theta =
-                std::f32::consts::TAU * (f32::from(u16::try_from(i).unwrap_or(0)) / point_count_f);
-            egui::pos2(
-                center.x + radius * theta.cos(),
-                center.y + radius * theta.sin(),
-            )
-        })
-        .collect()
-}
-
-/// A 180k-triangle grid scene plus the camera and viewport the lasso tests use.
-pub(super) fn dense_lasso_fixture() -> (Scene, SceneMeshId, Camera, egui::Rect) {
-    let cells: u32 = 300; // 2 * 300 * 300 = 180_000 triangles.
-    let stride = cells + 1;
-    let extent = 40.0_f32;
-    let cells_f = f32::from(u16::try_from(cells).unwrap_or(1)).max(1.0);
-    let mut vertices = Vec::new();
-    for iy in 0..=cells {
-        for ix in 0..=cells {
-            let fx = (f32::from(u16::try_from(ix).unwrap_or(0)) / cells_f) * 2.0 * extent - extent;
-            let fy = (f32::from(u16::try_from(iy).unwrap_or(0)) / cells_f) * 2.0 * extent - extent;
-            vertices.push(Vertex::at(Vec3::new(fx, fy, 0.0)));
-        }
-    }
-    let mut indices = Vec::new();
-    for y in 0..cells {
-        for x in 0..cells {
-            let base = y * stride + x;
-            indices.extend_from_slice(&[base, base + 1, base + stride]);
-            indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
-        }
-    }
-    let Ok(mesh) = Mesh::new(Some("perf".into()), vertices, indices) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let mut scene = Scene::new();
-    let layer_index = scene.add(SceneMesh::new(mesh));
-    let layer_id = scene.meshes()[layer_index].id();
-    let camera = ortho_camera_above();
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
-    (scene, layer_id, camera, viewport)
-}
-
-pub(super) fn lasso_over_dense_mesh(
-    scene: &Scene,
-    layer_id: SceneMeshId,
-    camera: &Camera,
-    viewport: egui::Rect,
-    radius: f32,
-) -> FaceSelectionState {
-    let triangle_count = scene.meshes()[0].mesh.triangle_count();
-    let lasso = circular_lasso(200, radius);
-    let Some(mut selection) = FaceSelectionState::empty_for_layer(layer_id, triangle_count) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let changed = selection.select_screen_polygon(
-        scene,
-        camera,
-        ScreenPolygonSelectionRequest {
-            viewport_rect: viewport,
-            polygon_px: &lasso,
-            unmark: false,
-            through_mesh: true,
-        },
-    );
-    assert_eq!(changed, Some(true));
-    selection
 }
 
 #[test]
@@ -546,4 +411,26 @@ fn point_in_polygon_handles_box_and_concave_outlines() {
     assert!(!point_in_polygon(egui::pos2(25.0, 20.0), &box_poly));
     // Only strict interior and exterior are asserted.
     assert!(!point_in_polygon(egui::pos2(15.0, 40.0), &box_poly));
+
+    let concave = vec![
+        egui::pos2(0.0, 0.0),
+        egui::pos2(30.0, 0.0),
+        egui::pos2(30.0, 10.0),
+        egui::pos2(10.0, 10.0),
+        egui::pos2(10.0, 30.0),
+        egui::pos2(0.0, 30.0),
+    ];
+    assert!(point_in_polygon(egui::pos2(5.0, 20.0), &concave));
+    assert!(point_in_polygon(egui::pos2(20.0, 5.0), &concave));
+    assert!(!point_in_polygon(egui::pos2(20.0, 20.0), &concave));
+}
+
+#[test]
+fn an_empty_outline_intersects_no_triangle() {
+    assert!(!triangle_intersects_polygon(
+        ScreenPoint::new(egui::pos2(0.0, 0.0)),
+        ScreenPoint::new(egui::pos2(10.0, 0.0)),
+        ScreenPoint::new(egui::pos2(0.0, 10.0)),
+        &[]
+    ));
 }

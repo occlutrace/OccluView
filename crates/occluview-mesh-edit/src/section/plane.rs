@@ -6,13 +6,13 @@ const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 /// Rejected section plane input.
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum SectionError {
-    /// A normal or distance component was not finite.
+    /// Input was not finite.
     #[error("section plane input was not finite")]
     NonFinite,
-    /// Normal length differed from one by more than the tolerance.
+    /// Normal length departed from one.
     #[error("section plane normal was not unit length")]
     NonUnitNormal,
-    /// Near-zero normal; validation reports [`SectionError::NonUnitNormal`].
+    /// Near-zero normal; reported as [`SectionError::NonUnitNormal`].
     #[error("section plane normal was degenerate (near-zero length)")]
     DegenerateNormal,
 }
@@ -28,10 +28,8 @@ pub struct SectionPlane {
 
 impl SectionPlane {
     /// Construct from an already unit-length `normal`.
-    ///
     /// # Errors
-    ///
-    /// Returns [`SectionError::NonFinite`] when `normal` or `distance` is not finite, and [`SectionError::NonUnitNormal`] when `normal` length departs from one by more than the tolerance.
+    /// When an input is not finite or the normal is not unit length.
     pub fn new(normal: Vec3, distance: f32) -> Result<Self, SectionError> {
         validate_unit_normal(normal)?;
         if !distance.is_finite() {
@@ -51,7 +49,7 @@ impl SectionPlane {
     }
 }
 
-pub(super) fn validate_unit_normal(normal: Vec3) -> Result<(), SectionError> {
+fn validate_unit_normal(normal: Vec3) -> Result<(), SectionError> {
     if !normal.is_finite() {
         return Err(SectionError::NonFinite);
     }

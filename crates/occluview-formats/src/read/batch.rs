@@ -23,9 +23,7 @@ struct AdmittedInput {
     kind: FormatKind,
 }
 
-/// Group files into parse batches by byte budget and concurrency. A batch always
-/// takes its first file, so one oversized file is parsed alone.
-pub(crate) fn import_batches(
+fn import_batches(
     sizes: &[u64],
     budget: u64,
     parallelism: usize,
@@ -52,19 +50,15 @@ pub(crate) fn import_batches(
 }
 
 /// Read multiple files into a [`Scene`] in the order given.
-///
 /// # Errors
 /// Returns the failing path with the [`FormatError`] that stopped the import.
 pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
     read_files_with_memory_budget(paths, 0)
 }
 
-/// Read files into a scene in the order given, reserving `retained_scene_bytes`
-/// for layers the caller holds.
-///
+/// Read files into a scene in the order given, reserving `retained_scene_bytes` for caller layers.
 /// # Errors
-/// Returns the failing path with a [`FormatError`] when a file cannot be read,
-/// parsed, or admitted under the memory budget.
+/// Returns the failing path with a [`FormatError`] when a file cannot be read or admitted.
 pub fn read_files_with_memory_budget(
     paths: &[PathBuf],
     retained_scene_bytes: u64,
@@ -106,7 +100,6 @@ pub fn read_files_with_memory_budget(
     Ok(scene)
 }
 
-/// File sizes for batch grouping; an unreadable path counts as zero and fails when the batch is read.
 fn file_sizes(paths: &[PathBuf]) -> Vec<u64> {
     paths
         .iter()
@@ -229,5 +222,22 @@ fn memory_budget_error(estimated_bytes: u64) -> FormatError {
     FormatError::MemoryBudgetExceeded {
         estimated_bytes,
         limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::import_batches;
+
+    #[test]
+    fn files_are_batched_by_byte_budget_and_parallelism() {
+        assert_eq!(import_batches(&[1, 1, 1], 1024, 2), vec![0..2, 2..3]);
+        assert_eq!(import_batches(&[600, 600, 1], 1024, 4), vec![0..1, 1..3]);
+        assert_eq!(import_batches(&[4096, 1], 1024, 4), vec![0..1, 1..2]);
+        assert_eq!(import_batches(&[512, 512], 1024, 4), vec![0..2]);
+        assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
+        assert!(import_batches(&[], 1024, 2).is_empty());
+        assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
+        assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
     }
 }

@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use glam::DVec3;
 
 use super::attributes::{interpolate_vertex, VertexAttributeKey};
-pub(super) use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
-use super::lineage::{build_source_lineage, SourceLineage};
+use super::lineage::{build_source_lineage, ClipProvenance, SourceLineage, VertexLineage};
 use super::validate::{normalize_request, prepare_bridge_split, NormalizedBridgeSplitRequest};
 use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, CanonicalTopology, TopologyWeldPolicy};
@@ -53,9 +52,9 @@ struct CutFrame {
 #[derive(Clone, Copy)]
 struct FaceLineage<'a> {
     source: &'a [u32],
-    canonical: &'a [u32],
+    canonical_indices: &'a [u32],
     corners: &'a [VertexLineage],
-    edges: &'a [VertexLineage],
+    edge_lineages: &'a [VertexLineage],
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -319,9 +318,9 @@ fn clip_faces(
     for (triangle, source_face) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
         let face = FaceLineage {
             source: source_face,
-            canonical: &lineage.canonical[triangle * 3..triangle * 3 + 3],
+            canonical_indices: &lineage.canonical_indices[triangle * 3..triangle * 3 + 3],
             corners: &lineage.corners[triangle * 3..triangle * 3 + 3],
-            edges: &lineage.edges[triangle * 3..triangle * 3 + 3],
+            edge_lineages: &lineage.edge_lineages[triangle * 3..triangle * 3 + 3],
         };
         let positive = clip_triangle(
             mesh,
@@ -372,7 +371,7 @@ fn clip_triangle(
                 lineage: face.corners[corner],
                 on_plane: false,
             },
-            face.canonical[corner],
+            face.canonical_indices[corner],
         ));
     }
 
@@ -415,7 +414,7 @@ fn clip_triangle(
                     vertex: interpolate_vertex(first.vertex, second.vertex, t, position),
                     position,
                     origin: VertexOrigin::Intersection(key),
-                    lineage: face.edges[edge],
+                    lineage: face.edge_lineages[edge],
                     on_plane: true,
                 },
                 plane.epsilon,
@@ -447,7 +446,8 @@ fn intersection_key(
     }
 }
 
-/// Smallest disc radius spanning every clipped slab polygon, plus a kerf margin.
+/// Disc radius covering every clipped slab polygon: largest radial distance from the
+/// request center along the separator normal, plus `(kerf_mm / 2).clamp(0.01, 0.25)` millimeters.
 fn required_disc_radius(
     mesh: &MeshEditBuffers,
     request: NormalizedBridgeSplitRequest,

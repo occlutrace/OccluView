@@ -1,5 +1,5 @@
-//! Status line and session commit bar of the mesh editor window. Presentation
-//! only: both functions return a [`MeshEditorAction`] and leave state untouched.
+//! Status line and session commit bar of the mesh editor window. Both read the
+//! panel state and leave it untouched; only [`commit_bar`] returns an action.
 
 use eframe::egui;
 

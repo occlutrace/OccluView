@@ -2,8 +2,7 @@ use glam::DVec3;
 
 use super::*;
 
-/// Squared collapse threshold: a face at or below one percent of its pre-dab
-/// area counts as collapsed.
+/// Squared area ratio at or below which a face counts as collapsed.
 const COLLAPSE_FRACTION_SQUARED: f64 = 1e-4;
 
 #[derive(Clone, Copy)]
@@ -35,7 +34,7 @@ impl SculptSession {
                 < -0.5 * candidate.double_area * baseline.double_area
     }
 
-    /// Whether a face collapsed to a small fraction of its pre-dab area or reversed winding.
+    /// Whether `now` collapsed to the collapse floor or reversed past 120 degrees from `pre`.
     pub(super) fn triangle_flipped(pre: TriangleMeasure, now: TriangleMeasure) -> bool {
         let pre_area_squared = pre.cross.dot(pre.cross);
         let collapsed = pre_area_squared > 1e-24
@@ -43,18 +42,17 @@ impl SculptSession {
         collapsed || Self::winding_reversed(pre, now)
     }
 
-    /// Whether `candidate` may replace `baseline`: doubled area and every edge
-    /// above their degeneracy floors, quality at least the lower of the baseline
-    /// quality and one percent, and no winding reversal past 120 degrees when the
-    /// baseline area is measurable.
-    pub fn triangle_final_is_safe(baseline: [DVec3; 3], candidate: [DVec3; 3]) -> bool {
+    /// Whether `candidate` may replace `baseline`: shape floors hold and winding did not reverse.
+    pub(in crate::sculpt_session) fn triangle_final_is_safe(
+        baseline: [DVec3; 3],
+        candidate: [DVec3; 3],
+    ) -> bool {
         Self::triangle_final_is_safe_measured(
             TriangleMeasure::new(baseline),
             TriangleMeasure::new(candidate),
         )
     }
 
-    /// [`triangle_final_is_safe`] on precomputed measures.
     fn triangle_final_is_safe_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
@@ -68,7 +66,6 @@ impl SculptSession {
         true
     }
 
-    /// Area, quality and shortest-edge floors shared by the final-face and editable checks.
     pub(super) fn triangle_shape_is_safe_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
@@ -88,10 +85,8 @@ impl SculptSession {
             .all(|(a, b)| (candidate.points[b] - candidate.points[a]).length() > MIN_EDGE_MM)
     }
 
-    /// Live Smooth, Relax and Erode use this: a final-safe candidate that does not
-    /// worsen area, quality or shortest edge, with the same non-worsening rule for
-    /// a baseline that already fails the final-face test; below the draw floor the
-    /// candidate must not be smaller than the baseline.
+    /// Final-safe candidate that does not worsen area, quality or shortest edge;
+    /// below the draw floor it must not shrink.
     pub(super) fn triangle_editable_after_move_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,

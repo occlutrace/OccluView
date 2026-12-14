@@ -89,7 +89,6 @@ impl SculptSession {
         self.spine = spine;
     }
 
-    /// The shading normal when this stroke first reached `group`.
     fn stroke_start_normal(&mut self, group: u32) -> DVec3 {
         let index = group as usize;
         if self.stroke_normal_mark[index] == self.stroke_epoch {
@@ -101,7 +100,6 @@ impl SculptSession {
         normal
     }
 
-    /// A remesh split inherits its parents' stroke-start normal when both were reached.
     pub(super) fn inherit_stroke_normal(&mut self, group: u32, a: u32, b: u32) {
         let epoch = self.stroke_epoch;
         if self.stroke_normal_mark[a as usize] != epoch
@@ -138,12 +136,10 @@ impl SculptSession {
         self.sheet_axis_of(group) * facing
     }
 
-    /// Axis under the pointer, for the Flatten fallback plane and the direction report.
     pub(super) fn pointer_sheet_axis(&self) -> DVec3 {
         self.spine.last().map_or(DVec3::ZERO, |sample| sample.axis)
     }
 
-    /// Invalidate geometry-derived state: stroke start, stroke end and history restore.
     pub(super) fn invalidate_sheet_state(&mut self, invalidate_stroke_normals: bool) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);
         if self.sheet_axis_epoch == 0 {
@@ -157,8 +153,7 @@ impl SculptSession {
         }
     }
 
-    /// The sheet axis a brush should push along. Unassigned groups transport from
-    /// the spine, falling back to their normal.
+    /// Axis a brush should push along; unassigned groups transport from the spine.
     pub(super) fn sheet_axis_of(&self, group: u32) -> DVec3 {
         let slot = group as usize;
         if self.sheet_axis_mark.get(slot) == Some(&self.sheet_axis_epoch) {
@@ -173,8 +168,7 @@ impl SculptSession {
         }
     }
 
-    /// Corner normals blended at `point`, or the face normal when they disagree;
-    /// `None` if degenerate.
+    /// Corner normals blended at `point`, or the face normal when they disagree or are degenerate.
     fn shading_normal(&self, triangle: u32, point: DVec3) -> Option<DVec3> {
         let [a, b, c] = self.topology.triangle(triangle)?;
         let (pa, pb, pc) = (self.group_v(a), self.group_v(b), self.group_v(c));
@@ -199,7 +193,6 @@ impl SculptSession {
     }
 }
 
-/// Sheet axis from the nearest spine segment, blended along it.
 fn spine_axis_at(spine: &[SpineSample], position: DVec3) -> DVec3 {
     match spine {
         [] => DVec3::ZERO,

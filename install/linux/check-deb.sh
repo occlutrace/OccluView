@@ -86,8 +86,6 @@ for deb in "$@"; do
   root="$tmp/root"
   mkdir -p "$control" "$root"
 
-  dpkg-deb --info "$deb" > "$tmp/info.txt"
-  dpkg-deb --contents "$deb" > "$tmp/contents.txt"
   dpkg-deb --control "$deb" "$control"
   dpkg-deb -x "$deb" "$root"
 
@@ -138,8 +136,16 @@ for deb in "$@"; do
   gzip -t "$root/usr/share/man/man1/occluview.1.gz"
   gzip -t "$root/usr/share/man/man1/occluview-cli.1.gz"
   package_arch="$(awk -F': ' '$1 == "Architecture" { print $2 }' "$control/control")"
+  package_version="$(awk -F': ' '$1 == "Version" { print $2 }' "$control/control")"
   check_elf_arch "$root" "$package_arch" "usr/bin/occluview"
   check_elf_arch "$root" "$package_arch" "usr/bin/occluview-cli"
+  # The metainfo is ordered newest first; this check compares the first entry.
+  metainfo_release="$(sed -n 's:.*<release version="\([^"]*\)".*:\1:p' \
+    "$root/usr/share/metainfo/ai.occlutrace.OccluView.metainfo.xml" | head -n1)"
+  if [[ "$metainfo_release" != "$package_version" ]]; then
+    echo "metainfo newest release '$metainfo_release' does not match package version '$package_version'" >&2
+    exit 1
+  fi
   grep -F "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/" "$root/usr/share/doc/occluview/copyright" >/dev/null
   grep -F "/usr/share/common-licenses/Apache-2.0" "$root/usr/share/doc/occluview/copyright" >/dev/null
   grep -F "THIRD-PARTY-NOTICES.md" "$root/usr/share/doc/occluview/copyright" >/dev/null
@@ -177,8 +183,8 @@ for deb in "$@"; do
   check_ldd "$root/usr/bin/occluview" "$tmp/occluview.ldd"
   check_ldd "$root/usr/bin/occluview-cli" "$tmp/occluview-cli.ldd"
 
-  # ldd misses dlopen-loaded wgpu/winit libraries; run --diagnostics so loader
-  # failures fail the check.
+  # ldd does not list the libraries wgpu loads at runtime. --diagnostics starts
+  # the binary and writes a report, but exits 0 even when no adapter is usable.
   runtime_state="$tmp/runtime-state"
   mkdir -p "$runtime_state"
   if ! env XDG_STATE_HOME="$runtime_state" "$root/usr/bin/occluview" --diagnostics \

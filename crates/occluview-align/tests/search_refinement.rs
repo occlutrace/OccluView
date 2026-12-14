@@ -1,5 +1,4 @@
 //! Synthetic multiscale registration gates; no patient fixtures.
-//!
 //! Elapsed time is printed for diagnosis, never asserted.
 #![expect(clippy::unwrap_used, reason = "A failed search or an empty candidate list fails the test.")]
 #![expect(clippy::print_stdout, reason = "Case diagnostics are read with --nocapture; elapsed time is never asserted.")]
@@ -18,22 +17,16 @@ use occluview_align::{
 
 use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
-/// Safety wall for one test search, far above the production limit.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
-/// One acceptance case: the truth pose and the limits a result must meet.
 struct Accuracy<'a> {
-    /// Case id used in messages.
     id: &'a str,
     truth: Rigid,
-    /// Inclusive pose tolerance, `[degrees, millimeters]`; read only by
-    /// `Observation::passes`.
+    /// Inclusive pose tolerance, `[degrees, millimeters]`.
     tolerance: [f64; 2],
-    /// Compare against the first candidate only.
     top1: bool,
 }
 
-/// One search result with its pose and probe errors against the truth.
 struct Observation {
     result: AlignmentSearchResult,
     /// Pose error, `[degrees, millimeters]`.
@@ -64,11 +57,8 @@ fn observe(
     )
 }
 
-/// Search a prepared request under the admission lock and return the best
-/// candidate's errors; `moving` supplies the probe points. The wall limit is
-/// replaced by `TEST_SEARCH_SAFETY_ALLOWANCE` and one diagnostic line is
-/// printed. Panics when the search fails, the search does not return one to
-/// five candidates, or a candidate is not a finite unit rotation.
+/// Search a prepared request and return the best candidate's errors.
+/// Panics when the search fails or a candidate is not a finite unit rotation.
 fn observe_input(
     input: &AlignmentInput<'_>,
     moving: &SyntheticMesh,
@@ -141,8 +131,6 @@ fn small_truth() -> Rigid {
     )
 }
 
-/// A far truth: one twentieth of a turn about a seeded axis with a wide
-/// translation; indexes 0..20 cover the turn.
 fn far_truth(index: u32) -> Rigid {
     let axis = DVec3::new(
         (f64::from(index) * 1.17 + 0.3).sin(),
@@ -160,36 +148,49 @@ fn far_truth(index: u32) -> Rigid {
     )
 }
 
-/// Search the identity and a far truth against a crop; both must pass.
-fn crop_case(
+struct CropCase<'a> {
+    id: &'a str,
     fraction: f64,
-    id: &str,
     tolerance: [f64; 2],
+    probe_rms: f64,
     top1: bool,
     window: operators::CropWindow,
-) {
+}
+
+const WIDE_CROP_PROBE_RMS_MM: f64 = 0.12;
+
+const CROP_CASES: &[CropCase<'static>] = &[
+    CropCase { id: "ID04", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::Centered },
+    CropCase { id: "ID05", fraction: 0.5, tolerance: [0.3, 0.07], probe_rms: 0.08, top1: true, window: operators::CropWindow::Centered },
+    CropCase { id: "ID06", fraction: 0.7, tolerance: [0.25, 0.05], probe_rms: 0.06, top1: true, window: operators::CropWindow::Centered },
+    CropCase { id: "ID08", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::OneSided },
+    CropCase { id: "ID09", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: 0.10, top1: false, window: operators::CropWindow::TwoIslands },
+];
+
+fn crop_case(id: &str) {
+    let case = CROP_CASES
+        .iter()
+        .find(|entry| entry.id == id)
+        .unwrap_or_else(|| unreachable!("unknown crop case id"));
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
-    let crop = operators::crop_by_area(&operators::resample_density(&fixed, 1.), fraction, window);
+    let crop = operators::crop_by_area(
+        &operators::resample_density(&fixed, 1.),
+        case.fraction,
+        case.window,
+    );
     let (values, cells) = metrics::reference_information(&crop);
     assert!(values[0] >= 0.004 && cells >= 200 && crop.area() >= 100.);
     let mut passed = 0;
-    let rms = match id {
-        "ID04" | "ID08" => 0.12,
-        "ID05" => 0.08,
-        "ID06" => 0.06,
-        "ID09" => 0.10,
-        _ => unreachable!("unknown crop case id"),
-    };
     for truth in [Rigid::IDENTITY, far_truth(7)] {
         let accuracy = Accuracy {
-            id,
+            id: case.id,
             truth,
-            tolerance,
-            top1,
+            tolerance: case.tolerance,
+            top1: case.top1,
         };
         let moving = operators::rigid_offset(&crop, truth);
         let observation = observe(&moving, &fixed, &accuracy, &unsigned());
-        passed += usize::from(observation.passes(&accuracy) && observation.probe <= rms);
+        passed += usize::from(observation.passes(&accuracy) && observation.probe <= case.probe_rms);
     }
     assert_eq!(passed, 2, "{id}: complete accuracy {passed}/2");
 }
@@ -210,57 +211,27 @@ fn small_rigid_offset_recovers() {
 
 #[test]
 fn thirty_percent_moving_crop() {
-    crop_case(
-        0.3,
-        "ID04",
-        [0.5, 0.1],
-        false,
-        operators::CropWindow::Centered,
-    );
+    crop_case("ID04");
 }
 
 #[test]
 fn fifty_percent_moving_crop() {
-    crop_case(
-        0.5,
-        "ID05",
-        [0.3, 0.07],
-        true,
-        operators::CropWindow::Centered,
-    );
+    crop_case("ID05");
 }
 
 #[test]
 fn seventy_percent_moving_crop() {
-    crop_case(
-        0.7,
-        "ID06",
-        [0.25, 0.05],
-        true,
-        operators::CropWindow::Centered,
-    );
+    crop_case("ID06");
 }
 
 #[test]
 fn offset_crop_centroids_do_not_block() {
-    crop_case(
-        0.3,
-        "ID08",
-        [0.5, 0.1],
-        false,
-        operators::CropWindow::OneSided,
-    );
+    crop_case("ID08");
 }
 
 #[test]
 fn disconnected_common_islands() {
-    crop_case(
-        0.3,
-        "ID09",
-        [0.5, 0.1],
-        false,
-        operators::CropWindow::TwoIslands,
-    );
+    crop_case("ID09");
 }
 
 #[test]
@@ -362,8 +333,7 @@ fn density_ratio_does_not_reweight() {
     assert!((overlap[0] - overlap[1]).abs() <= 0.03);
 }
 
-/// Search the fixed noise seeds; every run must meet `tolerance` and the probe
-/// RMS `rms`, except at most one run may miss them.
+/// Search the fixed noise seeds; all but at most one run must meet the limits.
 fn noisy_corpus(sigma: f64, id: &str, tolerance: [f64; 2], top1: bool, rms: f64) {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
     let remesh = operators::resample_density(&fixed, 1.);
@@ -416,7 +386,7 @@ fn outlier_area_is_trimmed() {
     assert!(observe(&moving, &fixed, &accuracy, &unsigned()).passes(&accuracy));
 }
 
-fn shell_case(roles_swapped: bool, extent: bool) {
+fn shell_case(id: &str, roles_swapped: bool, extent: bool) {
     let spec = arch::ArchSpec {
         teeth: 0,
         ..arch::ArchSpec::default()
@@ -439,13 +409,7 @@ fn shell_case(roles_swapped: bool, extent: bool) {
             ..SearchSettings::default()
         };
         let accuracy = Accuracy {
-            id: if extent {
-                "ID18"
-            } else if roles_swapped {
-                "ID17"
-            } else {
-                "ID16"
-            },
+            id,
             truth: if roles_swapped {
                 truth.inverse()
             } else {
@@ -466,17 +430,17 @@ fn shell_case(roles_swapped: bool, extent: bool) {
 
 #[test]
 fn gum_intaglio_with_outer_teeth() {
-    shell_case(false, false);
+    shell_case("ID16", false, false);
 }
 
 #[test]
 fn shell_and_gum_roles_swap() {
-    shell_case(true, false);
+    shell_case("ID17", true, false);
 }
 
 #[test]
 fn outer_extent_tenfold() {
-    shell_case(false, true);
+    shell_case("ID18", false, true);
 }
 
 #[test]
@@ -573,8 +537,7 @@ fn same_sphere_has_free_rotations() {
     assert_eq!(observation.result.completion, Completion::Complete);
 }
 
-/// Search the asymmetry seeds at `factor` scale; every run must complete with
-/// only `Weak` or `Ambiguous` candidates.
+/// Search the asymmetry seeds at `factor` scale; every run must end Weak or Ambiguous.
 fn scale_corpus(factor: f64, id: &str) {
     let mut unverified = 0;
     for seed in 0..20 {

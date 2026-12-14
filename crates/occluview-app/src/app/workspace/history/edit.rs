@@ -26,16 +26,20 @@ impl WorkspaceHistory {
             return None;
         }
         let owner = scope.map_or(EntryOwner::Standalone, EntryOwner::Scene);
-        let id = self.reserve_pending(PendingReservation {
-            participants: scope.into_iter().collect(),
-            owner,
-            kind,
-            payload,
-            bytes,
-        })?;
+        let id = self.reserve_pending(
+            PendingReservation {
+                participants: scope.into_iter().collect(),
+                owner,
+                kind,
+                payload,
+                bytes,
+            },
+            Vec::new(),
+        )?;
         Some(id)
     }
 
+    /// Update the pending payload of type `T`; `false` if the id is absent or holds another type.
     pub(crate) fn update_pending<T: Any>(
         &mut self,
         id: HistoryCommandId,
@@ -67,7 +71,7 @@ impl WorkspaceHistory {
         };
         self.invalidate_redo_before_edit(scope);
         self.record_committed(HistoryEntry {
-            id: pending.id,
+            id,
             participants: Vec::new(),
             owner: pending.owner,
             kind: pending.kind,
@@ -118,11 +122,13 @@ impl WorkspaceHistory {
         })
     }
 
+    /// Stored payload of type `T`; `None` for an unknown id, a pending id, or another type.
     pub(crate) fn payload<T: Any>(&self, id: HistoryCommandId) -> Option<&T> {
         self.entries.get(&id)?.payload.downcast_ref::<T>()
     }
 
-    /// Swap the live value with the stored payload; `None` unless the id is at the head.
+    /// Swap the live value with the stored `T`; `None` unless `id` heads the
+    /// `direction` stack, is not a transfer, and holds `T`.
     pub(crate) fn navigate_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
@@ -159,7 +165,7 @@ impl WorkspaceHistory {
         Some(restored)
     }
 
-    /// Remove every entry and pending command owned by `scope`; `None` means standalone only.
+    /// Remove every entry, pending command, and timeline that belong to `scope`; `None` is standalone.
     pub(crate) fn clear_scope(&mut self, scope: Option<SceneKey>) {
         let ids = self
             .entries

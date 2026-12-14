@@ -1,3 +1,5 @@
+use glam::{Quat, Vec2, Vec3};
+
 use super::*;
 
 #[test]
@@ -220,9 +222,9 @@ fn orbit_by_ignores_non_finite_and_zero_deltas() {
         ..Camera::default()
     };
     camera.orientation = Some(
-        (glam::Quat::from_rotation_y(0.3)
-            * glam::Quat::from_rotation_x(-0.2)
-            * glam::Quat::from_rotation_z(0.4))
+        (Quat::from_rotation_y(0.3)
+            * Quat::from_rotation_x(-0.2)
+            * Quat::from_rotation_z(0.4))
         .normalize(),
     );
     let orientation_before = camera.orientation;
@@ -235,4 +237,39 @@ fn orbit_by_ignores_non_finite_and_zero_deltas() {
     camera.orbit_by(0.0, 0.0);
     assert_eq!(camera.orientation, orientation_before);
     assert_eq!(camera.target, target_before);
+}
+
+#[test]
+fn orbit_by_ignores_a_non_finite_yaw_delta_and_applies_the_pitch_delta() {
+    let mut camera = Camera {
+        distance: 100.0,
+        yaw: 0.4,
+        pitch: 0.2,
+        ..Camera::default()
+    };
+
+    camera.orbit_by(f32::NAN, 0.25);
+
+    assert_eq!(camera.yaw, 0.4);
+    assert!(
+        (camera.pitch - 0.45).abs() < 1e-6,
+        "pitch={}",
+        camera.pitch
+    );
+}
+
+#[test]
+fn orbit_view_and_trackball_ignore_non_finite_input() {
+    let mut camera = Camera {
+        distance: 100.0,
+        ..Camera::default()
+    };
+    let before = camera;
+
+    camera.orbit_view_by(f32::NAN, 0.1);
+    camera.orbit_view_by(0.1, f32::INFINITY);
+    camera.orbit_trackball(Vec2::new(f32::NAN, 0.0), Vec2::ZERO);
+    camera.orbit_trackball(Vec2::ZERO, Vec2::new(0.0, f32::NEG_INFINITY));
+
+    assert_eq!(camera, before);
 }

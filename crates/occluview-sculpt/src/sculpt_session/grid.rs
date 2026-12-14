@@ -1,5 +1,4 @@
-//! Uniform-grid spatial index over surface-group positions for brush-radius
-//! queries; strokes relocate only the touched groups.
+//! Uniform-grid spatial index over surface-group positions for brush-radius queries.
 
 use crate::hash::FxHashMap;
 use glam::DVec3;
@@ -8,7 +7,6 @@ type CellKey = (i32, i32, i32);
 
 const CELLS_ACROSS_DIAGONAL: f64 = 96.0;
 
-/// Per-axis cell reach a radius query scans before a linear pass.
 const MAX_NEIGHBORHOOD_REACH: i32 = 16;
 
 pub(super) struct GroupGrid {
@@ -89,7 +87,6 @@ impl GroupGrid {
         self.origin
     }
 
-    /// Positions are advisory: membership follows the stored key.
     pub(super) fn relocate(&mut self, group: u32, to: DVec3) {
         let key = cell_key(to, self.origin, self.cell_size);
         if self.keys[group as usize] == key {
@@ -104,7 +101,6 @@ impl GroupGrid {
 
     fn remove(&mut self, group: u32) {
         let key = self.keys[group as usize];
-        // A missing bucket is a broken invariant; keep the old key, no second row.
         debug_assert!(self.cells.contains_key(&key), "indexed group has a bucket");
         let Some(bucket) = self.cells.get_mut(&key) else {
             return;
@@ -145,7 +141,6 @@ impl GroupGrid {
         }
         let reach = ((radius / self.cell_size).ceil() as i32).saturating_add(1);
         if reach > MAX_NEIGHBORHOOD_REACH {
-            // The radius dwarfs the grid: one linear pass beats an O(reach^3) scan.
             for bucket in self.cells.values() {
                 found.extend_from_slice(bucket);
             }

@@ -25,7 +25,7 @@ pub(super) fn unchanged_fill_result(
             filled_holes: 0,
             skipped_border_rims: stats.skipped_border,
             skipped_oversize_rims: stats.skipped_oversize,
-            skipped_damaged_rims: stats.skipped_degenerate,
+            skipped_damaged_rims: stats.skipped_damaged,
             skipped_partial_rims: stats.skipped_partial,
             healed_rims: 0,
             warnings: skipped_loop_warnings(stats),
@@ -37,7 +37,7 @@ pub(super) fn unchanged_fill_result(
 fn skipped_loop_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     vec![
         MeshEditWarning::DegenerateGeometry;
-        stats.skipped_border + stats.skipped_oversize + stats.skipped_degenerate
+        stats.skipped_border + stats.skipped_oversize + stats.skipped_damaged
     ]
 }
 
@@ -91,7 +91,7 @@ pub(super) fn finalize_fill_result(
             filled_holes: stats.filled,
             skipped_border_rims: stats.skipped_border,
             skipped_oversize_rims: stats.skipped_oversize,
-            skipped_damaged_rims: stats.skipped_degenerate,
+            skipped_damaged_rims: stats.skipped_damaged,
             skipped_partial_rims: stats.skipped_partial,
             healed_rims,
             warnings,
@@ -106,14 +106,41 @@ pub(super) fn surviving_vertex_indices(
 ) -> Result<Vec<usize>, MeshEditError> {
     let mut seen = vec![false; vertex_count];
     let mut surviving = Vec::new();
-    for (triangle_index, &raw_index) in indices.iter().enumerate() {
-        let index = vertex_index(raw_index, triangle_index)?;
-        if seen.get(index).is_none_or(|seen| !*seen) {
-            if let Some(seen) = seen.get_mut(index) {
-                *seen = true;
-            }
+    for (position, &raw_index) in indices.iter().enumerate() {
+        let index = vertex_index(raw_index, position)?;
+        let seen = seen.get_mut(index).ok_or_else(|| MeshEditError::MalformedMesh {
+            reason: format!(
+                "index {raw_index} at position {position} is out of range for vertex_count \
+                 {vertex_count}"
+            ),
+        })?;
+        if !*seen {
+            *seen = true;
             surviving.push(index);
         }
     }
     Ok(surviving)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::surviving_vertex_indices;
+    use crate::MeshEditError;
+
+    #[test]
+    fn surviving_vertex_indices_rejects_an_index_past_vertex_count() {
+        assert!(matches!(
+            surviving_vertex_indices(&[0, 1], 1),
+            Err(MeshEditError::MalformedMesh { .. })
+        ));
+    }
+
+    #[test]
+    fn surviving_vertex_indices_lists_each_used_vertex_once_in_first_use_order() {
+        let indices = [2_u32, 0, 2, 1, 0];
+        assert_eq!(
+            surviving_vertex_indices(&indices, 3).expect("valid indices"),
+            vec![2, 0, 1]
+        );
+    }
 }

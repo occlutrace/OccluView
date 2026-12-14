@@ -1,4 +1,5 @@
 use super::*;
+use crate::EditVertex;
 
 #[test]
 fn stl_soup_cube_welds_watertight() {
@@ -83,26 +84,25 @@ fn bowtie_vertex_is_split_into_separable_fans() {
     assert!(result.report.output_vertices > result.report.input_vertices);
 }
 
-    #[test]
-    fn repair_weld_preserves_healthy_tetrahedra_at_tiny_scales() {
-        for scale in [1.0e-30_f32, 1.0e-20, 1.0e-10, 1.0] {
-            let source = MeshEditBuffers {
-                vertices: [
-                    [0.0, 0.0, 0.0],
-                    [scale, 0.0, 0.0],
-                    [0.0, scale, 0.0],
-                    [0.0, 0.0, scale],
-                ]
-                .map(EditVertex::at)
-                .to_vec(),
-                indices: vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
-                topology: MeshTopology::TriangleMesh,
-            };
-            let result = repair_mesh(&source, RepairOptions::default()).unwrap();
-            assert_eq!(
-                result.mesh, source,
-                "healthy tetrahedron must survive repair at scale {scale}"
-            );
-            assert!(!result.report.changed_content());
-        }
+#[test]
+fn repair_weld_preserves_healthy_tetrahedra_at_tiny_scales() {
+    for scale in [1.0e-30_f32, 1.0e-20, 1.0e-10, 1.0] {
+        let source = mesh(
+            [
+                [0.0, 0.0, 0.0],
+                [scale, 0.0, 0.0],
+                [0.0, scale, 0.0],
+                [0.0, 0.0, scale],
+            ]
+            .map(EditVertex::at)
+            .to_vec(),
+            vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
+        );
+        let result = repair_mesh(&source, RepairOptions::default()).unwrap();
+        assert_eq!(
+            result.mesh, source,
+            "healthy tetrahedron must survive repair at scale {scale}"
+        );
+        assert!(!result.report.changed_content());
     }
+}

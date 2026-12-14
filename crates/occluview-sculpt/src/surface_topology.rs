@@ -323,7 +323,6 @@ impl SurfaceTopology {
     #[inline]
     /// Faces touching `group`, following overlay rewrites.
     pub fn incident_triangles(&self, group: u32) -> &[u32] {
-        // Same overlay-empty shortcut as `neighbors`.
         if self.incident_overlay.is_empty() && group < self.base_groups {
             return self.base_incident(group);
         }
@@ -337,7 +336,7 @@ impl SurfaceTopology {
         }
     }
 
-    /// Incident row without trapping on a group that has no row yet.
+    /// Incident row, empty for a group with no row.
     pub fn incident_or_empty(&self, group: u32) -> Vec<u32> {
         if let Some(row) = self.incident_overlay.get(&group) {
             return row.clone();
@@ -521,5 +520,19 @@ mod tests {
             topology.vertex_ring_groups(&[3], 0),
         );
         assert_eq!(topology.vertex_ring_groups(&[0], 1), Some(vec![0, 1, 2, 3]));
+    }
+
+    #[test]
+    fn appended_group_without_overlay_rows_has_no_base_neighbors_or_faces() {
+        let verts = [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let mut topology = SurfaceTopology::new(&verts, &[0, 1, 2]).expect("valid mesh fixture");
+        let appended = topology.append_group(3);
+        topology.set_neighbors(0, vec![1, 2]);
+        topology.set_incident(0, vec![0]);
+        assert_eq!(topology.neighbors(0), [1, 2].as_slice());
+        assert_eq!(topology.incident_triangles(0), [0].as_slice());
+
+        assert!(topology.neighbors(appended).is_empty());
+        assert!(topology.incident_triangles(appended).is_empty());
     }
 }

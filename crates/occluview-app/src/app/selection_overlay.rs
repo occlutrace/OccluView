@@ -1,18 +1,21 @@
-use super::{EditModeController, GpuMeshUniform, Mat4, PreparedSceneSource};
+use glam::Mat4;
 use occluview_core::{Mesh, Scene, SceneMeshId, Vertex};
 use occluview_mesh_edit::FaceSelection;
+use occluview_render::{GpuMeshUniform, PreparedSceneSource};
+
+use crate::edit_mode::EditModeController;
 
 const SELECTION_OVERLAY_TINT: [f32; 4] = [1.0, 0.58, 0.06, 1.0];
 const SELECTION_OVERLAY_OPACITY: f32 = 0.34;
 const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 182, 48, 255];
 
-pub(super) struct SelectionOverlaySource {
+struct SelectionOverlaySource {
     mesh: Mesh,
     uniform: GpuMeshUniform,
 }
 
 impl SelectionOverlaySource {
-    pub(super) fn source(&self) -> PreparedSceneSource<'_> {
+    fn source(&self) -> PreparedSceneSource<'_> {
         PreparedSceneSource {
             mesh: &self.mesh,
             uniform: self.uniform,
@@ -38,6 +41,8 @@ impl SelectionOverlayScene {
     }
 }
 
+/// Wireframe overlay for the visible face selection in `scene`; `None` when no
+/// layer has a drawable selection.
 pub(super) fn selection_overlay_for_scene(
     scene: &Scene,
     edit_mode: &EditModeController,
@@ -49,7 +54,9 @@ pub(super) fn selection_overlay_for_scene(
     overlay_scene_for_selections(scene, selections)
 }
 
-pub(super) fn overlay_scene_for_selections<I>(
+/// Build one overlay from `(layer, selection)` pairs, dropping hidden layers
+/// and selections whose triangle count no longer matches the mesh.
+fn overlay_scene_for_selections<I>(
     scene: &Scene,
     selections: I,
 ) -> Option<SelectionOverlayScene>
@@ -239,5 +246,18 @@ mod tests {
         assert!(sources
             .iter()
             .all(|source| source.visible && source.wireframe));
+    }
+
+    #[test]
+    fn selection_overlay_drops_a_selection_whose_length_does_not_match_the_mesh() {
+        let scene = two_triangle_scene();
+        let layer_id = scene.meshes()[0].id();
+
+        let overlay = overlay_scene_for_selections(
+            &scene,
+            [(layer_id, FaceSelection::new(vec![true]))],
+        );
+
+        assert!(overlay.is_none());
     }
 }

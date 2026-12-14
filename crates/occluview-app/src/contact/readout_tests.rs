@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used)]
 
 use glam::Affine3A;
+use occluview_core::{Mesh, Vertex};
 
 use super::super::test_fixtures::{scene_of, slab};
 use super::*;
@@ -118,5 +119,27 @@ fn both_painted_arches_carry_their_own_reading() {
         reading_of(lower).expect("a gap").kind,
         occluview_contact::ContactReadingKind::Gap,
         "and the surface it is inside reads the matching clearance"
+    );
+}
+
+#[test]
+fn a_sliver_triangle_still_yields_a_reading() {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::new(0.01, 0.0001, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    let scene = scene_of(vec![mesh]);
+    let entry = &scene.meshes()[0];
+    let field = [0.0_f32, 0.1, 0.2];
+    let centroid = Vec3::new(1.0 + 0.01, 0.0001, 0.0) / 3.0;
+    assert!(
+        field_value_at(&field, entry, 0, centroid).is_some_and(f32::is_finite),
+        "a sliver is thin, not degenerate"
     );
 }

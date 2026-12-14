@@ -1,10 +1,9 @@
-//! Fixtures shared by the bridge-split integration tests.
-
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::CoreBridgeSplitResult;
 
-/// Closed U-shaped solid used by the finite-disc tests.
+/// Closed U-shaped solid in millimeters: outer bounds x and y in [-10, 10], z in [-1, 1];
+/// material covers y in [-10, -6] for every x, and y in [-10, 10] for x in [-10, -6] or [6, 10].
 pub fn extruded_u_bridge() -> Mesh {
     let outline = [
         [-10.0, -10.0],
@@ -42,7 +41,9 @@ pub fn extruded_u_bridge() -> Mesh {
     Mesh::new(Some("U bridge".to_string()), vertices, indices).expect("closed U bridge")
 }
 
-/// Subdivided octahedron plus a tiny closed tetrahedron far from the origin.
+/// Closed octahedron with vertices at radius 10 mm, each face subdivided three times, plus a
+/// closed right tetrahedron with 0.01 mm legs from (50, 0, 0) along the positive axes; two
+/// disconnected components.
 pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     let mut vertices = vec![
         Vertex::at([0.0, 0.0, 10.0].into()),
@@ -100,9 +101,9 @@ pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     Mesh::new(Some("Bridge with debris".to_string()), vertices, indices).expect("closed fixture")
 }
 
-/// World-space gap along `normal` in millimeters: smallest Part A projection minus
-/// largest Part B projection, both from `center` after `transform`; positive when
-/// Part A lies on the `normal` side. `normal` is normalized first. Not a nearest pair.
+/// World-space projection gap along non-zero `normal` in millimeters: `transform` maps part
+/// vertices before projection from `center`; returns minimum Part A projection minus maximum
+/// Part B projection, negative when projected extents overlap; not a nearest-pair distance.
 pub fn world_gap(
     result: &CoreBridgeSplitResult,
     transform: Affine3A,

@@ -8,16 +8,16 @@ pub enum FormatError {
     /// File does not begin with the bytes the format requires.
     #[error("not a {format} file: bad signature at offset {offset}")]
     BadSignature {
-        /// Reader name as shown in operator messages.
+        /// Reader name for operator messages.
         format: &'static str,
-        /// Byte offset where the signature check failed.
+        /// Byte offset of the failed signature check.
         offset: usize,
     },
 
     /// File ends before the length its contents require.
     #[error("truncated {format} file: expected {expected} bytes, got {got}")]
     Truncated {
-        /// Reader name as shown in operator messages.
+        /// Reader name for operator messages.
         format: &'static str,
         /// Byte count the format declares or the reader needs.
         expected: usize,
@@ -28,7 +28,7 @@ pub enum FormatError {
     /// Bytes read as the format but break its rules.
     #[error("malformed {format} at offset {offset}: {reason}")]
     Malformed {
-        /// Reader name as shown in operator messages.
+        /// Reader name for operator messages.
         format: &'static str,
         /// Byte offset of the offending record.
         offset: usize,
@@ -39,7 +39,7 @@ pub enum FormatError {
     /// Archive entry path escapes the archive root.
     #[error("unsafe path in {format}: {path} attempts directory traversal")]
     UnsafePath {
-        /// Reader name as shown in operator messages.
+        /// Reader name for operator messages.
         format: &'static str,
         /// Entry path as written in the archive.
         path: String,
@@ -75,7 +75,7 @@ pub enum FormatError {
     /// Format was recognized but this build does not read it.
     #[error("{format} was recognized but not read: {reason}")]
     Deferred {
-        /// Reader name as shown in operator messages.
+        /// Reader name for operator messages.
         format: &'static str,
         /// Why the format is skipped.
         reason: String,

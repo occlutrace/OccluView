@@ -1,12 +1,9 @@
-use crate::sculpt::sculpt_kernel::BrushMode;
+use crate::sculpt::kernel::BrushMode;
 
-/// Exponent of the Shift boost curve applied to Smooth strength.
 const SHIFT_STRENGTH_CURVE_POWER: i32 = 3;
 
-/// Wheel notch multiplier for the brush radius, which is measured in millimeters.
 const RADIUS_DETENT_RATIO: f64 = 1.2;
 
-/// Wheel notch multiplier for brush strength.
 const STRENGTH_DETENT_RATIO: f64 = 1.3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
@@ -78,7 +75,6 @@ impl SculptToolKind {
     }
 }
 
-/// One catalog wheel detent, canonicalized to decimals so repeated notches do not drift.
 #[derive(Clone, Copy)]
 struct DetentCatalog {
     min: f32,
@@ -87,9 +83,8 @@ struct DetentCatalog {
     step: f32,
 }
 
-/// Apply one wheel notch inward or outward and snap to the catalog step.
-/// `direction > 0.0` steps up; any other value steps down. The result stays
-/// within `min..=max` and moves at least one step unless already at the edge.
+/// Step one wheel notch inward or outward and snap to the catalog step. The result
+/// stays within `min..=max` and moves at least one step unless already at an edge.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "The value is clamped to the catalog's f32 bounds before conversion."
@@ -149,6 +144,7 @@ impl SculptTip {
     /// Every tip, in the order the Sculpt panel offers them.
     pub(crate) const ALL: [Self; 3] = [Self::Ball, Self::Knife, Self::Cylinder];
 
+    /// Selectable falloff radius range in millimeters.
     pub(crate) const fn radius_range_mm(self) -> (f32, f32) {
         match self {
             Self::Ball => (0.25, 4.0),
@@ -157,6 +153,7 @@ impl SculptTip {
         }
     }
 
+    /// Radius the slider starts at, in millimeters.
     pub(crate) const fn default_radius_mm(self) -> f32 {
         match self {
             Self::Ball => 0.75,

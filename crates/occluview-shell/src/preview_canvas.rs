@@ -1,13 +1,7 @@
 //! Platform-independent placement of a square render on the preview canvas.
 
-/// Draw a top-down straight-RGBA `square` at the center of a `width` x `height`
-/// canvas, alpha-composited over the opaque `background`.
-///
-/// `square` holds `side_px * side_px * 4` bytes; a shorter buffer returns the
-/// canvas filled with `background` alone. The drawn side is the smallest of
-/// `side_px`, `width` and `height` and at least one pixel, so the result is
-/// exactly `width * height * 4` bytes and opaque. Callers clamp both edges; the
-/// allocation is not range-checked.
+/// Draw an RGBA `square` centered on a `width` x `height` canvas over `background`.
+/// A short buffer draws background only; callers bound the allocation.
 #[must_use]
 pub(crate) fn center_square_on_canvas(
     square: &[u8],

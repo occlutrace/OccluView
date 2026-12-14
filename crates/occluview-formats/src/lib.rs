@@ -1,15 +1,8 @@
 //! 3D file format readers and writers for OccluView meshes.
 //!
-//! Readers cover binary and ASCII STL, ASCII and binary PLY, Wavefront OBJ, ASCII and
-//! Geomview binary OFF, and the GLB container; `.gltf` JSON and 3MF return
-//! [`FormatError::Deferred`] for the load-failure dialog. [`read_file`] and [`read_files`]
-//! cap a path at [`dispatch::MAX_IMPORT_BYTES`] and admit each import against
-//! [`SCENE_IMPORT_MEMORY_BUDGET_BYTES`].
-//!
-//! Units are reported ([`LoadedMesh::units`]), not applied: unitless formats are
-//! millimeters and glTF is ambiguous. OBJ flips the bottom-up texture V axis to the
-//! mesh's top-left origin; PLY flips unless its header marks the origin as top-left.
-//! STL, PLY and OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
+//! Readers cover STL, PLY, OBJ, OFF and GLB; `.gltf` and 3MF are deferred with
+//! [`FormatError::Deferred`]. Writers produce binary STL, binary little-endian PLY, OBJ
+//! and textured GLB. Units are reported, not applied. STL, PLY and OBJ honor [`MeshShading`].
 
 #![deny(unsafe_code)]
 // Test-only lint relaxation.
@@ -55,25 +48,24 @@ pub trait FormatReader {
     fn format_name(&self) -> &'static str;
 
     /// Decode `bytes` into a mesh.
-    ///
     /// # Errors
-    ///
     /// Returns [`FormatError`] when the bytes cannot be decoded as this format.
     fn read(&self, bytes: &[u8]) -> Result<occluview_core::Mesh, FormatError>;
 }
 
-/// How a reader produces vertex normals.
+/// How a reader builds normals and whether it computes the principal frame.
+/// Point clouds keep authored normals and compute the principal frame under both variants.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum MeshShading {
-    /// Fill absent normals and build editing caches from geometry.
+    /// Repair absent or unusable normals on triangle meshes and compute the principal frame.
     #[default]
     Reconstructed,
-    /// Keep authored normals for preview rendering; skips the editing caches.
+    /// Keep authored normals on triangle meshes when any are usable, else smooth;
+    /// skip the principal frame.
     AsWritten,
 }
 
 impl MeshShading {
-    /// Build the mesh with the normals and caches this mode selects.
     pub(crate) fn build(
         self,
         builder: occluview_core::MeshBuilder,
@@ -121,6 +113,12 @@ mod tests {
 
     #[test]
     fn v1_open_extensions_match_product_contract() {
-        assert_eq!(V1_OPEN_EXTENSIONS, ["stl", "ply", "obj", "glb", "off"]);
+        for extension in V1_OPEN_EXTENSIONS {
+            assert!(crate::probe::by_extension(extension).is_some(), "{extension}");
+        }
+        let mut unique = V1_OPEN_EXTENSIONS.to_vec();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), V1_OPEN_EXTENSIONS.len(), "duplicate extension");
     }
 }

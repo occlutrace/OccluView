@@ -1,16 +1,8 @@
-//! Shared leaf crate for geometry constants, vector and triangle math, and
-//! nearest-surface queries over triangle soups.
+//! Shared leaf crate for geometry constants, vector and triangle math, sculpt tip
+//! falloffs and nearest-surface queries over triangle soups.
 //!
-//! Values are in the caller's coordinate and length units; names with an `_mm`
-//! suffix assume millimeters. Nothing here performs I/O, and the crate forbids
-//! `unsafe`.
-//!
-//! [`surface::Soup`] is a borrowed mesh view. [`surface::SurfaceIndex`] builds an
-//! exact nearest-triangle index in `f64` and answers queries in its build frame
-//! with a source-id tie-break. [`surface::GeometryControl`] carries cancellation, a
-//! wall-clock deadline, work ceilings and resident-byte admission.
-//! [`surface::BuildOutcome`] and [`surface::QueryOutcome`] report stops.
-//! [`TipStamp`] and its weight functions define the sculpt tip falloffs.
+//! Values are in the caller's coordinate and length units; `_mm` names assume
+//! millimeters. No I/O; no `unsafe`.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -18,33 +10,27 @@
 use glam::{DVec3, Vec2, Vec3};
 
 mod tip_stamp;
+
 pub use tip_stamp::{
     ball_weight, cylinder_weight, knife_weight, stamp_weight, TipStamp, CYLINDER_PLATEAU,
     KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
 };
 
-/// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
 
 /// Above this many coincident vertices, normal agreement uses clustering.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// Cap on direction clusters for one coincident group; a group that needs more
-/// leaves every slot in that group untouched.
+/// Cluster cap for a clustered run; a run needing more clusters stays untouched.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
-/// Inclusive minimum dot product for a normal to join a group in the pairwise path,
-/// or the running cluster direction in the clustered path.
+/// Inclusive dot-product floor for joining a normal group.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Average a coincident-position normal run into `out`, which must have at least
-/// `member_count` slots; only those slots are written. A slot the average cannot
-/// improve keeps its existing value, so a caller that prefills with `Vec3::ZERO`
-/// keeps that member's source normal.
-///
-/// `source_normal` must return unit-length vectors or `Vec3::ZERO`. Above
-/// [`MAX_PAIRWISE_DUPLICATE_GROUP`] members, a group that needs more than
-/// [`MAX_DUPLICATE_CLUSTERS`] directions is left untouched.
+/// Average one coincident-position normal run into the first `member_count` slots of `out`;
+/// `source_normal` yields unit vectors or `Vec3::ZERO`. Unusable sources, cancelling sums and
+/// missing output slots stay untouched. Runs above [`MAX_PAIRWISE_DUPLICATE_GROUP`] cluster;
+/// a clustered run that would exceed [`MAX_DUPLICATE_CLUSTERS`] clusters stays untouched.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -114,22 +100,18 @@ fn average_duplicate_normal_clusters(
     }
 }
 
-/// Squared facet-shape floor used by [`facet_contributes_normal`]: a finite facet
-/// counts when `(2 * area / longest_edge^2)^2` exceeds this value.
+/// Squared facet-shape floor used by [`facet_contributes_normal`].
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
-/// Whether the face normal is long enough to count, given the squared longest
-/// edge and squared normal length. For finite inputs this is
-/// `(2 * area / longest_edge^2)^2 > DEGENERATE_AREA_SIN`.
+/// Whether `face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN`.
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
     face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
 }
 
-/// Closest parameter on segment `a -> b` to `point`, and squared distance.
-/// `t` is clamped to `[0, 1]`; a segment whose squared length is at most
-/// `f32::EPSILON` reports `t = 0` and the distance to `a`.
+/// Closest parameter on segment `a -> b` to `point`, and squared distance. `t` is
+/// clamped to `[0, 1]`; squared length at most `f32::EPSILON` reports `t = 0` and distance to `a`.
 #[must_use]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
@@ -142,13 +124,10 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
     (t, point.distance_squared(a + along * t))
 }
 
-/// Lattice step for deciding two positions are the same point. Keys round to the
-/// nearest step, so points closer than the step can land in different cells; a
-/// non-finite lane maps to 0.
+/// Quantization step, in millimeters; points closer than one step can cross a cell boundary.
 pub const COINCIDENT_POSITION_EPS_MM: f32 = 0.002;
 
-/// Quantize a position in millimeters onto the [`COINCIDENT_POSITION_EPS_MM`]
-/// lattice; a non-finite lane maps to 0.
+/// Quantize onto `COINCIDENT_POSITION_EPS_MM` cells; non-finite maps to 0, finite clamps to `i32`.
 #[must_use]
 pub fn coincident_position_key(position: [f32; 3]) -> [i32; 3] {
     [
@@ -174,14 +153,9 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Summed area-weighted face normals. Each triangle adds `(b - a) x (c - a)` to
-/// its three corners, so the result is not normalized; callers that need unit
-/// normals normalize the nonzero entries.
-///
-/// Triangles with an out-of-range index or a missing position from `position`
-/// are skipped, as is a trailing partial index triple. Degenerate facets add
-/// nothing, so a vertex with no contributing facet stays `Vec3::ZERO`. The
-/// result has `vertex_count` entries.
+/// Summed area-weighted face normals, not normalized. Triangles with an out-of-range
+/// index, missing position, non-finite normal or face below [`facet_contributes_normal`]
+/// are skipped, as is a trailing partial index triple; untouched vertices stay `Vec3::ZERO`.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -226,12 +200,9 @@ pub enum ClosestTriangleFeature {
     Corner(u8),
 }
 
-/// Closest point on triangle `a b c` and the feature that holds it.
-///
-/// Inputs and output share one frame. The region tests assume a nonzero-area
-/// triangle; a finite degenerate triangle falls back to a corner or edge point
-/// that is not necessarily the closest point of its hull. No branch divides by
-/// zero.
+/// Closest point on triangle `a b c` and the feature that holds it. Inputs and output
+/// share one frame. A degenerate triangle falls back to a corner or edge point that is
+/// not necessarily closest; no branch divides by zero.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -292,8 +263,7 @@ pub fn closest_feature_on_triangle(
     (a + ab * (vb / total) + ac * (vc / total), Face)
 }
 
-/// Closest point on triangle `a b c`; see [`closest_feature_on_triangle`] for
-/// degenerate input.
+/// Closest point on triangle `a b c`; see [`closest_feature_on_triangle`] for degenerate input.
 #[must_use]
 pub fn closest_point_on_triangle(point: DVec3, a: DVec3, b: DVec3, c: DVec3) -> DVec3 {
     closest_feature_on_triangle(point, a, b, c).0
@@ -424,6 +394,21 @@ mod tests {
     }
 
     #[test]
+    fn trailing_partial_index_triple_is_ignored() {
+        let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+        let normals =
+            accumulate_smooth_normals(3, &[0, 1, 2, 0, 1], |i| positions.get(i).copied());
+        assert_eq!(normals, vec![Vec3::Z; 3]);
+    }
+
+    #[test]
+    fn non_finite_facet_positions_are_skipped_without_a_normal() {
+        let positions = [Vec3::ZERO, Vec3::X, Vec3::new(f32::NAN, 1.0, 0.0)];
+        let normals = accumulate_smooth_normals(3, &[0, 1, 2], |i| positions.get(i).copied());
+        assert_eq!(normals, vec![Vec3::ZERO; 3]);
+    }
+
+    #[test]
     fn closest_triangle_feature_is_independent_of_triangle_scale() {
         for scale in [1e-8, 1e-4, 1.0, 1e8] {
             let a = DVec3::ZERO;
@@ -446,5 +431,80 @@ mod tests {
                 assert!((closest / scale - expected).length() < 1e-12);
             }
         }
+    }
+
+    #[test]
+    fn closest_triangle_feature_reports_each_corner_edge_and_face() {
+        let a = DVec3::ZERO;
+        let b = DVec3::new(2.0, 0.0, 0.0);
+        let c = DVec3::new(0.0, 2.0, 0.0);
+        for (query, expected, feature) in [
+            (
+                DVec3::new(0.5, 0.5, 1.0),
+                DVec3::new(0.5, 0.5, 0.0),
+                ClosestTriangleFeature::Face,
+            ),
+            (
+                DVec3::new(1.0, -1.0, 0.0),
+                DVec3::new(1.0, 0.0, 0.0),
+                ClosestTriangleFeature::Edge(0),
+            ),
+            (
+                DVec3::new(2.0, 2.0, 0.0),
+                DVec3::new(1.0, 1.0, 0.0),
+                ClosestTriangleFeature::Edge(1),
+            ),
+            (
+                DVec3::new(-1.0, 0.5, 0.0),
+                DVec3::new(0.0, 0.5, 0.0),
+                ClosestTriangleFeature::Edge(2),
+            ),
+            (
+                DVec3::new(-1.0, -1.0, 1.0),
+                DVec3::ZERO,
+                ClosestTriangleFeature::Corner(0),
+            ),
+            (
+                DVec3::new(3.0, -1.0, 1.0),
+                b,
+                ClosestTriangleFeature::Corner(1),
+            ),
+            (
+                DVec3::new(-1.0, 3.0, 1.0),
+                c,
+                ClosestTriangleFeature::Corner(2),
+            ),
+        ] {
+            let (closest, actual_feature) = closest_feature_on_triangle(query, a, b, c);
+            assert_eq!(actual_feature, feature, "query {query:?}");
+            assert!(
+                (closest - expected).length() < 1e-12,
+                "query {query:?} got {closest:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn degenerate_triangle_falls_back_to_a_finite_corner_or_edge_point() {
+        let a = DVec3::ZERO;
+        let b = DVec3::new(1.0, 0.0, 0.0);
+        let c = DVec3::new(2.0, 0.0, 0.0);
+        let (closest, feature) =
+            closest_feature_on_triangle(DVec3::new(0.0, 5.0, 0.0), a, b, c);
+        assert!(closest.is_finite());
+        assert!(matches!(
+            feature,
+            ClosestTriangleFeature::Corner(_) | ClosestTriangleFeature::Edge(_)
+        ));
+    }
+
+    #[test]
+    fn facet_gate_rejects_the_exact_floor_and_accepts_the_next_value() {
+        let floor = 2.0_f32 * 2.0 * DEGENERATE_AREA_SIN;
+        assert!(!facet_contributes_normal(2.0, floor));
+        assert!(facet_contributes_normal(
+            2.0,
+            f32::from_bits(floor.to_bits() + 1)
+        ));
     }
 }

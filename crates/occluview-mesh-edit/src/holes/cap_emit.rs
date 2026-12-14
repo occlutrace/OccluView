@@ -1,10 +1,4 @@
-//! Cap construction for one admitted rim: choose a base triangulation, refine and shape
-//! it against the scan, relax it clear of the surrounding surface, and emit the result.
-//!
-//! Order of attempts: a plain ear-clip lid below `MIN_SHAPED_LOOP` edges; a refined cap
-//! from the planar ear clip up to `MAX_PLANAR_LOOP`; a refined membrane from the
-//! hierarchical minimum-weight triangulation; then a plain membrane or ear-clip lid. A
-//! candidate that duplicates a surface triangle or pierces the surface is refused.
+//! Cap construction for one admitted rim: triangulate, refine, shape to the scan, relax and emit.
 
 use std::collections::HashSet;
 
@@ -13,62 +7,53 @@ use glam::Vec3;
 use crate::cap_fair::{Continuity, RimSupport, shape_cap};
 use crate::cap_guard::{
     candidate_pierces, cap_duplicates_surface, piercing_cap_triangles, CapCandidate,
-    VertexTriangleIncidence,
 };
 use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
 use crate::cap_refine::{refine_cap, CapDomain};
 use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
+    VertexTriangleIncidence,
 };
-use crate::holes_walk::{ear_clip_cap, push_cap_index, vertex_position};
+use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
-/// Rims at least this long take a shaped cap; shorter rims start with a plain lid.
+/// Rims at least this long try shaped caps first; shorter rims try only a plain cap.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar shaped base and use the membrane.
+/// Rims longer than this skip the planar shaped base and try the 3D membrane first: the
+/// planar base measures in the projection onto the rim plane, which folds for a rim spanning
+/// a large curved region.
 const MAX_PLANAR_LOOP: usize = 4096;
 
-/// Neighbor rings that give way when a vertex runs into something.
 const RELAX_RINGS: usize = 2;
 
-/// Relaxation rounds before the cap is refused.
 const MAX_RELAX_ROUNDS: usize = 8;
 
-/// Smoothing sweeps per round; a round stops early once no vertex moves more than the
-/// tolerance.
 const MAX_RELAX_SWEEPS: usize = 400;
 
-/// Indices and generated vertices appended by the caps of one fill run.
 #[derive(Default)]
 pub(super) struct Caps {
     pub(super) indices: Vec<u32>,
     pub(super) vertices: Vec<EditVertex>,
 }
 
-/// The mesh being capped and the adjacency and incidence shared by every rim.
 pub(super) struct LoopFillContext<'a> {
     pub(super) mesh: &'a MeshEditBuffers,
     pub(super) adjacency: &'a [Vec<usize>],
     pub(super) incidence: &'a VertexTriangleIncidence,
 }
 
-/// One rim under triangulation: ring vertices, positions, guard neighborhood and taken surface triangles.
 struct Rim<'a> {
     vertices: &'a [usize],
     positions: Vec<Vec3>,
     neighbourhood: HashSet<usize>,
-    /// Vertices of each rim edge's support.
     support: Vec<RimSupport>,
-    /// Surface triangles on the rim, as sorted local triples.
     taken: TakenTriangles,
 }
 
-/// Triangulate and emit one boundary loop. Candidates are tried in the order stated in
-/// the module doc; one that duplicates a surface triangle or pierces the surface is not
-/// emitted. Appends only a complete cap to `caps`; `false` when every candidate was
-/// refused.
+/// Triangulate and emit one boundary loop in ring order; appends only complete caps to `caps`
+/// and returns false when every candidate is refused.
 pub(super) fn triangulate_loop(
     context: &LoopFillContext<'_>,
     boundary_loop: &[usize],
@@ -113,7 +98,6 @@ pub(super) fn triangulate_loop(
         return Ok(true);
     }
 
-    // Membrane fallback for rims the planar base cannot cover.
     let membrane = if rim_is_simple_3d(&rim.positions) {
         min_weight_triangulation_hierarchical(&rim.positions, &rim.support, &rim.taken)
     } else {
@@ -145,7 +129,6 @@ pub(super) fn triangulate_loop(
     Ok(false)
 }
 
-/// Whether a cap doubles a surface triangle or pierces the surface.
 fn cap_collides(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -179,7 +162,6 @@ fn plain_cap_collides(
     )
 }
 
-/// Append `cap_triangles`, in local rim indices, to `caps`.
 fn emit_plain_cap(
     caps: &mut Caps,
     boundary_loop: &[usize],
@@ -193,8 +175,7 @@ fn emit_plain_cap(
     Ok(())
 }
 
-/// Relax a shaped cap clear of itself and the surface within two rings of the rim;
-/// `None` when it cannot settle.
+/// Relax a shaped cap clear of itself and the surface; `None` when it cannot settle.
 fn settle_cap(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -204,7 +185,6 @@ fn settle_cap(
 ) -> Option<Vec<Vec3>> {
     let rim_len = rim.vertices.len();
     let mut gave_way = vec![false; interior.len()];
-    // Built lazily: most caps never run into anything.
     let mut neighbours: Vec<Vec<usize>> = Vec::new();
     for round in 0..=MAX_RELAX_ROUNDS {
         let piercing = piercing_cap_triangles(
@@ -243,7 +223,6 @@ fn settle_cap(
                 }
             }
         }
-        // Vertices of piercing triangles give way, with surrounding rings.
         let mut front: Vec<usize> = piercing
             .iter()
             .flat_map(|&triangle| triangles[triangle])
@@ -273,30 +252,42 @@ fn settle_cap(
         }
 
         let relaxed: Vec<usize> = (0..interior.len()).filter(|&at| gave_way[at]).collect();
-        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-        for &point in &rim.positions {
-            (lo, hi) = (lo.min(point), hi.max(point));
-        }
-        let tolerance = (hi - lo).max_element() * 1.0e-5;
-        for _ in 0..MAX_RELAX_SWEEPS {
-            let mut moved = 0.0_f32;
-            for &at in &relaxed {
-                let mut sum = Vec3::ZERO;
-                for &local in &neighbours[at] {
-                    sum += local
-                        .checked_sub(rim_len)
-                        .map_or_else(|| rim.positions[local], |other| interior[other]);
-                }
-                let midway = sum / count_as_f32(neighbours[at].len().max(1));
-                moved = moved.max(midway.distance(interior[at]));
-                interior[at] = midway;
-            }
-            if moved <= tolerance {
-                break;
-            }
-        }
+        relax_positions(&rim.positions, &neighbours, rim_len, &relaxed, &mut interior);
     }
     None
+}
+
+/// Pull the relaxed vertices toward the average of their neighbors; stops when no vertex
+/// moves more than the tolerance or the sweep budget runs out.
+fn relax_positions(
+    rim_positions: &[Vec3],
+    neighbours: &[Vec<usize>],
+    rim_len: usize,
+    relaxed: &[usize],
+    interior: &mut [Vec3],
+) {
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for &point in rim_positions {
+        (lo, hi) = (lo.min(point), hi.max(point));
+    }
+    let tolerance = (hi - lo).max_element() * 1.0e-5;
+    for _ in 0..MAX_RELAX_SWEEPS {
+        let mut moved = 0.0_f32;
+        for &at in relaxed {
+            let mut sum = Vec3::ZERO;
+            for &local in &neighbours[at] {
+                sum += local
+                    .checked_sub(rim_len)
+                    .map_or_else(|| rim_positions[local], |other| interior[other]);
+            }
+            let midway = sum / count_as_f32(neighbours[at].len().max(1));
+            moved = moved.max(midway.distance(interior[at]));
+            interior[at] = midway;
+        }
+        if moved <= tolerance {
+            break;
+        }
+    }
 }
 
 fn rim_edit_vertices(
@@ -337,6 +328,7 @@ fn emit_shaped_cap(
         &rim.taken,
         options.attribute_policy.generated_vertex_policy,
     );
+    // A space cap with no interior vertex is the plain membrane, tried below.
     if cap.generated.is_empty() && domain == CapDomain::Space {
         return Ok(false);
     }

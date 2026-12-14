@@ -1,16 +1,16 @@
-//! Raise the running window when a second instance hands off a file.
-//! X11 uses `_NET_ACTIVE_WINDOW`; Wayland uses the xdg-activation token.
-
-use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
-
-#[cfg(target_os = "linux")]
-use anyhow::Context;
-
-#[cfg(target_os = "linux")]
-use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
+//! Activation for file handoff: capture the launcher token, complete X11
+//! startup notification, and raise the window via `_NET_ACTIVE_WINDOW` or the
+//! Wayland xdg-activation protocol.
 
 #[cfg(target_os = "linux")]
 use std::{ffi::c_void, ptr::NonNull};
+
+#[cfg(target_os = "linux")]
+use anyhow::Context;
+use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+
+#[cfg(target_os = "linux")]
+use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 
 /// Top-level window handle captured at startup that can raise itself.
 #[derive(Default)]
@@ -223,7 +223,8 @@ impl WaylandActivator {
     }
 }
 
-/// Read the inherited activation token from `XDG_ACTIVATION_TOKEN` or `DESKTOP_STARTUP_ID`.
+/// Read the inherited activation token, preferring `XDG_ACTIVATION_TOKEN` on
+/// Wayland and `DESKTOP_STARTUP_ID` elsewhere, then clear both variables.
 pub(crate) fn capture_activation_token() -> Option<String> {
     let names: &[&str] = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         &["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]

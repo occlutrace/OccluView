@@ -1,8 +1,13 @@
-//! Scene install, material update and clear, in document, tool, camera and render order.
+//! Scene install, material refresh and clear.
+//! `set_scene` tears down pose-owning tool state before the new scene arrives.
 
-use super::super::{Scene, SceneContext};
+use occluview_core::Scene;
+
+use crate::app::SceneContext;
 
 impl SceneContext<'_> {
+    /// Install `scene` as the live document, clearing measurements and render caches
+    /// and framing the camera when `reset_camera` is set or the pane has no camera.
     pub(in crate::app) fn set_scene(&mut self, scene: Scene, reset_camera: bool) {
         self.document.begin_scene_install();
         self.finish_align_drag();
@@ -43,6 +48,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Install `scene` after a material change: sync edit mode, drop an
+    /// in-progress selection drag and refresh the cut-view.
     pub(in crate::app) fn update_scene_materials(&mut self, scene: Scene) {
         self.document.replace_scene_handle(scene);
         self.mark_scene_materials_changed();
@@ -62,6 +69,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Drop the live scene with its tool state, paths, camera and render caches.
     pub(in crate::app) fn clear_scene(&mut self) {
         let scene = self.document.take_scene_for_clear();
         self.reset_align_state_for_scene_clear();

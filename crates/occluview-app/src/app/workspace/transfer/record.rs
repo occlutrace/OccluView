@@ -5,6 +5,7 @@ use std::mem::size_of;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::app::scene::commit::reconcile_scene_paths;
 use crate::app::state_document::DocumentState;
 use crate::app::workspace::commands::LayerIds;
 use crate::app::workspace::history::{AutoCreatedDestination, TransferRecord, TransferredLayer};
@@ -18,6 +19,16 @@ pub(super) enum MoveDirection {
     Apply,
     Undo,
     Redo,
+}
+
+impl MoveDirection {
+    /// The direction that reverses `self`; `Apply` and `Redo` both reverse to `Undo`.
+    pub(super) fn opposite(self) -> Self {
+        match self {
+            Self::Apply | Self::Redo => Self::Undo,
+            Self::Undo => Self::Redo,
+        }
+    }
 }
 
 /// Draft of one document in a two-document transaction; layer records are cloned,
@@ -48,11 +59,7 @@ impl DocumentDraft {
             .as_deref()
             .cloned()
             .unwrap_or_else(Scene::new);
-        let paths = crate::app::scene::commit::reconcile_scene_paths(
-            &scene,
-            &document.current_paths,
-            &scene,
-        );
+        let paths = reconcile_scene_paths(&scene, &document.current_paths, &scene);
         Self {
             scene,
             was_uninitialized,
@@ -86,7 +93,8 @@ impl DocumentDraft {
 
 impl OccluViewApp {
     /// Builds the record for `intent` from the live documents.
-    /// Fails when a scene is gone or a selected layer is missing, listed twice, or already in the destination.
+    /// Fails when the source scene is gone or has no document, or a selected
+    /// layer is missing, listed twice, or already in the destination.
     pub(super) fn make_transfer_record(
         &self,
         intent: TransferIntent<'_>,
@@ -117,7 +125,7 @@ impl OccluViewApp {
             .scene
             .as_deref()
             .ok_or_else(|| "The source scene has no layers to move.".to_owned())?;
-        let source_paths = crate::app::scene::commit::reconcile_scene_paths(
+        let source_paths = reconcile_scene_paths(
             source_scene,
             &source_session.document.current_paths,
             source_scene,

@@ -1,6 +1,9 @@
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene, SceneMesh};
-use occluview_render::{GpuCamera, GpuMeshUniform, PreparedSceneSource, ViewportSpec};
+use occluview_render::{
+    camera_ortho_proj_matrix, camera_view_matrix, GpuCamera, GpuMeshUniform, PreparedSceneSource,
+    ViewportSpec,
+};
 
 use crate::ShellError;
 
@@ -32,7 +35,6 @@ impl PreviewSceneState {
         changed
     }
 
-    /// Whether the first mesh draws wireframe; the preview scene holds one mesh.
     pub(crate) fn is_wireframe(&self) -> bool {
         self.scene
             .meshes()
@@ -40,10 +42,7 @@ impl PreviewSceneState {
             .is_some_and(|entry| entry.wireframe)
     }
 
-    /// Render one top-down RGBA8 frame of `size_px` over `background` (sRGB
-    /// components); each edge is at least 1 pixel and callers clamp it to
-    /// `MAX_OFFSCREEN_EDGE`. A failure retires the shared renderer and is returned
-    /// unchanged.
+    /// Renders one top-down RGBA8 frame; a failure retires the shared renderer.
     pub(crate) fn render_rgba_with_background(
         &self,
         size_px: [u16; 2],
@@ -58,8 +57,8 @@ impl PreviewSceneState {
         let mut camera = self.camera;
         camera.fit_clip_planes_to_bbox(self.scene.bbox());
         let gpu_camera = GpuCamera::new(
-            build_view_matrix(&camera),
-            build_proj_matrix(&camera, aspect),
+            camera_view_matrix(&camera),
+            camera_ortho_proj_matrix(&camera, aspect),
             camera_studio_light_dir(&camera),
             camera.eye(),
         );
@@ -72,10 +71,8 @@ impl PreviewSceneState {
             },
         ))
         .inspect_err(|_| {
-            // Retire the shared renderer after any failure; the next load rebuilds it.
             crate::offscreen_factory::discard_shared_shell_offscreen(&self.offscreen);
         })?;
-        // Rows are top-down; no flip is applied.
         Ok(rgba)
     }
 }
@@ -103,18 +100,9 @@ pub(super) fn prepared_scene_sources(scene: &Scene) -> Vec<PreparedSceneSource<'
             uniform: scene_mesh_uniform(entry),
             visible: entry.visible,
             wireframe: entry.wireframe,
-            // The Explorer preview shows a scan, never a measurement.
             contact: None,
         })
         .collect()
-}
-
-fn build_view_matrix(camera: &Camera) -> Mat4 {
-    occluview_render::camera_view_matrix(camera)
-}
-
-fn build_proj_matrix(camera: &Camera, aspect: f32) -> Mat4 {
-    occluview_render::camera_ortho_proj_matrix(camera, aspect)
 }
 
 fn camera_studio_light_dir(camera: &Camera) -> Vec3 {

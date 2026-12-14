@@ -430,6 +430,24 @@ fn non_finite_input_is_refused() {
 }
 
 #[test]
+fn non_finite_two_pair_normals_are_refused() {
+    let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
+    let fixed = posed(&moving);
+    let moving_normals = vec![DVec3::new(f64::NAN, 0.0, 1.0), DVec3::Z];
+    let fixed_normals = vec![pose().apply_normal(DVec3::Z), pose().apply_normal(DVec3::Z)];
+    let outcome = fit(
+        &moving,
+        &fixed,
+        Some((&moving_normals, &fixed_normals)),
+        40.0,
+    );
+    assert!(
+        matches!(outcome, Err(FitRejection::NonFinite)),
+        "a non-finite clicked normal must be refused, got {outcome:?}"
+    );
+}
+
+#[test]
 fn non_finite_bounds_are_refused_before_overlap_can_be_claimed() {
     let moving = spread();
     let fixed = posed(&moving);
@@ -547,6 +565,21 @@ fn the_overlap_allowance_sits_exactly_at_touching_spheres() {
     assert!(
         fit_pairs(&points, &points, None, &bounds_at(39.9, 40.0)).is_ok(),
         "just inside touching must pass"
+    );
+    assert!(
+        fit_pairs(
+            &points,
+            &points,
+            None,
+            &FitBounds {
+                moving_center: DVec3::ZERO,
+                moving_extent: 40.0,
+                fixed_center: DVec3::X * 40.0,
+                fixed_extent: 40.0,
+            },
+        )
+        .is_ok(),
+        "touching bounds are still within the overlap allowance"
     );
     assert!(
         matches!(

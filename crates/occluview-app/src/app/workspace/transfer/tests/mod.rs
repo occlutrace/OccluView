@@ -1,17 +1,19 @@
 #![allow(clippy::unwrap_used)]
 
-use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
-use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
-use crate::app::workspace::id::{PaneId, SceneKey};
-use crate::app::workspace::layout::WorkspaceLayout;
-use crate::app::workspace::state::SceneSession;
-use crate::app::OccluViewApp;
-use crate::edit_mode::{BusyFinish, EditModeCommand};
-use eframe::egui;
-use glam::Vec3;
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
-use std::path::PathBuf;
 use std::sync::Arc;
+
+use eframe::egui;
+
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
+
+use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
+use crate::app::workspace::id::{PaneId, SceneKey};
+use crate::app::OccluViewApp;
+
+mod history;
+mod layer_state;
+mod preflight;
+mod ruler_overlay;
 
 fn app_with_layer() -> (OccluViewApp, SceneKey, SceneMeshId, Arc<Mesh>) {
     let mut app = OccluViewApp::new_for_tests(egui::Context::default());
@@ -50,8 +52,3 @@ fn move_to_new_scene(
     .unwrap();
     destination
 }
-
-mod history;
-mod layer_state;
-mod preflight;
-mod ruler_overlay;

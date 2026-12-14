@@ -1,14 +1,10 @@
-//! Import units: the initial [`UnitInterpretation`] per [`FormatKind`], and an
-//! advisory scale suggestion for glTF.
-//!
-//! Unitless formats are assumed millimeters and are not scaled. glTF is marked
-//! ambiguous and kept unscaled; the operator confirms the final factor.
-//! [`recommend_glb_scale`] only reports which reading fits the extent.
+//! Import units per [`FormatKind`] and an advisory glTF scale suggestion.
 
-use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
 
-/// Import-unit policy for `kind`; unitless formats are assumed millimeters and glTF stays ambiguous.
+use crate::probe::FormatKind;
+
+/// Import-unit policy for `kind`; assumed millimeters, except glTF which stays ambiguous.
 #[inline]
 #[must_use]
 pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
@@ -25,19 +21,17 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
 /// Advisory scale suggestion for an ambiguous glTF import.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
-    /// The extent reads as meters.
+    /// Extents read as meters; scaling by 1000 is suggested.
     MetersToMillimeters,
-    /// The extent reads as millimeters.
+    /// Extents already read as millimeters.
     KeepAsMillimeters,
-    /// No reading is convincing for this extent.
+    /// Extents do not decide; the operator picks the factor.
     Unclear,
 }
 
-/// Suggest a glTF scale from the largest raw bounding-box extent, in file units.
-///
-/// An extent below 1.0 recommends meters, above 10.0 millimeters; the 1.0 through
-/// 10.0 band, zero, negative, and non-finite extents return
-/// [`GlbScaleRecommendation::Unclear`].
+/// Suggest a glTF scale from the largest raw extent, in file units: a positive extent
+/// below 1.0 suggests meters, above 10.0 suggests millimeters, and every other value
+/// returns [`GlbScaleRecommendation::Unclear`].
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {
@@ -55,8 +49,9 @@ pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use occluview_core::units::{SourceUnit, UnitConfidence};
+
+    use super::*;
 
     #[test]
     fn unitless_formats_assume_millimeters() {

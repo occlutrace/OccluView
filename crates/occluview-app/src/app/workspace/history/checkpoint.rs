@@ -8,11 +8,14 @@ use super::journal::EditCheckpoint;
 use super::{EditCheckpointId, SceneKey, WorkspaceHistory};
 
 impl WorkspaceHistory {
-    /// Whether an Edit checkpoint is open for `scope`.
-    pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
+    fn checkpoint_id_for_scope(&self, scope: Option<SceneKey>) -> Option<EditCheckpointId> {
         self.checkpoints
-            .values()
-            .any(|checkpoint| checkpoint.scope == Some(scope))
+            .iter()
+            .find_map(|(id, checkpoint)| (checkpoint.scope == scope).then_some(*id))
+    }
+
+    pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
+        self.checkpoint_id_for_scope(Some(scope)).is_some()
     }
 
     /// Open a checkpoint at `baseline`; `None` if `scope` has one or ids run out.
@@ -22,12 +25,7 @@ impl WorkspaceHistory {
         baseline: Scene,
         baseline_bytes: usize,
     ) -> Option<EditCheckpointId> {
-        // One checkpoint per scope; a second Edit session cannot start here.
-        if self
-            .checkpoints
-            .values()
-            .any(|checkpoint| checkpoint.scope == scope)
-        {
+        if self.checkpoint_id_for_scope(scope).is_some() {
             return None;
         }
         let first_session_command = self.next_command_id?;
@@ -52,7 +50,7 @@ impl WorkspaceHistory {
         Some(id)
     }
 
-    /// Close the checkpoint, discarding any parked pre-session redo branch; `false` if the id is unknown.
+    /// Close the checkpoint, dropping any parked pre-session redo; `false` if the id is unknown.
     pub(crate) fn finish_edit_checkpoint(&mut self, checkpoint_id: EditCheckpointId) -> bool {
         let Some(checkpoint) = self.checkpoints.remove(&checkpoint_id) else {
             return false;
@@ -96,14 +94,9 @@ impl WorkspaceHistory {
         Some(checkpoint.baseline)
     }
 
-    /// The first session edit parks the pre-session redo branch for Cancel.
-    /// Later edits discard the session's own redo branch.
+    /// Park the pre-session redo branch on the first session edit; later edits drop the session's redo.
     pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
-        let checkpoint_id = self
-            .checkpoints
-            .iter()
-            .find_map(|(id, checkpoint)| (checkpoint.scope == scope).then_some(*id));
-        let Some(checkpoint_id) = checkpoint_id else {
+        let Some(checkpoint_id) = self.checkpoint_id_for_scope(scope) else {
             self.invalidate_redo_branch(scope);
             return;
         };

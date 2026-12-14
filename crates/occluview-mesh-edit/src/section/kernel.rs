@@ -1,26 +1,27 @@
+use glam::DVec3;
+
 use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
-use glam::DVec3;
 
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
-/// One connected contour where the plane crosses the mesh.
+/// One contour where the plane crosses the mesh.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPolyline {
-    /// Contour vertices in walk order; the repeated closing point is omitted.
+    /// Contour vertices in walk order, without the repeated closing point.
     pub points: Vec<DVec3>,
     /// Whether the last point links back to the first.
     pub closed: bool,
 }
 
-/// Contours from one plane cut through a mesh.
+/// All contours from one plane cut.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SectionResult {
-    /// Contours, ordered by their first point.
+    /// Contours ordered by first point.
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`; invalid vertices skip their triangle.
+/// Intersect a triangle mesh with `plane`, skipping invalid vertices.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -57,8 +58,7 @@ pub(super) struct Segment {
     pub(super) b: DVec3,
 }
 
-/// Segment where one triangle straddles the plane; `proj >= offset` is the kept side.
-pub(super) fn triangle_segment(
+fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
     normal: DVec3,
@@ -88,7 +88,7 @@ pub(super) fn triangle_segment(
     })
 }
 
-pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
+fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     let index = usize::try_from(index).ok()?;
     let v = positions.get(index)?;
     let point = DVec3::new(f64::from(v[0]), f64::from(v[1]), f64::from(v[2]));
@@ -103,7 +103,6 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
         .unwrap_or(0)
 }
 
-/// Plane crossing on edge `from -> to`; on-plane endpoints return the stored vertex.
 #[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {

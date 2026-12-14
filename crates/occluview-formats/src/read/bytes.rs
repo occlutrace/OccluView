@@ -34,9 +34,8 @@ impl OpenedFileBytes {
     }
 
     /// Re-query the opened handle.
-    ///
     /// # Errors
-    /// Returns [`FormatError::Io`] if the handle metadata cannot be read.
+    /// [`FormatError::Io`] when the handle's metadata cannot be read.
     pub fn current_metadata(&self) -> Result<std::fs::Metadata, FormatError> {
         self.file.metadata().map_err(FormatError::Io)
     }
@@ -58,9 +57,7 @@ impl FileBytes {
     /// Decode the bytes, preferring magic bytes over the stored extension.
     ///
     /// # Errors
-    /// Returns [`FormatError`] when neither the magic bytes nor the extension
-    /// names a known format, the memory estimate exceeds the import budget, or
-    /// the reader rejects the bytes.
+    /// Fails when no format matches, the memory estimate exceeds the budget, or the reader rejects the bytes.
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }
@@ -76,28 +73,22 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
 }
 
 /// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].
-///
 /// # Errors
-/// Returns [`FormatError`] for a missing extension, an oversized file, a file
-/// that changes during the read, or an I/O failure.
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] or [`FormatError::Io`] on read.
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }
 
 /// As [`read_file_bytes`], with a caller-chosen limit on opened length and bytes read.
-///
 /// # Errors
-/// Returns [`FormatError`] for a missing extension, a file over `limit`, a file
-/// that changes during the read, or an I/O failure.
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
 pub fn read_file_bytes_with_limit(path: &Path, limit: u64) -> Result<FileBytes, FormatError> {
     read_opened_file_bytes_with_limit(path, limit).map(|opened| opened.bytes)
 }
 
-/// Open a file once into a bounded buffer; a length or mtime change during the read errors.
-///
+/// Open a file once into a bounded buffer; a length or mtime change during the read fails.
 /// # Errors
-/// Returns [`FormatError`] for a missing extension, a file over `limit`, a
-/// length or mtime change during the read, or an I/O failure.
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
 pub fn read_opened_file_bytes_with_limit(
     path: &Path,
     limit: u64,

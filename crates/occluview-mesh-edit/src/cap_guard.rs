@@ -1,65 +1,17 @@
-//! Post-cap self-intersection guard: whether a candidate cap pierces itself or
-//! the surface near its rim, or reuses a surface triangle. Pairs sharing a vertex
-//! id are skipped; only strictly interior contact in `f64` counts.
+//! Post-cap self-intersection guard: whether a candidate cap pierces itself or the
+//! surface near its rim, or reuses a surface triangle.
 
 use std::collections::HashSet;
 
 use glam::{DVec3, Vec3};
 
-use super::cap_support::TakenTriangles;
+use super::cap_support::{TakenTriangles, VertexTriangleIncidence};
 use super::MeshEditBuffers;
 
+/// Margin on the normalized segment parameter and barycentrics that still counts as boundary.
 const PIERCE_EPSILON: f64 = 1e-9;
 
-/// Vertex-to-triangle incidence in compressed row form: `offsets[v]..offsets[v + 1]`
-/// indexes `data`, which holds the triangle slots that use vertex `v`.
-pub(super) struct VertexTriangleIncidence {
-    offsets: Vec<usize>,
-    data: Vec<usize>,
-}
-
-impl VertexTriangleIncidence {
-    /// Build from `mesh.indices`; out-of-range vertex indices are ignored.
-    pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
-        let vertex_count = mesh.vertices.len();
-        let mut counts = vec![0_usize; vertex_count + 1];
-        for &index in &mesh.indices {
-            let vertex = index as usize;
-            if vertex < vertex_count {
-                counts[vertex + 1] += 1;
-            }
-        }
-        for slot in 1..counts.len() {
-            counts[slot] += counts[slot - 1];
-        }
-        let mut data = vec![0_usize; *counts.last().unwrap_or(&0)];
-        let mut cursor = counts.clone();
-        for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-            for &index in tri {
-                let vertex = index as usize;
-                if vertex < vertex_count {
-                    data[cursor[vertex]] = triangle;
-                    cursor[vertex] += 1;
-                }
-            }
-        }
-        Self {
-            offsets: counts,
-            data,
-        }
-    }
-
-    /// Triangle slots that use `vertex`, ascending; empty when `vertex` is out of range.
-    pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
-        if vertex + 1 >= self.offsets.len() {
-            return &[];
-        }
-        &self.data[self.offsets[vertex]..self.offsets[vertex + 1]]
-    }
-}
-
-/// One candidate cap in local indices: `0..rim.len()` are rim positions, the rest
-/// generated vertices at `generated_base + (local - rim.len())`.
+/// One candidate cap in local indices: rim positions first, then generated vertices.
 pub(super) struct CapCandidate<'a> {
     pub(super) rim: &'a [usize],
     pub(super) rim_positions: &'a [Vec3],
@@ -174,16 +126,13 @@ pub(super) fn cap_duplicates_surface(triangles: &[[usize; 3]], taken: &TakenTria
         })
 }
 
-/// One triangle in the guard's world; generated ids sit past the mesh vertex
-/// count, so they never collide with surface ids.
+/// One triangle in the guard's world; generated ids sit past the mesh vertex count.
 struct GuardTriangle {
-    /// Used only to reject pairs sharing a vertex.
     ids: [usize; 3],
     positions: [Vec3; 3],
 }
 
-/// Whether any cap triangle pierces another or a surrounding one; shared-vertex
-/// pairs are skipped.
+/// Whether any cap triangle pierces another or a surrounding one.
 fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     let mut pierces = false;
     piercing_pairs(cap, surround, |_, _| {
@@ -193,8 +142,7 @@ fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     pierces
 }
 
-/// Visit every piercing pair with a cap member until `visit` returns true.
-/// Indices address `cap` then `surround`; pairs sharing a vertex id are skipped.
+/// Visit piercing pairs until `visit` returns true; indices address `cap` then `surround`.
 fn piercing_pairs(
     cap: &[GuardTriangle],
     surround: &[GuardTriangle],
@@ -321,6 +269,37 @@ fn edge_pierces(seg_start: DVec3, seg_end: DVec3, tri: &[DVec3; 3]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{EditVertex, MeshTopology};
+
+    #[test]
+    fn a_trailing_partial_triangle_is_ignored_by_incidence() {
+        let mesh = MeshEditBuffers {
+            vertices: [
+                [0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [5.0, 5.0, 5.0],
+            ]
+            .map(EditVertex::at)
+            .to_vec(),
+            indices: vec![0, 1, 2, 3],
+            topology: MeshTopology::TriangleMesh,
+        };
+        let incidence = VertexTriangleIncidence::build(&mesh);
+        assert_eq!(incidence.triangles_of(0), &[0_usize][..]);
+        assert!(incidence.triangles_of(3).is_empty());
+    }
+
+    #[test]
+    fn triangles_of_an_out_of_range_vertex_returns_empty() {
+        let mesh = MeshEditBuffers {
+            vertices: Vec::new(),
+            indices: Vec::new(),
+            topology: MeshTopology::TriangleMesh,
+        };
+        let incidence = VertexTriangleIncidence::build(&mesh);
+        assert!(incidence.triangles_of(usize::MAX).is_empty());
+    }
 
     #[test]
     fn a_cap_reusing_a_surface_triangle_is_detected_whatever_its_winding() {

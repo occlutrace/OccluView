@@ -1,8 +1,4 @@
-//! Borrowed mesh view, nearest-surface index and cancellation flag for geometry kernels.
-//!
-//! [`Soup`] is the input view; [`SurfaceIndex`] answers exact nearest-point queries
-//! in the frame it was built in. [`GeometryControl`] carries cancellation, wall-clock
-//! and work ceilings; [`GeometryMemory`] accounts resident bytes.
+//! Borrowed mesh view, nearest-surface index and resource-control types for geometry kernels.
 
 mod control;
 mod grid;

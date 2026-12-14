@@ -8,14 +8,14 @@ use std::thread;
 
 use eframe::egui;
 use glam::Affine3A;
-use occluview_core::{Scene, SceneMeshId};
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
-use crate::sculpt::sculpt_kernel::{BrushRayStep, BrushSession};
+use crate::sculpt::kernel::{BrushRayStep, BrushSession};
 #[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::worker::SculptWorker;
 
 mod catalog;
 mod scale;
@@ -28,6 +28,8 @@ pub(crate) use session::{DabFailure, DabOutcome, SculptSession};
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 /// Refused pointer samples retained for replay during one stroke.
 pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+/// Presses kept while no session exists; further presses are refused.
+const MAX_PENDING_SCULPT_PRESSES: usize = 64;
 
 /// Input, background session and pending work for the sculpt brush.
 #[derive(Default)]
@@ -54,6 +56,7 @@ pub(crate) struct PendingSculptPress {
     pub(crate) layer_id: SceneMeshId,
     pub(crate) topology_id: u64,
     pub(crate) world_to_local: Affine3A,
+    /// Mesh-local millimeters per world millimeter.
     pub(crate) local_per_world: f32,
     pub(crate) press_pointer: [f32; 2],
     pub(crate) latest_pointer: [f32; 2],
@@ -73,6 +76,11 @@ struct PendingSculptPreparation {
     thread: thread::JoinHandle<()>,
 }
 
+/// Whether a layer is a visible triangle mesh a sculpt session can prepare.
+pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
+    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
+}
+
 impl SculptTool {
     pub(crate) fn toggle(&mut self, kind: SculptToolKind) {
         self.stroke = None;
@@ -86,15 +94,10 @@ impl SculptTool {
 
     pub(crate) fn disarm(&mut self) {
         self.armed = None;
-        self.stroke = None;
-        self.pending_presses.clear();
-        self.finish_requested = false;
-        self.finish_retry = false;
-        self.pending_history = None;
-        self.worker = None;
-        self.cancel_pending_preparation();
+        self.invalidate_session();
     }
 
+    /// Drop the stroke, worker session and pending work; the next press prepares again.
     pub(crate) fn invalidate_session(&mut self) {
         self.stroke = None;
         self.pending_presses.clear();
@@ -138,7 +141,6 @@ impl SculptTool {
     }
 
     pub(crate) fn queue_pending_press(&mut self, press: PendingSculptPress) -> bool {
-        const MAX_PENDING_SCULPT_PRESSES: usize = 64;
         if self.pending_presses.len() >= MAX_PENDING_SCULPT_PRESSES {
             return false;
         }
@@ -146,13 +148,15 @@ impl SculptTool {
         true
     }
 
-    /// Queue preparation for one layer; `true` only when a session is ready.
+    /// Prepare a session for one layer. `true` only when a session for the same
+    /// layer and topology is already ready. `false` when preparation was queued
+    /// or refused, or an earlier preparation thread is still winding down.
     pub(crate) fn queue_preparation(&mut self, scene: Arc<Scene>, index: usize) -> bool {
         self.reap_finished_preparations();
         let Some(entry) = scene.meshes().get(index) else {
             return false;
         };
-        if !entry.visible || entry.mesh.is_point_cloud() || entry.mesh.triangle_count() == 0 {
+        if !is_sculptable(entry) {
             return false;
         }
         // A scalar brush radius needs a rigid or uniform-scale transform.
@@ -284,7 +288,9 @@ impl Drop for SculptTool {
 /// One open drag: the last accepted ray and any retained input.
 pub(crate) struct StrokeState {
     pub(crate) layer_id: SceneMeshId,
+    /// Pointer of the last sample the worker accepted.
     pub(crate) last_pointer: [f32; 2],
+    /// Pointer of the last sample retained or accepted.
     pub(crate) input_pointer: [f32; 2],
     pub(crate) last_ray: Option<BrushRayStep>,
     pub(crate) hold_seconds: f32,
@@ -308,10 +314,10 @@ impl StrokeState {
             let both_travel = !previous.step.hold && !sample.step.hold;
             let same_stationary_ray = previous.step.hold
                 && sample.step.hold
-                && crate::sculpt::sculpt_worker::same_ray(&previous.step, &sample.step);
+                && crate::sculpt::worker::same_ray(&previous.step, &sample.step);
             if !previous.break_before
                 && !sample.break_before
-                && crate::sculpt::sculpt_worker::same_brush_and_clip(
+                && crate::sculpt::worker::same_brush_and_clip(
                     &previous.step,
                     &sample.step,
                 )
@@ -333,5 +339,9 @@ impl StrokeState {
 }
 
 #[cfg(test)]
-#[path = "tool_tests.rs"]
-mod tests;
+#[path = "catalog_tests.rs"]
+mod catalog_tests;
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod session_tests;

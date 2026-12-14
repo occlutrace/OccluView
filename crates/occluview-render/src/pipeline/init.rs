@@ -27,30 +27,19 @@ use super::{
     multisample_state, Renderer, CAP_SHADER_SRC, DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
 };
 
-/// Depth/stencil format of the live render pass. eframe resolves
-/// `depth_buffer: 24` / `stencil_buffer: 8` to this.
+/// Depth/stencil format of the live render pass.
 #[must_use]
 pub const fn live_depth_format() -> wgpu::TextureFormat {
     wgpu::TextureFormat::Depth24PlusStencil8
 }
 
 impl Renderer {
-    /// Create a renderer on a headless device, forcing the fallback (software or
-    /// virtual) adapter. `target_format` must match the color attachment of every
-    /// pass drawn with it.
-    ///
-    /// # Errors
-    /// [`RenderError::NoAdapter`] when no fallback adapter is available;
-    /// [`RenderError::Surface`] when the device cannot be created.
+    /// Create a headless renderer on the fallback (software or virtual) adapter.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
 
-    /// Create a headless renderer on one explicit adapter kind.
-    ///
-    /// # Errors
-    /// [`RenderError::NoAdapter`] when no adapter is available or its kind differs;
-    /// [`RenderError::Surface`] when the device cannot be created.
+    /// Create a headless renderer on one explicit adapter kind; errors when it is missing or differs.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
         expected: crate::offscreen::AdapterResult,
@@ -78,7 +67,7 @@ impl Renderer {
             })
             .await
             .map_err(|_| RenderError::NoAdapter)?;
-        // Refuse a mismatched adapter before any device or pipeline exists.
+        // Reject a mismatched adapter before creating any device.
         let adapter_result =
             crate::offscreen::adapter_result_for_device_type(adapter.get_info().device_type);
         if expected.is_some_and(|required| required != adapter_result) {
@@ -89,8 +78,7 @@ impl Renderer {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("occluview headless device"),
                 required_features: wgpu::Features::empty(),
-                // `downlevel_defaults` caps textures at 2048 px and buffers at
-                // 256 MiB; raise both to the adapter's limits.
+                // `downlevel_defaults` caps textures at 2048 px; raise the limits to the adapter's.
                 required_limits: wgpu::Limits {
                     max_buffer_size: adapter.limits().max_buffer_size,
                     ..wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
@@ -105,11 +93,7 @@ impl Renderer {
         Self::with_device(device, queue, target_format)
     }
 
-    /// Create a renderer on an owned device and queue. `target_format` must
-    /// match the color attachment; the depth format is [`live_depth_format`].
-    ///
-    /// # Errors
-    /// [`RenderError::Surface`] if the camera uniform size is zero.
+    /// Create a renderer on an owned device and queue; `target_format` must match the color attachment.
     pub fn with_device(
         device: wgpu::Device,
         queue: wgpu::Queue,
@@ -119,11 +103,6 @@ impl Renderer {
     }
 
     /// Create a renderer on a device and queue shared behind `Arc`.
-    /// `target_format` must match the color attachment; the depth format is
-    /// [`live_depth_format`].
-    ///
-    /// # Errors
-    /// [`RenderError::Surface`] if the camera uniform size is zero.
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -132,17 +111,8 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Create a renderer with an explicit render-pass sample count.
-    /// `target_format` and `sample_count` must match the pass eframe creates;
-    /// 0 is treated as 1.
-    ///
-    /// Installs the device-wide GPU error and device-lost handlers. A second
-    /// renderer for one device must come from [`Renderer::new_peer`]; calling
-    /// this function again on the same device replaces the first renderer's
-    /// handlers, so its fault latch stops receiving messages.
-    ///
-    /// # Errors
-    /// [`RenderError::Surface`] only if the camera uniform size is zero.
+    /// Create a renderer with an explicit sample count, which must match the pass eframe
+    /// creates; 0 means 1.
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
@@ -313,8 +283,7 @@ impl Renderer {
             }],
         });
 
-        // Every tool shape draws this unit-cylinder profile; the tool shader
-        // derives the visible shape from `tool.shape`.
+        // All tool shapes draw this unit-cylinder profile; the shader derives the shape.
         let (tool_vertices, tool_indices) = unit_tube_geometry();
         let (sculpt_tool_cone_buffer, sculpt_tool_cone_vertex_bytes) = upload_sculpt_tool_buffer(
             &device,
@@ -390,12 +359,7 @@ impl Renderer {
         })
     }
 
-    /// Create a sibling viewport renderer on the same device and queue.
-    /// Pipelines, layouts, the disabled-clip bind group and the GPU fault latch
-    /// are shared; the camera and Sculpt uniforms and the viewport size are new.
-    ///
-    /// # Errors
-    /// [`RenderError::Surface`] if the shared device is faulted.
+    /// Create a sibling viewport renderer on the same device and queue; errors if it is faulted.
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(
@@ -496,9 +460,7 @@ impl Renderer {
     }
 }
 
-/// Install the uncaptured-error and device-lost handlers. The returned latch and
-/// fault flag receive every fault; the default handler panics, which aborts under
-/// the release profile.
+/// Install the uncaptured-error and device-lost handlers, returning their latch and fault flag.
 fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<AtomicBool>) {
     let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
     let gpu_faulted = Arc::new(AtomicBool::new(false));
@@ -527,7 +489,6 @@ fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<A
     (gpu_error, gpu_faulted)
 }
 
-/// Camera uniform buffer sized for one `GpuCamera`; `label` distinguishes peer buffers.
 fn camera_uniform_buffer(device: &wgpu::Device, label: &str) -> Result<wgpu::Buffer, RenderError> {
     let size = size_of::<GpuCamera>() as u64;
     if size == 0 {

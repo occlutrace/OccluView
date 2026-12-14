@@ -5,13 +5,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use occluview_thumbnail::fast_thumb::try_read_fast_thumbnail_mesh;
 
-/// Largest single allocation requested while the test runs.
 static LARGEST_ALLOCATION: AtomicUsize = AtomicUsize::new(0);
 
 struct RecordingAllocator;
 
-// SAFETY: every method forwards to `System` with the same layout, and the
-// counter only observes the requested size.
+// SAFETY: every method forwards to `System` with the same layout; the counter only records sizes.
 unsafe impl GlobalAlloc for RecordingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         LARGEST_ALLOCATION.fetch_max(layout.size(), Ordering::Relaxed);

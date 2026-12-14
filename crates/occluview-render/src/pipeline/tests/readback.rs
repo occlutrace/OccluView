@@ -6,11 +6,10 @@ pub(super) struct VisiblePixelStats {
     pub(super) mean_x: f64,
 }
 
-/// RGB channel value above which a pixel counts as drawn; the targets clear to black.
+/// RGB value above which a pixel counts as drawn; targets clear to black.
 const VISIBLE_CHANNEL_MIN: u8 = 12;
 
-/// Count and mean pane-local x of the pixels above [`VISIBLE_CHANNEL_MIN`];
-/// the mean is `0.0` when no pixel is visible.
+/// Count and mean pane-local x above [`VISIBLE_CHANNEL_MIN`]; mean is `0.0` when none.
 pub(super) fn visible_pixel_stats(
     pixels: &[[u8; 4]],
     image_width: u32,
@@ -52,8 +51,7 @@ pub(super) struct PeerIsolationTarget {
 }
 
 impl PeerIsolationTarget {
-    /// Create a two-pane target for `renderer`, which must be single-sample;
-    /// `width * 4` must be a multiple of 256 for the readback row stride.
+    /// Two-pane target; `renderer` must be single-sample and `width * 4` a multiple of 256.
     pub(super) fn new(renderer: &crate::Renderer, width: u32, height: u32) -> Self {
         let size = wgpu::Extent3d {
             width,
@@ -139,7 +137,7 @@ impl PeerIsolationTarget {
 
 pub(super) const SCULPT_PROFILE_WIDTH: u32 = 64;
 pub(super) const SCULPT_PROFILE_HEIGHT: u32 = 64;
-/// Row stride for `copy_texture_to_buffer`, which requires a 256-byte multiple.
+/// Row stride for `copy_texture_to_buffer`; must be a 256-byte multiple.
 pub(super) const SCULPT_PROFILE_BYTES_PER_ROW: u32 = SCULPT_PROFILE_WIDTH * 4;
 
 pub(super) struct SculptProfileTarget {

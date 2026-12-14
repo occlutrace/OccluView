@@ -1,7 +1,7 @@
 use glam::Vec3;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use crate::align::align_geometry::transform_key;
+use crate::align::geometry_cache::transform_key;
 
 use super::state::ContactPair;
 use super::worker::ContactJobKeys;
@@ -24,7 +24,7 @@ pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<Sc
         .iter()
         .filter(|entry| entry.id() != layer)
         .filter(|entry| entry.visible && !entry.mesh.is_point_cloud())
-        .filter(|entry| !entry.mesh.bbox_cached().is_empty())
+        .filter(|entry| !entry.mesh.bbox().is_empty())
         .filter(|entry| entry.mesh.indices().len() >= 3)
         .map(|entry| {
             (
@@ -48,7 +48,7 @@ pub(crate) fn antagonist_for(scene: &Scene, layer: SceneMeshId) -> Option<SceneM
 /// Center of the world box that encloses the transformed local bounding-box
 /// corners.
 fn world_center(entry: &SceneMesh) -> Vec3 {
-    let bbox = entry.mesh.bbox_cached();
+    let bbox = entry.mesh.bbox();
     if bbox.is_empty() {
         return Vec3::ZERO;
     }

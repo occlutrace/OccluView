@@ -31,16 +31,17 @@ define_id!(
     SceneId,
     "Identity of a workspace scene; never derived from its name or position."
 );
+
 define_id!(
     PaneId,
     "Identity of one workspace view; never derived from its screen position."
 );
+
 define_id!(
     SceneEpoch,
     "Monotonic lifetime token that distinguishes reuse after undo or replacement."
 );
 
-/// A scene id plus the epoch of one live lifetime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct SceneKey {
     pub(crate) id: SceneId,
@@ -69,12 +70,13 @@ impl SceneKey {
 
 /// Checked identity source that never reuses or wraps a value.
 #[derive(Clone, Debug)]
-pub(crate) struct IdAllocator {
+pub(in crate::app) struct IdAllocator {
     scene: Option<NonZeroU64>,
     pane: Option<NonZeroU64>,
     epoch: Option<NonZeroU64>,
 }
 
+#[cfg(test)]
 impl Default for IdAllocator {
     fn default() -> Self {
         Self::new()
@@ -82,8 +84,10 @@ impl Default for IdAllocator {
 }
 
 impl IdAllocator {
+    /// First identity is one. Production starts with `new_with_initial_scene`.
+    #[cfg(test)]
     #[must_use]
-    pub(crate) const fn new() -> Self {
+    pub(in crate::app) const fn new() -> Self {
         Self {
             scene: NonZeroU64::new(1),
             pane: NonZeroU64::new(1),
@@ -91,9 +95,9 @@ impl IdAllocator {
         }
     }
 
-    /// Allocates the first scene and view; later ids start at two.
+    /// Allocator plus the initial scene key and pane; the next allocation starts at two.
     #[must_use]
-    pub(crate) const fn new_with_initial_scene() -> (Self, SceneKey, PaneId) {
+    pub(in crate::app) const fn new_with_initial_scene() -> (Self, SceneKey, PaneId) {
         (
             Self {
                 scene: NonZeroU64::new(2),
@@ -105,28 +109,32 @@ impl IdAllocator {
         )
     }
 
-    pub(crate) fn allocate_scene_id(&mut self) -> Result<SceneId, IdExhausted> {
+    fn allocate_scene_id(&mut self) -> Result<SceneId, IdExhausted> {
         Self::take_next(&mut self.scene).map(SceneId)
     }
 
-    pub(crate) fn peek_scene_id(&self) -> Option<SceneId> {
+    /// Next scene id without consuming it; names a scene before it is allocated.
+    pub(in crate::app) fn peek_scene_id(&self) -> Option<SceneId> {
         self.scene.map(SceneId)
     }
 
-    pub(crate) fn allocate_pane_id(&mut self) -> Result<PaneId, IdExhausted> {
+    pub(in crate::app) fn allocate_pane_id(&mut self) -> Result<PaneId, IdExhausted> {
         Self::take_next(&mut self.pane).map(PaneId)
     }
 
-    pub(crate) fn allocate_scene_epoch(&mut self) -> Result<SceneEpoch, IdExhausted> {
+    pub(in crate::app) fn allocate_scene_epoch(&mut self) -> Result<SceneEpoch, IdExhausted> {
         Self::take_next(&mut self.epoch).map(SceneEpoch)
     }
 
-    pub(crate) fn allocate_scene_key(&mut self, id: SceneId) -> Result<SceneKey, IdExhausted> {
+    pub(in crate::app) fn allocate_scene_key(
+        &mut self,
+        id: SceneId,
+    ) -> Result<SceneKey, IdExhausted> {
         Ok(SceneKey::new(id, self.allocate_scene_epoch()?))
     }
 
     /// Allocate a fresh scene identity and its first lifetime token.
-    pub(crate) fn allocate_scene(&mut self) -> Result<SceneKey, IdExhausted> {
+    pub(in crate::app) fn allocate_scene(&mut self) -> Result<SceneKey, IdExhausted> {
         let id = self.allocate_scene_id()?;
         self.allocate_scene_key(id)
     }
@@ -139,7 +147,7 @@ impl IdAllocator {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct IdExhausted;
+pub(in crate::app) struct IdExhausted;
 
 impl std::fmt::Display for IdExhausted {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -154,7 +162,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
     use std::num::NonZeroU64;
 
-    use super::{IdAllocator, SceneId};
+    use super::{IdAllocator, PaneId, SceneId, SceneKey};
 
     #[test]
     fn each_identity_domain_is_monotonic_and_scene_epoch_is_fresh() {
@@ -177,6 +185,19 @@ mod tests {
     #[test]
     fn test_constructor_rejects_zero() {
         assert_eq!(SceneId::from_raw_for_test(0), None);
+    }
+
+    #[test]
+    fn new_with_initial_scene_reserves_one_and_starts_allocation_at_two() {
+        let (mut ids, key, pane) = IdAllocator::new_with_initial_scene();
+        assert_eq!(key, SceneKey::INITIAL);
+        assert_eq!(pane, PaneId::INITIAL);
+
+        let scene = ids.allocate_scene().unwrap();
+        assert_eq!(scene.id.get(), 2);
+        assert_eq!(scene.epoch.get(), 2);
+        assert_eq!(ids.allocate_pane_id().unwrap().get(), 2);
+        assert_eq!(ids.allocate_scene_epoch().unwrap().get(), 3);
     }
 
     #[test]

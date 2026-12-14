@@ -31,7 +31,7 @@ pub(super) struct LayerRowInteraction {
     pub(super) drag_started: bool,
 }
 
-// Five independent display/state flags, not a state machine, see SceneMesh.
+// Independent per-layer row flags, not a state machine; see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy)]
 pub(super) struct LayerRowView {
@@ -57,7 +57,7 @@ pub(crate) struct LayerRowChange {
     pub(crate) opacity: f32,
     pub(crate) tint: [f32; 4],
     /// Tint came from a swatch click this frame, not an opacity drag or a visibility
-    /// toggle. The apply side keys its colour overrides on this.
+    /// toggle. The apply side keys its color overrides on this.
     pub(crate) tint_clicked: bool,
 }
 
@@ -365,7 +365,7 @@ pub(super) fn show_layer_row(
 /// Height of the tint palette popup before it scrolls.
 const TINT_PALETTE_MAX_HEIGHT_PX: f32 = 300.0;
 
-/// A colour swatch opening a named palette popup. Returns whether a preset was
+/// A color swatch opening a named palette popup. Returns whether a preset was
 /// picked plus the swatch response, so the caller can attach the context menu.
 fn tint_swatch(
     ui: &mut egui::Ui,

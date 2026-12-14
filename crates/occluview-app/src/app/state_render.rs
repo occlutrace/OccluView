@@ -2,13 +2,18 @@
 //! `None` exactly when there is no scene to frame; prepared scenes and the section
 //! cache rebuild only on a cursor or content-key change.
 
-use super::egui;
-use super::Instant;
+use std::time::Instant;
+
+use eframe::egui;
+
+use occluview_core::Camera;
+use occluview_mesh_edit::scene::SectionCache;
+use occluview_render::{Offscreen, PreparedScene};
+
+use crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION;
 use crate::invalidation::RenderInvalidation;
 use crate::live_viewport::SharedLiveViewport;
 use crate::viewer::DEFAULT_RENDER_EXTENT_PX;
-use occluview_core::Camera;
-use occluview_render::{Offscreen, PreparedScene};
 
 pub(super) struct RenderedFrame {
     pub(super) texture: egui::TextureHandle,
@@ -24,7 +29,7 @@ pub(super) struct RenderState {
     pub(super) offscreen: Option<Offscreen>,
     /// Latches a terminal offscreen failure, so it is not retried every repaint.
     pub(super) offscreen_failed: bool,
-    /// When the last retryable offscreen failure happened; one retry per deadline.
+    /// Deadline for the next retry after a retryable offscreen failure.
     pub(super) offscreen_retry_after: Option<Instant>,
     pub(super) prepared_scene: Option<PreparedScene>,
     pub(super) prepared_selection_overlay: Option<PreparedScene>,
@@ -33,7 +38,7 @@ pub(super) struct RenderState {
     pub(super) rendered: Option<RenderedFrame>,
     pub(super) invalidation: RenderInvalidation,
     /// Content-keyed cache of the section contour for the active cut plane.
-    pub(super) section_cache: occluview_mesh_edit::scene::SectionCache,
+    pub(super) section_cache: SectionCache,
 }
 
 impl RenderState {
@@ -48,8 +53,8 @@ impl RenderState {
         self.invalidation.reset();
     }
 
-    /// The texture edge the device grants, not the requested one. Sizing against
-    /// the request exceeds the adapter limit and freezes the viewport.
+    /// Texture edge the active device grants, live viewport first, then offscreen;
+    /// without either, the app-wide `MAX_RENDER_TEXTURE_DIMENSION` cap.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         if let Some(viewport) = self.live_viewport.as_ref() {
             if let Ok(viewport) = viewport.lock() {
@@ -57,7 +62,7 @@ impl RenderState {
             }
         }
         self.offscreen.as_ref().map_or(
-            crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION,
+            MAX_RENDER_TEXTURE_DIMENSION,
             |offscreen| offscreen.renderer().granted_texture_dimension(),
         )
     }
@@ -77,7 +82,7 @@ impl RenderState {
                 / f32::from(DEFAULT_RENDER_EXTENT_PX[1]),
             rendered: None,
             invalidation: RenderInvalidation::new(),
-            section_cache: occluview_mesh_edit::scene::SectionCache::new(),
+            section_cache: SectionCache::new(),
         }
     }
 }

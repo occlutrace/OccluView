@@ -20,6 +20,16 @@ fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
     assert!(receiver.try_recv().is_err(), "a capability probe queues no paths");
 }
 
+#[test]
+fn xdg_runtime_dir_ignores_empty_and_relative_values() {
+    assert_eq!(xdg_runtime_dir_from(Some(PathBuf::from(""))), None);
+    assert_eq!(xdg_runtime_dir_from(Some(PathBuf::from("run/user/1000"))), None);
+    assert_eq!(
+        xdg_runtime_dir_from(Some(PathBuf::from("/run/user/1000"))),
+        Some(PathBuf::from("/run/user/1000"))
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn native_socket_ack_follows_queue_delivery() {

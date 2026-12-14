@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used)]
 
-use super::LoadCoordinator;
+use super::{DecoderPoll, LoadCoordinator};
 use crate::app::workspace::id::SceneKey;
 use crate::scene_loading::{PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
 use occluview_core::Scene;
@@ -232,4 +232,29 @@ fn lifetime_advance_drops_old_requests_and_rebinds_only_later_appends() {
         ],
         "the Replace cannot revive older work or reorder another scene"
     );
+}
+
+#[test]
+fn superseded_decoder_result_frees_the_slot_and_is_reported() {
+    let key = SceneKey::from_raw_for_test(1, 1).expect("scene key");
+    let (sender, receiver) = mpsc::channel();
+    let mut coordinator = LoadCoordinator::default();
+    coordinator.install_active(PendingSceneLoad {
+        scene_key: key,
+        paths: vec![PathBuf::from("superseded.stl")],
+        source: "test",
+        mode: SceneLoadMode::Replace,
+        started_at: Instant::now(),
+        receiver,
+        superseded: true,
+        content_revision_at_request: 0,
+        dirty_at_request: false,
+        requested_at: Instant::now(),
+    });
+
+    assert!(sender.send(Ok(Scene::new())).is_ok());
+    assert!(matches!(coordinator.poll_decoder(key), DecoderPoll::Superseded));
+    assert!(!coordinator.is_busy(), "the slot is free again");
+    assert!(coordinator.active_for_test().is_none());
+    assert!(coordinator.decoded_for_test().is_none());
 }

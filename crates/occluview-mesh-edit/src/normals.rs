@@ -1,17 +1,12 @@
 use glam::{DVec3, Vec3};
 use occluview_geometry::{average_duplicate_normal_group, coincident_position_key};
 
-/// Defined in `occluview-geometry` and shared with the loader.
 pub use occluview_geometry::DEGENERATE_AREA_SIN;
 use std::collections::HashMap;
 
 use super::{validate_triangle_mesh_data, EditVertex, MeshEditError};
 
-pub use occluview_geometry::MAX_PAIRWISE_DUPLICATE_GROUP;
-
-/// Recompute every vertex normal from triangle winding, overwriting stored
-/// normals.
-///
+/// Recompute every vertex normal from triangle winding.
 /// # Errors
 /// [`MeshEditError::MalformedMesh`] if indices are invalid.
 pub fn recompute_all_normals(
@@ -37,7 +32,6 @@ pub fn recompute_all_normals(
         let b = Vec3::from_array(vertices[ib].position).as_dvec3();
         let c = Vec3::from_array(vertices[ic].position).as_dvec3();
         let face_normal = (b - a).cross(c - a);
-        // Relative to the facet's own edges, not an absolute epsilon.
         let longest_edge_sq = (b - a)
             .length_squared()
             .max((c - b).length_squared())

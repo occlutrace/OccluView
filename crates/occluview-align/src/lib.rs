@@ -1,22 +1,17 @@
 //! Scan-to-scan registration and deviation metrology for dental meshes.
 //!
-//! [`search_alignment`] searches for rigid corrections and returns candidates
-//! with their evidence; [`fit_pairs`] fits one correction from clicked point
-//! pairs. Neither function edits a scene.
-//!
-//! [`deviation`] compares every unmasked moving vertex with the nearest fixed
-//! triangle in millimeters and records why a vertex has no value; [`Orientation`]
-//! sets the sign. The closest-surface residual is one-sided: tangential motion
-//! and missing coverage hide displacement. Read the statistics together with
-//! [`observability`], the unmeasured counts in [`DeviationStats`] and the
-//! per-vertex [`Validity`] before treating a small deviation as agreement.
-//!
-//! Geometry is borrowed in the caller's authored frame. Only the exclusion mask
-//! is written. A [`CancelFlag`] ends long passes early; a cancelled [`deviation`]
-//! pass still returns a full map, with [`Validity::OutOfReach`] where cancellation
-//! stopped measurement.
+//! [`search_alignment`] and [`fit_pairs`] return rigid corrections without editing a
+//! scene; [`deviation`] compares moving vertices with the nearest fixed triangle.
+//! Geometry is borrowed and only the exclusion mask is written.
 #![forbid(unsafe_code)]
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
+#![cfg_attr(
+    test,
+    expect(
+        clippy::unwrap_used,
+        clippy::float_cmp,
+        reason = "unit tests unwrap fixture setup and compare exact values"
+    )
+)]
 
 mod confidence;
 mod deviation;
@@ -29,6 +24,7 @@ mod rigid;
 mod sample;
 mod search;
 mod search_control;
+mod search_input;
 mod search_result;
 
 pub use deviation::{
@@ -45,10 +41,12 @@ pub use rigid::Rigid;
 pub use sample::bounds_of;
 pub use search::search_alignment;
 pub use search_control::SearchControl;
+pub use search_input::{
+    AlignmentInput, AlignmentInputError, InputField, MeshInput, NormalPolicy, PointPair,
+    RegionPolicy, SearchProfile, SearchSettings,
+};
 pub use search_result::{
-    AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
-    CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason, FamilyEvidence,
-    InputCheck, InputField, MeshInput, Metric, MissingReason, NormalPolicy, PointPair,
-    RefinementTermination, RegionPolicy, ResidualSummary, SearchProfile, SearchProvenance,
-    SearchSettings, SearchWork, SeedOrigin,
+    AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
+    Confidence, EvidenceReason, FamilyEvidence, InputCheck, Metric, MissingReason,
+    RefinementTermination, ResidualSummary, SearchProvenance, SearchWork, SeedOrigin,
 };

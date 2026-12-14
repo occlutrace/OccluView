@@ -1,5 +1,4 @@
-//! Per-vertex probe, settings, diagnostics, and the assembled field. The sign
-//! convention and units are defined on [`compute_contact_field`].
+//! Per-vertex probe, settings, diagnostics, and the assembled field they produce.
 
 use std::time::Instant;
 
@@ -16,14 +15,9 @@ use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 /// Tuning for one contact measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
-    /// Largest gap reported, in millimeters; farther gaps read as
-    /// [`NO_CONTACT_MM`]. A smaller positive value narrows only this gap gate;
-    /// penetration is searched to at least [`SEARCH_RADIUS_MM`]. Non-positive
-    /// or non-finite values use [`SEARCH_RADIUS_MM`], and a value above it also
-    /// widens the penetration search.
+    /// Largest gap reported, in millimeters; non-positive or non-finite values use [`SEARCH_RADIUS_MM`].
     pub search_radius_mm: f64,
-    /// Replace each penetration patch with the signed value of its deepest
-    /// vertex when true.
+    /// Replace each penetration patch with its deepest vertex value.
     pub flatten_patches: bool,
 }
 
@@ -45,50 +39,35 @@ pub struct ContactDiagnostics {
     pub subject_verts: usize,
     /// Vertex count of the antagonist surface.
     pub antagonist_verts: usize,
-    /// Subject vertices with a finite value: a gap at or inside the gap gate,
-    /// or a penetration within the search reach.
+    /// Subject vertices with a finite reading.
     pub subject_measured: u32,
-    /// Antagonist vertices with a finite value: a gap at or inside the gap gate,
-    /// or a penetration within the search reach.
+    /// Antagonist vertices with a finite reading.
     pub antagonist_measured: u32,
-    /// Subject vertices penetrating past `PENETRATION_EPS_MM`.
+    /// Subject vertices deeper than the penetration epsilon.
     pub subject_penetrating: u32,
-    /// Antagonist vertices penetrating past `PENETRATION_EPS_MM`.
+    /// Antagonist vertices deeper than the penetration epsilon.
     pub antagonist_penetrating: u32,
-    /// Contact clusters counted by the statistics pass.
+    /// Touching clusters counted by the stats pass.
     pub contacts: u32,
-    /// A spatial index could not be built for one side, so the field probed
-    /// through it is all [`NO_CONTACT_MM`] and the reading is incomplete.
+    /// A spatial index failed to build, so the reading is incomplete.
     pub index_failed: bool,
 }
 
 /// Signed contact measurements for both surfaces of one pair.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
-    /// Per subject vertex: gap in millimeters, negative for penetration,
-    /// [`NO_CONTACT_MM`] when unmeasured.
+    /// Per subject vertex: signed gap in millimeters; [`NO_CONTACT_MM`] when unmeasured.
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
-    /// Aggregate contact statistics for the subject surface.
+    /// Aggregate area, contact and depth figures for the pair.
     pub stats: ContactStats,
-    /// Per-run counters and timing.
+    /// Counters and timing recorded during this run.
     pub diagnostics: ContactDiagnostics,
 }
 
-/// Measure `subject` against `antagonist`, both already posed into world space.
-/// Normals come from triangle winding, not imported vertex normals. Reversing
-/// the winding of the opposing surface reverses the normal that signs
-/// penetration, so the same overlap then reports its Euclidean gap, not a
-/// negated depth.
-///
-/// `Soup::mask` drops any triangle with an excluded vertex from the index
-/// built from that soup. It does not remove that soup's vertices from probing,
-/// or the subject's triangles from the statistics pass.
-///
-/// Cancellation is advisory. A run cancelled before it starts measures
-/// nothing; a run cancelled during probing returns whatever was measured,
-/// sometimes a complete field, and statistics cover only finite values.
+/// Measure `subject` against `antagonist`, both posed in world space. Normals come from
+/// triangle winding; `Soup::mask` drops triangles from the index only. Cancellation is advisory.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -157,9 +136,6 @@ pub fn compute_contact_field(
 const CANCEL_CHECK_STRIDE: usize = 4096;
 
 /// Measure every vertex of `positions` against `index`; slots are independent.
-/// Only vertex indices divisible by [`CANCEL_CHECK_STRIDE`] consult the flag,
-/// so most probes still run after cancellation; a probe that returns leaves its
-/// slot at [`NO_CONTACT_MM`].
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,
@@ -213,7 +189,6 @@ fn probe(
     values
 }
 
-/// The signed value of one probe, or [`NO_CONTACT_MM`].
 fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     let signed = delta.dot(normal);
     if signed < -f64::from(PENETRATION_EPS_MM) {
@@ -236,8 +211,7 @@ fn search_reach(search_radius_mm: f64) -> f64 {
     }
 }
 
-/// The gap limit: `search_radius_mm` when positive and finite, otherwise
-/// [`SEARCH_RADIUS_MM`].
+/// The gap limit: `search_radius_mm` when positive and finite, else [`SEARCH_RADIUS_MM`].
 fn gap_gate(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > 0.0 {
         search_radius_mm
@@ -270,5 +244,22 @@ mod tests {
         let gap = classify(DVec3::new(0.4, 0.0, 0.3), normal, 1.0);
         assert!((penetration + 0.3).abs() < 1e-6);
         assert!((gap - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn penetration_starts_only_below_the_penetration_epsilon() {
+        let normal = DVec3::Z;
+        let at_epsilon = classify(
+            DVec3::new(0.0, 0.0, -f64::from(PENETRATION_EPS_MM)),
+            normal,
+            1.0,
+        );
+        let below = classify(
+            DVec3::new(0.0, 0.0, -f64::from(PENETRATION_EPS_MM) * 1.001),
+            normal,
+            1.0,
+        );
+        assert!((f64::from(at_epsilon) - f64::from(PENETRATION_EPS_MM)).abs() < 1e-9);
+        assert!((f64::from(below) + f64::from(PENETRATION_EPS_MM) * 1.001).abs() < 1e-9);
     }
 }

@@ -2,11 +2,9 @@
 
 use super::{DeviationMap, DeviationStats, DeviationSummary, Unmeasured, Validity, MIN_MEASURED};
 
-/// Statistics over one moving-to-fixed deviation map, in millimeters.
-///
-/// Every finite [`Validity::Measured`] vertex has weight one; `within_tolerance`
-/// counts `|value| <= tolerance_mm`. Non-finite measured entries are counted as
-/// `unusable` instead. `summary` is `None` below [`MIN_MEASURED`].
+/// Statistics over one deviation map, in millimeters.
+/// `within_tolerance` counts `|value| <= tolerance_mm`; non-finite measured
+/// entries count as `unusable`, and `summary` is `None` below [`MIN_MEASURED`].
 #[must_use]
 pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats {
     let mut values: Vec<f64> = map

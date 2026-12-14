@@ -1,5 +1,4 @@
-//! GPU mesh: vertex and index buffers from `occluview_core::Mesh`. The CPU
-//! `Vertex` is `#[repr(C)]` and cast directly to the WGSL layout.
+//! GPU mesh buffers from `occluview_core::Mesh`; the CPU `Vertex` matches the WGSL layout.
 
 use occluview_core::{Mesh, MeshKind, Vertex};
 
@@ -10,18 +9,14 @@ pub use sculpt_buffers::{
     SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
 };
 
-/// Vertex and index buffers for one uploaded mesh, plus optional wireframe indices.
+/// Vertex and index buffers for one mesh, plus optional wireframe indices.
 pub struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
-    /// Index count to draw; may exceed `live_index_count` because collapsed
-    /// triangle rows stay allocated.
     pub(crate) index_count: u32,
     pub(crate) wireframe_index_buffer: Option<wgpu::Buffer>,
     pub(crate) wireframe_index_count: u32,
-    /// Vertex count, for point-cloud draws.
     pub(crate) vertex_count: u32,
-    /// Index count of live triangles.
     pub(crate) live_index_count: u32,
     vertex_capacity_bytes: u64,
     index_capacity_bytes: u64,
@@ -34,8 +29,7 @@ impl GpuMesh {
         Self::upload_with_wireframe(device, queue, mesh, false)
     }
 
-    /// Upload a CPU mesh and optionally expand its triangles into line indices for
-    /// wireframe drawing; wireframe indices are built only for non-empty triangle meshes.
+    /// Upload a CPU mesh, optionally with line indices for wireframe drawing.
     pub fn upload_with_wireframe(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -99,7 +93,6 @@ impl GpuMesh {
         Self {
             vertex_buffer,
             index_buffer,
-            // Saturate, not wrap: a wrapped count would draw the wrong triangles.
             index_count: u32::try_from(indices.len()).unwrap_or(u32::MAX),
             wireframe_index_buffer,
             wireframe_index_count,
@@ -141,7 +134,6 @@ impl GpuMesh {
         }
     }
 
-    /// Issue the draw: indexed for triangle meshes, plain for point clouds.
     pub(crate) fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, kind: MeshKind) {
         rpass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         match kind {
@@ -173,8 +165,7 @@ impl GpuMesh {
     }
 }
 
-/// Expand each triangle into its three edges; trailing indices that do not fill a
-/// triangle are ignored.
+/// Three line edges per triangle; a trailing partial triangle is ignored.
 fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
     let mut lines = Vec::with_capacity(indices.len() * 2);
     for tri in indices.as_chunks::<3>().0 {

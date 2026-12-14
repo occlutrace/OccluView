@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Print "<clean|dirty> <sha256>" over the tracked diff, untracked file
-contents and symlink text of the worktree.
+"""Print "<clean|dirty> <sha256>" over the tracked diff, the contents of
+untracked non-ignored files and symlink text of the worktree.
 
 Exits 1 with "source snapshot is unavailable or changed; no receipt was
 written" when an entry changes while it is read.
@@ -11,21 +11,21 @@ import os
 import stat
 import subprocess
 
-diff = subprocess.run(
-    ["git", "diff", "--binary", "HEAD"],
-    check=True,
-    stdout=subprocess.PIPE,
-).stdout
-status = subprocess.run(
-    ["git", "status", "--porcelain=v1", "--untracked-files=all"],
-    check=True,
-    stdout=subprocess.PIPE,
-).stdout
-untracked = subprocess.run(
-    ["git", "ls-files", "--others", "--exclude-standard", "-z"],
-    check=True,
-    stdout=subprocess.PIPE,
-).stdout.split(b"\0")
+def git(*arguments):
+    """Return the stdout of a git command; a failure ends the snapshot."""
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        raise SystemExit("source snapshot is unavailable or changed; no receipt was written") from None
+
+diff = git("diff", "--binary", "HEAD")
+status = git("status", "--porcelain=v1", "--untracked-files=all")
+untracked = git("ls-files", "--others", "--exclude-standard", "-z").split(b"\0")
 digest = hashlib.sha256()
 digest.update(b"occluview-worktree-diff-v2\0")
 digest.update(len(diff).to_bytes(8, "big"))

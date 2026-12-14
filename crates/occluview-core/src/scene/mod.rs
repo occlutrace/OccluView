@@ -1,13 +1,6 @@
 //! Scene graph: placed mesh layers in insertion order plus scene-wide display
-//! state.
-//!
-//! A [`SceneMesh`] pairs shared geometry with a placement transform, display
-//! toggles, an optional overlay and import provenance. Cloning a [`Scene`]
-//! shares the geometry `Arc` and copies the display state; [`SceneMeshId`]
-//! values are unique per process and survive clone, removal and append.
-//!
-//! [`Scene::bbox`] unions the cached local boxes of visible layers through
-//! their placement transforms. `background` is linear-sRGB RGBA.
+//! state. Cloning a [`Scene`] shares geometry and copies the display state;
+//! [`SceneMeshId`] values are unique per process. `background` is linear-sRGB RGBA.
 
 mod id;
 mod material;
@@ -96,10 +89,9 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated CPU and GPU memory for the layers, including the layer vector and
-    /// the wireframe index buffer of each non-empty triangle layer. Geometry and
-    /// overlays shared between layers are counted for every layer, so the total
-    /// over-counts shared data.
+    /// Estimated CPU and GPU memory for the layers, including the layer vector, each
+    /// mesh's CPU and GPU buffers, texture, overlay, and the wireframe buffer of
+    /// non-empty triangle layers. Shared data is counted per layer.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self
@@ -127,7 +119,7 @@ impl Scene {
         self.meshes
             .iter()
             .filter(|m| m.visible)
-            .map(|entry| transform_bbox(entry.mesh.bbox_cached(), entry.transform))
+            .map(|entry| transform_bbox(entry.mesh.bbox(), entry.transform))
             .fold(Aabb::EMPTY, Aabb::enclose_box)
     }
 }
@@ -152,7 +144,6 @@ fn transform_bbox(bbox: Aabb, t: Affine3A) -> Aabb {
         .fold(Aabb::EMPTY, Aabb::enclose_point)
 }
 
-/// sRGB to linear, for the default scene background.
 fn srgb_to_linear(srgb: [f32; 4]) -> [f32; 4] {
     let f = |c: f32| {
         if c <= 0.04045 {

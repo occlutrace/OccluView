@@ -5,17 +5,19 @@ use glam::DVec3;
 use super::system::{dot, FreeOperator};
 use super::*;
 
-/// A feasible position in millimeters and the normal directions its contacts block.
+/// A feasible position in millimeters and the directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
     /// Feasible position in millimeters.
     pub position: DVec3,
+    /// Unit blocked directions; entries past `normal_count` are zero.
     normals: [DVec3; 3],
+    /// Number of occupied entries in `normals`, at most 3.
     normal_count: usize,
 }
 
 impl FairingContact {
-    /// Returns a contact at `position` that blocks no direction.
+    /// A contact at `position` that blocks no direction.
     pub fn free(position: DVec3) -> Self {
         Self {
             position,
@@ -24,16 +26,13 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`. A non-finite direction, or one whose length
-    /// after removing the held directions is at most 1e-6, is dropped; a kept
-    /// direction is normalized. At most three independent directions are held,
-    /// after which further calls add nothing.
+    /// Block motion along `normal`; non-finite and near-parallel directions are dropped
+    /// and at most three normals are kept.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
         }
         let mut normal = normal;
-        // Reorthogonalize so near-parallel contacts do not leak normal motion.
         for _ in 0..2 {
             normal = self.tangent(normal);
         }
@@ -53,29 +52,23 @@ impl FairingContact {
     }
 }
 
-/// Work counters and the last projected step of a contact-aware fairing solve.
+/// Counters and last projected step of a contact-aware solve.
 #[derive(Default, Debug)]
 pub struct FairingContactStats {
-    /// Outer active-set iterations started.
+    /// Passes over the full active set.
     pub outer_steps: usize,
-    /// Inner linear solver steps taken across all outer iterations.
+    /// Projected conjugate-gradient steps taken across all passes.
     pub linear_steps: usize,
-    /// Half-step retries rejected by the line search.
+    /// Step halvings rejected before a pass made progress.
     pub backtracks: usize,
-    /// Largest projected position change in the last outer iteration, in millimeters.
+    /// Largest projected position change of the unweighted solve in the last outer
+    /// iteration, in millimeters before the per-vertex weight scale.
     pub projected_residual_mm: f64,
 }
 
-/// Fair one selection under a caller-owned position constraint; contact removes
-/// forbidden motion only. `constrain` gets `(vertex, original, proposed)`; an
-/// untouched vertex must return its proposed position unchanged. It is called more
-/// than once per free vertex and outer iteration, so it must be deterministic.
-/// `feature_size_mm` is the detail size removed, in millimeters. A selection or
-/// `feature_size_mm` invalid for [`crate::fair_selection`] leaves `out` empty. The
-/// counters cover the active-set phase only and stay zero when no projection
-/// changes a target. A non-finite target in the initial projection discards the
-/// whole result; a non-finite target during an active-set step stops that solve and
-/// keeps the last accepted positions.
+/// Fair one selection under a caller-owned constraint; `constrain` gets
+/// `(vertex, original, proposed)` in millimeters and must be deterministic.
+/// Invalid selection clears `out`; a non-finite result stops the solve where it is.
 #[expect(
     clippy::too_many_arguments,
     reason = "public entry point mirrors the fair_selection argument list"
@@ -151,8 +144,7 @@ where
     stats
 }
 
-/// Active-set solution of the original quadratic; normal constraints stay outside
-/// CG and no active set survives the call.
+/// Active-set solution of the original quadratic; contacts stay outside CG.
 fn continue_active_set<F>(
     operator: &FreeOperator,
     diagonal: &[f64],
@@ -227,7 +219,6 @@ where
             fraction *= 0.5;
         }
         if !accepted {
-            // A projected gradient step globalizes at changing contacts.
             for (row, contact) in contacts.iter().enumerate() {
                 trial[row] = contact.position;
                 direction[row] = trial[row] - positions[row];
@@ -251,9 +242,7 @@ struct ContactSolveScratch {
 }
 
 impl ContactSolveScratch {
-    /// Symmetric Gauss-Seidel preconditioner for the projected system `P A P`:
-    /// one forward and one backward sweep, each accumulated value projected onto
-    /// the row's free directions before it is divided by the diagonal.
+    /// Symmetric Gauss-Seidel preconditioner for the projected system `P A P`.
     fn gauss_seidel_sweep(
         &mut self,
         operator: &FreeOperator,

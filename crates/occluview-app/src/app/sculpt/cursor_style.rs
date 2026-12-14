@@ -1,8 +1,8 @@
 //! Color, height and action of the sculpt cursor per brush mode.
 
-use crate::sculpt::sculpt_kernel::BrushMode;
 use eframe::egui;
 use occluview_render::sculpt_tool_length;
+use crate::sculpt::kernel::BrushMode;
 
 /// Height of the flat Relax and Smooth bodies as a share of the brush radius.
 const SCULPT_IRON_HEIGHT_SHARE: f32 = 0.22;
@@ -29,6 +29,7 @@ pub(super) fn sculpt_cursor_linear_rgba(color: egui::Color32) -> [f32; 4] {
     ]
 }
 
+/// Tool height in world millimetres, with the radius floored at 0.05 mm.
 pub(super) fn sculpt_cursor_height(mode: BrushMode, strength: f32, radius: f32) -> f32 {
     if matches!(mode, BrushMode::Add | BrushMode::Remove) {
         sculpt_tool_length(strength) * radius.max(0.05)

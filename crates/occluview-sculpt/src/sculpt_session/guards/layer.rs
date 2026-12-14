@@ -4,6 +4,7 @@ use super::triangle::TriangleMeasure;
 use super::*;
 
 impl SculptSession {
+    /// Fill `out` with the distinct faces incident to `groups`.
     fn touched_triangles(&mut self, groups: &[u32], out: &mut Vec<u32>) {
         out.clear();
         let epoch = self.next_tri_stamp();
@@ -17,6 +18,7 @@ impl SculptSession {
         }
     }
 
+    /// Fill `out` with the faces in `triangles` that fail the safety test for `mode`.
     fn unsafe_triangles(
         &self,
         triangles: &[u32],
@@ -51,6 +53,7 @@ impl SculptSession {
         );
     }
 
+    /// Fill `out` with the corners of `triangle` present in the pre-dab snapshot.
     fn snapshot_controls(&self, triangle: u32, out: &mut Vec<u32>) {
         out.clear();
         let Some(corners) = self.topology.triangle(triangle) else {
@@ -63,7 +66,8 @@ impl SculptSession {
         }
     }
 
-    /// Taper the rollback field through welded neighbors, one step per edge.
+    /// Propagate rollback caps from `seeds` across snapshot neighbors: a neighbor
+    /// is capped at its parent's factor plus `ROLLBACK_FACTOR_STEP`, at most 1.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
 
@@ -102,7 +106,8 @@ impl SculptSession {
         }
     }
 
-    /// Whether the dab left `triangle` unsafe for `mode`.
+    /// Whether moved `triangle` fails the safety rules for `mode`; a missing face
+    /// or one whose three corners kept their coordinates is safe.
     fn layer_triangle_is_unsafe(&self, triangle: u32, mode: BrushMode) -> bool {
         let Some(corners) = self.topology.triangle(triangle) else {
             return false;
@@ -123,12 +128,10 @@ impl SculptSession {
         let tolerance = area_roundoff_mm2(pre, now);
         match mode {
             BrushMode::Smooth | BrushMode::Relax => {
-                // Smooth may not fold, tear or hide a face.
                 !Self::triangle_editable_after_move_measured(pre, now)
             }
             BrushMode::Deposit => {
-                // Growth may elongate triangles until the remesh; keep winding and
-                // paintable area.
+                // Growth may elongate triangles until the remesh; keep winding and paintable area.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if now.double_area + tolerance
@@ -140,8 +143,6 @@ impl SculptSession {
                     && now.double_area + 1e-18 < pre.double_area
             }
             BrushMode::Erode => {
-                // Removal keeps the non-worsening rule and the shape floor while
-                // the pre-dab face passes it.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if !Self::triangle_editable_after_move_measured(pre, now)
@@ -162,8 +163,9 @@ impl SculptSession {
         }
     }
 
-    /// Commit a brush field: `proposals` are full-dose `(group, target)` pairs and
-    /// unsafe corners back off through an edge-continuous taper.
+    /// Commit `proposals` as full-dose `(group, target)` positions in millimeters;
+    /// unsafe corners back off through an edge-continuous taper, and after the
+    /// wave cap the proposals return to their pre-dab positions.
     pub(in super::super) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],
@@ -178,7 +180,6 @@ impl SculptSession {
         let mut groups = std::mem::take(&mut self.layer_groups);
         groups.clear();
         groups.extend(proposals.iter().map(|&(group, _)| group));
-        // The whole snapped region participates; only proposals start at full dose.
         for &group in &self.dab_groups {
             self.rollback_factor[group as usize] = 0.0;
         }
@@ -203,57 +204,46 @@ impl SculptSession {
 
         apply(self);
         self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
-        if unsafe_triangles.is_empty() {
-            self.layer_triangles = triangles;
-            self.layer_origins = origins;
-            self.layer_groups = groups;
-            self.layer_unsafe = unsafe_triangles;
-            self.layer_controls = controls;
-            self.layer_affected = affected;
-            return;
-        }
-
-        diag::bump(|diag| diag.rollback_resets += 1);
-        // Smooth halves a rejected corner and retries; material brushes zero it.
-        for _ in 0..MAX_ROLLBACK_WAVES {
-            if unsafe_triangles.is_empty() {
-                break;
-            }
-            affected.clear();
-            for &triangle in &unsafe_triangles {
-                self.snapshot_controls(triangle, &mut controls);
-                for &group in &controls {
-                    if self.rollback_factor[group as usize] > 0.0 {
-                        self.rollback_factor[group as usize] =
-                            if matches!(mode, BrushMode::Smooth | BrushMode::Relax) {
-                                self.rollback_factor[group as usize] * 0.5
-                            } else {
-                                0.0
-                            };
-                        affected.push(group);
+        if !unsafe_triangles.is_empty() {
+            diag::bump(|diag| diag.rollback_resets += 1);
+            for _ in 0..MAX_ROLLBACK_WAVES {
+                if unsafe_triangles.is_empty() {
+                    break;
+                }
+                affected.clear();
+                for &triangle in &unsafe_triangles {
+                    self.snapshot_controls(triangle, &mut controls);
+                    for &group in &controls {
+                        if self.rollback_factor[group as usize] > 0.0 {
+                            self.rollback_factor[group as usize] =
+                                if matches!(mode, BrushMode::Smooth | BrushMode::Relax) {
+                                    self.rollback_factor[group as usize] * 0.5
+                                } else {
+                                    0.0
+                                };
+                            affected.push(group);
+                        }
                     }
                 }
+                if affected.is_empty() {
+                    break;
+                }
+                self.taper_layer_factors(&affected);
+                apply(self);
+                self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
             }
-            if affected.is_empty() {
-                // Nothing is still moving, so another wave would repeat this one.
-                break;
+            if !unsafe_triangles.is_empty() {
+                for &(group, _) in proposals {
+                    self.rollback_factor[group as usize] = 0.0;
+                }
+                apply(self);
+                self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
             }
-            self.taper_layer_factors(&affected);
-            apply(self);
-            self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
+            debug_assert!(
+                unsafe_triangles.is_empty(),
+                "restoring the dab controls clears every rejecting face"
+            );
         }
-        if !unsafe_triangles.is_empty() {
-            // Zero every proposal so rejecting faces return to exact identity.
-            for &(group, _) in proposals {
-                self.rollback_factor[group as usize] = 0.0;
-            }
-            apply(self);
-            self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
-        }
-        debug_assert!(
-            unsafe_triangles.is_empty(),
-            "restoring the dab controls clears every rejecting face"
-        );
         self.layer_triangles = triangles;
         self.layer_origins = origins;
         self.layer_groups = groups;

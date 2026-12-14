@@ -1,16 +1,15 @@
+use windows::core::{h, HSTRING};
+
 use super::paths::{path_exists, sibling_path, utf16_to_string};
 use super::registry::{
     create_key, delete_default_value_if, delete_tree, delete_value, delete_value_if_matches,
     key_default_matches, set_dword, set_string,
 };
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
-use crate::{PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
-use windows::core::{h, HSTRING};
+use crate::{APP_EXE_NAME, PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
 
-/// Legacy ProgID prefix, used only by unregister cleanup.
 pub(super) const LEGACY_OCCLUVIEW_PROGID: &str = "OccluView.Mesh";
 
-/// Create `key_path` and set its default value to `clsid`.
 fn set_handler_clsid(key_path: HSTRING, clsid: &HSTRING) -> windows::core::Result<()> {
     let hk = create_key(&key_path)?;
     set_string(hk.raw(), None, clsid)
@@ -53,12 +52,11 @@ pub(super) fn register_system_preview_extension(
     )
 }
 
-/// Clear `key_path`'s default value only while it is `clsid`.
 fn clear_handler_clsid(key_path: HSTRING, clsid: &str) -> windows::core::Result<()> {
     delete_value_if_matches(&key_path, None, &HSTRING::from(clsid))
 }
 
-/// Clear the thumbnail-handler default value only when it still points at us.
+/// Clear the handler only while it points at OccluView.
 pub(super) fn unregister_extension(ext: &str) -> windows::core::Result<()> {
     clear_handler_clsid(
         HSTRING::from(format!(".{ext}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),
@@ -87,7 +85,6 @@ pub(super) fn unregister_system_preview_extension(ext: &str) -> windows::core::R
     )
 }
 
-/// Write the ProgID key, its type name, thumbnail policy, handlers, default icon and open command.
 pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::Result<()> {
     let progid_string = format_progid(ext);
     let progid = HSTRING::from(&progid_string);
@@ -100,10 +97,15 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
 
     let our_clsid = HSTRING::from(OCCLUVIEW_THUMBNAIL_CLSID);
     let preview_clsid = HSTRING::from(OCCLUVIEW_PREVIEW_CLSID);
-    register_progid_thumbnail_handler(&progid_string, &our_clsid)?;
-    register_progid_preview_handler(&progid_string, &preview_clsid)?;
+    set_handler_clsid(
+        HSTRING::from(format!("{progid}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),
+        &our_clsid,
+    )?;
+    set_handler_clsid(
+        HSTRING::from(format!("{progid}\\ShellEx\\{PREVIEW_HANDLER_CATEGORY}")),
+        &preview_clsid,
+    )?;
 
-    // Falls back to the exe icon when the .ico is absent, so a raw build still has one.
     let icon_key = HSTRING::from(format!("{progid_string}\\DefaultIcon"));
     let hk = create_key(&icon_key)?;
     let icon_val = format_icon_value(app_path);
@@ -111,12 +113,11 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
 
     let cmd_key = HSTRING::from(format!("{progid_string}\\shell\\open\\command"));
     let hk = create_key(&cmd_key)?;
-    let cmd_val = HSTRING::from(format!("\"{}\" \"%1\"", utf16_to_string(app_path)));
+    let cmd_val = format_open_command(app_path);
     set_string(hk.raw(), None, &cmd_val)?;
     Ok(())
 }
 
-/// Register direct extension fallback values; Windows owns `UserChoice`.
 pub(super) fn register_extension_fallback(
     ext: &str,
     app_path: &HSTRING,
@@ -135,29 +136,10 @@ pub(super) fn register_extension_fallback(
     Ok(())
 }
 
-fn register_progid_thumbnail_handler(
-    progid: &str,
-    our_clsid: &HSTRING,
-) -> windows::core::Result<()> {
-    set_handler_clsid(
-        HSTRING::from(format!("{progid}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),
-        our_clsid,
-    )
-}
-
-fn register_progid_preview_handler(
-    progid: &str,
-    preview_clsid: &HSTRING,
-) -> windows::core::Result<()> {
-    set_handler_clsid(
-        HSTRING::from(format!("{progid}\\ShellEx\\{PREVIEW_HANDLER_CATEGORY}")),
-        preview_clsid,
-    )
-}
-
 pub(super) fn unregister_extension_fallback(
     ext: &str,
     app_path: Option<&HSTRING>,
+    dll_path: &HSTRING,
 ) -> windows::core::Result<()> {
     let dot_ext = HSTRING::from(format!(".{ext}"));
     let progid = HSTRING::from(format_progid(ext));
@@ -172,12 +154,11 @@ pub(super) fn unregister_extension_fallback(
         let icon_val = format_icon_value(app_path);
         delete_value_if_matches(&icon_key, None, &icon_val)?;
     } else {
-        delete_default_icon_if_occluview(&icon_key)?;
+        delete_default_icon_if_occluview(&icon_key, dll_path)?;
     }
     Ok(())
 }
 
-/// Delete the ProgID tree and its legacy `OccluView.Mesh.{EXT}` tree for one extension.
 pub(super) fn unregister_progid(ext: &str) -> windows::core::Result<()> {
     let progid = HSTRING::from(format_progid(ext));
     delete_tree(&progid)?;
@@ -185,7 +166,6 @@ pub(super) fn unregister_progid(ext: &str) -> windows::core::Result<()> {
     delete_tree(&legacy)
 }
 
-/// Register the ProgID in `OpenWithProgids`; the shell keys on the value name.
 pub(super) fn register_open_with(ext: &str) -> windows::core::Result<()> {
     let progid = HSTRING::from(format_progid(ext));
     let key_path = HSTRING::from(format!(".{ext}\\OpenWithProgids"));
@@ -195,7 +175,6 @@ pub(super) fn register_open_with(ext: &str) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Remove the current and legacy ProgIDs from `.ext\OpenWithProgids`.
 pub(super) fn unregister_open_with(ext: &str) -> windows::core::Result<()> {
     let key_path = HSTRING::from(format!(".{ext}\\OpenWithProgids"));
     let progid = HSTRING::from(format_progid(ext));
@@ -206,45 +185,53 @@ pub(super) fn unregister_open_with(ext: &str) -> windows::core::Result<()> {
     delete_value(&key_path, Some(&legacy))
 }
 
-/// ProgID for one extension, e.g. `MeshFile.STL`.
 fn format_progid(ext: &str) -> String {
     format!("MeshFile.{}", ext.to_ascii_uppercase())
 }
 
-/// Legacy `OccluView.Mesh.{EXT}` ProgID, matched only by uninstall cleanup.
 fn format_legacy_progid(ext: &str) -> String {
     format!("{LEGACY_OCCLUVIEW_PROGID}.{}", ext.to_ascii_uppercase())
 }
 
-/// `SystemFileAssociations` handler key for one extension and shell category.
 fn system_file_association_shell_ex_key(ext: &str, category: &str) -> HSTRING {
     HSTRING::from(format!(
         "SystemFileAssociations\\.{ext}\\ShellEx\\{category}"
     ))
 }
 
-/// Explorer type name for one extension, for example `STL File`.
 fn format_file_type_name(ext: &str) -> String {
     format!("{} File", ext.to_ascii_uppercase())
 }
 
-/// Default icon value: the sibling `occluview-3d.ico` if present, else `app.exe,0`.
 fn format_icon_value(app_path: &HSTRING) -> HSTRING {
-    HSTRING::from(
-        sibling_path(app_path, "occluview-3d.ico")
-            .filter(path_exists)
-            .map_or_else(
-                || format!("{},0", utf16_to_string(app_path)),
-                |icon_path| utf16_to_string(&icon_path),
-            ),
-    )
+    if let Some(icon_path) = sibling_path(app_path, "occluview-3d.ico").filter(path_exists) {
+        return icon_path;
+    }
+    let wide: &[u16] = app_path;
+    let mut value = wide.to_vec();
+    value.extend(",0".encode_utf16());
+    HSTRING::from_wide(&value)
 }
 
-fn delete_default_icon_if_occluview(subkey: &HSTRING) -> windows::core::Result<()> {
-    delete_default_value_if(subkey, is_occluview_default_icon_value)
+fn format_open_command(app_path: &HSTRING) -> HSTRING {
+    let wide: &[u16] = app_path;
+    let mut command = Vec::with_capacity(wide.len() + 7);
+    command.push(u16::from(b'"'));
+    command.extend_from_slice(wide);
+    command.push(u16::from(b'"'));
+    command.extend(" \"%1\"".encode_utf16());
+    HSTRING::from_wide(&command)
 }
 
-/// Whether a default icon value names an OccluView icon or executable.
+fn delete_default_icon_if_occluview(
+    subkey: &HSTRING,
+    dll_path: &HSTRING,
+) -> windows::core::Result<()> {
+    delete_default_value_if(subkey, |value| {
+        is_occluview_default_icon_value(value) || is_registered_icon_value(value, dll_path)
+    })
+}
+
 fn is_occluview_default_icon_value(value: &HSTRING) -> bool {
     let normalized = utf16_to_string(value)
         .replace('/', "\\")
@@ -252,6 +239,21 @@ fn is_occluview_default_icon_value(value: &HSTRING) -> bool {
     let path_without_index = normalized.strip_suffix(",0").unwrap_or(&normalized);
     path_without_index.ends_with("\\occluview\\occluview-3d.ico")
         || path_without_index.ends_with("\\occluview\\occluview.exe")
+}
+
+fn is_registered_icon_value(value: &HSTRING, dll_path: &HSTRING) -> bool {
+    let normalized = utf16_to_string(value)
+        .replace('/', "\\")
+        .to_ascii_lowercase();
+    let executable = normalized.strip_suffix(",0").unwrap_or(&normalized);
+    ["occluview-3d.ico", APP_EXE_NAME].iter().any(|name| {
+        sibling_path(dll_path, name).is_some_and(|expected| {
+            let expected = utf16_to_string(&expected)
+                .replace('/', "\\")
+                .to_ascii_lowercase();
+            normalized == expected || executable == expected
+        })
+    })
 }
 
 #[cfg(test)]

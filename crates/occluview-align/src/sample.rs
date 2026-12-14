@@ -1,15 +1,11 @@
-//! Vertex lookup, deterministic sampling, bounds, and query control shared across the crate.
-
 use glam::DVec3;
 
 use occluview_geometry::surface::{CancelFlag, GeometryControl, Soup};
 
-/// Query control with unlimited budgets that still stops when `cancel` fires.
 pub(crate) fn surface_query_control(cancel: &CancelFlag) -> GeometryControl {
     GeometryControl::cancellable(cancel.clone())
 }
 
-/// Position of `vertex`, or `None` when out of range or not finite.
 pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     let start = vertex.checked_mul(3)?;
     let xyz = positions.get(start..start.checked_add(3)?)?;
@@ -17,16 +13,13 @@ pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     point.is_finite().then_some(point)
 }
 
-/// Up to `budget` usable vertex indices, evenly spaced over the usable
-/// sequence, skipping masked and non-finite vertices. Empty when `budget` is
-/// zero or no vertex is usable.
+/// Up to `budget` usable vertex indices, evenly spaced; empty when none are usable.
 #[must_use]
 pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     let count = soup.vertex_count();
     if count == 0 || budget == 0 {
         return Vec::new();
     }
-    // Stride over usable vertices so a periodic mask cannot alias every sample away.
     let usable = (0..count)
         .filter(|&vertex| !soup.is_excluded(vertex) && vertex_at(soup.positions, vertex).is_some())
         .count();
@@ -50,8 +43,7 @@ pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     out
 }
 
-/// Bounding-box center and diagonal in millimeters, in the soup's own frame.
-/// `None` when no finite included vertex is available.
+/// Bounding-box center and diagonal (mm) in the soup's frame; `None` if no finite vertex.
 #[must_use]
 pub fn bounds_of(soup: Soup<'_>) -> Option<(DVec3, f64)> {
     let mut min = DVec3::splat(f64::INFINITY);

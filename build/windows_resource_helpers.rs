@@ -1,9 +1,10 @@
-// Shared by Windows build scripts that embed VERSIONINFO; an included file cannot start with an inner doc comment.
+// Included by Windows build scripts; an inner doc comment is not allowed here.
 
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+/// Locate `rc.exe` from `$RC`, then `PATH`, then the newest Windows Kits x64.
 pub(crate) fn find_resource_compiler() -> Result<PathBuf, Box<dyn std::error::Error>> {
     if let Some(rc) = env::var_os("RC") {
         return Ok(PathBuf::from(rc));
@@ -15,7 +16,7 @@ pub(crate) fn find_resource_compiler() -> Result<PathBuf, Box<dyn std::error::Er
         }
     }
 
-    for base in windows_kits_roots() {
+    for base in program_files_roots() {
         let bin_root = base.join("Windows Kits").join("10").join("bin");
         let Ok(entries) = fs::read_dir(bin_root) else {
             continue;
@@ -41,7 +42,7 @@ pub(crate) fn find_in_path(command: &str) -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-pub(crate) fn windows_kits_roots() -> Vec<PathBuf> {
+pub(crate) fn program_files_roots() -> Vec<PathBuf> {
     ["ProgramFiles(x86)", "ProgramFiles"]
         .into_iter()
         .filter_map(env::var_os)

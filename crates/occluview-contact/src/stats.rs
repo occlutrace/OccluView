@@ -1,41 +1,33 @@
-//! Corner-weighted contact area, contact clusters, and deepest normal-projected
-//! penetration. The X split is against the subject's finite-vertex mean, not an
-//! anatomical axis.
+//! Corner-weighted contact area, clusters, and deepest penetration; the X split uses the finite-vertex mean.
 
 use glam::DVec3;
 
 use crate::components::connected_components;
 use crate::narrow::to_u32;
-use crate::NO_CONTACT_MM;
 
-/// A finite corner value at or below this counts as touching, in millimeters;
-/// penetration of any depth counts.
+/// A finite corner value at or below this counts as touching, in millimeters.
 const TOUCH_MM: f32 = 0.02;
 
-/// Chaining radius for grouping contact centroids, in mm; not the flatten radius.
+/// Radius within which touching-triangle centroids join one contact cluster, in millimeters; clustering ignores mesh topology.
 const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
 /// What one contact reading counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactStats {
-    /// Corner-weighted contact area on the subject, in mm².
+    /// Approximate corner-weighted contact area on the subject, in square millimeters. Each triangle contributes its area times the share of its corners at or below the touch tolerance.
     pub contact_area_mm2: f64,
-    /// Count of clusters of touching-triangle centroids chained at the
-    /// contact-cluster radius. A coarse mesh can split one region.
+    /// Clusters of touching-triangle centroids.
     pub contacts: u32,
-    /// Deepest measured normal-projected penetration, in mm (>= 0); any negative
-    /// value counts, even one shallower than the penetration epsilon.
+    /// Deepest normal-projected penetration, in millimeters; 0 when no vertex penetrates.
     pub deepest_mm: f64,
-    /// Contact area left of the surface's finite-vertex mean x, in mm².
+    /// Touching area whose centroid X lies below the finite-vertex mean, in square millimeters.
     pub minus_x_area_mm2: f64,
-    /// Contact area at or right of the surface's finite-vertex mean x, in mm².
+    /// Touching area whose centroid X lies at or above the finite-vertex mean, in square millimeters.
     pub plus_x_area_mm2: f64,
 }
 
-/// Contact reading for the subject surface; `values` holds one signed field entry
-/// per vertex. A shape mismatch returns the default, not a partial count.
-/// A triangle with an out-of-range corner index or a non-finite corner position
-/// is skipped.
+/// Contact statistics for the subject surface; `values` holds one signed millimeter entry per whole xyz triple in `positions`. A shape mismatch,
+/// fewer than three vertices, or fewer than one triangle returns the default; non-finite positions are excluded from the X mean and skip their triangles, as do missing or out-of-range corner indices.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],
@@ -113,9 +105,8 @@ fn corner_sample(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3
     point.is_finite().then_some((point, value))
 }
 
-/// Whether a corner is at or inside the touch tolerance.
 fn is_touching(value: f32) -> bool {
-    value != NO_CONTACT_MM && value.is_finite() && value <= TOUCH_MM
+    value.is_finite() && value <= TOUCH_MM
 }
 
 fn triangle_area(first: DVec3, second: DVec3, third: DVec3) -> f64 {

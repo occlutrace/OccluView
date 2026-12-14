@@ -1,18 +1,20 @@
 //! The Ruler options strip: how a ruler ending on another ruler's line meets it.
 //! Reflects `ruler_line_angle`; Shift held picks the other choice.
 
-use super::{egui, SceneContext};
+use eframe::egui;
+
 use crate::app_settings::RulerLineAngle;
 use crate::measure::measure_overlay::ruler_line_angle_key;
 use crate::measure::measure_tool::MeasureMode;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
+use super::SceneContext;
 
 const STRIP_ID: &str = "ruler-options-strip";
 const STRIP_GAP_PX: f32 = 10.0;
 const STRIP_FIRST_WIDTH_PX: f32 = 420.0;
 const CHIP_PADDING_PX: f32 = 22.0;
-/// Width the glyph adds in a chip, as `align_panel::chip` draws it.
+/// Width the glyph adds in a chip, as `ui::chip::chip` draws it.
 const CHIP_GLYPH_PX: f32 = 20.0;
 
 impl SceneContext<'_> {
@@ -72,7 +74,7 @@ impl SceneContext<'_> {
                                 )
                                 .rect
                                 .width();
-                            let response = crate::align::align_panel::chip(
+                            let response = crate::ui::chip::chip(
                                 ui,
                                 text_width + CHIP_GLYPH_PX + CHIP_PADDING_PX,
                                 Some(icon),
@@ -127,7 +129,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Centre a strip over `viewport_rect`, right of `clear_of`, kept inside.
+/// Center a strip over `viewport_rect`, right of `clear_of`, kept inside.
 fn strip_origin(
     viewport_rect: egui::Rect,
     width: f32,
@@ -198,5 +200,25 @@ mod tests {
         assert_eq!(RulerLineAngle::Free.other(), RulerLineAngle::Perpendicular);
         assert_eq!(RulerLineAngle::Perpendicular.other(), RulerLineAngle::Free);
         assert_eq!(RulerLineAngle::default(), RulerLineAngle::Free);
+    }
+
+    #[test]
+    fn shift_returns_the_other_line_angle_and_keeps_the_setting() -> anyhow::Result<()> {
+        let mut app = crate::app::app_test_support::test_app("ruler-shift");
+        let mut scene = app.active_context().ok_or_else(|| anyhow::anyhow!("live scene"))?;
+        scene.persistence.settings.ruler_line_angle = RulerLineAngle::Free;
+        let ctx = egui::Context::default();
+        let mut live = None;
+        ctx.run_ui(
+            egui::RawInput {
+                events: vec![egui::Event::ModifiersChanged(egui::Modifiers::SHIFT)],
+                ..Default::default()
+            },
+            |ui| live = Some(scene.ruler_line_angle(ui.ctx())),
+        )
+        .drop_without_applying_deltas();
+        assert_eq!(live, Some(RulerLineAngle::Perpendicular));
+        assert_eq!(scene.persistence.settings.ruler_line_angle, RulerLineAngle::Free);
+        Ok(())
     }
 }

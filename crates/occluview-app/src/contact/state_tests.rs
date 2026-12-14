@@ -5,7 +5,8 @@
 
 use occluview_core::SceneMesh;
 
-use super::super::test_fixtures::{field, request, scene_of, slab};
+use crate::contact::contact_job_keys;
+use crate::contact::test_fixtures::{field, request, scene_of, slab};
 use super::*;
 
 #[test]
@@ -284,7 +285,7 @@ fn a_held_completion_is_refused_and_can_be_retried_after_the_drag() {
     assert!(state.fields().is_empty());
     assert_eq!(state.pending_request(), Some(request));
 
-    state.mark_answer_dropped(request.id, request.keys);
+    state.mark_answer_dropped(request.request_id, request.keys);
     assert!(state.pending_request().is_none());
     assert!(
         !state.needs_measurement(keys),
@@ -294,5 +295,58 @@ fn a_held_completion_is_refused_and_can_be_retried_after_the_drag() {
     assert!(
         state.needs_measurement(keys),
         "dropping the held answer must leave the settled scene eligible for retry"
+    );
+}
+
+#[test]
+fn clearing_an_unusable_status_drops_the_statistics_with_the_fields() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let keys = contact_job_keys(&scene, pair, false).expect("a pair in the scene");
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.mark_submitted(request(1, keys, pair), ContactStatus::Measuring);
+    assert!(state.store_measured(
+        request(1, keys, pair),
+        field(pair.subject, 0.0),
+        field(pair.antagonist, 0.0),
+        ContactStats {
+            contact_area_mm2: 1.5,
+            ..ContactStats::default()
+        },
+    ));
+    state.status_override(ContactStatus::AntagonistUnusable);
+
+    assert!(state.clear_status_override());
+    assert!(state.fields().is_empty());
+    assert!(
+        state.stats().is_none(),
+        "the panel must not show numbers for a reading that was dropped"
+    );
+}
+
+#[test]
+fn clearing_an_unusable_status_without_a_reading_leaves_no_status() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let mut state = ContactState::default();
+    state.open(pair);
+
+    assert!(!state.clear_status_override(), "nothing was overridden");
+    state.status_override(ContactStatus::AntagonistUnusable);
+
+    assert!(state.clear_status_override());
+    assert_eq!(
+        state.status(),
+        None,
+        "no stored fields means no remeasure sentence"
     );
 }

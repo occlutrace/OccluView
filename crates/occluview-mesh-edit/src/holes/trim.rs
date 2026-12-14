@@ -1,9 +1,10 @@
-//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains, then drop their triangles.
+//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains.
+
+use glam::Vec3;
 
 use crate::holes_region::MarkedFaces;
 use crate::holes_walk::DirectedEdgeOwners;
 use crate::MeshEditBuffers;
-use glam::Vec3;
 
 /// `mesh` without the `gone` faces (ascending); `mark` follows.
 pub(super) fn mesh_without_faces(
@@ -31,7 +32,7 @@ pub(super) fn mesh_without_faces(
     }
 }
 
-/// Axis-aligned box of the rim's positions; an out-of-range vertex adds no point.
+/// Axis-aligned bounds (min, max) of the rim vertex positions, in mesh space.
 pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for &vertex in rim {
@@ -44,27 +45,19 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     (lo, hi)
 }
 
-/// One rim about to be capped, with its teeth and debris removed.
 pub(super) struct TrimmedRim {
-    /// Rim vertices after tip removal.
     pub(super) vertices: Vec<usize>,
-    /// Input face indices removed with this rim.
     pub(super) removed_faces: Vec<usize>,
 }
 
-/// The rims about to be capped, and the mesh with their teeth and debris gone.
 pub(super) struct TrimmedRims {
-    /// The input mesh with every removed face dropped.
     pub(super) mesh: MeshEditBuffers,
-    /// One entry per rim that is still capped.
     pub(super) rims: Vec<TrimmedRim>,
-    /// For each rim left out for lying on a loose piece, its place among `rims`
-    /// when the hole holding that piece is being capped.
-    pub(super) dropped: Vec<Option<usize>>,
+    /// For each dropped rim, its parent rim's place among `rims`; `None` when no parent survives.
+    pub(super) dropped_parents: Vec<Option<usize>>,
 }
 
-/// Take teeth off the rims and loose pieces out of their holes in one round.
-/// A rim on a loose piece inside another rim's hole is not capped.
+/// Drop loose pieces from holes and teeth from rims; a rim on a loose piece is not capped.
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -89,8 +82,8 @@ pub(super) fn trim_rim_teeth(
         surviving.push(slot);
         let rim_len = rim.len();
         let owner = |index: usize| owner_by_edge.owner(rim[index], rim[(index + 1) % rim_len]);
-        // A tip is one face owning two rim edges in a row, with surface behind it.
-        let tip_of: Vec<Option<usize>> = (0..rim_len)
+        // A tooth is one face owning two consecutive rim edges, with an owner across the chord.
+        let tooth_of: Vec<Option<usize>> = (0..rim_len)
             .map(|index| {
                 let face =
                     owner(index).filter(|&face| owner((index + 1) % rim_len) == Some(face))?;
@@ -101,50 +94,49 @@ pub(super) fn trim_rim_teeth(
                     .then_some(face)
             })
             .collect();
-        let tips = tip_of.iter().flatten().count();
+        let tooth_count = tooth_of.iter().flatten().count();
         let mut pieces = debris
             .as_ref()
             .and_then(|debris| debris[slot].clone())
             .unwrap_or_default();
-        // A rim needs three vertices left; if one face owns the whole rim, leave it.
-        if rim_len - tips < 3 {
+        if rim_len - tooth_count < 3 {
             trimmed.push(TrimmedRim {
                 vertices: rim.to_vec(),
                 removed_faces: pieces,
             });
             continue;
         }
-        pieces.extend(tip_of.iter().flatten());
+        pieces.extend(tooth_of.iter().flatten());
         trimmed.push(TrimmedRim {
             vertices: (0..rim_len)
-                .filter(|&index| tip_of[(index + rim_len - 1) % rim_len].is_none())
+                .filter(|&index| tooth_of[(index + rim_len - 1) % rim_len].is_none())
                 .map(|index| rim[index])
                 .collect(),
             removed_faces: pieces,
         });
     }
     let mut rims = trimmed;
-    let mut teeth: Vec<usize> = rims
+    let mut removed_faces: Vec<usize> = rims
         .iter()
         .flat_map(|rim| rim.removed_faces.iter().copied())
         .collect();
-    teeth.sort_unstable();
-    teeth.dedup();
+    removed_faces.sort_unstable();
+    removed_faces.dedup();
     for rim in &mut rims {
         rim.removed_faces.sort_unstable();
     }
 
-    let mut next_tooth = teeth.into_iter().peekable();
+    let mut next_removed = removed_faces.into_iter().peekable();
     let indices = mesh
         .indices
         .as_chunks::<3>()
         .0
         .iter()
         .enumerate()
-        .filter(|&(index, _)| next_tooth.next_if_eq(&index).is_none())
+        .filter(|&(index, _)| next_removed.next_if_eq(&index).is_none())
         .flat_map(|(_, triangle)| *triangle)
         .collect();
-    let dropped = dropped_parents
+    let dropped_parent_slots = dropped_parents
         .into_iter()
         .map(|parent| parent.and_then(|parent| surviving.binary_search(&parent).ok()))
         .collect();
@@ -155,19 +147,17 @@ pub(super) fn trim_rim_teeth(
             topology: mesh.topology,
         },
         rims,
-        dropped,
+        dropped_parents: dropped_parent_slots,
     }
 }
 
-/// For each rim, the faces of loose pieces in its hole; `None` when the rim is on
-/// one. Also gives the hole holding the piece each such rim lies on.
+/// Loose-piece faces per rim hole (`None` when the rim is on one), and each rim's parent hole.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
     mark: &MarkedFaces,
 ) -> (Vec<Option<Vec<usize>>>, Vec<Option<usize>>) {
     let triangles = mesh.indices.as_chunks::<3>().0;
-    // The piece of every vertex: the lowest vertex it is joined to.
     let mut piece_of: Vec<usize> = (0..mesh.vertices.len()).collect();
     let root = |piece_of: &mut [usize], mut vertex: usize| {
         while piece_of[vertex] != vertex {
@@ -244,7 +234,7 @@ fn debris_by_rim(
     (debris, parent_of)
 }
 
-/// Record that `dropped` (ascending) of the surviving triangles are gone.
+/// Mark the `dropped` positions, ascending among the currently kept triangles, as gone.
 pub(super) fn drop_triangles(kept: &mut Option<Vec<bool>>, original: usize, dropped: &[usize]) {
     if dropped.is_empty() {
         return;

@@ -2,13 +2,11 @@ use glam::Vec3;
 
 use crate::cap_support::TakenTriangles;
 
-/// An ear whose shortest altitude is under this fraction of its longest edge is a needle.
 const EAR_NEEDLE_FRACTION: f32 = 0.02;
 
 pub(super) struct EarRing {
     prev: Vec<usize>,
     next: Vec<usize>,
-    /// Unit normal of the triangle across the edge to the next point; zero for none.
     pub(super) across: Vec<Vec3>,
     pub(super) alive: Vec<bool>,
     len: usize,
@@ -26,7 +24,6 @@ impl EarRing {
         }
     }
 
-    /// Winding, doubled area vector and fold cosine; `None` for a needle.
     fn ear(&self, points: &[Vec3], point: usize) -> Option<([usize; 3], Vec3, f32)> {
         let (before, after) = (self.prev[point], self.next[point]);
         let chord = points[after] - points[before];
@@ -66,7 +63,6 @@ impl EarRing {
     }
 }
 
-/// Clip ears off `ring` to `target` points, skipping folds and taken triangles.
 pub(super) fn clip_ears(
     points: &[Vec3],
     ring: &mut EarRing,

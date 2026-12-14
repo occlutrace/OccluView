@@ -1,22 +1,26 @@
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+//! Contact readings at application level: worker answers, scene sync, the
+//! Escape order, and popover wiring.
 
-use super::super::*;
-use super::bar::contact_bar_rect;
-use super::details::contact_details_rect;
-use crate::app::align::display::AlignOverlay;
-use crate::app::app_test_support::test_app;
-use crate::contact::worker::{
-    ContactCompletion, ContactFailure, ContactOutcome, ContactWorker,
-};
-use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};
+#![allow(clippy::expect_used, clippy::float_cmp)]
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use eframe::egui;
 use glam::Vec3;
 use occluview_contact::{ContactDiagnostics, ContactStats};
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_render::ContactFieldTexels;
-use std::sync::Arc;
-use std::time::Duration;
 
-fn triangle(x: f32, z: f32) -> Mesh {
+use crate::app::OccluViewApp;
+use crate::app::align::display::AlignOverlay;
+use crate::app::app_test_support::test_app;
+use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};
+use crate::contact::worker::{ContactCompletion, ContactFailure, ContactOutcome, ContactWorker};
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
+use crate::layers_overlay::LayerOverlayChanges;
+
+pub(super) fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(
         None,
         vec![
@@ -38,7 +42,7 @@ fn three_layer_scene() -> (Scene, SceneMeshId, SceneMeshId, SceneMeshId) {
     (scene, ids[first], ids[second], ids[third])
 }
 
-fn open_contacts_on(app: &mut OccluViewApp, layer: SceneMeshId) -> bool {
+pub(super) fn open_contacts_on(app: &mut OccluViewApp, layer: SceneMeshId) -> bool {
     app.workspace.scenes[0].tools.align.settings.show_deviation = false;
     let scene = app.workspace.scenes[0]
         .document
@@ -74,7 +78,7 @@ fn deliver_answer(app: &OccluViewApp, request: ContactRequest, failure: ContactF
         .expect("a worker");
     worker.publish_for_tests(ContactCompletion {
         generation: worker.generation(),
-        request_id: request.id,
+        request_id: request.request_id,
         keys: request.keys,
         outcome: ContactOutcome::Failed(failure),
     });
@@ -88,7 +92,7 @@ fn deliver_measured_answer(app: &OccluViewApp, request: ContactRequest) {
         .expect("a worker");
     worker.publish_for_tests(ContactCompletion {
         generation: worker.generation(),
-        request_id: request.id,
+        request_id: request.request_id,
         keys: request.keys,
         outcome: ContactOutcome::Measured {
             subject_signed_mm: vec![-0.05; 3],
@@ -117,7 +121,10 @@ fn an_answer_for_a_superseded_reading_is_not_applied_to_the_current_one() {
 
     assert!(open_contacts_on(&mut app, third));
     let current = pending(&app);
-    assert_ne!(superseded.id, current.id, "asking again is a new request");
+    assert_ne!(
+        superseded.request_id, current.request_id,
+        "asking again is a new request"
+    );
     assert_ne!(superseded.keys, current.keys, "about different surfaces");
 
     deliver_answer(&app, superseded, ContactFailure::NoSurface);
@@ -140,8 +147,8 @@ fn an_answer_for_a_superseded_reading_is_not_applied_to_the_current_one() {
             .tools
             .contacts
             .pending_request()
-            .map(|request| request.id),
-        Some(current.id),
+            .map(|request| request.request_id),
+        Some(current.request_id),
         "this reading is still waiting for the answer it asked for"
     );
 }
@@ -420,7 +427,7 @@ fn a_dropped_answer_releases_the_request_so_the_scene_can_be_measured_again() {
          the reading asks for"
     );
     assert_ne!(
-        resubmitted.id, request.id,
+        resubmitted.request_id, request.request_id,
         "and it is a new measurement, not the request whose answer was dropped"
     );
 }
@@ -466,7 +473,7 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
         .sync_contacts_with_scene(&ctx);
     let retry = pending(&app);
     assert_eq!(retry.keys, keys);
-    assert_ne!(retry.id, request.id);
+    assert_ne!(retry.request_id, request.request_id);
 }
 
 #[test]
@@ -652,57 +659,201 @@ fn the_shader_is_told_the_width_the_field_was_packed_with() {
     );
 }
 
-#[test]
-fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
-    for width in [600.0, 1024.0, 1600.0] {
-        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 768.0));
-        let layers = crate::layers_overlay::layer_overlay_rect(viewport, 4);
-        let bar = contact_bar_rect(viewport, 4);
-        assert!(
-            viewport.contains_rect(bar),
-            "bar outside {width}px viewport: {bar:?}"
-        );
-        assert!(
-            !layers.intersects(bar),
-            "bar overlaps layers at {width}px: {bar:?}"
-        );
-    }
+fn press_escape(app: &mut OccluViewApp) {
+    let ctx = egui::Context::default();
+    let raw = egui::RawInput {
+        events: vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(raw, |_ui| {
+        app.active_context()
+            .expect("live test scene")
+            .handle_contact_escape(&ctx);
+    })
+    .drop_without_applying_deltas();
 }
 
 #[test]
-fn contact_details_popover_stays_inside_a_short_viewport() {
-    let mut app = test_app("contact-details-short-viewport");
+fn escape_closes_the_details_popover_before_the_reading() {
+    let mut app = test_app("contact-escape-order");
+    let (scene, first, _second, _third) = three_layer_scene();
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+    open_contacts_on(&mut app, first);
+    app.workspace.scenes[0].tools.contacts.toggle_details();
+    assert!(
+        app.workspace.scenes[0].tools.contacts.details_open(),
+        "fixture: the popover is open"
+    );
+
+    press_escape(&mut app);
+    assert!(
+        !app.workspace.scenes[0].tools.contacts.details_open(),
+        "the popover goes first"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.contacts.is_open(),
+        "the first Escape closes only the popover"
+    );
+
+    press_escape(&mut app);
+    assert!(
+        !app.workspace.scenes[0].tools.contacts.is_open(),
+        "the second Escape closes the reading"
+    );
+}
+
+/// A square in the x-y plane at depth `z`, two triangles.
+fn square(z: f32) -> Mesh {
+    Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::new(0.0, 0.0, z)),
+            Vertex::at(Vec3::new(4.0, 0.0, z)),
+            Vertex::at(Vec3::new(4.0, 4.0, z)),
+            Vertex::at(Vec3::new(0.0, 4.0, z)),
+        ],
+        vec![0, 1, 2, 0, 2, 3],
+    )
+    .expect("a square is a mesh")
+}
+
+fn gap_readouts(output: &egui::FullOutput) -> usize {
+    output
+        .shapes
+        .iter()
+        .filter(|shape| {
+            matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text().contains('−'))
+        })
+        .count()
+}
+
+#[test]
+fn hovering_the_reading_panels_paints_no_field_readout() {
+    let mut app = test_app("contact-hover-panels");
     let mut scene = Scene::new();
-    for step in 0_u8..11 {
-        scene.add(SceneMesh::new(triangle(0.0, f32::from(step) * 0.1)));
-    }
-    let first = scene.meshes()[0].id();
+    let subject = scene.add(SceneMesh::new(square(0.0)));
+    let subject_id = scene.meshes()[subject].id();
+    // The antagonist lies behind, so the subject's nearest surface is a gap.
+    scene.add(SceneMesh::new(square(-0.4)));
+    let mut camera = crate::viewer::home_camera_for_scene(&scene);
+    // The pair fills the viewport, so both panels cover measured triangles.
+    camera.zoom_by(0.3);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    app.workspace.scenes[0].render.camera = Some(camera);
+
+    assert!(open_contacts_on(&mut app, subject_id));
+    app.workspace.scenes[0].tools.contacts.toggle_details();
+    let request = pending(&app);
+    let worker = app.workspace.scenes[0]
+        .tools
+        .contacts
+        .worker()
+        .expect("a worker");
+    worker.publish_for_tests(ContactCompletion {
+        generation: worker.generation(),
+        request_id: request.request_id,
+        keys: request.keys,
+        outcome: ContactOutcome::Measured {
+            subject_signed_mm: vec![0.05; 4],
+            antagonist_signed_mm: vec![0.05; 4],
+            stats: ContactStats::default(),
+            diagnostics: ContactDiagnostics {
+                subject_verts: 4,
+                antagonist_verts: 4,
+                subject_measured: 4,
+                antagonist_measured: 4,
+                ..ContactDiagnostics::default()
+            },
+        },
+    });
+    let repaint_ctx = app.ui.repaint_ctx.clone();
+    app.active_context()
+        .expect("live test scene")
+        .drain_contacts_worker(&repaint_ctx);
+    assert!(
+        !app.workspace.scenes[0].tools.contacts.fields().is_empty(),
+        "fixture: the reading is painted before the pointer is placed"
+    );
+
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 800.0));
+    let ctx = egui::Context::default();
+    let mut frame = |pointer: Option<egui::Pos2>| {
+        ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                events: pointer.map(egui::Event::PointerMoved).into_iter().collect(),
+                ..Default::default()
+            },
+            |ui| {
+                let response = ui.allocate_response(ui.available_size(), egui::Sense::hover());
+                let mut scene = app.active_context().expect("live test scene");
+                let _ = scene.show_contact_bar(ui, response.rect, &ctx);
+                scene.show_contact_hover(ui, &response, &ctx);
+            },
+        )
+    };
+    frame(None).drop_without_applying_deltas();
+    let scene_key = super::super::workspace::id::SceneKey::INITIAL;
+    let bar = super::occupied_contact_bar_rect(&ctx, scene_key)
+        .expect("the strip publishes its rect");
+    let details = super::contact_details_rect(&ctx, scene_key)
+        .expect("the popover publishes its rect");
+
+    let over_strip = frame(Some(bar.center()));
+    assert_eq!(
+        gap_readouts(&over_strip),
+        0,
+        "the strip covers the pointer; no readout may name a hidden value"
+    );
+    over_strip.drop_without_applying_deltas();
+
+    let over_details = frame(Some(details.center()));
+    assert_eq!(
+        gap_readouts(&over_details),
+        0,
+        "the details popover covers the pointer; no readout may name a hidden value"
+    );
+    over_details.drop_without_applying_deltas();
+
+    let exposed = frame(Some(egui::pos2(viewport.center().x - 300.0, viewport.center().y)));
+    assert_eq!(
+        gap_readouts(&exposed),
+        1,
+        "control: away from both panels the pointer names its measured value once"
+    );
+    exposed.drop_without_applying_deltas();
+}
+
+#[test]
+fn escape_leaves_the_reading_open_while_a_bridge_split_is_active() {
+    let mut app = test_app("contact-escape-bridge-split");
+    let (scene, first, _second, _third) = three_layer_scene();
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
     assert!(open_contacts_on(&mut app, first));
-    app.workspace.scenes[0].tools.contacts.toggle_details();
-    let ctx = egui::Context::default();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 320.0));
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_response(ui.available_size(), egui::Sense::drag());
-            let _ = app
-                .active_context()
-                .expect("live test scene")
-                .show_contact_bar(ui, response.rect, &ctx);
-        },
-    )
-    .drop_without_applying_deltas();
-
-    let details = contact_details_rect(&ctx, super::super::workspace::id::SceneKey::INITIAL)
-        .expect("details drawn");
+    let scene = app.workspace.scenes[0]
+        .document
+        .scene
+        .clone()
+        .expect("scene");
+    app.active_context()
+        .expect("live test scene")
+        .begin_bridge_split_from_layer(&scene, first);
     assert!(
-        viewport.contains_rect(details),
-        "the details popover must stay inside the viewport: {details:?}"
+        app.workspace.scenes[0].tools.bridge_split_active(),
+        "fixture: the split owns the keyboard"
     );
-    assert!(details.height() > 0.0, "the popover must still draw");
+
+    press_escape(&mut app);
+    assert!(
+        app.workspace.scenes[0].tools.contacts.is_open(),
+        "a split that owns Escape must not close the reading"
+    );
 }

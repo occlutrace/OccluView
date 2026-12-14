@@ -1,9 +1,8 @@
 //! PLY header parser.
 //!
-//! The header must begin with the bytes `ply` and declare a `format`; it ends at
-//! the first `end_header` line. Element and property lines are kept in
-//! declaration order, `comment` and `obj_info` lines fill [`TextureComments`],
-//! and a line with any other keyword is ignored. A leading UTF-8 BOM is accepted.
+//! The first line is `ply` (a leading UTF-8 BOM is stripped); a `format` line and at
+//! least one element are required. Elements and properties keep declaration order,
+//! `comment` and `obj_info` lines fill [`TextureComments`], and `data` follows `end_header`.
 
 use std::str::FromStr;
 
@@ -125,15 +124,15 @@ pub struct TextureComments {
     pub format: Option<String>,
     /// Concatenated payload from `OccluViewTextureBase64` comments.
     pub encoded: Option<String>,
-    /// `true` when the payload exceeded the decode cap and `encoded` was dropped.
+    /// `true` when the payload exceeded the encoded-text ceiling and `encoded` was dropped.
     pub encoded_too_long: bool,
 }
 
 /// Parsed header fields and the payload that follows `end_header`.
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
-    /// `true` when V is flipped to the renderer's top-left convention. An origin comment
-    /// wins; otherwise an embedded payload implies top-left and a plain file bottom-left.
+    /// Whether V is flipped to the renderer's top-left convention: false when
+    /// `uv_top_left` is `Some(true)`, or `None` while an embedded payload is present.
     pub flip_uv_v: bool,
     /// Byte layout used for the payload.
     pub format: Format,
@@ -143,28 +142,28 @@ pub struct ParsedHeader<'a> {
     pub texture: TextureComments,
     /// Bytes after `end_header`.
     pub data: &'a [u8],
-    /// Whether face `texcoord` lists are kept. `parse` sets `true`; the loader
-    /// clears it when no image can be sampled.
+    /// Whether face `texcoord` lists are kept.
     pub keep_corner_uvs: bool,
 }
 
-/// Parse the PLY header from `bytes`. A leading UTF-8 BOM is accepted and
-/// stripped; the returned `data` slice starts after the `end_header` line.
-///
+/// Parse the PLY header from `bytes`, accepting a leading UTF-8 BOM.
 /// # Errors
 /// [`FormatError::BadSignature`], [`FormatError::Malformed`] or [`FormatError::Truncated`].
 pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
 
-    // Split at `end_header` first: the data section may contain arbitrary bytes.
-
-    if !bytes.starts_with(b"ply") {
+    if !bytes.starts_with(b"ply")
+        || bytes
+            .get(b"ply".len())
+            .is_some_and(|byte| !byte.is_ascii_whitespace())
+    {
         return Err(FormatError::BadSignature {
             format: "PLY",
             offset: 0,
         });
     }
 
+    // Find the header terminator before slicing: the data section may contain arbitrary bytes.
     let header_end_line = match end_header_offset(bytes) {
         Some(at) => at,
         None => {
@@ -207,21 +206,18 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         if line.is_empty() || line.starts_with("ply") {
             continue;
         }
-        let keyword = line.split_whitespace().next().unwrap_or_default();
+        let (keyword, rest) = line
+            .split_once(char::is_whitespace)
+            .map_or((line, ""), |(keyword, rest)| (keyword, rest.trim_start()));
         if keyword.eq_ignore_ascii_case("comment") || keyword.eq_ignore_ascii_case("obj_info") {
             read_comment(line, &mut texture, encoded_ceiling);
             continue;
         }
-        if let Some(rest) = line.strip_prefix("format ") {
-            format = Some(parse_format_kind(rest)?);
-            continue;
-        }
-        if let Some(rest) = line.strip_prefix("element ") {
-            elements.push(parse_element_line(rest)?);
-            continue;
-        }
-        if let Some(rest) = line.strip_prefix("property ") {
-            push_property(&mut elements, rest)?;
+        match keyword {
+            "format" => format = Some(parse_format_kind(rest)?),
+            "element" => elements.push(parse_element_line(rest)?),
+            "property" => push_property(&mut elements, rest)?,
+            _ => {}
         }
     }
 
@@ -250,7 +246,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     })
 }
 
-/// Offset of the `e` in the first `end_header` line, or `None` when no line ends the header.
 fn end_header_offset(bytes: &[u8]) -> Option<usize> {
     let needle = b"\nend_header";
     let mut search_from = 0usize;
@@ -304,6 +299,9 @@ fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usiz
             return;
         }
         let chunk = rest.trim();
+        if chunk.is_empty() {
+            return;
+        }
         let accumulated = texture.encoded.as_ref().map_or(0, String::len);
         if accumulated.saturating_add(chunk.len()) > encoded_ceiling {
             texture.encoded_too_long = true;

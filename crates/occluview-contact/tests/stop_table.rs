@@ -2,7 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
-use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, MAX_CONTACT_STOPS, TIGHTNESS};
+use occluview_contact::{
+    ContactScale, CLINICAL, LOAD_MAX_MM, MAX_CONTACT_STOPS, SEARCH_RADIUS_MM, TIGHTNESS,
+};
 
 #[test]
 fn the_table_is_the_shape_the_shader_reads() {
@@ -15,7 +17,6 @@ fn the_table_is_the_shape_the_shader_reads() {
             "unused slots are zeroed so a stale stop cannot be read"
         );
     }
-    // Descending, as the shader's span search requires.
     for pair in table.stops[..table.count as usize].windows(2) {
         assert!(
             pair[0][0] > pair[1][0],
@@ -24,10 +25,7 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // `gap` is reserved and stays zero; the shader's two gap edges arrive as
-    // `ramp[2]` and `ramp[3]`.
     assert_eq!(table.gap, [0.0, 0.0]);
-    // The ramp restates the stops' ends and the law's gate.
     let far = table.stops[0][0];
     let deepest = table.stops[table.count as usize - 1][0];
     assert!(
@@ -85,6 +83,35 @@ fn only_penetration_stops_move_with_the_slider() {
             );
         }
     }
+}
+
+#[test]
+fn scaled_penetration_stops_share_the_reach_cap() {
+    let table = ContactScale::new(&TIGHTNESS, LOAD_MAX_MM).stop_table();
+    let count = table.count as usize;
+    for pair in table.stops[..count].windows(2) {
+        assert!(
+            pair[0][0] >= pair[1][0],
+            "stops must be non-increasing: {} then {}",
+            pair[0][0],
+            pair[1][0]
+        );
+    }
+    let cap = table.stops[count - 1][0];
+    assert!(
+        (f64::from(cap) + SEARCH_RADIUS_MM).abs() < 1e-6,
+        "the deepest stop sits on the reach cap: {cap}"
+    );
+    assert_eq!(
+        table.stops[count - 2][0],
+        cap,
+        "scaled stops that reach the cap share its position"
+    );
+    assert_eq!(
+        table.stops[count - 3][0],
+        cap,
+        "scaled stops that reach the cap share its position"
+    );
 }
 
 #[test]

@@ -5,13 +5,11 @@ use crate::offscreen::scene_types::{
 };
 use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
 
-/// Whether a layer at `opacity` draws in the blended pass; values below 0.999 are translucent.
 pub(in crate::offscreen) fn uses_blended_pass(opacity: f32) -> bool {
     opacity < 0.999
 }
 
 impl PreparedSceneEntry {
-    /// Group-2 bind group: contact field, else the layer texture, else the fallback.
     fn material_bind_group<'a>(&'a self, fallback: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
         if let Some(contact) = self.contact.as_ref() {
             return contact.material.bind_group();
@@ -91,7 +89,6 @@ impl PreparedScene {
         }
     }
 
-    /// Entry at `target_index` when it is visible, a triangle mesh and matches `topology`.
     fn sculpt_target(
         &self,
         target_index: usize,
@@ -102,10 +99,7 @@ impl PreparedScene {
         })
     }
 
-    /// Draw the display-only Sculpt surface field for one prepared entry.
-    ///
-    /// Returns `false` without drawing when the entry is missing, hidden, not
-    /// a triangle mesh, or has a different topology.
+    /// Draw the display-only Sculpt surface field; `false` when no visible triangle mesh matches.
     pub fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -136,8 +130,7 @@ impl PreparedScene {
         self.sculpt_target(target_index, topology).is_some()
     }
 
-    /// Draw the cut-away side of every visible triangle mesh as a translucent
-    /// ghost. Call after [`Self::draw_with_clip`] with the same clip bind group.
+    /// Draw the cut-away side of every visible triangle mesh as a translucent ghost.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_ghost_side(
         &self,

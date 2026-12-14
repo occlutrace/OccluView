@@ -1,6 +1,7 @@
 mod controller;
 mod job;
 mod scene_apply;
+mod source_cache;
 mod state;
 
 pub(crate) use controller::BridgeSplitController;

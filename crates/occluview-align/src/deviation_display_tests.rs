@@ -1,16 +1,18 @@
-//! Display-map tests: smoothing, welded soup corners, unmeasured gaps, length mismatch, and cancellation.
+//! Display-map tests: smoothing, holes, mismatch and cancellation.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    clippy::cast_sign_loss,
+    reason = "test grid coordinates, triangle indices, and counts are small integers"
 )]
 
 use super::{display_map, display_map_cancellable};
-use crate::{CancelFlag, DeviationMap, Soup, Validity};
+use crate::{
+    deviation_colors, CancelFlag, DeviationMap, RampSettings, Soup, Validity, NO_DATA_COLOR,
+};
 
 const SIDE: usize = 24;
 
-/// A `SIDE` x `SIDE` grid of 0.1 mm cells on z = 0, as an indexed mesh.
 fn grid() -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for y in 0..SIDE {
@@ -29,7 +31,6 @@ fn grid() -> (Vec<f32>, Vec<u32>) {
     (positions, indices)
 }
 
-/// The same grid as an STL: each triangle owns its corners.
 fn soup_of(positions: &[f32], indices: &[u32]) -> (Vec<f32>, Vec<u32>) {
     let mut corners = Vec::new();
     for &index in indices {
@@ -40,7 +41,6 @@ fn soup_of(positions: &[f32], indices: &[u32]) -> (Vec<f32>, Vec<u32>) {
     (corners, order)
 }
 
-/// A reproducible value in `-1..=1` for each vertex.
 fn jitter(vertex: usize) -> f32 {
     let mut state = (vertex as u32)
         .wrapping_mul(2_654_435_761)
@@ -85,7 +85,6 @@ fn single_vertex_noise_is_calmed_and_a_slope_survives() {
     );
     let shown = display_map(&raw, soup(&positions, &indices));
 
-    // Interior only: every vertex has its full ring of neighbours.
     let interior = |vertex: &usize| {
         let (x, y) = (vertex % SIDE, vertex / SIDE);
         (4..SIDE - 4).contains(&x) && (4..SIDE - 4).contains(&y)
@@ -130,7 +129,6 @@ fn a_soup_is_smoothed_like_the_welded_mesh() {
 fn what_was_not_measured_neither_changes_nor_leaks() {
     let (positions, indices) = grid();
     let mut raw = measured(vec![0.01; SIDE * SIDE]);
-    // A hole in the measurement, with a wild number behind it.
     let hole =
         |vertex: usize| (8..12).contains(&(vertex % SIDE)) && (8..12).contains(&(vertex / SIDE));
     for vertex in (0..SIDE * SIDE).filter(|&vertex| hole(vertex)) {
@@ -159,6 +157,21 @@ fn a_map_out_of_step_with_its_mesh_is_returned_as_it_is() {
     let (positions, indices) = grid();
     let raw = measured(vec![0.5; 3]);
     assert_eq!(display_map(&raw, soup(&positions, &indices)), raw);
+}
+
+#[test]
+fn a_non_finite_measured_value_neither_spreads_nor_colors_its_neighbors() {
+    let (positions, indices) = grid();
+    let mut raw = measured(vec![f32::MIN_POSITIVE; SIDE * SIDE]);
+    let center = (SIDE / 2) * SIDE + SIDE / 2;
+    raw.signed_mm[center] = f32::NAN;
+    let shown = display_map(&raw, soup(&positions, &indices));
+    assert!(shown.signed_mm[center].is_nan());
+    for vertex in (0..SIDE * SIDE).filter(|vertex| *vertex != center) {
+        assert_eq!(shown.signed_mm[vertex], raw.signed_mm[vertex]);
+    }
+    let colors = deviation_colors(&shown, &RampSettings::default());
+    assert_eq!(colors[center], NO_DATA_COLOR);
 }
 
 #[test]

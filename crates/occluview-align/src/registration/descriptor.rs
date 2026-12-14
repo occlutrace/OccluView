@@ -1,7 +1,4 @@
-//! Rotation-invariant descriptions of the surface around each cloud point. FPFH
-//! angles (Rusu et al., ICRA 2009) at two radii, blended with neighbor
-//! histograms and stored as square roots, so squared Euclidean distance is twice
-//! the squared Hellinger distance. A block with no neighbors stays zero.
+//! Rotation-invariant FPFH descriptors per cloud point at two radii, stored as square roots.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -15,27 +12,26 @@ const PER_SCALE: usize = 3 * BINS;
 
 const SCALES: usize = 2;
 
+/** Entries in one descriptor: one block of three angle histograms per scale. */
 pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
-/// One point's square-rooted angle histograms at each described radius.
+/** One point's descriptor: square roots of three angle histograms per scale. */
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
-/// The three angles of one point pair, each mapped into `0..=1`; the frame is
-/// chosen so the triple reads the same from either end.
-fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
-    let line = q - p;
+/// Three FPFH angles mapped onto the unit interval and equal from either end; `None` when the points coincide or are not finite, or the line is parallel to a normal.
+fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -> Option<[f64; 3]> {
+    let line = other - point;
     let length = line.length();
     if !positive(length) {
         return None;
     }
     let mut line = line / length;
-    let (along_first, along_second) = (n.dot(line), m.dot(line));
-    // The frame stands on the point whose normal is closer to the line.
+    let (along_first, along_second) = (normal.dot(line), other_normal.dot(line));
     let (first, second, lean) = if along_first.abs() < along_second.abs() {
         line = -line;
-        (m, n, -along_second)
+        (other_normal, normal, -along_second)
     } else {
-        (n, m, along_first)
+        (normal, other_normal, along_first)
     };
     let side = line.cross(first).try_normalize()?;
     let up = first.cross(side);
@@ -47,8 +43,7 @@ fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
     ])
 }
 
-/// Add `weight` split linearly between the two bins around `value` in `0..=1`;
-/// `periodic` joins the two ends of the histogram.
+/// Add `weight` split linearly between the two bins around `value`; `value` is clamped to the unit interval and `periodic` joins the ends.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -56,7 +51,6 @@ fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
 )]
 fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     let last = (BINS - 1) as f64;
-    // Bin centers sit at half steps.
     let place = value.clamp(0., 1.) * BINS as f64 + 0.5;
     let low = place.floor();
     let share = place - low;
@@ -76,8 +70,6 @@ fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     histogram[bin(low + 1.)] += weight * share;
 }
 
-/// Each point's other representatives at or within `radius`, as cloud ordinals
-/// with their distances in millimeters, sorted by ordinal.
 fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
     cloud
         .points
@@ -90,16 +82,13 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
                     found.push((other, squared.sqrt()));
                 }
             });
-            // Sorted by ordinal so the blended sums add in a fixed order.
             found.sort_unstable_by_key(|&(other, _)| other);
             found
         })
         .collect()
 }
 
-/// One radius: each point's histograms blended with its neighbors', weighted by
-/// neighbor area and distance, then the point's own at full weight; `sign`
-/// chooses the side read.
+/// One radius: each point's histograms blended with its neighbors' plus its own; `sign` chooses the side read.
 fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SCALE]> {
     let near = neighbours(cloud, radius);
     let own: Vec<[f64; PER_SCALE]> = near
@@ -118,7 +107,6 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
                 ) else {
                     continue;
                 };
-                // Only the turn angle is periodic; the other two are not.
                 for (slot, &value) in angles.iter().enumerate() {
                     deposit(
                         &mut histogram[slot * BINS..(slot + 1) * BINS],
@@ -138,6 +126,7 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
             let mut histogram = [0f64; PER_SCALE];
             let mut total = 0.;
             for &(other, distance) in found {
+                // Half spacing keeps the weight finite at zero distance.
                 let weight = cloud.points[other as usize].area / (distance + cloud.spacing * 0.5);
                 total += weight;
                 for (value, &theirs) in histogram.iter_mut().zip(&own[other as usize]) {
@@ -158,8 +147,6 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
         .collect()
 }
 
-/// Scale each of the three angle histograms to sum one; a histogram that sums
-/// to zero stays zero.
 fn normalize(histogram: &mut [f64; PER_SCALE]) {
     for angle in histogram.as_chunks_mut::<BINS>().0 {
         let sum: f64 = angle.iter().sum();
@@ -191,9 +178,10 @@ pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<De
 #[cfg(test)]
 mod tests {
     #![allow(clippy::cast_precision_loss)]
+    use glam::DQuat;
+
     use super::super::cloud::CloudBuilder;
     use super::*;
-    use glam::DQuat;
 
     fn bumpy(turn: DQuat, shift: DVec3) -> Cloud {
         let height = |x: f64, y: f64| (x * 0.9).sin() * 1.5 + (y * 0.6).cos() * (x * 0.3).sin();
@@ -228,7 +216,6 @@ mod tests {
         for (a, b) in here.iter().zip(there) {
             assert!((a - b).abs() < 1e-9, "{a} {b}");
         }
-        // The pair reads the same from either end.
         let back = pair_angles(q, m, p, n).unwrap();
         for (a, b) in here.iter().zip(back) {
             assert!((a - b).abs() < 1e-9, "{a} {b}");
@@ -238,7 +225,6 @@ mod tests {
     #[test]
     fn a_moved_surface_keeps_its_descriptions() {
         let still = bumpy(DQuat::IDENTITY, DVec3::ZERO);
-        // The motion maps grid cells onto themselves, so points correspond.
         let moved = bumpy(
             DQuat::from_rotation_z(std::f64::consts::FRAC_PI_2),
             DVec3::new(100., 0., 0.),

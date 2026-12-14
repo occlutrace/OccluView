@@ -1,20 +1,22 @@
 //! Fixtures shared by the sculpt app tests.
 #![allow(clippy::expect_used)]
 
-use crate::app::app_test_support::test_app;
-use crate::app::OccluViewApp;
-use crate::sculpt::sculpt_kernel::{BrushSession, BrushStroke};
-use crate::sculpt::sculpt_tool::{SculptSession, StrokeState};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use std::collections::VecDeque;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
 use eframe::egui;
 use glam::Affine3A;
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
-use std::collections::VecDeque;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+
+use crate::app::app_test_support::test_app;
+use crate::app::OccluViewApp;
+use crate::sculpt::kernel::{BrushSession, BrushStroke};
+use crate::sculpt::tool::{SculptSession, StrokeState};
+use crate::sculpt::worker::SculptWorker;
 
 pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();
@@ -59,6 +61,23 @@ pub(super) fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh>
 
 pub(super) fn wait_for_worker_idle(worker: &SculptWorker, deadline: Instant) -> bool {
     worker.wait_until_idle(deadline.saturating_duration_since(Instant::now()))
+}
+
+/// Length of the worker's live display shadow.
+pub(super) fn sculpt_shadow_len(app: &OccluViewApp) -> usize {
+    app.workspace.scenes[0]
+        .tools
+        .sculpt
+        .worker
+        .as_ref()
+        .and_then(|worker| {
+            worker
+                .shadow()
+                .try_read()
+                .ok()
+                .map(|vertices| vertices.len())
+        })
+        .unwrap_or(0)
 }
 
 pub(super) fn app_with_a_live_stroke(name: &str) -> (OccluViewApp, SceneMeshId) {

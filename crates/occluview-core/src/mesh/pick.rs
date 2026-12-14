@@ -4,13 +4,7 @@ use super::bvh::{DirtyVertexRay, TriangleBvh};
 use super::{LiveRayPick, Mesh, MeshKind, Vertex};
 
 impl Mesh {
-    /// Nearest triangle hit along a ray in mesh-local coordinates, in millimetres.
-    ///
-    /// `direction` need not be normalized. `keep` sees each hit point and can
-    /// reject it; the nearest accepted hit wins. Returns the triangle index (a
-    /// chunk of three entries in [`Mesh::indices`]) and the hit point, or `None`
-    /// for a point cloud, an empty index list, or a miss. A non-finite origin or
-    /// a zero or non-finite direction returns `None`.
+    /// Nearest triangle hit along a ray in mesh-local millimeters. Returns the triangle index and hit point; only hits in front of the origin are returned and `direction` need not be normalized. `keep` filters candidate hit points, returning `true` to accept one.
     pub fn pick_ray_local<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
@@ -25,12 +19,7 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Nearest hit against live editor vertices and optional live indices.
-    ///
-    /// The picking tree must already be warm; this never builds it.
-    /// `query.vertices` must be at least as long as [`Mesh::vertices`], and
-    /// `query.indices`, when supplied, must hold three entries per triangle.
-    /// Returns the same as [`Mesh::pick_ray_local`], or `None` when the mesh cannot be picked.
+    /// Nearest hit against live editor geometry; the picking tree must already be warm (`None` when it is not). Returns the triangle index and hit point. Returns `None` when the mesh is not a triangle mesh or has no indices, `query.vertices` is shorter than the mesh, or `query.indices` is not whole triangles; corners past the index buffer or vertex slice are skipped. `keep` filters candidate hit points, returning `true` to accept one.
     pub fn pick_ray_local_with_vertices<K>(
         &self,
         query: LiveRayPick<'_>,
@@ -52,11 +41,7 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Unit normal of `triangle` from the live vertices and the mesh's indices.
-    ///
-    /// `None` when `vertices` is shorter than [`Mesh::vertices`], the index count
-    /// is not a multiple of three, the triangle or one of its indices is out of
-    /// range, or the triangle is degenerate.
+    /// Unit normal of `triangle` from live vertices and mesh indices, with the contract of [`Mesh::triangle_normal_local_with_geometry`].
     #[must_use]
     pub fn triangle_normal_local_with_vertices(
         &self,
@@ -66,10 +51,7 @@ impl Mesh {
         self.triangle_normal_local_with_geometry(vertices, &self.indices, triangle)
     }
 
-    /// Unit normal of `triangle` from the given vertices and indices.
-    ///
-    /// Same conditions as [`Self::triangle_normal_local_with_vertices`], with the
-    /// indices supplied by the caller.
+    /// Right-hand unit normal `(b - a) x (c - a)` of `triangle` in mesh-local coordinates; `None` when `vertices` is shorter than the mesh vertex count, `indices` is not whole triangles, the triangle ordinal is out of range, or the corners are collinear.
     #[must_use]
     pub fn triangle_normal_local_with_geometry(
         &self,

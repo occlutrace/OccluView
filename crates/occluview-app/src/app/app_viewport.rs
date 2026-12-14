@@ -1,10 +1,14 @@
+use eframe::egui;
+use glam::Vec2;
+use occluview_core::Camera;
+
+use crate::app_settings::{ScrollBehavior, Settings};
+
 use super::{
-    desired_render_extent_px, egui, overlay, orbit_delta_from_drag, pick_scene_point,
+    desired_render_extent_px, overlay, orbit_delta_from_drag, pick_scene_point,
     render_extent_change_requires_rerender, viewport_orbit_drag_active, viewport_pan_drag_active,
     zoom_factor_from_scroll, MeshSelectionDrag, SceneContext,
 };
-use crate::app_settings::{ScrollBehavior, Settings};
-use glam::Vec2;
 
 #[derive(Clone, Copy)]
 struct SecondaryPointerSample {
@@ -26,13 +30,13 @@ fn secondary_pointer_sample(ctx: &egui::Context) -> SecondaryPointerSample {
 }
 
 fn pan_camera_from_point_scroll(
-    camera: &mut occluview_core::Camera,
+    camera: &mut Camera,
     ctx: &egui::Context,
     viewport_rect: egui::Rect,
     behavior: ScrollBehavior,
 ) -> bool {
     let scroll = super::app_input::take_raw_point_wheel_delta_for_pan(ctx, behavior);
-    if scroll == egui::Vec2::ZERO {
+    if scroll == egui::Vec2::ZERO || !scroll.is_finite() {
         return false;
     }
     let viewport_size = viewport_rect.size();
@@ -43,8 +47,9 @@ fn pan_camera_from_point_scroll(
     true
 }
 
+/// Apply wheel and pinch input: macOS pixel scroll pans when `scroll_behavior` is `Pan`, all other input zooms.
 pub(super) fn update_camera_from_scroll(
-    camera: &mut occluview_core::Camera,
+    camera: &mut Camera,
     ctx: &egui::Context,
     viewport_rect: egui::Rect,
     settings: &Settings,
@@ -67,8 +72,9 @@ pub(super) fn update_camera_from_scroll(
     changed
 }
 
+/// Zoom at `pointer` by wheel and pinch factors raised to `zoom_sensitivity`; invalid pinch factors are ignored.
 pub(super) fn zoom_camera_from_wheel(
-    camera: &mut occluview_core::Camera,
+    camera: &mut Camera,
     ctx: &egui::Context,
     zoom_sensitivity: f32,
     viewport_rect: egui::Rect,
@@ -109,7 +115,7 @@ pub(super) fn zoom_camera_from_wheel(
     false
 }
 
-/// The cursor commands one orbit-lock state owes: grab and hide together.
+/// Cursor grab command and visibility for one lock state: locked grabs and hides, unlocked releases and shows.
 #[must_use]
 fn orbit_cursor_commands(locked: bool) -> (egui::CursorGrab, bool) {
     let grab = if locked {
@@ -151,6 +157,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Consume a cut-view render request and render the offscreen slice when active, in Mesh mode and renderable.
     pub(super) fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
         // `take_needs_render` always clears the flag; the offscreen slice runs only
         // in Mesh mode.
@@ -164,6 +171,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Track the viewport aspect and, past the rerender threshold, the render extent; invalid sizes are ignored.
     pub(super) fn sync_render_extent(
         &mut self,
         viewport_points: egui::Vec2,
@@ -261,6 +269,7 @@ impl SceneContext<'_> {
         orbit_drag_active
     }
 
+    /// Route one frame of viewport input: context menu, modified middle clicks, tools, selection, focus, pan, orbit and wheel.
     pub(super) fn handle_viewport_input(
         &mut self,
         ctx: &egui::Context,
@@ -335,17 +344,13 @@ impl SceneContext<'_> {
             return;
         };
 
-        if response.double_clicked() {
-            if let Some(target) = scene_pick {
-                camera.focus_on(target);
-                self.request_camera_repaint(ctx);
-            }
-            return;
-        }
-
         if let Some(target) = scene_pick {
             camera.focus_on(target);
             self.request_camera_repaint(ctx);
+            return;
+        }
+
+        if response.double_clicked() {
             return;
         }
 
@@ -383,7 +388,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Start a primary-drag selection marquee when an edit session is active.
+    /// Start a primary-drag marquee during an edit session. Clear the stored drag when no primary drag or stop is present.
     pub(super) fn begin_mesh_selection_drag(
         &mut self,
         ctx: &egui::Context,
@@ -413,9 +418,10 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::float_cmp)]
+    #![expect(clippy::float_cmp)] // Exact camera height equality asserts an unchanged or default height.
 
-    use super::{pan_camera_from_point_scroll, zoom_camera_from_wheel, ScrollBehavior};
+    use super::{pan_camera_from_point_scroll, zoom_camera_from_wheel};
+    use crate::app_settings::ScrollBehavior;
     use eframe::egui;
     use occluview_core::Camera;
 
@@ -644,5 +650,39 @@ mod tests {
 
         assert!(!changed);
         assert_eq!(height, initial_height);
+    }
+
+    #[test]
+    fn non_finite_point_scroll_does_not_report_a_camera_change() {
+        let ctx = egui::Context::default();
+        let viewport_rect =
+            egui::Rect::from_min_size(egui::pos2(100.0, 80.0), egui::vec2(800.0, 600.0));
+        let input = egui::RawInput {
+            screen_rect: Some(viewport_rect),
+            events: vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, f32::NAN),
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let mut camera = Camera::default();
+        let mut changed = true;
+        ctx.run_ui(input, |ui| {
+            changed = pan_camera_from_point_scroll(
+                &mut camera,
+                ui.ctx(),
+                viewport_rect,
+                ScrollBehavior::Pan,
+            );
+        })
+        .drop_without_applying_deltas();
+        assert!(!changed, "a non-finite delta must not report a camera change");
+        assert_eq!(camera.target, Camera::default().target);
+        assert_eq!(
+            camera.orthographic_height,
+            Camera::default().orthographic_height
+        );
     }
 }

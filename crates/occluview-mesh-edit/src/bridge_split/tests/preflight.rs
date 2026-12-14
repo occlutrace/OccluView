@@ -4,7 +4,6 @@ use super::{
     closed_cube, closed_tetrahedra_sharing_only_one_vertex, disconnected_cubes,
     exploded_cube_with_payload_seams, point_touching_cubes_with_separate_topology, request,
 };
-
 use crate::{
     split_bridge, validate_bridge_split, validate_bridge_split_part, validate_bridge_split_request,
     BridgeSplitError, EditVertex, MeshEditBuffers, MeshEditError, MeshTopology,
@@ -165,6 +164,14 @@ fn empty_triangle_mesh_is_rejected() {
 }
 
 #[test]
+fn empty_output_part_is_rejected() {
+    assert!(matches!(
+        validate_bridge_split_part(&MeshEditBuffers::default()),
+        Err(BridgeSplitError::EmptyInput)
+    ));
+}
+
+#[test]
 fn open_mesh_is_rejected() {
     let mut mesh = closed_cube();
     mesh.indices.truncate(mesh.indices.len() - 3);
@@ -316,5 +323,16 @@ fn selected_radius_above_the_ceiling_is_rejected_without_a_source_mesh() {
     assert!(matches!(
         validate_bridge_split_request(oversized),
         Err(BridgeSplitError::InvalidRequest { .. })
+    ));
+}
+
+#[test]
+fn output_part_with_non_finite_normal_is_rejected() {
+    let mut mesh = closed_cube();
+    mesh.vertices[0].normal = [f32::NAN, 0.0, 0.0];
+
+    assert!(matches!(
+        validate_bridge_split_part(&mesh),
+        Err(BridgeSplitError::Mesh(MeshEditError::MalformedMesh { .. }))
     ));
 }

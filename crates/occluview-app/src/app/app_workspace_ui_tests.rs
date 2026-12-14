@@ -1,9 +1,16 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![expect(clippy::expect_used)] // Fixtures and widget lookups use expect on known values.
 
+use std::path::PathBuf;
+
+use eframe::egui;
+use glam::vec3;
+
+use crate::viewer::project_world_to_viewport;
+
+use super::app_test_support::{named_scene, test_app};
 use super::workspace::commands::SplitSide;
 use super::workspace::layout::WorkspaceLayout;
-use super::{egui, OccluViewApp};
-use std::path::PathBuf;
+use super::{home_camera_for_scene, OccluViewApp, RenderedFrame};
 
 fn key_event(key: egui::Key) -> egui::Event {
     egui::Event::Key {
@@ -15,8 +22,8 @@ fn key_event(key: egui::Key) -> egui::Event {
     }
 }
 
-// AccessKit reports f64 bounds for a UI that egui positions in f32 coordinates.
-#[allow(clippy::cast_possible_truncation)]
+// AccessKit reports f64 bounds while egui positions widgets in f32.
+#[expect(clippy::cast_possible_truncation)]
 fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     egui::pos2(
         bounds.x0.midpoint(bounds.x1) as f32,
@@ -24,6 +31,9 @@ fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     )
 }
 
+/// Drive one workspace frame: drop-target dialog, context menu and queued
+/// commands. The toolbar, close and replace guards and GPU rendering are not
+/// run; texture deltas are dropped because no texture manager is installed.
 fn run_frame(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
@@ -54,11 +64,11 @@ fn run_frame(
 
 fn app_with_viewport(ctx: &egui::Context) -> OccluViewApp {
     let mut app = OccluViewApp::new_for_tests(ctx.clone());
-    let model = super::app_test_support::named_scene("surface", 0.0);
+    let model = named_scene("surface", 0.0);
     let scene = &mut app.workspace.scenes[0];
-    scene.render.camera = Some(super::home_camera_for_scene(&model));
+    scene.render.camera = Some(home_camera_for_scene(&model));
     scene.document.scene = Some(std::sync::Arc::new(model));
-    scene.render.rendered = Some(super::RenderedFrame {
+    scene.render.rendered = Some(RenderedFrame {
         texture: ctx.load_texture(
             "viewport",
             egui::ColorImage::filled([1, 1], egui::Color32::GRAY),
@@ -154,7 +164,7 @@ fn viewport_right_click_layer_menu_toggles_the_picked_layer_wireframe() {
     let camera = app.workspace.scenes[0].render.camera.expect("camera");
     let canvas = egui::Rect::from_min_max(egui::pos2(0.0, 30.0), egui::pos2(1000.0, 800.0));
     let (point, _) =
-        crate::viewer::project_world_to_viewport(&camera, canvas, glam::vec3(0.25, 0.25, 0.0))
+        project_world_to_viewport(&camera, canvas, vec3(0.25, 0.25, 0.0))
             .expect("surface projects");
     run_frame(&mut app, &ctx, vec![]);
     run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
@@ -222,10 +232,10 @@ fn viewport_middle_drag_and_wheel_change_only_the_target_scene() {
         .expect("texture")
         .texture
         .clone();
-    let model = super::app_test_support::named_scene("peer", 5.0);
+    let model = named_scene("peer", 5.0);
     app.workspace.scenes[1].render.camera = camera;
     app.workspace.scenes[1].document.scene = Some(std::sync::Arc::new(model));
-    app.workspace.scenes[1].render.rendered = Some(super::RenderedFrame {
+    app.workspace.scenes[1].render.rendered = Some(RenderedFrame {
         texture,
         pixels: vec![128, 128, 128, 255],
         size_px: [1, 1],
@@ -432,4 +442,42 @@ fn focused_divider_cancels_with_escape_and_defers_f6_until_release() {
         }],
     );
     assert_ne!(app.workspace.active_id(), original_active);
+}
+
+#[test]
+fn right_pane_tools_do_not_reserve_an_invisible_second_layers_panel() {
+    let mut app = test_app("shared-layers-tool-footprint");
+    if let Some(mut scene) = app.active_context() {
+        scene.queue_new_scene(SplitSide::Right);
+    }
+    app.apply_workspace_commands(&egui::Context::default());
+    let second = app.workspace.input.active().scene;
+    let model = named_scene("right", 0.0);
+    app.scene_context(second)
+        .expect("right scene")
+        .set_scene(model.clone(), true);
+    let workspace = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
+    let right = egui::Rect::from_min_max(egui::pos2(604.0, 30.0), workspace.max);
+    let pointer = egui::pos2(680.0, 100.0);
+    let ctx = egui::Context::default();
+    let output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(workspace),
+            events: vec![egui::Event::PointerMoved(pointer)],
+            ..Default::default()
+        },
+        |_ui| {
+            let mut scene = app.scene_context(second).expect("right scene");
+            scene.workspace_rect = Some(workspace);
+            assert!(!scene.layers_panel_rect(&ctx, right).contains(pointer));
+            assert!(scene.pointer_on_bare_viewport(&ctx, right, pointer));
+            assert!(
+                scene
+                    .viewport_pointer(&ctx, right, false)
+                    .over_viewport
+            );
+            assert!(scene.scene_contact_bar_rect(&ctx, right).top() < 60.0);
+        },
+    );
+    output.drop_without_applying_deltas();
 }

@@ -12,8 +12,6 @@ use common::{
     test_render_deadline, textured_triangle_mesh,
 };
 
-/// A 2x2 checkerboard with two red and two green texels; the test does not depend
-/// on which texel reaches which corner.
 fn checkerboard_texture() -> MeshTexture {
     MeshTexture::new(
         2,

@@ -260,6 +260,33 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
     assert_manual_registry_contract(&wix);
 }
 
+#[test]
+fn start_menu_shortcut_component_keypath_is_machine_wide() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let component = wix
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "Component"
+                && node.attribute("Id") == Some("cmpStartMenuShortcut")
+        })
+        .expect("the Start menu shortcut component is defined");
+    let keypath = component
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "RegistryValue"
+                && node.attribute("KeyPath") == Some("yes")
+        })
+        .expect("the Start menu shortcut component declares a registry keypath");
+    assert_eq!(
+        keypath.attribute("Root"),
+        Some("HKLM"),
+        "an all-users shortcut must use a per-machine keypath"
+    );
+}
+
 fn assert_manual_registry_contract(wix: &Document<'_>) {
     let manual = repo_file("install/occluview-shell-registration.reg");
     let preview_app_id = "{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}";
@@ -405,7 +432,7 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
     }
 
     let friendly_names = smoke_script_map(&source, "formatFriendlyNames");
-    for (prog_id, _) in &prog_ids {
+    for (_, prog_id) in &prog_ids {
         let class = prog_id
             .strip_prefix("MeshFile.")
             .expect("the smoke ProgID names a mesh format");
@@ -452,6 +479,37 @@ fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
         assert!(
             !condition.contains("OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED"),
             "{action} must not depend on a UI sequence marker in the execute sequence"
+        );
+    }
+}
+
+#[test]
+fn execute_sequence_accepts_the_private_candidate_downgrade() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let sequence = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
+        .expect("the execute sequence is declared");
+    for (action, expected) in [
+        ("AppendPrivateVersionCandidate", "WIX_UPGRADE_DETECTED"),
+        ("AcceptPrivateVersionCandidate", "NOT WIX_UPGRADE_DETECTED"),
+    ] {
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
+        assert!(
+            condition.contains(expected),
+            "{action} must carry {expected} in the execute sequence"
         );
     }
 }

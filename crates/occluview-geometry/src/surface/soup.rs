@@ -1,9 +1,4 @@
-/// A borrowed triangle mesh: consecutive xyz triples, u32 triangle indices and an
-/// optional per-vertex exclusion mask.
-///
-/// `Soup` does not validate the slices. Index construction skips a triangle with an
-/// unusable index or local coordinate and stops the build with a numerical stop
-/// when the build transform maps a corner to a non-finite point.
+/// A borrowed triangle mesh of xyz triples and u32 indices; not validated.
 #[derive(Clone, Copy, Debug)]
 pub struct Soup<'a> {
     /// Interleaved xyz coordinates, three floats per vertex.
@@ -15,19 +10,20 @@ pub struct Soup<'a> {
 }
 
 impl Soup<'_> {
-    /// Complete xyz triples in `positions`; a trailing partial triple is ignored.
+    /// Whole xyz triples; a trailing partial triple is ignored.
     #[must_use]
     pub fn vertex_count(&self) -> usize {
         self.positions.len() / 3
     }
 
-    /// Complete index triples in `indices`; trailing indices are ignored.
+    /// Whole index triples; trailing indices are ignored.
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
     }
 
-    /// Whether the mask excludes `vertex`; a missing or short mask leaves it included.
+    /// Whether the mask marks `vertex` excluded; a missing mask, or an index past a
+    /// short mask, is included.
     #[must_use]
     pub fn is_excluded(&self, vertex: usize) -> bool {
         self.mask
@@ -70,5 +66,20 @@ mod tests {
         };
         assert!(masked.is_excluded(0));
         assert!(!masked.is_excluded(2));
+    }
+
+    #[test]
+    fn any_nonzero_mask_value_excludes_the_vertex() {
+        let positions = [0.0; 9];
+        let indices = [0, 1, 2];
+        let nonzero = [2u8, 0];
+        let soup = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: Some(&nonzero),
+        };
+        assert!(soup.is_excluded(0));
+        assert!(!soup.is_excluded(1));
+        assert!(!soup.is_excluded(2));
     }
 }

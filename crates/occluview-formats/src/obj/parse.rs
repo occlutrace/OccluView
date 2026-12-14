@@ -1,6 +1,5 @@
-//! OBJ line parsers, one helper per directive, used by `super::read`; each
-//! returns a value or a `FormatError` carrying the byte offset of the offending
-//! line.
+//! OBJ line parsers, one per directive, used by `super::read`. Malformed syntax carries the line
+//! byte offset; an index past the end of its array returns `CoreError::IndexOutOfRange`.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -10,13 +9,12 @@
     reason = "OBJ indices are i64 and color channels parse as i32 or f32"
 )]
 
-use crate::error::FormatError;
 use glam::Vec3;
+
 use occluview_core::MeshBuilder;
 
-/// Parse a `v` line into a position and an optional RGB color. Three extra
-/// tokens are channels: integers `0..=255` or floats `0.0..=1.0`, clamped to
-/// that range; one or two extra tokens are ignored.
+use crate::error::FormatError;
+
 pub(super) fn vertex_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -59,9 +57,7 @@ where
     Ok(Vec3::new(nx, ny, nz))
 }
 
-/// Parse a `vt` line into `[u, 1 - v]`, flipping OBJ's bottom-left origin to the
-/// mesh's top-left origin; a missing V defaults to 0 before the flip. A bad
-/// entry is refused because dropping it would renumber later texcoords.
+/// Parse a `vt` line into `[u, 1 - v]`; a missing V is 0 before the vertical flip.
 pub(super) fn texcoord_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -80,7 +76,6 @@ where
     Ok(crate::texture_coordinates::flip_vertical([u, v]))
 }
 
-/// Mesh data parsed so far, passed into `face_line` to resolve indices.
 pub(super) struct MeshArrays<'a> {
     pub(super) positions: &'a [Vec3],
     pub(super) normals: &'a [Vec3],
@@ -88,10 +83,8 @@ pub(super) struct MeshArrays<'a> {
     pub(super) texcoords: &'a [[f32; 2]],
 }
 
-/// Parse an `f` line, fan-triangulating polygons with more than 3 corners.
-/// Malformed for a bad, zero or too-negative index, a reference with more than
-/// three `/`-separated components, or a face under 3 corners;
-/// `occluview_core::CoreError::IndexOutOfRange` for an index past the end of its array.
+/// Parse an `f` line, fan-triangulating polygons with more than three corners; a malformed
+/// reference or fewer than three corners is `Malformed`, an index past its array is `IndexOutOfRange`.
 pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,
@@ -167,8 +160,6 @@ where
     Ok(())
 }
 
-/// Resolve an OBJ index (1-based, or negative relative to the end) to a 0-based
-/// index into a `len`-sized array.
 fn resolve_obj_index(
     s: &str,
     len: usize,
@@ -181,9 +172,7 @@ fn resolve_obj_index(
         offset,
         reason: format!("bad index {s:?} in: {raw:?}"),
     })?;
-    // `usize` is 32 bits on some targets: narrowing `i64` would wrap to a
-    // small value and slip past the `idx >= len` check below, silently
-    // selecting the wrong vertex. Refuse anything that cannot fit first.
+    // On 32-bit targets narrowing an `i64` index can wrap the length check.
     if usize::try_from(n.unsigned_abs()).is_err() {
         return Err(FormatError::Malformed {
             format: "OBJ",
@@ -243,7 +232,7 @@ where
 }
 
 fn parse_color_channel(s: &str, offset: usize, raw: &str) -> Result<u8, FormatError> {
-    // Integer `0..=255`, otherwise a float `0..=1` scaled to `0..=255`.
+    // An integer clamps to `0..=255`; a finite float clamps to `0..=1` and rounds to `0..=255`.
     if let Ok(v) = s.parse::<i32>() {
         return Ok(v.clamp(0, 255) as u8);
     }

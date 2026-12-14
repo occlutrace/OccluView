@@ -1,9 +1,9 @@
-//! GPU camera uniform shared by the mesh, sculpt and cap shaders; field order and padding follow the WGSL layout rule.
+//! GPU camera uniform shared by the mesh, sculpt and cap shaders; layout follows WGSL.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
-/// GPU uniform filled by `Renderer::set_camera`; `pad0` and `pad1` carry the point-splat viewport size.
+/// Uniform filled by `Renderer::set_camera`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct GpuCamera {
@@ -11,13 +11,13 @@ pub struct GpuCamera {
     pub view: [f32; 16],
     /// Column-major view-to-clip matrix.
     pub projection: [f32; 16],
-    /// Direction toward the light used for shading.
+    /// Direction toward the key light in world space; the shader normalizes it.
     pub light_dir: [f32; 3],
-    /// Point-splat viewport width in pixels, zero from [`GpuCamera::new`].
+    /// Point-splat viewport width in pixels; zero from `new`.
     pub pad0: f32,
     /// Eye position in world space.
     pub camera_pos: [f32; 3],
-    /// Point-splat viewport height in pixels, zero from [`GpuCamera::new`].
+    /// Point-splat viewport height in pixels; zero from `new`.
     pub pad1: f32,
 }
 

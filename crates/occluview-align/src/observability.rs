@@ -1,14 +1,8 @@
 //! Sensitivity of a nearest-point deviation map to rigid displacement.
 //!
-//! For a rigid twist `ξ = (ω, v)` about the centroid of the measured moving
-//! points, `M` is the metric of the full displacement over the sampled points
-//! and `C` the metric of its component along the fixed surface normal. The
-//! sensitivity of a mode is `sqrt(ξᵀCξ / ξᵀMξ)`, the fraction of an RMS
-//! displacement the map reports, to first order in the displacement.
-//!
-//! A fixed sample budget caps the number of sampled unmasked moving vertices.
-//! The estimate is `None` below `MIN_SAMPLES` measured hits, when the motion
-//! metric is singular, or when the run is cancelled.
+//! For a twist about the centroid of the measured points, a mode's sensitivity is the
+//! fraction of its RMS displacement the normal component reports, to first order.
+//! `None` below `MIN_SAMPLES` hits, a singular motion metric, or a cancelled run.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -25,7 +19,7 @@ const SAMPLE_BUDGET: usize = 40_000;
 /// Fewest measured samples that yield a sensitivity.
 const MIN_SAMPLES: usize = 32;
 
-/// Smallest accepted Cholesky pivot; a diagonal at or below it counts as singular.
+/// Cholesky pivot at or below this value counts as singular.
 const MIN_PIVOT: f64 = 1e-12;
 
 /// Worst-mode sensitivity at or below which the hidden displacement is infinite.
@@ -39,18 +33,13 @@ type Matrix6 = [[f64; 6]; 6];
 /// How much of a rigid displacement this pair of surfaces converts into measured distance.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Observability {
-    /// Six rigid modes' sensitivities, smallest first: reported RMS deviation per
-    /// unit true RMS displacement, clipped into `0.0..=1.0`.
+    /// Sensitivities of the six rigid modes, smallest first, clipped into `0.0..=1.0`.
     pub sensitivity: [f64; 6],
-    /// Rotation part of the least visible mode, in radians about [`Self::pivot`];
-    /// the pair is scaled so the mode's RMS displacement over the sampled points
-    /// is 1 mm. The shared sign of the pair is arbitrary.
+    /// Rotation of the least visible mode, in radians about [`Self::pivot`]; the pair is scaled to 1 mm RMS over the samples, sign arbitrary.
     pub blind_rotation: DVec3,
-    /// Translation part of the least visible mode, in millimeters; scaled as
-    /// [`Self::blind_rotation`].
+    /// Translation of the least visible mode, in millimeters, scaled with [`Self::blind_rotation`].
     pub blind_translation: DVec3,
-    /// Centroid of the sampled moving points with a measured deviation, in world
-    /// millimeters.
+    /// Centroid of the sampled moving points with a measured deviation, in millimeters.
     pub pivot: DVec3,
     /// Sampled vertices with a measured deviation.
     pub samples: u32,
@@ -69,10 +58,7 @@ impl Observability {
         self.sensitivity[5]
     }
 
-    /// Upper bound on the true RMS displacement, in millimeters, that could have
-    /// produced `reported_rms_mm`; infinite when the least visible mode reports
-    /// negligible sensitivity or `reported_rms_mm` is not finite. The bound is first
-    /// order in the displacement.
+    /// Upper bound on the true RMS displacement behind `reported_rms_mm`, in millimeters; infinite when the worst sensitivity is negligible or the input is not finite.
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
@@ -89,9 +75,7 @@ impl Observability {
     }
 }
 
-/// Measure what the deviation map for this pair can and cannot see. `None` when
-/// too few sampled vertices produce a measured hit, when they do not span six
-/// modes, or when the run is cancelled.
+/// Measure what the deviation map for this pair can and cannot see; `None` when too few samples hit, the modes are not spanned, or the run is cancelled.
 #[must_use]
 pub fn observability(
     moving: Soup<'_>,
@@ -141,7 +125,10 @@ pub fn observability(
     if count < MIN_SAMPLES {
         return None;
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "count is at most SAMPLE_BUDGET and fits f64 exactly"
+    )]
     let total = count as f64;
     pivot /= total;
 
@@ -173,7 +160,6 @@ pub fn observability(
     })
 }
 
-/// Build the normal metric `C` and the motion metric `M` about `pivot`.
 fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix6) {
     let mut normal_metric = [[0.0f64; 6]; 6];
     let mut motion_metric = [[0.0f64; 6]; 6];
@@ -202,7 +188,6 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
     (normal_metric, motion_metric)
 }
 
-/// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when not positive definite.
 fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     let mut lower = [[0.0f64; 6]; 6];
     for row in 0..6 {
@@ -228,8 +213,10 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     Some(lower)
 }
 
-/// Form `L⁻¹ C L⁻ᵀ` for the Cholesky factor `lower` of the motion metric.
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "fixed 6x6 triangular solve indices preserve bit-repeatability"
+)]
 fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     let mut work = *matrix;
     for col in 0..6 {
@@ -253,7 +240,6 @@ fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     work
 }
 
-/// Map a whitened eigenvector back to a twist by solving `Lᵀ w = z`.
 fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     let mut out = *whitened;
     for row in (0..6).rev() {
@@ -266,8 +252,7 @@ fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     out
 }
 
-/// Diagonalize a symmetric matrix with fixed-count Jacobi rotations; returns the
-/// diagonal and the accumulated rotations.
+/// Diagonalize a symmetric matrix with fixed-count Jacobi rotations; returns the diagonal and the accumulated rotations.
 fn jacobi(matrix: &Matrix6) -> ([f64; 6], Matrix6) {
     let mut work = *matrix;
     let mut vectors = [[0.0f64; 6]; 6];

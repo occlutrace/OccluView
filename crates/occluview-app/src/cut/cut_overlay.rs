@@ -1,5 +1,4 @@
-//! Cut-view painting: section contour polylines and the disc manipulator
-//! (dashed rim, center dot, rim handles).
+//! Cut-view painting: section contours and the disc manipulator.
 
 use crate::cut::cut_manipulator::DiscPose;
 use crate::viewer::project_world_to_viewport;
@@ -10,9 +9,7 @@ use occluview_mesh_edit::scene::SceneSection;
 
 const HALO: egui::Color32 = egui::Color32::from_rgba_premultiplied(214, 219, 224, 168);
 const SLATE: egui::Color32 = egui::Color32::from_rgb(15, 23, 42);
-/// Halo width in px.
 const HALO_WIDTH: f32 = 4.0;
-/// Contour and disc stroke width in px.
 const STROKE_WIDTH: f32 = 2.0;
 const DISC_SEGMENTS: u16 = 72;
 
@@ -31,7 +28,6 @@ pub(crate) fn paint_section_contour(
                 let world = point.as_vec3();
                 match project_world_to_viewport(camera, rect, world) {
                     Some((pos, depth)) if depth > 0.0 => screen.push(pos),
-                    // A vertex behind the camera starts a new run.
                     _ => {
                         draw_polyline(painter, &screen, false, color);
                         screen.clear();
@@ -80,7 +76,7 @@ pub(crate) fn paint_disc(
         let world = pose.center + (u * theta.cos() + v * theta.sin()) * pose.radius_mm;
         match project_world_to_viewport(camera, rect, world) {
             Some((pos, depth)) if depth > 0.0 => rim.push(pos),
-            _ => return, // any rim vertex behind the camera: skip the whole disc
+            _ => return,
         }
     }
     rim.push(rim[0]);
@@ -129,7 +125,6 @@ fn plane_basis(normal: Vec3) -> (Vec3, Vec3) {
     (u, v)
 }
 
-/// Darken a display-encoded layer tint toward slate.
 pub(crate) fn contour_color(tint: [f32; 4]) -> egui::Color32 {
     let channel = |value: f32| -> u8 {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

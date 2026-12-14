@@ -1,7 +1,6 @@
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::surface::{BuildOutcome, GeometryControl};
-use super::super::SurfaceIndex;
+use crate::surface::{BuildOutcome, GeometryControl, SurfaceIndex};
 use super::support::{
     assert_same, awkward_mesh, brute_nearest, plane, sheet_3_4_5, soup, Xorshift,
 };
@@ -33,6 +32,30 @@ fn nearest_radius_boundary_is_inclusive() {
     assert!(index.nearest(above_vertex, 0.0).is_none());
     assert!(index.nearest(above_vertex, -1.0).is_none());
     assert!(index.nearest(above_vertex, f64::INFINITY).is_none());
+    assert!(
+        index.nearest(above_vertex, f64::NAN).is_none(),
+        "a NaN radius must yield no hit"
+    );
+    assert!(
+        index
+            .nearest(DVec3::new(f64::INFINITY, 0.0, 0.0), 10.0)
+            .is_none(),
+        "a non-finite query point must yield no hit"
+    );
+}
+
+#[test]
+fn huge_finite_radius_returns_the_true_nearest_point() {
+    let (positions, indices) = plane(32, 0.25);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let hit = index
+        .nearest(DVec3::new(4.0, 4.0, 1.0), f64::MAX)
+        .expect("the plane is within any finite radius");
+    assert!(
+        (hit.point - DVec3::new(4.0, 4.0, 0.0)).length() < 1e-9,
+        "expected the foot at (4, 4, 0), got {:?}",
+        hit.point
+    );
 }
 
 #[test]
@@ -68,6 +91,22 @@ fn triangle_winding_sets_the_normal_sign() {
 }
 
 #[test]
+fn reversed_triangle_winding_reverses_the_normal() {
+    let (positions, indices) = plane(4, 1.0);
+    let reversed: Vec<u32> = indices
+        .chunks_exact(3)
+        .flat_map(|triangle| [triangle[0], triangle[2], triangle[1]])
+        .collect();
+    let index = SurfaceIndex::build(soup(&positions, &reversed)).unwrap();
+    let hit = index.nearest(DVec3::new(1.5, 1.5, 3.0), 10.0).unwrap();
+    assert!(
+        hit.normal.dot(DVec3::NEG_Z) > 0.99,
+        "reversed winding must give a -Z normal, got {:?}",
+        hit.normal
+    );
+}
+
+#[test]
 fn border_flag_is_set_only_for_open_border_features() {
     let (positions, indices) = plane(4, 1.0);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
@@ -98,7 +137,6 @@ fn a_query_on_a_shared_edge_breaks_the_tie_the_same_way_a_full_scan_does() {
     let (positions, indices) = awkward_mesh();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
 
-    // Vertices, edge midpoints and quad diagonals exercise the tie-break.
     for j in 0..11 {
         for i in 0..11 {
             let x = f64::from(i) * 0.9;
@@ -124,7 +162,6 @@ fn queries_in_empty_space_agree_with_a_full_scan_too() {
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let mut scatter = Xorshift::new();
 
-    // Between the flat sheet and the far slabs, so a 1 mm radius still misses probes.
     let low = DVec3::new(-13.0, -13.0, -5.5);
     let high = DVec3::new(15.0, 15.0, -1.0);
     let mut misses = 0;
@@ -144,7 +181,6 @@ fn queries_in_empty_space_agree_with_a_full_scan_too() {
 fn a_tie_one_shell_further_out_still_wins_on_the_lower_index() {
     let mut positions = Vec::new();
     let mut indices = Vec::new();
-    // The far sheet is built first, so it holds the lower triangle indices.
     sheet_3_4_5(30.0, &mut positions, &mut indices);
     let far_triangles = u32::try_from(indices.len() / 3).unwrap();
     sheet_3_4_5(0.0, &mut positions, &mut indices);
@@ -156,7 +192,6 @@ fn a_tie_one_shell_further_out_still_wins_on_the_lower_index() {
         index.cell_size()
     );
 
-    // Equal distance to both sheets, so the lower triangle index must win.
     let query = DVec3::new(3.0, 4.0, 15.0);
     let hit = index.nearest(query, 20.0).unwrap();
     assert!(
@@ -169,17 +204,13 @@ fn a_tie_one_shell_further_out_still_wins_on_the_lower_index() {
 
 #[test]
 fn a_tie_with_a_corner_one_ulp_inside_a_cell_face_keeps_the_lower_source() {
-    // Two 3-4-5 facets on z = 0 with the lower source first: its nearest corner
-    // projects to (-5, 0, 0), the other facet's to (3, 4, 0), both 5 from the
-    // query. The distant ballast triangle makes the grid cell wider than 10.
+    // Both facets tie at the query; the distant ballast triangle widens the cell.
     let positions = [
-        -5.0f32, 0.0, 0.0, -8.0, 0.0, 0.0, -5.0, -4.0, 0.0, //
-        3.0, 4.0, 0.0, 6.0, 4.0, 0.0, 3.0, 8.0, 0.0, //
+        -5.0f32, 0.0, 0.0, -8.0, 0.0, 0.0, -5.0, -4.0, 0.0,
+        3.0, 4.0, 0.0, 6.0, 4.0, 0.0, 3.0, 8.0, 0.0,
         -41.0, 0.0, 0.0, -33.0, 0.0, 0.0, -37.0, 5.0, 0.0,
     ];
     let indices = [0u32, 1, 2, 3, 4, 5, 6, 7, 8];
-    // A scale a few ulps above 1 and the translation that keeps the two corners
-    // on their 5 mm tie put the cell face on the lower corner.
     let scale = 1.0 + 19.0 * f64::EPSILON;
     let shift = scale - (5.0 - 4.0 * scale * scale).sqrt();
     let frame = DAffine3 {

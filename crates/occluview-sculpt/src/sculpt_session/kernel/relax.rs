@@ -3,11 +3,9 @@
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Pass gain of the two-pass relaxation; the second pass negates it.
+/// Pass gain; the second pass negates it.
 const RELAX_LAMBDA: f64 = 0.5;
 
-/// One pass of the two-pass relaxation: the vertex's start point, the two maps
-/// consulted for neighbor positions, and the pass gain.
 struct RelaxStencil<'a> {
     gain: f64,
     here: DVec3,
@@ -16,8 +14,7 @@ struct RelaxStencil<'a> {
 }
 
 impl SculptSession {
-    /// Relax one dab: a positive and a negative normal-only pass over the weighted
-    /// region, then commit the targets through `commit_even_layer`.
+    /// Relax one dab over the weighted region.
     pub(super) fn dab_relax(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| self.weight(point, dab));
@@ -49,7 +46,6 @@ impl SculptSession {
             start_positions.insert(group, self.group_v(group));
             shares.push((group, share, normal));
         }
-        let no_overrides: FxHashMap<u32, DVec3> = FxHashMap::default();
         let mut pulled: FxHashMap<u32, DVec3> = FxHashMap::default();
         for &(group, _, normal) in &shares {
             let start = start_positions[&group];
@@ -57,7 +53,7 @@ impl SculptSession {
                 gain: RELAX_LAMBDA,
                 here: start,
                 primary: &start_positions,
-                fallback: &no_overrides,
+                fallback: &start_positions,
             };
             if let Some(next) = self.relax_pass(group, normal, pass) {
                 pulled.insert(group, next);
@@ -87,7 +83,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// One smoothing pass along `normal`; neighbors come from the stencil maps, then the live surface.
+    /// One smoothing pass along `normal`.
     fn relax_pass(&self, group: u32, normal: DVec3, pass: RelaxStencil<'_>) -> Option<DVec3> {
         let mut mean = DVec3::ZERO;
         let mut count = 0usize;

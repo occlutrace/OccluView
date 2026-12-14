@@ -101,19 +101,83 @@ fn reads_binary_le_colored_triangle() {
 }
 
 #[test]
+fn binary_zero_authored_normals_are_reconstructed() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      property float nx\nproperty float ny\nproperty float nz\n\
+                      element face 1\n\
+                      property list uchar int vertex_indices\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+        for component in [0.0_f32; 3] {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    bytes.push(3);
+    for index in [0_i32, 1, 2] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("valid");
+    assert_eq!(mesh.vertices()[0].normal, [0.0, 0.0, 1.0]);
+}
+
+#[test]
+fn a_float_declared_color_is_ignored() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 1\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      property float red\nproperty float green\nproperty float blue\n\
+                      end_header\n"
+        .to_vec();
+    for value in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("valid");
+    assert!(!mesh.has_vertex_colors());
+    assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
+}
+
+#[test]
 fn reads_binary_be_colored_triangle() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ply\nformat binary_big_endian 1.0\n");
-    bytes.extend_from_slice(b"element vertex 1\n");
+    bytes.extend_from_slice(b"element vertex 3\n");
     bytes.extend_from_slice(b"property float x\nproperty float y\nproperty float z\n");
+    bytes.extend_from_slice(b"property uchar red\nproperty uchar green\nproperty uchar blue\n");
+    bytes.extend_from_slice(b"element face 1\n");
+    bytes.extend_from_slice(b"property list uchar int vertex_indices\n");
     bytes.extend_from_slice(b"end_header\n");
-    bytes.extend_from_slice(&1.0_f32.to_be_bytes());
-    bytes.extend_from_slice(&2.0_f32.to_be_bytes());
-    bytes.extend_from_slice(&3.0_f32.to_be_bytes());
+    for (position, color) in [
+        ([0.0_f32, 0.0, 0.0], [255_u8, 0, 0]),
+        ([1.0, 0.0, 0.0], [0, 255, 0]),
+        ([0.0, 1.0, 0.0], [0, 0, 255]),
+    ] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_be_bytes());
+        }
+        bytes.extend_from_slice(&color);
+    }
+    bytes.push(3);
+    for index in [0_u32, 1, 2] {
+        bytes.extend_from_slice(&index.to_be_bytes());
+    }
+
     let parsed = header::parse(&bytes).expect("header");
     assert_eq!(parsed.format, Format::BinaryBigEndian);
     let mesh = read_be(&parsed).expect("valid");
-    assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
+
+    assert_eq!(mesh.triangle_count(), 1);
+    assert!(mesh.has_vertex_colors());
+    assert_eq!(mesh.vertices()[0].color, [255, 0, 0, 255]);
+    assert_eq!(mesh.vertices()[1].color, [0, 255, 0, 255]);
+    assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -129,6 +193,24 @@ fn detects_truncation_in_vertex_data() {
     let parsed = header::parse(&bytes).expect("header");
     let err = read_le(&parsed).unwrap_err();
     assert!(matches!(err, FormatError::Truncated { .. }));
+}
+
+#[test]
+fn binary_double_coordinate_beyond_f32_range_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 1\n\
+                      property double x\nproperty double y\nproperty double z\n\
+                      end_header\n"
+        .to_vec();
+    bytes.extend_from_slice(&(f64::from(f32::MAX) * 2.0).to_le_bytes());
+    bytes.extend_from_slice(&0.0_f64.to_le_bytes());
+    bytes.extend_from_slice(&0.0_f64.to_le_bytes());
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a double beyond f32 range");
+    assert!(
+        error.to_string().contains("not finite"),
+        "unexpected refusal: {error}"
+    );
 }
 
 #[test]
@@ -341,6 +423,50 @@ fn a_binary_unknown_element_is_refused() {
 
     assert!(
         error.to_string().contains("unknown binary element"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn face_unknown_list_properties_are_consumed() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      element face 2\n\
+                      property list uchar int vertex_indices\n\
+                      property list uchar float weights\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    for weights in [[0.5_f32, 0.25], [0.75, 0.5]] {
+        bytes.push(3);
+        for index in [0_i32, 1, 2] {
+            bytes.extend_from_slice(&index.to_le_bytes());
+        }
+        bytes.push(2);
+        for weight in weights {
+            bytes.extend_from_slice(&weight.to_le_bytes());
+        }
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("valid");
+    assert_eq!(mesh.triangle_count(), 2);
+}
+
+#[test]
+fn binary_non_finite_vertex_coordinate_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n".to_vec();
+    bytes.extend_from_slice(&f32::NAN.to_le_bytes());
+    bytes.extend_from_slice(&0.0_f32.to_le_bytes());
+    bytes.extend_from_slice(&0.0_f32.to_le_bytes());
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a non-finite coordinate");
+    assert!(
+        error.to_string().contains("not finite"),
         "unexpected refusal: {error}"
     );
 }

@@ -6,10 +6,11 @@ use std::time::Instant;
 
 use glam::Vec2;
 use windows::core::{implement, w, HRESULT, IUnknown};
-use windows::Win32::Foundation::{HINSTANCE, HWND, POINT, RECT};
+use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, CreateCompatibleDC, DeleteDC, DeleteObject, EndPaint, HGDIOBJ, HBITMAP,
-    PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow, SRCCOPY, SelectObject,
+    BeginPaint, BitBlt, CreateCompatibleDC, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
+    FillRect, HDC, HGDIOBJ, HBITMAP, PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
+    SRCCOPY, SelectObject,
 };
 use windows::Win32::System::Com::{IClassFactory, IStream};
 use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
@@ -72,8 +73,7 @@ pub(super) enum PreviewDragMode {
     Pan,
 }
 
-/// Explorer Preview Pane handler. Keeps a GPU-prepared scene resident so
-/// resizes and pointer input re-render without reparsing. Its `Cell` and `RefCell` fields make it `!Sync`.
+/// Explorer Preview Pane handler; keeps a GPU-prepared scene resident across paints.
 #[implement(
     IPreviewHandler,
     IOleWindow,
@@ -101,9 +101,7 @@ pub struct PreviewHandler {
 }
 
 impl PreviewHandler {
-    /// Create a handler with no staged source.
-    ///
-    /// The object counts toward `DllCanUnloadNow` until it is dropped.
+    /// Create a handler with no staged source; counts toward `DllCanUnloadNow` until dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
@@ -133,8 +131,7 @@ impl PreviewHandler {
         drop(retired);
     }
 
-    /// Pane size from the rectangle stored by `SetWindow` or `SetRect`, with each
-    /// edge at least one pixel so a frame can be drawn.
+    /// Pane size from the stored rectangle, each edge at least one pixel.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
@@ -152,9 +149,8 @@ impl PreviewHandler {
         ]
     }
 
-    /// Render the current scene at `width` x `height`, each edge clamped to
-    /// `MAX_OFFSCREEN_EDGE`. A render failure returns a placeholder; a result
-    /// superseded by a newer activation fails.
+    /// Render the current scene at `width` x `height`, each edge clamped to `MAX_OFFSCREEN_EDGE`.
+    /// A render failure returns a placeholder; a superseded result fails.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
         // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
@@ -207,8 +203,7 @@ impl PreviewHandler {
         pixels_to_hbitmap(&pixels, width, height)
     }
 
-    /// Pixels of one frame over `background_srgb`; an over-cap stream yields
-    /// its placeholder instead of a scene.
+    /// Pixels of one frame over `background_srgb`; an over-cap stream yields its placeholder.
     fn render_preview_pixels(
         &self,
         size_px: [u16; 2],
@@ -278,10 +273,8 @@ impl PreviewHandler {
         rendered
     }
 
-    /// Load the path or staged stream once and install the scene.
-    ///
-    /// An over-cap stream records its length instead of a scene. A result is
-    /// installed only while its activation token is current.
+    /// Load the path or staged stream once and install the scene. An over-cap stream
+    /// records its length instead; a result installs only while its activation is current.
     pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -345,7 +338,6 @@ impl PreviewHandler {
         Ok(())
     }
 
-    /// Render at the current pane size and repaint the preview window.
     pub(super) fn render_preview_now(&self) -> windows::core::Result<()> {
         let hwnd = self.preview_hwnd.get();
         if hwnd.0.is_null() {
@@ -485,7 +477,6 @@ impl PreviewHandler {
         self.drag_mode.set(PreviewDragMode::None);
     }
 
-    /// Apply `change` to the loaded scene and repaint when it reports a change.
     pub(super) fn apply_scene_change(
         &self,
         change: impl FnOnce(&mut PreviewSceneState) -> bool,
@@ -515,20 +506,19 @@ impl PreviewHandler {
         })
     }
 
-    /// Blit the cached bitmap into `hwnd`'s paint cycle.
     pub(super) fn paint_preview(&self, hwnd: HWND) {
         let mut paint = PAINTSTRUCT::default();
         // SAFETY: `hwnd` is this object's preview child window and `paint` is valid.
         let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
+        let (width, height) = self.preview_size();
+        let mut covered = (0_u32, 0_u32);
         if let Some(bitmap) = *self.preview_bitmap.borrow() {
             // SAFETY: `hdc` is valid for the active paint cycle.
             let memory_dc = unsafe { CreateCompatibleDC(Some(hdc)) };
             if !memory_dc.0.is_null() {
                 // SAFETY: the bitmap handle is owned by this module.
                 let previous = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
-                // A frame is rendered at the pane size capped by MAX_OFFSCREEN_EDGE;
-                // a pane larger than the cap keeps its right or bottom edge unpainted.
-                let (width, height) = self.preview_size();
+                // Frames are capped at MAX_OFFSCREEN_EDGE, so a larger pane loses an edge.
                 let blit_width = width.min(MAX_OFFSCREEN_EDGE);
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);
                 // SAFETY: both DCs are valid for this paint cycle.
@@ -545,15 +535,68 @@ impl PreviewHandler {
                         SRCCOPY,
                     )
                 };
+                covered = (blit_width, blit_height);
                 // SAFETY: restore the previous selected object before deleting the DC.
                 let _ = unsafe { SelectObject(memory_dc, previous) };
                 // SAFETY: the temporary memory DC was created above.
                 let _ = unsafe { DeleteDC(memory_dc) };
             }
         }
+        paint_uncovered_preview(hdc, width, height, covered);
         // SAFETY: completes the paint cycle begun with BeginPaint above.
         let _ = unsafe { EndPaint(hwnd, &paint) };
     }
+}
+
+/// Fill the client area a `covered` frame did not reach with the preview canvas color.
+fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32)) {
+    let rects = uncovered_preview_rects(width, height, covered.0, covered.1);
+    if rects.is_empty() {
+        return;
+    }
+    let [red, green, blue, _] = preview_theme().canvas_rgba();
+    let color = COLORREF(
+        u32::from(red) | (u32::from(green) << 8) | (u32::from(blue) << 16),
+    );
+    // SAFETY: creates a brush owned by this function, deleted below.
+    let brush = unsafe { CreateSolidBrush(color) };
+    if brush.0.is_null() {
+        return;
+    }
+    for rect in rects {
+        // SAFETY: `hdc` is valid and `rect` is a client-relative rectangle.
+        let _ = unsafe { FillRect(hdc, &rect, brush) };
+    }
+    // SAFETY: `brush` is the handle created by `CreateSolidBrush` above,
+    // and the fill loop has finished with it.
+    let _ = unsafe { DeleteObject(HGDIOBJ(brush.0)) };
+}
+
+/// Client rectangles left unpainted by a `covered_width` x `covered_height` frame.
+fn uncovered_preview_rects(
+    width: u32,
+    height: u32,
+    covered_width: u32,
+    covered_height: u32,
+) -> Vec<RECT> {
+    let mut rects = Vec::new();
+    if covered_width < width {
+        rects.push(RECT {
+            left: covered_width as i32,
+            top: 0,
+            right: width as i32,
+            bottom: height as i32,
+        });
+    }
+    if covered_height < height {
+        rects.push(RECT {
+            left: 0,
+            top: covered_height as i32,
+            right: covered_width.min(width) as i32,
+            bottom: height as i32,
+        });
+    }
+    rects
 }
 
 fn oversize_preview_placeholder(

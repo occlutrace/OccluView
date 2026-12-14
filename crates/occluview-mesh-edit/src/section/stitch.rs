@@ -1,8 +1,11 @@
-use super::kernel::{SectionPolyline, SectionResult, Segment};
-use glam::DVec3;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
+use glam::DVec3;
+
+use super::kernel::{SectionPolyline, SectionResult, Segment};
+
+/// Quantization scale: coordinates round to 1e-6 section units.
 const WELD_SCALE: f64 = 1.0e6;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -14,7 +17,7 @@ fn weld_key(point: DVec3) -> WeldKey {
     WeldKey([quant(point.x), quant(point.y), quant(point.z)])
 }
 
-/// Stitch loose segments into deterministically ordered polylines.
+/// Stitch loose segments into ordered polylines, dropping duplicates and degenerate welds.
 pub(super) fn stitch(mut segments: Vec<Segment>) -> SectionResult {
     if segments.is_empty() {
         return SectionResult::default();
@@ -82,7 +85,6 @@ impl Stitcher {
         }
     }
 
-    /// Walk every polyline in deterministic order.
     fn run(mut self) -> SectionResult {
         let mut polylines = Vec::new();
         for node in 0..self.points.len() {
@@ -108,7 +110,6 @@ impl Stitcher {
         self.incident[node].len()
     }
 
-    /// The far end of `segment` from `node`.
     fn other(&self, segment: usize, node: usize) -> usize {
         let (a, b) = self.seg_nodes[segment];
         if a == node {
@@ -132,7 +133,6 @@ impl Stitcher {
             .find(|seg| *seg != exclude && !self.used[*seg])
     }
 
-    /// Walk from `start` along `first`, through degree-2 nodes.
     fn walk(&mut self, start: usize, first: usize) -> SectionPolyline {
         let mut path = vec![start];
         let mut current = start;
@@ -171,7 +171,6 @@ fn intern_point(
     id
 }
 
-/// Node path to polyline, dropping the repeated closing node.
 fn finalize_path(points: &[DVec3], path: &[usize]) -> SectionPolyline {
     let closed = path.len() >= 3 && path.first() == path.last();
     let nodes = if closed {
@@ -183,7 +182,6 @@ fn finalize_path(points: &[DVec3], path: &[usize]) -> SectionPolyline {
     SectionPolyline { points, closed }
 }
 
-/// Order polylines by first point; empties last.
 fn cmp_first_point(a: &SectionPolyline, b: &SectionPolyline) -> Ordering {
     match (a.points.first(), b.points.first()) {
         (Some(pa), Some(pb)) => cmp_point(*pa, *pb),

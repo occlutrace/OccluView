@@ -1,9 +1,29 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-use crate::edit_mode::EditModeCommand;
-use glam::Vec3;
 use std::sync::Arc;
+
+use glam::Vec3;
+use occluview_core::SceneMeshId;
+
+use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::OccluViewApp;
+use crate::edit_mode::EditModeCommand;
+
+fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> glam::Affine3A {
+    app.workspace
+        .scenes
+        .first()
+        .unwrap()
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .find(|entry| entry.id() == layer)
+        .unwrap()
+        .transform
+}
 
 #[test]
 fn cancel_marks_restored_layers_unsaved_after_an_open_drag_or_export() {
@@ -93,7 +113,7 @@ fn cancel_keeps_the_session_retryable_when_another_edit_is_busy() {
     scene
         .document
         .edit_mode
-        .finish_layer_edit_error(token, "Canceled".into());
+        .finish_edit_error(token, "Canceled".into());
     scene.cancel_align_session(&ctx);
 
     assert!(!scene.tools.align.tool.is_armed());
@@ -108,4 +128,100 @@ fn cancel_keeps_the_session_retryable_when_another_edit_is_busy() {
         .all(|entry| entry.transform == glam::Affine3A::IDENTITY));
     assert_eq!(scene.document.edit_mode.undo_len(), 1);
     assert!(scene.document.unsaved_edit_layer_ids.contains(&moving));
+}
+
+#[test]
+fn cancel_puts_back_a_scan_added_during_the_session() {
+    let mut app = test_app("align-cancel-arrival");
+    let mut scene = named_scene("lower", 0.0);
+    push_named_layer(&mut scene, "upper", 5.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    let ctx = egui::Context::default();
+    app.active_context()
+        .expect("live test scene")
+        .arm_align_tool(&ctx);
+
+    let mut next = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("a scene")
+        .as_ref()
+        .clone();
+    let added = push_named_layer(&mut next, "rescan", 9.0);
+    app.active_context()
+        .expect("live test scene")
+        .set_scene(next, false);
+    let arrived = layer_pose(&app, added);
+
+    let mut moved = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("a scene")
+        .as_ref()
+        .clone();
+    for entry in moved.meshes_mut() {
+        if entry.id() == added {
+            entry.transform = glam::Affine3A::from_translation(glam::Vec3::new(3.0, -2.0, 1.0))
+                * entry.transform;
+        }
+    }
+    app.active_context()
+        .expect("live test scene")
+        .set_scene(moved, false);
+    assert_ne!(layer_pose(&app, added), arrived);
+
+    app.active_context()
+        .expect("live test scene")
+        .cancel_align_session(&ctx);
+    assert_eq!(layer_pose(&app, added), arrived);
+}
+
+#[test]
+fn done_keeps_the_moved_pose_as_one_undo_step() {
+    let mut app = test_app("align-done-keeps-pose");
+    let mut scene = named_scene("fixed", 0.0);
+    let moving = push_named_layer(&mut scene, "moving", 5.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut scene = app.active_context().expect("live test scene");
+    scene.arm_align_tool(&ctx);
+    scene.tools.align.drag = Some(crate::app::align::drag::AlignDrag {
+        layer: moving,
+        start: glam::Affine3A::IDENTITY,
+        grab_local: Vec3::ZERO,
+    });
+    scene.nudge_align_layer(moving, glam::Affine3A::from_translation(Vec3::X));
+    let moved = glam::Affine3A::from_translation(Vec3::X);
+    scene.finish_align_session(&ctx);
+
+    assert!(!scene.tools.align.tool.is_armed());
+    assert_eq!(scene.document.edit_mode.undo_len(), 1, "Done records the open drag once");
+    assert_eq!(
+        scene.scene_ui.status_message.as_deref(),
+        Some(scene.ui.locale.tr(crate::i18n::message_id!("align-session-kept")).as_str()),
+        "a moved session closes with the kept-poses message"
+    );
+    drop(scene);
+    assert_eq!(layer_pose(&app, moving), moved, "Done leaves the moved scan where it is");
+}
+
+#[test]
+fn cancel_without_movement_closes_the_session_without_history() {
+    let mut app = test_app("align-cancel-still");
+    let scene = named_scene("fixed", 0.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut scene = app.active_context().expect("live test scene");
+    scene.arm_align_tool(&ctx);
+    scene.cancel_align_session(&ctx);
+
+    assert!(!scene.tools.align.tool.is_armed());
+    assert_eq!(scene.document.edit_mode.undo_len(), 0, "an unchanged session records no history");
+    assert_eq!(
+        scene.scene_ui.status_message.as_deref(),
+        Some(scene.ui.locale.tr(crate::i18n::message_id!("align-session-closed")).as_str()),
+        "Cancel on an unchanged session reports a plain close"
+    );
 }

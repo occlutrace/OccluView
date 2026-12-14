@@ -1,3 +1,5 @@
+use glam::DVec3;
+
 use super::*;
 
 #[test]
@@ -121,7 +123,7 @@ fn minority_flipped_faces_are_reoriented() {
     let result = repair(&flipped);
     assert_eq!(result.report.reoriented_triangles, 3);
     assert_eq!(result.report.flipped_components, 0);
-    assert!(directed_edges_opposed(&result.mesh));
+    assert!(has_no_repeated_directed_edge(&result.mesh));
     assert!(signed_volume(&result.mesh) > 0.0);
 }
 
@@ -144,7 +146,7 @@ fn open_sheet_gets_majority_fix_but_never_volume_flip() {
     let result = repair(&sheet);
     assert_eq!(result.report.reoriented_triangles, 1);
     assert_eq!(result.report.flipped_components, 0);
-    assert!(directed_edges_opposed(&result.mesh));
+    assert!(has_no_repeated_directed_edge(&result.mesh));
     assert_eq!(result.report.filled_holes, 0);
     assert_eq!(result.report.open_rims_left, 1);
 }

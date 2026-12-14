@@ -1,6 +1,6 @@
-//! Bridge from the frame thread to the persistent sculpt worker.
-//!
-//! Valid output is applied before a terminal failure is reported.
+//! Bridge from the frame thread to the persistent sculpt worker: polling, flushing
+//! topology and vertex updates into the render targets, committing finished strokes,
+//! and reporting terminal failures.
 
 use std::sync::Arc;
 
@@ -9,7 +9,7 @@ use occluview_core::{Mesh, SceneMeshId};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use super::super::{AppErrorAction, AppErrorDialog, EditModeCommand, SceneContext};
-use crate::sculpt::sculpt_worker::{SculptCompletion, SculptFailure, SculptUpdate};
+use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate};
 
 /// Result of pushing one sculpt delta into the render targets.
 enum SculptFlushOutcome {
@@ -71,7 +71,6 @@ impl SceneContext<'_> {
 
     fn retry_pending_sculpt_finish(&mut self, ctx: &egui::Context) {
         if self.tools.sculpt.finish_retry {
-            let _ = self.flush_retained_sculpt_samples();
             let _ = self.commit_sculpt_stroke(ctx);
         }
     }
@@ -155,7 +154,8 @@ impl SceneContext<'_> {
         self.complete_pending_history_navigation(ctx);
     }
 
-    /// Clear the unsaved-stroke marker once the worker has no queued or running work.
+    /// Clear the unsaved-stroke marker once the sculpt tool is idle: no open stroke,
+    /// pending presses, preparation, worker output, pending finish or pending history step.
     pub(in crate::app) fn settle_sculpt_work_marker(&mut self) {
         if !self.document.unsaved_sculpt_stroke {
             return;
@@ -324,7 +324,8 @@ impl SceneContext<'_> {
     }
 
     /// Push uncommitted geometry into the prepared live viewport; `None` when a worker,
-    /// geometry, target or lock is unavailable, `Some(false)` when the GPU rejects the write.
+    /// geometry, target or lock is unavailable, `Some(false)` when the GPU rejects the
+    /// write, and `Some(true)` when there is nothing uncommitted to push.
     pub(in crate::app) fn push_sculpt_shadow_live(&self) -> Option<bool> {
         let worker = self.tools.sculpt.worker.as_ref()?;
         let live_viewport = self.render.live_viewport.as_ref()?;
@@ -344,8 +345,10 @@ impl SceneContext<'_> {
     }
 
     /// Finish the drag: the worker builds the mesh off-thread and the next poll commits it.
-    /// Returns `false` while samples remain retained or the worker rejects the
-    /// finish; the stroke is kept for retry.
+    /// Returns `true` when no stroke is open or the worker accepted the finish. Returns
+    /// `false` while retained samples or a rejected finish defer the stroke to a later poll,
+    /// and when the worker is gone: that path drops the stroke, invalidates the session and
+    /// reports it in the status line.
     pub(in crate::app) fn commit_sculpt_stroke(&mut self, ctx: &egui::Context) -> bool {
         let _ = self.flush_retained_sculpt_samples();
         if self
@@ -459,7 +462,7 @@ impl SceneContext<'_> {
             let _ = self
                 .document
                 .edit_mode
-                .finish_layer_edit_error(token, "sculpt commit failed".to_string());
+                .finish_edit_error(token, "sculpt commit failed".to_string());
             false
         }
     }
@@ -520,7 +523,7 @@ mod tests {
     #[test]
     fn a_terminal_failure_raises_the_error_dialog() {
         use crate::i18n::LocaleManager;
-        use crate::sculpt::sculpt_worker::SculptFailure;
+        use crate::sculpt::worker::SculptFailure;
 
         let locale = LocaleManager::for_tests();
         let failure = SculptFailure::WorkerStatePoisoned;

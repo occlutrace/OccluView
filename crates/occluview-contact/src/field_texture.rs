@@ -1,32 +1,21 @@
-//! Packing the signed contact field into an `Rgba8Unorm` texture for the GPU.
-//!
-//! Each texel holds the little-endian byte pattern of one `f32`, not a color.
-//! A four-byte float format is not filterable beside the base-color sampler, so
-//! the vertex shader reads the texels with `textureLoad` and rebuilds the value,
-//! and the varying interpolates that scalar. Packed bytes must never be sampled
-//! or filtered as color channels. Non-finite values and row padding hold
-//! [`FIELD_FAR_SENTINEL_MM`].
+//! Pack the signed contact field into an `Rgba8Unorm` texture as little-endian `f32` bytes, not colors.
 
-/// Sentinel for an unmeasured vertex or an unused texel, in millimeters; it is
-/// past every law's paint gate, so it never paints. It is not a measurement.
+/// Sentinel for an unmeasured vertex or unused texel, in millimeters; past every shipped law's paint gate and not a measurement.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 /// Row-major texels holding the packed signed field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldTexels {
-    /// Little-endian `f32` field values, four bytes per texel.
+    /// Four little-endian `f32` bytes per texel, row-major.
     pub rgba: Vec<u8>,
-    /// Texels per row; vertex `i` lives at `(i % width, i / width)`.
+    /// Texel columns; at least 1.
     pub width: u32,
-    /// Number of rows; unused cells in the last row hold the sentinel.
+    /// Texel rows; at least 1.
     pub height: u32,
 }
 
-/// Pack signed values row-major into rows of at most `max_width` texels, one
-/// little-endian `f32` per texel, and fill unused cells with
-/// [`FIELD_FAR_SENTINEL_MM`]. Non-finite values are written as the sentinel.
-/// `max_width` is clamped to at least one and to the value count; an empty
-/// input yields a 1x1 sentinel texture.
+/// Pack values row-major into rows up to `max_width` texels, never wider than the count; width zero means one texel per row.
+/// Empty input yields one sentinel texel; non-finite values and padding hold [`FIELD_FAR_SENTINEL_MM`].
 pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     let count = values.len();
     if count == 0 {

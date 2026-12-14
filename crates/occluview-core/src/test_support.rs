@@ -1,7 +1,5 @@
-//! Fixtures and setup helpers for workspace tests; crates that enable the
-//! `test-support` feature can use them in their own tests. Mesh fixtures
-//! report rejected data through `Option`/`Result`; the render guard panics
-//! rather than run with a broken runtime directory.
+//! Fixtures and setup helpers for workspace tests; available to this crate's tests and to dependents that enable the `test-support` feature.
+// Fixture signatures document inputs and outputs only; error and panic sections are omitted.
 #![allow(clippy::missing_errors_doc, clippy::missing_panics_doc)]
 
 mod files;

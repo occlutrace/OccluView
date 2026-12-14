@@ -66,7 +66,11 @@ pub(super) fn sample_guard(
     }
 }
 
-pub(super) fn sample_input(session_id: u64, generation: u64, radius_mm: f32) -> BridgeSplitJobInput {
+pub(super) fn sample_input(
+    session_id: u64,
+    generation: u64,
+    radius_mm: f32,
+) -> BridgeSplitJobInput {
     BridgeSplitJobInput {
         mesh: Arc::new(sample_mesh()),
         transform: Affine3A::IDENTITY,

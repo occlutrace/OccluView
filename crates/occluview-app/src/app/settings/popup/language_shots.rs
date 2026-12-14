@@ -1,7 +1,7 @@
 //! Wireframe snapshots of the language selector in every embedded locale.
 
 use super::*;
-use super::language::selected_language_summary;
+use super::language::language_header;
 
 fn shot_screen() -> egui::Rect {
     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 900.0))
@@ -100,7 +100,7 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
     for tag in EMBEDDED_TAGS {
         let ctx = egui::Context::default();
         ctx.set_visuals(crate::ui::app_chrome::viewer_visuals(
-            crate::app_settings::ThemePreference::Light,
+            ThemePreference::Light,
         ));
         ctx.all_styles_mut(|style| style.animation_time = 0.0);
         let mut manager = LocaleManager::for_tests();
@@ -109,23 +109,25 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
         }
 
         let (_, trigger) = settings_frame(&ctx, &manager, Vec::new())?;
-        let closed = click(&ctx, &manager, trigger.center())?;
+        let _ = click(&ctx, &manager, trigger.center())?;
+        let (visible, _) = settings_frame(&ctx, &manager, Vec::new())?;
+        let header = language_header(&manager);
+        let header_center = text_center(&visible, &header)?;
         crate::i18n::shots::save_shot_with_texts(
             &format!("settings-language-closed-{tag}"),
             &ctx,
-            closed,
+            visible,
             480,
             900,
         );
 
-        let (visible, _) = settings_frame(&ctx, &manager, Vec::new())?;
-        let header = format!(
-            "{} · {}",
-            manager.text(crate::i18n::message_id!("settings-language-label")),
-            selected_language_summary(&manager)
-        );
-        let open = click(&ctx, &manager, text_center(&visible, &header)?)?;
+        let _ = click(&ctx, &manager, header_center)?;
         assert!(egui::Popup::is_id_open(&ctx, settings_popup_id()));
+        let (open, _) = settings_frame(&ctx, &manager, Vec::new())?;
+        assert!(
+            text_center(&open, crate::i18n::endonym(tag)).is_ok(),
+            "the {tag} language list should render"
+        );
         crate::i18n::shots::save_shot_with_texts(
             &format!("settings-language-open-{tag}"),
             &ctx,

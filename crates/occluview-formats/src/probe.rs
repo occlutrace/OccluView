@@ -1,12 +1,16 @@
-//! Format detection by extension + magic bytes.
+//! Format detection from the optional extension and the leading bytes.
+//!
+//! [`probe`] checks content first: a UTF-8 BOM is ignored; an exact binary STL length,
+//! `glTF` or ZIP magic, a PLY signature, `OFF`, a `solid` prefix, or a leading JSON object
+//! give the kind without the extension. The extension is consulted only when no signature
+//! matches, and [`FormatKind::Threemf`] is recognized but not read by this build.
 
 use crate::error::FormatError;
 
-/// Mesh container format reported by [`probe`] and [`by_extension`]; a kind may
-/// still be deferred by the importer.
+/// Mesh container format; a kind may still be deferred by the importer.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
-    /// Binary or ASCII STL.
+    /// ASCII or binary STL.
     Stl,
     /// ASCII or binary PLY.
     Ply,
@@ -14,9 +18,9 @@ pub enum FormatKind {
     Obj,
     /// glTF JSON or the GLB binary container.
     Gltf,
-    /// 3MF ZIP package, recognized but not read by this build.
+    /// Recognized but not read by this build.
     Threemf,
-    /// ASCII or binary OFF.
+    /// OFF polygon mesh.
     Off,
 }
 
@@ -34,28 +38,25 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`; `magic` must be the
-/// whole file because binary STL is recognized by exact size.
+/// Detect the format, preferring `magic` over `extension`; binary STL matches only
+/// when `magic` is the whole file, and `extension` is lowercase without a leading dot.
 ///
 /// # Errors
-/// Returns [`FormatError::Unsupported`] when neither magic nor extension names a known format.
+/// Returns [`FormatError::Unsupported`] when neither names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
-    // A leading BOM is metadata before either a text signature or a binary STL header.
-    let text_magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
-
+    // A binary STL header is arbitrary bytes and may start with the BOM bytes.
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
     }
-    if text_magic.len() != magic.len() && crate::stl::binary_layout_matches(text_magic) {
+    let magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
+    if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
     }
-    let magic = text_magic;
 
     if magic.len() >= 4 {
         if &magic[..4] == b"glTF" {
             return Ok(FormatKind::Gltf);
         }
-        // ZIP local-file magic, used by 3MF.
         if magic[..4] == [0x50, 0x4B, 0x03, 0x04] {
             return Ok(FormatKind::Threemf);
         }
@@ -70,8 +71,11 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
     if magic.starts_with(b"OFF") {
         return Ok(FormatKind::Off);
     }
-    if magic.starts_with(b"solid") {
-        // Binary STL headers may also start with `solid`; the reader disambiguates.
+    if magic
+        .get(..5)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"solid"))
+    {
+        // A binary header may also start with `solid`; the reader disambiguates.
         return Ok(FormatKind::Stl);
     }
     if magic.get(first_non_whitespace(magic, 0)) == Some(&b'{') {
@@ -184,6 +188,18 @@ mod tests {
     }
 
     #[test]
+    fn probe_detects_binary_stl_whose_header_starts_with_bom_bytes() {
+        let mut header = [0u8; 80];
+        header[..3].copy_from_slice(&[0xEF, 0xBB, 0xBF]);
+        let bytes = occluview_core::test_support::binary_stl_with_header(&header, &[[0.0; 12]]);
+        assert_eq!(
+            probe(Some("ply"), &bytes).unwrap(),
+            FormatKind::Stl,
+            "the raw 80-byte header may begin with BOM bytes"
+        );
+    }
+
+    #[test]
     fn probe_detects_bom_prefixed_binary_stl_before_a_wrong_extension() {
         let mut bytes = vec![0xEF, 0xBB, 0xBF];
         bytes.extend_from_slice(&occluview_core::test_support::binary_stl(&[[0.0; 12]]));
@@ -207,5 +223,13 @@ mod tests {
         let mut bad = vec![0u8; 84];
         bad[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(!crate::stl::binary_layout_matches(&bad));
+    }
+
+    #[test]
+    fn probe_recognizes_uppercase_ascii_stl_solid_magic() {
+        assert_eq!(
+            probe(None, b"SOLID name\nfacet normal 0 0 1\n").unwrap(),
+            FormatKind::Stl
+        );
     }
 }

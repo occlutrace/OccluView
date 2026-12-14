@@ -1,13 +1,11 @@
-//! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture, view, sampler and
-//! group-2 bind group.
+//! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture with its group-2 bind group.
 
 use occluview_core::MeshTexture;
 
 use crate::contact_texture::{inert_field_texture, white_base};
 use crate::pipeline::Renderer;
 
-/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or
-/// `limit` is 0.
+/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or `limit` is 0.
 fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     if limit == 0 || (tex.width <= limit && tex.height <= limit) {
         return None;
@@ -51,7 +49,6 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     Some(MeshTexture::new(width, height, rgba))
 }
 
-/// Group-2 bind group: base view, sampler, and contact field view.
 pub(crate) fn texture_bind_group(
     renderer: &Renderer,
     label: &'static str,
@@ -94,15 +91,11 @@ pub(crate) fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -
 }
 
 /// A texture resident on the GPU with its view, sampler and group-2 bind group.
-///
-/// Only `bind_group` and the `view`/`sampler` accessors are read. The other
-/// fields own the handles the bind group was created from.
 pub struct GpuTexture {
     #[allow(dead_code)]
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     sampler: wgpu::Sampler,
-    /// Inert 1x1 contact-field sentinel at binding 2.
     #[allow(dead_code)]
     contact_field: wgpu::Texture,
     #[allow(dead_code)]
@@ -112,7 +105,6 @@ pub struct GpuTexture {
 }
 
 impl GpuTexture {
-    /// Build a resident texture from its base texture, view and sampler.
     #[allow(clippy::too_many_arguments)]
     fn with_base_texture(
         renderer: &Renderer,
@@ -164,11 +156,7 @@ impl GpuTexture {
         )
     }
 
-    /// Upload `tex` with linear filtering and clamp-to-edge on all axes.
-    ///
-    /// A texture larger than the device's 2D limit is first boxed down to fit;
-    /// the uploaded copy keeps these sampler settings. A zero-sized texture
-    /// yields the white fallback.
+    /// Upload `tex`, boxing it to the device limit; a zero-sized texture yields the fallback.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -192,8 +180,7 @@ impl GpuTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            // `Rgba8Unorm`, not sRGB: texel bytes are sampled as stored,
-            // with no sRGB decode.
+            // `Rgba8Unorm`, not sRGB: texel bytes are sampled as stored.
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],

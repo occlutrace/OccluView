@@ -26,6 +26,7 @@ fn missing_marker(id: &str) -> String {
     format!("⟦{id}⟧")
 }
 
+/// Fluent message id produced by the build-time `message_id!` macro.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub(crate) struct MessageId(&'static str);
 
@@ -44,23 +45,32 @@ pub(crate) fn platform_shortcut_text(text: &str) -> String {
     platform_shortcut_text_for(text, cfg!(target_os = "macos"))
 }
 
-/// Apply the macOS key names when `macos` is true; otherwise collapse the
-/// catalog's `Strg/⌘` to `Strg`.
+/// Apply the macOS key names when `macos` is true; otherwise collapse each
+/// modifier pair to its PC name.
 fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
-    if !macos {
-        return text.replace("Strg/⌘", "Strg");
-    }
+    let pairs: &[(&str, &str)] = if macos {
+        &[
+            ("Ctrl/Command", "⌘"),
+            ("Ctrl/Cmd", "⌘"),
+            ("Strg/Command", "⌘"),
+            ("Strg/Cmd", "⌘"),
+            ("Strg/⌘", "⌘"),
+            ("Ctrl/⌘", "⌘"),
+            ("Ctrl", "⌘"),
+            ("Strg", "⌘"),
+        ]
+    } else {
+        &[
+            ("Ctrl/Command", "Ctrl"),
+            ("Ctrl/Cmd", "Ctrl"),
+            ("Strg/Command", "Strg"),
+            ("Strg/Cmd", "Strg"),
+            ("Strg/⌘", "Strg"),
+            ("Ctrl/⌘", "Ctrl"),
+        ]
+    };
     let mut rendered = text.to_owned();
-    for (source, native) in [
-        ("Ctrl/Command", "⌘"),
-        ("Ctrl/Cmd", "⌘"),
-        ("Strg/Command", "⌘"),
-        ("Strg/Cmd", "⌘"),
-        ("Strg/⌘", "⌘"),
-        ("Ctrl/⌘", "⌘"),
-        ("Ctrl", "⌘"),
-        ("Strg", "⌘"),
-    ] {
+    for &(source, native) in pairs {
         rendered = rendered.replace(source, native);
     }
     rendered
@@ -68,6 +78,7 @@ fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
 
 pub(crate) const NATIVE_TITLE_KEY: MessageId = message_id!("app-window-title");
 
+/// Display name of `tag` in its own language; unknown tags return `tag`.
 pub(crate) fn endonym(tag: &'static str) -> &'static str {
     match tag {
         "en" => "English",
@@ -96,6 +107,8 @@ pub(crate) struct StartupSnapshot {
     pub diagnostic: Option<SidecarDiagnostic>,
 }
 
+/// Embedded catalogs and the resolved language state; missing messages fall back
+/// to English and a missing English id renders the `⟦id⟧` marker.
 pub(crate) struct LocaleManager {
     catalogs: HashMap<&'static str, Catalog>,
     fallback: Catalog,
@@ -123,6 +136,7 @@ impl LocaleManager {
         (catalogs, fallback)
     }
 
+    /// Load catalogs, saved preference and OS locale; `None` means `Auto` with no diagnostic.
     pub(crate) fn startup(
         state_dir: Option<&Path>,
         source: &dyn os::OsLocaleSource,
@@ -258,7 +272,6 @@ impl LocaleManager {
             .unwrap_or_else(|| missing_marker(id))
     }
 }
-
 
 #[cfg(test)]
 mod tests;

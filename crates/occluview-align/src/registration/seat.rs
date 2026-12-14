@@ -1,5 +1,4 @@
 //! Seating a moving surface on a fixed one from a nearby start.
-//! Each reach runs point-to-plane rounds with Tukey-weighted correspondences.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -10,35 +9,24 @@ use super::cloud::Cloud;
 use super::solve::PlaneSystem;
 use crate::{RefinementTermination, Rigid, SurfaceIndex};
 
-/// A step whose turn at one RMS radius plus pivot shift is below this, in
-/// millimeters, ends the current reach.
+/// Step below which a reach ends, in millimeters.
 const SETTLED_MM: f64 = 2e-4;
 
-/// Fewer weighted pairs than this do not determine a motion.
 const MIN_PAIRS: usize = 12;
 
-/// A surface sample with its outward normal and the area it stands for.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Probe {
-    /// Position in the work frame, in millimeters.
     pub position: DVec3,
-    /// Unit outward normal.
     pub normal: DVec3,
-    /// Area this sample stands for, in square millimeters.
     pub area: f64,
 }
 
 /// A surface that can be queried under a pose.
 pub(super) trait Target: Sync {
-    /// Per-thread query state.
     type Scratch;
-    /// Fresh query state for the current thread.
     fn scratch(&self) -> Self::Scratch;
     /// Nearest point within `reach` and its outward normal.
-    ///
-    /// `None` when no complete hit is within `reach`, on the open border of an
-    /// indexed surface, or when the scratch state is unavailable or the query was
-    /// interrupted.
+    /// `None` when no complete hit is within `reach` or on the open border.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
@@ -46,9 +34,6 @@ pub(super) trait Target: Sync {
         reach: f64,
     ) -> Option<(DVec3, DVec3)>;
     /// Non-negative standoff within `reach` and the outward normal at the hit.
-    ///
-    /// `Cloud` measures to the nearest representative's tangent plane; `Exact`
-    /// measures the Euclidean distance to the nearest surface point.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -60,14 +45,11 @@ pub(super) trait Target: Sync {
 impl Target for Cloud {
     type Scratch = ();
     fn scratch(&self) {}
-    /// Nearest representative within `reach`.
     fn nearest(&self, (): &mut (), position: DVec3, reach: f64) -> Option<(DVec3, DVec3)> {
         let (ordinal, _) = Cloud::nearest(self, position, reach)?;
         let point = &self.points[ordinal as usize];
         Some((point.position, point.normal))
     }
-    /// Distance to the representative's tangent plane, or `None` more than 1.5
-    /// spacings beside the patch or past `reach`.
     fn distance(&self, (): &mut (), position: DVec3, reach: f64) -> Option<(f64, DVec3)> {
         let (ordinal, offset) = self.surface_distance(position, reach)?;
         Some((offset, self.points[ordinal as usize].normal))
@@ -85,7 +67,6 @@ impl Target for Exact<'_> {
     fn scratch(&self) -> Self::Scratch {
         SurfaceQueryScratch::new(self.control).ok()
     }
-    /// Nearest surface point within `reach`, or `None` on the open border.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
@@ -100,7 +81,6 @@ impl Target for Exact<'_> {
             _ => None,
         }
     }
-    /// Euclidean distance to the nearest surface point.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -116,27 +96,23 @@ impl Target for Exact<'_> {
 pub(super) struct Meet {
     /// -1 when the surfaces meet facing opposite ways.
     pub sign: f64,
-    /// Least cosine between the turned moving normal and the target normal.
+    /// Smallest accepted `sign` times the cosine between the normals.
     pub facing: f64,
 }
 
 impl Meet {
-    /// Whether the turned moving normal and the fixed normal face the way the surfaces meet.
+    /// Whether `sign` times the cosine between the normals is at least `facing`.
     pub(super) fn allows(self, moving: DVec3, fixed: DVec3) -> bool {
         moving.dot(fixed) * self.sign >= self.facing
     }
 }
 
-/// Plan of one seating: `rounds` rounds at each reach in order. `stop` is
-/// checked before each round and again after its pairing, where a stop discards
-/// the round.
+/// Plan of one seating: reaches, rounds per reach, and the stop check.
 pub(super) struct Schedule<'a> {
     pub meet: Meet,
     /// Reaches in millimeters, applied in order.
     pub reaches: &'a [f64],
-    /// Rounds per reach.
     pub rounds: u32,
-    /// Returns the stop that ends seating.
     pub stop: &'a (dyn Fn() -> Option<RefinementTermination> + Sync),
 }
 
@@ -144,9 +120,7 @@ pub(super) struct Schedule<'a> {
 pub(super) struct Seated {
     /// Pose after the last completed round, or the start when no round ran.
     pub pose: Rigid,
-    /// Completed rounds across all reaches.
     pub rounds: u32,
-    /// Why seating ended.
     pub termination: RefinementTermination,
 }
 
@@ -186,7 +160,6 @@ pub(super) fn pairs<T: Target>(
         .collect()
 }
 
-/// One round's normal equations and the radius its turn is measured at.
 struct Round {
     system: PlaneSystem,
     pairs: usize,
@@ -196,7 +169,6 @@ struct Round {
 }
 
 impl Round {
-    /// Build the normal equations and the turn radius from paired probes.
     fn from_pairs(found: &[Option<Pair>]) -> Self {
         let (mut pivot, mut total, mut pairs) = (DVec3::ZERO, 0., 0usize);
         for (at, _, _, weight) in found.iter().flatten() {
@@ -219,8 +191,7 @@ impl Round {
     }
 }
 
-/// Area of `probes` on `target` under `pose`, weighted down to nothing at
-/// `reach`; zero when no probe reaches.
+/// Weighted area of `probes` reaching `target` under `pose`; zero when none reach.
 pub(super) fn support<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -250,10 +221,6 @@ pub(super) fn support<T: Target>(
 }
 
 /// Seat `probes` on `target` from `start`.
-///
-/// Runs `schedule.rounds` rounds at each reach in order and ends a reach when a
-/// step falls below [`SETTLED_MM`]. A stop request ends seating and leaves the last
-/// pose in place.
 pub(super) fn seat<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -325,7 +292,10 @@ mod tests {
     fn bumpy(spacing: f64) -> Cloud {
         let height = |x: f64, y: f64| (x * 0.9).sin() * 1.5 + (y * 0.6).cos() * (x * 0.3).sin();
         let at = |i: usize, j: usize| {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "test grid indices are small integers"
+            )]
             let (x, y) = (i as f64 * 0.25, j as f64 * 0.25);
             DVec3::new(x, y, height(x, y))
         };
@@ -435,5 +405,18 @@ mod tests {
         assert_eq!(seated.termination, RefinementTermination::Cancelled);
         assert_eq!(seated.rounds, 0);
         assert_eq!(seated.pose, start);
+    }
+
+    #[test]
+    fn support_is_zero_when_no_probe_reaches() {
+        let fixed = bumpy(0.5);
+        let all = probes(&fixed, |_| true);
+        let meet = Meet {
+            sign: 1.,
+            facing: 0.5,
+        };
+        let far = Rigid::new(DQuat::IDENTITY, DVec3::new(0., 0., 10.));
+        assert_eq!(support(&all, &fixed, far, 1., meet), 0.);
+        assert!(support(&all, &fixed, Rigid::IDENTITY, 1., meet) > 0.);
     }
 }

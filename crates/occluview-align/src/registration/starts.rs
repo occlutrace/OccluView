@@ -12,19 +12,14 @@ use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
 
-/// Radii of the two descriptions, in cloud spacings.
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
 
-/// Points of each side that ask for a look-alike.
 const ASKED_PER_SIDE: usize = 4_000;
 
-/// Most descriptor pairs passed to consensus.
 const MATCH_LIMIT: usize = 6_000;
 
-/// Most motions requested from the consensus stage.
 const MOTION_LIMIT: usize = 12;
 
-/// Probes over which two poses are compared.
 const COMPARED: usize = 512;
 
 /// A motion to seat, in the work frame.
@@ -35,13 +30,13 @@ pub(super) struct Start {
     pub proposal: u32,
     /// -1 when the surfaces are to meet facing opposite ways.
     pub sign: f64,
-    /// Kept past `most` by the shortlist unless it duplicates a kept start.
     pub given: bool,
+    /// Tukey-weighted probe area in both directions, in square millimeters.
     pub support: f64,
     pub termination: RefinementTermination,
 }
 
-/// Starts in proposal order with per-family ordinals.
+/// Starts in insertion order, with a per-family proposal ordinal.
 #[derive(Default)]
 pub(super) struct Starts(pub Vec<Start>);
 
@@ -59,15 +54,13 @@ impl Starts {
         });
     }
 
-    /// Ordinal for the next start of `origin`.
     pub(super) fn next_proposal(&self, origin: SeedOrigin) -> u32 {
         let count = self.0.iter().filter(|start| start.origin == origin).count();
         u32::try_from(count).unwrap_or(u32::MAX)
     }
 }
 
-/// RMS distance between where two poses put the probes, over up to `COMPARED`
-/// probes at a fixed stride; zero when `probes` is empty.
+/// RMS displacement of the probes under the two poses; zero when `probes` is empty.
 pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     let stride = probes.len().div_ceil(COMPARED).max(1);
     let (mut sum, mut count) = (0., 0.);
@@ -84,9 +77,7 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts, no two with the same facing sign closer
-/// than `same`, plus given starts that duplicate no kept one. Ties break by family
-/// order, then proposal.
+/// Keep the best-supported `most` starts, with no two same-sign starts closer than `same`.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -107,8 +98,7 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Poses turning the principal axes of `moving` onto those of `fixed` with the
-/// centers brought together; four axis-sign variants, minus any non-finite pose.
+/// Poses turning `moving`'s principal axes onto `fixed`'s, centers together; four sign variants.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -146,7 +136,6 @@ pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     .collect()
 }
 
-/// A cloud with its shape descriptions at the two search radii.
 pub(super) struct Described<'a> {
     cloud: &'a Cloud,
     descriptions: Vec<Descriptor>,
@@ -162,15 +151,14 @@ impl<'a> Described<'a> {
     }
 }
 
-/// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite
-/// ways. Empty when `stop` fires before consensus; otherwise the motions found so
-/// far are returned.
+/// Motions where look-alike places agree; empty when `stop` fires before consensus.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,
     sign: f64,
     stop: &(dyn Fn() -> bool + Sync),
 ) -> Vec<Hypothesis> {
+    // Only the moving normals are flipped, so `fixed` must be described with sign 1.
     let moving = Described::new(moving, sign);
     if stop() {
         return Vec::new();
@@ -198,9 +186,7 @@ pub(super) fn look_alike(
     consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
-/// The operator's landmarks as a motion in the work frame.
-///
-/// `None` when no pairs were given; `Some(Err)` when the fit refuses them.
+/// The operator's landmarks as a motion in the work frame; `Some(Err)` when the fit refuses them.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,

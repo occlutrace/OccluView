@@ -2,7 +2,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 
-use crate::sculpt::sculpt_tool::{DabFailure, DabOutcome, SculptSession};
+use crate::sculpt::tool::{DabFailure, DabOutcome, SculptSession};
 
 use super::queue::SculptCommandQueue;
 use super::{DabDispatchClock, SculptCommand, SculptCompletion, SculptFailure, WorkerState};
@@ -15,6 +15,7 @@ pub(super) fn run_worker(
 ) {
     let mut dose_clock = DabDispatchClock::default();
     while let Some(command) = queue.next_command() {
+        #[cfg(test)]
         maybe_panic_for_tests(&state);
         if state.stopping.load(Ordering::Acquire) {
             queue.mark_idle();
@@ -60,32 +61,15 @@ pub(super) fn run_worker(
                 dose,
             } => {
                 state.begin_geometry_update();
-                let Some(outcome) = pool.install(|| {
+                let outcome = pool.install(|| {
                     session.apply_dab_cancellable(stroke, mode, &state.stopping, tip, axis, dose)
-                }) else {
-                    state.finish_geometry_update();
-                    queue.mark_idle();
-                    break;
-                };
+                });
                 if state.stopping.load(Ordering::Acquire) {
                     state.finish_geometry_update();
                     queue.mark_idle();
                     break;
                 }
-                if let Some(failure) = outcome.failure {
-                    state.set_error(sculpt_failure_from_dab(failure));
-                    state.finish_geometry_update();
-                    queue.mark_idle();
-                    break;
-                }
-                if let Some(delta) = outcome.topology_delta {
-                    state.record_topology(delta);
-                } else {
-                    state.record_touched(outcome.touched, outcome.dirty_triangles);
-                }
-                state.finish_geometry_update();
-                if state.has_error() {
-                    queue.mark_idle();
+                if !publish_outcome(outcome, &state, &queue) {
                     break;
                 }
             }
@@ -235,16 +219,12 @@ fn publish_outcome(
 }
 
 #[cfg(test)]
-#[allow(clippy::panic)]
 fn maybe_panic_for_tests(state: &WorkerState) {
     assert!(
         !state.panic_on_next_command.swap(false, Ordering::AcqRel),
         "sculpt worker body panicked for the test"
     );
 }
-
-#[cfg(not(test))]
-fn maybe_panic_for_tests(_state: &WorkerState) {}
 
 pub(super) fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
     if let Some(message) = payload.downcast_ref::<&str>() {

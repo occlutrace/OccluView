@@ -14,7 +14,10 @@ fn dab_into(mask: &mut [u8], positions: &[f32], pose: Rigid, edit: &MaskEdit) ->
 fn line(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "test line index is a small integer"
+            )]
             let x = index as f32;
             [x, 0.0, 0.0]
         })
@@ -112,6 +115,23 @@ fn a_short_mask_leaves_the_rest_of_the_mesh_alone() {
 }
 
 #[test]
+fn vertices_without_a_position_are_skipped() {
+    let positions = line(3);
+    let mut mask = vec![INCLUDED; 10];
+    let mut touched = Vec::new();
+    let changed = apply_brush(
+        &mut mask,
+        &positions,
+        Rigid::IDENTITY,
+        &dab(0.0, 100.0, false),
+        &mut touched,
+    );
+    assert_eq!(changed, 3);
+    assert_eq!(touched, vec![0, 1, 2]);
+    assert!(mask[3..].iter().all(|slot| *slot == INCLUDED));
+}
+
+#[test]
 fn a_non_finite_or_empty_brush_is_ignored() {
     let positions = line(10);
     let mut mask = vec![INCLUDED; 10];
@@ -130,6 +150,20 @@ fn a_non_finite_or_empty_brush_is_ignored() {
         ),
         0
     );
+    assert!(mask.iter().all(|slot| *slot == INCLUDED));
+}
+
+#[test]
+fn a_non_finite_or_negative_radius_is_ignored() {
+    let positions = line(10);
+    let mut mask = vec![INCLUDED; 10];
+    for radius in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN, -1.0] {
+        assert_eq!(
+            dab_into(&mut mask, &positions, Rigid::IDENTITY, &dab(5.0, radius, false)),
+            0,
+            "radius {radius} must be refused"
+        );
+    }
     assert!(mask.iter().all(|slot| *slot == INCLUDED));
 }
 

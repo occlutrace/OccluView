@@ -9,17 +9,21 @@ const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
 // Radio sentinel for the System row; never a catalog tag.
 const SYSTEM_LANGUAGE_OPTION: &str = "__system_language__";
 
+pub(super) fn language_header(locale: &LocaleManager) -> String {
+    format!(
+        "{} · {}",
+        locale.text(crate::i18n::message_id!("settings-language-label")),
+        selected_language_summary(locale)
+    )
+}
+
 /// Inline selector. It must not open another popup.
 pub(super) fn language_section(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
     action: &mut Option<SettingsAction>,
 ) {
-    let header = format!(
-        "{} · {}",
-        locale.text(crate::i18n::message_id!("settings-language-label")),
-        selected_language_summary(locale)
-    );
+    let header = language_header(locale);
     ui.scope(|ui| {
         ui.spacing_mut().interact_size.y = super::ROW_HEIGHT;
         ui.visuals_mut().collapsing_header_frame = true;

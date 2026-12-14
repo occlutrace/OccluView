@@ -1,5 +1,4 @@
 //! Deviation color ramp tests.
-#![allow(clippy::expect_used)]
 
 use super::ramp::MAGNITUDE_RAMP;
 use super::test_support::{all_measured, HOT_RGBA, ZERO_RGBA};
@@ -59,6 +58,14 @@ fn the_magnitude_ramp_is_blue_at_nothing_and_hot_at_the_scale() {
         colors[1], colors[2],
         "magnitude ignores which side the surface sits on"
     );
+}
+
+#[test]
+fn the_magnitude_ramp_lands_on_the_hot_stop() {
+    let settings = RampSettings::default();
+    let color = ramp_color(settings.scale_mm, &settings);
+    assert_eq!(color, HOT_RGBA);
+    assert_ne!(color, ZERO_RGBA);
 }
 
 #[test]

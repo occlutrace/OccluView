@@ -1,17 +1,13 @@
-//! Collapsing penetration patches to one depth. A patch is a connected group
-//! of vertices deeper than the penetration epsilon, chained by Euclidean
-//! distance within [`FLATTEN_CHAIN_RADIUS_MM`]; grouping ignores mesh topology.
-//! Every member takes the value of the deepest vertex in its patch.
+//! Collapsing penetration patches to one depth, chained by distance within [`FLATTEN_CHAIN_RADIUS_MM`].
 
 use glam::DVec3;
 
 use crate::components::connected_components;
 
-/// Chaining radius for per-patch flattening, in millimeters.
+/// Distance at which two penetrating vertices join one patch, in millimeters; connectivity ignores mesh topology.
 const FLATTEN_CHAIN_RADIUS_MM: f64 = 0.75;
 
-/// Collapse every connected penetration patch to its peak depth. Leaves `signed_mm`
-/// untouched on fewer than two penetrating vertices or invalid input.
+/// Collapse each connected penetration patch to its deepest value; entries not deeper than the penetration epsilon and the whole slice when fewer than two penetrate or a position is unusable stay unchanged.
 pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f32]) {
     let mut penetrating: Vec<usize> = Vec::new();
     for (index, value) in signed_mm.iter().enumerate() {
@@ -55,7 +51,6 @@ pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f3
     }
 }
 
-/// Vertex positions for `penetrating`, or `None` on an out-of-range index or non-finite position.
 fn collect_member_points(positions: &[f32], penetrating: &[usize]) -> Option<Vec<DVec3>> {
     let mut points = Vec::with_capacity(penetrating.len());
     for vertex in penetrating {

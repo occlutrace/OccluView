@@ -1,13 +1,14 @@
-//! Atomic operations over the canonical visible multi-layer selection plan.
+//! One selection action applied to every layer with a visible face selection as
+//! a single undo step; a refused or failed plan leaves the scene unchanged.
 
 use super::super::{
     EditModeCommand, EditModeController, LayerContextAction, LayerContextApply, Scene,
 };
 use super::selection_ops::run_face_edit;
 use super::cut_separate::{
-    clone_layer_with_mesh, cut_selection_meshes, split_selection_into_meshes,
-    structural_apply, MAX_SEPARATE_COMPONENTS,
+    cut_selection_meshes, split_selection_into_meshes, MAX_SEPARATE_COMPONENTS,
 };
+use super::structural_apply;
 use super::whole_mesh::{
     close_holes_changes_content, close_holes_in_mesh, edit_command_for_layer_action,
 };
@@ -18,15 +19,15 @@ use std::sync::Arc;
 #[derive(Debug)]
 pub(crate) struct SelectionBatchOutcome {
     pub(crate) apply: LayerContextApply,
-    pub(crate) refusal: Option<SelectionBatchRefusal>,
-    pub(crate) holes: Vec<(SceneMeshId, MeshEditReport)>,
+    pub(super) refusal: Option<SelectionBatchRefusal>,
+    pub(super) holes: Vec<(SceneMeshId, MeshEditReport)>,
     /// Layers whose mesh changed and that are still in the scene.
     pub(crate) changed_layers: Vec<SceneMeshId>,
-    pub(crate) removed_layers: usize,
+    pub(super) removed_layers: usize,
 }
 
 #[derive(Debug)]
-pub(crate) enum SelectionBatchRefusal {
+pub(super) enum SelectionBatchRefusal {
     NoSelection,
     StaleSelection,
     WholeSelection(SceneMeshId),
@@ -45,6 +46,7 @@ impl SelectionBatchOutcome {
             removed_layers: 0,
         }
     }
+
     fn completed(
         apply: LayerContextApply,
         holes: Vec<(SceneMeshId, MeshEditReport)>,
@@ -123,13 +125,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
             SelectionBatchRefusal::StaleSelection,
         ));
     };
-    if !matches!(
-        action,
-        LayerContextAction::DeleteSelectedFaces
-            | LayerContextAction::CropToSelectedFaces
-            | LayerContextAction::CutSelectionToNewLayer
-            | LayerContextAction::SeparateSelectedComponents
-    ) {
+    if !action.acts_on_selection() {
         return Ok(SelectionBatchOutcome::refused(
             SelectionBatchRefusal::StaleSelection,
         ));
@@ -159,7 +155,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
         }
     }
 
-    // Closing the scene belongs to Remove.
+    // Refuse a plan that removes every layer: Layer > Remove is the action for that.
     let removed = planned.iter().filter(|edit| !edit.keeps_layer()).count();
     if removed == scene.meshes().len() {
         return Ok(SelectionBatchOutcome::refused(
@@ -227,6 +223,35 @@ fn plan_layer_edit(
     }))
 }
 
+fn commit_planned_edits(
+    scene: &mut Scene,
+    edit_mode: &mut EditModeController,
+    focus_layer_id: SceneMeshId,
+    command: EditModeCommand,
+    planned: Vec<PlannedEdit>,
+) -> Result<(), SelectionBatchRefusal> {
+    let Some(token) = edit_mode.begin_scene_edit(scene, focus_layer_id, command) else {
+        return Err(SelectionBatchRefusal::Busy);
+    };
+    if !edit_mode.last_edit_undoable() {
+        let _ = edit_mode.finish_edit_noop(token);
+        return Err(SelectionBatchRefusal::HistoryBudget);
+    }
+
+    let mut draft = scene.clone();
+    for edit in planned {
+        if !apply_planned_edit(&mut draft, edit) {
+            // Stale-plan mismatch; the caller's scene is untouched.
+            let _ = edit_mode.finish_edit_noop(token);
+            return Err(SelectionBatchRefusal::StaleSelection);
+        }
+    }
+
+    let _ = edit_mode.finish_scene_edit_success(token, &draft);
+    *scene = draft;
+    Ok(())
+}
+
 fn commit_selection_plan(
     scene: &mut Scene,
     edit_mode: &mut EditModeController,
@@ -249,33 +274,20 @@ fn commit_selection_plan(
             .map(occluview_core::SceneMesh::id)
             .find(|id| stays(*id))
     };
-    let Some(token) =
-        focus_layer_id.and_then(|focus| edit_mode.begin_scene_edit(scene, focus, command))
-    else {
-        return SelectionBatchOutcome::refused(SelectionBatchRefusal::Busy);
-    };
-    if !edit_mode.last_edit_undoable() {
-        let _ = edit_mode.finish_layer_edit_noop(token);
-        return SelectionBatchOutcome::refused(SelectionBatchRefusal::HistoryBudget);
-    }
-
     let changed_layers = planned
         .iter()
         .filter(|edit| edit.keeps_layer())
         .map(PlannedEdit::layer_id)
         .collect();
     let removed_layers = planned.iter().filter(|edit| !edit.keeps_layer()).count();
-    let mut draft = scene.clone();
-    for edit in planned {
-        if !apply_planned_edit(&mut draft, edit) {
-            // Stale-plan mismatch; the caller's scene is untouched.
-            let _ = edit_mode.finish_layer_edit_noop(token);
-            return SelectionBatchOutcome::refused(SelectionBatchRefusal::StaleSelection);
-        }
+    let Some(focus_layer_id) = focus_layer_id else {
+        return SelectionBatchOutcome::refused(SelectionBatchRefusal::Busy);
+    };
+    if let Err(refusal) =
+        commit_planned_edits(scene, edit_mode, focus_layer_id, command, planned)
+    {
+        return SelectionBatchOutcome::refused(refusal);
     }
-
-    let _ = edit_mode.finish_scene_edit_success(token, &draft);
-    *scene = draft;
     SelectionBatchOutcome {
         removed_layers,
         ..SelectionBatchOutcome::completed(structural_apply(), Vec::new(), changed_layers)
@@ -337,30 +349,16 @@ fn apply_visible_close_holes(
         ));
     }
 
-    let Some(token) =
-        edit_mode.begin_scene_edit(scene, focus_layer_id, EditModeCommand::CloseHoles)
-    else {
-        return Ok(SelectionBatchOutcome::refused(SelectionBatchRefusal::Busy));
-    };
-    if !edit_mode.last_edit_undoable() {
-        let _ = edit_mode.finish_layer_edit_noop(token);
-        return Ok(SelectionBatchOutcome::refused(
-            SelectionBatchRefusal::HistoryBudget,
-        ));
-    }
-
     let changed_layers = planned.iter().map(PlannedEdit::layer_id).collect();
-    let mut draft = scene.clone();
-    for edit in planned {
-        if !apply_planned_edit(&mut draft, edit) {
-            let _ = edit_mode.finish_layer_edit_noop(token);
-            return Ok(SelectionBatchOutcome::refused(
-                SelectionBatchRefusal::StaleSelection,
-            ));
-        }
+    if let Err(refusal) = commit_planned_edits(
+        scene,
+        edit_mode,
+        focus_layer_id,
+        EditModeCommand::CloseHoles,
+        planned,
+    ) {
+        return Ok(SelectionBatchOutcome::refused(refusal));
     }
-    let _ = edit_mode.finish_scene_edit_success(token, &draft);
-    *scene = draft;
     Ok(SelectionBatchOutcome::completed(
         structural_apply(),
         holes,
@@ -391,7 +389,7 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
             scene.meshes_mut()[index].mesh = Arc::new(remainder);
             scene.insert(
                 index + 1,
-                clone_layer_with_mesh(&source, extracted)
+                crate::layer_actions::clone_layer_with_mesh(&source, extracted)
                     .with_tint(crate::layer_actions::next_layer_tint(source.tint)),
             );
         }
@@ -406,7 +404,8 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
                 part_tint = crate::layer_actions::next_layer_tint(part_tint);
                 scene.insert(
                     index + 1 + offset,
-                    clone_layer_with_mesh(&source, mesh).with_tint(part_tint),
+                    crate::layer_actions::clone_layer_with_mesh(&source, mesh)
+                        .with_tint(part_tint),
                 );
             }
         }

@@ -1,8 +1,7 @@
 use glam::DVec3;
 
-use crate::numeric::finite_f64_to_f32;
 use super::BridgeSplitRequest;
-
+use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, indexed_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshEditError};
@@ -10,7 +9,7 @@ use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshE
 #[derive(Copy, Clone, Debug)]
 pub(super) struct NormalizedBridgeSplitRequest {
     pub(super) center: DVec3,
-    pub(super) normal: glam::DVec3,
+    pub(super) normal: DVec3,
     pub(super) kerf_mm: f64,
     pub(super) disc_radius_mm: f64,
     pub(super) max_disc_radius_mm: f64,
@@ -22,11 +21,9 @@ pub(super) struct PreparedBridgeSplit {
     pub(super) topology: CanonicalTopology,
 }
 
-/// Validate that one separator-disc request targets a single closed, oriented, manifold mesh.
-///
+/// Validate a separator-disc request and that the mesh is one non-empty closed, oriented manifold without zero-area faces.
 /// # Errors
-/// Returns [`BridgeSplitError`] for an invalid request, unsupported, empty, malformed,
-/// degenerate, open, non-manifold or disconnected input.
+/// Returns [`BridgeSplitError`] for malformed buffers, a non-finite position or UV, an invalid request, or an empty, degenerate, open, non-manifold, misoriented or disconnected mesh.
 pub fn validate_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -34,21 +31,16 @@ pub fn validate_bridge_split(
     prepare_bridge_split(mesh, request).map(|_| ())
 }
 
-/// Validate separator geometry without a source mesh. Backend adapters must call
-/// this before choosing a clipping or CSG path; the CSG disc carries no radius ceiling.
-///
+/// Validate separator geometry without a source mesh; the supplied fields and `disc_radius_mm <= max_disc_radius_mm` are checked.
 /// # Errors
-/// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero or out-of-range geometry.
+/// Returns [`BridgeSplitError::InvalidRequest`] for a non-finite center, an invalid normal, a non-positive or non-finite kerf or radius, or a selected radius above `max_disc_radius_mm`.
 pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), BridgeSplitError> {
     normalize_request(request).map(|_| ())
 }
 
-/// Validate one Bridge Split output part: closed, oriented and manifold per component.
-/// Returns the edge-connected component count.
-///
+/// Validate one Bridge Split output part and return its edge-connected component count.
 /// # Errors
-/// Returns [`BridgeSplitError`] for unsupported, malformed, empty, degenerate, open,
-/// non-manifold or misoriented geometry.
+/// Returns [`BridgeSplitError`] for malformed buffers, a non-finite position, UV or normal, or empty, degenerate, open, non-manifold or misoriented geometry.
 pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, BridgeSplitError> {
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if mesh.indices.is_empty() {
@@ -59,9 +51,7 @@ pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, Bridg
     Ok(components)
 }
 
-/// Validate a closed target mesh and its request; returns the normalized request
-/// and the canonical topology for clipping (indexed when closed and manifold,
-/// position-welded otherwise).
+/// Validate a closed target mesh and its request, returning the normalized request and topology.
 pub(super) fn prepare_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -70,7 +60,7 @@ pub(super) fn prepare_bridge_split(
     if mesh.indices.is_empty() {
         return Err(BridgeSplitError::EmptyInput);
     }
-    // Normals are derived; the split repairs them on its working copy, so a stale source normal is not fatal.
+    // Normals are derived; a stale source normal is not fatal.
     validate_vertex_positions_and_uvs(mesh)?;
     let request = normalize_request(request)?;
     let (topology, components) = validate_closed_topology(mesh)?;
@@ -86,7 +76,6 @@ pub(super) fn prepare_bridge_split(
 fn validate_closed_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<(CanonicalTopology, usize), BridgeSplitError> {
-    let position_topology = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)?;
     let collapsed_faces = mesh
         .indices
         .as_chunks::<3>()
@@ -110,21 +99,17 @@ fn validate_closed_topology(
         return Ok((indexed, components));
     }
 
+    let position_topology = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)?;
     let components = closed_manifold_component_count(&position_topology)?;
     Ok((position_topology, components))
 }
 
+/// Return the edge-connected component count of a closed, oriented manifold; rejects open,
+/// non-manifold or misoriented edges and vertices.
 fn closed_manifold_component_count(
     topology: &CanonicalTopology,
 ) -> Result<usize, BridgeSplitError> {
     let incidence = edge_incidence(topology.indices());
-
-    let repeated_index_faces = repeated_index_face_count(topology);
-    if repeated_index_faces > 0 {
-        return Err(BridgeSplitError::DegenerateInput {
-            faces: repeated_index_faces,
-        });
-    }
 
     let defects = topology_defects(topology.indices(), &incidence);
     let boundary_edges = defects.boundary_edges;
@@ -148,18 +133,6 @@ fn closed_manifold_component_count(
         .members
         .len();
     Ok(components)
-}
-
-/// Faces with at least two identical vertex indices; zero-area faces with
-/// distinct indices are rejected by `validate_closed_topology` before this check.
-fn repeated_index_face_count(topology: &CanonicalTopology) -> usize {
-    topology
-        .indices()
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .filter(|face| face[0] == face[1] || face[1] == face[2] || face[2] == face[0])
-        .count()
 }
 
 pub(super) fn validate_vertex_attributes(mesh: &MeshEditBuffers) -> Result<(), BridgeSplitError> {
@@ -256,8 +229,8 @@ pub(super) fn validate_output(
         })
 }
 
-/// Check that the gap between the two parts reaches `kerf_mm` within a position
-/// tolerance. Precondition: `request` was accepted by `normalize_request`.
+/// Check that the projected gap `min(part_a) - max(part_b)` along the normalized request
+/// normal is at least `kerf_mm - local_resolution_tolerance`.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,
@@ -278,9 +251,7 @@ pub(super) fn validate_separation(
     Ok(())
 }
 
-/// Gap-comparison tolerance in millimeters for `f32` vertex positions:
-/// `8 * f32::EPSILON` times the larger of the combined bounding diagonal and
-/// 1 mm, plus `1.0e-7` mm.
+/// Gap-comparison tolerance in millimeters: `8 * f32::EPSILON` times the larger of the bounding diagonal and 1 mm, plus `1.0e-7` mm.
 fn local_resolution_tolerance(part_a: &MeshEditBuffers, part_b: &MeshEditBuffers) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);

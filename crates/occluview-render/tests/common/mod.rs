@@ -11,14 +11,9 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
-/// Edge length of the test render targets, in pixels.
 pub(crate) const SIZE: u16 = 64;
-
-/// Dark test background as RGBA components in `0.0..=1.0`.
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
-/// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
-/// when that variable is unset; other platforms do nothing.
 pub(crate) fn ensure_test_runtime_dir() {
     #[cfg(unix)]
     {
@@ -36,7 +31,6 @@ pub(crate) fn ensure_test_runtime_dir() {
     }
 }
 
-/// Refuse a symlink at `dir` before it is created or chmodded.
 #[cfg(unix)]
 fn refuse_symlinked_runtime_dir(dir: &Path) {
     if std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
@@ -52,7 +46,6 @@ fn create_private_runtime_dir(dir: &Path) {
     match std::fs::DirBuilder::new().mode(0o700).create(dir) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            // Another test binary of this user created it.
             refuse_symlinked_runtime_dir(dir);
             if !std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
                 panic!("{dir:?} exists and is not a directory");
@@ -64,7 +57,6 @@ fn create_private_runtime_dir(dir: &Path) {
         .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
 }
 
-/// Serialize GPU tests in one test binary.
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {
     gpu_test_lock_for("golden-image GPU test lock is not poisoned")
 }
@@ -101,7 +93,6 @@ pub(crate) fn point_cloud_mesh() -> Mesh {
     builder.as_point_cloud().build().expect("valid point cloud")
 }
 
-/// Triangle whose UVs span the unit square.
 pub(crate) fn textured_triangle_mesh() -> Mesh {
     let mut b = MeshBuilder::new();
     let a = b.push_vertex(
@@ -134,7 +125,6 @@ pub(crate) fn camera_looking_at_origin() -> GpuCamera {
     )
 }
 
-/// Perspective camera on the z axis, aspect matching the 96x64 test viewport.
 pub(crate) fn camera_at(eye_z: f32) -> GpuCamera {
     let eye = Vec3::new(0.0, 0.0, eye_z);
     let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
@@ -147,7 +137,6 @@ pub(crate) fn camera_at(eye_z: f32) -> GpuCamera {
     GpuCamera::new(view, proj, Vec3::new(0.0, 0.0, eye_z.signum()), eye)
 }
 
-/// Identity model with `tint` and `opacity` applied.
 pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     GpuMeshUniform {
         tint,

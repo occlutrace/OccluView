@@ -3,7 +3,7 @@ use manifold_csg::Manifold;
 
 use super::{invalid_input, kernel_error, RobustCsgError, RobustMesh, RobustMeshPart};
 
-/// Checks triangle count, finiteness and index range.
+/// Reject empty position or index lists, index lists not divisible by three, non-finite positions, and indices at or beyond the vertex count.
 pub(super) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     if mesh.positions.is_empty() || mesh.indices.is_empty() || !mesh.indices.len().is_multiple_of(3)
     {
@@ -24,7 +24,6 @@ pub(super) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), Robust
     Ok(())
 }
 
-/// Flattens positions to the interleaved `x, y, z` layout the kernel takes.
 fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
     positions
         .iter()
@@ -39,9 +38,7 @@ pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCs
         .map_err(kernel_error)
 }
 
-/// Build a manifold from the closed shell and its axis-aligned bounds; shells
-/// with a maximum extent below 1e-6 mm are built at unit scale and mapped back
-/// because the kernel loses precision on tiny coordinates.
+/// Build a manifold from a closed shell. When the largest bounding-box extent is below `1.0e-6` mm, the shell is centered and scaled to unit extent, then transformed back to its original coordinates.
 pub(super) fn manifold_from_closed_shell(
     mesh: &RobustMesh,
     bounds_min: [f64; 3],
@@ -72,16 +69,15 @@ pub(super) fn manifold_from_closed_shell(
     Ok(manifold)
 }
 
-/// Positions and indices from kernel output; extra vertex properties are
-/// ignored. Fails on a malformed property block or a non-finite position.
+/// Convert kernel output to positions and indices, refusing malformed property rows or non-finite vertices.
 pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {
         return Err(kernel_error("native CSG returned malformed vertex properties"));
     }
     let mut positions = Vec::with_capacity(properties.len() / property_count);
-    for properties in properties.chunks_exact(property_count) {
-        let position = [properties[0], properties[1], properties[2]];
+    for row in properties.chunks_exact(property_count) {
+        let position = [row[0], row[1], row[2]];
         if !DVec3::from_array(position).is_finite() {
             return Err(kernel_error("native CSG returned non-finite geometry"));
         }

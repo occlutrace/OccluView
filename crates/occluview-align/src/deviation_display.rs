@@ -1,29 +1,20 @@
-//! Operator-visible softened copy of a deviation map.
-//! Smoothing changes colors only; statistics and pass/fail use the raw map.
+//! Softened copy of a deviation map for display; statistics use the raw map.
 
 use occluview_geometry::coincident_position_key;
 use rayon::prelude::*;
 
 use crate::{CancelFlag, DeviationMap, Soup, Validity};
 
-/// Neighbor-averaging passes; each pass follows one triangle-edge ring, so the reach follows tessellation rather than millimeters.
+/// Neighbor-averaging passes; each pass follows one triangle-edge ring.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Copy of `map` with each measured value replaced by the mean of itself and its
-/// measured triangle-edge neighbors, [`DISPLAY_PASSES`] times; coincident positions
-/// are welded and unmeasured values are kept.
-///
-/// This entry point passes a fresh, uncancelled flag; a cancelled internal pass
-/// falls back to the raw copy.
+/// Copy of `map` with finite measured values averaged over their edge neighbors.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy of `map`, or `None` when `cancel` fires.
-///
-/// Returns a plain copy of `map` when its length does not match `moving` or the mesh
-/// is empty.
+/// Softened copy of `map`, or `None` when `cancel` fires; a length mismatch returns a plain copy.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,
@@ -55,7 +46,10 @@ pub fn display_map_cancellable(
                     members += 1.0;
                 }
             }
-            #[allow(clippy::cast_possible_truncation)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a mean of finite f32 values stays in the f32 range"
+            )]
             {
                 *out = (sum / members) as f32;
             }
@@ -72,7 +66,7 @@ pub fn display_map_cancellable(
             .zip(&sites.vertex_site)
             .zip(&map.validity)
             .map(|((raw, &site), state)| {
-                if *state == Validity::Measured {
+                if *state == Validity::Measured && raw.is_finite() {
                     shown[site as usize]
                 } else {
                     *raw
@@ -90,7 +84,6 @@ struct PositionSites {
     measured: Vec<bool>,
     /// Start of each site's neighbor range in `edges`; `sites + 1` entries.
     offsets: Vec<usize>,
-    /// Neighbor site ids, grouped by site.
     edges: Vec<u32>,
 }
 
@@ -152,10 +145,12 @@ impl PositionSites {
             }
             let site = values.len() - 1;
             site_of[*vertex as usize] = u32::try_from(site).unwrap_or(u32::MAX);
-            // The first measured member speaks for the site.
             if !live[site] && map.validity[*vertex as usize] == Validity::Measured {
-                live[site] = true;
-                values[site] = map.signed_mm[*vertex as usize];
+                let value = map.signed_mm[*vertex as usize];
+                if value.is_finite() {
+                    live[site] = true;
+                    values[site] = value;
+                }
             }
         }
 

@@ -2,10 +2,10 @@
 
 #![allow(clippy::expect_used)]
 
-use glam::Affine3A;
-use occluview_core::{Mesh, Vertex};
+use glam::{Affine3A, Vec3};
+use occluview_core::{Mesh, SceneMesh, SceneMeshId, Vertex};
 
-use super::super::test_fixtures::{scene_of, slab};
+use crate::contact::test_fixtures::{scene_of, slab};
 use super::*;
 
 #[test]

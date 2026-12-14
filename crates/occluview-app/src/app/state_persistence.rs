@@ -4,13 +4,21 @@
 //! Workers never mutate this state; document content lives in
 //! [`DocumentState`](super::state_document::DocumentState).
 
-use crate::app_files::{load_recent_files, save_recent_files};
-use crate::app_settings::{Settings, SettingsPersistence, RECENT_FILES_LIMIT};
-use crate::desktop::recent_files::RecentFiles;
-use crate::desktop::update_notice::UpdateNotice;
-use eframe::egui;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
+
+use eframe::egui;
+
+use crate::app_files::{load_recent_files, save_recent_files};
+use crate::app_settings::{Settings, SettingsPersistence, RECENT_FILES_LIMIT};
+use crate::desktop::app_paths::app_state_dir;
+use crate::desktop::recent_files::RecentFiles;
+use crate::desktop::update_notice::UpdateNotice;
+use crate::i18n::preference::{save as save_language_preference, UiLanguagePreference};
+use crate::mesh_editor::overlay;
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+
+use super::workspace::id::SceneKey;
 
 /// How long the sculpt sliders must stay still before settings are marked dirty.
 const SCULPT_SETTINGS_PERSIST_DELAY: Duration = Duration::from_secs(1);
@@ -100,12 +108,12 @@ impl PersistenceState {
     pub(super) fn persist_language_if_due(
         &mut self,
         ctx: &egui::Context,
-        preference: &crate::i18n::preference::UiLanguagePreference,
+        preference: &UiLanguagePreference,
     ) {
         let now = Instant::now();
         if self.language_persistence.should_attempt(now) {
-            match crate::desktop::app_paths::app_state_dir() {
-                Some(dir) => match crate::i18n::preference::save(&dir, preference) {
+            match app_state_dir() {
+                Some(dir) => match save_language_preference(&dir, preference) {
                     Ok(()) => self.language_persistence.record_success(),
                     Err(error) => {
                         tracing::warn!(%error, "could not persist language preference");
@@ -133,21 +141,20 @@ impl PersistenceState {
     pub(super) fn sync_sculpt_preferences(
         &mut self,
         ctx: &egui::Context,
-        scene_key: super::workspace::id::SceneKey,
+        scene_key: SceneKey,
     ) {
         if !self.settings.remember_sculpt_brush {
             self.sculpt_settings_dirty_since = None;
             return;
         }
-        let radii = crate::sculpt::sculpt_tool::SculptTip::ALL
-            .map(|tip| super::overlay::sculpt_radius_mm(ctx, scene_key, tip));
+        let radii = SculptTip::ALL.map(|tip| overlay::sculpt_radius_mm(ctx, scene_key, tip));
         let strengths = [
-            crate::sculpt::sculpt_tool::SculptToolKind::AddRemove,
-            crate::sculpt::sculpt_tool::SculptToolKind::Smooth,
+            SculptToolKind::AddRemove,
+            SculptToolKind::Smooth,
         ]
-        .map(|kind| crate::mesh_editor::overlay::sculpt_strength(ctx, scene_key, kind));
-        let tip = crate::mesh_editor::overlay::sculpt_tip(ctx, scene_key);
-        let radius_share = super::overlay::sculpt_radius_share(ctx, scene_key);
+        .map(|kind| overlay::sculpt_strength(ctx, scene_key, kind));
+        let tip = overlay::sculpt_tip(ctx, scene_key);
+        let radius_share = overlay::sculpt_radius_share(ctx, scene_key);
         let tip_changed = self.settings.last_sculpt_tip != tip;
         let share_changed = self
             .settings
@@ -238,14 +245,14 @@ mod tests {
     #[test]
     fn brush_preferences_wait_for_the_last_slider_change_before_saving() {
         let ctx = egui::Context::default();
-        let key = super::super::workspace::id::SceneKey::INITIAL;
+        let key = SceneKey::INITIAL;
         let mut persistence = empty_persistence();
         persistence.sync_sculpt_preferences(&ctx, key);
         let Some(aged_timestamp) = Instant::now().checked_sub(Duration::from_secs(2)) else {
             panic!("test clock cannot represent the settling interval");
         };
         persistence.sculpt_settings_dirty_since = Some(aged_timestamp);
-        super::super::overlay::set_sculpt_radius_share(&ctx, key, 0.5);
+        overlay::set_sculpt_radius_share(&ctx, key, 0.5);
         persistence.sync_sculpt_preferences(&ctx, key);
         persistence.sync_sculpt_preferences(&ctx, key);
         assert!(
@@ -270,7 +277,7 @@ mod tests {
     #[test]
     fn brush_preferences_flush_a_first_change_on_window_close() {
         let ctx = egui::Context::default();
-        let key = super::super::workspace::id::SceneKey::INITIAL;
+        let key = SceneKey::INITIAL;
         let mut persistence = empty_persistence();
         let mut input = egui::RawInput::default();
         let Some(viewport) = input.viewports.get_mut(&egui::ViewportId::ROOT) else {
@@ -278,7 +285,7 @@ mod tests {
         };
         viewport.events.push(egui::ViewportEvent::Close);
         ctx.run_ui(input, |_ui| {
-            super::super::overlay::set_sculpt_radius_share(&ctx, key, 0.5);
+            overlay::set_sculpt_radius_share(&ctx, key, 0.5);
             persistence.sync_sculpt_preferences(&ctx, key);
         })
         .drop_without_applying_deltas();
@@ -294,23 +301,23 @@ mod tests {
     fn sculpt_sync_persists_the_exact_shared_radius_and_active_tip() {
         let ctx = egui::Context::default();
         let share = 0.123_456_7_f32;
-        crate::mesh_editor::overlay::set_sculpt_tip(
+        overlay::set_sculpt_tip(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
-            crate::sculpt::sculpt_tool::SculptTip::Cylinder,
+            SceneKey::INITIAL,
+            SculptTip::Cylinder,
         );
-        crate::mesh_editor::overlay::set_sculpt_radius_share(
+        overlay::set_sculpt_radius_share(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             share,
         );
         let mut persistence = empty_persistence();
 
-        persistence.sync_sculpt_preferences(&ctx, super::super::workspace::id::SceneKey::INITIAL);
+        persistence.sync_sculpt_preferences(&ctx, SceneKey::INITIAL);
 
         assert_eq!(
             persistence.settings.last_sculpt_tip,
-            crate::sculpt::sculpt_tool::SculptTip::Cylinder
+            SculptTip::Cylinder
         );
         assert_eq!(
             persistence.settings.sculpt_radius_share.map(f32::to_bits),
@@ -318,20 +325,20 @@ mod tests {
             "saved share must not pass through another tip's millimetre step grid"
         );
         let expected_radii = [
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
-                crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Ball,
+                SceneKey::INITIAL,
+                SculptTip::Ball,
             ),
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
-                crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Knife,
+                SceneKey::INITIAL,
+                SculptTip::Knife,
             ),
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
-                crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Cylinder,
+                SceneKey::INITIAL,
+                SculptTip::Cylinder,
             ),
         ];
         assert_eq!(

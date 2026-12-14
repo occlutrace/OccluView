@@ -407,3 +407,25 @@ fn a_legacy_embedded_ply_header_still_decodes_to_its_image() {
     assert_eq!((texture.width, texture.height), (1, 1));
     assert_eq!(texture.rgba, vec![255, 0, 0, 255]);
 }
+
+#[test]
+fn an_embedded_texture_keeps_face_texcoord_lists() {
+    const RED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+    let header = format!(
+        "ply\nformat ascii 1.0\n\
+             comment OccluViewTextureFormat png\n\
+             comment OccluViewTextureBase64 {RED_PNG}\n\
+             element vertex 3\n\
+             property float x\nproperty float y\nproperty float z\n\
+             element face 1\n\
+             property list uchar int vertex_indices\n\
+             property list uchar float texcoord\n\
+             end_header\n0 0 0\n1 0 0\n0 1 0\n\
+             3 0 1 2 6 0 0 1 0 0 1\n"
+    );
+    let mesh = crate::ply::read(header.as_bytes()).expect("a textured PLY with corner UVs");
+    assert!(mesh.has_uvs());
+    assert!(mesh.texture().is_some(), "the embedded image attaches when corner UVs are kept");
+    assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0]);
+}
+

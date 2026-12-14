@@ -1,19 +1,25 @@
-//! Workspace-level dialogs and native file drops.
+//! Native file drops and the drop-target dialog.
+
+use std::path::PathBuf;
 
 use eframe::egui::vec2;
 
-use crate::app::app_loading::native_drop_paths;
+use crate::app::loading::native_drop_paths;
 use crate::app::workspace::id::SceneKey;
 use crate::app::{egui, OccluViewApp};
+
+/// Dropped file paths this frame, skipping entries the backend left empty.
+pub(super) fn dropped_paths(ctx: &egui::Context) -> Vec<PathBuf> {
+    ctx.input(|input| native_drop_paths(&input.raw.dropped_files))
+        .into_iter()
+        .filter(|path| !path.as_os_str().is_empty())
+        .collect()
+}
 
 impl OccluViewApp {
     /// Queue dropped paths; route directly when only one scene is open.
     pub(super) fn collect_native_drops(&mut self, ctx: &egui::Context) {
-        let paths = ctx.input(|input| native_drop_paths(&input.raw.dropped_files));
-        let paths: Vec<_> = paths
-            .into_iter()
-            .filter(|path| !path.as_os_str().is_empty())
-            .collect();
+        let paths = dropped_paths(ctx);
         if paths.is_empty() {
             return;
         }
@@ -28,7 +34,7 @@ impl OccluViewApp {
         }
     }
 
-    /// Move queued paths into the scene at `key`; the queue is dropped if it is gone.
+    /// Move queued paths into the scene at `key`; the paths are discarded when that scene is gone.
     fn enqueue_drop(&mut self, key: SceneKey) {
         let Some(paths) = self.workspace.pending_drop.take() else {
             return;

@@ -1,9 +1,10 @@
-use super::*;
-use crate::MeshWriteFormat;
-use crate::write::MeshWriteWarning;
-use occluview_core::test_support::colored_uv_triangle_mesh;
-use occluview_core::{MeshTexture, Vertex};
 use std::str;
+
+use occluview_core::test_support::colored_uv_triangle_mesh;
+use occluview_core::{Mesh, MeshTexture, Vertex};
+
+use crate::write::{MeshWriteFormat, MeshWriteWarning};
+use super::*;
 
 fn sample_triangle_mesh() -> Mesh {
     let mut mesh = Mesh::new(
@@ -264,6 +265,31 @@ fn obj_omits_normals_and_coordinates_when_the_options_exclude_them() {
 }
 
 #[test]
+fn obj_omits_only_normals_when_the_options_exclude_them() {
+    let mut mesh = sample_triangle_mesh();
+    mesh.clear_texture();
+    let options = MeshWriteOptions {
+        include_normals: false,
+        ..MeshWriteOptions::default()
+    };
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
+        .expect("write obj");
+    assert!(
+        written.warnings.is_empty(),
+        "nothing was lost: {:?}",
+        written.warnings
+    );
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(!text.contains("vn "), "no normals are written:\n{text}");
+    assert!(text.contains("vt 0 1"), "coordinates are written:\n{text}");
+    assert!(
+        text.contains("f 1/1 2/2 3/3"),
+        "faces reference positions and coordinates:\n{text}"
+    );
+}
+
+#[test]
 fn obj_reports_vertex_alpha_it_cannot_write() {
     let mut mesh = sample_triangle_mesh();
     mesh.clear_texture();
@@ -302,4 +328,24 @@ fn obj_omits_vertex_colors_when_the_options_exclude_them() {
     let text = str::from_utf8(&bytes).expect("obj text");
     assert!(text.contains("v 0 0 0\n"), "vertices carry positions only:\n{text}");
     assert!(!text.contains("210 180 120"), "the excluded colors are not written:\n{text}");
+}
+
+#[test]
+fn obj_with_the_texture_option_off_keeps_stored_colors_and_coordinates() {
+    let mesh = sample_triangle_mesh();
+    let options = MeshWriteOptions {
+        include_texture: false,
+        ..MeshWriteOptions::default()
+    };
+
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
+        .expect("write obj");
+
+    assert_eq!(written.warnings, vec![MeshWriteWarning::TextureImageNotWritten]);
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(text.contains("v 0 0 0 210 180 120"), "the stored color is kept:\n{text}");
+    assert!(!text.contains("255 255 255"), "the atlas is not baked:\n{text}");
+    assert!(text.contains("vt 0 1"), "coordinates are written:\n{text}");
+    assert!(text.contains("f 1/1/1 2/2/2 3/3/3"), "faces reference both:\n{text}");
 }

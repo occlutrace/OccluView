@@ -1,10 +1,8 @@
 //! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Coordinates are written as stored, in mesh units, with no unit conversion.
-//! PLY and OBJ bake an attached atlas into per-vertex color when the options allow it;
-//! STL writes geometry only. Preflight rejects meshes a writer cannot represent, and
-//! writers warn about dropped vertex colors, texture coordinates, and image data.
-//! The file helpers stage the export next to the destination and publish it after a
-//! complete write.
+//! Vertex positions are written as stored, in mesh units, with no unit conversion. PLY
+//! and OBJ bake an attached atlas into per-vertex color when allowed; STL writes positions
+//! and facet normals only. Preflight rejects meshes a writer cannot represent. Writers warn
+//! about dropped vertex colors, vertex alpha, texture coordinates and image data.
 
 mod file;
 mod obj;
@@ -16,9 +14,11 @@ mod vertex_color;
 pub use file::{write_mesh_overwrite, write_mesh_to_new_file};
 pub use publish::resolve_overwrite_destination;
 
-use crate::error::FormatError;
-use occluview_core::{Mesh, MeshKind};
 use std::io::Write;
+
+use occluview_core::{Mesh, MeshKind};
+
+use crate::error::FormatError;
 
 /// Export container and encoding selected by the caller.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -41,8 +41,9 @@ impl MeshWriteFormat {
     }
 }
 
-/// Optional payloads to include in the export.
-#[allow(clippy::struct_excessive_bools)]
+/// Optional payloads to include in the export; every flag defaults to true.
+// Each flag is an independent payload choice, not a state machine.
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
     /// Write vertex normals.
@@ -51,7 +52,7 @@ pub struct MeshWriteOptions {
     pub include_vertex_colors: bool,
     /// Write texture coordinates.
     pub include_uvs: bool,
-    /// Write the referenced texture image, where the format supports it.
+    /// Allow sampling the attached texture into per-vertex colors; no writer here writes the image.
     pub include_texture: bool,
 }
 
@@ -69,11 +70,11 @@ impl Default for MeshWriteOptions {
 /// Non-fatal export warnings emitted by the writer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteWarning {
-    /// Vertex colors were present but the format or options dropped them.
+    /// Vertex colors were present but not written: excluded by options, dropped by the format, or replaced by the baked atlas.
     VertexColorsNotWritten,
     /// Texture coordinates were present but not written.
     UvsNotWritten,
-    /// A texture image was referenced but could not be embedded.
+    /// A texture image was referenced but not embedded or baked into vertex colors.
     TextureImageNotWritten,
     /// Vertex alpha was dropped because the target carries no alpha channel.
     VertexAlphaNotWritten,
@@ -84,8 +85,7 @@ pub enum MeshWriteWarning {
 pub struct MeshWriteReport {
     /// Format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices in the source mesh. The binary STL writer emits only the
-    /// positions its triangles reference, so the file can hold fewer.
+    /// Number of vertices in the source mesh; the binary STL file holds three positions per triangle.
     pub vertices: usize,
     /// Number of triangles written; zero for point clouds.
     pub triangles: usize,
@@ -112,10 +112,9 @@ impl MeshWriteReport {
     }
 }
 
-/// One RGBA pixel, as stored in a baked atlas.
 type Rgba8 = [u8; 4];
 
-pub(super) fn append_omission_warnings(
+fn append_omission_warnings(
     mesh: &Mesh,
     options: &MeshWriteOptions,
     baked: Option<&[Rgba8]>,
@@ -134,13 +133,8 @@ pub(super) fn append_omission_warnings(
 }
 
 /// Write a mesh to any `Write` sink.
-///
-/// Representability is checked before the first byte, so a rejected mesh leaves
-/// `writer` untouched. A writer or sink failure after that point can leave a
-/// partial export in `writer`; the file helpers stage a temporary instead.
-///
+/// Representability is checked before the first byte; a later failure can leave a partial export in `writer`.
 /// # Errors
-///
 /// Returns [`FormatError::Malformed`] when the mesh cannot be represented in `format`, and [`FormatError::Io`] when the sink fails.
 pub fn write_mesh<W: Write>(
     writer: &mut W,
@@ -190,9 +184,7 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex position"));
     }
-    // STL writes only a facet normal recomputed from the triangle positions
-    // and carries no texture coordinates, so a non-finite vertex normal or UV
-    // is not part of what it writes and cannot make the export invalid.
+    // STL writes only recomputed facet normals and no UVs, so a non-finite normal or UV cannot invalidate it.
     if format != MeshWriteFormat::StlBinary
         && options.include_normals
         && mesh

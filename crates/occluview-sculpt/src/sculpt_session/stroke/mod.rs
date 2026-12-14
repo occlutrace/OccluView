@@ -1,7 +1,8 @@
 //! One pointer call raycasts the live surface and processes a bounded swept segment.
 
-use super::*;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+use super::*;
 
 /// Point of a stroke call where a stop is observed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,8 +16,7 @@ enum CancelCheckpoint {
     Finish,
 }
 
-/// Stop signal polled at the named checkpoints of a stroke call.
-/// `Error` is the caller's stop type; `Infallible` marks a run that cannot stop.
+/// Stop signal polled at named checkpoints; `Error` is the caller's stop type.
 trait Cancellation {
     type Error;
 

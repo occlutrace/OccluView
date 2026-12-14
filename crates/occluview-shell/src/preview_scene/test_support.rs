@@ -1,7 +1,13 @@
-use occluview_core::test_support::binary_stl;
 use std::fmt::Write as _;
 
-/// One +Z-facing triangle with a vertex at the origin.
+use occluview_core::test_support::binary_stl;
+
+use super::PreviewSceneState;
+
+pub(super) fn loaded_stl(bytes: &[u8], message: &str) -> PreviewSceneState {
+    PreviewSceneState::from_bytes(Some("stl"), bytes).expect(message)
+}
+
 pub(super) fn binary_stl_triangle() -> Vec<u8> {
     binary_stl(&[[
         0.0, 0.0, 1.0,
@@ -11,7 +17,6 @@ pub(super) fn binary_stl_triangle() -> Vec<u8> {
     ]])
 }
 
-/// Four asymmetric facets used by the pixel and background tests.
 pub(super) fn binary_stl_preview_smoke_mesh() -> Vec<u8> {
     binary_stl(&[
         [
@@ -41,7 +46,6 @@ pub(super) fn binary_stl_preview_smoke_mesh() -> Vec<u8> {
     ])
 }
 
-/// Two low facets and one small high facet for the vertical-orientation tests.
 pub(super) fn binary_stl_marker_above_blob() -> Vec<u8> {
     binary_stl(&[
         [
@@ -85,7 +89,6 @@ pub(super) fn lit_centroid_row_in_half(
     (count > 0.0).then(|| sum / count)
 }
 
-/// Colored quad tiles, at least `min_bytes` long.
 pub(super) fn valid_obj_tiles(min_bytes: usize) -> Vec<u8> {
     let mut out = String::with_capacity(min_bytes + (min_bytes / 8).max(1024));
     let mut base_index = 1u32;
@@ -122,7 +125,6 @@ pub(super) fn valid_obj_tiles(min_bytes: usize) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// Triangular tiles whose faces come before their own vertex lines, at least `min_bytes` long.
 pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     let mut out = String::with_capacity(min_bytes + (min_bytes / 8).max(1024));
     out.push_str("# OccluView preview OBJ stress fixture\n");
@@ -157,7 +159,6 @@ pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// `obj_with_early_faces` behind a BOM and invalid UTF-8 bytes.
 pub(super) fn noisy_obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     let mut out = Vec::from(&b"\xef\xbb\xbf# scanner metadata "[..]);
     out.extend_from_slice(&[0xff, 0xfe, b'\n']);

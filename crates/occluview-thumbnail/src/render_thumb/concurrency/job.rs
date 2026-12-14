@@ -9,23 +9,17 @@ use std::time::Duration;
 
 use super::job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 
-/// Messages a worker sends to the caller before it exits.
 pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
-    /// Loading and preprocessing are done; rendering starts now.
     Prepared,
-    /// Final verdict of the worker.
     Finished(T),
 }
 
-/// How a worker job ended relative to the caller's deadline.
 pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
-    /// The worker sent its verdict before the deadline.
     Finished(T),
-    /// The deadline passed before a lane was acquired or before the worker reported `Prepared`.
+    /// No lane acquired and no `Prepared` before the deadline.
     SetupTimedOut,
-    /// The worker reported `Prepared` but sent no verdict before the deadline.
+    /// `Prepared` arrived but no verdict before the deadline.
     RenderTimedOut,
-    /// The worker thread could not start, panicked, or closed its channel without a verdict.
     Failed,
 }
 
@@ -43,7 +37,6 @@ where
     run_thumbnail_job_in_gate(gate, deadline, work)
 }
 
-/// Run `work` on a worker under an absolute deadline.
 pub(in crate::render_thumb) fn run_thumbnail_job_by_deadline<T, F>(
     deadline: Instant,
     work: F,
@@ -70,8 +63,6 @@ where
     run_thumbnail_job_with_permit(permit, deadline, work)
 }
 
-/// Run `work` with an already-acquired permit and deadline, so an earlier wait
-/// is spent rather than restarted.
 pub(in crate::render_thumb) fn run_thumbnail_job_with_permit<T, F>(
     permit: ThumbnailJobPermit,
     deadline: Instant,
@@ -87,9 +78,7 @@ where
     let spawn = std::thread::Builder::new()
         .name("occluview-thumbnail-job".to_string())
         .spawn(move || {
-            // The read cannot be cancelled, so the lane stays held until this thread exits.
             let _permit = permit;
-            // A panic drops the sender without a finished message; the caller reports Failed.
             let _ = panic::catch_unwind(AssertUnwindSafe(|| work(tx)));
             if timed_out_worker.load(Ordering::Relaxed) {
                 tracing::debug!(
@@ -133,8 +122,6 @@ where
     }
 }
 
-/// A message received at or after `deadline` is a timeout; `prepared` selects
-/// render timeout versus setup timeout.
 fn finished_message_outcome<T>(
     deadline: Instant,
     received_at: Instant,
