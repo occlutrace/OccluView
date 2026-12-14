@@ -92,7 +92,7 @@ fn registry_string_value(registry: &str, key: &str, name: &str) -> Option<String
     None
 }
 
-fn progid_extension(extension: &str) -> String {
+fn progid_class(extension: &str) -> String {
     extension.to_ascii_uppercase()
 }
 
@@ -101,7 +101,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         occluview_formats::probe::by_extension(extension).is_some(),
         "Explorer must not advertise an extension without a reader: {extension}"
     );
-    let class = progid_extension(extension);
+    let class = progid_class(extension);
     let progid = format!("MeshFile.{class}");
     let progid_key = format!("Software\\Classes\\{progid}");
     let open_with_key = format!("Software\\Classes\\.{extension}\\OpenWithProgids");
@@ -255,7 +255,7 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
         let owned = owns_extension(extension);
         assert_eq!(
             registry_string_value(&manual, &dot_extension, "@"),
-            owned.then(|| format!("MeshFile.{}", progid_extension(extension)))
+            owned.then(|| format!("MeshFile.{}", progid_class(extension)))
         );
         if !owned {
             assert!(!registry_section_exists(
