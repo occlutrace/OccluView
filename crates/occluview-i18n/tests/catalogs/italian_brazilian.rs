@@ -892,3 +892,81 @@ fn italian_and_brazilian_locked_status_names_the_snapshot_limit() {
         }
     }
 }
+
+#[test]
+fn italian_and_brazilian_arrow_removed_keeps_one_arrow_removed() {
+    for (tag, two_expected, one_expected) in [
+        (
+            "it",
+            "Freccia rimossa — restano 2 coppie",
+            "Freccia rimossa — resta 1 coppia",
+        ),
+        (
+            "pt-BR",
+            "Seta removida — restam 2 pares",
+            "Seta removida — resta 1 par",
+        ),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let two = strip_bidi_isolation(
+            catalog
+                .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 2)])))
+                .expect("message is present"),
+        );
+        assert_eq!(two, two_expected, "{tag}");
+        let one = strip_bidi_isolation(
+            catalog
+                .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 1)])))
+                .expect("message is present"),
+        );
+        assert_eq!(one, one_expected, "{tag}");
+    }
+}
+
+#[test]
+fn italian_history_messages_use_cronologia() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let finishing = catalog
+        .text("sculpt-finishing-history")
+        .expect("message is present");
+    assert!(finishing.contains("modifica alla cronologia"), "{finishing}");
+    assert!(!finishing.contains("storia"), "{finishing}");
+    let stepped = catalog
+        .text("align-status-stepped")
+        .expect("message is present");
+    assert!(stepped.contains("Passo nella cronologia"), "{stepped}");
+    assert!(!stepped.contains("storia"), "{stepped}");
+}
+
+#[test]
+fn brazilian_history_messages_are_complete() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    let finishing = catalog
+        .text("sculpt-finishing-history")
+        .expect("message is present");
+    assert!(finishing.contains("antes da alteração no histórico"), "{finishing}");
+    assert!(!finishing.contains("antes do histórico"), "{finishing}");
+    let stepped = catalog
+        .text("align-status-stepped")
+        .expect("message is present");
+    assert_eq!(stepped, "Passou pelo histórico");
+}
+
+#[test]
+fn brazilian_bridge_split_uses_ponte() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    for id in [
+        "layer-menu-split-bridge",
+        "bridge-panel-title",
+        "bridge-apply",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Dividir ponte"), "{id}: {text}");
+        assert!(!text.contains("bridge"), "{id}: {text}");
+    }
+    let miss = catalog
+        .text("bridge-err-miss")
+        .expect("message is present");
+    assert!(miss.contains("a ponte"), "{miss}");
+    assert!(!miss.contains("bridge"), "{miss}");
+}

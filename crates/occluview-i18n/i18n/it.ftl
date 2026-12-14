@@ -569,7 +569,7 @@ align-status-scan-changed = La scansione è cambiata
 align-status-hidden = Livello nascosto: { $name }. Mostralo per allineare su di esso
 align-arrow-removed = { $n ->
     [one] Freccia rimossa — resta { $n } coppia
-   *[other] Frecce rimosse — restano { $n } coppie
+   *[other] Freccia rimossa — restano { $n } coppie
 }
 align-status-markings-changed = Marcature cambiate
 align-status-place-arrow-first = Piazza almeno una freccia prima di marcare
@@ -692,7 +692,7 @@ sculpt-failure-topology-rebuild = Ricostruzione della topologia di scultura non 
 sculpt-worker-unavailable = Scultura non disponibile
 sculpt-input-overflow = Tratto di scultura annullato: troppe modifiche rapide al pennello. Ripeti il tratto.
 sculpt-finishing = Finitura del tratto…
-sculpt-finishing-history = Finitura scultura prima della storia…
+sculpt-finishing-history = Finitura della scultura prima della modifica alla cronologia…
 sculpt-lasso-armed = Lazo armato: clic o trascina profila; Invio, doppio clic o clic sul punto di partenza chiude
 sculpt-lasso-off = Lazo disarmato
 sculpt-object-on = Scegli oggetto: clic per selezionare tutto l’oggetto
@@ -897,7 +897,7 @@ align-reject-unit = Le scansioni usano unità diverse
 align-reject-apart = Controlla le frecce e avvicina le scansioni
 align-reject-inconsistent = Le frecce non concordano: controlla che ognuna colleghi lo stesso punto su entrambe le scansioni
 align-reject-nonfinite = Il punto o la superficie selezionati non sono validi
-align-status-stepped = Passi nella storia
+align-status-stepped = Passo nella cronologia
 align-status-moving-hand = Muovo a mano
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.

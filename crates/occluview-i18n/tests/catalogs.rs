@@ -17,16 +17,22 @@ use self::german::german_catalog;
 
 #[path = "catalogs/english.rs"]
 mod english;
+
 #[path = "catalogs/french.rs"]
 mod french;
+
 #[path = "catalogs/german.rs"]
 mod german;
+
 #[path = "catalogs/italian_brazilian.rs"]
 mod italian_brazilian;
+
 #[path = "catalogs/russian.rs"]
 mod russian;
+
 #[path = "catalogs/spanish.rs"]
 mod spanish;
+
 #[path = "catalogs/spanish_french.rs"]
 mod spanish_french;
 

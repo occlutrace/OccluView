@@ -352,7 +352,7 @@ layer-menu-show-colors = Mostrar cores do escaneamento
 layer-menu-disable-texture = Desativar textura
 layer-menu-show-texture = Mostrar textura
 layer-menu-mesh-editing = Edição de malhas
-layer-menu-split-bridge = Dividir bridge…
+layer-menu-split-bridge = Dividir ponte…
 layer-menu-repair = Reparo de malhas
 layer-menu-flip-normals = Inverter normais
 layer-menu-export = Exportar camada…
@@ -570,7 +570,7 @@ align-status-scan-changed = O escaneamento mudou
 align-status-hidden = Camada oculta: { $name }. Mostre-a para alinhar contra ela
 align-arrow-removed = { $n ->
     [one] Seta removida — resta { $n } par
-   *[other] Setas removidas — restam { $n } pares
+   *[other] Seta removida — restam { $n } pares
 }
 align-status-markings-changed = Marcas mudadas
 align-status-place-arrow-first = Posicione ao menos uma seta antes de marcar
@@ -693,7 +693,7 @@ sculpt-failure-topology-rebuild = Falha ao reconstruir a topologia da escultura:
 sculpt-worker-unavailable = Escultura indisponível
 sculpt-input-overflow = Traçado de escultura cancelado: mudanças rápidas demais no pincel. Repita o traçado.
 sculpt-finishing = Terminando o traço…
-sculpt-finishing-history = Terminando escultura antes do histórico…
+sculpt-finishing-history = Terminando a escultura antes da alteração no histórico…
 sculpt-lasso-armed = Laço armado: clique ou arraste contorna; Enter, duplo-clique ou clique no início fecha
 sculpt-lasso-off = Laço desarmado
 sculpt-object-on = Escolher objeto: clique num objeto para selecioná-lo inteiro
@@ -745,7 +745,7 @@ cut-footer-thickness = Arrastar = deslocar · clique contorno = espessura · dir
 
 ## Bridge split panel and align session close-outs.
 
-bridge-panel-title = Dividir bridge
+bridge-panel-title = Dividir ponte
 bridge-mode-place = Posicione o disco
 bridge-mode-calculating = Calculando…
 bridge-mode-ready = Pronto
@@ -753,8 +753,8 @@ bridge-mode-failed = Tentativa falha
 bridge-kerf = Corte
 bridge-disc-size = Tamanho do disco
 bridge-cancel = Cancelar
-bridge-apply = Dividir bridge
-bridge-err-miss = O disco errou o bridge. Posicione no conector.
+bridge-apply = Dividir ponte
+bridge-err-miss = O disco errou a ponte. Posicione no conector.
 bridge-err-tangent = O disco só encosta. Atravesse o conector.
 bridge-err-small = Diâmetro { $have } mm; aqui precisa { $need } mm.
 bridge-err-limit = Este corte pede disco de { $need } mm, acima do limite de { $max } mm.
@@ -898,7 +898,7 @@ align-reject-unit = Os escaneamentos usam unidades diferentes
 align-reject-apart = Revise as setas e aproxime os escaneamentos
 align-reject-inconsistent = As setas não concordam — verifique se cada uma liga o mesmo ponto nos dois escaneamentos
 align-reject-nonfinite = O ponto ou a superfície selecionados são inválidos
-align-status-stepped = Passos pelo histórico
+align-status-stepped = Passou pelo histórico
 align-status-moving-hand = Movendo à mão
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
