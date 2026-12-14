@@ -53,11 +53,11 @@ pub enum SculptFeedbackStyle {
 pub struct SculptBrushUniform {
     /// Footprint center in world space.
     pub center: [f32; 3],
-    /// Falloff radius in world units; non-positive or NaN yields a zero field.
+    /// Falloff radius in world units; the feedback shader clamps it to at least `0.0001`.
     pub radius: f32,
     /// Surface normal at the center; orients the dashed rim.
     pub normal: [f32; 3],
-    /// Tint strength; the shader scales by `2.5`, then clamps to `0..=1`.
+    /// Tint strength; the shader scales `2.5 * intensity * field` and clamps to `0..=1`.
     pub intensity: f32,
     /// Knife travel direction; unused by the other tips.
     pub axis: [f32; 3],
