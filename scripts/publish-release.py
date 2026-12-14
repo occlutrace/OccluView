@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Upload, verify, and publish a signed release using its stable numeric ID."""
+"""Upload, verify, and publish a signed release using its stable numeric ID.
+
+The script works only on a draft release for ``--tag``. With ``--assets-dir`` it
+creates the draft when needed, replaces its assets with the given package set,
+and uploads them. It then re-downloads every asset, checks the GitHub SHA-256
+digest, verifies each package and ``latest.json`` with the minisign key compiled
+into the source commit, and checks the update manifest against the files. It
+publishes the draft only when the asset snapshot is unchanged.
+"""
 
 import argparse
 import hashlib
@@ -62,6 +70,7 @@ def validate_source(repo, release, tag, source_sha):
     require(remote_sha == source_sha, "The remote tag does not match the build source.")
     require(release["tag_name"] == tag, "The release tag changed.")
     require(release["draft"] is True, "Only an unpublished draft can be finalized.")
+    # The trailing parenthesis closes the markdown link in the release notes body.
     source_link = f"https://github.com/{repo}/commit/{source_sha})"
     require(source_link in (release.get("body") or ""), "The draft names a different source.")
 

@@ -1,7 +1,7 @@
 # Windows Shell preview handler smoke test. Exercises the file, stream and
 # shell-item initialization routes in-process and the file and stream routes
 # through the low-integrity Prevhost surrogate. Requires the registered shell DLL.
-# Usage: .\test-preview-handler.ps1 [-PreviewClsid <clsid>] [-SamplePath <file>]
+# Usage: .\test-preview-handler.ps1 [-PreviewClsid <clsid>] [-SamplePath <file>] [-Width 640] [-Height 480] [-ResizeWidth 320] [-ResizeHeight 180] [-HoldOpenSeconds 0]
 [CmdletBinding()]
 param(
     [string]$SamplePath = "",
@@ -17,7 +17,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 function New-SmokeStl {
-    $path = Join-Path $env:TEMP "occluview-preview-smoke.stl"
+    param([Parameter(Mandatory = $true)][string]$Directory)
+
+    $path = Join-Path $Directory "occluview-preview-smoke.stl"
     $triangles = @(
         @(
             [single]0.0, [single]-0.6, [single]0.8,
@@ -67,8 +69,11 @@ if (-not ("OccluViewShellPreviewSmoke" -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot "OccluViewShellPreviewSmoke.cs")
 }
 
+$tempDirectory = $null
 if ([string]::IsNullOrWhiteSpace($SamplePath)) {
-    $SamplePath = New-SmokeStl
+    $tempDirectory = Join-Path $env:TEMP ("occluview-preview-smoke-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $tempDirectory -Force | Out-Null
+    $SamplePath = New-SmokeStl -Directory $tempDirectory
 } else {
     $SamplePath = (Resolve-Path $SamplePath).Path
 }
@@ -80,51 +85,57 @@ if ($HoldOpenSeconds -lt 0) {
     throw "HoldOpenSeconds must not be negative."
 }
 
-$prevhostFileResult = [OccluViewShellPreviewSmoke]::ProbePrevhost(
-    $PreviewClsid,
-    $SamplePath,
-    $Width,
-    $Height
-)
-Write-Host "Prevhost file preview smoke: [$prevhostFileResult]"
+try {
+    $prevhostFileResult = [OccluViewShellPreviewSmoke]::ProbePrevhost(
+        $PreviewClsid,
+        $SamplePath,
+        $Width,
+        $Height
+    )
+    Write-Host "Prevhost file preview smoke: [$prevhostFileResult]"
 
-$prevhostStreamResult = [OccluViewShellPreviewSmoke]::ProbePrevhostStream(
-    $PreviewClsid,
-    $SamplePath,
-    $Width,
-    $Height
-)
-Write-Host "Prevhost stream preview smoke: [$prevhostStreamResult]"
+    $prevhostStreamResult = [OccluViewShellPreviewSmoke]::ProbePrevhostStream(
+        $PreviewClsid,
+        $SamplePath,
+        $Width,
+        $Height
+    )
+    Write-Host "Prevhost stream preview smoke: [$prevhostStreamResult]"
 
-$fileResult = [OccluViewShellPreviewSmoke]::Probe(
-    $PreviewClsid,
-    $SamplePath,
-    $Width,
-    $Height,
-    $ResizeWidth,
-    $ResizeHeight,
-    $false,
-    ($HoldOpenSeconds * 1000)
-)
+    $fileResult = [OccluViewShellPreviewSmoke]::Probe(
+        $PreviewClsid,
+        $SamplePath,
+        $Width,
+        $Height,
+        $ResizeWidth,
+        $ResizeHeight,
+        $false,
+        ($HoldOpenSeconds * 1000)
+    )
 
-$streamResult = [OccluViewShellPreviewSmoke]::Probe(
-    $PreviewClsid,
-    $SamplePath,
-    $Width,
-    $Height,
-    $ResizeWidth,
-    $ResizeHeight,
-    $true,
-    0
-)
+    $streamResult = [OccluViewShellPreviewSmoke]::Probe(
+        $PreviewClsid,
+        $SamplePath,
+        $Width,
+        $Height,
+        $ResizeWidth,
+        $ResizeHeight,
+        $true,
+        0
+    )
 
-$itemResult = [OccluViewShellPreviewSmoke]::ProbeFromItem(
-    $PreviewClsid,
-    $SamplePath,
-    $Width,
-    $Height,
-    $ResizeWidth,
-    $ResizeHeight
-)
+    $itemResult = [OccluViewShellPreviewSmoke]::ProbeFromItem(
+        $PreviewClsid,
+        $SamplePath,
+        $Width,
+        $Height,
+        $ResizeWidth,
+        $ResizeHeight
+    )
 
-Write-Host "Preview smoke: prevhost-file[$prevhostFileResult] prevhost-stream[$prevhostStreamResult] file[$fileResult] stream[$streamResult] item[$itemResult]"
+    Write-Host "Preview smoke: prevhost-file[$prevhostFileResult] prevhost-stream[$prevhostStreamResult] file[$fileResult] stream[$streamResult] item[$itemResult]"
+} finally {
+    if ($null -ne $tempDirectory) {
+        Remove-Item -LiteralPath $tempDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

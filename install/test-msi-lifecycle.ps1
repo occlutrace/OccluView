@@ -647,6 +647,17 @@ function Assert-PreviewSmokeReentry {
     }
 }
 
+# A generated preview sample must be removed with its temporary directory.
+function Assert-PreviewSmokeCleansTemporarySample {
+    $before = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
+    $after = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $left = @($after | Where-Object { $before -notcontains $_ })
+    if ($left.Count -ne 0) {
+        throw "Preview smoke left temporary entries under `$env:TEMP`: $($left -join ', ')"
+    }
+}
+
 # A second thumbnail smoke in the same session must reuse the compiled type.
 function Assert-ThumbnailSmokeReentry {
     $output = & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1") 6>&1 | Out-String
@@ -746,7 +757,7 @@ try {
         Assert-PathAbsent $diagnosticDir
     }
     & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
-    & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
+    Assert-PreviewSmokeCleansTemporarySample
     Assert-PreviewSmokeReentry
     $productCode = Assert-OneInstalledProduct
     Assert-InstalledArpMetadata $productCode
