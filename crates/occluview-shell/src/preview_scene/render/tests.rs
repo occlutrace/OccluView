@@ -133,3 +133,18 @@ fn preview_scene_accepts_light_theme_background() {
     assert!(top_left[2] >= 208, "blue={}", top_left[2]);
     assert_eq!(top_left[3], 255, "alpha={}", top_left[3]);
 }
+
+#[test]
+fn preview_render_clamps_a_zero_sized_request_to_one_pixel() {
+    let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle())
+        .expect("preview state should load a simple STL");
+
+    let pixels = state.render_rgba([0, 0]).expect("zero-size preview render");
+
+    assert_eq!(
+        pixels.len(),
+        4,
+        "a zero-sized request must render one RGBA pixel"
+    );
+    assert_eq!(pixels[3], 255, "the clear alpha must survive the clamp");
+}

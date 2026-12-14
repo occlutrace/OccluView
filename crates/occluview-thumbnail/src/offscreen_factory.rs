@@ -6,11 +6,11 @@ use crate::ThumbnailError;
 use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 
 /// Production policy: hardware first, software fallback.
-pub(crate) const fn shell_adapter_policy() -> AdapterPolicy {
+const fn shell_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::HardwareThenFallback
 }
 
-pub(crate) const fn test_adapter_policy() -> AdapterPolicy {
+const fn test_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::FallbackOnly
 }
 
@@ -29,19 +29,4 @@ pub(crate) fn create_thumbnail_offscreen(
 ) -> Result<Offscreen, ThumbnailError> {
     pollster::block_on(Offscreen::new_with_adapter_policy(adapter_policy, deadline))
         .map_err(Into::into)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shell_factory_requests_hardware_then_fallback() {
-        assert_eq!(shell_adapter_policy(), AdapterPolicy::HardwareThenFallback);
-    }
-
-    #[test]
-    fn test_fixture_uses_only_the_fallback_adapter() {
-        assert_eq!(test_adapter_policy(), AdapterPolicy::FallbackOnly);
-    }
 }

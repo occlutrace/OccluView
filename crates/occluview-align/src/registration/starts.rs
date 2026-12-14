@@ -107,8 +107,8 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Proper rotations carrying the principal axes of one cloud onto the other's,
-/// so the two centers coincide.
+/// Poses turning the principal axes of `moving` onto those of `fixed` with the
+/// centers brought together; four axis-sign variants, minus any non-finite pose.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -360,5 +360,19 @@ mod tests {
             .map(|pose| pose.apply(probe).distance(truth.apply(probe)))
             .fold(f64::INFINITY, f64::min);
         assert!(best < 0.2, "{best}");
+    }
+
+    #[test]
+    fn a_support_tie_shortlists_by_family_then_proposal() {
+        let probes = probes(100);
+        let mut starts = vec![
+            start(10., 5., SeedOrigin::PrincipalFrame),
+            start(20., 5., SeedOrigin::FeatureSame),
+            start(30., 5., SeedOrigin::FeatureSame),
+        ];
+        starts[1].proposal = 1;
+        shortlist(&mut starts, &probes, 1., 2);
+        let kept: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
+        assert_eq!(kept, [30., 20.]);
     }
 }

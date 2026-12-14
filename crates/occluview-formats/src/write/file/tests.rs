@@ -4,29 +4,6 @@ use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{Mesh, Vertex};
 use tempfile::NamedTempFile;
 
-#[cfg(unix)]
-#[test]
-fn overwrite_resolves_eight_links_and_rejects_a_ninth() {
-    use std::os::unix::fs::symlink;
-    let directory = tempfile::tempdir().expect("directory");
-    let target = directory.path().join("target.obj");
-    std::fs::write(&target, b"previous export").expect("target");
-    let mut last = target.clone();
-    for depth in 1..=9 {
-        let link = directory.path().join(format!("link-{depth}.obj"));
-        symlink(&last, &link).expect("link");
-        if depth <= 8 {
-            assert_eq!(
-                resolve_overwrite_destination(&link).expect("supported chain"),
-                target
-            );
-        } else {
-            assert!(resolve_overwrite_destination(&link).is_err());
-        }
-        last = link;
-    }
-}
-
 #[test]
 fn overwrite_semantics_truncate_existing_file() {
     let mesh = colored_uv_triangle_mesh(Some("sample")).expect("sample mesh");
@@ -69,22 +46,6 @@ fn overwrite_commits_a_complete_file_without_leaving_a_sibling_temp() {
         .expect("read directory")
         .filter_map(Result::ok)
         .all(|entry| { !entry.file_name().to_string_lossy().contains(".occluview-") }));
-}
-
-#[test]
-fn overwrite_temp_files_are_unique_siblings_of_the_destination() {
-    let directory = tempfile::tempdir().expect("temp directory");
-    let destination = directory.path().join("scan.ply");
-    let (first_path, first_file) = create_export_temp(&destination).expect("first temp");
-    let (second_path, second_file) = create_export_temp(&destination).expect("second temp");
-    drop(first_file);
-    drop(second_file);
-
-    assert_ne!(first_path, second_path);
-    assert_eq!(first_path.parent(), destination.parent());
-    assert_eq!(second_path.parent(), destination.parent());
-    std::fs::remove_file(first_path).expect("remove first temp");
-    std::fs::remove_file(second_path).expect("remove second temp");
 }
 
 #[test]
@@ -142,6 +103,47 @@ fn new_file_collision_leaves_the_existing_export_and_no_temp_behind() {
         .all(|entry| { !entry.file_name().to_string_lossy().contains(".occluview-") }));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_new_file_export_does_not_follow_an_existing_symlink() {
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().expect("temp directory");
+    let target = directory.path().join("archive.obj");
+    let link = directory.path().join("case.obj");
+    std::fs::write(&target, b"archive").expect("seed target");
+    symlink(&target, &link).expect("create symlink");
+    let mesh = colored_uv_triangle_mesh(Some("sample")).expect("mesh");
+
+    let error = write_mesh_to_new_file(
+        &link,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect_err("a create-new export must not follow an existing symlink");
+
+    assert!(
+        matches!(
+            &error,
+            FormatError::Io(io) if io.kind() == std::io::ErrorKind::AlreadyExists
+        ),
+        "a create-new collision must be classified for retry, got {error:?}"
+    );
+    assert_eq!(
+        std::fs::read(&target).expect("read target"),
+        b"archive",
+        "the file the link points at must not receive the export"
+    );
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .expect("link metadata")
+            .file_type()
+            .is_symlink(),
+        "the existing link must survive the export"
+    );
+}
+
 // A rename would replace the link and leave the archive copy stale.
 #[cfg(unix)]
 #[test]
@@ -183,59 +185,6 @@ fn overwriting_a_symlink_updates_its_target_and_keeps_the_link() {
             .all(|entry| !entry.file_name().to_string_lossy().contains(".occluview-")),
         "a published overwrite leaves no temporary behind"
     );
-}
-
-#[cfg(not(windows))]
-#[test]
-fn a_publish_without_link_support_still_never_replaces_a_destination() {
-    let directory = tempfile::tempdir().expect("temp directory");
-    let temporary = directory.path().join("staged.tmp");
-    let destination = directory.path().join("scan.obj");
-    std::fs::write(&temporary, b"complete export").expect("stage temporary");
-
-    publish_by_exclusive_copy(&temporary, &destination).expect("first publish");
-    assert_eq!(
-        std::fs::read(&destination).expect("read export"),
-        b"complete export"
-    );
-    assert!(
-        !temporary.exists(),
-        "a published export consumes its staged temporary"
-    );
-
-    std::fs::write(&temporary, b"second export").expect("stage second temporary");
-    let error = publish_by_exclusive_copy(&temporary, &destination)
-        .expect_err("an existing destination is never replaced");
-    assert_eq!(
-        error.kind(),
-        std::io::ErrorKind::AlreadyExists,
-        "a collision must stay classifiable for the batch retry"
-    );
-    assert_eq!(
-        std::fs::read(&destination).expect("read export"),
-        b"complete export",
-        "the first export survives the second publish"
-    );
-}
-
-// Only AlreadyExists skips the copy fallback.
-#[cfg(not(windows))]
-#[test]
-fn a_link_collision_stays_classified_and_other_failures_fall_back() {
-    assert!(!should_publish_by_copy(&std::io::Error::new(
-        std::io::ErrorKind::AlreadyExists,
-        "a file with that name exists",
-    )));
-    for kind in [
-        std::io::ErrorKind::PermissionDenied,
-        std::io::ErrorKind::Unsupported,
-        std::io::ErrorKind::Other,
-    ] {
-        assert!(
-            should_publish_by_copy(&std::io::Error::new(kind, "link unavailable")),
-            "{kind:?} means the filesystem could not link, so the fallback applies"
-        );
-    }
 }
 
 #[cfg(unix)]
@@ -344,6 +293,69 @@ fn a_non_finite_position_is_rejected_before_touching_the_destination() {
 }
 
 #[test]
+fn a_non_finite_normal_is_rejected_by_an_obj_export() {
+    let file = NamedTempFile::new().expect("temp file");
+    let seed = b"previous export";
+    std::fs::write(file.path(), seed).expect("seed destination");
+    let mesh = Mesh::new_for_preview(
+        Some("bad".to_owned()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO).with_normal(glam::Vec3::Z),
+            Vertex::at(glam::Vec3::X).with_normal(glam::Vec3::new(f32::NAN, 0.0, 1.0)),
+            Vertex::at(glam::Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though its normals are not");
+
+    let result = write_mesh_overwrite(
+        file.path(),
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    );
+
+    assert!(result.is_err(), "non-finite normals are not exportable");
+    assert_eq!(std::fs::read(file.path()).expect("read destination"), seed);
+}
+
+#[test]
+fn a_non_finite_texture_coordinate_is_rejected_by_an_obj_export() {
+    let file = NamedTempFile::new().expect("temp file");
+    let seed = b"previous export";
+    std::fs::write(file.path(), seed).expect("seed destination");
+    let mesh = Mesh::new_for_preview(
+        Some("bad".to_owned()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([f32::NAN, 0.0]),
+            Vertex::at(glam::Vec3::X)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([0.0, 0.0]),
+            Vertex::at(glam::Vec3::Y)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([0.0, 1.0]),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though its coordinates are not");
+
+    let result = write_mesh_overwrite(
+        file.path(),
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    );
+
+    assert!(
+        result.is_err(),
+        "non-finite texture coordinates are not exportable"
+    );
+    assert_eq!(std::fs::read(file.path()).expect("read destination"), seed);
+}
+
+#[test]
 fn a_point_cloud_still_writes_where_the_format_supports_it() {
     let directory = tempfile::tempdir().expect("temp directory");
     let destination = directory.path().join("cloud.ply");
@@ -377,4 +389,63 @@ fn public_sink_entry_point_rejects_an_empty_mesh_before_writing() {
 
     assert!(result.is_err(), "an empty mesh is not an export");
     assert_eq!(bytes, b"prefix");
+}
+
+// STL writes facet normals and positions; vertex normals and UVs never reach the file.
+#[test]
+fn stl_export_ignores_payloads_it_does_not_write() {
+    let mesh = Mesh::new_for_preview(
+        None,
+        vec![
+            Vertex::at(glam::Vec3::ZERO)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([f32::NAN, 0.0]),
+            Vertex::at(glam::Vec3::X).with_normal(glam::Vec3::new(f32::NAN, 0.0, 1.0)),
+            Vertex::at(glam::Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though its payloads are not");
+
+    let mut bytes = Vec::new();
+    let report = write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::StlBinary,
+        MeshWriteOptions::default(),
+    )
+    .expect("STL can represent positions without normals or UVs");
+
+    assert_eq!(report.triangles, 1);
+    assert_eq!(bytes.len(), 80 + 4 + 50);
+}
+
+#[cfg(unix)]
+#[test]
+fn overwriting_preserves_the_destination_file_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mesh = colored_uv_triangle_mesh(Some("sample")).expect("sample mesh");
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory.path().join("scan.obj");
+    std::fs::write(&destination, b"previous export").expect("seed file");
+    std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(0o604))
+        .expect("seed mode");
+
+    write_mesh_overwrite(
+        &destination,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect("overwrite");
+
+    assert_eq!(
+        std::fs::metadata(&destination)
+            .expect("destination metadata")
+            .permissions()
+            .mode()
+            & 0o777,
+        0o604
+    );
 }

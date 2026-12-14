@@ -171,7 +171,7 @@ fn render_coalesced_thumbnail_by_inner(
             }
         }
         InflightThumbnailLease::Follower(entry) => {
-            // Drop the producer closure so followers do not hold the leader's buffers.
+            // Drop this call's producer closure, which owns its copy of the input, while waiting.
             drop(render);
             on_follower_wait();
             if let Some(result) = wait_for_inflight_thumbnail_by(&entry, deadline) {

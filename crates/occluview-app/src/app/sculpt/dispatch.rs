@@ -4,18 +4,18 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use eframe::egui;
+use crate::sculpt::sculpt_kernel::BrushRayStep;
+use crate::sculpt::sculpt_tool::{PendingSculptPress, StrokeState, HOLD_DAB_INTERVAL_SEC};
 use super::super::SceneContext;
 use super::input::{
     collect_sculpt_pointer_events, pointer_changed, SculptDispatchResult, SculptEventState,
     SculptFrameState, SculptPointerEvent, SculptPointerInput, SculptRaySample,
     SculptSampleAdmission, SculptTargetRaySample,
 };
-use crate::sculpt::sculpt_kernel::BrushRayStep;
-use crate::sculpt::sculpt_tool::{PendingSculptPress, StrokeState, HOLD_DAB_INTERVAL_SEC};
-use eframe::egui;
 
 impl SceneContext<'_> {
-    /// Returns `true` while the primary button drives a sculpt this frame.
+    /// Returns `true` when the sculpt brush owns this frame's viewport input.
     pub(in crate::app) fn handle_sculpt_drag(
         &mut self,
         ctx: &egui::Context,
@@ -113,13 +113,7 @@ impl SceneContext<'_> {
         }
 
         // Only the endpoint follows camera and brush changes; the press ray is fixed.
-        let pending_index = self
-            .tools
-            .sculpt
-            .pending_presses
-            .iter()
-            .rposition(|pending| !pending.released);
-        let Some(index) = pending_index else {
+        let Some(index) = self.latest_unreleased_press() else {
             return;
         };
         let Some(point) = frame.viewport_pointer else {
@@ -130,33 +124,12 @@ impl SceneContext<'_> {
             }
             return;
         };
-        let update = self
-            .tools
-            .sculpt
-            .pending_presses
-            .get(index)
-            .filter(|pending| pointer_changed(pending.latest_pointer, [point.x, point.y]))
-            .and_then(|pending| {
-                self.sculpt_pending_ray_step(
-                    ctx,
-                    SculptTargetRaySample {
-                        sample: SculptRaySample::new(
-                            response.rect,
-                            point,
-                            frame.kind,
-                            frame.modifiers,
-                            false,
-                        ),
-                        world_to_local: pending.world_to_local,
-                        local_per_world: pending.local_per_world,
-                    },
-                )
-            });
+        let sample =
+            SculptRaySample::new(response.rect, point, frame.kind, frame.modifiers, false);
+        let update = self.pending_press_step(ctx, sample, index);
         if let Some(pending) = self.tools.sculpt.pending_presses.get_mut(index) {
-            if let (Some(point), Some(step)) = (frame.viewport_pointer, update) {
-                pending.latest_pointer = [point.x, point.y];
-                pending.latest_step = step;
-                pending.moved = true;
+            if let Some(step) = update {
+                record_press_endpoint(pending, point, step);
             }
             if !frame.down {
                 pending.released = true;
@@ -426,6 +399,7 @@ impl SceneContext<'_> {
         &mut self,
         input: SculptPointerInput<'_>,
     ) -> SculptDispatchResult {
+        // Undo this frame's button events to recover the state before them.
         let mut button_down = input.primary_down;
         for event in input.events.iter().rev() {
             if let SculptPointerEvent::PrimaryButton { pressed, .. } = event {
@@ -481,13 +455,7 @@ impl SceneContext<'_> {
             self.break_path();
             return;
         }
-        let Some(index) = self
-            .tools
-            .sculpt
-            .pending_presses
-            .iter()
-            .rposition(|pending| !pending.released)
-        else {
+        let Some(index) = self.latest_unreleased_press() else {
             if state.button_down && state.active_drag_sampling {
                 let sample =
                     SculptRaySample::new(input.response.rect, point, input.kind, modifiers, false);
@@ -497,34 +465,13 @@ impl SceneContext<'_> {
             }
             return;
         };
-        let update = self
-            .tools
-            .sculpt
-            .pending_presses
-            .get(index)
-            .filter(|pending| pointer_changed(pending.latest_pointer, [point.x, point.y]))
-            .and_then(|pending| {
-                self.sculpt_pending_ray_step(
-                    input.ctx,
-                    SculptTargetRaySample {
-                        sample: SculptRaySample::new(
-                            input.response.rect,
-                            point,
-                            input.kind,
-                            modifiers,
-                            false,
-                        ),
-                        world_to_local: pending.world_to_local,
-                        local_per_world: pending.local_per_world,
-                    },
-                )
-            });
+        let sample =
+            SculptRaySample::new(input.response.rect, point, input.kind, modifiers, false);
+        let update = self.pending_press_step(input.ctx, sample, index);
         if let (Some(step), Some(pending)) =
             (update, self.tools.sculpt.pending_presses.get_mut(index))
         {
-            pending.latest_pointer = [point.x, point.y];
-            pending.latest_step = step;
-            pending.moved = true;
+            record_press_endpoint(pending, point, step);
         }
     }
 
@@ -563,13 +510,7 @@ impl SceneContext<'_> {
     ) {
         let was_down = state.button_down;
         state.button_down = false;
-        let Some(index) = self
-            .tools
-            .sculpt
-            .pending_presses
-            .iter()
-            .rposition(|pending| !pending.released)
-        else {
+        let Some(index) = self.latest_unreleased_press() else {
             if was_down && state.active_drag_sampling {
                 if self.viewport_press_owned(input.ctx, input.response, point) {
                     let sample = SculptRaySample::new(
@@ -589,32 +530,16 @@ impl SceneContext<'_> {
             state.active_drag_sampling = false;
             return;
         };
-        let update = self
-            .viewport_press_owned(input.ctx, input.response, point)
-            .then(|| self.tools.sculpt.pending_presses.get(index))
-            .flatten()
-            .filter(|pending| pointer_changed(pending.latest_pointer, [point.x, point.y]))
-            .and_then(|pending| {
-                self.sculpt_pending_ray_step(
-                    input.ctx,
-                    SculptTargetRaySample {
-                        sample: SculptRaySample::new(
-                            input.response.rect,
-                            point,
-                            input.kind,
-                            modifiers,
-                            false,
-                        ),
-                        world_to_local: pending.world_to_local,
-                        local_per_world: pending.local_per_world,
-                    },
-                )
-            });
+        let update = if self.viewport_press_owned(input.ctx, input.response, point) {
+            let sample =
+                SculptRaySample::new(input.response.rect, point, input.kind, modifiers, false);
+            self.pending_press_step(input.ctx, sample, index)
+        } else {
+            None
+        };
         if let Some(pending) = self.tools.sculpt.pending_presses.get_mut(index) {
             if let Some(step) = update {
-                pending.latest_pointer = [point.x, point.y];
-                pending.latest_step = step;
-                pending.moved = true;
+                record_press_endpoint(pending, point, step);
             }
             pending.released = true;
         }
@@ -635,6 +560,37 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Index of the newest queued press that has not been released.
+    fn latest_unreleased_press(&self) -> Option<usize> {
+        self.tools
+            .sculpt
+            .pending_presses
+            .iter()
+            .rposition(|pending| !pending.released)
+    }
+
+    /// Endpoint sample for pending press `index`, only after the pointer moved.
+    fn pending_press_step(
+        &self,
+        ctx: &egui::Context,
+        sample: SculptRaySample,
+        index: usize,
+    ) -> Option<BrushRayStep> {
+        let pending = self.tools.sculpt.pending_presses.get(index)?;
+        if !pointer_changed(pending.latest_pointer, [sample.pointer.x, sample.pointer.y]) {
+            return None;
+        }
+        let (world_to_local, local_per_world) = (pending.world_to_local, pending.local_per_world);
+        self.sculpt_pending_ray_step(
+            ctx,
+            SculptTargetRaySample {
+                sample,
+                world_to_local,
+                local_per_world,
+            },
+        )
+    }
+
     pub(super) fn sculpt_pointer_ray_step(
         &self,
         ctx: &egui::Context,
@@ -650,4 +606,15 @@ impl SceneContext<'_> {
             },
         )
     }
+}
+
+/// Record the newest endpoint of a queued press; the press sample itself stays fixed.
+fn record_press_endpoint(
+    pending: &mut PendingSculptPress,
+    point: egui::Pos2,
+    step: BrushRayStep,
+) {
+    pending.latest_pointer = [point.x, point.y];
+    pending.latest_step = step;
+    pending.moved = true;
 }

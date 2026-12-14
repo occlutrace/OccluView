@@ -18,6 +18,7 @@ pub(super) struct HistoryEntry {
     pub(super) bytes: usize,
     pub(super) on_undo_stack: bool,
 }
+
 pub(super) struct PendingEntry {
     pub(super) id: HistoryCommandId,
     pub(super) participants: Vec<SceneKey>,
@@ -28,6 +29,7 @@ pub(super) struct PendingEntry {
     /// Oldest-command removals reserved during transfer preflight.
     pub(super) eviction_plan: Vec<HistoryCommandId>,
 }
+
 /// Where a command belongs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum EntryOwner {
@@ -35,6 +37,7 @@ pub(super) enum EntryOwner {
     Scene(SceneKey),
     Transfer,
 }
+
 pub(super) struct PendingReservation<T> {
     pub(super) participants: Vec<SceneKey>,
     pub(super) owner: EntryOwner,
@@ -42,11 +45,13 @@ pub(super) struct PendingReservation<T> {
     pub(super) payload: T,
     pub(super) bytes: usize,
 }
+
 #[derive(Clone, Default)]
 pub(super) struct SceneTimeline {
     pub(super) undo: VecDeque<HistoryCommandId>,
     pub(super) redo: VecDeque<HistoryCommandId>,
 }
+
 /// Baseline and timeline heads captured when an Edit session opens.
 pub(super) struct EditCheckpoint {
     pub(super) scope: Option<SceneKey>,
@@ -86,16 +91,18 @@ impl WorkspaceHistory {
                         .any(|id| *id != except)
             })
     }
+
     pub(super) fn reserve_pending<T: HistoryPayload>(
         &mut self,
         reservation: PendingReservation<T>,
     ) -> Option<HistoryCommandId> {
-        // Resolve the transaction before expiring history, so an error or no-op preserves Undo.
+        // Admission is not budget-checked; commit trims, so a discarded or failed edit leaves Undo intact.
         if self.max_count == 0 {
             return None;
         }
         self.insert_pending_reservation(reservation, Vec::new())
     }
+
     pub(super) fn reserve_transfer_pending<T: HistoryPayload>(
         &mut self,
         reservation: PendingReservation<T>,
@@ -106,6 +113,7 @@ impl WorkspaceHistory {
         }
         self.insert_pending_reservation(reservation, eviction_plan)
     }
+
     fn insert_pending_reservation<T: HistoryPayload>(
         &mut self,
         reservation: PendingReservation<T>,
@@ -133,21 +141,25 @@ impl WorkspaceHistory {
         self.recount_bytes();
         Some(id)
     }
+
     /// Store a committed entry; the caller trims to the budget afterwards.
     pub(super) fn record_committed(&mut self, entry: HistoryEntry) {
         self.entry_order.push_back(entry.id);
         self.entries.insert(entry.id, entry);
     }
+
     fn allocate_command_id(&mut self) -> Option<HistoryCommandId> {
         let id = self.next_command_id?;
         self.next_command_id = id.checked_add(1);
         Some(id)
     }
+
     pub(super) fn allocate_checkpoint_id(&mut self) -> Option<EditCheckpointId> {
         let id = self.next_checkpoint_id?;
         self.next_checkpoint_id = id.checked_add(1);
         Some(id)
     }
+
     pub(super) fn invalidate_redo_branch(&mut self, scope: Option<SceneKey>) {
         let Some(timeline) = self.timelines.get(&scope) else {
             return;
@@ -158,6 +170,7 @@ impl WorkspaceHistory {
         }
         self.remove_commands_with_linked_prefixes(ids);
     }
+
     /// Remove ids plus the linked prefixes they depend on, then recount bytes.
     pub(super) fn remove_commands_with_linked_prefixes(
         &mut self,
@@ -170,6 +183,7 @@ impl WorkspaceHistory {
         }
         self.recount_bytes();
     }
+
     /// Extend `remove` with the earlier commands a candidate depends on.
     pub(super) fn collect_linked_prefixes(
         entries: &HashMap<HistoryCommandId, HistoryEntry>,
@@ -223,6 +237,7 @@ impl WorkspaceHistory {
         }
         remove
     }
+
     fn remove_single_command(&mut self, id: HistoryCommandId) {
         if self.entries.remove(&id).is_some() {
             for checkpoint in self.checkpoints.values_mut() {

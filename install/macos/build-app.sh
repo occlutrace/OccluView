@@ -74,7 +74,7 @@ resources="$contents/Resources"
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$resources/Legal"
 install -m 0755 "$app_binary" "$contents/MacOS/occluview"
 install -m 0755 "$cli_binary" "$contents/Helpers/occluview-cli"
-cp install/macos/README.txt "$resources/README.txt"
+cp install/macos/app-README.txt "$resources/README.txt"
 sed "s/@VERSION@/$version/g" install/macos/Info.plist.in > "$contents/Info.plist"
 printf 'APPL????' > "$contents/PkgInfo"
 sips -s format icns install/assets/icons/hicolor/512x512/apps/occluview.png \
@@ -85,8 +85,8 @@ for notice in LICENSE NOTICE THIRD-PARTY-NOTICES.md THIRD-PARTY-NOTICES-NATIVE.m
 done
 plutil -lint "$contents/Info.plist"
 
-# Seal the bundle ad-hoc so Gatekeeper lets the operator open it. Nested code
-# is signed first. sign-and-notarize.sh replaces this with the Developer ID one.
+# Ad-hoc signing lets the arm64 executables run: Apple Silicon requires a
+# signature. Gatekeeper needs the Developer ID signature from sign-and-notarize.sh.
 codesign --force --sign - "$contents/Helpers/occluview-cli"
 codesign --force --sign - "$app_bundle"
 codesign --verify --deep --strict "$app_bundle"

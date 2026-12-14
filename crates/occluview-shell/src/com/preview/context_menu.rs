@@ -1,20 +1,13 @@
 //! Win32 right-click menu for the preview pane; the model lives in `crate::preview_menu`.
 
-use super::window::window_owns_handler;
-use super::PreviewHandler;
-use crate::com::dib::create_top_down_bgra_dib;
-use crate::preview_menu::icons::PreviewMenuIcon;
-use crate::preview_menu::{PreviewMenuCommand, PreviewMenuEntry, PREVIEW_MENU_LAYOUT};
-use crate::preview_scene::PreviewSceneState;
-use occluview_i18n::LocalizedCatalog;
 use std::mem::size_of;
 use std::path::PathBuf;
+
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, DeleteObject, GetSysColor, COLOR_MENUTEXT, HBITMAP, HGDIOBJ,
 };
-
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreatePopupMenu, DestroyMenu, InsertMenuItemW, SetMenuDefaultItem, TrackPopupMenuEx,
@@ -22,6 +15,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, TPM_LEFTALIGN, TPM_NONOTIFY,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, TPM_TOPALIGN,
 };
+
+use occluview_i18n::LocalizedCatalog;
+
+use crate::com::dib::create_top_down_bgra_dib;
+use crate::preview_menu::PreviewMenuIcon;
+use crate::preview_menu::{PreviewMenuCommand, PreviewMenuEntry, PREVIEW_MENU_LAYOUT};
+use crate::preview_scene::PreviewSceneState;
+
+use super::window::window_owns_handler;
+use super::PreviewHandler;
 
 const BASE_ICON_PX: u32 = 16;
 
@@ -45,7 +48,7 @@ impl PreviewHandler {
         let icon_px = menu_icon_size_px(hwnd);
         let locale = LocalizedCatalog::for_system();
 
-        // SAFETY: creates a fresh, unowned popup menu we destroy below.
+        // SAFETY: creates a fresh, unowned popup menu that is destroyed below.
         let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
             return;
         };
@@ -170,30 +173,12 @@ impl PreviewHandler {
                 self.launch_in_app(hwnd);
                 Ok(())
             }
-            PreviewMenuCommand::FitView => {
-                self.mutate_scene_and_repaint(PreviewSceneState::fit_view)
-            }
-            PreviewMenuCommand::ToggleWireframe => self.mutate_scene_and_repaint(|scene| {
+            PreviewMenuCommand::FitView => self.apply_scene_change(PreviewSceneState::fit_view),
+            PreviewMenuCommand::ToggleWireframe => self.apply_scene_change(|scene| {
                 let enabled = !scene.is_wireframe();
                 scene.set_wireframe(enabled)
             }),
         }
-    }
-
-    fn mutate_scene_and_repaint(
-        &self,
-        change: impl FnOnce(&mut PreviewSceneState) -> bool,
-    ) -> windows::core::Result<()> {
-        self.ensure_preview_scene_loaded()
-            .map_err(super::handler::shell_error_to_hresult)?;
-        let changed = {
-            let mut scene = self.preview_scene.borrow_mut();
-            scene.as_mut().is_some_and(change)
-        };
-        if changed {
-            self.render_preview_now()?;
-        }
-        Ok(())
     }
 
     fn launch_in_app(&self, hwnd: HWND) {
@@ -213,7 +198,7 @@ fn menu_icon_size_px(hwnd: HWND) -> u32 {
 
 fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
     let mask = icon.rasterize(size_px);
-    // SAFETY: a pure system-colour query with no resources involved.
+    // SAFETY: a pure system-color query with no resources involved.
     let color = unsafe { GetSysColor(COLOR_MENUTEXT) };
     let (cr, cg, cb) = (color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF);
 

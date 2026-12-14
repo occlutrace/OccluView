@@ -66,6 +66,15 @@ fn malformed_obj_lines_report_their_byte_offset() {
 }
 
 #[test]
+fn malformed_obj_vertex_offset_indexes_the_original_file_bytes() {
+    let bytes = b"\xff\nv x 1 1\n";
+    assert!(matches!(
+        fast_obj_thumbnail_mesh(bytes),
+        Err(FormatError::Malformed { offset, .. }) if offset == 2
+    ));
+}
+
+#[test]
 fn binary_stl_fast_path_clusters_dense_surface_into_a_solid_reduced_mesh() {
     const CELLS: usize = 400; // 400x400 quads -> 320,000 triangles
     let span = 10.0_f32;
@@ -186,6 +195,32 @@ fn binary_stl_fast_path_declines_all_degenerate_soup() {
 }
 
 #[test]
+fn binary_stl_fast_path_rejects_a_partial_trailing_record() {
+    let mut bytes = binary_stl_from_triangles(&[(
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    )]);
+    bytes.pop();
+
+    assert!(matches!(
+        fast_binary_stl_thumbnail_mesh(&bytes),
+        Err(FormatError::Truncated { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes).is_none());
+}
+
+#[test]
+fn fast_stl_path_declines_ascii_stl_for_the_canonical_reader() {
+    let bytes = b"solid tri\nfacet normal 0 0 1\nouter loop\n\
+vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n";
+    assert!(
+        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, bytes).is_none(),
+        "ASCII STL must be read by the canonical reader"
+    );
+}
+
+#[test]
 fn byte_backed_fast_path_detects_binary_stl_without_extension() {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
     bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
@@ -263,6 +298,17 @@ fn obj_point_cloud_fast_path_skips_non_finite_positions() {
         .vertices()
         .iter()
         .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
+}
+
+#[test]
+fn obj_fast_path_declines_a_point_cloud_with_no_finite_vertex() {
+    let bytes = b"v nan 0 0\nv inf 0 0\n";
+
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Obj, bytes).is_none());
+    assert!(fast_obj_thumbnail_mesh(bytes)
+        .expect("empty point cloud")
+        .vertices()
+        .is_empty());
 }
 
 #[test]
@@ -358,6 +404,24 @@ property float x\nproperty float y\nproperty float z\nend_header\n"
         .vertices()
         .iter()
         .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
+}
+
+#[test]
+fn ply_binary_big_endian_point_cloud_decodes_positions_and_colors() {
+    let mut bytes = b"ply\nformat binary_big_endian 1.0\nelement vertex 1\n\
+property float x\nproperty float y\nproperty float z\n\
+property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n"
+        .to_vec();
+    for value in [1.0_f32, 2.0, 3.0] {
+        bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    bytes.extend_from_slice(&[10, 20, 30]);
+
+    let mesh = fast_ply_thumbnail_mesh(&bytes).expect("fast big-endian PLY point cloud");
+
+    assert!(mesh.is_point_cloud());
+    assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
+    assert_eq!(mesh.vertices()[0].color, [10, 20, 30, 255]);
 }
 
 #[test]

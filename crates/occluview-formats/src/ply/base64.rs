@@ -1,4 +1,5 @@
 //! Base64 for the texture stored in a PLY header comment.
+// Each cast keeps the byte selected by the preceding shift.
 #![allow(clippy::cast_possible_truncation)]
 
 /// Decode standard base64 with padding; whitespace is ignored and malformed input yields `None`.
@@ -78,6 +79,11 @@ mod tests {
             decode("Zh=="),
             None,
             "a non-canonical tail: the bits the byte does not use must be zero"
+        );
+        assert_eq!(
+            decode("Zm9="),
+            None,
+            "a non-canonical three-sextet tail"
         );
         assert_eq!(decode("Zm9vYmF"), None, "an incomplete group");
         assert_eq!(decode("Zg==Zg=="), None, "data after padding");

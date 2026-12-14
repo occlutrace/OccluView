@@ -5,12 +5,13 @@
 //! The cursor is not scene geometry: it never enters picking, export, or the
 //! sculpt result.
 
+use std::f32::consts::TAU;
+
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use occluview_geometry::{
     stamp_weight, CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
 };
-use std::f32::consts::TAU;
 
 pub use occluview_geometry::TipStamp as SculptTipStamp;
 
@@ -87,7 +88,7 @@ pub struct SculptBrushUniform {
 
 impl SculptBrushUniform {
     /// A no-op value used when the pointer has no valid surface hit.
-    // Shared field math stays f64; only the display uniform is quantized.
+    // The geometry crate stores this constant as f64; the display uniform carries f32.
     #[allow(clippy::cast_possible_truncation)]
     #[must_use]
     pub const fn hidden() -> Self {
@@ -174,8 +175,8 @@ const IDENTITY: [f32; 16] = [
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct SculptToolVertex {
-    pub(crate) position: [f32; 3],
-    pub(crate) normal: [f32; 3],
+    position: [f32; 3],
+    normal: [f32; 3],
 }
 
 pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
@@ -197,7 +198,8 @@ pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
-pub(crate) fn cylinder_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
+/// Vertices and indices of the open unit tube shared by every tool profile.
+pub(crate) fn unit_tube_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
     let mut vertices = Vec::with_capacity(SEGMENTS * 4);
     let mut indices = Vec::with_capacity(SEGMENTS * 6);
     for segment in 0..SEGMENTS {
@@ -271,5 +273,6 @@ pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
 
 #[cfg(test)]
 mod tests;
+
 #[cfg(test)]
 mod gpu_tests;

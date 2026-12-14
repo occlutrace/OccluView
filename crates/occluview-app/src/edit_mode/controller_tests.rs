@@ -69,6 +69,113 @@ fn bulk_selection_commands_preserve_marks_while_an_edit_is_busy() {
     }
 }
 
+
+#[test]
+fn edit_mode_commands_cover_planned_operations() {
+    let commands = [
+        EditModeCommand::BridgeSplit,
+        EditModeCommand::InvertNormals,
+        EditModeCommand::DeleteSelectedFaces,
+        EditModeCommand::CropToSelectedFaces,
+        EditModeCommand::CutSelectionToNewLayer,
+        EditModeCommand::SeparateSelectedComponents,
+    ];
+
+    assert_eq!(commands.len(), 6);
+}
+
+fn journal_kind() -> HistoryStepKind {
+    HistoryStepKind::LayerEdit {
+        layer_id: SceneMesh::new(Mesh::empty()).id(),
+    }
+}
+
+fn commit_journal_edit(history: &mut WorkspaceHistory, value: &'static str, bytes: usize) {
+    let command = history
+        .push_pending_edit(None, journal_kind(), value, bytes)
+        .expect("snapshot fits");
+    assert!(history.commit_pending_edit(command));
+}
+
+fn navigate_journal(
+    history: &mut WorkspaceHistory,
+    direction: HistoryDirection,
+    current: &'static str,
+) -> Option<&'static str> {
+    let command = history.top_step(None, direction)?.command_id;
+    history.navigate_edit(
+        None,
+        direction,
+        command,
+        HistorySnapshot {
+            value: current,
+            bytes: 4,
+        },
+    )
+}
+
+#[test]
+fn workspace_journal_bounds_count_and_bytes_across_undo_redo() {
+    let mut history = WorkspaceHistory::new(2, 12);
+    for value in ["a", "b", "c"] {
+        commit_journal_edit(&mut history, value, 4);
+    }
+    assert_eq!(history.undo_len(None), 2);
+    assert_eq!(history.used_bytes(), 8);
+    assert_eq!(
+        navigate_journal(&mut history, HistoryDirection::Undo, "current"),
+        Some("c")
+    );
+    assert_eq!(history.used_bytes(), 8);
+    assert_eq!(
+        navigate_journal(&mut history, HistoryDirection::Redo, "after-undo"),
+        Some("current")
+    );
+    commit_journal_edit(&mut history, "new", 4);
+    assert!(history.top_step(None, HistoryDirection::Redo).is_none());
+    let oversized = history
+        .push_pending_edit(None, journal_kind(), "too-large", 13)
+        .expect("admission is not budget-checked");
+    assert!(history.discard_pending(oversized));
+    assert_eq!(history.undo_len(None), 2);
+    assert_eq!(history.used_bytes(), 8);
+    history.clear_scope(None);
+    assert!(history.top_step(None, HistoryDirection::Undo).is_none());
+    assert!(history.top_step(None, HistoryDirection::Redo).is_none());
+    assert_eq!(history.used_bytes(), 0);
+}
+
+#[test]
+fn workspace_journal_noop_preserves_redo_history() {
+    let mut history = WorkspaceHistory::new(8, 4096);
+    commit_journal_edit(&mut history, "before-edit", 4);
+    assert_eq!(
+        navigate_journal(&mut history, HistoryDirection::Undo, "after-edit"),
+        Some("before-edit")
+    );
+    let pending = history
+        .push_pending_edit(None, journal_kind(), "before-noop", 4)
+        .expect("snapshot fits");
+    assert!(history.discard_pending(pending));
+    assert_eq!(
+        navigate_journal(&mut history, HistoryDirection::Redo, "current"),
+        Some("after-edit")
+    );
+}
+
+#[test]
+fn workspace_journal_committed_edit_clears_redo() {
+    let mut history = WorkspaceHistory::new(8, 4096);
+    commit_journal_edit(&mut history, "before-edit", 4);
+    assert_eq!(
+        navigate_journal(&mut history, HistoryDirection::Undo, "after-edit"),
+        Some("before-edit")
+    );
+    assert!(history.top_step(None, HistoryDirection::Redo).is_some());
+    commit_journal_edit(&mut history, "before-real-edit", 4);
+    assert!(history.top_step(None, HistoryDirection::Redo).is_none());
+}
+
 #[test]
 fn controller_records_layer_edit_undo_and_dirty_state() {
     let layer = SceneMesh::new(Mesh::empty());

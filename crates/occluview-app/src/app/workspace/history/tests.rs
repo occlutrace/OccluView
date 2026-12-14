@@ -1,11 +1,14 @@
+use std::path::PathBuf;
+
+use occluview_core::{Mesh, Scene, SceneMesh};
+
 use super::{
-    AutoCreatedDestination, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepKind,
-    HistoryNavigateError, MemoryContribution, TransferRecord, TransferredLayer, WorkspaceHistory,
+    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryPayload,
+    HistorySnapshot, HistoryStepKind, MemoryContribution, TransferRecord, TransferredLayer,
+    WorkspaceHistory,
 };
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::layout::WorkspaceLayout;
-use occluview_core::{Mesh, Scene, SceneMesh};
-use std::path::PathBuf;
 
 fn scene_key(id: u64, epoch: u64) -> SceneKey {
     match SceneKey::from_raw_for_test(id, epoch) {
@@ -630,14 +633,12 @@ fn workspace_journal_committed_edit_clears_redo() {
 }
 
 // Test-only payload impls.
-#[cfg(test)]
 impl HistoryPayload for String {
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
         MemoryContribution::from_exclusive(declared_bytes)
     }
 }
 
-#[cfg(test)]
 impl HistoryPayload for &'static str {
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
         MemoryContribution::from_exclusive(declared_bytes)

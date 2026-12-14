@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use glam::Vec3;
-use occluview_align::{DeviationStats, DeviationSummary, Observability, Unmeasured};
+use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
 
 use crate::align::align_worker::{AlignOutcome, AlignWorker};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};

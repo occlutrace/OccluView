@@ -1,20 +1,22 @@
 //! Fixtures shared by the sculpt app tests.
 #![allow(clippy::expect_used)]
 
-use crate::app::app_test_support::test_app;
-use crate::app::OccluViewApp;
-use crate::sculpt::sculpt_kernel::BrushSession;
-use crate::sculpt::sculpt_tool::{SculptSession, StrokeState};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use std::collections::VecDeque;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
 use eframe::egui;
 use glam::Affine3A;
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
-use std::collections::VecDeque;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+
+use crate::app::app_test_support::test_app;
+use crate::app::OccluViewApp;
+use crate::sculpt::sculpt_kernel::{BrushSession, BrushStroke};
+use crate::sculpt::sculpt_tool::{SculptSession, StrokeState};
+use crate::sculpt::sculpt_worker::SculptWorker;
 
 pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();
@@ -32,6 +34,29 @@ pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
     })
+}
+
+pub(super) fn densifying_stroke() -> BrushStroke {
+    BrushStroke {
+        center: [0.0, 0.0, 4.0],
+        radius_mm: 3.5,
+        strength: 1.0,
+        view_dir: [0.0, 0.0, -1.0],
+    }
+}
+
+pub(super) fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
+    app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("a scene")
+        .meshes()
+        .iter()
+        .find(|entry| entry.id() == layer_id)
+        .expect("the layer")
+        .mesh
+        .clone()
 }
 
 pub(super) fn wait_for_worker_idle(worker: &SculptWorker, deadline: Instant) -> bool {

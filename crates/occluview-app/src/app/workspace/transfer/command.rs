@@ -1,7 +1,6 @@
 //! The transfer command: preflight, record, and apply.
 
-use super::apply::transfer_payload_bytes;
-use super::record::{MoveDirection, TransferIntent};
+use super::record::{transfer_payload_bytes, MoveDirection, TransferIntent};
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
 use crate::app::workspace::history::{
     AutoCreatedDestination, HistoryNavigateError, HistoryRecordError,
@@ -12,9 +11,12 @@ use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 
 impl OccluViewApp {
-    /// Moves layers into a scene or an atomically created peer; the one fallible
-    /// history step is reserved before either document changes.
-    #[allow(clippy::too_many_lines)]
+    /// Moves layers into an existing scene or one created beside `source`.
+    /// Reserves the history budget before either document changes; a rejected commit rolls back.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "preflight, history reservation, apply, and rollback form one transaction"
+    )]
     pub(in crate::app) fn transfer_layers(
         &mut self,
         source: SceneKey,
@@ -243,6 +245,7 @@ impl OccluViewApp {
         );
         Ok(())
     }
+
     pub(super) fn ensure_transfer_ready(&self, key: SceneKey) -> Result<(), String> {
         let scene = self
             .workspace
@@ -286,6 +289,7 @@ impl OccluViewApp {
         }
         Ok(())
     }
+
     pub(super) fn activate_scene(&mut self, key: SceneKey) -> Result<(), String> {
         let target = self
             .workspace
@@ -310,6 +314,7 @@ impl OccluViewApp {
             | crate::app::workspace::input::ActivationResult::Unchanged => Ok(()),
         }
     }
+
     fn scene_name(&self, key: SceneKey) -> Option<String> {
         self.workspace
             .scenes
@@ -317,6 +322,7 @@ impl OccluViewApp {
             .find(|scene| scene.key == key)
             .map(|scene| scene.name.clone())
     }
+
     fn remove_uncommitted_destination(
         &mut self,
         auto: Option<&AutoCreatedDestination>,
@@ -347,6 +353,7 @@ fn history_error_text(error: HistoryRecordError, locale: &crate::i18n::LocaleMan
         }
     }
 }
+
 pub(super) fn navigation_error_text(
     error: HistoryNavigateError,
     locale: &crate::i18n::LocaleManager,

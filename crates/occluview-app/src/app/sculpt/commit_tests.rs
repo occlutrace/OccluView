@@ -2,10 +2,17 @@
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unwrap_used
+    clippy::expect_used
 )]
+
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+use glam::{Affine3A, Vec3};
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
+use occluview_render::PreparedSceneTopology;
 
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
@@ -13,12 +20,8 @@ use crate::app::OccluViewApp;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
 use crate::sculpt::sculpt_tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
 use crate::sculpt::sculpt_worker::SculptWorker;
-use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
-use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
-use occluview_render::PreparedSceneTopology;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+
+use super::test_support::{densifying_stroke, layer_mesh};
 
 /// A small folded lattice the brush can deform.
 fn coarse_ridge_mesh() -> Mesh {
@@ -46,15 +49,6 @@ fn a_stroke_that_moves_geometry() -> BrushStroke {
     BrushStroke {
         center: [0.0, 0.0, 4.0],
         radius_mm: 3.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    }
-}
-
-fn densifying_stroke() -> BrushStroke {
-    BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
         strength: 1.0,
         view_dir: [0.0, 0.0, -1.0],
     }
@@ -104,20 +98,6 @@ fn app_with_a_sculpt_worker(name: &str) -> (OccluViewApp, SceneMeshId) {
     app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
     app.workspace.scenes[0].tools.sculpt.worker = Some(worker_for(&base, layer_id));
     (app, layer_id)
-}
-
-fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == layer_id)
-        .expect("the layer")
-        .mesh
-        .clone()
 }
 
 fn pump_sculpt_worker(app: &mut OccluViewApp) {

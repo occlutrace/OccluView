@@ -1,8 +1,12 @@
-use super::super::{egui, SceneContext};
+use eframe::egui;
+use super::super::SceneContext;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::sculpt_tool::SculptToolKind;
 
 impl SceneContext<'_> {
+    /// Toggle `kind` for the viewport: commit any live stroke first, arm or disarm the brush,
+    /// remember the armed tool as the last one, and keep the Sculpt tab, the mesh selection, the
+    /// status line, and the prepared session in step.
     pub(in crate::app) fn toggle_sculpt_tool(&mut self, kind: SculptToolKind, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
             return;
@@ -42,6 +46,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
+    /// Switch the editor tab. Leaving Sculpt aborts the live stroke and disarms; entering Sculpt
+    /// arms the last tool when none is armed.
     pub(in crate::app) fn switch_editor_tab(
         &mut self,
         tab: EditorTab,

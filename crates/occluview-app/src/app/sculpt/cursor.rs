@@ -1,7 +1,7 @@
-//! Painting the sculpt cursor: pose, colour, orientation and tool uniform.
+//! Painting the sculpt cursor: pose, color, orientation and tool uniform.
 //! The pose follows the pointer hit and clears on a miss.
 
-use super::super::{egui, live_viewport, overlay, SceneContext};
+use super::super::{live_viewport, overlay, SceneContext};
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
 };
@@ -9,14 +9,16 @@ use super::geometry::{orient_tool_axis, sculpt_face_normal};
 use super::input::modifier_flags;
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::sculpt_kernel::BrushMode;
-use crate::sculpt::sculpt_tool::SculptTip;
+use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
+use eframe::egui;
 use glam::{DVec3, Mat4, Quat, Vec3};
+use occluview_core::{SceneMeshId, ScenePickHit};
 use occluview_render::{PreparedSceneTopology, SculptToolShape, SculptToolUniform};
 
 #[derive(Clone, Copy)]
 struct CursorSurface {
-    hit: occluview_core::ScenePickHit,
+    hit: ScenePickHit,
     normal: Vec3,
     topology: u64,
 }
@@ -24,13 +26,12 @@ struct CursorSurface {
 #[derive(Clone, Copy)]
 struct CursorAxis {
     direction: Vec3,
-    layer: occluview_core::SceneMeshId,
+    layer: SceneMeshId,
     at: f64,
 }
 
 impl SceneContext<'_> {
     /// Paint one live-surface pose; a miss clears it, a busy publication keeps the last.
-    #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn paint_sculpt_cursor_impl(
         &self,
         ui: &egui::Ui,
@@ -117,6 +118,21 @@ impl SceneContext<'_> {
                 return;
             }
         };
+        self.publish_cursor_tool(ui, kind, hit, normal);
+    }
+
+    /// Build and publish the tool uniform for one resolved cursor pose.
+    fn publish_cursor_tool(
+        &self,
+        ui: &egui::Ui,
+        kind: SculptToolKind,
+        hit: ScenePickHit,
+        normal: Vec3,
+    ) {
+        let Some(scene) = self.document.scene.as_ref() else {
+            self.publish_sculpt_cursor(None);
+            return;
+        };
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
             self.publish_sculpt_cursor(None);
             return;
@@ -125,6 +141,10 @@ impl SceneContext<'_> {
             self.publish_sculpt_cursor(None);
             return;
         }
+        let Some(camera) = self.render.camera.as_ref() else {
+            self.publish_sculpt_cursor(None);
+            return;
+        };
         let (shift, command) = ui.ctx().input(|input| modifier_flags(input.modifiers));
         let tip = overlay::sculpt_tip(ui.ctx(), self.scene_key);
         let radius_world = overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
@@ -204,11 +224,8 @@ impl SceneContext<'_> {
     ) {
         if cursor.is_none() {
             self.ui.repaint_ctx.data_mut(|data| {
-                data.remove::<CursorSurface>(egui::Id::new((
-                    "sculpt-cursor-surface",
-                    self.scene_key,
-                )));
-                data.remove::<CursorAxis>(egui::Id::new(("sculpt-cursor-axis", self.scene_key)));
+                data.remove::<CursorSurface>(surface_pose_id(self.scene_key));
+                data.remove::<CursorAxis>(axis_pose_id(self.scene_key));
             });
         }
         let Some(viewport) = self.render.live_viewport.as_ref() else {
@@ -224,7 +241,16 @@ const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
 /// Source opacity of the tool body; the shader adds the Fresnel rim.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
-/// Blend the washed body colour toward the full mode colour by strength.
+fn surface_pose_id(scene_key: SceneKey) -> egui::Id {
+    egui::Id::new(("sculpt-cursor-surface", scene_key))
+}
+
+fn axis_pose_id(scene_key: SceneKey) -> egui::Id {
+    egui::Id::new(("sculpt-cursor-axis", scene_key))
+}
+
+/// Blend the washed body color toward the full mode color by the square root of
+/// `strength`, clamped to `0.0..=1.0`.
 fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
     let low = sculpt_cursor_linear_rgba(color);
     let high = egui::Rgba::from(color).to_array();
@@ -241,10 +267,10 @@ fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
 fn animate_axis(
     context: &egui::Context,
     scene_key: SceneKey,
-    layer: occluview_core::SceneMeshId,
+    layer: SceneMeshId,
     target: Vec3,
 ) -> Vec3 {
-    let id = egui::Id::new(("sculpt-cursor-axis", scene_key));
+    let id = axis_pose_id(scene_key);
     let now = context.input(|input| input.time);
     let previous = context.data(|data| data.get_temp::<CursorAxis>(id));
     let direction = previous

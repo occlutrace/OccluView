@@ -4,7 +4,7 @@
 use glam::Vec3;
 use occluview_core::SceneMeshId;
 
-pub(crate) const MIN_PAIRS_TO_ALIGN: usize = 2;
+const MIN_PAIRS_TO_ALIGN: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct AlignPoint {

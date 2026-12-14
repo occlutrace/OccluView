@@ -79,7 +79,8 @@ fn mesh_vertex_position(mesh: &Mesh, index: u32) -> Result<glam::Vec3, FormatErr
     Ok(glam::Vec3::from_array(vertex.position))
 }
 
-/// Facet normal; degenerate or non-finite input returns +Z.
+/// Facet normal; degenerate or non-finite input returns +Z. The cross product and
+/// normalization run in f64 so coordinates near `f32::MAX` do not overflow.
 fn triangle_normal(a: glam::Vec3, b: glam::Vec3, c: glam::Vec3) -> glam::Vec3 {
     let a = a.as_dvec3();
     let normal = (b.as_dvec3() - a).cross(c.as_dvec3() - a);
@@ -93,7 +94,7 @@ fn triangle_normal(a: glam::Vec3, b: glam::Vec3, c: glam::Vec3) -> glam::Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use occluview_core::{Mesh, Vertex};
+    use occluview_core::{Mesh, MeshTexture, Vertex};
 
     #[test]
     fn writes_unit_normals_at_small_and_large_coordinate_scales() {
@@ -152,6 +153,66 @@ mod tests {
             report.warnings.is_empty(),
             "a rejected export must not claim a lossy conversion it never performed"
         );
+    }
+
+    #[test]
+    fn reports_every_payload_it_cannot_write() {
+        let mut mesh = Mesh::new(
+            None,
+            vec![
+                Vertex::at(glam::Vec3::ZERO)
+                    .with_color([1, 2, 3, 4])
+                    .with_uv([0.0, 0.0]),
+                Vertex::at(glam::Vec3::X).with_uv([1.0, 0.0]),
+                Vertex::at(glam::Vec3::Y).with_uv([0.0, 1.0]),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("a triangle mesh");
+        mesh.set_texture(MeshTexture::new(1, 1, vec![9, 8, 7, 6]));
+        let mut bytes = Vec::new();
+        let mut report = MeshWriteReport::new(MeshWriteFormat::StlBinary, &mesh);
+
+        write_mesh(&mut bytes, &mesh, MeshWriteOptions::default(), &mut report)
+            .expect("write stl");
+
+        assert_eq!(
+            report.warnings,
+            vec![
+                MeshWriteWarning::VertexColorsNotWritten,
+                MeshWriteWarning::UvsNotWritten,
+                MeshWriteWarning::TextureImageNotWritten,
+            ],
+            "STL keeps none of these payloads"
+        );
+    }
+
+    #[test]
+    fn a_degenerate_triangle_writes_a_finite_facet_normal() {
+        let mesh = Mesh::new(
+            None,
+            vec![
+                Vertex::at(glam::Vec3::ZERO),
+                Vertex::at(glam::Vec3::X),
+                Vertex::at(glam::Vec3::X * 2.0),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("collinear positions form a valid triangle");
+        let mut bytes = Vec::new();
+        let mut report = MeshWriteReport::new(MeshWriteFormat::StlBinary, &mesh);
+
+        write_mesh(&mut bytes, &mesh, MeshWriteOptions::default(), &mut report)
+            .expect("write stl");
+
+        let normal: Vec<f32> = bytes[84..96]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .copied()
+            .map(f32::from_le_bytes)
+            .collect();
+        assert_eq!(normal, [0.0, 0.0, 1.0]);
     }
 
     #[test]

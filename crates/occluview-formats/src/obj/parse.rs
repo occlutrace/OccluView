@@ -1,19 +1,20 @@
-//! OBJ line parsers, one helper per directive, used by `super::read`; each
-//! returns a value or a `FormatError` carrying the byte offset of the offending
-//! line.
+//! OBJ line parsers, one helper per directive, used by `super::read`. Malformed syntax
+//! carries the byte offset of the offending line; an index past the end of its array
+//! surfaces as `CoreError::IndexOutOfRange` with the face corner position.
 
-// OBJ indices are i64 and color channels parse as i32 or f32; the narrowing
-// casts are unavoidable.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_possible_wrap,
-    clippy::cast_precision_loss
+    clippy::cast_precision_loss,
+    reason = "OBJ indices are i64 and color channels parse as i32 or f32"
 )]
 
-use crate::error::FormatError;
 use glam::Vec3;
+
 use occluview_core::MeshBuilder;
+
+use crate::error::FormatError;
 
 /// Parse a `v` line into a position and an optional RGB color. Three extra
 /// tokens are channels: integers `0..=255` or floats `0.0..=1.0`, clamped to
@@ -83,15 +84,16 @@ where
 
 /// Mesh data parsed so far, passed into `face_line` to resolve indices.
 pub(super) struct MeshArrays<'a> {
-    pub positions: &'a [Vec3],
-    pub normals: &'a [Vec3],
-    pub colors: &'a [[u8; 4]],
-    pub texcoords: &'a [[f32; 2]],
+    pub(super) positions: &'a [Vec3],
+    pub(super) normals: &'a [Vec3],
+    pub(super) colors: &'a [[u8; 4]],
+    pub(super) texcoords: &'a [[f32; 2]],
 }
 
 /// Parse an `f` line, fan-triangulating polygons with more than 3 corners.
-/// Malformed for a bad, zero or too-negative index or a face under 3 corners;
-/// `Core::IndexOutOfRange` for an index past the end of its array.
+/// Malformed for a bad, zero or too-negative index, a reference with more than
+/// three `/`-separated components, or a face under 3 corners;
+/// `occluview_core::CoreError::IndexOutOfRange` for an index past the end of its array.
 pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,
@@ -213,7 +215,7 @@ fn resolve_obj_index(
         return Err(FormatError::Core(
             occluview_core::CoreError::IndexOutOfRange {
                 at_index: corner,
-                value: idx as u32,
+                value: u32::try_from(idx).unwrap_or(u32::MAX),
                 vertex_count: len as u32,
             },
         ));

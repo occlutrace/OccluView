@@ -1,8 +1,8 @@
+use eframe::egui;
+use crate::sculpt::sculpt_kernel::BrushMode;
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
 };
-use crate::sculpt::sculpt_kernel::BrushMode;
-use eframe::egui;
 
 #[test]
 fn cursor_palette_is_published_to_the_linear_gpu_uniform() {
@@ -35,11 +35,6 @@ fn every_cursor_colour_is_washed_and_still_names_its_mode() {
             assert!(
                 (washed[index] - expected).abs() < 1e-6,
                 "the wash is three quarters toward white: {} vs {expected}",
-                washed[index]
-            );
-            assert!(
-                washed[index] > 0.7,
-                "a washed channel must stay pale, got {}",
                 washed[index]
             );
         }

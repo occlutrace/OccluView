@@ -1,11 +1,13 @@
 #![allow(clippy::expect_used)]
 
-use super::super::*;
+use crate::app::workspace::id::SceneKey;
+use crate::mesh_editor::overlay;
+use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep};
+use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
+
 use super::test_support::{
     app_with_a_live_stroke, pump_sculpt_worker_until_idle, sculpt_strength_wheel_frame,
 };
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep};
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 
 #[test]
 #[allow(
@@ -56,7 +58,7 @@ fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
     assert_eq!(
         overlay::sculpt_strength(
             &ctx,
-            workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         SculptToolKind::AddRemove.default_strength(),
@@ -77,7 +79,7 @@ fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
     assert_eq!(
         overlay::sculpt_strength(
             &ctx,
-            workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.45,

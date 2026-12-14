@@ -23,13 +23,22 @@ use super::{
 };
 
 /// A stream job lane reserved before shell bytes are copied into memory.
+///
+/// Pass it to [`try_render_thumbnail_shared_with_reservation`]. The reserved request's
+/// response deadline bounds the slot wait and the byte copy, and dropping the value unused
+/// releases the lane.
 pub struct ThumbnailJobReservation {
     permit: ThumbnailJobPermit,
-    /// Deadline set at reservation time; slot wait, stream copy and rendering share it.
+    /// Request fixed at reservation time: the slot wait and the shell's stream copy use its
+    /// response deadline; the render uses its cache-warm deadline.
     request: ThumbnailRenderRequest,
 }
 
 /// Reserve one bounded stream thumbnail job for a prepared render request.
+///
+/// Returns `None` when no lane frees up before `request.response_deadline()`, including
+/// a deadline that has already passed; no render is queued and the caller answers the
+/// request itself.
 #[must_use]
 pub fn reserve_thumbnail_stream_job_for_request(
     request: ThumbnailRenderRequest,
@@ -39,7 +48,8 @@ pub fn reserve_thumbnail_stream_job_for_request(
         .map(|permit| ThumbnailJobReservation { permit, request })
 }
 
-/// Render a thumbnail or return the deterministic fallback placeholder.
+/// Render stream bytes on a worker with the default timeout and return a placeholder image
+/// for a missed deadline, a decode failure, or a render failure.
 #[must_use]
 pub fn render_thumbnail_or_placeholder(
     extension: Option<&str>,
@@ -56,7 +66,8 @@ pub fn render_thumbnail_or_placeholder(
     )
 }
 
-/// Render with a bounded wait or return the deterministic placeholder.
+/// Render stream bytes on a worker, waiting at most `timeout`, and return a placeholder
+/// image for a missed deadline, a decode failure, or a render failure.
 #[must_use]
 pub fn render_thumbnail_or_placeholder_with_timeout(
     extension: Option<&str>,
@@ -86,7 +97,9 @@ fn render_thumbnail_shared_or_placeholder_with_timeout(
     .into_pixels_or_placeholder(spec)
 }
 
-/// Render shared bytes with a bounded wait, reporting transient failures instead of placeholder pixels.
+/// Render shared bytes on a worker, waiting at most `timeout`. A reproducible decode failure
+/// returns a placeholder bitmap; a deferred source, an I/O error during decode, a render
+/// failure, or a missed deadline returns [`ThumbnailAttempt::TransientFailure`].
 #[must_use]
 pub fn try_render_thumbnail_shared(
     extension: Option<String>,
@@ -102,8 +115,9 @@ pub fn try_render_thumbnail_shared(
     )
 }
 
-/// Render shared bytes with a prepared request deadline, reporting transient
-/// failures instead of cacheable placeholder pixels.
+/// Render shared bytes on a worker bounded by `request`'s response deadline. A reproducible
+/// decode failure returns a placeholder bitmap; a deferred source, an I/O error during
+/// decode, a render failure, or a missed deadline returns [`ThumbnailAttempt::TransientFailure`].
 #[must_use]
 pub fn try_render_thumbnail_shared_with_request(
     extension: Option<String>,
@@ -114,8 +128,9 @@ pub fn try_render_thumbnail_shared_with_request(
     try_render_thumbnail_shared_impl(extension, bytes, spec, request, None)
 }
 
-/// Render shared bytes on a job lane reserved for the same request, reporting
-/// transient failures instead of placeholder pixels.
+/// Render shared bytes on the lane reserved by [`reserve_thumbnail_stream_job_for_request`];
+/// the reservation's request supplies both deadlines. Failures are classified as in
+/// [`try_render_thumbnail_shared_with_request`].
 #[must_use]
 pub fn try_render_thumbnail_shared_with_reservation(
     extension: Option<String>,

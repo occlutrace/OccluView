@@ -20,11 +20,17 @@ fn understated_triangle_counts_cannot_silently_discard_geometry() {
     for declared in [0_u32, 1] {
         let mut bytes = build_binary_stl(&[0; 80], &triangles);
         bytes[80..84].copy_from_slice(&declared.to_le_bytes());
-        let mesh = read_shaded(&bytes, crate::MeshShading::AsWritten);
-        assert!(
-            mesh.is_err() || mesh.as_ref().is_ok_and(|mesh| mesh.triangle_count() == 2),
-            "declared count {declared} discarded a complete triangle"
-        );
+        match read_shaded(&bytes, crate::MeshShading::AsWritten) {
+            Ok(mesh) => assert_eq!(
+                mesh.triangle_count(),
+                2,
+                "declared count {declared} discarded a complete triangle"
+            ),
+            Err(FormatError::Malformed { .. }) => {}
+            Err(other) => {
+                panic!("declared count {declared} failed for an unrelated reason: {other:?}")
+            }
+        }
     }
 }
 
@@ -111,6 +117,22 @@ fn errors_on_truncation_inside_a_triangle() {
     bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
     let err = read(&bytes).unwrap_err();
     assert!(matches!(err, FormatError::Truncated { .. }));
+}
+
+#[test]
+fn a_file_that_declares_a_triangle_without_its_record_is_truncated() {
+    let mut bytes = vec![0_u8; FIRST_TRIANGLE_OFFSET];
+    bytes[HEADER_SIZE..FIRST_TRIANGLE_OFFSET].copy_from_slice(&1_u32.to_le_bytes());
+
+    let error = read(&bytes).expect_err("a declared triangle needs a 50-byte record");
+
+    match error {
+        FormatError::Truncated { expected, got, .. } => {
+            assert_eq!(got, FIRST_TRIANGLE_OFFSET);
+            assert_eq!(expected, FIRST_TRIANGLE_OFFSET + TRIANGLE_SIZE);
+        }
+        other => panic!("expected truncation, got {other:?}"),
+    }
 }
 
 #[test]

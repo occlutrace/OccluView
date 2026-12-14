@@ -1,9 +1,10 @@
 //! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture, view, sampler and
 //! group-2 bind group.
 
+use occluview_core::MeshTexture;
+
 use crate::contact_texture::{inert_field_texture, white_base};
 use crate::pipeline::Renderer;
-use occluview_core::MeshTexture;
 
 /// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or
 /// `limit` is 0.
@@ -51,21 +52,62 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     Some(MeshTexture::new(width, height, rgba))
 }
 
+/// Group-2 bind group: base view, sampler, and contact field view.
+pub(crate) fn texture_bind_group(
+    renderer: &Renderer,
+    label: &'static str,
+    view: &wgpu::TextureView,
+    sampler: &wgpu::Sampler,
+    field_view: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    renderer.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout: renderer.texture_layout(),
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(field_view),
+            },
+        ],
+    })
+}
+
+/// Linear magnification and minification, nearest mipmap, clamp-to-edge on all axes.
+pub(crate) fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some(label),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        address_mode_w: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+        ..Default::default()
+    })
+}
+
 /// A texture resident on the GPU with its view, sampler and group-2 bind group.
 ///
-/// Only `bind_group` and the `view`/`sampler` accessors are read. The texture,
-/// view, sampler and contact-field sentinel are owned here so they outlive the
-/// bind group.
+/// Only `bind_group` and the `view`/`sampler` accessors are read. The other
+/// fields own the handles the bind group was created from.
 pub struct GpuTexture {
     #[allow(dead_code)]
-    pub(crate) texture: wgpu::Texture,
-    pub(crate) view: wgpu::TextureView,
-    pub(crate) sampler: wgpu::Sampler,
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
     /// Inert 1x1 contact-field sentinel at binding 2.
     #[allow(dead_code)]
-    pub(crate) contact_field: wgpu::Texture,
+    contact_field: wgpu::Texture,
     #[allow(dead_code)]
-    pub(crate) contact_field_view: wgpu::TextureView,
+    contact_field_view: wgpu::TextureView,
     /// Group-2 bindings: base color texture, sampler, and contact-field sentinel.
     pub bind_group: wgpu::BindGroup,
 }
@@ -83,24 +125,13 @@ impl GpuTexture {
         sampler: wgpu::Sampler,
     ) -> Self {
         let (contact_field, contact_field_view) = inert_field_texture(device, queue);
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(bind_group_label),
-            layout: renderer.texture_layout(),
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&contact_field_view),
-                },
-            ],
-        });
+        let bind_group = texture_bind_group(
+            renderer,
+            bind_group_label,
+            &view,
+            &sampler,
+            &contact_field_view,
+        );
         Self {
             texture,
             view,
@@ -137,7 +168,8 @@ impl GpuTexture {
     /// Upload `tex` with linear filtering and clamp-to-edge on all axes.
     ///
     /// A texture larger than the device's 2D limit is first boxed down to fit;
-    /// the uploaded copy keeps these sampler settings.
+    /// the uploaded copy keeps these sampler settings. A zero-sized texture
+    /// yields the white fallback.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -145,6 +177,9 @@ impl GpuTexture {
         queue: &wgpu::Queue,
         tex: &MeshTexture,
     ) -> Self {
+        if tex.width == 0 || tex.height == 0 {
+            return Self::fallback(renderer, device, queue);
+        }
         let fitted = fit_to_device(tex, device.limits().max_texture_dimension_2d);
         let tex = fitted.as_ref().unwrap_or(tex);
 
@@ -184,16 +219,7 @@ impl GpuTexture {
             },
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("occluview mesh sampler"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-            ..Default::default()
-        });
+        let sampler = linear_clamp_sampler(device, "occluview mesh sampler");
         Self::with_base_texture(
             renderer,
             device,
@@ -252,5 +278,22 @@ mod tests {
             fitted.rgba.len(),
             (fitted.width as usize) * (fitted.height as usize) * 4
         );
+    }
+
+    #[test]
+    fn a_zero_sized_mesh_texture_uploads_the_fallback_without_a_gpu_error() {
+        let renderer = pollster::block_on(crate::Renderer::new_headless(
+            wgpu::TextureFormat::Rgba8Unorm,
+        ))
+        .expect("a headless renderer");
+        let texture = occluview_core::MeshTexture::new(0, 0, Vec::new());
+        let gpu =
+            super::GpuTexture::upload(&renderer, renderer.device(), renderer.queue(), &texture);
+        assert_eq!(
+            renderer.take_gpu_error(),
+            None,
+            "a zero-sized texture must not create a zero-sized GPU texture"
+        );
+        drop(gpu);
     }
 }

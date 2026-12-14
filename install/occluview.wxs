@@ -88,8 +88,8 @@
       TerminalServerAware="yes" />
     <InstallExecuteSequence>
       <RemoveExistingProducts After="InstallInitialize" />
-      <Custom Action="AppendPrivateVersionCandidate" After="FindRelatedProducts">$(var.IsPrivateCandidate) AND WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>
-      <Custom Action="AcceptPrivateVersionCandidate" After="AppendPrivateVersionCandidate">$(var.IsPrivateCandidate) AND NOT WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>
+      <Custom Action="AppendPrivateVersionCandidate" After="FindRelatedProducts">$(var.IsPrivateCandidate) AND WIX_UPGRADE_DETECTED</Custom>
+      <Custom Action="AcceptPrivateVersionCandidate" After="AppendPrivateVersionCandidate">$(var.IsPrivateCandidate) AND NOT WIX_UPGRADE_DETECTED</Custom>
       <Custom Action="MarkPrivateVersionCandidate" After="AcceptPrivateVersionCandidate">$(var.IsPrivateCandidate)</Custom>
       <Custom Action="RefreshShellAssociationsInstall" After="WriteRegistryValues">NOT REMOVE</Custom>
       <Custom Action="RefreshShellAssociationsUninstall" After="RemoveRegistryValues">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
@@ -495,7 +495,7 @@
             </Shortcut>
             <RemoveFolder Id="rmProgramMenuDir" On="uninstall" />
             <RegistryValue
-              Root="HKCU"
+              Root="HKLM"
               Key="Software\OccluTrace\OccluView"
               Name="StartMenuShortcut"
               Type="integer"

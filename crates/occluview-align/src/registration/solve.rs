@@ -316,4 +316,16 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_non_finite_pair_gives_no_pose() {
+        let moving = points();
+        for bad in [f64::NAN, f64::INFINITY] {
+            let pairs = moving
+                .iter()
+                .take(4)
+                .map(|&point| (point, DVec3::new(bad, 0., 0.), 1.));
+            assert!(rigid_from_pairs(pairs).is_none(), "bad {bad}");
+        }
+    }
 }

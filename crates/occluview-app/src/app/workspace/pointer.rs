@@ -1,14 +1,13 @@
 //! Pointer arbitration: which pane a gesture targets and how captures end.
 
-use eframe::egui::Rect;
+use eframe::egui::{self, Rect};
 
-use super::input::GestureOwner;
+use super::id::{PaneId, SceneKey};
+use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressResult};
+use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
 use crate::app::align::drag::rollback_align_drag;
-use crate::app::workspace::id::{PaneId, SceneKey};
-use crate::app::workspace::input::{GestureKind, PaneTarget, PointerButtons, PressResult};
-use crate::app::workspace::layout::WorkspaceLayout;
-use crate::app::{egui, OccluViewApp};
+use crate::app::OccluViewApp;
 
 #[derive(Clone)]
 pub(super) struct VisiblePane {
@@ -34,7 +33,10 @@ enum GestureCancelReason {
 }
 
 impl OccluViewApp {
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "press, release, wheel, and focus routing share one input snapshot"
+    )]
     pub(super) fn route_pointer_input(
         &mut self,
         ctx: &egui::Context,
@@ -178,6 +180,7 @@ impl OccluViewApp {
             }
         }
     }
+
     pub(super) fn is_pointer_over_workspace_chrome(
         &self,
         pointer: egui::Pos2,
@@ -196,6 +199,7 @@ impl OccluViewApp {
                 .scene_create_rect
                 .is_some_and(|rect| rect.contains(pointer))
     }
+
     pub(super) fn is_pointer_over_layers_panel(
         &self,
         ctx: &egui::Context,
@@ -213,6 +217,7 @@ impl OccluViewApp {
         crate::layers_overlay::current_panel_rect(ctx, workspace_rect, scene_count)
             .contains(pointer)
     }
+
     fn primary_gesture_kind(&mut self, key: SceneKey) -> GestureKind {
         let Some(scene) = self.scene_context(key) else {
             return GestureKind::Click;
@@ -235,6 +240,7 @@ impl OccluViewApp {
             GestureKind::Click
         }
     }
+
     fn cancel_captured_gesture(
         &mut self,
         owner: GestureOwner,
@@ -301,10 +307,11 @@ impl OccluViewApp {
             | GestureKind::Click
             | GestureKind::UiControl
             | GestureKind::WorkspaceControl
-            | GestureKind::DividerResize => {}
-            GestureKind::LayerDrag => *scene.layer_drag = None,
+            | GestureKind::DividerResize
+            | GestureKind::LayerDrag => {}
         }
     }
+
     fn queue_focus_cycle(&mut self, backwards: bool) {
         if self.workspace.scenes.len() < 2 {
             return;
@@ -327,6 +334,7 @@ impl OccluViewApp {
             pane: scene.pane,
         });
     }
+
     pub(super) fn handle_pointer_releases(&mut self, ctx: &egui::Context) {
         let (buttons, primary_released, secondary_released, middle_released) = ctx.input(|input| {
             (
@@ -355,6 +363,7 @@ impl OccluViewApp {
         }
         self.workspace.input.synchronize_pointer_state(buttons);
     }
+
     pub(super) fn handle_workspace_escape(&mut self, ctx: &egui::Context, modal_open: bool) {
         if modal_open || ctx.text_edit_focused() {
             return;
@@ -404,6 +413,9 @@ pub(super) fn workspace_owns_escape(layer_drag_active: bool, owner: Option<Gestu
     owner_needs_cancel || (layer_drag_active && owner.is_none())
 }
 
+/// Restores the ratio captured at divider press.
+///
+/// Returns false when the owner is not a divider drag or the layout already has that ratio.
 pub(super) fn restore_divider_ratio(layout: &mut WorkspaceLayout, owner: GestureOwner) -> bool {
     let Some(ratio) = owner.divider_initial_ratio() else {
         return false;

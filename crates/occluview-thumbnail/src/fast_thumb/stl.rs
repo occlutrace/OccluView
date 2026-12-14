@@ -52,26 +52,13 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     for triangle_index in 0..actual_count {
         let (normal, a, b, c) = decode_stl_triangle(bytes, triangle_index)?;
         let color = [255, 255, 255, 255];
-        cluster.push_triangle(
-            Vertex {
-                position: a,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-            Vertex {
-                position: b,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-            Vertex {
-                position: c,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-        );
+        let vertex = |position: [f32; 3]| Vertex {
+            position,
+            normal,
+            color,
+            uv: [0.0, 0.0],
+        };
+        cluster.push_triangle(vertex(a), vertex(b), vertex(c));
     }
 
     if cluster.triangle_count() == 0 {

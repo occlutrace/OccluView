@@ -84,6 +84,27 @@ fn rejects_missing_end_header() {
 }
 
 #[test]
+fn rejects_header_without_elements() {
+    let header = "ply\nformat ascii 1.0\nend_header\n";
+    let error = parse(header.as_bytes()).expect_err("a header with no element");
+    assert!(matches!(error, FormatError::Malformed { .. }));
+}
+
+#[test]
+fn rejects_property_before_element() {
+    let header = "ply\nformat ascii 1.0\nproperty float x\nend_header\n";
+    let error = parse(header.as_bytes()).expect_err("a property before any element");
+    assert!(matches!(error, FormatError::Malformed { .. }));
+}
+
+#[test]
+fn rejects_unknown_format_variant() {
+    let header = "ply\nformat weird 1.0\nelement vertex 0\nend_header\n";
+    let error = parse(header.as_bytes()).expect_err("an unknown format variant");
+    assert!(matches!(error, FormatError::Malformed { .. }));
+}
+
+#[test]
 fn accepts_type_aliases() {
     let header = "ply
 format ascii 1.0
@@ -111,9 +132,13 @@ end_header\n";
 
 #[test]
 fn scalar_type_byte_sizes() {
+    assert_eq!(ScalarType::Char.byte_size(), 1);
     assert_eq!(ScalarType::Uchar.byte_size(), 1);
     assert_eq!(ScalarType::Short.byte_size(), 2);
+    assert_eq!(ScalarType::Ushort.byte_size(), 2);
     assert_eq!(ScalarType::Int.byte_size(), 4);
+    assert_eq!(ScalarType::Uint.byte_size(), 4);
+    assert_eq!(ScalarType::Float.byte_size(), 4);
     assert_eq!(ScalarType::Double.byte_size(), 8);
 }
 
@@ -161,6 +186,23 @@ fn the_embedded_keys_are_matched_case_insensitively() {
 
     assert_eq!(texture.format.as_deref(), Some("png"));
     assert_eq!(texture.encoded.as_deref(), Some("QUJD"));
+}
+
+#[test]
+fn a_header_without_an_end_header_line_reports_the_file_length() {
+    let header = b"ply\nformat ascii 1.0\nelement vertex 0\n";
+    let error = parse(header).expect_err("no end_header line");
+    assert!(matches!(error, FormatError::Truncated { expected, got, .. } if got == header.len() && expected == got + 1));
+}
+
+#[test]
+fn header_with_tab_separated_keywords_parses() {
+    let header = "ply\nformat\tascii 1.0\nelement\tvertex 0\nproperty\tfloat\tx\nend_header\n";
+    let parsed = parse(header.as_bytes()).expect("a tab-separated header");
+    assert_eq!(parsed.format, Format::Ascii);
+    assert_eq!(parsed.elements.len(), 1);
+    assert_eq!(parsed.elements[0].name, "vertex");
+    assert_eq!(parsed.elements[0].properties.len(), 1);
 }
 
 #[test]
