@@ -41,8 +41,6 @@ use crate::shell_diagnostics::{
     elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
     ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticOutcome, ShellDiagnosticStage,
 };
-#[cfg(test)]
-use super::super::ThumbnailProvider;
 use super::theme::preview_theme;
 use super::window::ensure_preview_window_class;
 
@@ -589,5 +587,4 @@ pub(super) fn shell_error_to_hresult(error: ShellError) -> windows::core::Error 
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

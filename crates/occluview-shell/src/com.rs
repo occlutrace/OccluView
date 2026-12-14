@@ -125,12 +125,17 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
     }
 
     fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
-        if flock.as_bool() {
-            SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
-        } else {
-            SERVER_LOCKS.fetch_sub(1, Ordering::AcqRel);
-        }
+        lock_server(flock.as_bool());
         Ok(())
+    }
+}
+
+/// Add or remove one server lock.
+fn lock_server(flock: bool) {
+    if flock {
+        SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
+    } else {
+        SERVER_LOCKS.fetch_sub(1, Ordering::AcqRel);
     }
 }
 

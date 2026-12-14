@@ -475,8 +475,8 @@ impl IClassFactory_Impl for ThumbnailProvider_Impl {
         )
     }
 
-    fn LockServer(&self, _flock: BOOL) -> windows::core::Result<()> {
-        // No-op: this factory does not add to the server lock count.
+    fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
+        super::lock_server(flock.as_bool());
         Ok(())
     }
 }
