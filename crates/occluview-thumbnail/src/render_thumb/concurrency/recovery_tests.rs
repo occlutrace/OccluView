@@ -1,4 +1,4 @@
-//! Recovery tests for poisoned locks, renderer panics, and stalled work.
+//! Poisoned locks, renderer panics, stalled workers, arrival order, and lane capacity.
 
 use super::*;
 
@@ -8,9 +8,8 @@ use std::time::{Duration, Instant};
 
 use crate::ThumbnailError;
 
-mod poison_recovery_tests {
+mod capacity_tests {
     use super::*;
-    use occluview_render::RenderError;
 
     fn wait_for_queued_jobs(gate: &ThumbnailJobGate, expected: usize) {
         let deadline = Instant::now() + Duration::from_secs(1);
@@ -21,28 +20,6 @@ mod poison_recovery_tests {
             assert!(Instant::now() < deadline, "thumbnail job did not queue");
             std::thread::yield_now();
         }
-    }
-
-    fn poison<T>(mutex: &Mutex<T>) {
-        let _ = panic::catch_unwind(AssertUnwindSafe(|| {
-            let _guard = mutex.lock().expect("fresh mutex is not poisoned");
-            panic!("intentionally poison the lock for the recovery test");
-        }));
-        assert!(mutex.is_poisoned(), "the lock should now be poisoned");
-    }
-
-    #[test]
-    fn lock_recover_returns_the_guard_even_when_poisoned() {
-        let mutex = Mutex::new(41u32);
-        {
-            let mut guard = lock_recover(&mutex);
-            *guard += 1;
-        }
-        poison(&mutex);
-        let mut guard = lock_recover(&mutex);
-        assert_eq!(*guard, 42);
-        *guard = 7;
-        assert_eq!(*guard, 7);
     }
 
     #[test]
@@ -59,24 +36,6 @@ mod poison_recovery_tests {
             (8..=16).contains(&lanes),
             "Explorer requests a folder concurrently and gives up after six \
              seconds; {lanes} lanes is outside that balance"
-        );
-    }
-
-    #[test]
-    fn poisoned_job_gate_still_acquires_and_releases() {
-        let gate = ThumbnailJobGate::new(1);
-        poison(&gate.inner.state);
-
-        let permit = gate.acquire_timeout(Duration::from_millis(50));
-        assert!(
-            permit.is_some(),
-            "a poisoned gate must still hand out permits"
-        );
-        drop(permit);
-        let again = gate.acquire_timeout(Duration::from_millis(50));
-        assert!(
-            again.is_some(),
-            "release must not skip on poison, or the gate leaks its only permit"
         );
     }
 
@@ -117,6 +76,51 @@ mod poison_recovery_tests {
         first.join().expect("first waiter thread");
         second.join().expect("second waiter thread");
     }
+}
+
+mod poison_recovery_tests {
+    use super::*;
+    use occluview_render::RenderError;
+
+    fn poison<T>(mutex: &Mutex<T>) {
+        let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+            let _guard = mutex.lock().expect("fresh mutex is not poisoned");
+            panic!("intentionally poison the lock for the recovery test");
+        }));
+        assert!(mutex.is_poisoned(), "the lock should now be poisoned");
+    }
+
+    #[test]
+    fn lock_recover_returns_the_guard_even_when_poisoned() {
+        let mutex = Mutex::new(41u32);
+        {
+            let mut guard = lock_recover(&mutex);
+            *guard += 1;
+        }
+        poison(&mutex);
+        let mut guard = lock_recover(&mutex);
+        assert_eq!(*guard, 42);
+        *guard = 7;
+        assert_eq!(*guard, 7);
+    }
+
+    #[test]
+    fn poisoned_job_gate_still_acquires_and_releases() {
+        let gate = ThumbnailJobGate::new(1);
+        poison(&gate.inner.state);
+
+        let permit = gate.acquire_timeout(Duration::from_millis(50));
+        assert!(
+            permit.is_some(),
+            "a poisoned gate must still hand out permits"
+        );
+        drop(permit);
+        let again = gate.acquire_timeout(Duration::from_millis(50));
+        assert!(
+            again.is_some(),
+            "release must not skip on poison, or the gate leaks its only permit"
+        );
+    }
 
     #[test]
     fn poisoned_renderer_pool_still_serves_and_returns_renderers() {
@@ -144,19 +148,6 @@ mod poison_recovery_tests {
             idle, 1,
             "the returned renderer must be reusable, not leaked, after poison"
         );
-    }
-
-    #[test]
-    fn discarded_renderer_releases_pool_capacity() {
-        let pool = ThumbnailRendererPool::new(2);
-        {
-            let mut state = lock_recover(&pool.state);
-            state.total_renderers = 1;
-        }
-
-        pool.discard_renderer();
-
-        assert_eq!(lock_recover(&pool.state).total_renderers, 0);
     }
 }
 
@@ -205,7 +196,7 @@ mod bounded_worker_tests {
 }
 
 mod renderer_pool_recovery_tests {
-    use super::{ThumbnailError, ThumbnailRendererPool};
+    use super::{ThumbnailError, ThumbnailRendererPool, lock_recover};
     use occluview_render::{AdapterPolicy, RenderDeadline, RenderError};
     use std::time::{Duration, Instant};
 
@@ -269,6 +260,19 @@ mod renderer_pool_recovery_tests {
     }
 
     #[test]
+    fn discarded_renderer_releases_pool_capacity() {
+        let pool = ThumbnailRendererPool::new(2);
+        {
+            let mut state = lock_recover(&pool.state);
+            state.total_renderers = 1;
+        }
+
+        pool.discard_renderer();
+
+        assert_eq!(lock_recover(&pool.state).total_renderers, 0);
+    }
+
+    #[test]
     fn a_panicking_render_retires_its_device_instead_of_reusing_it() {
         let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
         let pool = ThumbnailRendererPool::new(1);
@@ -314,7 +318,7 @@ mod one_budget_tests {
     #[test]
     fn a_wait_for_a_slot_comes_out_of_the_request_budget() {
         let budget = Duration::from_millis(600);
-        let gate = ThumbnailJobGate::shared();
+        let gate = ThumbnailJobGate::new(default_thumbnail_job_capacity());
         let capacity = default_thumbnail_job_capacity();
         let hold_deadline = Instant::now() + Duration::from_secs(30);
         let mut held = Vec::new();
@@ -336,7 +340,7 @@ mod one_budget_tests {
 
         let started = Instant::now();
         let outcome: ThumbnailJobOutcome<()> =
-            run_thumbnail_job_within(budget, |progress| {
+            run_thumbnail_job_within(&gate, budget, |progress| {
                 std::thread::sleep(Duration::from_millis(500));
                 let _ = progress.send(ThumbnailJobProgress::Finished(()));
             });

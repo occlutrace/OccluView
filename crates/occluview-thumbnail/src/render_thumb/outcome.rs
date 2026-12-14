@@ -78,7 +78,9 @@ pub(super) fn thumbnail_attempt_for_worker_outcome(
     }
 }
 
-/// Decode verdicts become pixels; retryable errors become `TransientFailure`.
+/// A successful decode becomes `Bitmap`. A reproducible format error becomes a placeholder
+/// bitmap carrying its kind badge; a deferred source, an I/O error during decode, and a
+/// render error become `TransientFailure`.
 pub(super) fn thumbnail_attempt_for_job_result(
     result: Result<Vec<u8>, ThumbnailError>,
     spec: ThumbnailSpec,
