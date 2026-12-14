@@ -1,5 +1,6 @@
 //! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
-//! Region build, weights, budgets, walls and undo stay in the parent module.
+//! Region build, weights and the pre-dab snapshot stay in the parent module;
+//! operation budgets live in `remesh` and the wall and step guards in `guards`.
 
 use super::*;
 use crate::hash::FxHashMap;
@@ -40,6 +41,8 @@ impl crate::KnotSurface for LiveGroupSurface<'_> {
 
 #[derive(Clone, Copy)]
 struct SkirtFrontier {
+    /// `(dist.to_bits(), group)`; `dist` is a non-negative length, so the bit
+    /// pattern orders like the value.
     order: (u64, u32),
     dist: f64,
     inherited: f64,
@@ -132,6 +135,7 @@ impl SculptSession {
                 if best.get(&neighbor).is_some_and(|&d| ndist >= d) {
                     continue;
                 }
+                // The skirt inherits the parent's axis instead of the spine axis.
                 if self.sheet_axis_mark[neighbor as usize] != self.sheet_axis_epoch {
                     self.sheet_axis[neighbor as usize] = self
                         .sheet_axis_of(group)
@@ -304,6 +308,7 @@ impl SculptSession {
             if f <= 0.0 {
                 return 0.0;
             }
+            // ball_weight returns the squared ramp; sqrt restores the linear share.
             let t = f.sqrt();
             smoothstep(AUTOSMOOTH_RIM_SHARE, t) * self.sheet_share(point.group)
         });
