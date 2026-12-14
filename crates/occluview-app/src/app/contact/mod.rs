@@ -1,4 +1,9 @@
-//! Application integration for contact readings and their viewport display.
+//! Contact readings for one viewport: open and close a pair, keep the reading
+//! in step with the scene, submit measurements, and turn answers into per-layer
+//! paint sources. The reading's state and worker live in `crate::contact`.
+//!
+//! The strip, details popover, and pointer readout live in `bar`, `details`, and
+//! `hover`.
 
 mod bar;
 mod details;
@@ -6,11 +11,12 @@ mod hover;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-#[path = "layout_tests.rs"]
 mod layout_tests;
 
 pub(in crate::app) use bar::occupied_contact_bar_rect;
 pub(in crate::app) use details::contact_details_rect;
+
+use std::sync::Arc;
 
 use eframe::egui;
 use occluview_contact::ContactLengthUnit;
@@ -19,7 +25,6 @@ use occluview_render::{
     ContactFieldTexels, ContactPaintSource, GpuMeshUniform, PreparedSceneSource,
     PreparedSceneTopology, PreparedSceneUpdate,
 };
-use std::sync::Arc;
 
 use super::SceneContext;
 use crate::app_settings::UnitDisplay;
