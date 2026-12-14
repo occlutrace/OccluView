@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
 use super::*;
-use glam::{Quat, Vec3};
+use glam::{Mat3A, Quat, Vec3, Vec3A};
 use occluview_core::test_support::quad_mesh;
 use occluview_core::{Mesh, SceneMesh};
 use std::thread;
@@ -95,6 +95,20 @@ fn sculpt_accepts_only_a_positive_orthogonal_uniform_scale() {
 }
 
 #[test]
+fn a_sheared_transform_is_rejected_even_with_equal_axis_lengths() {
+    let sheared = Mat3A::from_cols(
+        Vec3A::X,
+        Vec3A::new(0.5, 0.866_025_4, 0.0),
+        Vec3A::Z,
+    );
+    let transform = Affine3A {
+        matrix3: sheared,
+        translation: Vec3A::ZERO,
+    };
+    assert!(uniform_scale_factor(&transform).is_none());
+}
+
+#[test]
 fn sculpt_accepts_small_positive_uniform_scales() {
     for scale in [0.001_f32, 0.01, 0.1] {
         let transform = Affine3A::from_scale(Vec3::splat(scale));
@@ -118,21 +132,7 @@ fn persistent_session_accepts_a_second_stroke_after_first_commit() {
         vec![0, 1, 2, 0, 2, 3],
     )
     .expect("test mesh");
-    let layer_id = SceneMesh::new(mesh.clone()).id();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
-    let session = SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session: brush,
-        base_mesh: Arc::new(mesh.clone()),
-        shadow: Arc::new(RwLock::new(mesh.vertices().to_vec())),
-        topology: PreparedSceneTopology::from_mesh(&mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    };
+    let (session, _shadow) = session_over(&mesh);
     let stroke = BrushStroke {
         center: [0.0, 0.0, 0.0],
         radius_mm: 2.0,
@@ -175,29 +175,13 @@ fn poisoned_shadow_is_a_terminal_dab_failure() {
         vec![0, 1, 2, 0, 2, 3],
     )
     .expect("test mesh");
-    let layer_id = SceneMesh::new(mesh.clone()).id();
-    let shadow = Arc::new(RwLock::new(mesh.vertices().to_vec()));
+    let (mut session, shadow) = session_over(&mesh);
     let poison_target = Arc::clone(&shadow);
     let poison = thread::spawn(move || {
         let _guard = poison_target.write().expect("shadow lock");
         panic!("test poison");
     });
     assert!(poison.join().is_err());
-
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
-    let mut session = SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session: brush,
-        base_mesh: Arc::new(mesh.clone()),
-        shadow,
-        topology: PreparedSceneTopology::from_mesh(&mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    };
     let stroke = BrushStroke {
         center: [0.0, 0.0, 0.0],
         radius_mm: 2.0,
@@ -224,26 +208,11 @@ fn invalid_shadow_mapping_fails_before_partial_publish() {
         vec![0, 1, 2, 0, 2, 3],
     )
     .expect("test mesh");
-    let layer_id = SceneMesh::new(mesh.clone()).id();
-    let original = mesh.vertices().to_vec();
-    let shadow = Arc::new(RwLock::new(original.clone()));
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
-    let mut session = SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session: brush,
-        base_mesh: Arc::new(mesh.clone()),
-        shadow: Arc::clone(&shadow),
-        topology: PreparedSceneTopology::from_mesh(&mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    };
+    let (mut session, shadow) = session_over(&mesh);
+    let original = shadow.read().expect("shadow read").clone();
 
     let failure = session
-        .patch_shadow(&[0, original.len()], &[], None)
+        .patch_shadow(&[0, original.len()], None)
         .expect_err("an out-of-range kernel id must be terminal");
     assert_eq!(
         failure,
@@ -307,22 +276,7 @@ fn the_stroke_baseline_is_snapshotted_cold() {
     mesh.warm_bvh();
     let original = mesh.vertices().to_vec();
     let topology_id = mesh.topology_id();
-    let topology = PreparedSceneTopology::from_mesh(&mesh);
-    let layer_id = SceneMesh::new(mesh.clone()).id();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
-    let mut session = SculptSession {
-        layer_id,
-        topology_id,
-        session: brush,
-        base_mesh: Arc::new(mesh),
-        shadow: Arc::new(RwLock::new(original.clone())),
-        topology,
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    };
+    let (mut session, _shadow) = session_over(&mesh);
 
     let outcome = session.apply_dab(
         BrushStroke {
@@ -371,24 +325,11 @@ fn shadow_shape_mismatch_is_not_treated_as_an_empty_dab() {
         vec![0, 1, 2, 0, 2, 3],
     )
     .expect("test mesh");
-    let layer_id = SceneMesh::new(mesh.clone()).id();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
-    let mut session = SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session: brush,
-        base_mesh: Arc::new(mesh.clone()),
-        shadow: Arc::new(RwLock::new(Vec::new())),
-        topology: PreparedSceneTopology::from_mesh(&mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    };
+    let (mut session, shadow) = session_over(&mesh);
+    shadow.write().expect("shadow").clear();
 
     let failure = session
-        .patch_shadow(&[0], &[], None)
+        .patch_shadow(&[0], None)
         .expect_err("a shadow with the wrong shape must be terminal");
     assert_eq!(
         failure,
@@ -478,6 +419,60 @@ fn session_over(mesh: &Mesh) -> (SculptSession, Arc<RwLock<Vec<Vertex>>>) {
     (session, shadow)
 }
 
+fn retained_sample(origin_x: f32, break_before: bool) -> RetainedSculptSample {
+    RetainedSculptSample {
+        step: BrushRayStep {
+            origin: [origin_x, 0.0, 5.0],
+            direction: [0.0, 0.0, -1.0],
+            near_mm: 0.0,
+            far_mm: 10.0,
+            clip_plane: None,
+            radius_mm: 1.0,
+            strength: 1.0,
+            mode: BrushMode::Add,
+            tip: SculptTip::Ball,
+            axis: None,
+            hold: false,
+            preserve_skirt: false,
+        },
+        pointer: [origin_x, 0.0],
+        break_before,
+    }
+}
+
+fn empty_stroke() -> StrokeState {
+    StrokeState {
+        layer_id: SceneMesh::new(quad_mesh(None).expect("mesh")).id(),
+        last_pointer: [0.0; 2],
+        input_pointer: [0.0; 2],
+        last_ray: None,
+        hold_seconds: 0.0,
+        path_break_pending: false,
+        release_pending: false,
+        retained_samples: VecDeque::new(),
+    }
+}
+
+#[test]
+fn adjacent_retained_samples_collapse_into_the_newest() {
+    let mut stroke = empty_stroke();
+    assert!(stroke.retain_sample(retained_sample(0.0, false)));
+    assert!(stroke.retain_sample(retained_sample(0.5, false)));
+    assert_eq!(stroke.retained_samples.len(), 1);
+    assert_eq!(stroke.retained_samples[0].pointer, [0.5, 0.0]);
+    assert_eq!(stroke.input_pointer, [0.5, 0.0]);
+}
+
+#[test]
+fn a_full_retained_sample_queue_refuses_further_input() {
+    let mut stroke = empty_stroke();
+    while stroke.retained_samples.len() < MAX_RETAINED_SCULPT_SAMPLES {
+        assert!(stroke.retain_sample(retained_sample(0.0, true)));
+    }
+    assert!(!stroke.retain_sample(retained_sample(0.0, true)));
+    assert_eq!(stroke.retained_samples.len(), MAX_RETAINED_SCULPT_SAMPLES);
+}
+
 #[test]
 fn ray_dab_preserves_the_shadow_shape_failure_reason() {
     let mesh = quad_mesh(None).expect("mesh");
@@ -540,7 +535,7 @@ fn an_invalid_remesh_vertex_id_leaves_the_entire_shadow_unchanged() {
     let mut moved = outcome.touched_vertices;
     moved.push(invalid_id);
     assert_eq!(
-        session.patch_shadow(&moved, &[], Some(delta)),
+        session.patch_shadow(&moved, Some(delta)),
         Err(DabFailure::InvalidVertexIndex {
             vertex_id: invalid_id,
             vertex_count: invalid_id,

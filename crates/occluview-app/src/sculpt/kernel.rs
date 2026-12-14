@@ -33,19 +33,27 @@ pub(crate) struct BrushStroke {
 /// One pointer sample in the sculpt layer's local millimetre space.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BrushRayStep {
+    /// Ray origin in the sculpt layer's local millimetres.
     pub(crate) origin: [f32; 3],
+    /// Unit direction in the sculpt layer's local space.
     pub(crate) direction: [f32; 3],
+    /// Visible interval start along `direction`, in local millimetres from `origin`.
     pub(crate) near_mm: f32,
+    /// Visible interval end along `direction`, in local millimetres from `origin`.
     pub(crate) far_mm: f32,
     /// Active section plane as `n·p + d >= 0`, matching the kernel's test.
     pub(crate) clip_plane: Option<[f64; 4]>,
+    /// Falloff radius in local millimetres, already clamped to the tip range.
     pub(crate) radius_mm: f32,
+    /// Kernel strength in `0.0..=1.0`.
     pub(crate) strength: f32,
     pub(crate) mode: BrushMode,
     pub(crate) tip: SculptTip,
+    /// Knife edge axis in local space; `None` for other tips or a degenerate camera right.
     pub(crate) axis: Option<[f32; 3]>,
     /// Button down without travel; controls path stamping.
     pub(crate) hold: bool,
+    /// Extend the brush falloff across the boundary skirt.
     pub(crate) preserve_skirt: bool,
 }
 
@@ -367,6 +375,7 @@ impl BrushSession {
         if cancel.load(Ordering::Relaxed) {
             return None;
         }
+        // words[1] is the kernel's applied-dab flag from LiveTrace; zero means this ray step applied no dab.
         let applied = result.live.words[1] > 0;
         let added = if applied {
             self.kernel.dab_added_parents().to_vec()
@@ -392,6 +401,7 @@ impl BrushSession {
         }))
     }
 
+    /// Sync the mirror with one kernel step and report what the renderer must upload.
     fn finish_kernel_step(&mut self, rows: KernelStep) -> BrushStrokeOutcome {
         let KernelStep {
             touched,
@@ -442,6 +452,7 @@ impl BrushSession {
         outcome
     }
 
+    /// Copy kernel positions and normals into the mirror; added vertices start from a parent blend.
     fn sync_mirror(&mut self, touched: &[u32], added: &[(u32, u32, u32)]) {
         let live = &self.kernel.verts;
         let normals = self.kernel.normals();
@@ -477,6 +488,7 @@ impl BrushSession {
         }
     }
 
+    /// Patch the index mirror against the kernel faces and return the changed triangles.
     fn sync_indices(&mut self, base_index_count: usize, dirty: &[usize]) -> Vec<SculptFaceUpdate> {
         let faces = self.kernel.faces();
         let previous_triangles = base_index_count / 3;
