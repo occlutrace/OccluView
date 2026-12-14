@@ -36,7 +36,8 @@ pub(super) fn pair_edge(
     Ok(())
 }
 
-/// Pairs a non-manifold edge fan by minimum radial cost; a tie is an error.
+/// Pairs a non-manifold edge fan, preferring uses that already share a recovered
+/// component and otherwise minimizing radial cost; a tie in cost is an error.
 /// Returns the chosen pairs; the caller unions each pair.
 pub(super) fn pair_edge_fan(
     edge: (u64, u64),
@@ -96,7 +97,9 @@ pub(super) fn pair_edge_fan(
         .collect())
 }
 
-/// Pair uses that already share a recovered component; `None` when that pairing is not unique.
+/// Pairs forward and reverse uses that already share a recovered component.
+/// Returns `None` when a forward use has no unused reverse use in its component
+/// or more than one (lines 113-124).
 fn pair_fan_by_existing_components(
     forward: &[EdgeUse],
     reverse: &[EdgeUse],

@@ -471,7 +471,7 @@ fn open_surface_split_preserves_natural_source_borders() {
     );
 }
 
-// Both parts, their cut loops and the report must be bit-identical across runs.
+// Repeated calls on the same input must return equal parts and an equal report.
 #[test]
 fn complete_split_is_deterministic() {
     let mesh = closed_torus(20, 10);

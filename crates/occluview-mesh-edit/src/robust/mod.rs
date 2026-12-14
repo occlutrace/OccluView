@@ -1,11 +1,13 @@
 //! Finite-cylinder subtraction for closed meshes (feature `robust-csg`).
 //!
 //! All meshes are indexed triangles in millimeters. `prepare_robust_solid`
-//! merges exactly coincident vertices when the raw topology is not closed,
+//! recovers closed shells, merging exactly coincident vertices and pairing
+//! even-count edge fans when the raw index graph is open or non-manifold,
 //! orients the shells, and rejects input that is not a closed solid. A split
 //! subtracts the finite cylinder and returns part A on the positive side of
-//! `SeparatorDisc::normal` and part B on the negative side. Failures are
-//! `RobustCsgError` values.
+//! `SeparatorDisc::normal` and part B on the negative side; a component the
+//! cylinder does not touch goes to the side of its extent midpoint. Failures
+//! are `RobustCsgError` values.
 
 use thiserror::Error;
 
@@ -113,27 +115,20 @@ pub enum RobustCsgError {
     },
 }
 
-pub(crate) fn invalid_input(reason: &str) -> RobustCsgError {
+fn invalid_input(reason: &str) -> RobustCsgError {
     RobustCsgError::InvalidInput {
         reason: reason.to_string(),
     }
 }
 
-pub(crate) fn kernel_error(error: impl std::fmt::Display) -> RobustCsgError {
+fn kernel_error(error: impl std::fmt::Display) -> RobustCsgError {
     RobustCsgError::Kernel {
         reason: error.to_string(),
     }
 }
 
-pub(crate) fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
-    positions
-        .iter()
-        .flat_map(|position| position.iter().copied())
-        .collect()
-}
-
 /// Axis-aligned bounds; empty input yields `(+inf, -inf)` in every axis.
-pub(crate) fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
+fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
     positions.iter().fold(
         ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]),
         |(minimum, maximum), &position| {
