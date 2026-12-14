@@ -55,7 +55,7 @@ pub enum MeshKind {
 pub struct LiveRayPick<'a> {
     /// Snapshot positions, at least as many as the mesh holds.
     pub vertices: &'a [Vertex],
-    /// Ascending, deduplicated triangle indices; the tree skips them by binary search.
+    /// Ascending, deduplicated triangle ordinals; the tree skips them by binary search.
     pub dirty_triangles: &'a [usize],
     /// Live topology when it changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
@@ -66,7 +66,7 @@ pub struct LiveRayPick<'a> {
 }
 
 impl<'a> LiveRayPick<'a> {
-    /// Build a pick that uses the mesh's cached indices.
+    /// Build a pick without an explicit index buffer; the mesh's own indices are used.
     #[must_use]
     pub const fn new(
         vertices: &'a [Vertex],
@@ -152,7 +152,7 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh with missing normals generated, authored normal fields repaired and normals at coincident positions averaged.
+    /// Build an editable triangle mesh with missing normals generated, authored normal fields repaired and compatible normals at coincident positions merged.
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`].
     pub fn new(
@@ -163,7 +163,7 @@ impl Mesh {
         Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
     }
 
-    /// Build a triangle mesh and keep every authored normal as supplied.
+    /// Build a triangle mesh without normal repair, keeping every authored normal as supplied and leaving absent normals zero.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_preserving_sculpt_normals(
