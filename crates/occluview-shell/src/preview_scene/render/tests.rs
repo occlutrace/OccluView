@@ -1,6 +1,6 @@
 use super::*;
 use crate::preview_scene::test_support::{
-    binary_stl_marker_above_blob, binary_stl_preview_smoke_mesh, binary_stl_triangle,
+    binary_stl_marker_above_blob, binary_stl_preview_smoke_mesh, binary_stl_triangle, loaded_stl,
     lit_centroid_row_in_half,
 };
 use glam::Vec2;
@@ -147,4 +147,29 @@ fn preview_render_clamps_a_zero_sized_request_to_one_pixel() {
         "a zero-sized request must render one RGBA pixel"
     );
     assert_eq!(pixels[3], 255, "the clear alpha must survive the clamp");
+}
+
+#[test]
+fn preview_scene_rerender_changes_pixels_after_orbit_and_zoom() {
+    let mut state = loaded_stl(
+        &binary_stl_preview_smoke_mesh(),
+        "preview state should load an asymmetric STL",
+    );
+
+    let initial = state
+        .render_rgba([320, 180])
+        .expect("initial preview frame");
+    assert!(
+        state.orbit_drag_delta(Vec2::new(52.0, 34.0), [320, 180]),
+        "orbit drag should update preview camera"
+    );
+    let orbit = state.render_rgba([320, 180]).expect("orbit preview frame");
+    assert_ne!(orbit, initial, "orbit should change preview pixels");
+
+    assert!(
+        state.zoom_scroll(-120.0),
+        "zoom should update preview camera"
+    );
+    let zoom = state.render_rgba([320, 180]).expect("zoom preview frame");
+    assert_ne!(zoom, orbit, "zoom should change preview pixels");
 }

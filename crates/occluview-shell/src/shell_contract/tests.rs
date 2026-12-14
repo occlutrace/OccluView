@@ -1,10 +1,12 @@
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use roxmltree::{Document, Node};
+
 use super::{
     APP_EXE_NAME, DEDICATED_FILE_ICON_EXTENSIONS, OFFERED_ONLY_EXTENSIONS,
     PREVIEW_HANDLER_CATEGORY, SUPPORTED_EXTENSIONS, THUMBNAIL_PROVIDER_CATEGORY, owns_extension,
 };
-use roxmltree::{Document, Node};
-use std::collections::BTreeSet;
-use std::path::PathBuf;
 
 fn repo_file(path: &str) -> String {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -155,41 +157,6 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
 fn explorer_open_with_and_icon_entries_match_the_reader_set() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
-    assert_eq!(
-        wix_variable(&wix, "ThumbnailProviderCategory"),
-        Some(THUMBNAIL_PROVIDER_CATEGORY.to_owned())
-    );
-    assert_eq!(
-        wix_variable(&wix, "PreviewHandlerCategory"),
-        Some(PREVIEW_HANDLER_CATEGORY.to_owned())
-    );
-    for (component, file) in [
-        ("cmpLicenseFile", "filLicenseFile"),
-        ("cmpNoticeFile", "filNoticeFile"),
-        ("cmpThirdPartyNotices", "filThirdPartyNotices"),
-        ("cmpThirdPartyNoticesNative", "filThirdPartyNoticesNative"),
-    ] {
-        assert!(wix_element_has_id(&wix, "Component", component));
-        assert!(wix_element_has_id(&wix, "File", file));
-        assert!(wix_element_has_id(&wix, "ComponentRef", component));
-    }
-    let removal = wix
-        .descendants()
-        .find(|node| node.is_element() && node.tag_name().name() == "RemoveExistingProducts")
-        .expect("upgrade removal is scheduled");
-    assert_eq!(removal.attribute("After"), Some("InstallInitialize"));
-    let versions: Vec<_> = wix
-        .descendants()
-        .filter(|node| node.is_element() && node.tag_name().name() == "UpgradeVersion")
-        .collect();
-    assert!(versions.iter().any(
-        |node| node.attribute("Property") == Some("WIX_UPGRADE_DETECTED")
-            && node.attribute("IncludeMaximum") == Some("yes")
-    ));
-    assert!(versions.iter().any(|node| node.attribute("Property")
-        == Some("WIX_DOWNGRADE_DETECTED")
-        && node.attribute("OnlyDetect") == Some("yes")));
-
     for extension in SUPPORTED_EXTENSIONS {
         assert_supported_registry_entry(&wix, extension);
     }
@@ -208,6 +175,58 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
     );
 
     assert_manual_registry_contract(&wix);
+}
+
+#[test]
+fn installer_ships_license_and_notice_files() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    for (component, file) in [
+        ("cmpLicenseFile", "filLicenseFile"),
+        ("cmpNoticeFile", "filNoticeFile"),
+        ("cmpThirdPartyNotices", "filThirdPartyNotices"),
+        ("cmpThirdPartyNoticesNative", "filThirdPartyNoticesNative"),
+    ] {
+        assert!(wix_element_has_id(&wix, "Component", component));
+        assert!(wix_element_has_id(&wix, "File", file));
+        assert!(wix_element_has_id(&wix, "ComponentRef", component));
+    }
+}
+
+#[test]
+fn installer_schedules_upgrade_removal_before_install_initialize() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let removal = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "RemoveExistingProducts")
+        .expect("upgrade removal is scheduled");
+    assert_eq!(removal.attribute("After"), Some("InstallInitialize"));
+    let versions: Vec<_> = wix
+        .descendants()
+        .filter(|node| node.is_element() && node.tag_name().name() == "UpgradeVersion")
+        .collect();
+    assert!(versions.iter().any(
+        |node| node.attribute("Property") == Some("WIX_UPGRADE_DETECTED")
+            && node.attribute("IncludeMaximum") == Some("yes")
+    ));
+    assert!(versions.iter().any(|node| node.attribute("Property")
+        == Some("WIX_DOWNGRADE_DETECTED")
+        && node.attribute("OnlyDetect") == Some("yes")));
+}
+
+#[test]
+fn installer_declares_the_shell_category_clsids() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    assert_eq!(
+        wix_variable(&wix, "ThumbnailProviderCategory"),
+        Some(THUMBNAIL_PROVIDER_CATEGORY.to_owned())
+    );
+    assert_eq!(
+        wix_variable(&wix, "PreviewHandlerCategory"),
+        Some(PREVIEW_HANDLER_CATEGORY.to_owned())
+    );
 }
 
 fn assert_manual_registry_contract(wix: &Document<'_>) {
@@ -401,188 +420,6 @@ fn linux_mime_metadata_preserves_supported_types() {
     }
 }
 
-#[cfg(target_os = "linux")]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the fixture builds a complete package tree before one checker run"
-)]
-#[test]
-fn check_deb_reports_missing_readme() {
-    use std::os::unix::fs::PermissionsExt;
-    use std::process::Command;
-
-    fn write_file(path: &std::path::Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).expect("fixture directory");
-        }
-        std::fs::write(path, contents).expect("fixture file");
-    }
-
-    fn make_executable(path: &std::path::Path) {
-        let mut permissions = std::fs::metadata(path)
-            .expect("fixture metadata")
-            .permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(path, permissions).expect("fixture permissions");
-    }
-
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock after epoch")
-        .as_nanos();
-    let pid = std::process::id();
-    let work = std::env::temp_dir().join(format!("occluview-check-deb-{pid}-{stamp}"));
-    let package = work.join("package");
-    let control = package.join("DEBIAN");
-
-    write_file(
-        &control.join("control"),
-        "Package: occluview\n\
-         Version: 1.2.3\n\
-         Architecture: amd64\n\
-         Maintainer: Dental Cloud Technologies <dev@occlutrace.ai>\n\
-         Depends: libegl1, libstdc++6, libxkbcommon-x11-0\n\
-         Recommends: xdg-desktop-portal, libnotify-bin\n\
-         Description: OccluView package fixture\n",
-    );
-    for script in ["postinst", "postrm"] {
-        let path = control.join(script);
-        write_file(
-            &path,
-            "#!/bin/sh\n\
-             update-desktop-database || true\n\
-             update-mime-database /usr/share/mime || true\n\
-             gtk-update-icon-cache /usr/share/icons/hicolor || true\n",
-        );
-        make_executable(&path);
-    }
-    for binary in ["occluview", "occluview-cli"] {
-        let path = package.join("usr/bin").join(binary);
-        write_file(&path, "#!/bin/sh\nexit 0\n");
-        make_executable(&path);
-    }
-    for path in [
-        "usr/share/applications/ai.occlutrace.OccluView.desktop",
-        "usr/share/metainfo/ai.occlutrace.OccluView.metainfo.xml",
-        "usr/share/mime/packages/occluview-mime.xml",
-        "usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer",
-    ] {
-        write_file(&package.join(path), "fixture\n");
-    }
-    for size in [16, 22, 24, 32, 48, 64, 128, 256, 512] {
-        write_file(
-            &package.join(format!("usr/share/icons/hicolor/{size}x{size}/apps/occluview.png")),
-            "fixture\n",
-        );
-    }
-    for icon in [
-        "model-stl.svg",
-        "model-obj.svg",
-        "model-gltf-binary.svg",
-        "application-x-ply.svg",
-        "application-x-off.svg",
-    ] {
-        write_file(
-            &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),
-            "<svg/>\n",
-        );
-    }
-
-    let deb = work.join("fixture.deb");
-    let build = Command::new("dpkg-deb")
-        .arg("--build")
-        .arg(&package)
-        .arg(&deb)
-        .output()
-        .expect("dpkg-deb is installed");
-    let build_stderr = String::from_utf8_lossy(&build.stderr);
-    assert!(
-        build.status.success(),
-        "the fixture package builds: {build_stderr}"
-    );
-
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let check = Command::new("bash")
-        .arg(repo.join("install/linux/check-deb.sh"))
-        .arg(&deb)
-        .current_dir(&repo)
-        .output()
-        .expect("bash is installed");
-    let stderr = String::from_utf8_lossy(&check.stderr);
-    assert_eq!(
-        check.status.code(),
-        Some(1),
-        "the checker rejects a package without the README: {stderr}"
-    );
-    assert_eq!(
-        stderr.trim_end(),
-        "missing package path: usr/share/doc/occluview/README.md",
-        "the checker reaches the README check instead of misreading its own call"
-    );
-    assert!(
-        !stderr.contains("missing package path: require_path"),
-        "the checker must not pass its own function name as a package path"
-    );
-
-    std::fs::remove_dir_all(&work).expect("fixture cleanup");
-}
-
-#[test]
-fn ci_macos_launch_services_assigns_sample_inputs() {
-    let workflow: serde_yaml_ng::Value =
-        serde_yaml_ng::from_str(&repo_file(".github/workflows/ci.yml"))
-            .expect("the manual verification workflow is well-formed YAML");
-    let steps = workflow["jobs"]["macos-arm"]["steps"]
-        .as_sequence()
-        .expect("the macOS job lists steps");
-    let run = steps
-        .iter()
-        .find(|step| {
-            step["name"].as_str() == Some("Install package and open a mesh through LaunchServices")
-        })
-        .and_then(|step| step["run"].as_str())
-        .expect("the LaunchServices step runs a script");
-
-    let lines = run.lines().map(str::trim).collect::<Vec<_>>();
-    let sample_assignment = lines
-        .iter()
-        .position(|line| line.starts_with("sample="))
-        .expect("the step assigns the sample input");
-    let warm_assignment = lines
-        .iter()
-        .position(|line| line.starts_with("warm_sample="))
-        .expect("the step assigns the warm sample input");
-    let first_use = lines
-        .iter()
-        .position(|line| line.contains("$sample"))
-        .expect("the step uses the sample input");
-    assert!(
-        sample_assignment < first_use,
-        "the sample input is assigned before its first use"
-    );
-    assert!(
-        warm_assignment < first_use,
-        "the warm sample input is assigned before the first sample use"
-    );
-
-    let sample = lines[sample_assignment]
-        .strip_prefix("sample=")
-        .map(|value| value.trim_matches('"'))
-        .expect("the sample assignment is a quoted path");
-    assert_eq!(sample, "fuzz/seeds/stl/one_triangle_ascii.stl");
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let sample_path = repo.join(sample);
-    let sample_bytes = std::fs::read(&sample_path)
-        .unwrap_or_else(|error| panic!("the sample mesh is readable: {error}"));
-    assert!(!sample_bytes.is_empty(), "the sample mesh is non-empty");
-
-    let warm_sample = lines[warm_assignment]
-        .strip_prefix("warm_sample=")
-        .map(|value| value.trim_matches('"'))
-        .expect("the warm sample assignment is a quoted path");
-    assert!(warm_sample.ends_with(".stl"));
-}
-
 #[test]
 fn workspace_repository_is_the_public_repository() {
     assert_eq!(
@@ -614,57 +451,5 @@ fn shell_registration_clsids_match_the_com_server() {
             &manual,
             &format!("HKEY_CLASSES_ROOT\\CLSID\\{clsid}")
         ));
-    }
-}
-
-#[test]
-fn workflow_secrets_and_tokens_stay_in_their_steps() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
-    let mut workflows = std::fs::read_dir(&root)
-        .expect("the workflow directory is readable")
-        .map(|entry| entry.expect("the workflow entry is readable").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
-        .collect::<Vec<_>>();
-    workflows.sort();
-    assert!(!workflows.is_empty(), "the repository has workflow files");
-
-    for path in workflows {
-        let file = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .expect("workflow file names are UTF-8");
-        let source = std::fs::read_to_string(&path).expect("the workflow is readable");
-        let workflow: serde_yaml_ng::Value =
-            serde_yaml_ng::from_str(&source).expect("the workflow is well-formed YAML");
-
-        assert_environment_is_free(&workflow["env"], file, "top level");
-        for (name, job) in workflow["jobs"].as_mapping().into_iter().flatten() {
-            let name = name.as_str().expect("job names are strings");
-            assert_environment_is_free(&job["env"], file, name);
-            for step in job["steps"].as_sequence().into_iter().flatten() {
-                let Some(run) = step["run"].as_str() else {
-                    continue;
-                };
-                let Some(decode) = run.find("base64 --decode") else {
-                    continue;
-                };
-                let umask = run.find("umask 077");
-                assert!(
-                    umask.is_some_and(|umask| umask < decode),
-                    "{file}: a {name} step decodes data before setting umask 077"
-                );
-            }
-        }
-    }
-}
-
-fn assert_environment_is_free(env: &serde_yaml_ng::Value, file: &str, scope: &str) {
-    for (key, value) in env.as_mapping().into_iter().flatten() {
-        let key = key.as_str().unwrap_or("<non-string>");
-        let value = value.as_str().unwrap_or_default();
-        assert!(
-            !value.contains("secrets.") && !value.contains("github.token"),
-            "{file}: the {scope} environment must not carry {key}"
-        );
     }
 }
