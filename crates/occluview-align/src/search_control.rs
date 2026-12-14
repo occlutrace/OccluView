@@ -1,8 +1,10 @@
 //! The lifetime of one search: caller cancellation and the wall clock.
 
-use crate::{CancelFlag, Completion, SearchSettings};
-use occluview_geometry::surface::{GeometryControl, GeometryLimits};
 use std::time::{Duration, Instant};
+
+use occluview_geometry::surface::{CancelFlag, GeometryControl, GeometryLimits};
+
+use crate::{Completion, SearchSettings};
 
 /// Resident-memory ceiling of one scan's exact surface; larger scans are sampled.
 const SURFACE_MEMORY_BYTES: usize = 1 << 30;
@@ -30,7 +32,9 @@ impl SearchControl {
         self.cancel.cancel();
     }
 
-    /// Cancellation first, then `min(wall_limit, caller_limit)`.
+    /// Cancellation first, then the lesser of the two wall allowances; a limit
+    /// stops the search once the elapsed time reaches it. `None` means the
+    /// search may continue.
     pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)

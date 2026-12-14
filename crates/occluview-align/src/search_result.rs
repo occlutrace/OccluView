@@ -1,10 +1,14 @@
-//! Input and result types for scan-to-scan registration, in millimetres.
+//! Input and result types for scan-to-scan registration, in millimeters.
 //!
 //! A pose corrects the snapshotted moving frame; missing evidence is explicit, never zero.
 
-use crate::{FitRejection, Rigid, Soup};
-use glam::{DAffine3, DVec3};
 use std::time::Duration;
+
+use glam::{DAffine3, DVec3};
+
+use occluview_geometry::surface::Soup;
+
+use crate::{FitRejection, Rigid};
 
 /// Evidence class; accepting a pose does not change this class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -197,7 +201,7 @@ pub enum EvidenceReason {
     InvalidTopology,
 }
 
-/// Area-weighted residual statistics in millimetres.
+/// Area-weighted residual statistics in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ResidualSummary {
     /// Median residual in mm, area-weighted.

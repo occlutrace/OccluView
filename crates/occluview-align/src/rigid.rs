@@ -11,7 +11,7 @@ const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 pub struct Rigid {
     /// Unit quaternion.
     pub rotation: DQuat,
-    /// In millimetres.
+    /// In millimeters.
     pub translation: DVec3,
 }
 
