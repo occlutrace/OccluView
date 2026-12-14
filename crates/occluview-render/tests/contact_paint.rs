@@ -4,20 +4,20 @@
 
 mod common;
 
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+
 use glam::Vec3;
 use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{
     ContactFieldTexels, ContactPaintSource, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene,
-    PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, RenderDeadline, ViewportSpec,
+    PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, ViewportSpec,
 };
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+
+use common::{test_render_deadline, DARK_TEST_BACKGROUND, SIZE};
 
 const WIDTH: usize = 64;
 const HEIGHT: usize = 64;
-const SIZE_PX: u16 = 64;
-const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 const QUAD_HALF: f32 = 0.9;
 /// Signed field at the quad's left and right edge, mm.
 const FIELD_LEFT_MM: f32 = -0.30;
@@ -32,8 +32,10 @@ const FEATHER_PX: usize = 49;
 const BARE_PX: usize = 59;
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
-// Stops copied by hand: render must not depend on the metrology crate.
+// Stop colors are copied into the uniform table by hand: the render crate
+// itself has no contact dependency, and only this test reads that crate.
 
+/// A stop is `(position mm, Oklab L, a, b)`; index 0 is the signed field position.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
 /// Expected sRGB of `TOUCH_STOP_OKLAB`.
 const TOUCH_STOP_SRGB: [u8; 3] = [29, 78, 216];
@@ -51,13 +53,9 @@ fn gpu_test_lock() -> MutexGuard<'static, ()> {
         .expect("contact-paint GPU test lock is not poisoned")
 }
 
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
-
 fn viewport_spec() -> ViewportSpec {
     ViewportSpec {
-        size_px: [SIZE_PX, SIZE_PX],
+        size_px: [SIZE, SIZE],
         background: DARK_TEST_BACKGROUND,
     }
 }
@@ -149,7 +147,8 @@ fn channel_gap(left: [u8; 3], right: [u8; 3]) -> i32 {
         .expect("three channels")
 }
 
-/// Compare shade and hue, since the specular is additive in linear space.
+/// Compare shade and hue: the highlight adds a per-channel term, so the ramp
+/// color reaches the pixel scaled and brightened, not byte-identical.
 fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
     let dominant = (0..3)
         .max_by_key(|channel| expected[*channel])

@@ -1,24 +1,35 @@
 //! Analytic dental-arch surfaces with exact derivatives and normals.
 
-use super::super::Rng;
 use glam::DVec3;
 
-/// Analytic arch parameters. `theta_range` is radians; lengths are millimetres.
+use super::super::Rng;
+
+/// Analytic arch parameters. `theta_range` is radians; lengths are millimeters.
 #[derive(Clone, Debug)]
 pub struct ArchSpec {
+    /// Semi-axis along x, in millimeters.
     pub a_mm: f64,
+    /// Semi-axis along y, in millimeters.
     pub b_mm: f64,
+    /// Angular span of the arch, in radians.
     pub theta_range: [f64; 2],
+    /// Half-width of the band across the arch, in millimeters.
     pub gum_half_width_mm: f64,
+    /// Tooth-crest height scale, in millimeters.
     pub crest_mm: f64,
+    /// Palate dome depth at its center, in millimeters; a nonpositive depth
+    /// builds the band alone.
     pub palate_mm: f64,
     pub teeth: usize,
     pub asymmetry_seed: u64,
+    /// Requested cells along theta and v; `dental_arch` clamps them.
     pub grid: [usize; 2],
+    /// Reverse triangle order and the analytic normal.
     pub winding: bool,
     /// Interior parameter jitter for independently remeshed scans.
     pub remesh_offset: f64,
 }
+
 impl Default for ArchSpec {
     fn default() -> Self {
         Self {
@@ -94,8 +105,9 @@ pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Unit normal at `uv` on region 0 (band) or 1 (palate).
-/// On the palate a negative `v` wraps to 1; `spec.winding` flips the normal.
+/// Surface normal at `uv` on region 0 (band) or 1 (palate), normalized; zero
+/// where the surface is degenerate. On the palate a negative `v` wraps to 1;
+/// `spec.winding` flips the normal.
 pub fn analytic_normal(spec: &ArchSpec, uv: [f64; 2], region: u16) -> DVec3 {
     let mut uv = uv;
     if region == 1 && uv[1] < 0. {

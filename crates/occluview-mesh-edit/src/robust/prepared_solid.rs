@@ -6,8 +6,8 @@ use super::disc_split::split_prepared_with_separator_disc;
 use super::native_mesh::{
     manifold_from_closed_shell, part_from_manifold, validate_indexed_triangles,
 };
-use super::placement::{placement_handedness, transform_mesh};
-use super::shell_recovery::{build_oriented_solids, recover_shells, shell_ordering};
+use super::placement::{checked_placement_determinant, transform_mesh};
+use super::shell_recovery::{build_oriented_solids, recover_shells};
 use super::{
     invalid_input, kernel_error, position_bounds, RobustCsgError, RobustMesh, SeparatorDisc,
 };
@@ -35,21 +35,25 @@ impl std::fmt::Debug for PreparedRobustSolid {
 
 /// Build a reusable local-space solid from a closed mesh.
 ///
+/// Preparation validates the mesh and computes the shell union once; the
+/// resulting solid can be split at many placements.
+///
 /// # Errors
-/// Returns `Err` when the mesh is not a closed, consistently oriented solid, yields no usable triangles, or the kernel rejects it.
+/// Returns `Err` when positions are non-finite, an index is out of range, a
+/// shell does not close or cannot be classified, a cluster is empty or has no
+/// usable volume, or the kernel rejects the mesh.
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
     PreparedRobustSolid::new(mesh)
 }
 
 impl PreparedRobustSolid {
-    /// Prepare one raw indexed mesh; fails unless it is a closed, consistently oriented solid.
+    /// Prepare one indexed mesh; equivalent to [`prepare_robust_solid`].
     ///
     /// # Errors
-    /// Returns `Err` for bad indices, shell recovery or orientation failures, an empty or zero-volume cluster, or a kernel error.
+    /// Returns the same errors as [`prepare_robust_solid`].
     pub fn new(mesh: &RobustMesh) -> Result<Self, RobustCsgError> {
         validate_indexed_triangles(mesh)?;
         let mut shells = recover_shells(mesh)?;
-        shells.sort_by(shell_ordering);
         let solids = match build_oriented_solids(&shells) {
             Ok(solids) => solids,
             Err(original_error) => {
@@ -87,7 +91,7 @@ impl PreparedRobustSolid {
         })
     }
 
-    /// Sum of the enclosed volumes of the prepared solids, in local coordinates.
+    /// Total enclosed volume of the prepared solids in cubic millimeters of local space.
     #[must_use]
     pub fn local_volume(&self) -> f64 {
         self.inner.solids.iter().map(Manifold::volume).sum()
@@ -105,11 +109,13 @@ impl PreparedRobustSolid {
         split_prepared_with_separator_disc(self, transform, disc)
     }
 
-    pub(crate) fn transformed_manifolds(
+    /// Native solids placed by `transform`; a mirrored placement rebuilds them
+    /// from the local meshes with reversed winding.
+    pub(super) fn transformed_manifolds(
         &self,
         transform: &[f64; 12],
     ) -> Result<Vec<Manifold>, RobustCsgError> {
-        let determinant = placement_handedness(transform)?;
+        let determinant = checked_placement_determinant(transform)?;
         let transformed = if determinant < 0.0 {
             self.inner
                 .local_meshes
@@ -133,48 +139,5 @@ impl PreparedRobustSolid {
             solid.status().map_err(kernel_error)?;
         }
         Ok(transformed)
-    }
-}
-
-pub(super) struct DisjointSet {
-    parent: Vec<usize>,
-    rank: Vec<u8>,
-}
-
-impl DisjointSet {
-    pub(super) fn new(length: usize) -> Self {
-        Self {
-            parent: (0..length).collect(),
-            rank: vec![0; length],
-        }
-    }
-
-    pub(super) fn root(&mut self, value: usize) -> usize {
-        let mut root = value;
-        while self.parent[root] != root {
-            root = self.parent[root];
-        }
-        let mut current = value;
-        while self.parent[current] != current {
-            let next = self.parent[current];
-            self.parent[current] = root;
-            current = next;
-        }
-        root
-    }
-
-    pub(super) fn union(&mut self, left: usize, right: usize) {
-        let left = self.root(left);
-        let right = self.root(right);
-        if left != right {
-            match self.rank[left].cmp(&self.rank[right]) {
-                std::cmp::Ordering::Less => self.parent[left] = right,
-                std::cmp::Ordering::Greater => self.parent[right] = left,
-                std::cmp::Ordering::Equal => {
-                    self.parent[right] = left;
-                    self.rank[left] = self.rank[left].saturating_add(1);
-                }
-            }
-        }
     }
 }

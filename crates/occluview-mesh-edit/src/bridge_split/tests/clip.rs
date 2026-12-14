@@ -1,10 +1,11 @@
+use glam::Vec3;
+
 use super::{
     closed_cube, exploded_cube_with_payload_seams, exploded_cube_with_uniform_payload, request,
 };
 
 use crate::bridge_split::clip::clip_bridge_open;
 use crate::{BridgeSplitError, BridgeSplitRequest, MeshEditBuffers};
-use glam::Vec3;
 
 fn axis_bounds(mesh: &MeshEditBuffers, axis: usize) -> (f32, f32) {
     mesh.vertices
@@ -211,6 +212,24 @@ fn near_plane_source_vertex_is_snapped_to_one_rim_identity() {
 
     assert!(!snapped.is_empty());
     assert!(result.part_a_cut_edges.len() >= 3);
+    let corner_vertices = result
+        .part_a
+        .vertices
+        .iter()
+        .filter(|vertex| {
+            (vertex.position[0] - 0.025).abs() <= 1.0e-6
+                && vertex.position[1] == -1.0
+                && vertex.position[2] == -1.0
+        })
+        .count();
+    assert_eq!(corner_vertices, 1);
+    assert!(
+        result
+            .part_a
+            .vertices
+            .iter()
+            .all(|vertex| vertex.position != [0.025_001, -1.0, -1.0])
+    );
 }
 
 #[test]

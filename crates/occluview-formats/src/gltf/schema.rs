@@ -1,11 +1,13 @@
-//! Typed glTF 2.0 document, limited to what the GLB reader can decode.
-//! Field names are camelCase; unsupported features stay opaque so the reader can reject them.
+//! Typed glTF 2.0 document for the GLB reader.
+//!
+//! Rust field names are snake_case; serde renames give the glTF JSON spelling
+//! (camelCase, or the uppercase attribute keys).
+//! `animations`, morph `targets` and `sparse` accessors are opaque JSON and are
+//! rejected; `materials` is opaque because only its base color is read.
 
-#![allow(clippy::missing_docs_in_private_items)]
+use serde::Deserialize;
 
-use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Document {
     #[serde(default)]
@@ -39,13 +41,13 @@ pub struct Document {
     pub asset: Asset,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Scene {
     #[serde(default)]
     pub nodes: Vec<usize>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Node {
     #[serde(default)]
@@ -67,7 +69,7 @@ pub struct Node {
     pub scale: Option<[f32; 3]>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Mesh {
     #[serde(default)]
     pub primitives: Vec<Primitive>,
@@ -75,7 +77,7 @@ pub struct Mesh {
     pub name: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Primitive {
     #[serde(default)]
@@ -90,7 +92,7 @@ pub struct Primitive {
     pub material: Option<usize>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct VertexAttributes {
     #[serde(default, rename = "POSITION")]
     pub position: Option<usize>,
@@ -102,13 +104,13 @@ pub struct VertexAttributes {
     pub texcoord_0: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Accessor {
     #[serde(default)]
     pub sparse: Option<serde_json::Value>,
     #[serde(default)]
-    pub buffer_view: usize,
+    pub buffer_view: Option<usize>,
     #[serde(default)]
     pub byte_offset: Option<usize>,
     pub count: usize,
@@ -120,7 +122,7 @@ pub struct Accessor {
     pub normalized: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BufferView {
     pub buffer: usize,
@@ -132,7 +134,7 @@ pub struct BufferView {
 }
 
 /// A buffer. Only the embedded GLB BIN chunk (buffer 0, no URI) is supported.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Buffer {
     #[serde(default)]
@@ -141,7 +143,7 @@ pub struct Buffer {
     pub byte_length: u32,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Asset {
     #[serde(default)]
@@ -151,7 +153,7 @@ pub struct Asset {
 }
 
 /// Encoded PNG/JPEG bytes in a buffer view; an image with only a `uri` is rejected.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Image {
     #[serde(default)]
@@ -162,7 +164,7 @@ pub struct Image {
     pub uri: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Texture {
     #[serde(default)]
@@ -171,7 +173,7 @@ pub struct Texture {
     pub source: Option<usize>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sampler {
     #[serde(default)]

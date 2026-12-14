@@ -1,4 +1,4 @@
-use super::super::mesh_editor_overlay as mesh_editor;
+use super::super::overlay as mesh_editor;
 use super::super::{
     egui, pick_scene_hit, MeshSelectionDrag, SceneContext, ScreenPolygonSelectionRequest,
 };

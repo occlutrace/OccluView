@@ -1,25 +1,37 @@
 //! Sensitivity of a nearest-point deviation map to rigid displacement.
-//! ```text
-//! sensitivity(ξ) = RMS(seen) / RMS(true) = sqrt( ξᵀCξ / ξᵀMξ )
-//! ```
+//!
+//! For a rigid twist `ξ = (ω, v)` about the centroid of the measured moving
+//! points, `M` is the metric of the full displacement over the sampled points
+//! and `C` the metric of its component along the fixed surface normal. The
+//! sensitivity of a mode is `sqrt(ξᵀCξ / ξᵀMξ)`, the fraction of an RMS
+//! displacement the map reports, to first order in the displacement.
+//!
+//! A fixed sample budget caps the number of sampled unmasked moving vertices.
+//! The estimate is `None` below `MIN_SAMPLES` measured hits, when the motion
+//! metric is singular, or when the run is cancelled.
 
 use glam::DVec3;
 use rayon::prelude::*;
 
+use occluview_geometry::surface::SurfaceQueryScratch;
+
 use crate::deviation::{measured_hit_with_scratch, DeviationSettings};
 use crate::sample::{sample_vertices, surface_query_control, vertex_at};
 use crate::{CancelFlag, Rigid, Soup, SurfaceIndex};
-use occluview_geometry::surface::SurfaceQueryScratch;
 
+/// Most moving vertices sampled for one estimate.
 const SAMPLE_BUDGET: usize = 40_000;
 
-/// Floor for six degrees of freedom; same as [`crate::MIN_MEASURED`].
+/// Fewest measured samples that yield a sensitivity.
 const MIN_SAMPLES: usize = 32;
 
+/// Smallest accepted Cholesky pivot; a diagonal at or below it counts as singular.
 const MIN_PIVOT: f64 = 1e-12;
 
-const BLIND_SENSITIVITY: f64 = 1e-5;
+/// Worst-mode sensitivity at or below which the hidden displacement is infinite.
+const NEGLIGIBLE_SENSITIVITY: f64 = 1e-5;
 
+/// Fixed Jacobi sweep count, so the result does not depend on a convergence test.
 const SIX_BY_SIX_SWEEPS: usize = 32;
 
 type Matrix6 = [[f64; 6]; 6];
@@ -27,15 +39,20 @@ type Matrix6 = [[f64; 6]; 6];
 /// How much of a rigid displacement this pair of surfaces converts into measured distance.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Observability {
-    /// Six rigid modes' sensitivities, smallest first: millimetres reported per millimetre true.
+    /// Six rigid modes' sensitivities, smallest first: reported RMS deviation per
+    /// unit true RMS displacement, clipped into `0.0..=1.0`.
     pub sensitivity: [f64; 6],
-    /// Rotation of the least visible mode, in radians about [`Self::pivot`], at 1 mm RMS.
+    /// Rotation part of the least visible mode, in radians about [`Self::pivot`];
+    /// the pair is scaled so the mode's RMS displacement over the sampled points
+    /// is 1 mm. The shared sign of the pair is arbitrary.
     pub blind_rotation: DVec3,
-    /// Translation of the least visible mode, in millimetres at 1 mm RMS.
+    /// Translation part of the least visible mode, in millimeters; scaled as
+    /// [`Self::blind_rotation`].
     pub blind_translation: DVec3,
-    /// Centroid of the measured hits, in world millimetres, about which blind rotations act.
+    /// Centroid of the sampled moving points with a measured deviation, in world
+    /// millimeters.
     pub pivot: DVec3,
-    /// Number of sampled vertices that reached the fixed surface.
+    /// Sampled vertices with a measured deviation.
     pub samples: u32,
 }
 
@@ -52,12 +69,14 @@ impl Observability {
         self.sensitivity[5]
     }
 
-    /// Largest true RMS displacement, in millimetres, behind `reported_rms_mm`;
-    /// infinite when blind or non-finite. First order in the displacement.
+    /// Upper bound on the true RMS displacement, in millimeters, that could have
+    /// produced `reported_rms_mm`; infinite when the least visible mode reports
+    /// negligible sensitivity or `reported_rms_mm` is not finite. The bound is first
+    /// order in the displacement.
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
-        if worst <= BLIND_SENSITIVITY || !reported_rms_mm.is_finite() {
+        if worst <= NEGLIGIBLE_SENSITIVITY || !reported_rms_mm.is_finite() {
             return f64::INFINITY;
         }
         reported_rms_mm / worst
@@ -71,7 +90,8 @@ impl Observability {
 }
 
 /// Measure what the deviation map for this pair can and cannot see. `None` when
-/// too few samples reach the fixed surface, they do not span six modes, or cancelled.
+/// too few sampled vertices produce a measured hit, when they do not span six
+/// modes, or when the run is cancelled.
 #[must_use]
 pub fn observability(
     moving: Soup<'_>,
@@ -125,9 +145,9 @@ pub fn observability(
     let total = count as f64;
     pivot /= total;
 
-    let (seen, metric) = accumulate(&hits, pivot);
-    let lower = cholesky(&metric)?;
-    let (values, vectors) = jacobi(&whiten(&lower, &seen));
+    let (normal_metric, motion_metric) = accumulate(&hits, pivot);
+    let lower = cholesky(&motion_metric)?;
+    let (values, vectors) = jacobi(&whiten(&lower, &normal_metric));
 
     let mut order = [0usize; 6];
     for (slot, entry) in order.iter_mut().enumerate() {
@@ -153,14 +173,15 @@ pub fn observability(
     })
 }
 
+/// Build the normal metric `C` and the motion metric `M` about `pivot`.
 fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix6) {
-    let mut seen = [[0.0f64; 6]; 6];
-    let mut metric = [[0.0f64; 6]; 6];
+    let mut normal_metric = [[0.0f64; 6]; 6];
+    let mut motion_metric = [[0.0f64; 6]; 6];
     for (point, normal) in hits.iter().flatten() {
         let radius = *point - pivot;
         let moment = radius.cross(*normal);
         let row = [moment.x, moment.y, moment.z, normal.x, normal.y, normal.z];
-        for (index, target) in seen.iter_mut().enumerate() {
+        for (index, target) in normal_metric.iter_mut().enumerate() {
             for (slot, cell) in target.iter_mut().enumerate() {
                 *cell += row[index] * row[slot];
             }
@@ -171,14 +192,14 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
             [radius.y, -radius.x, 0.0, 0.0, 0.0, 1.0],
         ];
         for axis in &jacobian {
-            for (index, target) in metric.iter_mut().enumerate() {
+            for (index, target) in motion_metric.iter_mut().enumerate() {
                 for (slot, cell) in target.iter_mut().enumerate() {
                     *cell += axis[index] * axis[slot];
                 }
             }
         }
     }
-    (seen, metric)
+    (normal_metric, motion_metric)
 }
 
 /// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when not positive definite.
@@ -207,6 +228,7 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     Some(lower)
 }
 
+/// Form `L⁻¹ C L⁻ᵀ` for the Cholesky factor `lower` of the motion metric.
 #[allow(clippy::needless_range_loop)]
 fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     let mut work = *matrix;
@@ -231,6 +253,7 @@ fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     work
 }
 
+/// Map a whitened eigenvector back to a twist by solving `Lᵀ w = z`.
 fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     let mut out = *whitened;
     for row in (0..6).rev() {
@@ -243,6 +266,8 @@ fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     out
 }
 
+/// Diagonalize a symmetric matrix with fixed-count Jacobi rotations; returns the
+/// diagonal and the accumulated rotations.
 fn jacobi(matrix: &Matrix6) -> ([f64; 6], Matrix6) {
     let mut work = *matrix;
     let mut vectors = [[0.0f64; 6]; 6];

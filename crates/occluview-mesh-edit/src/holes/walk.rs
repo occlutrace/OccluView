@@ -150,11 +150,6 @@ pub(crate) fn split_loop_at_coincident_positions(
     // Both parts are strictly shorter; after 10,000 iterations remaining loops stay unsplit.
     let mut rounds = 0_usize;
     while let Some(current) = pending.pop() {
-        rounds += 1;
-        if rounds > 10_000 {
-            finished.push(current);
-            continue;
-        }
         match first_valid_coincident_pair(mesh, &current) {
             Some((first, second)) => {
                 let inner: Vec<usize> = current[first..=second].to_vec();

@@ -2,7 +2,8 @@
 
 use super::window::window_owns_handler;
 use super::PreviewHandler;
-use crate::preview_menu::icons::PreviewMenuIcon;
+use crate::com::dib::create_top_down_bgra_dib;
+use crate::preview_menu::PreviewMenuIcon;
 use crate::preview_menu::{PreviewMenuCommand, PreviewMenuEntry, PREVIEW_MENU_LAYOUT};
 use crate::preview_scene::PreviewSceneState;
 use occluview_i18n::LocalizedCatalog;
@@ -25,7 +26,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const BASE_ICON_PX: u32 = 16;
 
 impl PreviewHandler {
-    #[allow(clippy::too_many_lines)]
+    /// Show the modal context menu at `client_point` and run the chosen command.
+    ///
+    /// The menu opens when a scene is loaded or the source has a path; after the
+    /// modal loop a command runs only if `hwnd` still belongs to this handler.
+    #[expect(clippy::too_many_lines, reason = "one block per menu entry")]
     pub(super) fn show_context_menu(&self, hwnd: HWND, client_point: POINT) {
         let wireframe_on = self
             .preview_scene
@@ -40,7 +45,7 @@ impl PreviewHandler {
         let icon_px = menu_icon_size_px(hwnd);
         let locale = LocalizedCatalog::for_system();
 
-        // SAFETY: creates a fresh, unowned popup menu we destroy below.
+        // SAFETY: creates a fresh, unowned popup menu that is destroyed below.
         let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
             return;
         };
@@ -165,30 +170,12 @@ impl PreviewHandler {
                 self.launch_in_app(hwnd);
                 Ok(())
             }
-            PreviewMenuCommand::FitView => {
-                self.mutate_scene_and_repaint(PreviewSceneState::fit_view)
-            }
-            PreviewMenuCommand::ToggleWireframe => self.mutate_scene_and_repaint(|scene| {
+            PreviewMenuCommand::FitView => self.apply_scene_change(PreviewSceneState::fit_view),
+            PreviewMenuCommand::ToggleWireframe => self.apply_scene_change(|scene| {
                 let enabled = !scene.is_wireframe();
                 scene.set_wireframe(enabled)
             }),
         }
-    }
-
-    fn mutate_scene_and_repaint(
-        &self,
-        change: impl FnOnce(&mut PreviewSceneState) -> bool,
-    ) -> windows::core::Result<()> {
-        self.ensure_preview_scene_loaded()
-            .map_err(super::handler::shell_error_to_hresult)?;
-        let changed = {
-            let mut scene = self.preview_scene.borrow_mut();
-            scene.as_mut().is_some_and(change)
-        };
-        if changed {
-            self.render_preview_now()?;
-        }
-        Ok(())
     }
 
     fn launch_in_app(&self, hwnd: HWND) {
@@ -208,7 +195,7 @@ fn menu_icon_size_px(hwnd: HWND) -> u32 {
 
 fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
     let mask = icon.rasterize(size_px);
-    // SAFETY: a pure system-colour query with no resources involved.
+    // SAFETY: a pure system-color query with no resources involved.
     let color = unsafe { GetSysColor(COLOR_MENUTEXT) };
     let (cr, cg, cb) = (color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF);
 
@@ -224,13 +211,5 @@ fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
         bgra[i * 4 + 2] = ((cr * a) / 255) as u8;
         bgra[i * 4 + 3] = a as u8;
     }
-    create_premultiplied_dib(size_px, size_px, &bgra).unwrap_or_default()
-}
-
-fn create_premultiplied_dib(
-    width: u32,
-    height: u32,
-    bgra: &[u8],
-) -> windows::core::Result<HBITMAP> {
-    super::super::dib::create_top_down_bgra_dib(width, height, bgra)
+    create_top_down_bgra_dib(size_px, size_px, &bgra).unwrap_or_default()
 }

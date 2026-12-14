@@ -3,18 +3,22 @@
 #![allow(
     clippy::expect_used,
     clippy::float_cmp,
-    clippy::items_after_statements,
-    clippy::panic
+    clippy::items_after_statements
 )]
 
-use super::{
-    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, MeasureKey, SurfaceKey,
-    WORKING_SCALE_MIN_MM,
-};
+#![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
+
 use eframe::egui;
 use occluview_align::{
     deviation_colors, DeviationMap, Orientation, RampMode, RampSettings, Validity,
 };
+use occluview_geometry::surface::GeometryStop;
+
+use crate::align::settings::{
+    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM,
+};
+
+use super::{MeasureKey, SurfaceKey};
 
 #[test]
 fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
@@ -22,7 +26,7 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let cancelled = occluview_align::CancelFlag::new();
     cancelled.cancel();
     let mut cache = None;
-    assert!(super::surface_index(&mut cache, &job, &cancelled).is_none());
+    assert!(super::surface_index(&mut cache, &job, &cancelled).is_err());
     assert!(cache.is_none());
 
     let first = occluview_align::CancelFlag::new();
@@ -34,6 +38,21 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let reused = super::surface_index(&mut cache, &job, &next).expect("fresh lifetime");
     assert_eq!(reused.resident_size_bytes(), retained);
     assert!(reused.query_control().is_none());
+}
+
+#[test]
+fn a_stopped_index_build_is_not_reported_as_a_missing_surface() {
+    assert!(matches!(
+        super::surface_outcome(super::BuildOutcome::<occluview_align::SurfaceIndex>::Empty),
+        Err(super::AlignFailure::FixedSurfaceMissing)
+    ));
+    assert!(matches!(
+        super::surface_outcome(super::BuildOutcome::<occluview_align::SurfaceIndex>::Partial {
+            value: None,
+            reason: GeometryStop::ResourceLimit,
+        }),
+        Err(super::AlignFailure::MeasurementUnavailable)
+    ));
 }
 
 #[test]
@@ -128,7 +147,7 @@ fn only_the_settings_that_change_the_distances_change_the_key() {
     assert_ne!(base, facing, "facing changes the sign of every distance");
 }
 
-/// The default display keeps the 100-micrometre range fixed across fits.
+/// The default display keeps the 100-micrometer range fixed across fits.
 #[test]
 fn the_window_opens_with_a_fixed_hundred_micrometre_range() {
     let settings = AlignSettings::default();
@@ -247,9 +266,7 @@ fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     let mut indices = Vec::new();
     for row in 0..=STEPS {
         for column in 0..=STEPS {
-            #[allow(clippy::cast_precision_loss)]
             let across = column as f32 / STEPS as f32;
-            #[allow(clippy::cast_precision_loss)]
             let along = row as f32 / STEPS as f32;
             positions.extend_from_slice(&[across * 10.0, along * 10.0, across * offset_mm]);
         }
@@ -397,7 +414,7 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
     );
 }
 
-/// A display-only edit re-colours the cached map instead of re-measuring it.
+/// A display-only edit re-colors the cached map instead of re-measuring it.
 #[test]
 fn numeric_range_edits_recolour_the_cached_map() {
     let cancel = occluview_align::CancelFlag::new();
@@ -498,9 +515,7 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
     let mut indices = Vec::new();
     for row in 0..=STEPS {
         for column in 0..=STEPS {
-            #[allow(clippy::cast_precision_loss)]
             let x = column as f32 / STEPS as f32 * 10.0;
-            #[allow(clippy::cast_precision_loss)]
             let y = row as f32 / STEPS as f32 * 10.0;
             let z = 0.35 * (x * 0.8).sin() + 0.25 * (y * 1.1).cos();
             positions.extend_from_slice(&[x, y, z]);
@@ -553,7 +568,6 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
 
     let mut positions = Vec::new();
     for index in 0..100 {
-        #[allow(clippy::cast_precision_loss)]
         let x = index as f32 / 99.0 * 10.0;
         positions.extend_from_slice(&[x, 0.0, 0.0]);
     }
@@ -713,12 +727,7 @@ fn a_point_fit_corrects_the_submitted_placement() {
 /// the frame's last `is_busy` check.
 #[test]
 fn a_published_result_requests_a_ui_frame() {
-    let ctx = egui::Context::default();
-    let (sender, receiver) = std::sync::mpsc::channel();
-    ctx.set_request_repaint_callback(move |_| {
-        let _ = sender.send(());
-    });
-    let worker = super::AlignWorker::spawn_with_repaint(ctx);
+    let (worker, receiver) = worker_with_repaint();
     let generation = worker.generation();
     assert!(worker.submit(observable_measure_job(generation)));
 
@@ -749,12 +758,7 @@ fn a_line_measurement_with_a_summary_is_rejected_as_unobservable() {
 /// A poisoned queue becomes an observable terminal failure.
 #[test]
 fn a_worker_lock_failure_is_observable() {
-    let ctx = egui::Context::default();
-    let (sender, receiver) = std::sync::mpsc::channel();
-    ctx.set_request_repaint_callback(move |_| {
-        let _ = sender.send(());
-    });
-    let worker = super::AlignWorker::spawn_with_repaint(ctx);
+    let (worker, receiver) = worker_with_repaint();
     let queue = std::sync::Arc::clone(&worker.queue);
     let _ = std::thread::spawn(move || {
         let _guard = queue.state.lock().expect("queue lock before poisoning");
@@ -846,10 +850,8 @@ fn an_older_same_generation_completion_is_not_applied() {
 fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> Vec<f32> {
     let mut positions = Vec::new();
     for ring in 0..along {
-        #[allow(clippy::cast_precision_loss)]
         let z = ring as f32 / (along - 1) as f32 * length - length * 0.5;
         for step in 0..around {
-            #[allow(clippy::cast_precision_loss)]
             let angle = step as f32 / around as f32 * std::f32::consts::TAU;
             positions.extend_from_slice(&[radius * angle.cos(), radius * angle.sin(), z]);
         }
@@ -857,7 +859,7 @@ fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> 
     positions
 }
 
-#[allow(clippy::cast_possible_truncation)] // Indices are bounded by the fixture grid.
+#[expect(clippy::cast_possible_truncation)] // Indices are bounded by the fixture grid.
 fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     let mut indices = Vec::new();
     for ring in 0..along - 1 {

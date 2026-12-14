@@ -1,10 +1,10 @@
 //! Named dental viewpoints and principal-axis views.
 
-use crate::bbox::Aabb;
-
 use glam::Vec3;
 
-use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
+use crate::bbox::Aabb;
+
+use super::{framing::fit_orthographic_view, Camera};
 
 /// Named dental viewpoints: occlusal, buccal, lingual, mesial and distal.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -89,7 +89,7 @@ impl CameraAxisView {
 }
 
 impl CameraPreset {
-    /// Every preset in toolbar order.
+    /// Every preset in declaration order.
     pub const ALL: [Self; 5] = [
         Self::Occlusal,
         Self::Buccal,
@@ -110,7 +110,9 @@ impl CameraPreset {
         }
     }
 
-    /// Frame `bbox`; returns `Camera::default()` when `bbox` is empty.
+    /// Frame `bbox`; centers the view on the box. Returns `Camera::default()`
+    /// for an empty or non-finite box, or when the fitted view height or eye
+    /// distance would not be finite.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {
@@ -125,26 +127,21 @@ impl CameraPreset {
 
 fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
     let mut camera = Camera::default();
-    if bbox.is_empty() {
+    if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
         return camera;
     }
 
     let size = bbox.size();
     let radius = (0.5 * size.length()).max(1.0);
-    let half_fov = 0.5 * fovy;
 
     camera.focus_on(bbox.center());
     camera.set_yaw_pitch(yaw, pitch);
-    camera.projection = CameraProjection::Orthographic;
-    camera.fovy = fovy;
-    camera.orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
-    camera.distance = if half_fov > 1e-5 {
-        radius / half_fov.tan() / BBOX_FRAME_FILL
+    fit_orthographic_view(&mut camera, bbox, radius, fovy);
+    if camera.orthographic_height.is_finite() && camera.distance.is_finite() {
+        camera
     } else {
-        radius * 2.0
-    };
-    camera.fit_clip_planes_to_bbox(bbox);
-    camera
+        Camera::default()
+    }
 }
 
 impl Camera {
@@ -153,7 +150,6 @@ impl Camera {
         let orientation_before = self.resolved_orientation();
         let (yaw, pitch) = axis.axis_yaw_pitch();
         self.set_yaw_pitch(yaw, pitch);
-        let rotation = self.resolved_orientation() * orientation_before.inverse();
-        self.rotate_view_center_around_pivot(rotation);
+        self.rotate_view_center_by_orientation_change(orientation_before);
     }
 }

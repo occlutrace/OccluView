@@ -1,10 +1,12 @@
-use crate::offscreen::scene_types::PreparedSceneEntry;
-use crate::offscreen::{PreparedScene, PreparedSceneTopology, SculptSurfaceFeedbackRequest};
-use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
 use occluview_core::MeshKind;
 
+use crate::offscreen::scene_types::{
+    PreparedScene, PreparedSceneEntry, PreparedSceneTopology, SculptSurfaceFeedbackRequest,
+};
+use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
+
 /// Whether the layer draws in the transparent pass; 0.999 is a cutoff, not opacity.
-fn uses_blended_pass(opacity: f32) -> bool {
+pub(in crate::offscreen) fn uses_blended_pass(opacity: f32) -> bool {
     opacity < 0.999
 }
 
@@ -87,21 +89,29 @@ impl PreparedScene {
         }
     }
 
+    /// Entry at `target_index` when it is visible, a triangle mesh and matches `topology`.
+    fn sculpt_target(
+        &self,
+        target_index: usize,
+        topology: &PreparedSceneTopology,
+    ) -> Option<&PreparedSceneEntry> {
+        self.entries.get(target_index).filter(|entry| {
+            entry.visible && entry.kind == MeshKind::TriangleMesh && entry.topology == *topology
+        })
+    }
+
     /// Draw the display-only Sculpt surface field for one prepared entry.
+    ///
+    /// Returns `false` without drawing when the entry is missing, hidden, not
+    /// a triangle mesh, or has a different topology.
     pub fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         request: SculptSurfaceFeedbackRequest<'_>,
     ) -> bool {
-        let Some(entry) = self.entries.get(request.target_index) else {
+        let Some(entry) = self.sculpt_target(request.target_index, request.topology) else {
             return false;
         };
-        if !entry.visible
-            || entry.kind != MeshKind::TriangleMesh
-            || entry.topology != *request.topology
-        {
-            return false;
-        }
         request.renderer.draw_sculpt_surface_feedback(
             rpass,
             SculptSurfaceFeedbackBindings {
@@ -121,9 +131,7 @@ impl PreparedScene {
         target_index: usize,
         topology: &PreparedSceneTopology,
     ) -> bool {
-        self.entries.get(target_index).is_some_and(|entry| {
-            entry.visible && entry.kind == MeshKind::TriangleMesh && entry.topology == *topology
-        })
+        self.sculpt_target(target_index, topology).is_some()
     }
 
     /// Draw the cut-away side of every visible triangle mesh as a translucent

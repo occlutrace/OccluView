@@ -3,11 +3,10 @@
 
 use eframe::egui;
 
+use super::controls::{text_button, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
-
-use super::sections::{tool_cell, text_button};
 
 pub(super) fn status_line(
     ui: &mut egui::Ui,

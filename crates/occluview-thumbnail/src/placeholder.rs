@@ -1,6 +1,6 @@
 //! Deterministic fallback thumbnails: a neutral, CPU-only studio cube on a
 //! transparent background when a file cannot be rendered.
-//! [`PlaceholderKind::Corrupt`] adds a "!" badge for a recognised format that
+//! [`PlaceholderKind::Corrupt`] adds a "!" badge for a recognized format that
 //! failed to decode. No GPU, filesystem, fonts, or platform APIs.
 
 // Bounded pixel-math casts and conventional short coordinate names.
@@ -20,19 +20,29 @@ use occluview_render::ThumbnailSpec;
 pub enum PlaceholderKind {
     /// Neutral cube for inputs that were not rendered.
     Plain,
-    /// Cube plus a "!" badge for a recognised format that failed to decode.
+    /// Cube plus a "!" badge for a recognized format that failed to decode.
     Corrupt,
 }
 
-/// Cube faces top, right, left in shade order, then the badge palette.
+/// Top face shade.
 const FACE_TOP: [u8; 3] = [201, 206, 212];
+
+/// Right face shade.
 const FACE_RIGHT: [u8; 3] = [170, 176, 183];
+
+/// Left face shade.
 const FACE_LEFT: [u8; 3] = [140, 146, 153];
+
+/// Badge disc color.
 const BADGE_DISC: [u8; 3] = [84, 90, 99];
+
+/// Badge glyph color.
 const BADGE_GLYPH: [u8; 3] = [228, 231, 235];
 
+/// Horizontal half-width of the isometric hexagon at unit radius (sqrt(3)/2).
 const SQRT3_OVER_2: f32 = 0.866_025_4;
 
+/// Samples per axis for coverage antialiasing.
 const SUPERSAMPLE: usize = 3;
 
 /// RGBA placeholder with an opaque body and transparent background: the
@@ -42,8 +52,8 @@ pub fn placeholder_thumbnail(spec: ThumbnailSpec) -> Vec<u8> {
     placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)
 }
 
-/// RGBA placeholder thumbnail of `kind`, rows top-to-bottom, length
-/// `spec.size_px * spec.size_px * 4`. Pure and deterministic.
+/// RGBA placeholder thumbnail of `kind`, rows top-to-bottom, with
+/// `side = max(spec.size_px, 1)` and length `side * side * 4`. Pure and deterministic.
 #[must_use]
 pub fn placeholder_thumbnail_kind(spec: ThumbnailSpec, kind: PlaceholderKind) -> Vec<u8> {
     let size = usize::from(spec.size_px.max(1));

@@ -1,5 +1,16 @@
 //! Headless OccluView CLI: render thumbnails, convert meshes, close holes,
 //! and print mesh statistics. Each subcommand takes its file first.
+//!
+//! `stdout` carries the requested result: usage text, mesh statistics, and the
+//! close-holes report. `stderr` carries progress, warnings, and errors. The
+//! thumbnail result is a PNG file, not stdout.
+//!
+//! The exit status is `0` when a request completes and `1` when it fails,
+//! including a thumbnail whose render exceeds its budget; that thumbnail still
+//! writes its placeholder image.
+//!
+//! `help`, `--help`, and `-h` print the usage on `stdout`; `--version` prints
+//! the crate version.
 
 // CLI tool: stdout and stderr are its output.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -8,6 +19,7 @@
 
 mod commands;
 mod export;
+mod png_output;
 
 use anyhow::{Result, anyhow};
 use std::ffi::OsString;
@@ -25,7 +37,7 @@ fn main() {
     std::process::exit(exit_code);
 }
 
-/// Initialize CLI and thumbnailer diagnostics on stderr (`warn`, `RUST_LOG` overrides).
+/// Initialize diagnostics on stderr at `warn`, overridable with `RUST_LOG`.
 fn install_tracing() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn"));
@@ -91,6 +103,20 @@ fn take_file_argument(
     }
 }
 
+/// Take the leading file argument; `-h` or `--help` prints the usage and returns `None`.
+fn take_file_or_usage(
+    args: &mut impl Iterator<Item = OsString>,
+    subcommand: &str,
+) -> Result<Option<PathBuf>> {
+    match take_file_argument(args, subcommand)? {
+        FileArgument::Help => {
+            print_usage();
+            Ok(None)
+        }
+        FileArgument::Path(path) => Ok(Some(path)),
+    }
+}
+
 fn take_path_argument(args: &mut impl Iterator<Item = OsString>, option: &str) -> Result<PathBuf> {
     args.next()
         .map(PathBuf::from)
@@ -107,21 +133,21 @@ fn take_utf8_argument(args: &mut impl Iterator<Item = OsString>, option: &str) -
 }
 
 fn print_usage() {
-    println!("{}", USAGE_TEXT);
+    println!("{USAGE_TEXT}");
 }
 
 fn print_usage_with_error() {
-    eprintln!("{}", USAGE_TEXT);
+    eprintln!("{USAGE_TEXT}");
 }
 
-const USAGE_TEXT: &'static str = "occluview-cli - headless OccluView\n\
+const USAGE_TEXT: &str = "occluview-cli - headless OccluView\n\
          \n\
          USAGE:\n    \
          occluview-cli <SUBCOMMAND> [ARGS]\n\
          \n\
          SUBCOMMANDS:\n    \
          thumbnail <file> [-o out.png] [--size N]   Render a thumbnail (same path as the Explorer extension)\n    \
-         convert   <file> -o output.{{stl|ply|obj}}   Convert a mesh into STL / PLY / OBJ\n    \
+         convert   <file> -o output.{stl|ply|obj}   Convert a mesh into STL / PLY / OBJ\n    \
          close-holes <file> -o out.stl [--limit-mm N] Close holes (whole-mesh) and write the result\n    \
          info      <file> [file...]                 Print format / counts / bbox\n    \
          help                                       Show this message\n    \

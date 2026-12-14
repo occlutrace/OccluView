@@ -1,4 +1,5 @@
-//! Tests for the nearest-surface index: build rules, exact queries, masks, control and memory.
+//! Tests for the nearest-surface index: build rules, exact queries, masks, sampling,
+//! control and memory.
 
 mod control;
 mod exactness;
@@ -6,8 +7,9 @@ mod masking;
 mod memory;
 mod support;
 
-use glam::DVec3;
+use glam::{DAffine3, DMat3, DVec3};
 
+use crate::surface::{BuildOutcome, CancelFlag, GeometryControl, GeometryStop};
 use super::{Soup, SurfaceIndex};
 use support::{plane, soup};
 
@@ -92,6 +94,47 @@ fn build_ignores_out_of_range_and_non_finite_triangles() {
 }
 
 #[test]
+fn non_finite_build_frame_is_a_partial_numerical_stop() {
+    let (positions, indices) = plane(4, 1.0);
+    let control = GeometryControl::unlimited();
+    let outcome = SurfaceIndex::build_controlled(
+        soup(&positions, &indices),
+        DAffine3 {
+            matrix3: DMat3::from_diagonal(DVec3::splat(f64::INFINITY)),
+            translation: DVec3::ZERO,
+        },
+        &control,
+    );
+    assert!(matches!(
+        outcome,
+        BuildOutcome::Partial {
+            value: None,
+            reason: GeometryStop::Numerical
+        }
+    ));
+}
+
+#[test]
+fn singular_build_frame_is_not_orientation_coherent() {
+    let (positions, indices) = plane(4, 1.0);
+    let control = GeometryControl::unlimited();
+    let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
+        soup(&positions, &indices),
+        DAffine3 {
+            matrix3: DMat3::from_diagonal(DVec3::new(1.0, 1.0, 0.0)),
+            translation: DVec3::ZERO,
+        },
+        &control,
+    ) else {
+        panic!("a flattened plane is still a surface");
+    };
+    assert!(
+        !index.orientation_coherent(),
+        "a singular build frame must not report coherent orientation"
+    );
+}
+
+#[test]
 fn duplicated_triangle_soup_vertices_still_form_connected_components() {
     // Adjacent STL facets share positions, not ids: weld before choosing components.
     let positions = vec![
@@ -107,6 +150,26 @@ fn duplicated_triangle_soup_vertices_still_form_connected_components() {
         index.component_bounds().len(),
         2,
         "adjacent STL facets must not become separate pseudo-components"
+    );
+}
+
+#[test]
+fn signed_zero_duplicate_positions_weld_into_one_component() {
+    let positions = vec![
+        0.0, 0.0, 0.0,
+        1.0, 0.0, 0.0,
+        0.0, 1.0, 0.0,
+        -0.0, -0.0, 0.0,
+        2.0, 0.0, 0.0,
+        0.0, 2.0, 0.0,
+    ];
+    let indices = vec![0, 1, 2, 3, 4, 5];
+    let index = SurfaceIndex::build(soup(&positions, &indices))
+        .expect("two positive-area triangles");
+    assert_eq!(
+        index.component_bounds().len(),
+        1,
+        "positions that differ only in the sign of zero must weld into one component"
     );
 }
 
@@ -180,4 +243,46 @@ fn repeated_builds_answer_identically() {
             b.map(|hit| hit.point.to_array())
         );
     }
+}
+
+#[test]
+fn feature_cloud_is_empty_below_ten_thousand_triangles() {
+    let (positions, indices) = plane(10, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert!(index.feature_cloud().is_empty());
+}
+
+#[test]
+fn feature_cloud_is_deterministic_bounded_and_keeps_unit_normals() {
+    let (positions, indices) = plane(100, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let first = index.feature_cloud();
+    let second = index.feature_cloud();
+    assert!(!first.is_empty());
+    assert!(first.len() <= 4096);
+    assert_eq!(first.len(), second.len());
+    for (left, right) in first.iter().zip(&second) {
+        assert_eq!(left.position.to_array(), right.position.to_array());
+        assert_eq!(left.normal.to_array(), right.normal.to_array());
+        assert!((left.normal.length() - 1.0).abs() < 1e-12);
+        assert!(left.normal.dot(DVec3::Z) > 0.99);
+        assert!(left.position.z.abs() < 1e-12);
+    }
+}
+
+#[test]
+fn feature_cloud_returns_empty_when_the_query_control_is_stopped() {
+    let (positions, indices) = plane(100, 1.0);
+    let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let cancel = CancelFlag::new();
+    index.set_query_control(GeometryControl::cancellable(cancel.clone()));
+    cancel.cancel();
+    assert!(index.feature_cloud().is_empty());
+}
+
+#[test]
+fn feature_voxel_key_rejects_non_finite_and_out_of_range_coordinates() {
+    assert_eq!(crate::surface::feature_voxel_key(DVec3::ZERO), Some((0, 0, 0)));
+    assert!(crate::surface::feature_voxel_key(DVec3::new(f64::NAN, 0.0, 0.0)).is_none());
+    assert!(crate::surface::feature_voxel_key(DVec3::new(1.0e9, 0.0, 0.0)).is_none());
 }

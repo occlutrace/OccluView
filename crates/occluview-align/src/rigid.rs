@@ -1,16 +1,17 @@
-//! The rigid pose shared by every registration stage, stored in f64.
+//! The rigid pose shared by registration and deviation, stored in f64.
 
 use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Vec3};
 
-/// Allowed unit-length and orthogonality error, as relative length and cosine.
+/// Largest accepted deviation of an axis length from 1 and of an axis pair's dot
+/// product from 0.
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 
-/// A rotation followed by a translation; no scale.
+/// A rotation followed by a translation in millimeters; no scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rigid {
     /// Unit quaternion.
     pub rotation: DQuat,
-    /// In millimetres.
+    /// In millimeters.
     pub translation: DVec3,
 }
 
@@ -27,7 +28,10 @@ impl Rigid {
         translation: DVec3::ZERO,
     };
 
-    /// Build a pose; `rotation` is normalized.
+    /// Build a pose from a quaternion and a translation in millimeters.
+    ///
+    /// The quaternion is normalized. A zero or non-finite quaternion is not
+    /// rejected here; check [`Rigid::is_finite`] before use.
     #[must_use]
     pub fn new(rotation: DQuat, translation: DVec3) -> Self {
         Self {
@@ -74,7 +78,9 @@ impl Rigid {
             && self.rotation.w.is_finite()
     }
 
-    /// Single-precision transform for the renderer and scene graph.
+    /// Single-precision transform for the renderer and scene graph; components are
+    /// rounded to `f32` and the rotation renormalized. A non-finite pose stays
+    /// non-finite.
     #[must_use]
     #[allow(clippy::cast_possible_truncation)]
     pub fn to_affine(&self) -> Affine3A {
@@ -88,8 +94,10 @@ impl Rigid {
         Affine3A::from_rotation_translation(rotation, self.translation.as_vec3())
     }
 
-    /// Read a pose back from a scene transform. Returns `None` for scale,
-    /// shear, a mirror, or a non-finite value.
+    /// Read a pose back from a scene transform.
+    ///
+    /// Returns `None` for scale, shear, a mirror, or a non-finite value. Axes must
+    /// be unit length and mutually orthogonal to within 1e-3.
     #[must_use]
     pub fn from_affine(transform: &Affine3A) -> Option<Self> {
         let basis: Mat3 = transform.matrix3.into();
@@ -126,7 +134,7 @@ impl Rigid {
 #[cfg(test)]
 mod tests {
     use super::Rigid;
-    use glam::{DQuat, DVec3};
+    use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 
     fn sample() -> Rigid {
         Rigid::new(
@@ -194,6 +202,31 @@ mod tests {
     fn from_affine_rejects_a_scaled_transform() {
         let scaled = glam::Affine3A::from_scale(glam::Vec3::splat(2.0));
         assert!(Rigid::from_affine(&scaled).is_none());
+    }
+
+    #[test]
+    fn from_affine_rejects_a_mirror_and_a_non_orthogonal_basis() {
+        let mirror = Affine3A::from_mat3(Mat3::from_diagonal(Vec3::new(-1.0, 1.0, 1.0)));
+        assert!(
+            Rigid::from_affine(&mirror).is_none(),
+            "a mirror is not a rigid pose"
+        );
+        let angle = 0.01_f32;
+        let sheared = Affine3A::from_mat3(Mat3::from_cols(
+            Vec3::X,
+            Vec3::new(angle.sin(), angle.cos(), 0.0),
+            Vec3::Z,
+        ));
+        assert!(
+            Rigid::from_affine(&sheared).is_none(),
+            "axes 10 mrad apart are not orthogonal"
+        );
+    }
+
+    #[test]
+    fn from_affine_rejects_a_non_finite_translation() {
+        let broken = Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0));
+        assert!(Rigid::from_affine(&broken).is_none());
     }
 
     #[test]

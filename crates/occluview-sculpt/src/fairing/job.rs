@@ -2,13 +2,13 @@ use glam::DVec3;
 
 use super::preconditioner::ModifiedIncompleteCholesky;
 use super::system::{
-    build_system, dot, graph_order_rows, selection_is_valid, update_direction_row,
-    update_solution_row, FairingSystem, FairingScratch, FairingSolvePolicy, FairingSurface, FreeOperator,
+    build_system, dot, graph_order_rows, selection_is_valid, FairingSystem, FairingScratch,
+    FairingSolvePolicy, FairingSurface, FreeOperator,
 };
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 
 /// One fairing solve, advanced in steps over persistent CG state.
-pub(crate) struct FairingJob {
+pub(super) struct FairingJob {
     pub(super) system: FairingSystem,
     pub(super) operator: FreeOperator,
     preconditioner: ModifiedIncompleteCholesky,
@@ -29,9 +29,20 @@ pub(crate) struct FairingJob {
     persist_warm_start: bool,
 }
 
+fn update_solution_row(x: &mut DVec3, r: &mut DVec3, p: DVec3, ap: DVec3, alpha: f64) {
+    *x += p * alpha;
+    *r -= ap * alpha;
+}
+
+fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
+    *p = z + (*p * beta);
+}
+
 impl FairingJob {
-    /// Returns `None` for invalid weights, selected ids, or neighbour ids.
-    pub(crate) fn new<S: FairingSurface + ?Sized>(
+    /// Returns `None` for an empty selection, a non-finite or out-of-range
+    /// weight, an out-of-range selected or neighbor id, a non-positive or
+    /// non-finite feature size, or a selection with no movable row.
+    pub(super) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
         feature_size_mm: f64,
@@ -46,6 +57,7 @@ impl FairingJob {
         )
     }
 
+    /// [`new`] with an explicit row order and warm-start policy.
     pub(super) fn new_with_policy<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -126,7 +138,9 @@ impl FairingJob {
         })
     }
 
-    pub(crate) fn advance(&mut self, steps: usize) -> bool {
+    /// Advance the conjugate-gradient solve by at most `steps` iterations; returns
+    /// true when the solve is complete or cannot progress further.
+    pub(super) fn advance(&mut self, steps: usize) -> bool {
         for _ in 0..steps {
             if self.done {
                 break;
@@ -206,7 +220,7 @@ impl FairingJob {
     }
 
     /// Recycle row storage; general jobs keep a warm start, brush jobs drop it.
-    pub(crate) fn recycle(self, scratch: &mut FairingScratch) {
+    pub(super) fn recycle(self, scratch: &mut FairingScratch) {
         if self.persist_warm_start {
             scratch.warm_start.clear();
             for (row, &(vertex, _)) in self.selection.iter().enumerate() {
@@ -229,8 +243,8 @@ impl FairingJob {
         scratch.recycled = Some(self.system);
     }
 
-    /// Targets always refer to the original surface, never an intermediate iterate.
-    pub(crate) fn targets(&self, out: &mut Vec<(u32, DVec3)>) {
+    /// Targets are relative to the surface passed to `new`, never an intermediate iterate.
+    pub(super) fn targets(&self, out: &mut Vec<(u32, DVec3)>) {
         out.clear();
         for (row, &(vertex, weight)) in self.selection.iter().enumerate() {
             if !self.system.free[row] {

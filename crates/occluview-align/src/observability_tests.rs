@@ -137,9 +137,9 @@ fn the_sensitivities_are_ordered_and_bounded() {
 #[test]
 fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() {
     const APPLIED_MM: f64 = 0.10;
-    /// First-order estimate: within a few percent at this offset.
-    const LOW: f64 = 0.9;
-    const HIGH: f64 = 1.25;
+    /// First-order band: a tenth below to a quarter above the applied offset.
+    const BOUND_LOW: f64 = 0.9;
+    const BOUND_HIGH: f64 = 1.25;
 
     let (positions, indices) = sphere(5.0, 120, 60, 0.6);
     let mesh = soup(&positions, &indices);
@@ -176,11 +176,11 @@ fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() 
 
     let bound = seen.hidden_displacement_mm(reported);
     assert!(
-        bound >= truth * LOW,
+        bound >= truth * BOUND_LOW,
         "the estimate understated a real displacement: {bound} against {truth}"
     );
     assert!(
-        bound <= truth * HIGH,
+        bound <= truth * BOUND_HIGH,
         "the estimate is looser than stated: {bound} against {truth}"
     );
 }
@@ -214,6 +214,15 @@ fn a_free_slide_reports_an_unbounded_hidden_displacement() {
         seen.hidden_displacement_mm(reported) > 0.30,
         "and the bound must not claim otherwise"
     );
+}
+
+#[test]
+fn a_non_finite_reported_rms_has_an_unbounded_hidden_displacement() {
+    let (positions, indices) = sphere(5.0, 120, 60, 0.6);
+    let seen = measure(&positions, &indices, Rigid::IDENTITY);
+    assert!(seen.worst_sensitivity() > 0.1);
+    assert_eq!(seen.hidden_displacement_mm(f64::NAN), f64::INFINITY);
+    assert_eq!(seen.hidden_displacement_mm(f64::INFINITY), f64::INFINITY);
 }
 
 #[test]
@@ -319,7 +328,8 @@ fn the_sensitivity_is_identical_whatever_thread_count_computed_it() {
     assert_eq!(run(1), run(9));
 }
 
-/// Rigid motion with displacement field `ω × (p − pivot) + v`.
+/// Rigid motion turning by `rotation` about `pivot` and translating by
+/// `translation`; to first order its displacement is `ω × (p − pivot) + v`.
 fn twist(pivot: DVec3, rotation: DVec3, translation: DVec3) -> Rigid {
     let angle = rotation.length();
     let turn = if angle > 0.0 {

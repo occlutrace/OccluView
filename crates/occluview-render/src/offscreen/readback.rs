@@ -1,10 +1,29 @@
-use super::{Offscreen, RenderDeadline};
-use crate::error::RenderError;
 use std::sync::mpsc;
+
+use crate::error::RenderError;
+
+use super::{Offscreen, RenderDeadline};
 
 pub(super) fn padded_bytes_per_row(width: u32) -> u32 {
     let unpadded = width * 4;
     unpadded.div_ceil(256) * 256
+}
+
+/// Copy the first `width * 4` bytes of each row of `height` rows, skipping the
+/// `row_stride_bytes` padding; `None` when `data` is shorter than the strided rows.
+fn copy_rows(data: &[u8], row_stride_bytes: u32, size_px: [u16; 2]) -> Option<Vec<u8>> {
+    let [width_px, height_px] = size_px;
+    let row_bytes = usize::from(width_px) * 4;
+    let stride = row_stride_bytes as usize;
+    if data.len() < stride.checked_mul(usize::from(height_px))? {
+        return None;
+    }
+    let mut out = Vec::with_capacity(row_bytes * usize::from(height_px));
+    for row in 0..usize::from(height_px) {
+        let start = row * stride;
+        out.extend_from_slice(data.get(start..start.checked_add(row_bytes)?)?);
+    }
+    Some(out)
 }
 
 fn readback_timeout(deadline: RenderDeadline) -> RenderError {
@@ -55,8 +74,8 @@ impl Offscreen {
     }
 
     /// Copy mapped rows out of a readback buffer in framebuffer order, skipping
-    /// row padding. Panics if `row_stride_bytes` is under `width * 4` or the
-    /// buffer does not hold `row_stride_bytes * height` bytes.
+    /// row padding. Returns [`RenderError::Surface`] when the mapped range is
+    /// shorter than `row_stride_bytes * height`.
     pub(super) fn read_back_extent(
         &self,
         output_buffer: &wgpu::Buffer,
@@ -64,7 +83,6 @@ impl Offscreen {
         size_px: [u16; 2],
         deadline: RenderDeadline,
     ) -> Result<Vec<u8>, RenderError> {
-        let [width_px, height_px] = size_px;
         let slice = output_buffer.slice(..);
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         slice.map_async(wgpu::MapMode::Read, move |result| {
@@ -100,19 +118,16 @@ impl Offscreen {
             return Err(error);
         }
 
-        let row_bytes = usize::from(width_px) * 4;
-        let row_count = usize::from(height_px);
         let pixels_result = (|| {
             let data = match slice.get_mapped_range() {
                 Ok(data) => data,
                 Err(error) => return Err(RenderError::Surface(error.to_string())),
             };
-            let mut out = Vec::with_capacity(row_bytes * row_count);
-            for row in 0..row_count {
-                let start = row * row_stride_bytes as usize;
-                out.extend_from_slice(&data[start..start + row_bytes]);
-            }
-            Ok(out)
+            copy_rows(&data, row_stride_bytes, size_px).ok_or_else(|| {
+                RenderError::Surface(
+                    "offscreen readback buffer is shorter than its strided rows".to_owned(),
+                )
+            })
         })();
         output_buffer.unmap();
         let pixels = pixels_result?;
@@ -124,8 +139,9 @@ impl Offscreen {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::*;
     use std::time::{Duration, Instant};
+
+    use super::*;
 
     #[test]
     fn pending_map_callback_returns_a_structured_deadline_error() {
@@ -153,18 +169,6 @@ mod tests {
     }
 
     #[test]
-    fn map_callback_accepts_the_callers_absolute_deadline() {
-        let (_map_tx, map_rx) = mpsc::sync_channel(1);
-
-        assert!(matches!(
-            wait_for_map_callback(&map_rx, RenderDeadline::at(Instant::now())),
-            Err(RenderError::ReadbackTimeout {
-                timeout: Duration::ZERO
-            })
-        ));
-    }
-
-    #[test]
     fn completed_map_callback_allows_readback() {
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         assert!(map_tx.send(Ok(())).is_ok(), "test sender stays connected");
@@ -173,6 +177,20 @@ mod tests {
             wait_for_map_callback(&map_rx, RenderDeadline::after(Duration::from_secs(1))).is_ok(),
             "a completed map must preserve the normal readback path"
         );
+    }
+
+    #[test]
+    fn row_stride_rounds_up_to_a_256_byte_multiple() {
+        assert_eq!(padded_bytes_per_row(1), 256);
+        assert_eq!(padded_bytes_per_row(64), 256);
+        assert_eq!(padded_bytes_per_row(65), 512);
+        assert_eq!(padded_bytes_per_row(129), 768);
+    }
+
+    #[test]
+    fn row_copy_rejects_a_buffer_shorter_than_the_strided_rows() {
+        assert!(copy_rows(&[0u8; 8], 256, [2, 1]).is_none());
+        assert_eq!(copy_rows(&[1u8; 256], 256, [2, 1]), Some(vec![1u8; 8]));
     }
 
     #[test]

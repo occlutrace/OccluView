@@ -1,12 +1,18 @@
-//! PLY header parser. Produces a [`ParsedHeader`] for the ASCII and binary readers.
+//! PLY header parser.
+//!
+//! The header must begin with the bytes `ply` and declare a `format`; it ends at
+//! the first `end_header` line. Element and property lines are kept in
+//! declaration order, `comment` and `obj_info` lines fill [`TextureComments`],
+//! and a line with any other keyword is ignored. A leading UTF-8 BOM is accepted.
+
+use std::str::FromStr;
 
 use crate::error::FormatError;
-use std::str::FromStr;
 
 /// Byte layout of the element data that follows the header.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Format {
-    /// Space-separated text rows.
+    /// Whitespace-separated text rows.
     Ascii,
     /// Fixed-width binary fields in little-endian order.
     BinaryLittleEndian,
@@ -126,7 +132,8 @@ pub struct TextureComments {
 /// Parsed header fields and the payload that follows `end_header`.
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
-    /// Convert file UVs to the renderer's top-left convention.
+    /// `true` when V is flipped to the renderer's top-left convention. An origin comment
+    /// wins; otherwise an embedded payload implies top-left and a plain file bottom-left.
     pub flip_uv_v: bool,
     /// Byte layout used for the payload.
     pub format: Format,
@@ -136,15 +143,19 @@ pub struct ParsedHeader<'a> {
     pub texture: TextureComments,
     /// Bytes after `end_header`.
     pub data: &'a [u8],
-    /// `false` when the caller has no image to sample.
+    /// Whether face `texcoord` lists are kept. `parse` sets `true`; the loader
+    /// clears it when no image can be sampled.
     pub keep_corner_uvs: bool,
 }
 
-/// Parse the PLY header from `bytes`.
+/// Parse the PLY header from `bytes`. A leading UTF-8 BOM is accepted and
+/// stripped; the returned `data` slice starts after the `end_header` line.
 ///
 /// # Errors
 /// [`FormatError::BadSignature`], [`FormatError::Malformed`] or [`FormatError::Truncated`].
 pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+
     // Split at `end_header` first: the data section may contain arbitrary bytes.
 
     if !bytes.starts_with(b"ply") {
@@ -154,22 +165,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         });
     }
 
-    let needle = b"\nend_header";
-    let mut end_header_at: Option<usize> = None;
-    let mut search_from = 0usize;
-    while let Some(idx) = first_subslice(&bytes[search_from..], needle) {
-        let abs = search_from + idx;
-        let line_start = abs + 1;
-        let after_kw = line_start + "end_header".len();
-        let terminator_ok = matches!(bytes.get(after_kw).copied(), None | Some(b'\n' | b'\r'));
-        if terminator_ok {
-            end_header_at = Some(line_start);
-            break;
-        }
-        search_from = abs + 1;
-    }
-
-    let header_end_line = match end_header_at {
+    let header_end_line = match end_header_offset(bytes) {
         Some(at) => at,
         None => {
             if bytes.starts_with(b"ply\nend_header") {
@@ -177,7 +173,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
             } else {
                 return Err(FormatError::Truncated {
                     format: "PLY",
-                    expected: 0,
+                    expected: bytes.len() + 1,
                     got: bytes.len(),
                 });
             }
@@ -252,6 +248,23 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         data,
         keep_corner_uvs: true,
     })
+}
+
+/// Offset of the `e` in the first `end_header` line, or `None` when no line ends the header.
+fn end_header_offset(bytes: &[u8]) -> Option<usize> {
+    let needle = b"\nend_header";
+    let mut search_from = 0usize;
+    while let Some(idx) = first_subslice(&bytes[search_from..], needle) {
+        let abs = search_from + idx;
+        let line_start = abs + 1;
+        let after_kw = line_start + "end_header".len();
+        let terminator_ok = matches!(bytes.get(after_kw).copied(), None | Some(b'\n' | b'\r'));
+        if terminator_ok {
+            return Some(line_start);
+        }
+        search_from = abs + 1;
+    }
+    None
 }
 
 fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usize) {

@@ -31,12 +31,19 @@ fn a_reading_carries_its_side_of_touch() {
         (touching.magnitude_mm - 0.000_5).abs() < 1e-9,
         "a sub-micron interference reads as a half-micrometre gap, not as a depth"
     );
+}
 
+#[test]
+fn an_unmeasured_value_has_no_reading() {
     assert!(ContactReading::from_signed_mm(NO_CONTACT_MM).is_none());
     assert!(ContactReading::from_signed_mm(f32::NAN).is_none());
     assert!(is_no_contact(NO_CONTACT_MM));
     assert!(is_no_contact(f32::NAN));
     assert!(!is_no_contact(0.0), "exact touch is a measurement");
+    assert!(
+        !is_no_contact(FIELD_FAR_SENTINEL_MM),
+        "the packing sentinel is a measured gap"
+    );
 }
 
 #[test]
@@ -63,6 +70,31 @@ fn a_triangle_blends_its_corners_the_way_the_shader_does() {
         "an unmeasured corner enters as the finite sentinel: {blended} against {expected}"
     );
     assert!(blended.is_finite(), "a NaN here would poison the readout");
+}
+
+#[test]
+fn a_nonfinite_barycentric_weight_is_skipped() {
+    let values = [-0.2_f32, -0.1, 0.0];
+    let indices = [0_u32, 1, 2];
+    let blended = interpolate_field_at_triangle(&values, &indices, 0, [f64::NAN, 0.5, 0.5])
+        .expect("two corners are measured");
+    assert!(
+        (blended + 0.05).abs() < 1e-6,
+        "the NaN weight must not enter the blend: {blended}"
+    );
+}
+
+#[test]
+fn weights_that_do_not_sum_to_a_positive_value_report_nothing() {
+    let values = [-0.2_f32, -0.1, 0.0];
+    let indices = [0_u32, 1, 2];
+    for weights in [[1.0, -1.0, 0.0], [1.0, -2.0, 0.0]] {
+        assert_eq!(
+            interpolate_field_at_triangle(&values, &indices, 0, weights),
+            None,
+            "{weights:?} leave no positive total"
+        );
+    }
 }
 
 #[test]

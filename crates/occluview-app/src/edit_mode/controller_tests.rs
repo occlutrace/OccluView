@@ -136,9 +136,10 @@ fn workspace_journal_bounds_count_and_bytes_across_undo_redo() {
     );
     commit_journal_edit(&mut history, "new", 4);
     assert!(history.top_step(None, HistoryDirection::Redo).is_none());
-    assert!(history
+    let oversized = history
         .push_pending_edit(None, journal_kind(), "too-large", 13)
-        .is_none());
+        .expect("admission is not budget-checked");
+    assert!(history.discard_pending(oversized));
     assert_eq!(history.undo_len(None), 2);
     assert_eq!(history.used_bytes(), 8);
     history.clear_scope(None);

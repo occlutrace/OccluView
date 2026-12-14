@@ -1,11 +1,14 @@
+use std::path::PathBuf;
+
+use occluview_core::{Mesh, Scene, SceneMesh};
+
 use super::{
-    AutoCreatedDestination, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepKind,
-    HistoryNavigateError, MemoryContribution, TransferRecord, TransferredLayer, WorkspaceHistory,
+    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryPayload,
+    HistorySnapshot, HistoryStepKind, MemoryContribution, TransferRecord, TransferredLayer,
+    WorkspaceHistory,
 };
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::layout::WorkspaceLayout;
-use occluview_core::{Mesh, Scene, SceneMesh};
-use std::path::PathBuf;
 
 fn scene_key(id: u64, epoch: u64) -> SceneKey {
     match SceneKey::from_raw_for_test(id, epoch) {
@@ -409,7 +412,7 @@ fn full_history_admits_new_edit_and_expires_old_steps_only_after_success() {
 
 #[test]
 fn scene_snapshots_count_shared_mesh_allocations_once() {
-    use crate::edit_mode::undo_snapshot::MeshEditUndoSnapshot;
+    use crate::edit_mode::MeshEditUndoSnapshot;
     let scope = scene_key(10, 1);
     let layer = SceneMesh::new(
         occluview_core::test_support::simple_triangle_mesh(None).expect("valid mesh"),
@@ -505,7 +508,7 @@ fn closing_a_participant_discards_transfer_prefix_but_keeps_later_neighbor_work(
 /// The shared mesh counts once; only the snapshot's metadata is added.
 #[test]
 fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
-    use crate::edit_mode::undo_snapshot::MeshEditUndoSnapshot;
+    use crate::edit_mode::MeshEditUndoSnapshot;
 
     let scope = scene_key(11, 1);
     let layer = SceneMesh::new(
@@ -539,14 +542,12 @@ fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
 }
 
 // Test-only payload impls.
-#[cfg(test)]
 impl HistoryPayload for String {
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
         MemoryContribution::from_exclusive(declared_bytes)
     }
 }
 
-#[cfg(test)]
 impl HistoryPayload for &'static str {
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
         MemoryContribution::from_exclusive(declared_bytes)

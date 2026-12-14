@@ -1,7 +1,10 @@
-use glam::DVec3;
+use glam::{DAffine3, DMat3, DVec3};
 
+use crate::surface::{BuildOutcome, GeometryControl};
 use super::super::SurfaceIndex;
-use super::support::{assert_same, awkward_mesh, plane, sheet_3_4_5, soup, Xorshift};
+use super::support::{
+    assert_same, awkward_mesh, brute_nearest, plane, sheet_3_4_5, soup, Xorshift,
+};
 
 #[test]
 fn nearest_on_a_plane_is_the_foot_of_the_perpendicular() {
@@ -11,6 +14,25 @@ fn nearest_on_a_plane_is_the_foot_of_the_perpendicular() {
     assert!((hit.point.x - 3.3).abs() < 1e-6);
     assert!((hit.point.y - 4.7).abs() < 1e-6);
     assert!(hit.point.z.abs() < 1e-6);
+}
+
+#[test]
+fn nearest_radius_boundary_is_inclusive() {
+    let (positions, indices) = plane(4, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let above_vertex = DVec3::new(2.0, 2.0, 1.0);
+
+    assert!(
+        index.nearest(above_vertex, 1.0).is_some(),
+        "a point exactly one radius from the surface must be inside the query"
+    );
+    assert!(
+        index.nearest(above_vertex, 1.0 - 1e-9).is_none(),
+        "a point just beyond the radius must be outside"
+    );
+    assert!(index.nearest(above_vertex, 0.0).is_none());
+    assert!(index.nearest(above_vertex, -1.0).is_none());
+    assert!(index.nearest(above_vertex, f64::INFINITY).is_none());
 }
 
 #[test]
@@ -102,7 +124,7 @@ fn queries_in_empty_space_agree_with_a_full_scan_too() {
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let mut scatter = Xorshift::new();
 
-    // Inside the mesh box, far from any triangle.
+    // Between the flat sheet and the far slabs, so a 1 mm radius still misses probes.
     let low = DVec3::new(-13.0, -13.0, -5.5);
     let high = DVec3::new(15.0, 15.0, -1.0);
     let mut misses = 0;
@@ -143,4 +165,46 @@ fn a_tie_one_shell_further_out_still_wins_on_the_lower_index() {
         hit.triangle
     );
     assert_same(&index, query, 20.0);
+}
+
+#[test]
+fn a_tie_with_a_corner_one_ulp_inside_a_cell_face_keeps_the_lower_source() {
+    // Two 3-4-5 facets on z = 0 with the lower source first: its nearest corner
+    // projects to (-5, 0, 0), the other facet's to (3, 4, 0), both 5 from the
+    // query. The distant ballast triangle makes the grid cell wider than 10.
+    let positions = [
+        -5.0f32, 0.0, 0.0, -8.0, 0.0, 0.0, -5.0, -4.0, 0.0, //
+        3.0, 4.0, 0.0, 6.0, 4.0, 0.0, 3.0, 8.0, 0.0, //
+        -41.0, 0.0, 0.0, -33.0, 0.0, 0.0, -37.0, 5.0, 0.0,
+    ];
+    let indices = [0u32, 1, 2, 3, 4, 5, 6, 7, 8];
+    // A scale a few ulps above 1 and the translation that keeps the two corners
+    // on their 5 mm tie put the cell face on the lower corner.
+    let scale = 1.0 + 19.0 * f64::EPSILON;
+    let shift = scale - (5.0 - 4.0 * scale * scale).sqrt();
+    let frame = DAffine3 {
+        matrix3: DMat3::from_diagonal(DVec3::splat(scale)),
+        translation: DVec3::new(shift, -2.0 * shift, 0.0),
+    };
+    let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
+        soup(&positions, &indices),
+        frame,
+        &GeometryControl::unlimited(),
+    ) else {
+        panic!("exact synthetic index");
+    };
+    assert!(
+        index.cell_size() > 10.0,
+        "the fixture needs a cell wider than the tie, got {}",
+        index.cell_size()
+    );
+    let hit = index
+        .nearest(DVec3::ZERO, 10.0)
+        .expect("both facets are inside the radius");
+    assert_eq!(
+        hit.triangle, 0,
+        "the equal-distance facet with the lower source must win, got {}",
+        hit.triangle
+    );
+    assert_same(&index, DVec3::ZERO, 10.0);
 }

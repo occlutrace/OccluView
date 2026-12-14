@@ -1,12 +1,7 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
-use super::super::*;
-use super::lifecycle_tests::app_with_a_live_stroke;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
+use super::test_support::app_with_a_live_stroke;
 
 #[test]
 fn every_export_path_refuses_while_a_stroke_is_in_flight() {
@@ -62,6 +57,44 @@ fn every_export_path_refuses_while_a_stroke_is_in_flight() {
                 .as_str()
         )
     );
+
+    let (mut app, _) = app_with_a_live_stroke("export-during-stroke-merged-scene");
+    app.active_context()
+        .expect("live test scene")
+        .save_scene_dialog();
+    assert_eq!(
+        app.workspace.scenes[0]
+            .presentation
+            .status_message
+            .as_deref(),
+        Some(
+            app.ui
+                .locale
+                .text(crate::i18n::message_id!("edit-session-busy"))
+                .as_str()
+        ),
+        "a merged scene export during a live stroke must be refused"
+    );
+    assert!(app.ui.app_error.is_none());
+
+    let (mut app, _) = app_with_a_live_stroke("export-during-stroke-each-layer");
+    app.active_context()
+        .expect("live test scene")
+        .save_each_layer_dialog();
+    assert_eq!(
+        app.workspace.scenes[0]
+            .presentation
+            .status_message
+            .as_deref(),
+        Some(
+            app.ui
+                .locale
+                .text(crate::i18n::message_id!("edit-session-busy"))
+                .as_str()
+        ),
+        "a per-layer export during a live stroke must be refused"
+    );
+    assert!(app.ui.app_error.is_none());
 
     // The guard stays silent when no stroke is in flight.
     let (mut app, _) = app_with_a_live_stroke("export-during-stroke-idle");

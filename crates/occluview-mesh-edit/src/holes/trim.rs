@@ -57,6 +57,9 @@ pub(super) struct TrimmedRims {
     pub(super) mesh: MeshEditBuffers,
     /// One entry per rim that is still capped.
     pub(super) rims: Vec<TrimmedRim>,
+    /// For each rim left out for lying on a loose piece, its place among `rims`
+    /// when the hole holding that piece is being capped.
+    pub(super) dropped: Vec<Option<usize>>,
 }
 
 /// Take teeth off the rims and rags out of their holes in one round.
@@ -130,6 +133,10 @@ pub(super) fn trim_rim_teeth(
         .filter(|&(index, _)| next_removed.next_if_eq(&index).is_none())
         .flat_map(|(_, triangle)| *triangle)
         .collect();
+    let dropped = dropped_parents
+        .into_iter()
+        .map(|parent| parent.and_then(|parent| surviving.binary_search(&parent).ok()))
+        .collect();
     TrimmedRims {
         mesh: MeshEditBuffers {
             vertices: mesh.vertices.clone(),
@@ -137,6 +144,7 @@ pub(super) fn trim_rim_teeth(
             topology: mesh.topology,
         },
         rims,
+        dropped,
     }
 }
 
@@ -145,7 +153,7 @@ fn rags_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
     mark: &MarkedFaces,
-) -> Vec<Option<Vec<usize>>> {
+) -> (Vec<Option<Vec<usize>>>, Vec<Option<usize>>) {
     let triangles = mesh.indices.as_chunks::<3>().0;
     // The piece of every vertex: the lowest vertex it is joined to.
     let mut piece_of: Vec<usize> = (0..mesh.vertices.len()).collect();

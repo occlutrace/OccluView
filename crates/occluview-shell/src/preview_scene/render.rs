@@ -1,16 +1,18 @@
-use super::PreviewSceneState;
-use crate::ShellError;
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene, SceneMesh};
 use occluview_render::{GpuCamera, GpuMeshUniform, PreparedSceneSource, ViewportSpec};
 
+use crate::ShellError;
+
+use super::PreviewSceneState;
+
 #[cfg(test)]
-const PREVIEW_DARK_BACKGROUND_LINEAR: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 
 impl PreviewSceneState {
     #[cfg(test)]
     pub(crate) fn render_rgba(&self, size_px: [u16; 2]) -> Result<Vec<u8>, ShellError> {
-        self.render_rgba_with_background(size_px, PREVIEW_DARK_BACKGROUND_LINEAR)
+        self.render_rgba_with_background(size_px, PREVIEW_DARK_BACKGROUND_SRGB)
     }
 
     /// Sets the wireframe flag on every mesh and returns whether any changed.
@@ -30,6 +32,7 @@ impl PreviewSceneState {
         changed
     }
 
+    /// Whether the first mesh draws wireframe; the preview scene holds one mesh.
     pub(crate) fn is_wireframe(&self) -> bool {
         self.scene
             .meshes()
@@ -37,6 +40,10 @@ impl PreviewSceneState {
             .is_some_and(|entry| entry.wireframe)
     }
 
+    /// Render one top-down RGBA8 frame of `size_px` over `background` (sRGB
+    /// components); each edge is at least 1 pixel and callers clamp it to
+    /// `MAX_OFFSCREEN_EDGE`. A failure retires the shared renderer and is returned
+    /// unchanged.
     pub(crate) fn render_rgba_with_background(
         &self,
         size_px: [u16; 2],
@@ -65,7 +72,7 @@ impl PreviewSceneState {
             },
         ))
         .inspect_err(|_| {
-            // A lost device cannot be reused; drop it so the next load rebuilds.
+            // Retire the shared renderer after any failure; the next load rebuilds it.
             crate::offscreen_factory::discard_shared_shell_offscreen(&self.offscreen);
         })?;
         // Rows are top-down; no flip is applied.

@@ -356,7 +356,7 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
         !app.workspace.scenes[0]
             .tools
             .contacts
-            .has_unusable_override(),
+            .has_status_override(),
         "and the override must be gone, not merely overwritten"
     );
     let _ = second;

@@ -6,8 +6,8 @@
 //! `unsafe`.
 //!
 //! [`surface::Soup`] is a borrowed mesh view. [`surface::SurfaceIndex`] builds an
-//! exact nearest-triangle index in a private `f64` frame and answers queries with
-//! a source-id tie-break. [`surface::GeometryControl`] carries cancellation, a
+//! exact nearest-triangle index in `f64` and answers queries in its build frame
+//! with a source-id tie-break. [`surface::GeometryControl`] carries cancellation, a
 //! wall-clock deadline, work ceilings and resident-byte admission.
 //! [`surface::BuildOutcome`] and [`surface::QueryOutcome`] report stops.
 //! [`TipStamp`] and its weight functions define the sculpt tip falloffs.
@@ -17,8 +17,8 @@
 
 use glam::{DVec3, Vec2, Vec3};
 
-mod sculpt_field;
-pub use sculpt_field::{
+mod tip_stamp;
+pub use tip_stamp::{
     ball_weight, cylinder_weight, knife_weight, stamp_weight, TipStamp, CYLINDER_PLATEAU,
     KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
 };
@@ -26,12 +26,23 @@ pub use sculpt_field::{
 /// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
 
-/// Average a coincident-position normal run. A slot left as `Vec3::ZERO` means
-/// the caller keeps that member's source normal.
+/// Above this many coincident vertices, normal agreement uses clustering.
+pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
+
+/// Cap on direction clusters for one coincident group; a group that needs more
+/// leaves every slot in that group untouched.
+pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
+
+/// Inclusive minimum dot product for a normal to join a group in the pairwise path,
+/// or the running cluster direction in the clustered path.
+pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
+
+/// Average a coincident-position normal run into `out`, which must have at least
+/// `member_count` slots; only those slots are written. A slot the average cannot
+/// improve keeps its existing value, so a caller that prefills with `Vec3::ZERO`
+/// keeps that member's source normal.
 ///
-/// `source_normal` must return unit-length vectors or `Vec3::ZERO`; `out` is
-/// indexed like `source_normal`. A slot whose source is zero or whose summed
-/// direction cancels keeps its existing value. Above
+/// `source_normal` must return unit-length vectors or `Vec3::ZERO`. Above
 /// [`MAX_PAIRWISE_DUPLICATE_GROUP`] members, a group that needs more than
 /// [`MAX_DUPLICATE_CLUSTERS`] directions is left untouched.
 pub fn average_duplicate_normal_group(
@@ -131,16 +142,6 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
     (t, point.distance_squared(a + along * t))
 }
 
-/// Above this many coincident vertices, normal agreement uses clustering.
-pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
-
-/// Cap on direction clusters for one coincident group; a group that needs more
-/// leaves every slot in that group untouched.
-pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
-
-/// Minimum dot product for two normals to share an averaged cluster.
-pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
-
 /// Lattice step for deciding two positions are the same point. Keys round to the
 /// nearest step, so points closer than the step can land in different cells; a
 /// non-finite lane maps to 0.
@@ -173,10 +174,14 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Area-weighted vertex normals; degenerate facets leave zero.
+/// Summed area-weighted face normals. Each triangle adds `(b - a) x (c - a)` to
+/// its three corners, so the result is not normalized; callers that need unit
+/// normals normalize the nonzero entries.
 ///
 /// Triangles with an out-of-range index or a missing position from `position`
-/// are skipped. The result has `vertex_count` entries.
+/// are skipped, as is a trailing partial index triple. Degenerate facets add
+/// nothing, so a vertex with no contributing facet stays `Vec3::ZERO`. The
+/// result has `vertex_count` entries.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -223,8 +228,10 @@ pub enum ClosestTriangleFeature {
 
 /// Closest point on triangle `a b c` and the feature that holds it.
 ///
-/// Inputs and output share one frame. A finite degenerate triangle falls back to
-/// a corner or edge point without dividing by zero.
+/// Inputs and output share one frame. The region tests assume a nonzero-area
+/// triangle; a finite degenerate triangle falls back to a corner or edge point
+/// that is not necessarily the closest point of its hull. No branch divides by
+/// zero.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -339,6 +346,33 @@ mod tests {
             !facet_contributes_normal(2.0, 1e-12),
             "a sliver far below the gate must not contribute"
         );
+    }
+
+    #[test]
+    fn duplicate_normal_group_past_the_pairwise_limit_averages_each_crease_side() {
+        let count = MAX_PAIRWISE_DUPLICATE_GROUP + 3;
+        let mut out = vec![Vec3::ZERO; count];
+        average_duplicate_normal_group(
+            count,
+            |slot| if slot % 2 == 0 { Vec3::X } else { Vec3::Y },
+            &mut out,
+        );
+        for (slot, normal) in out.iter().enumerate() {
+            let expected = if slot % 2 == 0 { Vec3::X } else { Vec3::Y };
+            assert!(normal.dot(expected) > 0.99, "slot {slot} got {normal:?}");
+        }
+    }
+
+    #[test]
+    fn duplicate_normal_group_leaves_a_zero_source_slot_unchanged() {
+        let mut out = [Vec3::Z; 2];
+        average_duplicate_normal_group(
+            2,
+            |slot| if slot == 0 { Vec3::ZERO } else { Vec3::X },
+            &mut out,
+        );
+        assert_eq!(out[0], Vec3::Z);
+        assert!(out[1].dot(Vec3::X) > 0.99);
     }
 
     #[test]

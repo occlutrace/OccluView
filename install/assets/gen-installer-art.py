@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Deterministic generator for the OccluView MSI WixUI artwork.
+"""Generator for the OccluView MSI WixUI artwork.
 
 Produces two 24-bit BMP files consumed by WixUIExtension:
 
     WixUIBannerBmp.bmp   493 x 58    top banner (License/InstallDir/Progress)
     WixUIDialogBmp.bmp   493 x 312   full background (Welcome/Exit dialogs)
 
-Design intent: strict, open-source, lightly stylish. Both images are built
-from the REAL product logo the app itself ships -- the open occlusal ring with
-a red occlusion point (crates/occluview-app/assets/windows/occluview.png, a.k.a.
-assets/occluview-logo.png). We composite that PNG directly (LANCZOS downscale)
-rather than re-drawing a mark, so the installer matches the shipped icon.
+The artwork composites the PNG the desktop app ships
+(crates/occluview-app/assets/windows/occluview.png, identical to
+assets/occluview-logo.png) instead of redrawing the mark, so the installer
+matches the shipped icon.
 
 WiX overlays the standard dialog title/description text in BLACK, so the
 regions where that text lands are kept light:
@@ -27,8 +26,8 @@ byte-identical regeneration requires those inputs to be pinned.
 Run (from the repository root):
     python3 install/assets/gen-installer-art.py
 
-Requires Pillow (PIL). Fonts: DejaVu Sans (available on the build box);
-falls back to Liberation Sans (Arial-metric) if DejaVu is unavailable.
+Requires Pillow (PIL). Fonts: DejaVu Sans, then Liberation Sans (Arial-metric),
+then Pillow's built-in bitmap font.
 """
 
 from __future__ import annotations

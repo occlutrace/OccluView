@@ -2,8 +2,15 @@
 
 use super::*;
 
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::{Arc, mpsc};
+use std::time::{Duration, Instant};
+
+use crate::ThumbnailError;
+
 mod poison_recovery_tests {
     use super::*;
+    use occluview_render::RenderError;
 
     fn wait_for_queued_jobs(gate: &ThumbnailJobGate, expected: usize) {
         let deadline = Instant::now() + Duration::from_secs(1);
@@ -117,10 +124,17 @@ mod poison_recovery_tests {
         let pool = ThumbnailRendererPool::new(2);
         poison(&pool.state);
 
-        // A poisoned pool must still create and serve a renderer.
-        let renderer = pool
-            .checkout_renderer_within_budget(Duration::from_secs(20))
-            .expect("a poisoned renderer pool must still serve a renderer");
+        let renderer = match pool.checkout_renderer_within_budget(Duration::from_secs(20)) {
+            Ok(renderer) => renderer,
+            Err(ThumbnailError::Render(RenderError::NoAdapter)) => {
+                occluview_core::test_support::report_gpu_test_skip(
+                    "poisoned_renderer_pool_still_serves_and_returns_renderers",
+                    "no GPU adapter",
+                );
+                return;
+            }
+            Err(error) => panic!("renderer checkout failed before the poison test: {error}"),
+        };
         {
             let lease = ThumbnailRendererLease::new(&pool, renderer);
             drop(lease);
@@ -222,7 +236,6 @@ mod renderer_pool_recovery_tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
     fn a_panicking_create_leaves_the_pool_able_to_try_again() {
         let pool = ThumbnailRendererPool::with_create(1, panics);
         for attempt in 0..3 {
@@ -256,7 +269,6 @@ mod renderer_pool_recovery_tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
     fn a_panicking_render_retires_its_device_instead_of_reusing_it() {
         let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
         let pool = ThumbnailRendererPool::new(1);
@@ -294,8 +306,8 @@ mod renderer_pool_recovery_tests {
 
 mod one_budget_tests {
     use super::super::{
-        run_thumbnail_job_within, ThumbnailJobGate, ThumbnailJobOutcome,
-        ThumbnailJobProgress,
+        default_thumbnail_job_capacity, run_thumbnail_job_within, ThumbnailJobGate,
+        ThumbnailJobOutcome, ThumbnailJobProgress,
     };
     use std::time::{Duration, Instant};
 
@@ -303,13 +315,19 @@ mod one_budget_tests {
     fn a_wait_for_a_slot_comes_out_of_the_request_budget() {
         let budget = Duration::from_millis(600);
         let gate = ThumbnailJobGate::shared();
+        let capacity = default_thumbnail_job_capacity();
+        let hold_deadline = Instant::now() + Duration::from_secs(30);
         let mut held = Vec::new();
-        while let Some(permit) = gate.acquire_timeout(Duration::from_millis(50)) {
-            held.push(permit);
-            if held.len() > 64 {
-                break;
+        while held.len() < capacity && Instant::now() < hold_deadline {
+            if let Some(permit) = gate.acquire_timeout(Duration::from_millis(50)) {
+                held.push(permit);
             }
         }
+        assert_eq!(
+            held.len(),
+            capacity,
+            "the test must hold every lane to force the slot wait"
+        );
         let release_at = Instant::now() + Duration::from_millis(400);
         std::thread::spawn(move || {
             std::thread::sleep(release_at.saturating_duration_since(Instant::now()));

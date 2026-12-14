@@ -14,7 +14,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-# Print the time each stage of a search took; never takes part in a result.
+# Write stage timings to stdout; the feature changes no search result.
 search-probe = []
 
 [dependencies]
@@ -23,6 +23,7 @@ rayon = { workspace = true }
 occluview-geometry = { workspace = true }
 
 [dev-dependencies]
+# Test-only: reads private acceptance fixtures through the formats dispatcher.
 occluview-formats = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

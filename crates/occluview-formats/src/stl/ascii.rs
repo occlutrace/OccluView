@@ -1,5 +1,7 @@
-//! ASCII STL reader. Keywords are case-insensitive; a missing trailing
-//! `endsolid` is tolerated at end of file, any other unexpected token is malformed.
+//! ASCII STL reader. Keywords are case-insensitive. Tokens between `solid` and the
+//! first `facet` form its optional name. An unexpected token inside a facet is
+//! malformed. Parsing stops at `endsolid` or end of file; a missing `endsolid` is
+//! tolerated and the tokens after it are not inspected.
 //!
 //! ```text
 //! solid <optional name>
@@ -11,11 +13,14 @@
 //! endsolid [<optional name>]
 //! ```
 
+use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// Whether `bytes` is text starting with `solid`; binary STL can carry that prefix.
+/// Whether `bytes` starts with `solid` followed by a whitespace separator and its
+/// first 512 bytes contain no ASCII control byte other than ASCII whitespace. A
+/// binary STL may carry the `solid` prefix.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -30,14 +35,15 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let window = bytes.len().min(512);
     bytes[..window]
         .iter()
-        .all(|&b| b.is_ascii_graphic() || b.is_ascii_whitespace())
+        .all(|&b| !b.is_ascii_control() || b.is_ascii_whitespace())
 }
 
 /// Read an ASCII STL from `bytes`; a bad signature or token sequence returns
 /// [`FormatError`].
 ///
 /// # Errors
-/// Returns `Err` for invalid UTF-8, a missing `solid` signature, an unexpected token, no facets, or an over-budget estimate.
+/// Returns `Err` for invalid UTF-8, a missing `solid` signature, a missing or
+/// unexpected token, no facets, an over-budget estimate, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -132,6 +138,8 @@ pub(crate) fn read_admitted(
     shading.build(builder).map_err(FormatError::Core)
 }
 
+/// Peak bytes for an ASCII import: source bytes plus one per-triangle estimate per
+/// `facet` token; invalid UTF-8 is malformed.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "STL (ascii)",
@@ -147,7 +155,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
         .saturating_add(
             u64::try_from(facets)
                 .unwrap_or(u64::MAX)
-                .saturating_mul(240),
+                .saturating_mul(ESTIMATED_BYTES_PER_TRIANGLE),
         ))
 }
 
@@ -229,6 +237,17 @@ mod tests {
         assert_eq!(
             read(text.as_bytes())
                 .expect("multiword solid name")
+                .triangle_count(),
+            1
+        );
+    }
+
+    #[test]
+    fn reads_a_solid_name_with_utf8_text() {
+        let text = SINGLE_FACET.replace("example", "Oberkiefer ä");
+        assert_eq!(
+            crate::stl::read(text.as_bytes())
+                .expect("UTF-8 solid name")
                 .triangle_count(),
             1
         );

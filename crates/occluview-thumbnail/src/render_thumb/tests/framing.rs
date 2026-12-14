@@ -1,23 +1,31 @@
-#![allow(clippy::panic)]
+use glam::{Vec3, Vec4};
+use occluview_core::{Aabb, Camera, Mesh, MeshTexture, Vertex, DEFAULT_UNTEXTURED_MESH_TINT};
+use occluview_render::camera_view_matrix;
 
 use super::*;
-use glam::Vec3;
-use occluview_core::{Aabb, Camera, Mesh, DEFAULT_UNTEXTURED_MESH_TINT};
+
+fn assert_tint_eq(actual: [f32; 4], expected: [f32; 4]) {
+    assert!(
+        actual
+            .into_iter()
+            .zip(expected)
+            .all(|(left, right)| left.to_bits() == right.to_bits()),
+        "actual={actual:?} expected={expected:?}"
+    );
+}
 
 #[test]
 fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tightly() {
     let mesh = Mesh::new(
         Some("fixture".into()),
         vec![
-            occluview_core::Vertex::at(Vec3::new(-12.0, -2.0, -8.0)),
-            occluview_core::Vertex::at(Vec3::new(16.0, 3.0, 10.0)),
-            occluview_core::Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
+            Vertex::at(Vec3::new(-12.0, -2.0, -8.0)),
+            Vertex::at(Vec3::new(16.0, 3.0, 10.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
         ],
         vec![0, 1, 2],
     );
-    let Ok(mesh) = mesh else {
-        panic!("the fixture mesh must build; returning here asserts nothing");
-    };
+    let mesh = mesh.expect("the fixture mesh must build");
     let app_camera = Camera::default().frame_occlusal(mesh.bbox(), 45.0_f32.to_radians());
     let thumbnail_camera = rendering::thumbnail_camera_for_bbox(mesh.bbox());
 
@@ -27,29 +35,33 @@ fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tight
     assert_eq!(thumbnail_camera.projection, app_camera.projection);
     assert!(thumbnail_camera.orthographic_height < app_camera.orthographic_height);
 
-    let projected_span = {
-        let actual = rendering::thumbnail_projection_matrix(&thumbnail_camera);
-        let half_height = thumbnail_camera.orthographic_height * 0.5;
-        let expected = glam::camera::rh::proj::directx::orthographic(
-            -half_height,
-            half_height,
-            -half_height,
-            half_height,
-            thumbnail_camera.near,
-            thumbnail_camera.far,
-        );
-        assert_eq!(actual, expected);
-        (thumbnail_camera.orthographic_height * 0.86).abs()
-    };
-    assert!(projected_span.is_finite());
+    let view_projection = rendering::thumbnail_projection_matrix(&thumbnail_camera)
+        * camera_view_matrix(&thumbnail_camera);
+    let bbox = mesh.bbox();
+    let mut max_ndc_axis = 0.0_f32;
+    for x in [bbox.min.x, bbox.max.x] {
+        for y in [bbox.min.y, bbox.max.y] {
+            for z in [bbox.min.z, bbox.max.z] {
+                let clip = view_projection * Vec4::new(x, y, z, 1.0);
+                let ndc = clip.truncate() / clip.w;
+                max_ndc_axis = max_ndc_axis.max(ndc.x.abs()).max(ndc.y.abs());
+            }
+        }
+    }
+    assert!(
+        max_ndc_axis <= 1.0,
+        "the projected bbox leaves the frame: max half-extent {max_ndc_axis}"
+    );
+    assert!(
+        (max_ndc_axis - 0.86).abs() < 1e-4,
+        "the projected bbox fills {max_ndc_axis} of the half-frame, expected 0.86"
+    );
 }
 
 #[test]
 fn thumbnail_mesh_frame_ignores_sparse_outliers() {
     let mesh = fixtures::point_cluster_with_outlier();
-    let Ok(mesh) = mesh else {
-        panic!("the fixture mesh must build; returning here asserts nothing");
-    };
+    let mesh = mesh.expect("the fixture mesh must build");
     let camera = rendering::thumbnail_camera_for_mesh(&mesh);
     let bbox_camera = rendering::thumbnail_camera_for_bbox(mesh.bbox_cached());
     assert!(camera.orthographic_height < bbox_camera.orthographic_height * 0.35);
@@ -85,13 +97,13 @@ fn thumbnail_uniform_uses_stone_tint_for_untextured_mesh() {
 #[test]
 fn thumbnail_uniform_keeps_textured_mesh_colors_neutral() {
     let mut mesh = Mesh::empty();
-    mesh.set_texture(occluview_core::MeshTexture::white_1x1());
+    mesh.set_texture(MeshTexture::white_1x1());
     let uniform = rendering::thumbnail_mesh_uniform(&mesh);
     assert_tint_eq(uniform.tint, [1.0, 1.0, 1.0, 1.0]);
     assert_eq!(uniform.has_texture, 1);
 }
 
-/// Facet normals stay axis aligned, so welded averages show.
+/// Facet normals are axis aligned; a welded average would not be.
 #[test]
 fn the_thumbnail_loader_keeps_the_normals_the_file_wrote() {
     let bytes = fixtures::binary_stl_cube();

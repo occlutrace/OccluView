@@ -1,9 +1,17 @@
-use super::{
-    sample_stride, FormatError, Mesh, MeshBuilder, Ordering, RobustBoundsSampler,
-    SurfaceGridCluster, Vec3, Vertex, CLUSTER_GRID_CELLS, FAST_POINT_CLOUD_TARGET,
-    ROBUST_BOUNDS_SAMPLE_LIMIT,
-};
+use std::cmp::Ordering;
 
+use glam::Vec3;
+use occluview_core::{Mesh, MeshBuilder, Vertex};
+use occluview_formats::FormatError;
+
+use super::cluster::{
+    sample_stride, RobustBoundsSampler, SurfaceGridCluster, CLUSTER_GRID_CELLS,
+    FAST_POINT_CLOUD_TARGET, ROBUST_BOUNDS_SAMPLE_LIMIT,
+};
+use super::{parse_color_channel, push_finite_point};
+
+/// Read an OBJ surrogate: welded triangles when the file has faces, else sampled points.
+/// `Err(Deferred)` leaves the file to the canonical reader.
 pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = String::from_utf8_lossy(bytes);
     let (total_vertices, face_records) = obj_vertex_and_face_counts(&text);
@@ -15,8 +23,17 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         });
     }
 
-    let mut source_vertices = Vec::with_capacity(total_vertices);
-    for line in text.lines() {
+    let body = text.trim_start_matches('\u{feff}');
+    let bom_len = text.len() - body.len();
+
+    let mut source_vertices = Vec::new();
+    let mut cursor = bom_len;
+    for (line, raw_line) in body
+        .split_inclusive('\n')
+        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+    {
+        let line_offset = cursor;
+        cursor += raw_line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -25,7 +42,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         }
         let vertex = obj_vertex_from_tokens(&mut tokens).ok_or(FormatError::Malformed {
             format: "OBJ",
-            offset: source_vertices.len(),
+            offset: line_offset,
             reason: "malformed vertex line".to_string(),
         })?;
         source_vertices.push(vertex);
@@ -37,10 +54,15 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
 
     let (min, max) = obj_robust_bounds(&source_vertices);
     let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
-    let mut seen_faces = 0usize;
     let mut seen_vertices = 0usize;
 
-    for line in text.lines() {
+    let mut cursor = bom_len;
+    for (line, raw_line) in body
+        .split_inclusive('\n')
+        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+    {
+        let line_offset = cursor;
+        cursor += raw_line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -55,7 +77,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         let indices = obj_face_indices(&mut tokens, source_vertices.len(), seen_vertices).ok_or(
             FormatError::Malformed {
                 format: "OBJ",
-                offset: seen_faces,
+                offset: line_offset,
                 reason: "malformed face line".to_string(),
             },
         )?;
@@ -68,7 +90,6 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
                 );
             }
         }
-        seen_faces += 1;
     }
 
     // No renderable surface: defer to the full reader.
@@ -159,7 +180,7 @@ fn sampled_obj_point_cloud(source_vertices: &[Vertex]) -> Result<Mesh, FormatErr
 
     for (index, vertex) in source_vertices.iter().copied().enumerate() {
         if index % stride == 0 {
-            let _ = builder.push_vertex(vertex);
+            push_finite_point(&mut builder, vertex);
         }
     }
 
@@ -176,19 +197,11 @@ fn obj_vertex_from_tokens<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Opt
     let b = tokens.next();
     if let (Some(r), Some(g), Some(b)) = (r, g, b) {
         vertex = vertex.with_color([
-            parse_obj_color_channel(r)?,
-            parse_obj_color_channel(g)?,
-            parse_obj_color_channel(b)?,
+            parse_color_channel(r)?,
+            parse_color_channel(g)?,
+            parse_color_channel(b)?,
             255,
         ]);
     }
     Some(vertex)
-}
-
-fn parse_obj_color_channel(token: &str) -> Option<u8> {
-    if let Ok(value) = token.parse::<i32>() {
-        return Some(value.clamp(0, 255) as u8);
-    }
-    let value = token.parse::<f32>().ok()?;
-    Some((value.clamp(0.0, 1.0) * 255.0).round() as u8)
 }

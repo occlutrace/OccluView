@@ -7,7 +7,7 @@ enum ReplayDirection {
     Forward,
 }
 
-/// Sparse face overlay that validates a whole record before writing session state.
+/// Scratch face overlay used to validate a journal; it does not touch session state.
 struct ReplayState<'a> {
     faces: &'a [u32],
     face_overrides: crate::hash::FxHashMap<u32, [u32; 3]>,
@@ -115,6 +115,7 @@ impl ReplayState<'_> {
 }
 
 impl SculptSession {
+    /// Check that `journal` replays cleanly in `redo`'s direction; does not mutate the session.
     pub(crate) fn topology_history_is_valid(&self, journal: &TopoJournal, redo: bool) -> bool {
         self.validate_topology_history(journal, redo).is_some()
     }
@@ -193,6 +194,7 @@ impl TopoJournal {
             seen[kind] += 1;
         }
         seen == counts
+            && self.added_origins.len() == self.added_tris.len()
             && self
                 .added_tris
                 .iter()
@@ -226,10 +228,18 @@ impl TopoJournal {
                         .all(|value| value.is_finite())
             })
     }
+
+    /// Face ids the journal rewires or collapses; an id may appear twice.
+    fn changed_faces(&self) -> Vec<u32> {
+        let mut changed: Vec<u32> = self.rewired.iter().map(|item| item.tri).collect();
+        changed.extend(self.collapsed.iter().flat_map(|slot| [slot.removed, slot.last]));
+        changed
+    }
 }
 
 impl SculptSession {
-    /// Apply one journal record in one direction, refusing on any mismatch.
+    /// Apply one journal record in one direction; false on any mismatch. Some arms
+    /// write before a later check fails, so callers validate the whole journal first.
     #[allow(
         clippy::too_many_lines,
         reason = "one arm per record and direction; splitting it hides the pairing"
@@ -303,13 +313,10 @@ impl SculptSession {
                     return false;
                 }
                 self.tris.extend_from_slice(corners);
-                self.face_origin.push(
-                    journal
-                        .added_origins
-                        .get(index as usize)
-                        .copied()
-                        .unwrap_or(u32::MAX),
-                );
+                let Some(&origin) = journal.added_origins.get(index as usize) else {
+                    return false;
+                };
+                self.face_origin.push(origin);
                 self.live_tris += 1;
                 self.tri_marks.push(0);
                 self.ray_test_marks.push(0);
@@ -447,8 +454,9 @@ impl SculptSession {
         }
     }
 
-    /// Groups of every face the journal changes, plus retired groups, below `limit`.
-    /// Must run before appended vertices are truncated.
+    /// Groups of every face the journal changes, plus retired groups, below `limit`;
+    /// corners past the live vertex array are skipped. Must run before appended vertices
+    /// are truncated.
     fn journal_corner_groups(&self, journal: &TopoJournal, limit: u32) -> Vec<u32> {
         let present = self.verts.len() / 3;
         let mut groups: Vec<u32> = Vec::new();
@@ -485,7 +493,20 @@ impl SculptSession {
         groups
     }
 
-    /// Undo one split-stroke: restore rewired corners and truncate the appended tail.
+    /// Bump the face, ray-test and group generations so a restored zero cannot pass for a live stamp.
+    fn bump_topology_generations(&mut self) {
+        self.next_tri_stamp();
+        self.ray_test_epoch = self.ray_test_epoch.wrapping_add(1);
+        if self.ray_test_epoch == 0 {
+            self.ray_test_marks.fill(0);
+            self.ray_test_epoch = 1;
+        }
+        self.next_stamp();
+    }
+
+    /// Undo one stroke's journal: restore rewired corners and collapsed slots, then
+    /// truncate the appended tail. The caller must have accepted the journal with
+    /// [`Self::topology_history_is_valid`]; a failure part way leaves earlier events applied.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
         // Dense live prefix: the vec length is the live count.
@@ -581,30 +602,17 @@ impl SculptSession {
         self.ray_test_marks.truncate(journal.base_tris);
         self.face_origin.truncate(journal.base_tris);
         self.live_tris = journal.base_live_tris as u32;
-        // Bump the generations so a restored zero cannot pass for a live stamp.
-        self.next_tri_stamp();
-        self.ray_test_epoch = self.ray_test_epoch.wrapping_add(1);
-        if self.ray_test_epoch == 0 {
-            self.ray_test_marks.fill(0);
-            self.ray_test_epoch = 1;
-        }
-        self.next_stamp();
+        self.bump_topology_generations();
         self.rebuild_rows(&touched);
-        let mut changed: Vec<u32> = journal.rewired.iter().map(|item| item.tri).collect();
-        changed.extend(
-            journal
-                .collapsed
-                .iter()
-                .flat_map(|slot| [slot.removed, slot.last]),
-        );
+        let changed = journal.changed_faces();
         self.rays
             .reconcile_history(&self.verts, &self.tris, self.live_tris, &changed);
         self.hit_triangle = None;
         true
     }
 
-    /// Redo one split-stroke. The caller must have accepted the journal with
-    /// [`Self::topology_history_is_valid`]; an unaddressable corner can panic.
+    /// Redo one stroke's journal in record order. The caller must have accepted it
+    /// with [`Self::topology_history_is_valid`]; an unaddressable corner can panic.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_forward(&mut self, journal: &TopoJournal) -> bool {
         if self.verts.len() / 3 != journal.base_verts
@@ -624,22 +632,10 @@ impl SculptSession {
         self.live_tris = journal.live_tris;
         let touched = self.journal_corner_groups(journal, u32::MAX);
         self.rebuild_rows(&touched);
-        let mut changed: Vec<u32> = journal.rewired.iter().map(|item| item.tri).collect();
-        changed.extend(
-            journal
-                .collapsed
-                .iter()
-                .flat_map(|slot| [slot.removed, slot.last]),
-        );
+        let changed = journal.changed_faces();
         self.rays
             .reconcile_history(&self.verts, &self.tris, self.live_tris, &changed);
-        self.next_tri_stamp();
-        self.ray_test_epoch = self.ray_test_epoch.wrapping_add(1);
-        if self.ray_test_epoch == 0 {
-            self.ray_test_marks.fill(0);
-            self.ray_test_epoch = 1;
-        }
-        self.next_stamp();
+        self.bump_topology_generations();
         self.hit_triangle = None;
         true
     }
@@ -708,9 +704,11 @@ mod tests {
                     after: [2, 1, 0],
                 });
                 journal.push_added_tri([0, 1, u32::MAX]);
+                journal.added_origins.push(0);
             } else {
                 journal.push_added_tri([0, 2, 1]);
                 journal.push_added_tri([0, 1, 2]);
+                journal.added_origins.extend_from_slice(&[0, 0]);
             }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 session.restore_topo(&[], &[], redo, &journal)
@@ -730,5 +728,32 @@ mod tests {
             );
             assert_eq!(session.vertex_count(), 3);
         }
+    }
+
+    #[test]
+    fn redo_refuses_an_appended_face_without_its_origin_record() {
+        let mut session = SculptSession::new(
+            vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            vec![0, 1, 2],
+        )
+        .expect("valid mesh fixture");
+        let faces = session.faces().to_vec();
+        let origins = session.face_origins();
+        let mut journal = TopoJournal {
+            base_verts: 3,
+            base_tris: 1,
+            base_groups: 3,
+            base_live_tris: 1,
+            live_tris: 2,
+            ..TopoJournal::default()
+        };
+        journal.push_added_tri([0, 1, 2]);
+
+        assert!(session.restore_topo(&[], &[], true, &journal).is_none());
+        assert_eq!(session.faces(), faces);
+        assert_eq!(session.face_origins(), origins);
+
+        journal.added_origins.push(0);
+        assert!(session.restore_topo(&[], &[], true, &journal).is_some());
     }
 }

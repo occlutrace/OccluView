@@ -7,13 +7,6 @@ use occluview_core::CoreError;
 use occluview_formats::FormatError;
 use occluview_render::RenderError;
 
-fn spec_256() -> ThumbnailSpec {
-    ThumbnailSpec {
-        size_px: 256,
-        ..Default::default()
-    }
-}
-
 #[test]
 fn broken_recognized_formats_get_the_corrupt_badge() {
     let corrupt = [
@@ -45,6 +38,16 @@ fn broken_recognized_formats_get_the_corrupt_badge() {
 }
 
 #[test]
+fn malformed_errors_stay_corrupt_whatever_the_reader_label() {
+    let error = ThumbnailError::Format(FormatError::Malformed {
+        format: "thumbnail cache",
+        offset: 0,
+        reason: "bad header".to_string(),
+    });
+    assert_eq!(placeholder_kind_for_error(&error), PlaceholderKind::Corrupt);
+}
+
+#[test]
 fn deferred_unsupported_and_infra_failures_stay_plain() {
     let plain = [
         ThumbnailError::Format(FormatError::Deferred {
@@ -57,15 +60,17 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
         ThumbnailError::Format(FormatError::Io(std::io::Error::from(
             std::io::ErrorKind::NotFound,
         ))),
-        // Over-budget arrives as a synthetic `Malformed` tagged `thumbnail file`.
-        ThumbnailError::Format(FormatError::Malformed {
-            format: "thumbnail file",
-            offset: 0,
-            reason: "too big".to_string(),
-        }),
         ThumbnailError::Format(FormatError::MemoryBudgetExceeded {
             estimated_bytes: 3_u64 << 30,
             limit: 2_u64 << 30,
+        }),
+        ThumbnailError::Format(FormatError::TooLarge {
+            bytes: 600 * 1024 * 1024,
+            limit: 512 * 1024 * 1024,
+        }),
+        ThumbnailError::Format(FormatError::UnsafePath {
+            format: "3MF",
+            path: "../outside".to_string(),
         }),
         ThumbnailError::Render(RenderError::NoAdapter),
         ThumbnailError::Render(RenderError::Surface("lost the offscreen lease".to_string())),
@@ -124,31 +129,6 @@ fn over_budget_input_returns_the_plain_placeholder() {
         placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
         "over-budget files should get the plain placeholder, not the corrupt badge"
     );
-}
-
-#[test]
-fn point_cloud_ply_loads_as_point_cloud_for_the_splat_path() {
-    let ply = b"ply\n\
-format ascii 1.0\n\
-element vertex 4\n\
-property float x\n\
-property float y\n\
-property float z\n\
-end_header\n\
-0 0 0\n\
-1 0 0\n\
-0 1 0\n\
-1 1 0\n";
-    let path = fixtures::write_temp_fixture("ply", ply);
-    let metadata = cache::thumbnail_file_metadata(&path).expect("temp PLY metadata");
-    let mesh = load_thumbnail_mesh_from_file(&path, metadata).expect("faceless PLY thumbnail mesh");
-    assert!(
-        mesh.is_point_cloud(),
-        "a faceless PLY must load as a point cloud so the splat pipeline runs"
-    );
-    assert!(mesh.indices().is_empty(), "a point cloud has no triangles");
-    assert!(!mesh.vertices().is_empty(), "point cloud kept its points");
-    let _ = fs::remove_file(path);
 }
 
 #[test]

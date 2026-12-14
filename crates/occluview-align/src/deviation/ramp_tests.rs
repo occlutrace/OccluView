@@ -1,4 +1,4 @@
-//! Deviation colour ramp tests.
+//! Deviation color ramp tests.
 #![allow(clippy::expect_used)]
 
 use super::ramp::MAGNITUDE_RAMP;
@@ -6,6 +6,7 @@ use super::test_support::{all_measured, HOT_RGBA, ZERO_RGBA};
 use super::{
     deviation_colors, deviation_stats, ramp_color, suggested_scale_mm, DeviationMap,
     DeviationStats, DeviationSummary, RampMode, RampSettings, Unmeasured, Validity, MIN_MEASURED,
+    NO_DATA_COLOR,
 };
 
 #[test]
@@ -116,6 +117,33 @@ fn an_absolute_zero_range_keeps_zero_blue_and_marks_any_error_red() {
 #[test]
 fn the_shared_ramp_defaults_to_absolute_deviation() {
     assert_eq!(RampSettings::default().mode, RampMode::Magnitude);
+}
+
+#[test]
+fn zero_bands_keep_the_ramp_continuous() {
+    let banded = RampSettings {
+        bands: Some(0),
+        ..RampSettings::default()
+    };
+    for value in [0.0, 0.02, 0.05, 0.10] {
+        assert_eq!(
+            ramp_color(value, &banded),
+            ramp_color(value, &RampSettings::default()),
+            "zero bands must leave the ramp continuous at {value} mm"
+        );
+    }
+}
+
+#[test]
+fn a_non_finite_measured_value_is_painted_as_no_data() {
+    let map = DeviationMap {
+        signed_mm: vec![f32::NAN, f32::INFINITY],
+        validity: vec![Validity::Measured; 2],
+    };
+    assert_eq!(
+        deviation_colors(&map, &RampSettings::default()),
+        vec![NO_DATA_COLOR; 2]
+    );
 }
 
 #[test]

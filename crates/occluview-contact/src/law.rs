@@ -2,6 +2,7 @@
 
 use std::sync::OnceLock;
 
+use crate::narrow::{to_f32, to_u32};
 use crate::oklab::{
     linear_to_oklab, linear_to_srgb, oklab_to_linear, srgb_to_linear, to_u8, Oklab,
 };
@@ -28,8 +29,9 @@ pub struct ContactLaw {
     /// Penetration depth mapped to the red stop, in millimeters;
     /// [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Deepest penetration depth among the law's own stops, in millimeters.
-    /// [`ContactScale`] scales each negative stop from `stops` directly.
+    /// Magnitude of the deepest stop in `stops`, in millimeters. Runtime
+    /// scaling can move or cap that stop; [`ContactScale::stop_mm`] is the
+    /// authoritative value.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending from the far edge to the
     /// deepest stop.
@@ -90,7 +92,9 @@ pub struct StopTable {
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
     /// Number of valid stops in `stops`.
     pub count: u32,
-    /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`.
+    /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`;
+    /// the renderer reads only the paint gate and feather. The first two are
+    /// derived from the end stops.
     pub ramp: [f32; 4],
     /// Reserved; written as zero and not read by the renderer.
     pub gap: [f32; 2],
@@ -131,9 +135,10 @@ impl ContactScale {
     }
 
     /// Position of stop `index` after scaling, in millimeters; a negative stop
-    /// is clamped no deeper than `-SEARCH_RADIUS_MM`, and an out-of-range
-    /// `index` reads `0.0`.
+    /// is clamped no deeper than `-SEARCH_RADIUS_MM`, and an index past the end
+    /// reads the deepest stop.
     pub fn stop_mm(&self, index: usize) -> f64 {
+        let index = index.min(self.law.stops.len().saturating_sub(1));
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {
             if *mm < 0.0 {
                 (mm * self.load_scale).max(-crate::SEARCH_RADIUS_MM)
@@ -219,7 +224,8 @@ impl ContactScale {
     /// Piecewise-linear in Oklab between the stops, clamped to the end stops.
     fn interpolate_oklab(&self, signed_mm: f64) -> Option<Oklab> {
         let oklab = self.compiled_oklab()?;
-        let last = oklab.len().checked_sub(1)?;
+        // Walk no further than the payload `stop_table` and the shader carry.
+        let last = oklab.len().min(MAX_CONTACT_STOPS).checked_sub(1)?;
         let value = signed_mm.clamp(self.stop_mm(last), self.stop_mm(0));
         for index in 0..last {
             let high_mm = self.stop_mm(index);
@@ -256,12 +262,49 @@ impl ContactLaw {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
-fn to_f32(value: f64) -> f32 {
-    value as f32
-}
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::float_cmp)]
 
-/// A count narrowed for the GPU payload, saturating rather than wrapping.
-fn to_u32(value: usize) -> u32 {
-    u32::try_from(value).unwrap_or(u32::MAX)
+    use super::*;
+
+    /// Seventeen stops, one more than the shader payload carries.
+    static SEVENTEEN_STOPS: ContactLaw = ContactLaw {
+        id: "seventeen-stop-test-law",
+        paint_far_mm: 0.2,
+        far_fade_mm: 0.0,
+        load_mm: 0.5,
+        clamp_mm: 0.5,
+        stops: &[
+            (0.0, [255, 255, 255]),
+            (-0.01, [240, 240, 240]),
+            (-0.02, [225, 225, 225]),
+            (-0.03, [210, 210, 210]),
+            (-0.04, [195, 195, 195]),
+            (-0.05, [180, 180, 180]),
+            (-0.06, [165, 165, 165]),
+            (-0.07, [150, 150, 150]),
+            (-0.08, [135, 135, 135]),
+            (-0.09, [120, 120, 120]),
+            (-0.10, [105, 105, 105]),
+            (-0.11, [90, 90, 90]),
+            (-0.12, [75, 75, 75]),
+            (-0.13, [60, 60, 60]),
+            (-0.14, [45, 45, 45]),
+            (-0.15, [30, 30, 30]),
+            (-0.16, [255, 0, 255]),
+        ],
+        oklab: OnceLock::new(),
+    };
+
+    #[test]
+    fn stops_past_the_payload_cap_are_clamped_identically() {
+        let scale = ContactScale::new(&SEVENTEEN_STOPS, SEVENTEEN_STOPS.load_mm);
+        let table = scale.stop_table();
+        assert_eq!(
+            scale.color_at(-0.16),
+            scale.color_at(f64::from(table.stops[15][0]))
+        );
+        assert_eq!(scale.stop_mm(17), scale.stop_mm(16));
+    }
 }

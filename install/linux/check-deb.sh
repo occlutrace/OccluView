@@ -52,6 +52,28 @@ check_ldd() {
   fi
 }
 
+check_elf_arch() {
+  local root="$1"
+  local arch="$2"
+  local rel="$3"
+  local bin="$root/$rel"
+  if ! command -v readelf >/dev/null 2>&1; then
+    echo "readelf not found; skipping ELF machine check for $rel"
+    return
+  fi
+
+  local expected
+  case "$arch" in
+    amd64) expected="X86-64" ;;
+    arm64) expected="AArch64" ;;
+    *) return ;;
+  esac
+  if ! readelf -h "$bin" | grep -F "Machine:" | grep -F "$expected" >/dev/null; then
+    echo "package architecture $arch does not match the ELF machine of $bin" >&2
+    exit 1
+  fi
+}
+
 for deb in "$@"; do
   if [[ ! -f "$deb" ]]; then
     echo "Debian package not found: $deb" >&2
@@ -101,7 +123,7 @@ for deb in "$@"; do
   require_path "$root" "usr/share/icons/hicolor/scalable/mimetypes/model-obj.svg"
   require_path "$root" "usr/share/icons/hicolor/scalable/mimetypes/model-gltf-binary.svg"
   require_path "$root" "usr/share/icons/hicolor/scalable/mimetypes/application-x-ply.svg"
-  require_path "$root" \
+  require_path "$root" "usr/share/icons/hicolor/scalable/mimetypes/application-x-off.svg"
   require_path "$root" "usr/share/doc/occluview/README.md"
   require_path "$root" "usr/share/doc/occluview/copyright"
   require_path "$root" "usr/share/doc/occluview/changelog.gz"
@@ -110,10 +132,14 @@ for deb in "$@"; do
   require_path "$root" "usr/share/doc/occluview/NOTICE"
   require_path "$root" "usr/share/doc/occluview/THIRD-PARTY-NOTICES.md"
   require_path "$root" "usr/share/doc/occluview/THIRD-PARTY-NOTICES-NATIVE.md"
+  require_path "$root" "usr/share/doc/occluview/docs/measurements.md"
 
   gzip -t "$root/usr/share/doc/occluview/changelog.gz"
   gzip -t "$root/usr/share/man/man1/occluview.1.gz"
   gzip -t "$root/usr/share/man/man1/occluview-cli.1.gz"
+  package_arch="$(awk -F': ' '$1 == "Architecture" { print $2 }' "$control/control")"
+  check_elf_arch "$root" "$package_arch" "usr/bin/occluview"
+  check_elf_arch "$root" "$package_arch" "usr/bin/occluview-cli"
   grep -F "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/" "$root/usr/share/doc/occluview/copyright" >/dev/null
   grep -F "/usr/share/common-licenses/Apache-2.0" "$root/usr/share/doc/occluview/copyright" >/dev/null
   grep -F "THIRD-PARTY-NOTICES.md" "$root/usr/share/doc/occluview/copyright" >/dev/null
@@ -124,9 +150,9 @@ for deb in "$@"; do
   done
 
   grep -F "Exec=occluview %F" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
-  grep -F "MimeType=model/stl;model/obj;model/gltf-binary;" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
+  grep -Fqx "MimeType=model/stl;model/obj;model/gltf-binary;application/x-ply;application/x-off;" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
   grep -F "Exec=occluview-cli thumbnail %i -o %o --size %s" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
-  grep -F "MimeType=model/stl;model/obj;model/gltf-binary;" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
+  grep -Fqx "MimeType=model/stl;model/obj;model/gltf-binary;application/x-ply;application/x-off;" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
 
   if command -v desktop-file-validate >/dev/null 2>&1; then
     desktop-file-validate "$root/usr/share/applications/ai.occlutrace.OccluView.desktop"

@@ -1,5 +1,8 @@
-//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f` and `usemtl`. A second used material
-//! is refused; `p` is not read, so a face-less file becomes a point cloud.
+//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, and `usemtl`. A face that uses a
+//! material other than the first face's material is refused; polygons are
+//! fan-triangulated, so a concave face is approximated. `p` and free-form
+//! directives are ignored; a file without `f` becomes a point cloud of its `v`
+//! lines.
 
 use crate::error::FormatError;
 use glam::Vec3;
@@ -7,11 +10,13 @@ use occluview_core::{Mesh, MeshBuilder};
 
 mod parse;
 
-/// Read an OBJ; a malformed line or out-of-range face index errors.
+/// Read an OBJ.
 ///
 /// # Errors
-/// [`FormatError`] for malformed syntax, a face index out of range, a second
-/// material used by faces, an exceeded memory budget, or a mesh build failure.
+///
+/// [`FormatError`] for a malformed `v`, `vn`, `vt`, or `f` line, a face index
+/// out of range, a face whose material differs from the first face's, an
+/// exceeded memory budget, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -49,6 +54,9 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     }
 
     let output_vertices = if has_faces { face_corners } else { positions };
+    // Element sizes in bytes: 16 per position, 12 per normal, 8 per texcoord,
+    // 4 per face corner, 36 per output Vertex, 12 per triangle. The doubled sum
+    // is a safety margin.
     let parser_bytes = positions
         .saturating_mul(16)
         .saturating_add(normals.saturating_mul(12))
@@ -96,7 +104,11 @@ pub(crate) fn read_admitted(
     let mut active_material: Option<&str> = None;
     let mut used_material: Option<Option<&str>> = None;
 
-    for (line_no, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+    let bom_len = text.len() - text.trim_start_matches('\u{feff}').len();
+    let mut cursor = bom_len;
+    for line in text.trim_start_matches('\u{feff}').split_inclusive('\n') {
+        let line_offset = cursor;
+        cursor += line.len();
         let line = line.split('#').next().unwrap_or(line).trim();
         if line.is_empty() {
             continue;
@@ -108,7 +120,7 @@ pub(crate) fn read_admitted(
 
         match tag {
             "v" => {
-                let (pos, color) = parse::vertex_line(&mut tokens, line_no, line)?;
+                let (pos, color) = parse::vertex_line(&mut tokens, line_offset, line)?;
                 positions.push(pos);
                 if let Some(c) = color {
                     colors.push(c);
@@ -117,13 +129,16 @@ pub(crate) fn read_admitted(
                 }
             }
             "vn" => {
-                let n = parse::normal_line(&mut tokens, line_no, line)?;
+                let n = parse::normal_line(&mut tokens, line_offset, line)?;
                 normals.push(n);
             }
             "vt" => {
-                texcoords.push(parse::texcoord_line(&mut tokens, line_no, line)?);
+                texcoords.push(parse::texcoord_line(&mut tokens, line_offset, line)?);
             }
-            #[allow(clippy::match_same_arms)]
+            #[allow(
+                clippy::match_same_arms,
+                reason = "the listed keywords are named so a reader can see which directives are ignored"
+            )]
             "g" | "o" | "s" | "mtllib" | "newmtl" | "bevel" | "cstype" | "deg" | "curv"
             | "curv2" | "surf" | "parm" | "trim" | "hole" | "scrv" | "sp" | "end" | "con"
             | "bmat" | "step" => {}
@@ -137,7 +152,7 @@ pub(crate) fn read_admitted(
                 if used_material.is_some_and(|used| used != active_material) {
                     return Err(FormatError::Malformed {
                         format: "OBJ",
-                        offset: line_no,
+                        offset: line_offset,
                         reason: "multiple face materials cannot be represented by one mesh; export separate material meshes".to_string(),
                     });
                 }
@@ -149,7 +164,7 @@ pub(crate) fn read_admitted(
                     colors: &colors,
                     texcoords: &texcoords,
                 };
-                parse::face_line(&mut tokens, &data, &mut builder, line_no, line)?;
+                parse::face_line(&mut tokens, &data, &mut builder, line_offset, line)?;
             }
             _ => {}
         }

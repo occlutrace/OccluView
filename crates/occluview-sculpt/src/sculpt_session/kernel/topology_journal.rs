@@ -6,7 +6,7 @@ mod codec;
 mod replay;
 mod slice;
 
-pub use slice::{TopoSlice, TopoSliceBase, TopoSliceMark};
+pub use slice::TopoSlice;
 
 /// One rewired triangle, journaled both ways. Corners are vertex ids, not group ids.
 #[derive(Clone, Debug)]
@@ -16,6 +16,8 @@ pub(crate) struct TopoRewire {
     pub(crate) after: [u32; 3],
 }
 
+/// One appended vertex and the per-group state redo restores for it. The position
+/// and reference fields are mesh-local millimeters; `component` is the sheet component id.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoAddedVert {
     pub(crate) vertex: u32,
@@ -30,6 +32,7 @@ pub(crate) struct TopoAddedVert {
 }
 
 /// One swap-deleted face; the last live face moves into the removed slot.
+/// `at_removed_origin` and `at_last_origin` are the recorded face origins.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
@@ -40,6 +43,7 @@ pub(crate) struct TopoCollapsedSlot {
     pub(crate) at_last_origin: u32,
 }
 
+/// Opening-surface point of one vertex before and after, in mesh-local millimeters.
 #[derive(Clone, Debug)]
 pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
@@ -54,8 +58,10 @@ pub struct TopoJournal {
     pub(crate) base_tris: usize,
     pub(crate) base_groups: u32,
     pub(crate) base_live_tris: usize,
+    /// Live face count at the journal end.
     pub(crate) live_tris: u32,
-    /// Session topology revision when the stroke started; undo expects `next_revision`, redo expects `base`.
+    /// Topology revision at the journal start; redo requires it and undo
+    /// requires `next_revision`.
     pub(crate) base_revision: u32,
     pub(crate) next_revision: u32,
     pub(crate) rewired: Vec<TopoRewire>,
@@ -69,6 +75,8 @@ pub struct TopoJournal {
     pub(crate) material: Vec<MaterialEdit>,
 }
 
+/// One journal record: a kind and an index into the matching vector. The
+/// `KIND_*` constants are the ids written to the encoded stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TopoEvent {
     AddedVert(u32),
@@ -142,6 +150,7 @@ impl TopoJournal {
         self.material.push(edit);
     }
 
+    /// No stored record; base counts and revisions alone do not make a journal non-empty.
     pub(crate) fn is_empty(&self) -> bool {
         self.rewired.is_empty()
             && self.added_verts.is_empty()
@@ -168,5 +177,33 @@ impl TopoJournal {
         self.retired.clear();
         self.events.clear();
         self.material.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn material_only_journal_restores_reference_points_on_undo_and_redo() {
+        let mut session = SculptSession::new(
+            vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            vec![0, 1, 2],
+        )
+        .expect("valid mesh fixture");
+        session.start_stroke();
+        let mut journal = std::mem::take(&mut session.topo_journal);
+        session.set_group_material(&mut journal, 0, DVec3::new(0.25, 0.5, 0.75));
+        session.topo_journal = journal;
+        let record = session.end_stroke();
+        assert!(!record.journal.is_empty());
+        session
+            .restore_topo(&record.indices, &record.before, false, &record.journal)
+            .expect("material undo must apply");
+        assert_eq!(session.reference_group_v(0), DVec3::ZERO);
+        session
+            .restore_topo(&record.indices, &record.after, true, &record.journal)
+            .expect("material redo must apply");
+        assert_eq!(session.reference_group_v(0), DVec3::new(0.25, 0.5, 0.75));
     }
 }

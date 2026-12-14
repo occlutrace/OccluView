@@ -1,14 +1,10 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
-use super::super::*;
-use super::lifecycle_tests::{app_with_a_live_stroke, pump_sculpt_worker_until_idle};
+use super::test_support::{app_with_a_live_stroke, pump_sculpt_worker_until_idle};
 use crate::sculpt::sculpt_tool::SculptToolKind;
+use eframe::egui;
 use glam::Vec3;
+use occluview_core::Camera;
 
 #[test]
 fn a_pointer_click_creates_one_undo_unit_across_discard_passes() {

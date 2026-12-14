@@ -1,12 +1,6 @@
 //! Tests for [`super`]: worker ordering, topology identity, pick readiness,
 //! cancellation and recovery. A `#[path]` child module.
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::panic
-)]
+#![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
 
 use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
@@ -97,6 +91,15 @@ fn dab() -> BrushStroke {
     }
 }
 
+fn ridge_stroke() -> BrushStroke {
+    BrushStroke {
+        center: [0.0, 0.0, 4.0],
+        radius_mm: 3.5,
+        strength: 1.0,
+        view_dir: [0.0, 0.0, -1.0],
+    }
+}
+
 fn ray_step(x: f32, mode: BrushMode, radius_mm: f32, dose: DabDose) -> BrushRayStep {
     BrushRayStep {
         origin: [x, 0.0, 5.0],
@@ -124,12 +127,7 @@ fn poisoned_live_shadow_stops_worker_without_publishing_a_stale_update() {
     });
     assert!(poison.join().is_err());
 
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     assert!(worker.try_apply(stroke, BrushMode::Add));
     assert!(
         worker.wait_until_idle(Duration::from_secs(2)),
@@ -185,12 +183,7 @@ fn poisoned_command_queue_is_reported_to_the_worker_owner() {
 #[test]
 fn a_full_stroke_backlog_refuses_the_new_dab_and_keeps_the_earlier_ones() {
     let queue = SculptCommandQueue::new();
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     for _ in 0..MAX_RAY_STEPS_PER_STROKE {
         assert!(queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE));
     }
@@ -415,12 +408,7 @@ fn full_queue_still_coalesces_a_compatible_latest_travel_sample() {
 #[test]
 fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
     let queue = SculptCommandQueue::new();
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     for _ in 0..13 {
         for _ in 0..MAX_RAY_STEPS_PER_STROKE {
             let _ = queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE);
@@ -449,12 +437,7 @@ fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
 #[test]
 fn the_command_queue_stays_bounded_under_sustained_strokes() {
     let queue = SculptCommandQueue::new();
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     for _ in 0..32 {
         for _ in 0..MAX_RAY_STEPS_PER_STROKE {
             let _ = queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE);
@@ -516,6 +499,23 @@ fn live_picker_follows_a_triangle_that_left_the_original_bvh_bounds() {
     assert!((point.x - 10.25).abs() < 1e-5);
     assert!((point.z).abs() < 1e-5);
     assert!(normal.is_finite() && normal.length_squared() > 0.0);
+}
+
+#[test]
+fn touched_escalation_leaves_a_warm_pick_tree() {
+    let worker = test_worker();
+    worker.state.record_touched(
+        Vec::new(),
+        (0..=MAX_DYNAMIC_PICK_TRIANGLES).collect(),
+    );
+    let hit = worker
+        .pick_local_surface(Vec3::new(0.25, 0.25, 10.0), -Vec3::Z, |_| true)
+        .expect("live publication available");
+    assert!(
+        hit.is_some(),
+        "the rebuilt pick tree must answer rays for the rest of the stroke"
+    );
+    assert!(worker.state.pick.read().expect("pick state").mesh.bvh_is_ready());
 }
 
 #[test]
@@ -588,12 +588,7 @@ fn wait_for_completion(worker: &SculptWorker) -> SculptCompletion {
 #[test]
 fn worker_accepts_two_ordered_strokes_without_repreparing() {
     let worker = test_worker();
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     assert!(worker.try_apply(stroke, BrushMode::Add));
     assert!(worker.finish_stroke());
     assert!(worker.try_apply(stroke, BrushMode::Add));
@@ -604,12 +599,7 @@ fn worker_accepts_two_ordered_strokes_without_repreparing() {
 #[test]
 fn rapid_strokes_keep_a_dab_after_each_finish_barrier() {
     let worker = test_worker();
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     for _ in 0..4 {
         for _ in 0..32 {
             let _ = worker.try_apply(stroke, BrushMode::Add);
@@ -622,12 +612,7 @@ fn rapid_strokes_keep_a_dab_after_each_finish_barrier() {
 #[test]
 fn consuming_each_completion_does_not_disable_the_next_stroke() {
     let worker = test_worker();
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     let mut committed = 0;
     for _ in 0..4 {
         for _ in 0..16 {
@@ -650,12 +635,7 @@ fn consuming_each_completion_does_not_disable_the_next_stroke() {
 #[test]
 fn repeated_completions_survive_scene_and_edit_state_commit() {
     let worker = test_worker();
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = dab();
     let mesh = quad_mesh(Some("scene-commit-test")).expect("scene mesh");
     let entry = SceneMesh::new(mesh);
     let layer_id = entry.id();
@@ -697,12 +677,7 @@ fn a_densifying_stroke_publishes_local_rows_and_keeps_a_coarse_undo_baseline() {
     let original_triangles = mesh.triangle_count();
     let original_topology_id = mesh.topology_id();
     let worker = worker_for(&mesh);
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = ridge_stroke();
     assert!(worker.try_apply(stroke, BrushMode::Smooth));
     let delta = wait_for_topology_delta(&worker);
     let (live_vertices, live_indices) = worker.live_geometry().expect("live geometry");
@@ -765,12 +740,7 @@ fn second_ray_stroke_undo_baseline_matches_the_previous_add_commit() {
 fn a_densified_layer_is_still_pickable_so_the_next_stroke_can_land() {
     let mesh = coarse_ridge_mesh().expect("ridge mesh");
     let worker = worker_for(&mesh);
-    let stroke = BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    };
+    let stroke = ridge_stroke();
     assert!(worker.try_apply(stroke, BrushMode::Smooth));
     let delta = wait_for_topology_delta(&worker);
     assert!(!delta.dirty_triangles.is_empty());
@@ -1006,6 +976,16 @@ fn worker_entry_converts_panics_to_a_visible_failure() {
         worker.take_error().is_none(),
         "the failure is reported exactly once, not relatched forever"
     );
+}
+
+#[test]
+fn wall_prime_rejects_non_finite_inputs_and_an_empty_budget() {
+    let worker = test_worker();
+    assert!(!worker.try_prime_wall_region(DVec3::new(f64::NAN, 0.0, 0.0), 1.0, 1));
+    assert!(!worker.try_prime_wall_region(DVec3::ZERO, f64::INFINITY, 1));
+    assert!(!worker.try_prime_wall_region(DVec3::ZERO, 0.0, 1));
+    assert!(!worker.try_prime_wall_region(DVec3::ZERO, -1.0, 1));
+    assert!(!worker.try_prime_wall_region(DVec3::ZERO, 1.0, 0));
 }
 
 #[path = "worker_output_tests.rs"]

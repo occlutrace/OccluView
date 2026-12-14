@@ -149,6 +149,31 @@
     }
 
     #[test]
+    fn malformed_face_reports_the_byte_offset_of_its_line() {
+        let text = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 x\n";
+        let line_start = text.find("f 1 2 x").expect("face line");
+        let error = obj::read(text.as_bytes()).expect_err("malformed face");
+        assert!(matches!(
+            error,
+            FormatError::Malformed { offset, .. } if offset == line_start
+        ));
+    }
+
+    #[test]
+    fn out_of_range_index_reports_the_face_corner_position() {
+        let error =
+            obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n").expect_err("out of range index");
+        assert!(matches!(
+            error,
+            FormatError::Core(occluview_core::CoreError::IndexOutOfRange {
+                at_index: 2,
+                value: 8,
+                vertex_count: 3,
+            })
+        ));
+    }
+
+    #[test]
     fn negative_relative_indices() {
         // Spec: negative indices are relative to the end of the current list.
         let m = read_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n");
@@ -189,12 +214,20 @@ f 1 2 3\n";
 
     #[test]
     fn resolves_one_based_and_negative_indices() {
-        assert_eq!(resolve_obj_index("1", 5, 0, "").unwrap(), 0);
-        assert_eq!(resolve_obj_index("5", 5, 0, "").unwrap(), 4);
-        assert_eq!(resolve_obj_index("-1", 5, 0, "").unwrap(), 4);
-        assert_eq!(resolve_obj_index("-5", 5, 0, "").unwrap(), 0);
-        assert!(resolve_obj_index("6", 5, 0, "").is_err());
-        assert!(resolve_obj_index("0", 5, 0, "").is_err());
+        assert_eq!(resolve_obj_index("1", 5, 0, 0, "").unwrap(), 0);
+        assert_eq!(resolve_obj_index("5", 5, 0, 0, "").unwrap(), 4);
+        assert_eq!(resolve_obj_index("-1", 5, 0, 0, "").unwrap(), 4);
+        assert_eq!(resolve_obj_index("-5", 5, 0, 0, "").unwrap(), 0);
+        assert!(resolve_obj_index("6", 5, 0, 0, "").is_err());
+        assert!(resolve_obj_index("0", 5, 0, 0, "").is_err());
+    }
+
+    #[test]
+    fn a_face_index_that_cannot_address_a_vertex_is_refused() {
+        assert!(resolve_obj_index("4294967297", 3, 0, 0, "").is_err());
+        assert!(resolve_obj_index("-4294967297", 3, 0, 0, "").is_err());
+        assert!(obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 4294967297 2 3\n").is_err());
+        assert!(obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf -4294967297 2 3\n").is_err());
     }
 
     /// Face corners become vertices, so the builder must refuse a mesh that outgrows its file.

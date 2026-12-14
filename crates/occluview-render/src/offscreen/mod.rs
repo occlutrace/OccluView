@@ -1,6 +1,17 @@
 //! Headless render-to-texture for the thumbnail worker, preview pane and app
-//! fallback viewport. RGBA8 output in framebuffer order.
+//! fallback viewport.
+//!
+//! `Offscreen` owns a `Renderer` and the fallback bind groups. Each render call
+//! clears the target, draws and copies it into a mapped buffer. The returned
+//! pixels are RGBA8, four bytes per pixel, row-major from the top row, with the
+//! 256-byte row padding removed. Construction either probes hardware or forces
+//! the software fallback, and the `_with_deadline` methods bound the render and
+//! readback with a [`RenderDeadline`].
 
+use glam::Vec3;
+use occluview_core::{MeshBuilder, Vertex};
+
+use crate::camera::GpuCamera;
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::pipeline::Renderer;
@@ -17,12 +28,11 @@ mod targets;
 pub use adapter::{AdapterPolicy, AdapterResult};
 pub(crate) use adapter::adapter_result_for_device_type;
 pub use deadline::RenderDeadline;
-pub use prepared_scene::SculptSurfaceFeedbackRequest;
 pub use scene_types::{
     ClippedMeshRequest, ContactPaintSource, CutMeshRequest, PreparedScene,
     PreparedSceneClipRequest, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate,
-    PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry, SculptBufferUpdateStats,
-    SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate, ThumbnailSpec, ViewportSpec,
+    PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry,
+    SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
 };
 
 use targets::make_fallback_texture_bind_group;
@@ -32,7 +42,7 @@ pub struct Offscreen {
     renderer: Renderer,
     adapter_result: AdapterResult,
     mesh_bind_group: wgpu::BindGroup,
-    /// Cached group-2 fallback: white 1x1 base plus the inert contact texel.
+    /// Cached group-2 fallback: white 1x1 base, its sampler and the inert contact-field texel.
     texture_bind_group: wgpu::BindGroup,
 }
 
@@ -47,12 +57,12 @@ impl Offscreen {
         Err(RenderError::Surface(message))
     }
 
-    /// Create a headless fallback renderer; [`RenderError::NoAdapter`] without an adapter.
+    /// Create a headless renderer on the forced fallback adapter.
     ///
     /// # Errors
     ///
-    /// Returns an error when no adapter is available or the renderer cannot be initialized.
-    #[allow(clippy::unused_async)]
+    /// Returns [`RenderError::NoAdapter`] when no fallback adapter is available and
+    /// [`RenderError::Surface`] when the device or pipelines cannot be created.
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
@@ -71,7 +81,7 @@ impl Offscreen {
         .await
     }
 
-    /// Create with the caller's adapter policy; errors when none can draw inside `deadline`.
+    /// Create a renderer under the caller's adapter policy.
     ///
     /// # Errors
     ///
@@ -134,12 +144,10 @@ impl Offscreen {
         }
     }
 
-    /// Draw a known triangle and report whether any of it reached the target.
+    /// Render a 16x16 thumbnail of a known triangle and report whether any pixel
+    /// is non-transparent. Returns `false` when the render fails.
     #[must_use]
     pub async fn can_draw_with_deadline(&self, deadline: RenderDeadline) -> bool {
-        use glam::Vec3;
-        use occluview_core::{MeshBuilder, Vertex};
-
         let mut builder = MeshBuilder::new();
         let a = builder.push_vertex(Vertex::at(Vec3::new(-0.8, -0.8, 0.0)).with_normal(Vec3::Z));
         let b = builder.push_vertex(Vertex::at(Vec3::new(0.8, -0.8, 0.0)).with_normal(Vec3::Z));
@@ -148,7 +156,7 @@ impl Offscreen {
         let Ok(mesh) = builder.build() else {
             return false;
         };
-        let camera = crate::GpuCamera::new(
+        let camera = GpuCamera::new(
             glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 3.0), Vec3::ZERO, Vec3::Y),
             glam::camera::rh::proj::directx::orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 10.0),
             Vec3::new(0.0, 0.0, 1.0),
@@ -163,7 +171,7 @@ impl Offscreen {
             .is_ok_and(|pixels| pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0))
     }
 
-    /// Report whether a known triangle reaches the target, with no deadline.
+    /// Render the probe triangle with an unbounded deadline and report the result.
     #[must_use]
     pub async fn can_draw(&self) -> bool {
         self.can_draw_with_deadline(RenderDeadline::unbounded())
@@ -184,7 +192,7 @@ impl Offscreen {
     /// Upload sources into GPU memory for repeated draws.
     #[must_use]
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
-        PreparedScene::upload(&self.renderer, sources)
+        PreparedScene::prepare(&self.renderer, sources)
     }
 
     /// Bind group layout expected by per-mesh uniforms.

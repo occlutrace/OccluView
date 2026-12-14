@@ -1,5 +1,5 @@
 use super::adjacency::vertex_index;
-use super::{EditVertex, MeshEditError};
+use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
 /// Copy surviving vertices into a dense buffer without welding; errors on an out-of-range index.
 ///

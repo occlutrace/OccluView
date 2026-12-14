@@ -1,6 +1,9 @@
-use crate::Rigid;
-use crate::pairs::{FitBounds, FitRejection, MAX_PAIRS, PairFit, fit_pairs};
+//! Pair-fit tests: pose recovery, outlier trimming, validation refusals, and the overlap guard.
+
 use glam::{DMat3, DQuat, DVec3};
+
+use crate::pairs::{FitBounds, FitRejection, MAX_PAIRS, PairFit, fit_pairs};
+use crate::Rigid;
 
 fn pose() -> Rigid {
     Rigid::new(
@@ -38,7 +41,8 @@ fn centre(points: &[DVec3]) -> DVec3 {
     points.iter().fold(DVec3::ZERO, |sum, point| sum + *point) / count
 }
 
-/// Fit with each mesh on its own points, `extent` millimetres across.
+/// Fit `moving` onto `fixed` with each side's point centroid as its bounds
+/// center and `extent`, in millimeters, as both bounding diagonals.
 fn fit(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -191,14 +195,14 @@ fn a_reflection_is_never_returned() {
         .iter()
         .map(|point| DVec3::new(-point.x, point.y, point.z))
         .collect();
-    if let Ok(fit) = fit(&moving, &mirrored, None, 40.0) {
-        let basis = DMat3::from_quat(fit.rigid.rotation);
-        assert!(
-            basis.determinant() > 0.0,
-            "a reflection escaped the fit: {}",
-            basis.determinant()
-        );
-    }
+    let fit = fit(&moving, &mirrored, None, 40.0)
+        .expect("four non-collinear mirrored pairs are still fitted");
+    let basis = DMat3::from_quat(fit.rigid.rotation);
+    assert!(
+        basis.determinant() > 0.0,
+        "a reflection escaped the fit: {}",
+        basis.determinant()
+    );
 }
 
 #[test]
@@ -363,6 +367,32 @@ fn two_pairs_whose_normal_lies_along_the_segment_are_refused() {
     assert!(
         matches!(outcome, Err(FitRejection::Degenerate { .. })),
         "a normal along the segment leaves the roll free, got {outcome:?}"
+    );
+}
+
+#[test]
+fn two_pairs_with_contradicting_normals_are_refused_as_inconsistent() {
+    let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
+    let moving_normals = vec![DVec3::X, DVec3::Z];
+    let fixed = posed(&moving);
+    let fixed_normals = vec![
+        -pose().apply_normal(DVec3::X),
+        pose().apply_normal(DVec3::Z),
+    ];
+
+    let outcome = fit(
+        &moving,
+        &fixed,
+        Some((&moving_normals, &fixed_normals)),
+        40.0,
+    );
+
+    assert!(
+        matches!(
+            outcome,
+            Err(FitRejection::Inconsistent { error_mm }) if error_mm > 6.0
+        ),
+        "clicked normals that contradict the fitted turn must be refused: {outcome:?}"
     );
 }
 

@@ -1,10 +1,9 @@
-#![allow(clippy::cast_possible_truncation, clippy::expect_used)]
-
-use super::*;
-use manifold_csg::Manifold;
 use std::ops::Range;
 
-#[allow(clippy::cast_possible_truncation)]
+use manifold_csg::Manifold;
+
+use super::*;
+
 fn append_box(mesh: &mut RobustMesh, min: [f64; 3], max: [f64; 3]) -> Range<usize> {
     let base = mesh.positions.len() as u64;
     let index_start = mesh.indices.len();
@@ -99,15 +98,26 @@ fn bridge_disc() -> SeparatorDisc {
     }
 }
 
+fn cube_with_microscopic_component() -> RobustMesh {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-2.0, -1.0, -1.0], [2.0, 1.0, 1.0]);
+    append_box(
+        &mut mesh,
+        [3.0, 0.0, 0.0],
+        [3.0 + 2.0e-12, 2.0e-12, 2.0e-12],
+    );
+    mesh
+}
+
 #[test]
 fn overlapping_closed_shells_are_split_as_one_additive_solid() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-2.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
     append_box(&mut mesh, [-1.0, -1.0, -1.0], [2.0, 1.0, 1.0]);
 
-    let result = split_with_separator_disc(&mesh, bridge_disc());
-
-    assert!(result.is_ok(), "{result:?}");
+    let result = split_with_separator_disc(&mesh, bridge_disc()).expect("overlapping shells split");
+    assert_eq!(result.report.part_a_physical_components, 1);
+    assert_eq!(result.report.part_b_physical_components, 1);
 }
 
 #[test]
@@ -286,13 +296,7 @@ fn microscopic_valid_solid_is_not_misclassified_as_a_separator_miss() {
 
 #[test]
 fn microscopic_untouched_component_is_preserved_on_its_logical_side() {
-    let mut mesh = empty_mesh();
-    append_box(&mut mesh, [-2.0, -1.0, -1.0], [2.0, 1.0, 1.0]);
-    append_box(
-        &mut mesh,
-        [3.0, 0.0, 0.0],
-        [3.0 + 2.0e-12, 2.0e-12, 2.0e-12],
-    );
+    let mesh = cube_with_microscopic_component();
 
     let split = split_with_separator_disc(&mesh, bridge_disc()).expect("tiny component split");
 
@@ -365,13 +369,7 @@ fn cutting_one_component_preserves_a_remote_plane_crossing() {
 
 #[test]
 fn reflected_transform_preserves_a_microscopic_untouched_component() {
-    let mut mesh = empty_mesh();
-    append_box(&mut mesh, [-2.0, -1.0, -1.0], [2.0, 1.0, 1.0]);
-    append_box(
-        &mut mesh,
-        [3.0, 0.0, 0.0],
-        [3.0 + 2.0e-12, 2.0e-12, 2.0e-12],
-    );
+    let mesh = cube_with_microscopic_component();
     let prepared = prepare_robust_solid(&mesh).expect("prepared with microscopic component");
     let reflection = [-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
 
@@ -476,6 +474,33 @@ fn clearance_validation_detects_volume_crossing_without_an_inside_vertex() {
 }
 
 #[test]
+fn clearance_tolerance_must_fit_inside_the_disc() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
+    let disc = SeparatorDisc {
+        center: [0.0; 3],
+        normal: [1.0, 0.0, 0.0],
+        kerf_mm: 0.2,
+        radius_mm: 1.0,
+    };
+
+    for tolerance_mm in [f64::NAN, -0.001, 0.1] {
+        assert!(matches!(
+            validate_separator_clearance(&mesh, disc, tolerance_mm),
+            Err(RobustCsgError::InvalidInput { .. })
+        ));
+    }
+    let wide_kerf = SeparatorDisc {
+        kerf_mm: 4.0,
+        ..disc
+    };
+    assert!(matches!(
+        validate_separator_clearance(&mesh, wide_kerf, 1.0),
+        Err(RobustCsgError::InvalidInput { .. })
+    ));
+}
+
+#[test]
 fn clearance_validation_allows_exact_cap_contact_and_remote_plane_crossings() {
     let disc = SeparatorDisc {
         center: [0.0; 3],
@@ -495,22 +520,8 @@ fn clearance_validation_allows_exact_cap_contact_and_remote_plane_crossings() {
 
 #[test]
 fn finite_discs_produce_two_closed_components_for_axis_and_oblique_normals() {
-    let mesh = RobustMesh {
-        positions: vec![
-            [-1.0, -1.0, -1.0],
-            [1.0, -1.0, -1.0],
-            [1.0, 1.0, -1.0],
-            [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0],
-            [1.0, -1.0, 1.0],
-            [1.0, 1.0, 1.0],
-            [-1.0, 1.0, 1.0],
-        ],
-        indices: vec![
-            0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7,
-            3, 1, 2, 6, 1, 6, 5,
-        ],
-    };
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
     for normal in [[1.0, 0.0, 0.0], [1.0, 1.0, 0.5]] {
         let result = split_with_separator_disc(
             &mesh,
@@ -522,8 +533,7 @@ fn finite_discs_produce_two_closed_components_for_axis_and_oblique_normals() {
             },
         );
 
-        assert!(result.is_ok(), "{result:?}");
-        let Ok(result) = result else { return };
+        let result = result.expect("axis and oblique normals must split the cube");
         assert!(!result.part_a.indices.is_empty());
         assert!(!result.part_b.indices.is_empty());
         assert_eq!(result.part_a.indices.len() % 3, 0);
@@ -551,6 +561,7 @@ fn operator_kerf_and_disc_bounds_remain_valid_and_precise() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
     let prepared = prepare_robust_solid(&mesh).expect("prepared box");
+    // Mirrors the app slider bounds: kerf 0.01 to 1.0 mm, disc radius up to 60 mm.
     for (kerf_mm, radius_mm) in [(0.01, 4.0), (1.0, 60.0)] {
         let disc = SeparatorDisc {
             center: [0.0; 3],
@@ -567,7 +578,6 @@ fn operator_kerf_and_disc_bounds_remain_valid_and_precise() {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::expect_used)]
 #[test]
 fn normalizing_a_quantized_mesh_keeps_a_closed_component() {
     let source = Manifold::cube(2.0, 2.0, 2.0, true).translate(0.191_620_149, 0.0, 0.0);
@@ -587,4 +597,26 @@ fn normalizing_a_quantized_mesh_keeps_a_closed_component() {
         .expect("quantized manifold remains closed");
     assert!(!normalized.positions.is_empty());
     assert!(!normalized.indices.is_empty());
+}
+
+#[test]
+fn malformed_kernel_triangles_are_kernel_errors() {
+    let disc = bridge_disc();
+    let out_of_range = RobustMeshPart {
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        indices: vec![0, 1, 7],
+    };
+    let incomplete = RobustMeshPart {
+        positions: out_of_range.positions.clone(),
+        indices: vec![0, 1, 2, 0],
+    };
+
+    assert!(matches!(
+        cap_triangle_indices(&out_of_range, disc, 1.0),
+        Err(RobustCsgError::Kernel { .. })
+    ));
+    assert!(matches!(
+        cap_triangle_indices(&incomplete, disc, 1.0),
+        Err(RobustCsgError::Kernel { .. })
+    ));
 }

@@ -2,11 +2,11 @@
 
 use super::*;
 use crate::app::information_dialog::InformationDialog;
-use crate::app::settings::panel::settings_popup_id;
+use crate::app::settings::popup::settings_popup_id;
 use crate::contact::state::ContactMode;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::measure::measure_tool::MeasureMode;
-use crate::mesh_editor::mesh_editor_overlay::EditorTab;
+use crate::mesh_editor::overlay::EditorTab;
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 

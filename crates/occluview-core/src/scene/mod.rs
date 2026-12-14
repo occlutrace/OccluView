@@ -22,15 +22,15 @@ pub use material::{DEFAULT_COLORED_MESH_TINT, DEFAULT_UNTEXTURED_MESH_TINT};
 pub use mesh_entry::{OverlayKind, SceneMesh};
 pub use picking::ScenePickHit;
 
-use crate::Aabb;
 use glam::{Affine3A, Vec3};
-use material::srgb_to_linear;
+
+use crate::Aabb;
 
 /// Ordered meshes plus scene-wide display state.
 #[derive(Clone, Debug)]
 pub struct Scene {
     meshes: Vec<SceneMesh>,
-    /// Scene-wide background colour, linear sRGB.
+    /// Scene-wide background color, linear sRGB.
     pub background: [f32; 4],
 }
 
@@ -59,7 +59,7 @@ impl Scene {
         i
     }
 
-    /// Insert at `index`, clamping out-of-range values to append.
+    /// Insert at `index`, clamping past-the-end values to an append; returns the final index.
     #[inline]
     pub fn insert(&mut self, index: usize, entry: SceneMesh) -> usize {
         let index = index.min(self.meshes.len());
@@ -67,7 +67,7 @@ impl Scene {
         index
     }
 
-    /// Move every mesh from `other` to the end of this scene.
+    /// Move every mesh from `other` to the end of this scene; `other`'s background is dropped.
     #[inline]
     pub fn append_scene(&mut self, other: Scene) {
         self.meshes.extend(other.meshes);
@@ -96,7 +96,10 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated memory for layers and rendering; a shared mesh counts once per layer.
+    /// Estimated CPU and GPU memory for the layers, including the layer vector and
+    /// the wireframe index buffer of each non-empty triangle layer. Geometry and
+    /// overlays shared between layers are counted for every layer, so the total
+    /// over-counts shared data.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self
@@ -117,9 +120,7 @@ impl Scene {
     pub fn visible_count(&self) -> usize {
         self.meshes.iter().filter(|m| m.visible).count()
     }
-}
 
-impl Scene {
     /// Bounding box of all visible meshes, or [`Aabb::EMPTY`] when there are none.
     #[must_use]
     pub fn bbox(&self) -> Aabb {
@@ -149,4 +150,16 @@ fn transform_bbox(bbox: Aabb, t: Affine3A) -> Aabb {
         .into_iter()
         .map(|c| t.transform_point3(c))
         .fold(Aabb::EMPTY, Aabb::enclose_point)
+}
+
+/// sRGB to linear, for the default scene background.
+fn srgb_to_linear(srgb: [f32; 4]) -> [f32; 4] {
+    let f = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    [f(srgb[0]), f(srgb[1]), f(srgb[2]), srgb[3]]
 }

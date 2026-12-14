@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Validate the target's structured output and write a path-free receipt."""
+
+import hashlib
+import json
+import math
+import os
+import pathlib
+import re
+import stat
+
+manifest_path = pathlib.Path(os.environ["PRIVATE_MANIFEST"])
+try:
+    corpus_root = pathlib.Path(os.environ["PRIVATE_CORPUS"]).resolve(strict=True)
+except (OSError, RuntimeError):
+    raise SystemExit("private acceptance corpus changed during receipt validation; no receipt was written") from None
+try:
+    manifest_bytes = manifest_path.read_bytes()
+except OSError:
+    raise SystemExit("private acceptance manifest changed during receipt validation; no receipt was written") from None
+manifest_sha = hashlib.sha256(manifest_bytes).digest()
+manifest = json.loads(manifest_bytes)
+if manifest.get("schema_version") != 1 or not isinstance(manifest.get("cases"), list):
+    raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
+cases = manifest["cases"]
+if not cases:
+    raise SystemExit("private acceptance manifest has no cases; no receipt was written")
+
+case_ids = [case.get("id") for case in cases]
+if any(not isinstance(case_id, str) or not re.fullmatch(r"case_[0-9a-f]{12}", case_id) for case_id in case_ids):
+    raise SystemExit("private acceptance manifest contains an invalid case ID; no receipt was written")
+if len(set(case_ids)) != len(case_ids):
+    raise SystemExit("private acceptance manifest contains duplicate case IDs; no receipt was written")
+
+def update_field(digest, value):
+    digest.update(len(value).to_bytes(8, "big"))
+    digest.update(value)
+
+def resolve_asset(relative):
+    candidate = corpus_root
+    try:
+        for component in relative.parts:
+            candidate = candidate / component
+            if stat.S_ISLNK(candidate.lstat().st_mode):
+                raise ValueError
+        resolved = candidate.resolve(strict=True)
+        resolved.relative_to(corpus_root)
+        if not resolved.is_file():
+            raise ValueError
+        return candidate, resolved
+    except (OSError, RuntimeError, ValueError):
+        raise SystemExit(
+            "private acceptance asset is unavailable or uses a symlink; no receipt was written"
+        ) from None
+
+def hash_checked_asset(relative):
+    candidate, resolved = resolve_asset(relative)
+    try:
+        before = resolved.stat()
+        digest = hashlib.sha256()
+        read_size = 0
+        with resolved.open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                read_size += len(chunk)
+                if read_size > before.st_size:
+                    raise OSError("asset grew during receipt validation")
+                digest.update(chunk)
+        candidate_after, resolved_after = resolve_asset(relative)
+        after = resolved_after.stat()
+    except (OSError, RuntimeError):
+        raise SystemExit("private acceptance asset changed during receipt validation; no receipt was written") from None
+    before_identity = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+    after_identity = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
+    if (candidate_after != candidate or resolved_after != resolved
+            or before_identity != after_identity or read_size != before.st_size):
+        raise SystemExit("private acceptance asset changed during receipt validation; no receipt was written")
+    return digest.digest()
+
+corpus_digest = hashlib.sha256()
+update_field(corpus_digest, b"occluview-private-acceptance-corpus-v1")
+update_field(corpus_digest, manifest_sha)
+for case in cases:
+    case_id = case["id"]
+    for role in ("moving", "fixed"):
+        asset = case[role]
+        if not isinstance(asset.get("file"), str):
+            raise SystemExit("private acceptance manifest has an invalid asset path; no receipt was written")
+        relative = pathlib.PurePosixPath(asset["file"])
+        if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts):
+            raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")
+        if "\\" in asset["file"] or ":" in asset["file"]:
+            raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")
+        file_sha = hash_checked_asset(relative)
+        update_field(corpus_digest, case_id.encode("utf-8"))
+        update_field(corpus_digest, asset["file"].encode("utf-8"))
+        update_field(corpus_digest, file_sha)
+
+result = json.loads(pathlib.Path(os.environ["PRIVATE_RESULT"]).read_bytes())
+if result.get("schema_version") != 1 or result.get("all_passed") is not True:
+    raise SystemExit("private acceptance result is incomplete or failed; no receipt was written")
+if result.get("manifest_sha256") != manifest_sha.hex():
+    raise SystemExit("private acceptance manifest changed during execution; no receipt was written")
+if result.get("corpus_sha256") != corpus_digest.hexdigest():
+    raise SystemExit("private acceptance corpus changed during execution; no receipt was written")
+actual = result.get("cases")
+if (
+    not isinstance(actual, list)
+    or any(not isinstance(item, dict) for item in actual)
+    or [item.get("case_id") for item in actual] != case_ids
+):
+    raise SystemExit("private acceptance cases are missing, duplicated, or out of order; no receipt was written")
+
+confidence_rank = {"weak": 0, "ambiguous": 1, "probable": 2, "verified": 3}
+known_reasons = {
+    "insufficient_support",
+    "unobservable_motion",
+    "close_rival",
+    "policy_conflict",
+    "suspected_units_or_deformation",
+    "missing_normals",
+    "unvalidated_input",
+    "budget_exhausted",
+    "invalid_seed",
+    "landmark_rejected",
+    "uniqueness_not_established",
+    "invalid_topology",
+}
+numeric_fields = (
+    "rotation_error_deg",
+    "translation_error_mm",
+    "maximum_control_landmark_error_mm",
+    "overlap_smaller",
+    "rms_mm",
+    "p95_mm",
+    "elapsed_ms",
+)
+receipt_cases = []
+for planned, observed in zip(cases, actual, strict=True):
+    if (
+        observed.get("passed") is not True
+        or observed.get("completion") != "complete"
+        or observed.get("input_check_complete") is not True
+    ):
+        raise SystemExit("private acceptance contains an incomplete case; no receipt was written")
+    confidence = observed.get("confidence")
+    if not isinstance(confidence, str) or confidence not in confidence_rank:
+        raise SystemExit("private acceptance contains an unknown confidence; no receipt was written")
+    candidates = observed.get("candidate_evidence")
+    if not isinstance(candidates, list) or not candidates:
+        raise SystemExit("private acceptance candidate evidence is missing; no receipt was written")
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            raise SystemExit("private acceptance candidate evidence is malformed; no receipt was written")
+        if (
+            type(candidate.get("family")) is not int
+            or not 0 <= candidate["family"] <= 255
+            or type(candidate.get("proposal")) is not int
+            or not 0 <= candidate["proposal"] <= 0xFFFFFFFF
+            or not isinstance(candidate.get("confidence"), str)
+            or candidate["confidence"] not in confidence_rank
+            or not isinstance(candidate.get("reasons"), list)
+            or any(
+                not isinstance(reason, str) or reason not in known_reasons
+                for reason in candidate["reasons"]
+            )
+        ):
+            raise SystemExit("private acceptance candidate evidence is malformed; no receipt was written")
+    selected = candidates[0]
+    if (
+        type(observed.get("candidate_family")) is not int
+        or type(observed.get("candidate_proposal")) is not int
+        or observed["candidate_family"] != selected["family"]
+        or observed["candidate_proposal"] != selected["proposal"]
+        or confidence != selected["confidence"]
+        or observed.get("reasons") != selected["reasons"]
+    ):
+        raise SystemExit("private acceptance selected candidate does not match its evidence; no receipt was written")
+    for field in numeric_fields:
+        value = observed.get(field)
+        if value is not None and (type(value) not in (int, float) or not math.isfinite(value)):
+            raise SystemExit("private acceptance contains a non-finite result; no receipt was written")
+    expectation = planned.get("expectation", {})
+    kind = expectation.get("type")
+    if kind == "pose":
+        tolerance = expectation.get("transform_tolerance", {})
+        quality = expectation.get("quality", {})
+        checks = (
+            observed.get("rotation_error_deg") is not None
+            and observed["rotation_error_deg"] <= tolerance.get("rotation_deg", -1)
+            and observed.get("translation_error_mm") is not None
+            and observed["translation_error_mm"] <= tolerance.get("translation_mm", -1)
+            and observed.get("maximum_control_landmark_error_mm") is not None
+            and observed["maximum_control_landmark_error_mm"] <= expectation.get("maximum_control_landmark_error_mm", -1)
+            and observed.get("overlap_smaller") is not None
+            and observed["overlap_smaller"] >= quality.get("minimum_overlap_smaller", 2)
+            and observed.get("rms_mm") is not None
+            and observed["rms_mm"] <= quality.get("maximum_rms_mm", -1)
+            and observed.get("p95_mm") is not None
+            and observed["p95_mm"] <= quality.get("maximum_p95_mm", -1)
+            and confidence_rank[confidence] >= confidence_rank.get(quality.get("minimum_confidence"), 99)
+        )
+        if not checks:
+            raise SystemExit("private acceptance pose result no longer satisfies its manifest; no receipt was written")
+    elif kind == "not_verified":
+        maximum = expectation.get("maximum_confidence")
+        required_reason = expectation.get("required_reason")
+        if (
+            not isinstance(maximum, str)
+            or maximum not in confidence_rank
+            or maximum == "verified"
+            or any(
+                confidence_rank[candidate["confidence"]] > confidence_rank[maximum]
+                for candidate in candidates
+            )
+        ):
+            raise SystemExit(
+                "private acceptance rejection result does not meet the all-candidate confidence cap; no receipt was written"
+            )
+        if not isinstance(required_reason, str) or required_reason not in selected["reasons"]:
+            raise SystemExit("private acceptance rejection reason is missing; no receipt was written")
+    else:
+        raise SystemExit("private acceptance manifest has an unknown expectation; no receipt was written")
+    receipt_cases.append({"case_id": observed["case_id"], **{field: observed.get(field) for field in (
+        "completion",
+        "input_check_complete",
+        "confidence",
+        "reasons",
+        "candidate_family",
+        "candidate_proposal",
+        "candidate_evidence",
+        *numeric_fields,
+        "examined_poses",
+        "iterations",
+    )}})
+
+tree_state, tree_digest = os.environ["PRIVATE_TREE"].split(" ", 1)
+receipt = {
+    "schema_version": 1,
+    "kind": "occluview-private-align-acceptance",
+    "generated_at_utc": os.environ["PRIVATE_FINISHED"],
+    "started_at_utc": os.environ["PRIVATE_STARTED"],
+    "source": {
+        "git_sha": os.environ["PRIVATE_REVISION"],
+        "worktree": tree_state,
+        "worktree_diff_sha256": tree_digest,
+        "worktree_diff_identity": "git-diff-and-untracked-v2",
+    },
+    "toolchain": {
+        "rustc_version_verbose": os.environ["PRIVATE_RUSTC"],
+        "cargo_version": os.environ["PRIVATE_CARGO"],
+    },
+    "build": {
+        "profile": os.environ["PRIVATE_PROFILE"],
+        "default_features": False,
+        "features": os.environ["PRIVATE_FEATURES"].split(",") if os.environ["PRIVATE_FEATURES"] else [],
+        "test_target": "private_acceptance::private_acceptance_manifest",
+    },
+    "manifest_sha256": manifest_sha.hex(),
+    "corpus_content_sha256": corpus_digest.hexdigest(),
+    "executed_case_ids": case_ids,
+    "cases": receipt_cases,
+    "verdict": "passed",
+}
+pathlib.Path(os.environ["PRIVATE_RECEIPT"]).write_text(
+    json.dumps(receipt, indent=2, allow_nan=False) + "\n",
+    encoding="utf-8",
+)

@@ -1,11 +1,14 @@
-use super::bounded_capacity;
-use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
+use super::bounded_capacity;
+use crate::error::FormatError;
+
 pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
+    // Skip the "OFF BINARY\n" header (11 bytes), plus the '\r' of a CRLF
+    // line ending: the counts begin after the newline, never inside them.
     let header = b"OFF BINARY\n";
-    let cursor_start = header.len();
+    let cursor_start = header.len() + usize::from(bytes.starts_with(b"OFF BINARY\r\n"));
     if bytes.len() < cursor_start + 12 {
         return Err(FormatError::Truncated {
             format: "OFF (binary)",
@@ -37,7 +40,14 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     };
     let v_count = read_count(&mut cur)?;
     let f_count = read_count(&mut cur)?;
-    let _e_count = read_count(&mut cur)?;
+    let edge_count = read_i32(bytes, &mut cur)?;
+    if edge_count > 0 {
+        return Err(FormatError::Malformed {
+            format: "OFF (binary)",
+            offset: cur - 4,
+            reason: "edge records are not supported; expected an edge count of 0".to_string(),
+        });
+    }
 
     let mut positions: Vec<Vec3> = Vec::with_capacity(bounded_capacity::<Vec3>(
         v_count,

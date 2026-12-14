@@ -1,48 +1,32 @@
-use super::scene_types::{EntryContact, PreparedSceneEntry};
+use super::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
 use super::{PreparedScene, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate};
 use crate::contact_texture::GpuContactMaterial;
 use crate::gpu::GpuMesh;
 use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
 
-mod draw;
+pub(super) mod draw;
 mod sculpt_io;
 
-use sculpt_io::sync_entry_contact;
-
-/// Inputs for the display-only Sculpt surface feedback pass.
-pub struct SculptSurfaceFeedbackRequest<'a> {
-    renderer: &'a Renderer,
-    camera_bg: &'a wgpu::BindGroup,
-    clip_bg: &'a wgpu::BindGroup,
-    target_index: usize,
-    topology: &'a PreparedSceneTopology,
-}
-
-impl<'a> SculptSurfaceFeedbackRequest<'a> {
-    /// Build a request for the display-only Sculpt surface feedback pass on one prepared entry.
-    #[must_use]
-    pub fn new(
-        renderer: &'a Renderer,
-        camera_bg: &'a wgpu::BindGroup,
-        clip_bg: &'a wgpu::BindGroup,
-        target_index: usize,
-        topology: &'a PreparedSceneTopology,
+impl EntryContact {
+    fn upload(
+        renderer: &Renderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        source: &ContactPaintSource,
+        texture: Option<&GpuTexture>,
     ) -> Self {
         Self {
-            renderer,
-            camera_bg,
-            clip_bg,
-            target_index,
-            topology,
+            material: GpuContactMaterial::upload(renderer, device, queue, source.field(), texture),
+            revision: source.revision(),
         }
     }
 }
-/// Above this many touched vertices a sparse update writes the whole buffer.
-const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
 
 impl PreparedScene {
-    pub(super) fn upload(renderer: &Renderer, sources: &[PreparedSceneSource<'_>]) -> Self {
+    /// Upload a multi-mesh scene into GPU memory for repeated draws.
+    #[must_use]
+    pub fn prepare(renderer: &Renderer, sources: &[PreparedSceneSource<'_>]) -> Self {
         let device = renderer.device();
         let queue = renderer.queue();
         let entries = sources
@@ -58,15 +42,8 @@ impl PreparedScene {
                     .mesh
                     .texture()
                     .map(|texture| GpuTexture::upload(renderer, device, queue, texture));
-                let contact = source.contact.as_ref().map(|source| EntryContact {
-                    material: GpuContactMaterial::upload(
-                        renderer,
-                        device,
-                        queue,
-                        source.field(),
-                        texture.as_ref(),
-                    ),
-                    revision: source.revision(),
+                let contact = source.contact.as_ref().map(|paint| {
+                    EntryContact::upload(renderer, device, queue, paint, texture.as_ref())
                 });
                 PreparedSceneEntry {
                     mesh,
@@ -85,14 +62,12 @@ impl PreparedScene {
         Self { entries }
     }
 
-    /// Upload a multi-mesh scene into GPU memory for repeated draws.
-    #[must_use]
-    pub fn prepare(renderer: &Renderer, sources: &[PreparedSceneSource<'_>]) -> Self {
-        Self::upload(renderer, sources)
-    }
-
     /// Update uniforms, visibility, wireframe and contact paint without
-    /// re-uploading mesh buffers. Returns `false` when the scene must be rebuilt.
+    /// re-uploading mesh buffers.
+    ///
+    /// Returns `false` without writing anything when the entry count or a
+    /// topology identity differs, or when a layer requests wireframe without
+    /// stored wireframe indices; the caller must rebuild the scene.
     pub fn update(&mut self, renderer: &Renderer, updates: &[PreparedSceneUpdate]) -> bool {
         if self.entries.len() != updates.len() {
             return false;
@@ -128,4 +103,34 @@ impl PreparedScene {
         }
         true
     }
+
+    /// Number of GPU-resident layer entries.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Whether this prepared scene contains no layers.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+fn sync_entry_contact(
+    entry: &mut PreparedSceneEntry,
+    renderer: &Renderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    update: &PreparedSceneUpdate,
+) {
+    let wanted = update.contact.as_ref().map(ContactPaintSource::revision);
+    let bound = entry.contact.as_ref().map(|contact| contact.revision);
+    if wanted == bound {
+        return;
+    }
+    entry.contact = update
+        .contact
+        .as_ref()
+        .map(|source| EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref()));
 }

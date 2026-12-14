@@ -1,16 +1,18 @@
 //! Applying one transfer transaction to both documents.
 
 use std::collections::HashMap;
-use std::mem::size_of;
 
 use super::record::{DocumentDraft, MoveDirection};
-use crate::app::workspace::history::{TransferRecord, TransferredLayer};
+use crate::app::workspace::history::TransferRecord;
 use crate::app::workspace::state::{SceneSession, WorkspaceState};
 use crate::app::OccluViewApp;
 use crate::viewer::home_camera_for_scene;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 impl OccluViewApp {
+    /// Applies `record` in `direction` to both session documents.
+    ///
+    /// Each side is changed in a draft first; both documents are installed only after both drafts succeed.
     pub(super) fn apply_transfer_transaction(
         &mut self,
         record: &TransferRecord,
@@ -92,6 +94,9 @@ impl OccluViewApp {
     }
 }
 
+/// The two distinct sessions at `source_index` and `destination_index`, source first.
+///
+/// Panics when an index is out of bounds or the two indices are equal.
 fn two_sessions_mut(
     workspace: &mut WorkspaceState,
     source_index: usize,
@@ -105,6 +110,7 @@ fn two_sessions_mut(
         (&mut right[0], &mut left[destination_index])
     }
 }
+
 fn move_forward(
     source: &mut DocumentDraft,
     destination: &mut DocumentDraft,
@@ -188,6 +194,7 @@ fn move_forward(
     }
     Ok(())
 }
+
 fn move_backward(
     source: &mut DocumentDraft,
     destination: &mut DocumentDraft,
@@ -271,33 +278,40 @@ fn move_backward(
     }
     Ok(())
 }
+
 fn available_focus(requested: Option<SceneMeshId>, scene: &Scene) -> Option<SceneMeshId> {
     requested
         .filter(|id| scene.meshes().iter().any(|layer| layer.id() == *id))
         .or_else(|| scene.meshes().first().map(SceneMesh::id))
 }
+
 pub(super) fn opposite(direction: MoveDirection) -> MoveDirection {
     match direction {
         MoveDirection::Apply | MoveDirection::Redo => MoveDirection::Undo,
         MoveDirection::Undo => MoveDirection::Redo,
     }
 }
-pub(super) fn transfer_payload_bytes(record: &TransferRecord) -> usize {
-    let layers = record.layers.iter().fold(0usize, |bytes, item| {
-        bytes
-            .saturating_add(size_of::<TransferredLayer>())
-            .saturating_add(
-                item.source_path
-                    .as_ref()
-                    .map_or(0, |path| path.as_os_str().len()),
-            )
-    });
-    size_of::<TransferRecord>()
-        .saturating_add(layers)
-        .saturating_add(
-            record
-                .auto_created_destination
-                .as_ref()
-                .map_or(0, |destination| destination.name.len()),
-        )
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+    use super::{two_sessions_mut, SceneSession, WorkspaceState};
+
+    #[test]
+    fn two_sessions_mut_returns_source_then_destination_for_both_index_orders() {
+        let mut workspace = WorkspaceState::new(None, "first".to_owned());
+        let key = workspace.ids.allocate_scene().expect("second scene key");
+        let pane = workspace.ids.allocate_pane_id().expect("second pane id");
+        let session = SceneSession::new(key, pane, "second".to_owned(), None, &workspace.history);
+        workspace.scenes.push(session);
+
+        let (source, destination) = two_sessions_mut(&mut workspace, 0, 1);
+        assert_eq!(source.name, "first");
+        assert_eq!(destination.name, "second");
+
+        let (source, destination) = two_sessions_mut(&mut workspace, 1, 0);
+        assert_eq!(source.name, "second");
+        assert_eq!(destination.name, "first");
+    }
 }

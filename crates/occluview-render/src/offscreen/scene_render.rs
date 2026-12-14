@@ -1,3 +1,4 @@
+use super::prepared_scene::draw::uses_blended_pass;
 use super::{
     readback::padded_bytes_per_row,
     targets::{
@@ -18,7 +19,6 @@ impl Offscreen {
     /// # Errors
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure.
-    #[allow(clippy::unused_async)]
     pub async fn render_prepared_viewport(
         &self,
         scene: &PreparedScene,
@@ -35,17 +35,16 @@ impl Offscreen {
     }
 
     /// Render a multi-mesh scene offscreen.
-    /// Entries are uploaded for this call; `opacity` below 1 is written but not blended.
+    /// Entries with `opacity` below 0.999 use the blended pipeline.
     ///
     /// # Errors
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses `deadline`.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async)]
     pub async fn render_scene_with_deadline(
         &self,
         entries: &[SceneDrawEntry<'_>],
@@ -66,16 +65,25 @@ impl Offscreen {
         self.renderer.set_camera(camera);
         let camera_bg = self.renderer.camera_bind_group();
 
-        let mut uploaded: Vec<(GpuMesh, wgpu::Buffer, wgpu::BindGroup, MeshKind)> =
-            Vec::with_capacity(entries.len());
-        let mut texture_bind_groups: Vec<Option<&wgpu::BindGroup>> = Vec::with_capacity(entries.len());
+        let mut uploaded: Vec<(
+            GpuMesh,
+            wgpu::Buffer,
+            wgpu::BindGroup,
+            MeshKind,
+            Option<&wgpu::BindGroup>,
+        )> = Vec::with_capacity(entries.len());
         for entry in entries {
             let gpu_mesh = GpuMesh::upload(device, queue, entry.mesh);
             let uniform_buffer = self.renderer.mesh_uniform_buffer();
             queue.write_buffer(&uniform_buffer, 0, bytemuck::bytes_of(entry.uniform));
             let mesh_bg = self.renderer.mesh_bind_group(&uniform_buffer);
-            texture_bind_groups.push(entry.texture.map(|texture| &texture.bind_group));
-            uploaded.push((gpu_mesh, uniform_buffer, mesh_bg, entry.mesh.kind()));
+            uploaded.push((
+                gpu_mesh,
+                uniform_buffer,
+                mesh_bg,
+                entry.mesh.kind(),
+                entry.texture.map(|texture| &texture.bind_group),
+            ));
         }
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -113,11 +121,17 @@ impl Offscreen {
             multiview_mask: None,
         });
         let clip_bg = self.renderer.disabled_clip_bind_group();
-        for (index, (gpu_mesh, _, mesh_bg, kind)) in uploaded.iter().enumerate() {
-            let tex_bg = texture_bind_groups[index].unwrap_or(&self.texture_bind_group);
-            self.renderer.draw(
-                &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
-            );
+        for (index, (gpu_mesh, _, mesh_bg, kind, tex_bg)) in uploaded.iter().enumerate() {
+            let tex_bg = tex_bg.unwrap_or(&self.texture_bind_group);
+            if uses_blended_pass(entries[index].uniform.opacity) {
+                self.renderer.draw_transparent(
+                    &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
+                );
+            } else {
+                self.renderer.draw(
+                    &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
+                );
+            }
         }
         drop(rpass);
 
@@ -156,11 +170,11 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::too_many_lines,
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_scene_with_clip_with_deadline(
         &self,
         request: PreparedSceneClipRequest<'_>,
@@ -291,11 +305,11 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::too_many_lines,
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_viewport_with_overlay_with_deadline(
         &self,
         request: PreparedViewportRequest<'_>,
@@ -408,11 +422,11 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::too_many_lines,
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_viewport_with_clip_and_overlay_with_deadline(
         &self,
         request: PreparedViewportClipRequest<'_>,

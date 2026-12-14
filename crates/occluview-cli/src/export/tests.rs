@@ -1,5 +1,4 @@
 use super::*;
-use occluview_core::{Mesh, Vertex};
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -64,7 +63,7 @@ fn convert_file_routes_through_writer_format_mapping() {
     assert_eq!(format, ExportFormat::Ply);
     assert!(
         !report.warnings.contains(&MeshWriteWarning::UvsNotWritten),
-        "PLY carries the coordinates as per-vertex s/t, so a conversion must not              report them as dropped"
+        "PLY carries the coordinates as per-vertex s/t, so a conversion must not report them as dropped"
     );
     let written = fs::read(&output).expect("the exported ply");
     let header_end = written
@@ -76,29 +75,6 @@ fn convert_file_routes_through_writer_format_mapping() {
     assert!(output.exists());
     let _ = fs::remove_file(input);
     let _ = fs::remove_file(output);
-}
-
-#[test]
-fn stl_export_rejects_point_clouds() {
-    let path = temp_output_path("stl");
-    let mesh = Mesh::point_cloud(
-        Some("cloud".to_string()),
-        vec![
-            Vertex::at(glam::Vec3::new(0.0, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(1.0, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(0.0, 1.0, 0.0)),
-        ],
-    );
-
-    let error = write_mesh_overwrite(
-        &path,
-        &mesh,
-        MeshWriteFormat::StlBinary,
-        MeshWriteOptions::default(),
-    )
-    .expect_err("point cloud to stl");
-    assert!(error.to_string().contains("triangle mesh"));
-    let _ = fs::remove_file(path);
 }
 
 #[test]

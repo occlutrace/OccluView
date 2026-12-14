@@ -2,13 +2,15 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use minisign_verify::{PublicKey, Signature};
 use sha2::{Digest, Sha256};
 
+use super::signature::verify_signature;
 use super::{
-    AvailableUpdate, Manifest, PlatformArtifact, UpdateError, HTTP_TIMEOUT, MANIFEST_SCHEMA,
-    MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, PLATFORM, UPDATE_PUBKEYS,
+    AvailableUpdate, Manifest, PlatformArtifact, UpdateError, ARTIFACT_TIMEOUT, MANIFEST_SCHEMA,
+    MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES,
+    METADATA_TIMEOUT, PLATFORM, UPDATE_PUBKEYS,
 };
 
 /// Fetch and verify the manifest; `Ok(None)` when current or newer.
@@ -28,6 +30,9 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
 
 /// Fetch and verify a manifest from explicit URLs and keys; `Ok(None)` when
 /// `current_version` is current or newer.
+/// A signature is accepted when any key in `pubkeys` verifies it.
+/// A manifest whose `schema` is not one this build reads is refused as
+/// [`UpdateError::BadManifest`].
 ///
 /// # Errors
 ///
@@ -39,9 +44,9 @@ pub fn check_with(
     pubkeys: &[&str],
     current_version: &str,
 ) -> Result<Option<AvailableUpdate>, UpdateError> {
-    let agent = agent();
-    let manifest_bytes = fetch_bytes(&agent, manifest_url, 1024 * 1024)?;
-    let signature = fetch_bytes(&agent, manifest_sig_url, 64 * 1024)?;
+    let agent = metadata_agent();
+    let manifest_bytes = fetch_bytes(&agent, manifest_url, MAX_MANIFEST_BYTES)?;
+    let signature = fetch_bytes(&agent, manifest_sig_url, MAX_SIGNATURE_BYTES)?;
     verify_signature(pubkeys, &manifest_bytes, &signature)?;
 
     let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
@@ -72,12 +77,14 @@ pub fn check_with(
     }))
 }
 
-/// Download the installer into `dest_dir`; `progress` gets `(bytes_downloaded, total_bytes)`.
+/// Download and verify the installer for `update` into `dest_dir`, using
+/// [`UPDATE_PUBKEYS`].
+///
+/// `progress` and the returned path follow [`download_with`].
 ///
 /// # Errors
 ///
-/// Returns [`UpdateError`] when the update has no artifact for this platform, the
-/// directory is unsafe, the transfer fails, or the hash or signature does not match.
+/// See [`download_with`].
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -86,13 +93,26 @@ pub fn download_update(
     download_with(update, UPDATE_PUBKEYS, dest_dir, progress)
 }
 
-/// Download, verify, and rename an installer into `dest_dir` using explicit keys;
-/// `progress` gets `(bytes_downloaded, total_bytes)`.
+/// Download and verify the installer for `update` into `dest_dir`, using
+/// explicit trusted keys; a missing `dest_dir` is created.
+///
+/// The returned path is `dest_dir` joined with the last segment of the signed
+/// artifact URL, replacing a file of that name. `progress` receives cumulative
+/// `(bytes_downloaded, total_bytes)`; `total_bytes` is the announced
+/// `Content-Length`, `None` when the header is missing or unreadable, and a
+/// hint that does not bound the transfer.
 ///
 /// # Errors
 ///
-/// Returns [`UpdateError`] when the update has no artifact for this platform, the
-/// directory is unsafe, the transfer fails, or the hash or signature does not match.
+/// [`UpdateError::NoPlatformAsset`] without an artifact for [`PLATFORM`],
+/// [`UpdateError::BadManifest`] when the artifact URL has no plain file name,
+/// [`UpdateError::UnsafeDownloadDir`] when `dest_dir` is a symlink, not a
+/// directory, or writable by group or other (Unix only),
+/// [`UpdateError::ArtifactTooLarge`] when the body exceeds the artifact size
+/// limit, [`UpdateError::Http`] when the request fails, [`UpdateError::Io`]
+/// when the directory or file cannot be written or the body read fails, and
+/// [`UpdateError::BadHash`] or [`UpdateError::BadSignature`] when the transfer
+/// does not verify.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],
@@ -103,10 +123,9 @@ pub fn download_with(
         .artifact
         .as_ref()
         .ok_or(UpdateError::NoPlatformAsset)?;
-    let agent = agent();
-    let response = call_get(&agent, &artifact.url)?;
 
-    // The artifact name is untrusted: take the last URL segment, a plain name.
+    // The artifact name is untrusted: take the last URL segment, then reject `.`,
+    // `..`, empty names, and the separators Windows treats as a path.
     let file_name = artifact
         .url
         .rsplit('/')
@@ -116,10 +135,14 @@ pub fn download_with(
         })
         .ok_or_else(|| UpdateError::BadManifest("artifact URL has no file name".to_string()))?;
     prepare_download_dir(dest_dir)?;
+    let agent = artifact_agent();
+    let response = call_get(&agent, &artifact.url)?;
+
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));
 
-    // A failure past this point must not leave a `.partial` behind.
+    // Remove a failed `.partial`; a cleanup error is ignored because the next
+    // attempt truncates the same name.
     match stream_and_verify(
         response,
         &temp_path,
@@ -140,12 +163,17 @@ pub fn download_with(
     }
 }
 
+/// Artifact, trusted keys, and byte cap for one streamed download.
 pub(super) struct ArtifactVerification<'a> {
     pub(super) artifact: &'a PlatformArtifact,
     pub(super) pubkeys: &'a [&'a str],
     pub(super) max_bytes: u64,
 }
 
+/// Write the body to `temp_path`, failing as soon as it exceeds `max_bytes`, then
+/// check SHA-256 and the detached signature over the stored bytes. The caller
+/// removes a failed `temp_path`; the signature covers the whole file, so it is
+/// read back into memory.
 pub(super) fn stream_and_verify(
     response: ureq::http::Response<ureq::Body>,
     temp_path: &Path,
@@ -176,26 +204,21 @@ pub(super) fn stream_and_verify(
             break;
         }
         if read as u64 > max_bytes.saturating_sub(downloaded) {
-            return Err(UpdateError::Http(format!(
-                "update artifact exceeds the {max_bytes}-byte download limit"
-            )));
+            return Err(UpdateError::ArtifactTooLarge);
         }
         std::io::Write::write_all(&mut file, &buffer[..read])?;
         hasher.update(&buffer[..read]);
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Flush and sync so a buffered write failure surfaces before the hash is trusted.
+    // Flush and sync so a delayed write error surfaces before the file is read
+    // back for signature verification.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);
 
     let digest = hasher.finalize();
-    let mut actual = String::with_capacity(64);
-    for byte in digest {
-        use std::fmt::Write as _;
-        let _ = write!(actual, "{byte:02x}");
-    }
+    let actual = lower_hex(&digest);
     if actual != artifact.sha256 {
         return Err(UpdateError::BadHash);
     }
@@ -203,7 +226,24 @@ pub(super) fn stream_and_verify(
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
-/// Create the download directory; on Unix refuse a symlink, a non-directory, or group-writable dir.
+/// Read a stored artifact for verification, refusing more than `max_bytes`.
+pub(super) fn read_artifact(path: &Path, max_bytes: u64) -> Result<Vec<u8>, UpdateError> {
+    let file = std::fs::File::open(path)?;
+    if file.metadata()?.len() > max_bytes {
+        return Err(UpdateError::ArtifactTooLarge);
+    }
+    let mut bytes = Vec::new();
+    let mut reader = file.take(max_bytes.saturating_add(1));
+    reader.read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(UpdateError::ArtifactTooLarge);
+    }
+    Ok(bytes)
+}
+
+/// Create a missing download directory with mode `0o700`. On Unix, refuse an
+/// existing symlink, non-directory, or group- or other-writable directory; on
+/// other platforms the caller must pass a directory whose ACL excludes others.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -240,29 +280,42 @@ pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     }
 }
 
-pub(super) fn agent() -> ureq::Agent {
+fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
     let config = ureq::Agent::config_builder()
-        .timeout_global(Some(HTTP_TIMEOUT))
+        .timeout_global(Some(timeout))
+        .timeout_resolve(Some(METADATA_TIMEOUT))
+        .timeout_connect(Some(METADATA_TIMEOUT))
+        .timeout_recv_response(Some(METADATA_TIMEOUT))
         .max_redirects(5)
-        // HTTPS only, including redirect hops, so a manifest cannot downgrade the fetch.
+        // HTTPS only, including redirect hops. Unit tests allow loopback HTTP; the
+        // shipped build is covered by tests/plain_http_refused.rs.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
     ureq::Agent::new_with_config(config)
 }
 
+pub(super) fn metadata_agent() -> ureq::Agent {
+    agent_with_timeout(METADATA_TIMEOUT)
+}
+
+pub(super) fn artifact_agent() -> ureq::Agent {
+    agent_with_timeout(ARTIFACT_TIMEOUT)
+}
+
+/// GET `url`, retrying once when the connection was reset or aborted.
 fn call_get(
     agent: &ureq::Agent,
     url: &str,
 ) -> Result<ureq::http::Response<ureq::Body>, UpdateError> {
     let response = match agent.get(url).call() {
-        Err(error) if connection_failed(&error) => agent.get(url).call(),
+        Err(error) if is_connection_reset(&error) => agent.get(url).call(),
         result => result,
     };
     response.map_err(|error| UpdateError::Http(error.to_string()))
 }
 
-fn connection_failed(error: &ureq::Error) -> bool {
+fn is_connection_reset(error: &ureq::Error) -> bool {
     matches!(
         error,
         ureq::Error::Io(source)
@@ -273,6 +326,7 @@ fn connection_failed(error: &ureq::Error) -> bool {
     )
 }
 
+/// Fetch `url` and return at most `limit` bytes; a larger body is refused.
 pub(super) fn fetch_bytes(
     agent: &ureq::Agent,
     url: &str,
@@ -293,26 +347,23 @@ pub(super) fn fetch_bytes(
     Ok(bytes)
 }
 
-pub(super) fn verify_signature(
-    pubkeys: &[&str],
-    message: &[u8],
-    signature: &[u8],
-) -> Result<(), UpdateError> {
-    let signature_text = std::str::from_utf8(signature).map_err(|_| UpdateError::BadSignature)?;
-    let signature =
-        Signature::decode(signature_text.trim()).map_err(|_| UpdateError::BadSignature)?;
-    for pubkey in pubkeys {
-        let Ok(key) = PublicKey::from_base64(pubkey) else {
-            continue;
-        };
-        if key.verify(message, &signature, false).is_ok() {
-            return Ok(());
-        }
-    }
-    Err(UpdateError::BadSignature)
-}
-
+/// Parse a version string, tolerating a leading `v` and surrounding whitespace.
 pub(super) fn parse_version(raw: &str) -> Result<semver::Version, UpdateError> {
     semver::Version::parse(raw.trim().trim_start_matches('v'))
         .map_err(|error| UpdateError::BadManifest(format!("bad version {raw:?}: {error}")))
+}
+
+/// Lowercase hex SHA-256 of `bytes`.
+pub(super) fn sha256_hex(bytes: &[u8]) -> String {
+    lower_hex(&Sha256::digest(bytes))
+}
+
+fn lower_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+
+    let mut text = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(text, "{byte:02x}");
+    }
+    text
 }

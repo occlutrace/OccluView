@@ -1,6 +1,6 @@
 use glam::DVec3;
 
-use super::prepared_solid::DisjointSet;
+use super::disjoint_set::DisjointSet;
 use super::{invalid_input, RobustCsgError};
 
 /// Absolute tolerance on the total pairing cost; two pairings this close are ambiguous.
@@ -8,11 +8,16 @@ const FAN_PAIRING_TIE_TOLERANCE: f64 = 1.0e-10;
 /// Caps the permutation search at 8! pairings per fan edge.
 const MAX_EDGE_FAN_PAIRS: usize = 8;
 
+/// One triangle's use of a directed edge.
 #[derive(Clone, Copy)]
 pub(super) struct EdgeUse {
+    /// Triangle index in the recovered mesh.
     pub(super) triangle: usize,
+    /// Start vertex of the directed edge.
     pub(super) from: u64,
+    /// End vertex of the directed edge.
     pub(super) to: u64,
+    /// Vertex of this triangle opposite the edge.
     pub(super) opposite: u64,
 }
 
@@ -31,13 +36,22 @@ pub(super) fn pair_edge(
     Ok(())
 }
 
-/// Pairs a non-manifold edge fan by minimum radial cost; a tie is an error.
+/// Unions the triangle pairs chosen for a fan edge.
+fn union_pairs(components: &mut DisjointSet, pairs: &[(EdgeUse, EdgeUse)]) {
+    for (left, right) in pairs {
+        components.union(left.triangle, right.triangle);
+    }
+}
+
+/// Pairs a non-manifold edge fan, preferring uses that already share a recovered
+/// component and otherwise minimizing radial cost; a tie in cost is an error.
+/// Unions each chosen pair.
 pub(super) fn pair_edge_fan(
     edge: (u64, u64),
     uses: &[EdgeUse],
     positions: &[[f64; 3]],
     components: &mut DisjointSet,
-) -> Result<Vec<(EdgeUse, EdgeUse)>, RobustCsgError> {
+) -> Result<(), RobustCsgError> {
     let (forward, reverse): (Vec<_>, Vec<_>) = uses
         .iter()
         .copied()
@@ -52,7 +66,8 @@ pub(super) fn pair_edge_fan(
         return Err(invalid_input("non-manifold edge fan is too ambiguous"));
     }
     if let Some(pairs) = pair_fan_by_existing_components(&forward, &reverse, components) {
-        return Ok(pairs);
+        union_pairs(components, &pairs);
+        return Ok(());
     }
     let edge_start = indexed_position(positions, edge.0)?;
     let edge_end = indexed_position(positions, edge.1)?;
@@ -82,14 +97,19 @@ pub(super) fn pair_edge_fan(
     if search.ambiguous || search.best_selection.is_empty() {
         return Err(invalid_input("non-manifold edge fan pairing is ambiguous"));
     }
-    Ok(search
+    let pairs = search
         .best_selection
         .iter()
         .enumerate()
         .map(|(index, &reverse_index)| (forward[index], reverse[reverse_index]))
-        .collect())
+        .collect::<Vec<_>>();
+    union_pairs(components, &pairs);
+    Ok(())
 }
 
+/// Pairs forward and reverse uses that already share a recovered component.
+/// Returns `None` when a forward use has no unused reverse use in its component
+/// or more than one.
 fn pair_fan_by_existing_components(
     forward: &[EdgeUse],
     reverse: &[EdgeUse],
@@ -144,7 +164,8 @@ fn indexed_position(positions: &[[f64; 3]], index: u64) -> Result<DVec3, RobustC
         .ok_or_else(|| invalid_input("vertex index is out of range"))
 }
 
-/// Exhaustive permutation search for the minimum-cost fan pairing.
+/// Exhaustive permutation search for the minimum-cost fan pairing; a second
+/// pairing within `FAN_PAIRING_TIE_TOLERANCE` of the best sets `ambiguous`.
 struct FanPairSearch<'a> {
     costs: &'a [Vec<f64>],
     used: Vec<bool>,

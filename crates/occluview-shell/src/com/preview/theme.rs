@@ -1,10 +1,13 @@
-use super::super::{
-    w, RegCloseKey, RegOpenKeyExW, RegQueryValueExW, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, HKEY,
-    HKEY_CURRENT_USER, KEY_QUERY_VALUE, PCWSTR, REG_DWORD, REG_VALUE_TYPE,
+use windows::core::{w, PCWSTR};
+use windows::Win32::System::Registry::{
+    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
+    REG_DWORD, REG_VALUE_TYPE,
 };
 
-const PREVIEW_LIGHT_BACKGROUND_LINEAR: [f64; 4] = [0.80, 0.82, 0.84, 1.0];
-const PREVIEW_DARK_BACKGROUND_LINEAR: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+use crate::com::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+
+const PREVIEW_LIGHT_BACKGROUND_SRGB: [f64; 4] = [0.80, 0.82, 0.84, 1.0];
+const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 const PREVIEW_LIGHT_CANVAS_RGBA: [u8; 4] = [204, 209, 214, 255];
 const PREVIEW_DARK_CANVAS_RGBA: [u8; 4] = [0, 0, 0, 255];
 
@@ -15,10 +18,12 @@ pub(super) enum PreviewTheme {
 }
 
 impl PreviewTheme {
-    pub(super) const fn background_linear(self) -> [f64; 4] {
+    /// Clear color as sRGB-encoded RGBA in 0..1; the same 8-bit color as
+    /// `canvas_rgba`, stored by the frame target without gamma conversion.
+    pub(super) const fn background_srgb(self) -> [f64; 4] {
         match self {
-            Self::Light => PREVIEW_LIGHT_BACKGROUND_LINEAR,
-            Self::Dark => PREVIEW_DARK_BACKGROUND_LINEAR,
+            Self::Light => PREVIEW_LIGHT_BACKGROUND_SRGB,
+            Self::Dark => PREVIEW_DARK_BACKGROUND_SRGB,
         }
     }
 
@@ -85,5 +90,23 @@ fn query_registry_dword(hkey: HKEY, value_name: PCWSTR) -> Option<u32> {
         Some(u32::from_le_bytes(bytes))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{preview_theme_from_apps_use_light_theme, PreviewTheme};
+
+    #[test]
+    fn a_missing_apps_use_light_theme_value_means_light() {
+        assert_eq!(
+            preview_theme_from_apps_use_light_theme(Some(true)),
+            PreviewTheme::Light
+        );
+        assert_eq!(preview_theme_from_apps_use_light_theme(None), PreviewTheme::Light);
+        assert_eq!(
+            preview_theme_from_apps_use_light_theme(Some(false)),
+            PreviewTheme::Dark
+        );
     }
 }

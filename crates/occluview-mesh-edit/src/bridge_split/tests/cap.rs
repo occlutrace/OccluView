@@ -5,8 +5,10 @@ use crate::bridge_split::cap::{
     cap_surface_part_best_effort_with_provenance,
 };
 
-use crate::bridge_split::clip::{ClipProvenance, LineageKey, VertexLineage};
-use crate::{BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology};
+use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
+use crate::{
+    validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology,
+};
 
 #[test]
 fn thin_but_nonzero_cut_cap_remains_manufacturable() {
@@ -26,6 +28,7 @@ fn thin_but_nonzero_cut_cap_remains_manufacturable() {
 
     assert_eq!(loops, 1);
     assert_eq!(capped.triangle_count(), 4);
+    assert_eq!(validate_bridge_split_part(&capped), Ok(1));
 }
 
 #[test]

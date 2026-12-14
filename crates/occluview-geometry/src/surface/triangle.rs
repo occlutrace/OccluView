@@ -12,12 +12,17 @@ pub(super) fn canonical_bits(value: f64) -> u64 {
     }
 }
 
-/// Read one triangle's vertices, rejecting out-of-range or non-finite input.
+/// Read one triangle's three vertices. Returns `None` unless `ids` holds exactly
+/// three entries, each below `vertex_count` with a finite xyz triple at
+/// `3 * index` in `positions`.
 pub(super) fn read_triangle(
     positions: &[f32],
     vertex_count: usize,
     ids: &[u32],
 ) -> Option<[DVec3; 3]> {
+    if ids.len() != 3 {
+        return None;
+    }
     let mut corners = [DVec3::ZERO; 3];
     for (slot, &raw) in ids.iter().enumerate() {
         let vertex = usize::try_from(raw).ok()?;
@@ -40,4 +45,28 @@ pub(super) fn longest_edge(corners: &[DVec3; 3]) -> f64 {
     let b = (corners[2] - corners[1]).length();
     let c = (corners[0] - corners[2]).length();
     a.max(b).max(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_triangle;
+
+    #[test]
+    fn corner_lists_that_are_not_three_indices_are_rejected() {
+        let positions = [0.0; 9];
+        assert!(read_triangle(&positions, 3, &[0, 1]).is_none());
+        assert!(read_triangle(&positions, 3, &[0, 1, 2, 0]).is_none());
+        assert!(read_triangle(&positions, 3, &[0, 1, 2]).is_some());
+    }
+
+    #[test]
+    fn triangles_with_out_of_range_or_non_finite_corners_are_rejected() {
+        let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        assert!(read_triangle(&positions, 2, &[0, 1, 2]).is_none());
+        assert!(read_triangle(&positions[..8], 3, &[0, 1, 2]).is_none());
+        let mut non_finite = positions;
+        non_finite[4] = f32::NAN;
+        assert!(read_triangle(&non_finite, 3, &[0, 1, 2]).is_none());
+        assert!(read_triangle(&positions, 3, &[0, 1, 2]).is_some());
+    }
 }

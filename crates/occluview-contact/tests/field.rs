@@ -192,6 +192,90 @@ fn the_measurement_is_bit_identical_across_runs_and_thread_counts() {
     );
 }
 
+/// Per-call probe baseline: build the index, then call `nearest` once per vertex.
+#[allow(clippy::cast_possible_truncation)]
+fn per_call_probe(subject: &support::Mesh, antagonist: &support::Mesh) -> Vec<f32> {
+    let index =
+        occluview_geometry::surface::SurfaceIndex::build(antagonist.soup()).expect("index");
+    let penetration_eps = f64::from(0.001_f32);
+    subject
+        .positions
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|position| {
+            let point = glam::DVec3::new(
+                f64::from(position[0]),
+                f64::from(position[1]),
+                f64::from(position[2]),
+            );
+            index.nearest(point, SEARCH_RADIUS_MM).map_or(NO_CONTACT_MM, |hit| {
+                let delta = point - hit.point;
+                let signed = delta.dot(hit.normal);
+                if signed < -penetration_eps {
+                    return signed as f32;
+                }
+                let gap = delta.length();
+                if gap <= SEARCH_RADIUS_MM {
+                    gap as f32
+                } else {
+                    NO_CONTACT_MM
+                }
+            })
+        })
+        .collect()
+}
+
+/// Wall-clock smoke: run deliberately, on a quiet machine. The per-vertex
+/// baseline calls `nearest` once per vertex; the reused-scratch probe must
+/// match it bit for bit and stay below the midpoint of the two measured times.
+#[test]
+#[ignore = "wall-clock smoke: run deliberately, on a quiet machine"]
+fn contact_field_probe_reuses_one_scratch_per_worker() {
+    let subject = plate(20.0, 20.0, 400, 400, 0.0, false);
+    let mut antagonist = plate(25.0, 25.0, 400, 400, 0.0, false);
+    for vertex in antagonist.positions.as_chunks_mut::<3>().0 {
+        vertex[2] = -0.1 - 0.02 * vertex[0];
+    }
+
+    let baseline_started = std::time::Instant::now();
+    let baseline_subject = per_call_probe(&subject, &antagonist);
+    let baseline_antagonist = per_call_probe(&antagonist, &subject);
+    let baseline_ms = baseline_started.elapsed().as_secs_f64() * 1000.0;
+
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .expect("a one-thread pool");
+    let measured = pool.install(|| {
+        compute_contact_field(
+            subject.soup(),
+            antagonist.soup(),
+            ContactSettings::default(),
+            &occluview_geometry::surface::CancelFlag::new(),
+        )
+    });
+
+    assert_eq!(
+        bits(&measured.subject_signed_mm),
+        bits(&baseline_subject),
+        "the reused-scratch probe changed the subject field"
+    );
+    assert_eq!(
+        bits(&measured.antagonist_signed_mm),
+        bits(&baseline_antagonist),
+        "the reused-scratch probe changed the antagonist field"
+    );
+    let ceiling_ms = (baseline_ms + measured.diagnostics.worker_ms) / 2.0;
+    assert!(
+        measured.diagnostics.worker_ms < ceiling_ms,
+        "the reused-scratch probe took {:.1} ms, not below the {:.1} ms midpoint of the {:.1} ms per-call baseline",
+        measured.diagnostics.worker_ms,
+        ceiling_ms,
+        baseline_ms
+    );
+}
+
 #[test]
 fn a_job_cancelled_before_start_measures_nothing() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
@@ -307,4 +391,65 @@ fn a_negative_or_nonfinite_search_radius_uses_the_default() {
             "radius {radius} must fall back to the default"
         );
     }
+}
+
+#[test]
+fn a_penetration_beyond_the_default_reach_is_unmeasured_until_the_setting_widens_it() {
+    let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
+    let above = plate(5.0, 5.0, 10, 10, 0.7, false);
+
+    let default = field(&subject, &above);
+    assert!(
+        default
+            .subject_signed_mm
+            .iter()
+            .all(|value| *value == NO_CONTACT_MM),
+        "0.7 mm of penetration is out of the default {SEARCH_RADIUS_MM} mm reach"
+    );
+
+    let wide = field_with(
+        &subject,
+        &above,
+        ContactSettings {
+            search_radius_mm: 1.0,
+            ..ContactSettings::default()
+        },
+    );
+    assert!(
+        wide.subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) + 0.7).abs() < 1e-4),
+        "a 1.0 mm setting reaches the 0.7 mm penetration"
+    );
+    assert_eq!(
+        wide.diagnostics.subject_penetrating,
+        u32::try_from(subject.vertex_count()).unwrap(),
+        "every vertex is counted as penetrating"
+    );
+}
+
+#[test]
+fn a_small_gap_gate_does_not_hide_deeper_penetration() {
+    let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
+    let above = plate(5.0, 5.0, 10, 10, 0.1, false);
+    let measured = field_with(
+        &subject,
+        &above,
+        ContactSettings {
+            search_radius_mm: 0.05,
+            ..ContactSettings::default()
+        },
+    );
+
+    assert!(
+        measured
+            .subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) + 0.1).abs() < 1e-4),
+        "0.05 mm gate still searches penetration to {SEARCH_RADIUS_MM} mm"
+    );
+    assert_eq!(
+        measured.diagnostics.subject_penetrating,
+        u32::try_from(subject.vertex_count()).unwrap()
+    );
 }

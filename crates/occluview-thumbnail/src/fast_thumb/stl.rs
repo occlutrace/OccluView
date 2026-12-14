@@ -1,9 +1,25 @@
-use super::{
-    sample_stride, FormatError, Mesh, RobustBoundsSampler, SurfaceGridCluster, Vec3, Vertex,
-    CLUSTER_GRID_CELLS, ROBUST_BOUNDS_SAMPLE_LIMIT, STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE,
-    STL_TRIANGLE_SIZE,
+use glam::Vec3;
+use occluview_core::{Mesh, Vertex};
+use occluview_formats::FormatError;
+
+use super::cluster::{
+    sample_stride, RobustBoundsSampler, SurfaceGridCluster, CLUSTER_GRID_CELLS,
+    ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
 
+/// Bytes in the fixed header.
+pub(super) const STL_HEADER_SIZE: usize = 80;
+
+/// Bytes in the little-endian triangle count.
+const STL_COUNT_SIZE: usize = 4;
+
+/// Bytes in one triangle record.
+const STL_TRIANGLE_SIZE: usize = 50;
+
+/// Offset of the first triangle record.
+pub(super) const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
+
+/// Read a binary STL surrogate; a cluster with no surface returns `Err(Deferred)`.
 pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if bytes.len() < STL_FIRST_TRIANGLE_OFFSET {
         return Err(FormatError::Truncated {
@@ -36,26 +52,13 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     for triangle_index in 0..actual_count {
         let (normal, a, b, c) = decode_stl_triangle(bytes, triangle_index)?;
         let color = [255, 255, 255, 255];
-        cluster.push_triangle(
-            Vertex {
-                position: a,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-            Vertex {
-                position: b,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-            Vertex {
-                position: c,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-        );
+        let vertex = |position: [f32; 3]| Vertex {
+            position,
+            normal,
+            color,
+            uv: [0.0, 0.0],
+        };
+        cluster.push_triangle(vertex(a), vertex(b), vertex(c));
     }
 
     if cluster.triangle_count() == 0 {
@@ -117,6 +120,10 @@ fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatE
     })
 }
 
+/// Triangles the payload can supply: the declared count when the buffer holds every
+/// declared 50-byte record, otherwise the largest whole number of records present.
+/// A partial record is an error; bytes past the declared count are ignored.
+/// Callers have checked `bytes.len() >= STL_FIRST_TRIANGLE_OFFSET`.
 fn available_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
     let declared_end = STL_FIRST_TRIANGLE_OFFSET + declared_count * STL_TRIANGLE_SIZE;
     if bytes.len() >= declared_end {

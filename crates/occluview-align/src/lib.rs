@@ -12,7 +12,9 @@
 //! per-vertex [`Validity`] before treating a small deviation as agreement.
 //!
 //! Geometry is borrowed in the caller's authored frame. Only the exclusion mask
-//! is written, and a [`CancelFlag`] stops long passes.
+//! is written. A [`CancelFlag`] ends long passes early; a cancelled [`deviation`]
+//! pass still returns a full map, with [`Validity::OutOfReach`] where cancellation
+//! stopped measurement.
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
 
@@ -43,4 +45,10 @@ pub use rigid::Rigid;
 pub use sample::bounds_of;
 pub use search::search_alignment;
 pub use search_control::SearchControl;
-pub use search_result::*;
+pub use search_result::{
+    AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
+    CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason, FamilyEvidence,
+    InputCheck, InputField, MeshInput, Metric, MissingReason, NormalPolicy, PointPair,
+    RefinementTermination, RegionPolicy, ResidualSummary, SearchProfile, SearchProvenance,
+    SearchSettings, SearchWork, SeedOrigin,
+};

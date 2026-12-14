@@ -1,28 +1,35 @@
-use crate::offscreen::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
-use crate::offscreen::{
-    PreparedScene, PreparedSceneTopology, PreparedSceneUpdate, SculptBufferUpdateStats,
-    SculptTopologyDelta,
-};
-use super::SPARSE_WRITE_MAX_TOUCHED_VERTICES;
-use crate::contact_texture::GpuContactMaterial;
-use crate::gpu::SculptGeometry;
-use crate::pipeline::Renderer;
-use occluview_core::{MeshKind, Vertex};
 use std::mem::size_of;
 
+use occluview_core::{MeshKind, Vertex};
+
+use crate::offscreen::{PreparedScene, PreparedSceneTopology};
+use crate::offscreen::scene_types::PreparedSceneEntry;
+use crate::gpu::{SculptBufferUpdateStats, SculptGeometry, SculptTopologyDelta};
+use crate::pipeline::Renderer;
+
+/// Above this many touched vertices a sparse update writes the whole buffer.
+const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
+
 impl PreparedScene {
-    /// Overwrite the matching entry's vertex buffer; `false` if no match or count differs.
+    /// First entry whose topology equals `topology`.
+    fn entry(&self, topology: &PreparedSceneTopology) -> Option<&PreparedSceneEntry> {
+        self.entries.iter().find(|entry| entry.topology == *topology)
+    }
+
+    /// First entry whose topology equals `topology`.
+    fn entry_mut(&mut self, topology: &PreparedSceneTopology) -> Option<&mut PreparedSceneEntry> {
+        self.entries.iter_mut().find(|entry| entry.topology == *topology)
+    }
+
+    /// Overwrite the vertex buffer of the first entry matching `topology`; `false`
+    /// if no match or count differs.
     pub fn write_entry_vertices(
         &self,
         renderer: &Renderer,
         topology: &PreparedSceneTopology,
         vertices: &[Vertex],
     ) -> bool {
-        let Some(entry) = self
-            .entries
-            .iter()
-            .find(|entry| entry.topology == *topology)
-        else {
+        let Some(entry) = self.entry(topology) else {
             return false;
         };
         if u32::try_from(vertices.len()) != Ok(entry.mesh.vertex_count) {
@@ -34,8 +41,11 @@ impl PreparedScene {
         true
     }
 
-    /// Overwrite vertices at `touched` (strictly ascending); contiguous ids coalesce and above
-    /// `SPARSE_WRITE_MAX_TOUCHED_VERTICES` the whole buffer is written. `false` if no match or bad.
+    /// Overwrite the first entry matching `topology` at the vertex ids in `touched`,
+    /// which must be strictly ascending. Contiguous ids coalesce into one write;
+    /// more than `SPARSE_WRITE_MAX_TOUCHED_VERTICES` ids writes the whole buffer.
+    /// Returns `false` when `touched` is not strictly ascending, an id is out of
+    /// range, no entry matches, or the vertex count differs.
     pub fn write_entry_vertices_sparse(
         &self,
         renderer: &Renderer,
@@ -49,15 +59,7 @@ impl PreparedScene {
         {
             return false;
         }
-        debug_assert!(
-            touched.windows(2).all(|pair| pair[0] < pair[1]),
-            "write_entry_vertices_sparse requires strictly ascending touched ids"
-        );
-        let Some(entry) = self
-            .entries
-            .iter()
-            .find(|entry| entry.topology == *topology)
-        else {
+        let Some(entry) = self.entry(topology) else {
             return false;
         };
         if u32::try_from(vertices.len()) != Ok(entry.mesh.vertex_count) {
@@ -96,17 +98,16 @@ impl PreparedScene {
         true
     }
 
-    /// Apply appended vertices and changed face rows to an existing triangle entry.
+    /// Apply appended and moved vertices and rewired faces from `delta` to the
+    /// first entry matching `topology`. Returns `None` when no entry matches, the entry
+    /// is not a triangle mesh, or the delta is rejected by the buffer validation.
     pub fn write_entry_sculpt_delta(
         &mut self,
         renderer: &Renderer,
         topology: &PreparedSceneTopology,
         delta: &SculptTopologyDelta,
     ) -> Option<SculptBufferUpdateStats> {
-        let entry = self
-            .entries
-            .iter_mut()
-            .find(|entry| entry.topology == *topology)?;
+        let entry = self.entry_mut(topology)?;
         if entry.kind != MeshKind::TriangleMesh {
             return None;
         }
@@ -115,7 +116,11 @@ impl PreparedScene {
             .write_sculpt_delta(renderer.device(), renderer.queue(), delta, entry.wireframe)
     }
 
-    /// Reconcile a newly prepared entry with the live sculpt arrays.
+    /// Replace the vertex and index buffers of the first entry matching
+    /// `topology` from the live sculpt arrays, and rebuild its wireframe rows
+    /// when the entry draws wireframe. Returns `None` when no entry matches, the
+    /// entry is not a triangle mesh, or the geometry is rejected by the buffer
+    /// validation.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,
@@ -123,10 +128,7 @@ impl PreparedScene {
         vertices: &[Vertex],
         indices: &[u32],
     ) -> Option<SculptBufferUpdateStats> {
-        let entry = self
-            .entries
-            .iter_mut()
-            .find(|entry| entry.topology == *topology)?;
+        let entry = self.entry_mut(topology)?;
         if entry.kind != MeshKind::TriangleMesh {
             return None;
         }
@@ -140,40 +142,4 @@ impl PreparedScene {
             },
         )
     }
-
-    /// Number of GPU-resident layer entries.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    /// Whether this prepared scene contains no layers.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-}
-
-pub(super) fn sync_entry_contact(
-    entry: &mut PreparedSceneEntry,
-    renderer: &Renderer,
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    update: &PreparedSceneUpdate,
-) {
-    let wanted = update.contact.as_ref().map(ContactPaintSource::revision);
-    let bound = entry.contact.as_ref().map(|contact| contact.revision);
-    if wanted == bound {
-        return;
-    }
-    entry.contact = update.contact.as_ref().map(|source| EntryContact {
-        material: GpuContactMaterial::upload(
-            renderer,
-            device,
-            queue,
-            source.field(),
-            entry.texture.as_ref(),
-        ),
-        revision: source.revision(),
-    });
 }

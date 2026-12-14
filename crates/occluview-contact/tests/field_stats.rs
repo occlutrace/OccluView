@@ -1,5 +1,5 @@
-//! What a reading counts: patches, contacts and area. Each test asserts a value
-//! known by construction from its geometry.
+//! What a reading counts: contact clusters, area, and penetration depth. Each
+//! test asserts a value known by construction from its geometry.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
@@ -31,6 +31,24 @@ fn a_single_contact_reads_its_own_area_and_one_mark() {
         measured.stats.deepest_mm, 0.0,
         "a gap that never closes has no depth to report"
     );
+}
+
+#[test]
+fn a_gap_above_the_touch_tolerance_contributes_no_area() {
+    let subject = plate(5.0, 5.0, 10, 10, 0.0, false);
+    let antagonist = plate(6.0, 6.0, 12, 12, -0.03, false);
+    let measured = field(&subject, &antagonist);
+
+    assert!(
+        measured
+            .subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) - 0.03).abs() < 1e-5),
+        "every vertex reads the 0.03 mm gap"
+    );
+    assert_eq!(measured.stats.contact_area_mm2, 0.0);
+    assert_eq!(measured.stats.contacts, 0);
+    assert_eq!(measured.stats.deepest_mm, 0.0);
 }
 
 /// Two contacts four millimeters apart stay two.

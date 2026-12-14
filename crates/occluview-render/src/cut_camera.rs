@@ -97,7 +97,9 @@ pub fn cut_view_camera_focused(
     )
 }
 
-/// As above with an explicit up; pass the basis that drew the contour.
+/// Orthographic camera at `focus` framed to `half_extent`, with `up_hint` projected
+/// into the plane and a degenerate hint falling back to a world axis. `half_extent`
+/// is floored at 0.1 and `scene_extent` at `half_extent`; both are in millimeters.
 #[must_use]
 pub fn cut_view_camera_focused_with_up(
     plane: &ClipPlane,

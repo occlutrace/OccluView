@@ -1,5 +1,6 @@
-use super::*;
 use std::path::{Path, PathBuf};
+
+use super::*;
 
 pub(crate) fn one_triangle_binary_stl() -> Vec<u8> {
     one_triangle_binary_stl_with_x_offset(0.0)
@@ -31,20 +32,10 @@ fn sparse_file(directory: &Path, name: &str, len: u64) -> PathBuf {
     path
 }
 
-fn tempdir() -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "occluview-dispatch-{}-{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    std::fs::create_dir_all(&base).expect("temp dir");
-    base
-}
-
 #[test]
 fn a_file_above_the_limit_is_refused_before_it_is_read() {
-    let directory = tempdir();
-    let path = sparse_file(&directory, "huge.stl", 4096);
+    let directory = tempfile::tempdir().expect("tempdir");
+    let path = sparse_file(directory.path(), "huge.stl", 4096);
 
     // `FileBytes` has no `Debug` on purpose: a whole scan must not be printable.
     let Err(error) = read_file_bytes_with_limit(&path, 2048) else {
@@ -58,19 +49,17 @@ fn a_file_above_the_limit_is_refused_before_it_is_read() {
         }
         other => panic!("expected TooLarge, got {other:?}"),
     }
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]
 fn a_file_exactly_at_the_limit_is_read() {
-    let directory = tempdir();
-    let path = sparse_file(&directory, "exact.stl", 4096);
+    let directory = tempfile::tempdir().expect("tempdir");
+    let path = sparse_file(directory.path(), "exact.stl", 4096);
 
     let bytes = read_file_bytes_with_limit(&path, 4096).expect("read");
 
     assert_eq!(bytes.as_slice().len(), 4096);
     assert_eq!(bytes.extension(), "stl");
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]
@@ -82,6 +71,7 @@ fn files_are_batched_by_byte_budget_and_parallelism() {
     assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
     assert!(import_batches(&[], 1024, 2).is_empty());
     assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
+    assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
 }
 
 #[test]
@@ -129,10 +119,10 @@ fn read_file_bytes_returns_extension_and_contents() {
 
 #[test]
 fn read_file_bytes_dispatches_with_its_extension() {
-    let bytes = one_triangle_binary_stl();
+    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
     let dir = tempfile::tempdir().expect("tempdir");
-    let path = dir.path().join("tri.stl");
-    std::fs::write(&path, &bytes).expect("write");
+    let path = dir.path().join("tri.obj");
+    std::fs::write(&path, bytes).expect("write");
 
     let file_bytes = read_file_bytes(&path).expect("read file bytes");
     let mesh = file_bytes.dispatch().expect("dispatch file bytes");

@@ -7,6 +7,7 @@ use crate::app::state_tool::ToolState;
 use crate::app::state_ui::SceneUiState;
 use crate::live_viewport::SharedLiveViewport;
 
+/// One open scene and its document, render, tool, and UI state.
 pub(in crate::app) struct SceneSession {
     pub(in crate::app) key: SceneKey,
     pub(in crate::app) pane: PaneId,
@@ -15,6 +16,7 @@ pub(in crate::app) struct SceneSession {
     pub(in crate::app) render: RenderState,
     pub(in crate::app) tools: ToolState,
     pub(in crate::app) presentation: SceneUiState,
+    /// Set on user activity in a scene; undo keeps an auto-created destination that carries it.
     pub(in crate::app) preserve_on_transfer_undo: bool,
 }
 
@@ -53,6 +55,7 @@ impl SceneSession {
     }
 }
 
+/// One scene as listed in tabs and scene menus: stable key, pane, and display name.
 #[derive(Clone)]
 pub(in crate::app) struct SceneSummary {
     pub(in crate::app) key: SceneKey,

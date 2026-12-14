@@ -1,23 +1,32 @@
 //! Pairs of points whose surroundings look alike; the consensus stage decides
 //! which pairs agree on one motion.
 
-use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 use rayon::prelude::*;
+
+use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Match {
+    /// Ordinal in the moving cloud.
     pub moving: u32,
+    /// Ordinal in the fixed cloud.
     pub fixed: u32,
-    pub distance: f32,
-    pub mutual: bool,
+    /// Sum of squared differences of the two descriptions.
+    distance: f32,
+    /// Whether the forward and backward search both chose this pair.
+    mutual: bool,
 }
 
+/// Descriptor entries per distance block.
 const BLOCK: usize = 24;
-/// Fixed lane count keeps the sum order, and the result, machine-independent.
+
+/// Fixed lane count fixes the summation order inside each block.
 const SUMS_PER_BLOCK: usize = 8;
+
+// The chunked sums read whole descriptor blocks and whole lanes.
 const _: () = assert!(DESCRIPTOR_LEN.is_multiple_of(BLOCK) && BLOCK.is_multiple_of(SUMS_PER_BLOCK));
 
-/// Squared distance, abandoned once it passes `limit`.
+/// Squared distance, or a value above `limit` once the running sum passes it.
 fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     let mut total = 0f32;
     for (left, right) in a
@@ -46,8 +55,13 @@ fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     total
 }
 
-/// Closest `to` description for each `stride`-th `from`, with its distance.
-fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -> Vec<Option<(u32, f32)>> {
+/// Closest `to` description for each `stride`-th entry of `from`; entries
+/// skipped by the stride are `None`.
+fn nearest_descriptions(
+    from: &[Descriptor],
+    to: &[Descriptor],
+    stride: usize,
+) -> Vec<Option<(u32, f32)>> {
     from.par_iter()
         .enumerate()
         .map(|(ordinal, description)| {
@@ -67,7 +81,9 @@ fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -
         .collect()
 }
 
-/// At most `limit` pairs, mutual ones first, then by rising distance.
+/// At most `limit` pairs, mutual ones first, then rising distance, ties by
+/// moving and then fixed ordinal.
+/// `asked` bounds the source descriptors sampled per side; zero still samples the first.
 pub(super) fn match_descriptions(
     moving: &[Descriptor],
     fixed: &[Descriptor],
@@ -130,10 +146,7 @@ mod tests {
     fn description(seed: u32) -> Descriptor {
         let mut out = [0f32; DESCRIPTOR_LEN];
         for (slot, value) in out.iter_mut().enumerate() {
-            #[allow(clippy::cast_precision_loss)]
-            {
-                *value = (((seed * 31 + slot as u32 * 17) % 97) as f32) / 97.;
-            }
+            *value = (((seed * 31 + slot as u32 * 17) % 97) as f32) / 97.;
         }
         out
     }
@@ -158,5 +171,15 @@ mod tests {
         let some: Vec<_> = (0..4).map(description).collect();
         assert!(match_descriptions(&some, &[], 10, 10).is_empty());
         assert!(match_descriptions(&[], &some, 10, 10).is_empty());
+    }
+
+    #[test]
+    fn a_zero_asked_budget_still_samples_the_first_entry() {
+        let moving: Vec<_> = (0..4).map(description).collect();
+        let fixed: Vec<_> = (0..4).map(description).collect();
+        let matches = match_descriptions(&moving, &fixed, 0, 10);
+        assert_eq!(matches.len(), 1);
+        assert_eq!((matches[0].moving, matches[0].fixed), (0, 0));
+        assert!(matches[0].mutual);
     }
 }

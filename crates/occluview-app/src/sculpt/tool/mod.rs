@@ -1,35 +1,45 @@
 //! State for interactive sculpt brushes.
 
-use crate::sculpt::sculpt_kernel::BrushSession;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep};
-#[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushStroke, DabDose};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, RwLock};
+use std::thread;
+
 use eframe::egui;
 use glam::Affine3A;
 use occluview_core::{Mesh, Scene, SceneMeshId, Vertex};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
-use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, RwLock};
-use std::thread;
+
+use crate::sculpt::sculpt_kernel::{
+    BrushMode, BrushRayStep, BrushSession, BrushStrokeOutcome,
+};
+#[cfg(test)]
+use crate::sculpt::sculpt_kernel::{BrushStroke, DabDose};
+use crate::sculpt::sculpt_worker::SculptWorker;
 
 mod catalog;
 mod scale;
 pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 
+/// Seconds between repeated dabs while the pointer is held still.
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
+/// Refused pointer samples retained for replay during one stroke.
 pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+
+/// Input, background session and pending work for the sculpt brush.
 #[derive(Default)]
 pub(crate) struct SculptTool {
     pub(crate) armed: Option<SculptToolKind>,
     /// Background kernel kept alive across strokes on the same layer.
     pub(crate) worker: Option<SculptWorker>,
     pub(crate) stroke: Option<StrokeState>,
+    /// Presses waiting for a session, in pointer order.
     pub(crate) pending_presses: VecDeque<PendingSculptPress>,
+    /// A finish was requested while the worker was busy; completed after it drains.
     pub(crate) finish_requested: bool,
+    /// The last finish could not queue its stroke; retried on the next frame.
     pub(crate) finish_retry: bool,
     /// Pending undo or redo: `Some(true)` is redo; waits for sculpt to finish.
     pub(crate) pending_history: Option<bool>,
@@ -270,6 +280,7 @@ impl Drop for SculptTool {
     }
 }
 
+/// One prepared brush session over a layer: kernel state, display shadow and transform.
 pub(crate) struct SculptSession {
     pub(crate) layer_id: SceneMeshId,
     /// Topology identity when prepared; a change forces re-preparation.
@@ -282,8 +293,10 @@ pub(crate) struct SculptSession {
     pub(crate) world_to_local: Affine3A,
     /// Mesh-local mm per world mm.
     pub(crate) local_per_world: f32,
+    /// A dab in the open stroke changed geometry; consumed at Finish.
     pub(crate) dirty_stroke: bool,
     pub(crate) topology_dirty_stroke: bool,
+    /// Pre-stroke mesh captured by the first dab; the undo baseline at Finish.
     pub(crate) stroke_start_mesh: Option<Arc<Mesh>>,
 }
 
@@ -294,9 +307,10 @@ pub(crate) struct SculptPickState {
     pub(crate) indices: Vec<u32>,
 }
 
+/// A dab failure that ends the session.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum DabFailure {
-    /// The shadow lock was poisoned; no consistent undo baseline exists.
+    /// The shadow lock was poisoned; the live geometry is unreadable.
     ShadowPoisoned,
     ShadowShapeMismatch {
         shadow_count: usize,
@@ -308,6 +322,7 @@ pub(crate) enum DabFailure {
     },
 }
 
+/// One dab's result: published vertex and triangle changes, or a terminal failure.
 #[derive(Default)]
 pub(crate) struct DabOutcome {
     pub(crate) touched: Vec<usize>,
@@ -364,16 +379,8 @@ impl SculptSession {
         if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
             return None;
         }
-        if self.stroke_start_mesh.is_none() {
-            match self.snapshot_mesh() {
-                Ok(snapshot) => self.stroke_start_mesh = Some(snapshot),
-                Err(failure) => {
-                    return Some(DabOutcome {
-                        failure: Some(failure),
-                        ..DabOutcome::default()
-                    });
-                }
-            }
+        if let Err(outcome) = self.ensure_stroke_baseline() {
+            return Some(outcome);
         }
         let outcome = match cancel {
             Some(cancel) => self
@@ -383,33 +390,7 @@ impl SculptSession {
                 .session
                 .apply_dab(stroke, mode, tip, axis, dose),
         };
-        let topology_changed = outcome.topology_changed();
-        if outcome.touched_vertices.is_empty() && !topology_changed {
-            return Some(DabOutcome::default());
-        }
-        let dirty_triangles = outcome.dirty_triangles;
-        // The kernel reports positions and normals in one touched list.
-        if let Err(failure) = self.patch_shadow(
-            &outcome.touched_vertices,
-            &[],
-            outcome.topology_delta.as_ref(),
-        ) {
-            return Some(DabOutcome {
-                touched: Vec::new(),
-                dirty_triangles: Vec::new(),
-                topology_delta: None,
-                failure: Some(failure),
-            });
-        }
-        self.dirty_stroke = true;
-        self.topology_dirty_stroke |= topology_changed;
-        let touched = outcome.touched_vertices;
-        Some(DabOutcome {
-            touched,
-            dirty_triangles,
-            topology_delta: outcome.topology_delta,
-            failure: None,
-        })
+        Some(self.publish_outcome(outcome))
     }
 
     pub(crate) fn apply_ray_step_cancellable(
@@ -421,45 +402,56 @@ impl SculptSession {
         if cancel.load(Ordering::Relaxed) {
             return None;
         }
-        if self.stroke_start_mesh.is_none() {
-            match self.snapshot_mesh() {
-                Ok(snapshot) => self.stroke_start_mesh = Some(snapshot),
-                Err(failure) => {
-                    return Some(DabOutcome {
-                        failure: Some(failure),
-                        ..DabOutcome::default()
-                    });
-                }
-            }
+        if let Err(outcome) = self.ensure_stroke_baseline() {
+            return Some(outcome);
         }
         let outcome = self
             .session
             .apply_ray_step_cancellable(step, elapsed_ms, cancel)?;
+        Some(self.publish_outcome(outcome))
+    }
+
+    /// Snapshot the pre-stroke mesh once; `Err` is the terminal dab outcome.
+    fn ensure_stroke_baseline(&mut self) -> Result<(), DabOutcome> {
+        if self.stroke_start_mesh.is_some() {
+            return Ok(());
+        }
+        match self.snapshot_mesh() {
+            Ok(snapshot) => {
+                self.stroke_start_mesh = Some(snapshot);
+                Ok(())
+            }
+            Err(failure) => Err(DabOutcome {
+                failure: Some(failure),
+                ..DabOutcome::default()
+            }),
+        }
+    }
+
+    /// Record one kernel outcome in the session and map it for the caller.
+    fn publish_outcome(&mut self, outcome: BrushStrokeOutcome) -> DabOutcome {
         let topology_changed = outcome.topology_changed();
         if outcome.touched_vertices.is_empty() && !topology_changed {
-            return Some(DabOutcome::default());
+            return DabOutcome::default();
         }
         let dirty_triangles = outcome.dirty_triangles;
         if let Err(failure) = self.patch_shadow(
             &outcome.touched_vertices,
-            &[],
             outcome.topology_delta.as_ref(),
         ) {
-            return Some(DabOutcome {
-                touched: Vec::new(),
-                dirty_triangles: Vec::new(),
-                topology_delta: None,
+            return DabOutcome {
                 failure: Some(failure),
-            });
+                ..DabOutcome::default()
+            };
         }
         self.dirty_stroke = true;
         self.topology_dirty_stroke |= topology_changed;
-        Some(DabOutcome {
+        DabOutcome {
             touched: outcome.touched_vertices,
             dirty_triangles,
             topology_delta: outcome.topology_delta,
             failure: None,
-        })
+        }
     }
 
     /// The layer mesh as a cold undo baseline; caches rebuild on restore.
@@ -482,11 +474,11 @@ impl SculptSession {
             })
     }
 
-    /// Copy touched positions and normals into the shadow; colour and UV stay.
-    pub(crate) fn patch_shadow(
+    /// Copy moved positions and normals into the shadow, appending vertices a
+    /// remesh minted. Color and UV stay untouched.
+    fn patch_shadow(
         &mut self,
         moved: &[usize],
-        normal_vertices: &[usize],
         topology_delta: Option<&SculptTopologyDelta>,
     ) -> Result<(), DabFailure> {
         let mut shadow = self
@@ -513,7 +505,6 @@ impl SculptSession {
         }
         if let Some(vertex_id) = moved
             .iter()
-            .chain(normal_vertices.iter())
             .copied()
             .find(|&vertex_id| vertex_id >= live_count)
         {
@@ -536,13 +527,11 @@ impl SculptSession {
             target.position = source.position;
             target.normal = source.normal;
         }
-        for &vertex_id in normal_vertices {
-            shadow[vertex_id].normal = live[vertex_id].normal;
-        }
         Ok(())
     }
 }
 
+/// One open drag: the last accepted ray and any retained input.
 pub(crate) struct StrokeState {
     pub(crate) layer_id: SceneMeshId,
     pub(crate) last_pointer: [f32; 2],
@@ -563,6 +552,7 @@ pub(crate) struct RetainedSculptSample {
 
 impl StrokeState {
     /// Retain one refused sample; adjacent continuations collapse into the newest.
+    /// Returns `false` when the queue is full and the sample is dropped.
     pub(crate) fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
         if let Some(previous) = self.retained_samples.back_mut() {
             let both_travel = !previous.step.hold && !sample.step.hold;

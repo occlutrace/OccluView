@@ -14,6 +14,8 @@ const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
 
 impl OccluViewApp {
     /// Resolve where a live layer drag would land; preview and release share it.
+    /// Precedence: scene tab, new-scene control, chrome or Layers panel (cancel), pane canvas,
+    /// split edge; a previous split edge stays active within `EDGE_DROP_ZONE_RELEASE_MARGIN` outside its band.
     fn resolve_layer_drop_target(
         &self,
         ctx: &egui::Context,
@@ -79,6 +81,7 @@ impl OccluViewApp {
             _ => None,
         }
     }
+
     pub(super) fn finish_layer_drag(
         &mut self,
         ctx: &egui::Context,
@@ -131,6 +134,7 @@ impl OccluViewApp {
             None => {}
         }
     }
+
     fn create_scene_for_layer_transfer(&mut self, payload: LayerDragPayload, side: SplitSide) {
         let Ok(scene) = self.workspace.ids.allocate_scene() else {
             return;
@@ -143,6 +147,7 @@ impl OccluViewApp {
             TransferDestination::CreateBeside { scene, pane, side },
         );
     }
+
     fn queue_layer_transfer(
         &mut self,
         payload: LayerDragPayload,
@@ -156,6 +161,7 @@ impl OccluViewApp {
                 layers: LayerIds::one(payload.layer),
             });
     }
+
     pub(super) fn show_layer_drag_preview(
         &mut self,
         ui: &mut egui::Ui,
@@ -219,6 +225,7 @@ impl OccluViewApp {
         });
         Self::paint_layer_drag_ghost(ui.painter(), pointer, &payload, target.is_some());
     }
+
     fn paint_layer_drag_ghost(
         painter: &egui::Painter,
         at: egui::Pos2,
@@ -273,6 +280,7 @@ impl OccluViewApp {
             crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
         );
     }
+
     fn paint_layer_drop_label(
         &self,
         painter: &egui::Painter,
@@ -280,6 +288,7 @@ impl OccluViewApp {
         workspace_rect: Rect,
     ) {
         let rect = target.rect();
+        // A short target (tab or thin band) cannot hold the label pill.
         if rect.height() <= 60.0 {
             return;
         }
@@ -307,6 +316,7 @@ impl OccluViewApp {
             crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
         );
     }
+
     /// Name of the scene a drop would land in.
     fn layer_drop_label(&self, target: LayerDropTarget) -> Option<String> {
         match target {

@@ -1,5 +1,5 @@
 use super::{
-    desired_render_extent_px, egui, mesh_editor_overlay, orbit_delta_from_drag, pick_scene_point,
+    desired_render_extent_px, egui, overlay, orbit_delta_from_drag, pick_scene_point,
     render_extent_change_requires_rerender, viewport_orbit_drag_active, viewport_pan_drag_active,
     zoom_factor_from_scroll, MeshSelectionDrag, SceneContext,
 };
@@ -321,7 +321,7 @@ impl SceneContext<'_> {
         }
 
         // Single-click face picks belong to the Edit Mesh tab's un-armed tool.
-        if self.tools.editor_tab == mesh_editor_overlay::EditorTab::EditMesh
+        if self.tools.editor_tab == overlay::EditorTab::EditMesh
             && !gizmo_click
             && !self.document.edit_mode.lasso_armed()
             && response.clicked_by(egui::PointerButton::Primary)
@@ -391,7 +391,7 @@ impl SceneContext<'_> {
         pan_drag_active: bool,
     ) {
         let drag_allowed = self.document.edit_mode.has_active_session()
-            && self.tools.editor_tab == mesh_editor_overlay::EditorTab::EditMesh
+            && self.tools.editor_tab == overlay::EditorTab::EditMesh
             && !pan_drag_active
             && !ctx.input(|input| {
                 input.pointer.button_down(egui::PointerButton::Secondary)

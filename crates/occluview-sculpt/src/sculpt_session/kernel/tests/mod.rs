@@ -1,7 +1,10 @@
 mod dab;
-mod fairing;
 mod fixtures;
+mod local_surface;
+mod path;
 mod raycast;
+mod remesh;
 mod remesh_history;
 mod smooth_relax;
+mod spacing;
 mod walls;

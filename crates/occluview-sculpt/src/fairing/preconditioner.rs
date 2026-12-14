@@ -53,7 +53,8 @@ impl ModifiedIncompleteCholesky {
             }
         }
         for k in 0..diagonal.len() {
-            // Row-sum preserving: dropped entries go to both diagonals; the floor touches the factor only.
+            // Row-sum preserving: dropped entries go to both diagonals; the
+            // floor touches the factor only.
             let pivot = factor.pivot[k].max(diagonal[k] * 1e-12).sqrt();
             factor.pivot[k] = pivot;
             let column = &by_column[column_start[k]..column_start[k + 1]];
@@ -79,7 +80,7 @@ impl ModifiedIncompleteCholesky {
         factor
     }
 
-    /// Solve `L L^T z = r` in place by forward then back substitution.
+    /// Solve `L L^T z = r` into `out` by forward then back substitution.
     pub(super) fn apply(&self, residual: &[DVec3], out: &mut Vec<DVec3>) {
         out.clear();
         out.extend_from_slice(residual);
@@ -98,5 +99,25 @@ impl ModifiedIncompleteCholesky {
                 out[j] -= value * self.lower[entry];
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apply_solves_the_two_row_system() {
+        let operator = FreeOperator {
+            row_start: vec![0, 1, 2],
+            column: vec![1, 0],
+            weight: vec![1.0, 1.0],
+        };
+        let preconditioner = ModifiedIncompleteCholesky::new(&operator, &[2.0, 2.0]);
+        let residual = [DVec3::X, DVec3::ZERO];
+        let mut solution = Vec::new();
+        preconditioner.apply(&residual, &mut solution);
+        assert!((solution[0] - DVec3::X * (2.0 / 3.0)).length() < 1e-12);
+        assert!((solution[1] - DVec3::X * (1.0 / 3.0)).length() < 1e-12);
     }
 }

@@ -1,9 +1,10 @@
-//! Tests for the Align Scans click model in `align_tool.rs`.
+//! Tests for the Align Scans click model.
 #![allow(clippy::expect_used)]
 
-use crate::align::align_tool::{AlignPoint, AlignTool, ClickOutcome};
 use glam::Vec3;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+
+use super::{AlignPoint, AlignTool, ClickOutcome};
 
 /// Three distinct layer ids from a real scene.
 fn ids() -> [SceneMeshId; 3] {

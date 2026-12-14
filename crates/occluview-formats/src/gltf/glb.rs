@@ -7,11 +7,12 @@ const MAGIC: &[u8; 4] = b"glTF";
 const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
 const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
-/// Split a GLB into its JSON bytes and the optional BIN chunk.
+/// Split a GLB into its JSON chunk and the optional BIN chunk. Each present chunk
+/// borrows from `bytes`; an absent BIN chunk is the empty slice.
 ///
 /// # Errors
 /// [`FormatError`] on a bad header, chunk layout or length.
-pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
+pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
     if bytes.len() < 12 || &bytes[..4] != MAGIC {
         return Err(FormatError::BadSignature {
             format: "glTF (GLB)",
@@ -34,12 +35,12 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
             got: bytes.len(),
         });
     }
-    if total_len < 12 || total_len != bytes.len() {
+    if total_len != bytes.len() {
         return Err(malformed("GLB length does not match the complete file"));
     }
 
     let mut cursor = 12usize;
-    let mut json_chunk: Option<Vec<u8>> = None;
+    let mut json_chunk: Option<&[u8]> = None;
     let mut bin_chunk: Option<&[u8]> = None;
     let mut chunk_index = 0;
     while cursor < total_len {
@@ -79,7 +80,7 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
                         "GLB contains a duplicate or misplaced JSON chunk",
                     ));
                 }
-                json_chunk = Some(bytes[payload_start..payload_end].to_vec());
+                json_chunk = Some(&bytes[payload_start..payload_end]);
             }
             BIN_CHUNK_TYPE => {
                 if bin_chunk.is_some() || chunk_index != 1 {
@@ -103,7 +104,7 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
     Ok((json, bin_chunk.unwrap_or(&[])))
 }
 
-/// Read 4 little-endian bytes as `u32`; the caller bounds-checks.
+/// Read 4 little-endian bytes as `u32`; callers pass exactly four bytes.
 fn u32_from(b: &[u8]) -> u32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     u32::from_le_bytes(arr)
@@ -111,7 +112,7 @@ fn u32_from(b: &[u8]) -> u32 {
 
 /// Build a minimal valid GLB.
 #[cfg(test)]
-pub fn build_glb(json: &[u8], bin: &[u8]) -> Vec<u8> {
+pub(super) fn build_glb(json: &[u8], bin: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&2u32.to_le_bytes());
@@ -203,6 +204,16 @@ mod tests {
     }
 
     #[test]
+    fn split_borrows_the_json_chunk_from_the_input() {
+        let glb = build_glb(b"{}", &[]);
+        let (json, _) = split(&glb).expect("valid");
+        assert!(
+            (glb.as_ptr() as usize..glb.as_ptr() as usize + glb.len())
+                .contains(&(json.as_ptr() as usize))
+        );
+    }
+
+    #[test]
     fn rejects_bad_magic() {
         assert!(split(b"XXXX....").is_err());
     }
@@ -242,5 +253,36 @@ mod tests {
         let (parsed_json, bin) = split(&bytes).expect("valid despite unknown chunk");
         assert_eq!(parsed_json, b"{}  ");
         assert!(bin.is_empty());
+    }
+
+    #[test]
+    fn rejects_a_bin_chunk_that_is_not_the_second_chunk() {
+        let json = b"{}";
+        let json_pad = (4 - (json.len() % 4)) % 4;
+        let unknown = [7_u8; 4];
+        let bin = [1_u8, 2, 3, 4];
+        let total = 12 + 8 + json.len() + json_pad + 8 + unknown.len() + 8 + bin.len();
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&2_u32.to_le_bytes());
+        bytes.extend_from_slice(&u32::try_from(total).expect("length").to_le_bytes());
+        bytes.extend_from_slice(&u32::try_from(json.len() + json_pad).expect("json length").to_le_bytes());
+        bytes.extend_from_slice(&JSON_CHUNK_TYPE.to_le_bytes());
+        bytes.extend_from_slice(json);
+        bytes.extend(std::iter::repeat_n(b' ', json_pad));
+        bytes.extend_from_slice(&u32::try_from(unknown.len()).expect("unknown length").to_le_bytes());
+        bytes.extend_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
+        bytes.extend_from_slice(&unknown);
+        bytes.extend_from_slice(&u32::try_from(bin.len()).expect("bin length").to_le_bytes());
+        bytes.extend_from_slice(&BIN_CHUNK_TYPE.to_le_bytes());
+        bytes.extend_from_slice(&bin);
+        assert!(split(&bytes).is_err(), "the BIN chunk must be second");
+
+        let mut duplicated = build_glb(b"{}", &bin);
+        let second_bin = duplicated[24..].to_vec();
+        duplicated.extend_from_slice(&second_bin);
+        let total = u32::try_from(duplicated.len()).expect("length");
+        duplicated[8..12].copy_from_slice(&total.to_le_bytes());
+        assert!(split(&duplicated).is_err(), "a second BIN chunk is invalid");
     }
 }

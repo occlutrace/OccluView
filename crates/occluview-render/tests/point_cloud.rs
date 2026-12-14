@@ -5,28 +5,10 @@
 mod common;
 
 use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline,
+    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, point_cloud_mesh,
+    test_render_deadline,
 };
-use glam::Vec3;
-use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::Offscreen;
-
-/// A small point cloud: 5 points spread across the view.
-fn point_cloud_mesh() -> Mesh {
-    use occluview_core::MeshKind;
-    let mut b = MeshBuilder::new();
-    for (x, y) in [
-        (-0.5, -0.5),
-        (0.5, -0.5),
-        (0.0, 0.5),
-        (-0.3, 0.0),
-        (0.3, 0.0),
-    ] {
-        b.push_vertex(Vertex::at(Vec3::new(x, y, 0.0)).with_normal(Vec3::Z));
-    }
-    let _ = MeshKind::PointCloud; // document intent
-    b.as_point_cloud().build().expect("valid point cloud")
-}
 
 fn render_point_cloud_to_pixels() -> Vec<u8> {
     let _gpu = gpu_test_lock();

@@ -1,3 +1,7 @@
+//! ASCII OFF reader: `OFF` header, counts, `x y z` vertices, and n-gon faces.
+//! Faces with fewer than three corners are skipped; larger faces are
+//! fan-triangulated.
+
 use super::bounded_capacity;
 use crate::error::FormatError;
 use glam::Vec3;
@@ -12,7 +16,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let mut lines = text.lines();
     // Counts may follow the keyword or sit on the next line.
     let first = lines.next().unwrap_or_default();
-    // `OFFST`/`OFF ST` is the with-normals variant.
+    // A `ST` marker between `OFF` and the counts is skipped.
     let keyword_tail = first
         .trim_start()
         .strip_prefix("OFF")
@@ -48,27 +52,21 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         .parse()
         .map_err(|_| malformed_ascii("bad face count"))?;
     if let Some(edge_count) = counts.next() {
-        let _: usize = edge_count
+        let _: i64 = edge_count
             .parse()
             .map_err(|_| malformed_ascii("bad edge count"))?;
     }
 
-    let mut positions: Vec<Vec3> =
-        Vec::with_capacity(bounded_capacity::<Vec3>(v_count, bytes.len()));
+    let mut builder = MeshBuilder::new()
+        .with_name("OFF")
+        .from_input_of(bytes.len());
     let mut lexer = Lexer::new(lines);
 
     for _ in 0..v_count {
         let x = lexer.next_f32()?;
         let y = lexer.next_f32()?;
         let z = lexer.next_f32()?;
-        positions.push(Vec3::new(x, y, z));
-    }
-
-    let mut builder = MeshBuilder::new()
-        .with_name("OFF")
-        .from_input_of(bytes.len());
-    for p in &positions {
-        builder.push_vertex(Vertex::at(*p));
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, z)));
     }
 
     for _ in 0..f_count {
@@ -79,6 +77,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             }
             continue;
         }
+        // The token stream has no byte position, so the whole input bounds the reservation.
         let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len()));
         for k in 0..n {
             let idx = lexer.next_u32()?;
@@ -110,14 +109,14 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
 /// Whitespace-split token stream; skips comments and blank lines.
 struct Lexer<'a> {
     lines: std::str::Lines<'a>,
-    tokens: std::vec::IntoIter<&'a str>,
+    tokens: std::str::SplitWhitespace<'a>,
 }
 
 impl<'a> Lexer<'a> {
     fn new(lines: std::str::Lines<'a>) -> Self {
         Self {
             lines,
-            tokens: Vec::new().into_iter(),
+            tokens: "".split_whitespace(),
         }
     }
 
@@ -141,6 +140,8 @@ impl<'a> Lexer<'a> {
             if let Some(t) = self.tokens.next() {
                 return Ok(t);
             }
+            // End of input; the token stream does not measure a byte position, so
+            // both counts stay 0 (also at the counts line, line 30).
             let line = self.lines.next().ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
                 expected: 0,
@@ -150,7 +151,7 @@ impl<'a> Lexer<'a> {
             if trimmed.is_empty() || trimmed.starts_with('#') {
                 continue;
             }
-            self.tokens = trimmed.split_whitespace().collect::<Vec<_>>().into_iter();
+            self.tokens = trimmed.split_whitespace();
         }
     }
 }

@@ -1,3 +1,9 @@
+use std::path::PathBuf;
+
+use rayon::prelude::*;
+
+use occluview_core::{Scene, SceneMesh};
+
 use super::{
     FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES,
     read_file_bytes_with_limit,
@@ -8,9 +14,6 @@ use crate::memory::{
     SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_scene_estimate, estimate_file_peak_bytes,
 };
 use crate::probe::FormatKind;
-use occluview_core::{Scene, SceneMesh};
-use rayon::prelude::*;
-use std::path::{Path, PathBuf};
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
 
@@ -48,7 +51,7 @@ pub(crate) fn import_batches(
     batches
 }
 
-/// Read multiple files into a [`Scene`]. Errors carry the failing path.
+/// Read multiple files into a [`Scene`] in the order given.
 ///
 /// # Errors
 /// Returns the failing path with the [`FormatError`] that stopped the import.
@@ -56,12 +59,12 @@ pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
     read_files_with_memory_budget(paths, 0)
 }
 
-/// Read files into a scene, reserving `retained_scene_bytes` for layers the caller holds.
-/// Errors carry the failing path and its [`FormatError`].
+/// Read files into a scene in the order given, reserving `retained_scene_bytes`
+/// for layers the caller holds.
 ///
 /// # Errors
-/// Returns the failing path with a [`FormatError`] when a file cannot be read
-/// or parsed or the memory budget is exceeded.
+/// Returns the failing path with a [`FormatError`] when a file cannot be read,
+/// parsed, or admitted under the memory budget.
 pub fn read_files_with_memory_budget(
     paths: &[PathBuf],
     retained_scene_bytes: u64,
@@ -91,7 +94,7 @@ pub fn read_files_with_memory_budget(
         }
         let batch_paths = &paths[batch.clone()];
         let inputs = read_batch_inputs(batch_paths, current_scene_bytes)?;
-        let admitted = admit_batch(inputs, current_scene_bytes, &batch_paths[0])?;
+        let admitted = admit_batch(inputs, current_scene_bytes)?;
         let meshes = parse_batch(admitted);
         for result in meshes {
             let loaded = result?;
@@ -103,6 +106,7 @@ pub fn read_files_with_memory_budget(
     Ok(scene)
 }
 
+/// File sizes for batch grouping; an unreadable path counts as zero and fails when the batch is read.
 fn file_sizes(paths: &[PathBuf]) -> Vec<u64> {
     paths
         .iter()
@@ -168,14 +172,14 @@ fn read_batch_inputs(
 fn admit_batch(
     inputs: Vec<(PathBuf, FileBytes)>,
     current_scene_bytes: u64,
-    fallback_path: &Path,
 ) -> PathResult<Vec<AdmittedInput>> {
     let raw_batch_bytes = inputs.iter().fold(0_u64, |total, (_, bytes)| {
         total.saturating_add(u64::try_from(bytes.as_slice().len()).unwrap_or(u64::MAX))
     });
-    let first_path = inputs
-        .first()
-        .map_or_else(|| fallback_path.to_path_buf(), |(path, _)| path.clone());
+    let Some((first_path, _)) = inputs.first() else {
+        return Ok(Vec::new());
+    };
+    let first_path = first_path.clone();
     let mut admitted = Vec::with_capacity(inputs.len());
     let mut estimated_batch_bytes = 0_u64;
     for (path, bytes) in inputs {

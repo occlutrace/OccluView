@@ -1,5 +1,7 @@
 //! Search start motions: the ones given and the ones the two surfaces suggest.
 
+use glam::{DMat3, DQuat, DVec3};
+
 use super::cloud::Cloud;
 use super::consensus::{consensus, Hypothesis, Pairing};
 use super::descriptor::{describe, Descriptor};
@@ -9,14 +11,19 @@ use super::solve::eigen;
 use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
-use glam::{DMat3, DQuat, DVec3};
 
 /// Radii of the two descriptions, in cloud spacings.
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
+
 /// Points of each side that ask for a look-alike.
 const ASKED_PER_SIDE: usize = 4_000;
+
+/// Most descriptor pairs passed to consensus.
 const MATCH_LIMIT: usize = 6_000;
+
+/// Most motions requested from the consensus stage.
 const MOTION_LIMIT: usize = 12;
+
 /// Probes over which two poses are compared.
 const COMPARED: usize = 512;
 
@@ -28,12 +35,13 @@ pub(super) struct Start {
     pub proposal: u32,
     /// -1 when the surfaces are to meet facing opposite ways.
     pub sign: f64,
-    /// Kept past `most` unless it duplicates a kept start.
+    /// Kept past `most` by the shortlist unless it duplicates a kept start.
     pub given: bool,
     pub support: f64,
     pub termination: RefinementTermination,
 }
 
+/// Starts in proposal order with per-family ordinals.
 #[derive(Default)]
 pub(super) struct Starts(pub Vec<Start>);
 
@@ -58,7 +66,8 @@ impl Starts {
     }
 }
 
-/// RMS distance between where two poses put the probes; zero when `probes` is empty.
+/// RMS distance between where two poses put the probes, over up to `COMPARED`
+/// probes at a fixed stride; zero when `probes` is empty.
 pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     let stride = probes.len().div_ceil(COMPARED).max(1);
     let (mut sum, mut count) = (0., 0.);
@@ -75,7 +84,9 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts more than `same` apart, plus given starts.
+/// Keep the best-supported `most` starts, no two with the same facing sign closer
+/// than `same`, plus given starts that duplicate no kept one. Ties break by family
+/// order, then proposal.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -96,7 +107,8 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Proper rotations carrying the principal axes of one cloud onto the other's, centres together.
+/// Poses turning the principal axes of `moving` onto those of `fixed` with the
+/// centers brought together; four axis-sign variants, minus any non-finite pose.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -134,9 +146,10 @@ pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     .collect()
 }
 
+/// A cloud with its shape descriptions at the two search radii.
 pub(super) struct Described<'a> {
-    pub cloud: &'a Cloud,
-    pub descriptions: Vec<Descriptor>,
+    cloud: &'a Cloud,
+    descriptions: Vec<Descriptor>,
 }
 
 impl<'a> Described<'a> {
@@ -149,7 +162,9 @@ impl<'a> Described<'a> {
     }
 }
 
-/// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite ways.
+/// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite
+/// ways. Empty when `stop` fires before consensus; otherwise the motions found so
+/// far are returned.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,
@@ -160,7 +175,8 @@ pub(super) fn look_alike(
     if stop() {
         return Vec::new();
     }
-    let matches = match_descriptions(&moving.descriptions, &fixed.descriptions, ASKED_PER_SIDE, MATCH_LIMIT);
+    let matches =
+        match_descriptions(&moving.descriptions, &fixed.descriptions, ASKED_PER_SIDE, MATCH_LIMIT);
     let pairs: Vec<Pairing> = matches
         .iter()
         .map(|found| {
@@ -182,7 +198,9 @@ pub(super) fn look_alike(
     consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
-/// The operator's landmarks as a motion in the work frame, or why they give none.
+/// The operator's landmarks as a motion in the work frame.
+///
+/// `None` when no pairs were given; `Some(Err)` when the fit refuses them.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,
@@ -284,6 +302,19 @@ mod tests {
     }
 
     #[test]
+    fn opposite_facing_starts_survive_a_shortlist_at_the_same_pose() {
+        let probes = probes(10);
+        let mut starts = vec![
+            start(0., 10., SeedOrigin::FeatureSame),
+            start(0., 9., SeedOrigin::FeatureSame),
+        ];
+        starts[1].sign = -1.;
+        shortlist(&mut starts, &probes, 1., 2);
+        assert_eq!(starts.len(), 2);
+        assert!(starts.iter().any(|start| start.sign < 0.));
+    }
+
+    #[test]
     fn starts_are_numbered_within_their_origin() {
         let mut starts = Starts::default();
         starts.add(Rigid::IDENTITY, SeedOrigin::Start, 1.);
@@ -329,5 +360,19 @@ mod tests {
             .map(|pose| pose.apply(probe).distance(truth.apply(probe)))
             .fold(f64::INFINITY, f64::min);
         assert!(best < 0.2, "{best}");
+    }
+
+    #[test]
+    fn a_support_tie_shortlists_by_family_then_proposal() {
+        let probes = probes(100);
+        let mut starts = vec![
+            start(10., 5., SeedOrigin::PrincipalFrame),
+            start(20., 5., SeedOrigin::FeatureSame),
+            start(30., 5., SeedOrigin::FeatureSame),
+        ];
+        starts[1].proposal = 1;
+        shortlist(&mut starts, &probes, 1., 2);
+        let kept: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
+        assert_eq!(kept, [30., 20.]);
     }
 }

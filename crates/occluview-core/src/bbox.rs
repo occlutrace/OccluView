@@ -1,5 +1,6 @@
-//! Axis-aligned bounding box, used for camera framing, scale-bar sizing and
-//! ray picking.
+//! Axis-aligned bounding box used for camera framing, cut-view sizing and ray
+//! picking.
+//!
 //! Coordinates and reported sizes are in millimeters. `center`, `size` and
 //! `half_diagonal` assume a non-empty box.
 
@@ -17,9 +18,10 @@ pub struct Aabb {
 }
 
 impl Aabb {
-    /// Where a ray first meets this box, or `None` on a miss. A ray starting
-    /// inside returns its own origin. Empty boxes and non-finite input return
-    /// `None`.
+    /// Where a ray first meets this box, or `None` on a miss. Expects a
+    /// unit-length `direction`; a component at or below `f32::EPSILON` counts as
+    /// parallel to that axis. A ray starting inside returns its own origin.
+    /// Empty boxes and non-finite input return `None`.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         if self.is_empty()
@@ -105,7 +107,9 @@ impl Aabb {
         self.enclose_point(other.min).enclose_point(other.max)
     }
 
-    /// True when the box bounds no points, as [`Aabb::EMPTY`] does.
+    /// True when `min.x > max.x`, the empty state [`Aabb::EMPTY`] starts in.
+    /// The other axes are not checked, so `from_min_max` must receive ordered
+    /// corners.
     #[inline]
     #[must_use]
     pub fn is_empty(self) -> bool {
@@ -165,6 +169,22 @@ mod tests {
         assert_eq!(b.min, Vec3::new(-1.0, 0.0, -3.0));
         assert_eq!(b.max, Vec3::new(2.0, 4.0, 0.0));
         assert_eq!(b.center(), Vec3::new(0.5, 2.0, -1.5));
+    }
+
+    #[test]
+    fn enclose_box_unions_two_boxes() {
+        let a = Aabb::from_min_max(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0));
+        let b = Aabb::from_min_max(Vec3::new(-1.0, 1.0, 2.0), Vec3::new(4.0, 5.0, 6.0));
+        let union = a.enclose_box(b);
+        assert_eq!(union.min, Vec3::new(-1.0, 0.0, 0.0));
+        assert_eq!(union.max, Vec3::new(4.0, 5.0, 6.0));
+    }
+
+    #[test]
+    fn enclose_box_treats_an_empty_box_as_identity() {
+        let box_ = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        assert_eq!(Aabb::EMPTY.enclose_box(box_), box_);
+        assert_eq!(box_.enclose_box(Aabb::EMPTY), box_);
     }
 
     #[test]

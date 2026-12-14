@@ -12,7 +12,9 @@ use crate::ui::ui_theme;
 const READOUT_OFFSET: f32 = 14.0;
 
 impl SceneContext<'_> {
-    /// Show the measured contact value under the pointer.
+    /// Paints the field value under the pointer, blended from the hit triangle's
+    /// corner readings, with the ramp color at that value. Draws nothing when the
+    /// pointer is busy, outside the viewport, or over an unmeasured triangle.
     pub(in crate::app) fn show_contact_hover(
         &mut self,
         ui: &mut egui::Ui,
@@ -79,10 +81,7 @@ impl SceneContext<'_> {
                 locale: &self.ui.locale,
                 reading,
                 accent,
-                unit: match self.persistence.settings.unit_display {
-                    crate::app_settings::UnitDisplay::Millimeters => ContactLengthUnit::Millimeters,
-                    crate::app_settings::UnitDisplay::Inches => ContactLengthUnit::Inches,
-                },
+                unit: super::contact_length_unit(self.persistence.settings.unit_display),
             },
         );
     }
@@ -93,7 +92,7 @@ struct Readout<'a> {
     viewport: egui::Rect,
     locale: &'a crate::i18n::LocaleManager,
     reading: ContactReading,
-    /// Exact surface colour at this reading; `None` outside the painted band.
+    /// Ramp color at this reading; `None` outside the painted band.
     accent: Option<egui::Color32>,
     unit: ContactLengthUnit,
 }
@@ -107,6 +106,7 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         accent,
         unit,
     } = readout;
+    // Displayed sign marks depth into the opposing surface; the field stores gaps as positive.
     let sign = match reading.kind {
         ContactReadingKind::Penetration => "+",
         ContactReadingKind::Gap => "−",

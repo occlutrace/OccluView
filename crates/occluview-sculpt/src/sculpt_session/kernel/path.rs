@@ -1,6 +1,7 @@
 use super::*;
 use crate::RemeshPolicy;
 
+/// Upper bound on the dab doses one swept step may stand for.
 const MAX_STEP_DABS: f64 = 16.0;
 
 fn point_segment_distance(point: DVec3, a: DVec3, b: DVec3) -> f64 {
@@ -19,7 +20,7 @@ impl SculptSession {
         self.dab_path.len() >= 2
     }
 
-    /// Distance of `position` from the swept path, or from `center` for a press or hold.
+    /// Distance in millimeters of `position` from the swept path, or from `center` for a press or hold.
     pub(super) fn support_distance(&self, position: DVec3, center: DVec3) -> f64 {
         if self.path_is_active() {
             self.path_distance(position)
@@ -28,6 +29,8 @@ impl SculptSession {
         }
     }
 
+    /// Per-step policy: the per-dab operation, candidate and journal budgets scale with
+    /// the number of dabs the swept step stands for.
     pub(super) fn step_remesh_policy(&self) -> RemeshPolicy {
         let mut policy = RemeshPolicy::standard();
         let dabs = self.step_dabs();
@@ -37,6 +40,7 @@ impl SculptSession {
         policy
     }
 
+    /// Dab doses the swept path stands for: path length over dab spacing, capped.
     pub(super) fn step_dabs(&self) -> usize {
         if !self.path_is_active() || !(self.dab_path_spacing > 0.0) {
             return 1;
@@ -46,6 +50,7 @@ impl SculptSession {
             .clamp(1.0, MAX_STEP_DABS) as usize
     }
 
+    /// Swept path length in millimeters; zero when the path has fewer than two points.
     pub(in crate::sculpt_session) fn path_length(&self) -> f64 {
         self.dab_path
             .windows(2)
@@ -53,6 +58,7 @@ impl SculptSession {
             .sum()
     }
 
+    /// Distance in millimeters from `point` to the swept path; `INFINITY` when the path has fewer than two points.
     pub(super) fn path_distance(&self, point: DVec3) -> f64 {
         self.dab_path
             .windows(2)
@@ -60,6 +66,8 @@ impl SculptSession {
             .fold(f64::INFINITY, f64::min)
     }
 
+    /// Length-weighted mean stamp weight at `point` over the swept path; zero when the
+    /// path has no length.
     pub(super) fn path_mean_stamp(&self, point: DVec3, radius: f64) -> f64 {
         let mut stamped = 0.0;
         let mut length = 0.0;

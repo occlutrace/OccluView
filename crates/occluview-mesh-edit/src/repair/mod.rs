@@ -170,7 +170,8 @@ pub fn repair_mesh(
 
     run_repair_passes(&mut work, &options, &mut report)?;
     run_fill_pass(&mut work, &options, &mut report)?;
-    compact_unreferenced_vertices(&mut work, &mut report)?;
+    let removed = super::attributes::remove_unreferenced_vertices(&mut work)?;
+    report.removed_unreferenced_vertices += removed;
 
     if !report.changed_content() {
         report.output_vertices = report.input_vertices;
@@ -227,31 +228,6 @@ fn run_fill_pass(
     for _ in 0..stats.skipped_degenerate {
         report.warnings.push(MeshEditWarning::DegenerateGeometry);
     }
-    Ok(())
-}
-
-fn compact_unreferenced_vertices(
-    work: &mut MeshEditBuffers,
-    report: &mut RepairReport,
-) -> Result<(), MeshEditError> {
-    let mut referenced = vec![false; work.vertices.len()];
-    for &index in &work.indices {
-        referenced[index as usize] = true;
-    }
-    let survivors: Vec<usize> = referenced
-        .iter()
-        .enumerate()
-        .filter_map(|(index, &kept)| kept.then_some(index))
-        .collect();
-    if survivors.len() == work.vertices.len() {
-        return Ok(());
-    }
-
-    let removed = work.vertices.len() - survivors.len();
-    let (vertices, remap) = super::copy_surviving_vertices(&work.vertices, &survivors)?;
-    work.indices = super::remap_triangle_indices(&work.indices, &remap)?;
-    work.vertices = vertices;
-    report.removed_unreferenced_vertices += removed;
     Ok(())
 }
 

@@ -1,16 +1,11 @@
-//! Robustness checks for outlier, non-finite, and degenerate meshes.
+//! Robustness against unusual inputs: outlier, non-finite, and degenerate
+//! meshes, named pipes, and files that change between metadata and read.
 
 use super::*;
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
+use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
 use crate::placeholder::{placeholder_thumbnail_kind, PlaceholderKind};
 use occluview_formats::FormatKind;
-
-fn spec_256() -> ThumbnailSpec {
-    ThumbnailSpec {
-        size_px: 256,
-        ..Default::default()
-    }
-}
 
 #[test]
 fn canonical_file_reader_rechecks_thumbnail_cap_after_preflight() {
@@ -81,6 +76,10 @@ fn finite_nonzero_triangles_load_at_extreme_scales() {
 fn stl_far_outlier_above_gate_thumbnails_solid_through_public_entry_point() {
     let spec = spec_256();
     let bytes = fixtures::dense_binary_stl_sphere_with_far_outlier(44 * 1024 * 1024);
+    assert!(
+        bytes.len() as u64 > THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
+        "the fixture must be above the canonical-reader cutoff"
+    );
     let pixels = render_thumbnail_or_placeholder(Some("stl"), &bytes, spec);
 
     assert_ne!(pixels, placeholder_thumbnail(spec));
@@ -241,6 +240,41 @@ fn a_named_pipe_is_refused_rather_than_opened() {
         matches!(attempt, ThumbnailAttempt::Bitmap(_)),
         "a pipe is not a scan and never will be, so the verdict is cacheable"
     );
+    let _ = fs::remove_file(&path);
+    let _ = fs::remove_dir(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn blocking_file_render_refuses_a_named_pipe_instead_of_hanging() {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-blocking-fifo-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = fs::create_dir_all(&dir);
+    let path = dir.join("pipe.stl");
+    let _ = fs::remove_file(&path);
+    let made = std::process::Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .expect("Unix test hosts provide mkfifo");
+    assert!(made.success(), "mkfifo creates the named pipe");
+
+    let spec = ThumbnailSpec {
+        size_px: 32,
+        ..Default::default()
+    };
+    let render_path = path.clone();
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = done_tx.send(render_thumbnail_file(&render_path, spec));
+    });
+    assert!(matches!(
+        done_rx.recv_timeout(Duration::from_secs(3)),
+        Ok(Err(ThumbnailError::Format(FormatError::Io(error))))
+            if error.kind() == std::io::ErrorKind::InvalidInput
+    ));
     let _ = fs::remove_file(&path);
     let _ = fs::remove_dir(&dir);
 }

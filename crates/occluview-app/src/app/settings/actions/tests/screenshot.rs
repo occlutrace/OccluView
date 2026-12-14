@@ -14,28 +14,7 @@ fn settings_popup_wireframes_for_visual_review() -> anyhow::Result<()> {
         }
         let initial = run_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
         let center = initial.settings_trigger.center();
-        let press = |position| {
-            run_toolbar_frame_in(
-                &ctx,
-                vec![
-                    egui::Event::PointerMoved(position),
-                    pointer_button(position, true),
-                ],
-                &manager,
-            )
-        };
-        let release = |position| {
-            run_toolbar_frame_in(
-                &ctx,
-                vec![
-                    egui::Event::PointerMoved(position),
-                    pointer_button(position, false),
-                ],
-                &manager,
-            )
-        };
-        let _ = press(center)?;
-        let _ = release(center)?;
+        let _ = click_in(&ctx, &manager, standard_screen(), center)?;
         // Settle popup layout.
         let _ = run_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
         let frame = run_toolbar_frame_in(&ctx, Vec::new(), &manager)?;

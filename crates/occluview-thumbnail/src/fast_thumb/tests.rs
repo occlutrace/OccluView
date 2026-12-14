@@ -1,6 +1,11 @@
-use super::cluster::robust_axis_range;
-use super::*;
 use std::io::Write;
+
+use glam::Vec3;
+use occluview_formats::FormatError;
+
+use super::cluster::{robust_axis_range, RobustBoundsSampler, CLUSTER_GRID_CELLS};
+use super::stl::{STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE};
+use super::*;
 
 #[test]
 fn fast_obj_refuses_the_minimum_signed_face_index_without_panicking() {
@@ -35,6 +40,38 @@ fn fast_ascii_ply_refuses_a_truncated_vertex_body() {
         try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, bytes).is_none(),
         "a partial point cloud must not become a successful thumbnail"
     );
+}
+
+#[test]
+fn malformed_obj_lines_report_their_byte_offset() {
+    let vertex_text = b"v 0 0 0\nv x 1 1\n";
+    let vertex_start = std::str::from_utf8(vertex_text)
+        .expect("ascii")
+        .find("v x 1 1")
+        .expect("line");
+    assert!(matches!(
+        fast_obj_thumbnail_mesh(vertex_text),
+        Err(FormatError::Malformed { offset, .. }) if offset == vertex_start
+    ));
+
+    let face_text = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 x\n";
+    let face_start = std::str::from_utf8(face_text)
+        .expect("ascii")
+        .find("f 1 2 x")
+        .expect("line");
+    assert!(matches!(
+        fast_obj_thumbnail_mesh(face_text),
+        Err(FormatError::Malformed { offset, .. }) if offset == face_start
+    ));
+}
+
+#[test]
+fn malformed_obj_vertex_offset_indexes_the_original_file_bytes() {
+    let bytes = b"\xff\nv x 1 1\n";
+    assert!(matches!(
+        fast_obj_thumbnail_mesh(bytes),
+        Err(FormatError::Malformed { offset, .. }) if offset == 2
+    ));
 }
 
 #[test]
@@ -158,6 +195,32 @@ fn binary_stl_fast_path_declines_all_degenerate_soup() {
 }
 
 #[test]
+fn binary_stl_fast_path_rejects_a_partial_trailing_record() {
+    let mut bytes = binary_stl_from_triangles(&[(
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    )]);
+    bytes.pop();
+
+    assert!(matches!(
+        fast_binary_stl_thumbnail_mesh(&bytes),
+        Err(FormatError::Truncated { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes).is_none());
+}
+
+#[test]
+fn fast_stl_path_declines_ascii_stl_for_the_canonical_reader() {
+    let bytes = b"solid tri\nfacet normal 0 0 1\nouter loop\n\
+vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n";
+    assert!(
+        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, bytes).is_none(),
+        "ASCII STL must be read by the canonical reader"
+    );
+}
+
+#[test]
 fn byte_backed_fast_path_detects_binary_stl_without_extension() {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
     bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
@@ -224,6 +287,31 @@ v 0 1 0 0.5 0.25 0.0
 }
 
 #[test]
+fn obj_point_cloud_fast_path_skips_non_finite_positions() {
+    let bytes = b"v 0 0 0\nv nan 0 0\nv 1 0 0\n";
+
+    let mesh = fast_obj_thumbnail_mesh(bytes).expect("fast OBJ point cloud");
+
+    assert!(mesh.is_point_cloud());
+    assert_eq!(mesh.vertices().len(), 2);
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
+}
+
+#[test]
+fn obj_fast_path_declines_a_point_cloud_with_no_finite_vertex() {
+    let bytes = b"v nan 0 0\nv inf 0 0\n";
+
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Obj, bytes).is_none());
+    assert!(fast_obj_thumbnail_mesh(bytes)
+        .expect("empty point cloud")
+        .vertices()
+        .is_empty());
+}
+
+#[test]
 fn obj_fast_path_declines_when_declared_faces_are_all_degenerate() {
     let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 1 1\nf 2 2 2\n";
     assert!(matches!(
@@ -254,6 +342,86 @@ end_header
     assert!(mesh.is_point_cloud());
     assert_eq!(mesh.vertices().len(), 3);
     assert_eq!(mesh.vertices()[1].color, [200, 180, 120, 255]);
+}
+
+#[test]
+fn ply_ascii_point_cloud_fast_path_skips_non_finite_positions() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 3
+property float x
+property float y
+property float z
+end_header
+0 0 0
+nan 0 0
+1 0 0
+";
+
+    let mesh = fast_ply_thumbnail_mesh(bytes).expect("fast PLY point cloud");
+
+    assert_eq!(mesh.vertices().len(), 2);
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
+}
+
+#[test]
+fn ply_binary_fast_path_scales_unit_float_colors() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\n\
+property float x\nproperty float y\nproperty float z\n\
+property float red\nproperty float green\nproperty float blue\nend_header\n"
+        .to_vec();
+    for value in [0.0_f32, 0.0, 0.0, 0.5, 0.25, 0.0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let mesh = fast_ply_thumbnail_mesh(&bytes).expect("fast binary unit-float PLY");
+
+    assert_eq!(mesh.vertices()[0].color, [128, 64, 0, 255]);
+}
+
+#[test]
+fn ply_binary_point_cloud_fast_path_skips_non_finite_positions() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 3\n\
+property float x\nproperty float y\nproperty float z\nend_header\n"
+        .to_vec();
+    for position in [
+        [f32::NAN, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+    ] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+
+    let mesh = fast_ply_thumbnail_mesh(&bytes).expect("fast binary PLY point cloud");
+
+    assert_eq!(mesh.vertices().len(), 2);
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
+}
+
+#[test]
+fn ply_binary_big_endian_point_cloud_decodes_positions_and_colors() {
+    let mut bytes = b"ply\nformat binary_big_endian 1.0\nelement vertex 1\n\
+property float x\nproperty float y\nproperty float z\n\
+property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n"
+        .to_vec();
+    for value in [1.0_f32, 2.0, 3.0] {
+        bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    bytes.extend_from_slice(&[10, 20, 30]);
+
+    let mesh = fast_ply_thumbnail_mesh(&bytes).expect("fast big-endian PLY point cloud");
+
+    assert!(mesh.is_point_cloud());
+    assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
+    assert_eq!(mesh.vertices()[0].color, [10, 20, 30, 255]);
 }
 
 #[test]

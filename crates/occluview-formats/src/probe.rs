@@ -15,7 +15,7 @@ pub enum FormatKind {
     Gltf,
     /// 3MF ZIP package.
     Threemf,
-    /// OFF text.
+    /// ASCII or binary OFF.
     Off,
 }
 
@@ -34,7 +34,7 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
 }
 
 /// Detect the format, preferring `magic` over `extension`; `magic` must be the
-/// whole file because binary STL is recognised by exact size.
+/// whole file because binary STL is recognized by exact size.
 ///
 /// # Errors
 /// Returns [`FormatError::Unsupported`] when neither magic nor extension names a known format.
@@ -105,6 +105,7 @@ mod tests {
         assert_eq!(by_extension("obj"), Some(FormatKind::Obj));
         assert_eq!(by_extension("gltf"), Some(FormatKind::Gltf));
         assert_eq!(by_extension("glb"), Some(FormatKind::Gltf));
+        assert_eq!(by_extension("off"), Some(FormatKind::Off));
         assert_eq!(by_extension("3mf"), Some(FormatKind::Threemf));
         assert_eq!(by_extension("foo"), None);
     }
@@ -131,7 +132,11 @@ mod tests {
 
     #[test]
     fn probe_falls_back_to_extension_when_magic_silent() {
-        let magic = [0u8; 84];
+        let magic = [0u8; 100];
+        assert!(
+            probe(None, &magic).is_err(),
+            "the fixture must not match any signature"
+        );
         assert_eq!(probe(Some("stl"), &magic).unwrap(), FormatKind::Stl);
     }
 

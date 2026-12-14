@@ -1,41 +1,37 @@
-//! Platform-neutral thumbnail pipeline: load through `occluview-formats`, frame with
-//! the dental occlusal preset and render offscreen RGBA8 through `occluview-render`.
+//! Platform-neutral thumbnail pipeline: load through `occluview-formats`, frame with the
+//! occlusal preset (switching to a side preset when the mesh projects nearly edge-on), and
+//! render offscreen RGBA8 through `occluview-render`.
+//!
+//! [`render_thumbnail`], [`render_thumbnail_bytes`], and [`render_thumbnail_file`] block on
+//! the calling thread. The worker entry points (`try_render_thumbnail_file`, the
+//! `_or_placeholder` functions, and the shared-stream functions) take a job lane from the
+//! shared gate and a renderer from the shared pool; their request carries a response deadline
+//! and a longer cache-warm deadline. A decode failure that repeats on retry becomes placeholder
+//! pixels, while render failures, I/O errors during decode, and missed deadlines stay
+//! [`ThumbnailAttempt::TransientFailure`] and are not cached.
 
-#![cfg_attr(
-    test,
-    allow(
-        clippy::cast_possible_wrap,
-        clippy::cast_precision_loss,
-        clippy::expect_used
-    )
-)]
+use std::sync::{Arc, Mutex, OnceLock};
+
+use occluview_render::{RenderDeadline, ThumbnailSpec};
 
 use crate::ThumbnailError;
-#[cfg(test)]
-use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
-#[cfg(test)]
-use occluview_formats::FormatError;
-#[cfg(test)]
-use loading::{
-    load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file,
-    load_thumbnail_mesh_from_opened_file, thumbnail_format_kind_from_file_bytes,
-};
+
 use loading::load_thumbnail_mesh_from_bytes;
-#[cfg(test)]
-use preflight::{prepare_file_thumbnail_render, prepare_stream_thumbnail_render};
-#[cfg(test)]
-use occluview_render::AdapterPolicy;
-use occluview_render::{RenderDeadline, ThumbnailSpec};
-#[cfg(test)]
-use std::sync::Condvar;
-use std::sync::{Arc, Mutex, OnceLock};
-#[cfg(test)]
-use std::time::{Duration, Instant};
+use concurrency::{
+    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
+    render_coalesced_thumbnail_by, run_thumbnail_job_with_permit, run_thumbnail_job_by_deadline,
+};
+use cache::{
+    ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey,
+    thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
+    thumbnail_file_content_key, thumbnail_stream_cache,
+};
 
 mod cache;
 mod concurrency;
 mod fallback;
 mod file;
+mod limits;
 mod loading;
 mod outcome;
 mod preflight;
@@ -44,18 +40,12 @@ mod request;
 mod stream;
 
 #[cfg(test)]
-mod tests;
+mod test_support;
 
 #[cfg(test)]
-use file::FileThumbnailCacheKeys;
-#[cfg(test)]
-use file::file_thumbnail_can_share_primary_bytes;
-#[cfg(test)]
-use file::render_file_thumbnail_job;
-#[cfg(test)]
-use outcome::thumbnail_attempt_for_job_outcome;
-#[cfg(test)]
-use stream::render_stream_thumbnail_worker;
+#[allow(clippy::cast_possible_wrap, clippy::cast_precision_loss)]
+mod tests;
+
 pub use fallback::placeholder_for_oversize_input;
 pub use file::{
     render_thumbnail_file, render_thumbnail_file_or_placeholder,
@@ -66,16 +56,12 @@ pub use outcome::ThumbnailAttempt;
 pub use request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest, prewarm_thumbnail_renderer};
 pub use stream::{
     ThumbnailJobReservation, render_thumbnail_or_placeholder,
-    render_thumbnail_or_placeholder_with_timeout,
-    render_thumbnail_shared_or_placeholder_with_timeout, reserve_thumbnail_stream_job,
-    reserve_thumbnail_stream_job_for_request, try_render_thumbnail_shared,
-    try_render_thumbnail_shared_with_request, try_render_thumbnail_shared_with_reservation,
+    render_thumbnail_or_placeholder_with_timeout, reserve_thumbnail_stream_job_for_request,
+    try_render_thumbnail_shared, try_render_thumbnail_shared_with_request,
+    try_render_thumbnail_shared_with_reservation,
 };
 
-/// Largest in-memory thumbnail input accepted from the shell, in bytes.
-pub const MAX_THUMBNAIL_INPUT_BYTES: usize = 192 * 1024 * 1024;
-/// Largest thumbnail source file accepted from disk, in bytes.
-pub const MAX_THUMBNAIL_FILE_BYTES: usize = 512 * 1024 * 1024;
+pub use limits::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
 
 static THUMBNAIL_INFLIGHT: OnceLock<
     Mutex<std::collections::HashMap<ThumbnailRequestKey, Arc<concurrency::InflightThumbnail>>>,
@@ -87,64 +73,9 @@ static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<cache::ThumbnailStreamCache>> = On
 static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new();
 static THUMBNAIL_JOB_GATE: OnceLock<concurrency::ThumbnailJobGate> = OnceLock::new();
 
-use concurrency::{
-    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
-    render_coalesced_thumbnail_by, run_thumbnail_job_with_permit, run_thumbnail_job_by_deadline,
-};
-#[cfg(test)]
-use concurrency::render_coalesced_thumbnail;
-#[cfg(test)]
-use concurrency::ThumbnailJobGate;
-use cache::{
-    FileThumbnailPreflightError, StreamThumbnailPreflightError, ThumbnailFileCacheKey,
-    ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey, input_too_large_error,
-    thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
-    thumbnail_file_content_key, thumbnail_stream_cache,
-};
-
-#[cfg(test)]
-static THUMBNAIL_FILE_CACHE_CHANGED: OnceLock<(Mutex<()>, Condvar)> = OnceLock::new();
-
-#[cfg(test)]
-fn thumbnail_file_cache_changed() -> &'static (Mutex<()>, Condvar) {
-    THUMBNAIL_FILE_CACHE_CHANGED.get_or_init(|| (Mutex::new(()), Condvar::new()))
-}
-
-#[cfg(test)]
-fn notify_thumbnail_file_cache_changed() {
-    let (lock, changed) = thumbnail_file_cache_changed();
-    let _guard = lock
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    changed.notify_all();
-}
-
-#[cfg(test)]
-fn wait_for_thumbnail_file_cache(timeout: Duration, mut cached: impl FnMut() -> bool) -> bool {
-    let deadline = Instant::now() + timeout;
-    let (lock, changed) = thumbnail_file_cache_changed();
-    let mut guard = lock
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-    loop {
-        if cached() {
-            return true;
-        }
-        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-            return false;
-        };
-        let (next_guard, result) = changed
-            .wait_timeout(guard, remaining)
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        guard = next_guard;
-        if result.timed_out() && !cached() {
-            return false;
-        }
-    }
-}
-
-/// Render `bytes` as a file with `extension` (lowercase, no dot) to `spec`-sized RGBA8; blocking.
+/// Render `bytes` with format hint `extension` (case-insensitive, optional leading dot) to a
+/// `spec`-sized RGBA8 image on the calling thread. Parsing is bounded only by the input cap;
+/// the GPU render stops at [`DEFAULT_THUMBNAIL_TIMEOUT`].
 ///
 /// # Errors
 /// See [`ThumbnailError`].
@@ -156,10 +87,12 @@ pub fn render_thumbnail(
     render_thumbnail_bytes(Some(extension), bytes, spec)
 }
 
-/// Render `bytes` with an optional extension hint; no fake default extension.
+/// Render `bytes` with an optional format hint; without one the format is inferred from
+/// the bytes.
 ///
 /// # Errors
-/// [`ThumbnailError::Format`] on inference or parse failure, [`ThumbnailError::Render`] on render failure.
+/// [`ThumbnailError::Format`] on inference or parse failure,
+/// [`ThumbnailError::Render`] on render failure.
 pub fn render_thumbnail_bytes(
     extension: Option<&str>,
     bytes: &[u8],

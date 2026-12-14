@@ -2,11 +2,15 @@ use glam::Vec3;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use crate::align::align_geometry::transform_key;
-use crate::contact::worker::ContactJobKeys;
 
 use super::state::ContactPair;
+use super::worker::ContactJobKeys;
 
-/// Visible triangle meshes other than `layer`, nearest first, ties by id.
+/// Visible triangle meshes other than `layer`, nearest first by world-space
+/// bounding-box center distance, ties by id.
+///
+/// Meshes with an empty bounding box or fewer than three indices are skipped.
+/// Empty when `layer` is missing or is a point cloud.
 pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<SceneMeshId> {
     let Some(subject) = scene.meshes().iter().find(|entry| entry.id() == layer) else {
         return Vec::new();
@@ -41,6 +45,8 @@ pub(crate) fn antagonist_for(scene: &Scene, layer: SceneMeshId) -> Option<SceneM
     antagonist_candidates(scene, layer).into_iter().next()
 }
 
+/// Center of the world box that encloses the transformed local bounding-box
+/// corners.
 fn world_center(entry: &SceneMesh) -> Vec3 {
     let bbox = entry.mesh.bbox_cached();
     if bbox.is_empty() {
@@ -66,7 +72,8 @@ fn world_center(entry: &SceneMesh) -> Vec3 {
     (min + max) * 0.5
 }
 
-/// Whether `layer` has a visible triangle-mesh antagonist.
+/// Whether `layer` is a visible triangle mesh with a visible triangle-mesh
+/// antagonist.
 pub(crate) fn can_read_contacts(scene: &Scene, layer: SceneMeshId) -> bool {
     let Some(entry) = scene.meshes().iter().find(|entry| entry.id() == layer) else {
         return false;
@@ -77,7 +84,8 @@ pub(crate) fn can_read_contacts(scene: &Scene, layer: SceneMeshId) -> bool {
         && antagonist_for(scene, layer).is_some()
 }
 
-/// Build the identity of a measurement from its pair, geometry, poses, and rule.
+/// Build the identity of a measurement from its pair, geometry, poses, and
+/// rule; `None` when either layer is no longer in the scene.
 pub(crate) fn contact_job_keys(
     scene: &Scene,
     pair: ContactPair,
@@ -95,3 +103,7 @@ pub(crate) fn contact_job_keys(
         flatten_patches,
     })
 }
+
+#[cfg(test)]
+#[path = "selection_tests.rs"]
+mod tests;

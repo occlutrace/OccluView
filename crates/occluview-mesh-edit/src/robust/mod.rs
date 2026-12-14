@@ -1,20 +1,28 @@
-//! Robust finite-disc CSG fallback: subtract a cylinder from a closed solid.
+//! Finite-cylinder subtraction for closed meshes (feature `robust-csg`).
+//!
+//! All meshes are indexed triangles in millimeters. `prepare_robust_solid`
+//! recovers closed shells, classifies them by signed volume, unions overlapping
+//! additive shells, subtracts contained voids, and rejects input that is not a
+//! closed solid. A split subtracts the finite cylinder and returns Part A on the
+//! positive side of `SeparatorDisc::normal` and Part B on the negative side; a
+//! source component the cylinder does not cut goes to the side of its extent
+//! midpoint. Failures are `RobustCsgError` values.
 
 use thiserror::Error;
 
 /// An indexed `f64` triangle mesh. Closedness is checked by preparation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustMesh {
-    /// Vertex positions in millimetres.
+    /// Vertex positions in millimeters.
     pub positions: Vec<[f64; 3]>,
     /// Triangle vertex indices, three per triangle.
     pub indices: Vec<u64>,
 }
 
-/// Triangle mesh of one physical component produced by a split; positions are in millimetres.
+/// A closed triangle mesh in millimeters; one split side may merge several components.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustMeshPart {
-    /// Vertex positions in millimetres.
+    /// Vertex positions in millimeters.
     pub positions: Vec<[f64; 3]>,
     /// Triangle vertex indices, three per triangle.
     pub indices: Vec<u64>,
@@ -44,23 +52,23 @@ pub struct RobustSplit {
     pub report: RobustSplitReport,
 }
 
-/// Finite separator geometry in world space, in millimetres.
+/// Finite separator geometry in world space, in millimeters.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct SeparatorDisc {
-    /// Disc center in world space, in millimetres.
+    /// Disc center in world space, in millimeters.
     pub center: [f64; 3],
     /// Direction from Part B towards Part A; normalized by the split operations.
     pub normal: [f64; 3],
-    /// Removed slab thickness in millimetres, centered on the disc plane.
+    /// Removed slab thickness in millimeters, centered on the disc plane.
     pub kerf_mm: f64,
-    /// Disc radius in millimetres.
+    /// Disc radius in millimeters.
     pub radius_mm: f64,
 }
 
 /// Failure of finite cylindrical-disc subtraction.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum RobustCsgError {
-    /// A supplied mesh, placement, or separator value is unusable.
+    /// A supplied mesh or separator value, or a derived mesh structure, is unusable.
     #[error("invalid robust CSG input: {reason}")]
     InvalidInput {
         /// What is wrong with the input.
@@ -87,10 +95,11 @@ pub enum RobustCsgError {
         /// Index of the offending component in result order.
         component: usize,
     },
-    /// Geometry enters the inset clearance cylinder around the separator.
+    /// The result mesh intersects the inset clearance cylinder around the separator,
+    /// or the intersection volume is not finite.
     #[error("result mesh intersects the interior of the separator clearance")]
     SeparatorClearanceLost,
-    /// An inward shell cannot be paired with exactly one containing solid.
+    /// An inward shell is not a proper cavity of the additive solids.
     #[error("inward shell {shell} is not supported by the robust prepared-solid slice: {reason}")]
     AmbiguousShellWinding {
         /// Index of the shell among the prepared shells.
@@ -106,27 +115,20 @@ pub enum RobustCsgError {
     },
 }
 
-pub(crate) fn invalid_input(reason: &str) -> RobustCsgError {
+fn invalid_input(reason: &str) -> RobustCsgError {
     RobustCsgError::InvalidInput {
         reason: reason.to_string(),
     }
 }
 
-pub(crate) fn kernel_error(error: impl std::fmt::Display) -> RobustCsgError {
+fn kernel_error(error: impl std::fmt::Display) -> RobustCsgError {
     RobustCsgError::Kernel {
         reason: error.to_string(),
     }
 }
 
-pub(crate) fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
-    positions
-        .iter()
-        .flat_map(|position| position.iter().copied())
-        .collect()
-}
-
 /// Axis-aligned bounds; empty input yields `(+inf, -inf)` in every axis.
-pub(crate) fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
+fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
     positions.iter().fold(
         ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]),
         |(minimum, maximum), &position| {
@@ -147,6 +149,7 @@ pub(crate) fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
 }
 
 mod disc_split;
+mod disjoint_set;
 mod fan_pairing;
 mod native_mesh;
 mod placement;
@@ -163,19 +166,7 @@ pub use prepared_solid::{prepare_robust_solid, PreparedRobustSolid};
 #[cfg(test)]
 mod error_contract {
     use super::*;
-
-    fn variant_name(error: &RobustCsgError) -> &'static str {
-        match error {
-            RobustCsgError::InvalidInput { .. } => "InvalidInput",
-            RobustCsgError::Kernel { .. } => "Kernel",
-            RobustCsgError::UnexpectedComponents { .. } => "UnexpectedComponents",
-            RobustCsgError::SeparatorMiss => "SeparatorMiss",
-            RobustCsgError::KerfSpanningComponent { .. } => "KerfSpanningComponent",
-            RobustCsgError::SeparatorClearanceLost => "SeparatorClearanceLost",
-            RobustCsgError::AmbiguousShellWinding { .. } => "AmbiguousShellWinding",
-            RobustCsgError::InvalidTransform { .. } => "InvalidTransform",
-        }
-    }
+    use std::collections::BTreeSet;
 
     #[test]
     fn every_robust_csg_error_variant_renders_an_operator_message() {
@@ -199,7 +190,6 @@ mod error_contract {
             },
         ];
         for variant in &variants {
-            assert!(!variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
@@ -207,5 +197,11 @@ mod error_contract {
                 "operator message names an internal crate: {message:?}"
             );
         }
+        let messages = variants.iter().map(ToString::to_string).collect::<BTreeSet<_>>();
+        assert_eq!(
+            messages.len(),
+            variants.len(),
+            "two variants render the same operator message"
+        );
     }
 }

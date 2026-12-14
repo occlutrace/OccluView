@@ -16,8 +16,6 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock, TryLockError};
 use std::thread::{self, JoinHandle};
-#[cfg(test)]
-use std::time::Duration;
 use std::time::Instant;
 
 #[path = "worker_loop.rs"]
@@ -27,6 +25,10 @@ use worker_loop::{panic_message, run_worker};
 mod queue;
 use queue::SculptCommandQueue;
 
+#[cfg(test)]
+mod test_api;
+
+/// Ray samples admitted per open stroke; further samples are refused.
 const MAX_RAY_STEPS_PER_STROKE: usize = 4;
 /// Bound on queued commands; the last slot is reserved for Finish.
 const MAX_QUEUED_COMMANDS: usize = 64;
@@ -67,7 +69,7 @@ pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.clip_plane == b.clip_plane
 }
 
-// Rays coalesce within 1e-6 mm² origin distance and 1e-6 unit-direction dot.
+// Rays coalesce when local origins are within 1e-3 mm and normalized directions have a dot product of at least 1 - 1e-6.
 pub(crate) fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
@@ -103,6 +105,7 @@ enum SculptCommand {
     Finish,
 }
 
+/// State shared between the frame thread and the worker thread.
 struct WorkerState {
     shadow: Arc<RwLock<Vec<Vertex>>>,
     pick: Arc<RwLock<SculptPickState>>,
@@ -214,7 +217,7 @@ impl WorkerState {
         }
     }
 
-    /// Publish one local vertex and face patch to the UI thread.
+    /// Validate and queue one local vertex and face patch for the next frame.
     fn record_topology(&self, delta: SculptTopologyDelta) {
         let Ok(_publish) = self.publish_boundary.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -281,6 +284,7 @@ impl WorkerState {
         self.geometry_dirty.store(true, Ordering::Release);
     }
 
+    /// Queue touched vertex ids and dirty pick triangles; a touched overflow forces a full sync.
     fn record_touched(&self, touched: Vec<usize>, dirty_triangles: Vec<usize>) {
         let has_touched = !touched.is_empty();
         let Ok(_publish) = self.publish_boundary.lock() else {
@@ -337,11 +341,13 @@ impl WorkerState {
                 self.set_error(SculptFailure::ShadowShapeMismatch);
                 return;
             };
+            refreshed.warm_bvh();
             pick.mesh = Arc::new(refreshed);
             pick.dirty_triangles.clear();
         }
     }
 
+    /// Block while the completion buffer is full; `false` when stopping or a lock is poisoned.
     fn push_completion(&self, completion: SculptCompletion) -> bool {
         let Ok(mut completions) = self.completions.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -433,7 +439,7 @@ impl WorkerState {
         self.full_sync.store(true, Ordering::Release);
     }
 
-    /// Non-blocking snapshot of the output queues; `Err` when a lock is busy.
+    /// Non-blocking drain of all output queues; `Err` when a lock is busy or poisoned (poison latches `WorkerStatePoisoned`).
     fn take_ordered_outputs(&self) -> Result<SculptOutputSnapshot, ()> {
         let _publish = match self.publish_boundary.try_lock() {
             Ok(publish) => publish,
@@ -594,23 +600,6 @@ impl SculptWorker {
         }
     }
 
-    /// Test-only worker that panics on its first command.
-    #[cfg(test)]
-    pub(crate) fn spawn_panicking(session: SculptSession) -> Self {
-        let worker = Self::spawn(session);
-        worker
-            .state
-            .panic_on_next_command
-            .store(true, Ordering::Release);
-        worker
-    }
-
-    #[cfg(test)]
-    pub(crate) fn try_apply(&self, stroke: BrushStroke, mode: BrushMode) -> bool {
-        self.queue
-            .push_apply(stroke, mode, SculptTip::Ball, None, DabDose::FULL_DOSE)
-    }
-
     /// Submit one transformed viewport ray sample; `false` leaves it unconsumed.
     pub(crate) fn try_apply_ray_step(&self, step: BrushRayStep) -> bool {
         let accepted = self.queue.push_ray_step(step);
@@ -620,19 +609,6 @@ impl SculptWorker {
             }
         }
         accepted
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_queue_paused_for_tests(&self, paused: bool) {
-        self.queue.set_paused_for_tests(paused);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn take_input_trace_for_tests(&self) -> Vec<SculptWorkerInput> {
-        self.state
-            .input_trace
-            .lock()
-            .map_or_else(|_| Vec::new(), |mut trace| std::mem::take(&mut *trace))
     }
 
     pub(crate) fn try_break_ray_path(&self) -> bool {
@@ -763,72 +739,6 @@ impl SculptWorker {
         Ok(Some((triangle, point, normal)))
     }
 
-    #[cfg(test)]
-    pub(crate) fn has_pending_sparse_update(&self) -> bool {
-        self.state.full_sync.load(Ordering::Acquire)
-            || self
-                .state
-                .pending_touched
-                .try_lock()
-                .is_ok_and(|touched| !touched.is_empty())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn queue_sparse_for_tests(&self, touched: Vec<usize>) {
-        self.state.record_touched(touched, Vec::new());
-    }
-
-    #[cfg(test)]
-    pub(crate) fn has_pending_topology_delta(&self) -> bool {
-        self.state
-            .topology_deltas
-            .try_lock()
-            .is_ok_and(|deltas| !deltas.is_empty())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn queue_topology_delta_for_tests(&self, delta: SculptTopologyDelta) {
-        self.state.record_topology(delta);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn take_update(&self) -> Option<SculptUpdate> {
-        // Non-blocking: a contended backlog stays queued for the next frame.
-        let Ok(_publish) = self.state.publish_boundary.try_lock() else {
-            return None;
-        };
-        let Ok(mut pending) = self.state.pending_touched.try_lock() else {
-            return None;
-        };
-        let full_sync = self.state.full_sync.swap(false, Ordering::AcqRel);
-        let touched = std::mem::take(&mut *pending);
-        (full_sync || !touched.is_empty()).then_some(SculptUpdate { touched, full_sync })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn try_take_topology_delta(&self) -> Result<Option<SculptTopologyDelta>, ()> {
-        let _publish = self.state.publish_boundary.try_lock().map_err(|_| ())?;
-        let mut deltas = self.state.topology_deltas.try_lock().map_err(|_| ())?;
-        Ok(deltas.pop_front())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn take_completion(&self) -> Option<SculptCompletion> {
-        let Ok(_publish) = self.state.publish_boundary.try_lock() else {
-            return None;
-        };
-        let completion = self
-            .state
-            .completions
-            .try_lock()
-            .ok()
-            .and_then(|mut completions| completions.pop_front());
-        if completion.is_some() {
-            self.state.completion_wake.notify_one();
-        }
-        completion
-    }
-
     pub(crate) fn take_error(&self) -> Option<SculptFailure> {
         match self.state.error.try_lock() {
             Ok(mut error) => error.take(),
@@ -848,18 +758,6 @@ impl SculptWorker {
     /// Drain all output queues under one publication boundary.
     pub(crate) fn take_ordered_outputs(&self) -> Result<SculptOutputSnapshot, ()> {
         self.state.take_ordered_outputs()
-    }
-
-    /// Test-only: poison the publication boundary.
-    #[cfg(test)]
-    #[allow(clippy::expect_used, clippy::panic)]
-    pub(crate) fn poison_publication_for_tests(&self) {
-        let state = Arc::clone(&self.state);
-        let _ = thread::spawn(move || {
-            let _guard = state.publish_boundary.lock().expect("publication lock");
-            panic!("poison the sculpt publication boundary");
-        })
-        .join();
     }
 
     pub(crate) fn is_quiescent(&self) -> bool {
@@ -884,57 +782,6 @@ impl SculptWorker {
                 .topology_deltas
                 .try_lock()
                 .is_ok_and(|deltas| deltas.is_empty())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn wait_until_active(&self, timeout: Duration) -> bool {
-        let Ok(state) = self.queue.state.lock() else {
-            return false;
-        };
-        let Ok((_state, _)) = self.queue.wake.wait_timeout_while(state, timeout, |_| {
-            !self.queue.active.load(Ordering::Acquire)
-        }) else {
-            return false;
-        };
-        self.queue.active.load(Ordering::Acquire)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn wait_until_idle(&self, timeout: Duration) -> bool {
-        let Ok(state) = self.queue.state.lock() else {
-            return false;
-        };
-        let Ok((state, _)) = self.queue.wake.wait_timeout_while(state, timeout, |state| {
-            !state.commands.is_empty() || self.queue.active.load(Ordering::Acquire)
-        }) else {
-            return false;
-        };
-        state.commands.is_empty() && !self.queue.active.load(Ordering::Acquire)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn wait_take_completion(&self, timeout: Duration) -> Option<SculptCompletion> {
-        let Ok(completions) = self.state.completions.lock() else {
-            return None;
-        };
-        let Ok((completions, _)) =
-            self.state
-                .completion_wake
-                .wait_timeout_while(completions, timeout, |completions| completions.is_empty())
-        else {
-            return None;
-        };
-        if completions.is_empty() {
-            return None;
-        }
-        drop(completions);
-        let _publish = self.state.publish_boundary.lock().ok()?;
-        let mut completions = self.state.completions.lock().ok()?;
-        let completion = completions.pop_front();
-        if completion.is_some() {
-            self.state.completion_wake.notify_one();
-        }
-        completion
     }
 }
 

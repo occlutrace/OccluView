@@ -1,18 +1,20 @@
 //! Shared surface between two scans and how well it agrees.
 
-use super::seat::{pairs, seat, Meet, Probe, Schedule, Target};
+use std::collections::HashSet;
+
+use glam::DVec3;
+use rayon::prelude::*;
+
+use super::seat::{pairs, seat, tukey_weight, Meet, Probe, Schedule, Target};
 use super::solve::{eigen, positive, solve_symmetric};
 use crate::{
     CandidateEvidence, Metric, MissingReason, RefinementTermination, ResidualSummary, Rigid,
 };
-use glam::DVec3;
-use rayon::prelude::*;
-use std::collections::HashSet;
 
 /// Surface closer than this to the other scan is common.
 pub(super) const COMMON_MM: f64 = 0.5;
-/// Common surface closer than this is seated.
-pub(super) const SEATED_MM: f64 = 0.2;
+/// Common surface at or within this distance is seated, in mm.
+const SEATED_MM: f64 = 0.2;
 /// Least cosine between normals that face the same way.
 pub(super) const FACING: f64 = 0.5;
 /// Fewer pairs than this do not determine a size.
@@ -24,21 +26,21 @@ const WEAK_SHARE: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
-    pub at: DVec3,
-    pub normal: DVec3,
-    pub distance: f64,
-    pub area: f64,
-    pub trained: bool,
+    at: DVec3,
+    normal: DVec3,
+    distance: f64,
+    area: f64,
+    trained: bool,
 }
 
 #[derive(Default)]
 pub(super) struct Reading {
-    pub queried: f64,
-    pub near: f64,
-    pub common: f64,
-    pub seated: f64,
-    pub score: f64,
-    pub cells: u32,
+    queried: f64,
+    near: f64,
+    common: f64,
+    seated: f64,
+    score: f64,
+    cells: u32,
     pub correspondences: Vec<Shared>,
 }
 
@@ -79,7 +81,7 @@ pub(super) fn read_pose<T: Target>(
             reading.seated += probe.area;
         }
         let ratio = distance / COMMON_MM;
-        reading.score += probe.area * (1. - ratio * ratio).max(0.).powi(2);
+        reading.score += tukey_weight(probe.area, ratio);
         cells.insert([
             at.x.floor() as i64,
             at.y.floor() as i64,
@@ -122,11 +124,13 @@ fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<Resi
     })
 }
 
-/// Motions the common region holds, about its centre, as eigenvalues and vectors.
+/// Motions the common region holds about its centroid, as eigenvalues and
+/// vectors; `None` when the region has no area, its RMS radius is at most
+/// [`MIN_RADIUS_MM`], or the information matrix is not finite.
 pub(super) struct Hold {
-    pub values: [f64; 6],
-    pub vectors: [[f64; 6]; 6],
-    pub weak_twists: Vec<[f64; 6]>,
+    values: [f64; 6],
+    vectors: [[f64; 6]; 6],
+    weak_twists: Vec<[f64; 6]>,
     pub centre: DVec3,
 }
 
@@ -232,7 +236,7 @@ pub(super) fn size_trend<T: Target>(
     solve_symmetric(&matrix, &right).map(|found| found[6] / radius)
 }
 
-/// Largest drift in millimetres and turn in degrees when each eighth of the surface
+/// Largest drift in millimeters and turn in degrees when each eighth of the surface
 /// is left out of seating. Absent when a seating fails.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],
@@ -274,7 +278,8 @@ pub(super) fn left_out_drift<T: Target>(
     Some(drift)
 }
 
-/// Join both directions into the evidence of one pose; `areas` are the eligible areas.
+/// Join both directions into the evidence of one pose; `areas` are the eligible
+/// areas in square mm, moving then fixed.
 pub(super) fn combine_readings(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> CandidateEvidence {
     let mut evidence = CandidateEvidence {
         eligible_area_mm2: Metric::Measured(areas),

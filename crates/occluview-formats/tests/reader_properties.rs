@@ -1,10 +1,13 @@
-//! Properties every reader must hold: a returned mesh has in-range indices,
-//! finite attributes, and deterministic values.
+//! Contract every format must keep: a parsed mesh has in-range indices and finite
+//! attributes, a second read of the same bytes yields the same positions, normals
+//! and indices, malformed input returns an error without a panic or a hang, and
+//! writer output parses back to the same geometry.
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use occluview_formats::dispatch::dispatch_by_extension;
 use proptest::prelude::*;
+
+use occluview_formats::dispatch::dispatch_by_extension;
 
 mod support;
 
@@ -56,17 +59,18 @@ mod non_finite_positions {
 
     #[test]
     fn binary_off() {
-        for bad in [f64::NAN, f64::INFINITY, f64::MAX] {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
             let mut bytes = b"OFF BINARY\n".to_vec();
             for n in [3i32, 1, 0] {
-                bytes.extend_from_slice(&n.to_le_bytes());
+                bytes.extend_from_slice(&n.to_be_bytes());
             }
             for f in [bad, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-                bytes.extend_from_slice(&f.to_le_bytes());
+                bytes.extend_from_slice(&f.to_be_bytes());
             }
             for n in [3i32, 0, 1, 2] {
-                bytes.extend_from_slice(&n.to_le_bytes());
+                bytes.extend_from_slice(&n.to_be_bytes());
             }
+            bytes.extend_from_slice(&0_i32.to_be_bytes());
             reject("off", &bytes);
         }
     }
@@ -326,7 +330,7 @@ mod seeded_round_trips {
     fn seeded_meshes_round_trip_through_every_writer_and_reader() {
         for seed in 1..=48 {
             let source = seeded_mesh(seed);
-            for EncodedSample { extension, bytes, preserves_attributes } in files(&source) {
+            for EncodedSample { extension, bytes, preserves_color_and_uv } in files(&source) {
                 let restored = read(extension, &bytes).expect("read encoded mesh");
                 assert_eq!(
                     restored.indices(),
@@ -343,7 +347,7 @@ mod seeded_round_trips {
                             .all(|(a, b)| (*a - b).abs() <= 1e-6),
                         "{extension}, seed {seed}"
                     );
-                    if preserves_attributes {
+                    if preserves_color_and_uv {
                         assert_eq!(a.color, b.color, "{extension}, seed {seed}");
                         assert!(
                             a.uv.iter()

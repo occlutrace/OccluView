@@ -1,41 +1,50 @@
-//! Signed, offer-only update checks: verify the release manifest and its minisign
-//! signature, compare versions, then verify the installer before handoff.
+//! Signed, offer-only update checks.
+//!
+//! [`check_for_update`] fetches `latest.json` and its detached minisign
+//! signature, verifies the signature against [`UPDATE_PUBKEYS`] before parsing,
+//! and offers a release only when it has higher semver precedence than the
+//! running build. [`download_update`] streams the artifact for [`PLATFORM`]
+//! under a fixed byte cap, checks its SHA-256 and signature, and renames it into
+//! place only when both match. [`verify_and_launch_installer`] repeats those
+//! checks on the stored file, then hands it to the OS.
+//!
+//! The shipped agent refuses plain HTTP, including redirect hops, and nothing is
+//! installed without an explicit call to the handoff. The `_with` variants take
+//! an explicit URL or key list instead of the compiled-in defaults.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
     test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::panic,
-        clippy::format_collect
-    )
+    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
 mod download;
 mod install;
+mod signature;
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 pub use download::{check_for_update, check_with, download_update, download_with};
-pub use install::{
-    launch_installer, verify_and_launch_installer, verify_installer, verify_installer_with,
-};
+pub use install::{verify_and_launch_installer, verify_installer, verify_installer_with};
 
 /// Location of the signed `latest.json` release manifest.
 pub const MANIFEST_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json";
+
 /// Detached minisign signature for [`MANIFEST_URL`].
 pub const MANIFEST_SIG_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json.minisig";
-/// Minisign public key that signs release manifests.
+
+/// Minisign public key for release manifests and installer artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
 /// Every key an installed copy accepts; the list permits staged key rotation.
 pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
-/// Platform keys the release workflow publishes; must match `scripts/write-latest-json.py`.
+/// Manifest platform keys a release can carry; `scripts/write-latest-json.py`
+/// always writes the Windows and Linux entries and adds `macos-aarch64` only
+/// for a notarized package.
 pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "macos-aarch64"];
 
 /// Wire-format version of `latest.json`; a field changing meaning bumps it.
@@ -53,6 +62,7 @@ pub const PLATFORM: &str = "windows-x86_64";
 pub const PLATFORM: &str = "linux-x86_64";
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
+/// Manifest platform key for a build with no published artifact.
 #[cfg(not(any(
     all(target_os = "windows", target_arch = "x86_64"),
     all(target_os = "linux", target_arch = "x86_64"),
@@ -60,13 +70,25 @@ pub const PLATFORM: &str = "macos-aarch64";
 )))]
 pub const PLATFORM: &str = "unsupported";
 
-const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
+/// End-to-end bound for one manifest or signature request, including the body.
+const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// End-to-end bound for one artifact download, including the response body.
+const ARTIFACT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
+/// Largest installer the updater downloads or verifies, in bytes.
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 
-/// Failures raised while checking, downloading, or verifying an update.
+/// Largest `latest.json` body the updater accepts, in bytes.
+const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
+
+/// Largest detached signature body the updater accepts, in bytes.
+const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
+
+/// Failures raised while checking, downloading, verifying, or launching an update.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
-    /// Transport or HTTP status failure, with its detail message.
+    /// Transport, HTTP status, or response-size limit failure, with its detail message.
     #[error("update check failed: {0}")]
     Http(String),
     /// Manifest or installer signature did not verify against the trusted keys.
@@ -75,19 +97,22 @@ pub enum UpdateError {
     /// Downloaded artifact does not match the SHA-256 in the manifest.
     #[error("update artifact hash mismatch")]
     BadHash,
-    /// Manifest is missing required fields or cannot be parsed; holds the reason.
+    /// Installer exceeds the size limit, on disk or during download.
+    #[error("update installer exceeds the size limit")]
+    ArtifactTooLarge,
+    /// Manifest content is invalid or unsupported; holds the reason.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
     /// Release publishes no artifact for [`PLATFORM`].
     #[error("no update artifact published for {PLATFORM}")]
     NoPlatformAsset,
-    /// Reading or writing download files failed.
+    /// File access, artifact body read, or process spawn failed.
     #[error("update download I/O error: {0}")]
     Io(#[from] std::io::Error),
-    /// Download directory is shared with other users; holds the offending path.
+    /// Download directory was refused; holds the reason.
     #[error("refusing to download an installer into a shared directory: {0}")]
     UnsafeDownloadDir(String),
-    /// In-app install is not available on this platform.
+    /// In-app install is not available on this system.
     #[error("in-app install is not supported on this platform")]
     Unsupported,
     /// macOS artifact is not a `.pkg` installer.

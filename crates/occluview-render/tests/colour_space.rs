@@ -1,19 +1,16 @@
-//! Colour tests: texture, vertex colour and tint reach an unencoded RGBA8 target unchanged.
+//! Color tests for texture, vertex color and layer tint through an unencoded RGBA8 target.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
-use occluview_render::{
-    GpuCamera, GpuMeshUniform, GpuTexture, Offscreen, RenderDeadline, ThumbnailSpec,
-};
-use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
 
-const SIZE: u16 = 64;
-const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
+use common::{camera_looking_at_origin, dark_thumbnail_spec, test_render_deadline};
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -21,28 +18,6 @@ fn gpu_test_lock() -> MutexGuard<'static, ()> {
     LOCK.get_or_init(|| Mutex::new(()))
         .lock()
         .expect("colour-space GPU test lock is not poisoned")
-}
-
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
-
-fn camera_looking_at_origin() -> GpuCamera {
-    let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO, Vec3::Y);
-    let proj = glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 1.0, 0.1, 100.0);
-    GpuCamera::new(
-        view,
-        proj,
-        Vec3::new(0.0, 0.0, 1.0),
-        Vec3::new(0.0, 0.0, 2.0),
-    )
-}
-
-fn dark_thumbnail_spec() -> ThumbnailSpec {
-    ThumbnailSpec {
-        size_px: SIZE,
-        background: DARK_TEST_BACKGROUND,
-    }
 }
 
 fn textured_triangle_mesh() -> Mesh {
@@ -64,6 +39,27 @@ fn textured_triangle_mesh() -> Mesh {
     );
     b.push_triangle(a, c, d);
     b.build().expect("valid textured mesh")
+}
+
+fn vertex_triangle_mesh(rgba: [u8; 4]) -> Mesh {
+    let mut builder = MeshBuilder::new();
+    let a = builder.push_vertex(
+        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_color(rgba),
+    );
+    let c = builder.push_vertex(
+        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_color(rgba),
+    );
+    let d = builder.push_vertex(
+        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_color(rgba),
+    );
+    builder.push_triangle(a, c, d);
+    builder.build().expect("valid vertex-coloured mesh")
 }
 
 fn uniform_texture(rgba: [u8; 4]) -> MeshTexture {
@@ -154,24 +150,7 @@ fn textured_render_preserves_channel_order() {
 
 fn render_uniform_vertex_colored(rgba: [u8; 4]) -> Vec<u8> {
     let _gpu = gpu_test_lock();
-    let mut builder = MeshBuilder::new();
-    let a = builder.push_vertex(
-        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_color(rgba),
-    );
-    let c = builder.push_vertex(
-        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_color(rgba),
-    );
-    let d = builder.push_vertex(
-        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_color(rgba),
-    );
-    builder.push_triangle(a, c, d);
-    let mesh = builder.build().expect("valid vertex-coloured mesh");
+    let mesh = vertex_triangle_mesh(rgba);
     let cam = camera_looking_at_origin();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let uniform = GpuMeshUniform {
@@ -214,8 +193,8 @@ fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
         .map(|px| [px[0], px[1], px[2], px[3]])
 }
 
-/// A nominal colour reaches the screen the same way through a texture and a vertex.
-/// `TOLERANCE` covers the lighting difference between branches, not colour-space error.
+/// A nominal color reaches the screen the same way through a texture and a vertex.
+/// `TOLERANCE` covers the lighting difference between branches, not color-space error.
 #[test]
 fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     const TOLERANCE: i32 = 20;
@@ -244,25 +223,8 @@ fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
 
 fn render_tinted_white(tint: [f32; 4]) -> Vec<u8> {
     let _gpu = gpu_test_lock();
-    let mut builder = MeshBuilder::new();
     let white = [255_u8, 255, 255, 255];
-    let a = builder.push_vertex(
-        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_color(white),
-    );
-    let c = builder.push_vertex(
-        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_color(white),
-    );
-    let d = builder.push_vertex(
-        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_color(white),
-    );
-    builder.push_triangle(a, c, d);
-    let mesh = builder.build().expect("valid vertex-coloured mesh");
+    let mesh = vertex_triangle_mesh(white);
     let cam = camera_looking_at_origin();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let uniform = GpuMeshUniform {

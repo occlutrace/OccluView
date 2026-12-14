@@ -1,0 +1,153 @@
+use super::geometry::sculpt_target;
+use super::input::{SculptRaySample, SculptTargetRaySample};
+use crate::sculpt::sculpt_tool::SculptToolKind;
+use eframe::egui;
+use glam::{Affine3A, Vec3};
+use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
+
+#[test]
+fn sculpt_rays_include_visible_geometry_behind_the_orbital_eye() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::new(-1.0, -1.0, 150.0)),
+            Vertex::at(Vec3::new(1.0, -1.0, 150.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 150.0)),
+        ],
+        vec![0, 1, 2],
+    )?;
+    mesh.warm_bvh();
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let camera = Camera {
+        target: Vec3::ZERO,
+        orbit_pivot: Vec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        orientation: None,
+        distance: 100.0,
+        near: 0.1,
+        far: 1000.0,
+        orthographic_height: 10.0,
+        ..Camera::default()
+    };
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    assert!(crate::viewer::pick_scene_point(&camera, rect, rect.center(), &scene).is_some());
+    let mut app = crate::app::app_test_support::test_app("sculpt-behind-eye");
+    app.workspace.scenes[0].document.scene = Some(scene.into());
+    app.workspace.scenes[0].render.camera = Some(camera);
+    let ctx = egui::Context::default();
+    let context = app
+        .active_context()
+        .ok_or_else(|| anyhow::anyhow!("active scene"))?;
+    let hit = context
+        .sculpt_surface_query(rect, rect.center())
+        .ok()
+        .flatten();
+    assert!(
+        hit.is_some(),
+        "a surface visible to picking and rendering must accept a sculpt press"
+    );
+    let step = context
+        .sculpt_pending_ray_step(
+            &ctx,
+            SculptTargetRaySample {
+                sample: SculptRaySample::new(
+                    rect,
+                    rect.center(),
+                    SculptToolKind::AddRemove,
+                    egui::Modifiers::NONE,
+                    false,
+                ),
+                world_to_local: Affine3A::IDENTITY,
+                local_per_world: 1.0,
+            },
+        )
+        .ok_or_else(|| anyhow::anyhow!("sculpt step"))?;
+    let distance = (Vec3::new(0.0, 0.0, 150.0) - Vec3::from_array(step.origin))
+        .dot(Vec3::from_array(step.direction));
+    assert!(
+        distance >= step.near_mm && distance <= step.far_mm,
+        "worker ray must contain the visible surface"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_cold_mesh_can_be_resolved_for_background_preparation() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )?;
+    assert!(!mesh.bvh_is_ready());
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[index].id();
+
+    assert_eq!(
+        sculpt_target(&scene, Some(layer_id)),
+        Some((index, layer_id))
+    );
+    assert!(!scene.meshes()[index].mesh.bvh_is_ready());
+    Ok(())
+}
+
+#[test]
+fn sculpt_target_never_substitutes_an_unavailable_edit_layer() -> anyhow::Result<()> {
+    let mesh = occluview_core::test_support::quad_mesh(None)
+        .ok_or_else(|| anyhow::anyhow!("quad mesh"))?;
+    let mut scene = Scene::new();
+    let edited = scene.add(SceneMesh::new(mesh.clone()));
+    let other = scene.add(SceneMesh::new(mesh));
+    let edited_id = scene.meshes()[edited].id();
+    let other_id = scene.meshes()[other].id();
+    scene.meshes_mut()[edited].visible = false;
+
+    assert_eq!(sculpt_target(&scene, Some(edited_id)), None);
+    assert_eq!(sculpt_target(&scene, None), Some((other, other_id)));
+    scene.remove(edited);
+    assert_eq!(sculpt_target(&scene, Some(edited_id)), None);
+    Ok(())
+}
+
+#[test]
+fn sculpt_target_rejects_a_point_cloud_or_empty_preferred_layer() -> anyhow::Result<()> {
+    let mut scene = Scene::new();
+    let cloud = scene.add(SceneMesh::new(Mesh::point_cloud(
+        None,
+        vec![Vertex::at(Vec3::ZERO)],
+    )));
+    let empty = scene.add(SceneMesh::new(Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        Vec::new(),
+    )?));
+    let cloud_id = scene.meshes()[cloud].id();
+    let empty_id = scene.meshes()[empty].id();
+
+    assert_eq!(
+        sculpt_target(&scene, Some(cloud_id)),
+        None,
+        "a point cloud is not sculptable"
+    );
+    assert_eq!(
+        sculpt_target(&scene, Some(empty_id)),
+        None,
+        "a layer with no triangles is not sculptable"
+    );
+    assert_eq!(
+        sculpt_target(&scene, None),
+        None,
+        "no fallback target exists"
+    );
+    Ok(())
+}

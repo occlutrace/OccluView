@@ -1,37 +1,34 @@
-//! PLY binary data reader for little- and big-endian files; matches [`super::ascii`].
+//! PLY binary data reader for little- and big-endian files. Vertex and face
+//! properties are routed as in [`super::ascii`]; an unknown element is refused
+//! even when its row width is known, while the ASCII reader skips one with only
+//! scalar properties.
+// Scalars narrow into the mesh's f32 fields; list counts and indices are range-checked and
+// color channels declared as integers are clamped to 0..=255. A color property declared as
+// float is ignored.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
 
-use super::plan::FieldPlan;
-use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::FaceTexCoords;
-use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// Read a little-endian binary PLY.
-pub fn read_le(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
-    read_le_shaded(parsed, crate::MeshShading::Reconstructed)
-}
+use super::header::{Element, ParsedHeader, Property, ScalarType};
+use super::plan::FieldPlan;
+use super::FaceTexCoords;
+use crate::error::FormatError;
 
-/// As [`read_le`], choosing how vertex normals are produced. Errors as [`read_le`].
-pub fn read_le_shaded(
+/// Read a little-endian binary PLY, choosing how vertex normals are produced.
+pub(super) fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
     read_endian(parsed, Endian::Little, shading)
 }
 
-/// Read a big-endian binary PLY. Errors as [`read_le`].
-pub fn read_be(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
-    read_be_shaded(parsed, crate::MeshShading::Reconstructed)
-}
-
-/// As [`read_be`], choosing how vertex normals are produced. Errors as [`read_le`].
-pub fn read_be_shaded(
+/// Read a big-endian binary PLY, choosing how vertex normals are produced.
+pub(super) fn read_be_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
@@ -60,7 +57,7 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    fn take(&mut self, n: usize, ctx: &str) -> Result<&'a [u8], FormatError> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], FormatError> {
         if self.pos + n > self.bytes.len() {
             return Err(FormatError::Truncated {
                 format: "PLY (binary)",
@@ -70,7 +67,6 @@ impl<'a> Cursor<'a> {
         }
         let slice = &self.bytes[self.pos..self.pos + n];
         self.pos += n;
-        let _ = ctx;
         Ok(slice)
     }
 
@@ -105,7 +101,7 @@ impl<'a> Cursor<'a> {
                     self.pos - 4,
                 )?)
             }
-            // PLY `double` narrows to f32; out-of-range values fail `finite_coordinate`.
+            // PLY `double` narrows to f32; a non-finite or overflowing value is refused.
             ScalarType::Double => {
                 let a = self.take_array::<8>()?;
                 ScalarValue::Float(crate::finite_coordinate(
@@ -120,7 +116,7 @@ impl<'a> Cursor<'a> {
     /// Read exactly one byte.
     fn take_byte(&mut self) -> Result<u8, FormatError> {
         Ok(*self
-            .take(1, "byte")?
+            .take(1)?
             .first()
             .ok_or(FormatError::Malformed {
                 format: "PLY (binary)",
@@ -131,7 +127,7 @@ impl<'a> Cursor<'a> {
 
     /// Read exactly N bytes as a fixed-size array.
     fn take_array<const N: usize>(&mut self) -> Result<[u8; N], FormatError> {
-        self.take(N, "array")?
+        self.take(N)?
             .try_into()
             .map_err(|_| FormatError::Malformed {
                 format: "PLY (binary)",
@@ -148,30 +144,35 @@ impl Endian {
             Endian::Big => i16::from_be_bytes(a),
         }
     }
+
     fn read_u16(self, a: [u8; 2]) -> u16 {
         match self {
             Endian::Little => u16::from_le_bytes(a),
             Endian::Big => u16::from_be_bytes(a),
         }
     }
+
     fn read_i32(self, a: [u8; 4]) -> i32 {
         match self {
             Endian::Little => i32::from_le_bytes(a),
             Endian::Big => i32::from_be_bytes(a),
         }
     }
+
     fn read_u32(self, a: [u8; 4]) -> u32 {
         match self {
             Endian::Little => u32::from_le_bytes(a),
             Endian::Big => u32::from_be_bytes(a),
         }
     }
+
     fn read_f32(self, a: [u8; 4]) -> f32 {
         match self {
             Endian::Little => f32::from_le_bytes(a),
             Endian::Big => f32::from_be_bytes(a),
         }
     }
+
     fn read_f64(self, a: [u8; 8]) -> f64 {
         match self {
             Endian::Little => f64::from_le_bytes(a),
@@ -316,6 +317,19 @@ fn read_faces(
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
         .unwrap_or(usize::MAX);
 
+    if indices_prop_idx == usize::MAX
+        && element
+            .properties
+            .iter()
+            .any(|p| matches!(p, Property::List { .. }))
+    {
+        return Err(FormatError::Malformed {
+            format: "PLY (binary)",
+            offset: cursor.pos,
+            reason: "face element has no vertex_indices list".to_string(),
+        });
+    }
+
     // A row must consume at least one byte, so a nonzero count with no property
     // is refused.
     if element.properties.is_empty() {
@@ -346,44 +360,41 @@ fn read_faces(
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
-            let Property::List {
-                count_ty, elem_ty, ..
-            } = prop
-            else {
-                let Property::Scalar { ty, .. } = prop else {
-                    continue;
-                };
-                let _ = cursor.read_scalar(*ty)?;
-                continue;
-            };
-            let poly_n = read_u32_field(cursor, *count_ty)?;
-            if i == indices_prop_idx {
-                // Read every corner before fan-triangulating.
-                for _ in 0..poly_n {
-                    corners.push(read_u32_field(cursor, *elem_ty)?);
+            match prop {
+                Property::Scalar { ty, .. } => {
+                    let _ = cursor.read_scalar(*ty)?;
                 }
-                if poly_n >= 3 {
-                    let first = corners[0];
-                    for pair in corners[1..].windows(2) {
-                        builder.push_triangle(first, pair[0], pair[1]);
+                Property::List { count_ty, elem_ty, .. } => {
+                    let poly_n = read_u32_field(cursor, *count_ty)?;
+                    if i == indices_prop_idx {
+                        // Read every corner before fan-triangulating.
+                        for _ in 0..poly_n {
+                            corners.push(read_u32_field(cursor, *elem_ty)?);
+                        }
+                        if poly_n >= 3 {
+                            let first = corners[0];
+                            for pair in corners[1..].windows(2) {
+                                builder.push_triangle(first, pair[0], pair[1]);
+                            }
+                        }
+                    } else if Some(i) == texcoord_prop_idx {
+                        for _ in 0..poly_n {
+                            coords.push(match cursor.read_scalar(*elem_ty)? {
+                                ScalarValue::Float(f) => f,
+                                ScalarValue::Int(n) => n as f32,
+                            });
+                        }
+                    } else {
+                        // Discard non-geometry lists.
+                        for _ in 0..poly_n {
+                            let _ = cursor.read_scalar(*elem_ty)?;
+                        }
                     }
-                }
-            } else if Some(i) == texcoord_prop_idx {
-                for _ in 0..poly_n {
-                    coords.push(match cursor.read_scalar(*elem_ty)? {
-                        ScalarValue::Float(f) => f,
-                        ScalarValue::Int(n) => n as f32,
-                    });
-                }
-            } else {
-                // Discard non-geometry lists.
-                for _ in 0..poly_n {
-                    let _ = cursor.read_scalar(*elem_ty)?;
                 }
             }
         }
         // Coordinates are `u v` per corner, in corner order.
-        if texcoord_prop_idx.is_some() && indices_prop_idx != usize::MAX {
+        if texcoord_prop_idx.is_some() {
             uvs.face(&corners, &coords)?;
         }
     }

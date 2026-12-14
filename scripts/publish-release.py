@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Upload, verify, and publish a signed release using its stable numeric ID."""
+"""Upload, verify, and publish a signed release using its stable numeric ID.
+
+The script works only on a draft release for ``--tag``. With ``--assets-dir`` it
+creates the draft when needed, replaces its assets with the given package set,
+and uploads them. It then re-downloads every asset, checks the GitHub SHA-256
+digest, verifies each package and ``latest.json`` with the minisign key compiled
+into the source commit, and checks the update manifest against the files. It
+publishes the draft only when the asset snapshot is unchanged.
+"""
 
 import argparse
 import hashlib
@@ -20,8 +28,10 @@ def api(repo, path, method="GET", payload=None):
         input=json.dumps(payload) if payload is not None else None,
         text=True,
         capture_output=True,
-        check=True,
+        check=False,
     )
+    if result.returncode != 0:
+        raise SystemExit(result.stderr.strip() or f"gh api failed with exit code {result.returncode}.")
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
@@ -47,11 +57,20 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def asset_path(folder, name):
+    require(
+        name == Path(name).name and "\\" not in name and name not in {"", ".", ".."},
+        "Release asset name is not a file name.",
+    )
+    return folder / name
+
+
 def validate_source(repo, release, tag, source_sha):
     remote_sha = api(repo, f"commits/{tag}")["sha"]
     require(remote_sha == source_sha, "The remote tag does not match the build source.")
     require(release["tag_name"] == tag, "The release tag changed.")
     require(release["draft"] is True, "Only an unpublished draft can be finalized.")
+    # The trailing parenthesis closes the markdown link in the release notes body.
     source_link = f"https://github.com/{repo}/commit/{source_sha})"
     require(source_link in (release.get("body") or ""), "The draft names a different source.")
 
@@ -122,7 +141,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="occluview-release-assets-") as directory:
         folder = Path(directory)
         for name, asset in assets.items():
-            path = folder / name
+            path = asset_path(folder, name)
             with path.open("wb") as stream:
                 subprocess.run([
                     "gh", "api", f"repos/{args.repo}/releases/assets/{asset['id']}",

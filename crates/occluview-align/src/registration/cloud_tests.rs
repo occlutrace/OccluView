@@ -1,6 +1,8 @@
+//! Cloud binning, area, and nearest-point lookup tests.
+
 use super::*;
 
-/// A 10 x 10 mm square in the plane z = 0, as quads of half a millimetre.
+/// A 10 x 10 mm square in the plane z = 0, as quads of half a millimeter.
 fn sheet(spacing: f64) -> Cloud {
     let mut gather = CloudBuilder::new(spacing);
     let at = |i: u32, j: u32| DVec3::new(f64::from(i) * 0.5, f64::from(j) * 0.5, 0.);
@@ -95,6 +97,16 @@ fn nearest_agrees_with_a_full_scan() {
 }
 
 #[test]
+fn equal_distances_resolve_to_the_lower_ordinal() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::new(0., 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    gather.add(DVec3::new(2., 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+
+    assert_eq!(cloud.nearest(DVec3::new(1., 0., 0.), 2.), Some((0, 1.)));
+}
+
+#[test]
 fn surface_distance_reads_the_offset_over_the_patch_only() {
     let cloud = sheet(0.5);
     let over = cloud.surface_distance(DVec3::new(5.1, 5.2, 0.3), 0.5);
@@ -108,9 +120,33 @@ fn surface_distance_reads_the_offset_over_the_patch_only() {
 }
 
 #[test]
+fn a_point_beside_the_patch_has_no_surface_distance() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add_triangle([
+        DVec3::new(0., 0., 0.),
+        DVec3::new(1.5, 0., 0.),
+        DVec3::new(0., 1.5, 0.),
+    ]);
+    let cloud = gather.finish();
+    assert!(
+        cloud.surface_distance(DVec3::new(5., 0., 0.), 5.).is_none(),
+        "the patch does not extend to the query"
+    );
+}
+
+#[test]
 fn a_coarser_cloud_stands_for_the_same_area() {
     let fine = sheet(0.25);
     let coarse = fine.coarser(1.);
     assert!((coarse.area() - fine.area()).abs() < 1e-9);
     assert_eq!(coarse.points.len(), 100);
+}
+
+#[test]
+fn non_finite_samples_are_dropped() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::new(f64::NAN, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    gather.add(DVec3::new(f64::INFINITY, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    assert_eq!(gather.area(), 0.);
+    assert!(gather.finish().points.is_empty());
 }

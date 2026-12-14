@@ -14,12 +14,13 @@ impl Offscreen {
     /// the identity model matrix, so the camera must frame it.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
+    #[allow(
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async)]
     pub async fn render_with_deadline(
         &self,
         mesh: &Mesh,
@@ -91,12 +92,13 @@ impl Offscreen {
     /// Render `mesh` with an active clip plane.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
+    #[allow(
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async)]
     pub async fn render_clipped_with_deadline(
         &self,
         request: ClippedMeshRequest<'_>,
@@ -203,8 +205,9 @@ impl Offscreen {
     /// Render a cut view with an auto-framed orthographic camera.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
-    #[allow(clippy::unused_async)]
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
     pub async fn render_cut_view_with_deadline(
         &self,
         mesh: &Mesh,
@@ -226,15 +229,18 @@ impl Offscreen {
         .await
     }
 
-    /// Render `mesh` with a cut cross-section, stencil-capped unless `cut.show_hollow`.
+    /// Render `mesh` with the cut plane applied; the cross-section is capped when
+    /// the plane is enabled and `cut.show_hollow` is false.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
+    #[allow(
+        clippy::unused_async,
+        clippy::too_many_lines,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async, clippy::too_many_lines)]
     pub async fn render_with_cut_with_deadline(
         &self,
         request: CutMeshRequest<'_>,
@@ -484,7 +490,7 @@ impl Offscreen {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn encode_single_mesh_pass(
+    fn encode_single_mesh_pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         targets: &RenderTargets<'_>,

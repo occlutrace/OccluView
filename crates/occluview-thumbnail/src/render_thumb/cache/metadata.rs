@@ -1,50 +1,29 @@
-use super::keys::{ThumbnailFileCacheKey, ThumbnailStreamCacheKey};
-use super::super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError};
-use occluview_formats::{FormatError, FormatKind};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
+use occluview_formats::FormatError;
+
+use super::super::ThumbnailError;
+
+/// Size and modification time of one file version.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileMetadata {
+    /// File length in bytes.
     pub(in crate::render_thumb) byte_len: u64,
+    /// Modification time since the Unix epoch in nanoseconds; 0 when the platform
+    /// has none or the time is before the epoch.
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
-#[derive(Debug)]
-pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
-    pub(in crate::render_thumb) metadata: ThumbnailFileMetadata,
-    pub(in crate::render_thumb) cache_key: ThumbnailFileCacheKey,
-}
-
-#[derive(Debug)]
-pub(in crate::render_thumb) enum FileThumbnailPreflightError {
-    UnsupportedExtension,
-    Metadata(ThumbnailError),
-    /// A directory, pipe, or device; opening a pipe blocks forever.
-    NotAFile,
-    Oversize {
-        byte_len: usize,
-    },
-}
-
-#[derive(Debug)]
-pub(in crate::render_thumb) struct StreamThumbnailRenderPlan {
-    pub(in crate::render_thumb) kind: FormatKind,
-    pub(in crate::render_thumb) cache_key: ThumbnailStreamCacheKey,
-}
-
-#[derive(Debug)]
-pub(in crate::render_thumb) enum StreamThumbnailPreflightError {
-    Oversize { byte_len: usize },
-    Format(FormatError),
-}
-
+/// Stat `path` and return the size and modification time from that one call.
 pub(in crate::render_thumb) fn thumbnail_file_metadata(
     path: &Path,
 ) -> Result<ThumbnailFileMetadata, ThumbnailError> {
     thumbnail_file_metadata_and_regular(path).map(|(metadata, _)| metadata)
 }
 
+/// Like [`thumbnail_file_metadata`], plus whether the entry is a regular file.
+/// Callers reject directories and pipes because opening them can block.
 pub(in crate::render_thumb) fn thumbnail_file_metadata_and_regular(
     path: &Path,
 ) -> Result<(ThumbnailFileMetadata, bool), ThumbnailError> {
@@ -53,6 +32,7 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata_and_regular(
     Ok((thumbnail_file_metadata_from_std(&metadata), is_regular_file))
 }
 
+/// Convert `std::fs::Metadata`.
 pub(in crate::render_thumb) fn thumbnail_file_metadata_from_std(
     metadata: &std::fs::Metadata,
 ) -> ThumbnailFileMetadata {
@@ -67,7 +47,8 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata_from_std(
     }
 }
 
-/// Whether the file's size or mtime differs from `measured`.
+/// Whether the current size or mtime differs from `measured`. An unreadable path
+/// counts as unchanged, so a transient stat error does not abort a render.
 pub(in crate::render_thumb) fn thumbnail_file_changed_since(
     path: &Path,
     measured: &ThumbnailFileMetadata,
@@ -79,24 +60,4 @@ pub(in crate::render_thumb) fn thumbnail_file_changed_since(
 
 fn format_io_error(error: std::io::Error) -> ThumbnailError {
     ThumbnailError::Format(FormatError::Io(error))
-}
-
-pub(in crate::render_thumb) fn input_too_large_error(byte_len: usize) -> ThumbnailError {
-    ThumbnailError::Format(FormatError::Malformed {
-        format: "thumbnail stream",
-        offset: MAX_THUMBNAIL_INPUT_BYTES,
-        reason: format!(
-            "shell thumbnail input exceeds {MAX_THUMBNAIL_INPUT_BYTES} bytes (got {byte_len})"
-        ),
-    })
-}
-
-pub(in crate::render_thumb) fn file_too_large_error(byte_len: usize) -> ThumbnailError {
-    ThumbnailError::Format(FormatError::Malformed {
-        format: "thumbnail file",
-        offset: MAX_THUMBNAIL_FILE_BYTES,
-        reason: format!(
-            "shell thumbnail file exceeds {MAX_THUMBNAIL_FILE_BYTES} bytes (got {byte_len})"
-        ),
-    })
 }

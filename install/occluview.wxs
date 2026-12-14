@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?define ProductName = "OccluView 3D Viewer" ?>
 <?define Manufacturer = "Dental Cloud Technologies" ?>
+<?define ProductDescription = "Advanced Mesh Repair and Mesh Editing for dental CAD scans." ?>
 <?define UpgradeCode = "{9DA29242-E8A8-4A71-BEEB-04EEAB667157}" ?>
 <?define ThumbnailProviderCategory = "{E357FCCD-A995-4576-B01F-234630154E96}" ?>
 <?define PreviewHandlerCategory = "{8895B1C6-B41F-4C1C-A562-0D564250836F}" ?>
 <?define ShellClsid = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}" ?>
 <?define PreviewClsid = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}" ?>
 <?define PrevhostAppId = "{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}" ?>
-<!-- Private candidate packages numbered ahead of 1.2.1 are accepted only by
-     their exact ProductCodes. -->
+<!-- Downgrade over a private candidate build is accepted only for these exact
+     ProductCodes, the candidates built ahead of the public release. -->
 <?define PrivateCandidate22 = "{B72A1528-296D-48B1-86C5-CC53C4092BC9}" ?>
 <?define PrivateCandidate23 = "{35DAB6DB-DB83-4A9B-9B43-E3C77FB7A804}" ?>
 <?define IsPrivateCandidate = '(WIX_DOWNGRADE_DETECTED = "$(var.PrivateCandidate22)" OR WIX_DOWNGRADE_DETECTED = "$(var.PrivateCandidate23)")' ?>
 <?ifndef ProductVersion?>
-<?define ProductVersion = "1.2.1" ?>
+<?error ProductVersion must be passed with -dProductVersion=X.Y.Z ?>
 <?endif?>
 <?ifndef BuildDir?>
 <?define BuildDir = "target\x86_64-pc-windows-msvc\release-unwind" ?>
@@ -42,6 +43,9 @@
     <CustomAction Id="AppendPrivateVersionCandidate" Property="WIX_UPGRADE_DETECTED" Value="[WIX_UPGRADE_DETECTED];[WIX_DOWNGRADE_DETECTED]" />
     <CustomAction Id="AcceptPrivateVersionCandidate" Property="WIX_UPGRADE_DETECTED" Value="[WIX_DOWNGRADE_DETECTED]" />
     <CustomAction Id="MarkPrivateVersionCandidate" Property="OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED" Value="1" />
+    <!-- The three property actions are scheduled in both sequences: a silent
+         install runs only InstallExecuteSequence, and each sequence must move
+         the downgrade ProductCode before LaunchConditions is evaluated. -->
     <InstallUISequence>
       <Custom Action="AppendPrivateVersionCandidate" After="FindRelatedProducts">$(var.IsPrivateCandidate) AND WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>
       <Custom Action="AcceptPrivateVersionCandidate" After="AppendPrivateVersionCandidate">$(var.IsPrivateCandidate) AND NOT WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>
@@ -52,7 +56,7 @@
     <!-- Multi-resolution .ico for Add/Remove Programs and shortcuts. -->
     <Icon Id="OccluViewIcon.ico" SourceFile="$(sys.SOURCEFILEDIR)..\crates\occluview-app\assets\windows\occluview.ico" />
     <Property Id="ARPPRODUCTICON" Value="OccluViewIcon.ico" />
-    <Property Id="ARPCOMMENTS" Value="Advanced Mesh Repair and Mesh Editing for dental CAD scans." />
+    <Property Id="ARPCOMMENTS" Value="$(var.ProductDescription)" />
     <Property Id="ARPCONTACT" Value="$(var.Manufacturer)" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/occlutrace/OccluView" />
     <Property Id="ARPURLUPDATEINFO" Value="https://github.com/occlutrace/OccluView/releases" />
@@ -84,8 +88,8 @@
       TerminalServerAware="yes" />
     <InstallExecuteSequence>
       <RemoveExistingProducts After="InstallInitialize" />
-      <Custom Action="AppendPrivateVersionCandidate" After="FindRelatedProducts">$(var.IsPrivateCandidate) AND WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>
-      <Custom Action="AcceptPrivateVersionCandidate" After="AppendPrivateVersionCandidate">$(var.IsPrivateCandidate) AND NOT WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>
+      <Custom Action="AppendPrivateVersionCandidate" After="FindRelatedProducts">$(var.IsPrivateCandidate) AND WIX_UPGRADE_DETECTED</Custom>
+      <Custom Action="AcceptPrivateVersionCandidate" After="AppendPrivateVersionCandidate">$(var.IsPrivateCandidate) AND NOT WIX_UPGRADE_DETECTED</Custom>
       <Custom Action="MarkPrivateVersionCandidate" After="AcceptPrivateVersionCandidate">$(var.IsPrivateCandidate)</Custom>
       <Custom Action="RefreshShellAssociationsInstall" After="WriteRegistryValues">NOT REMOVE</Custom>
       <Custom Action="RefreshShellAssociationsUninstall" After="RemoveRegistryValues">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
@@ -463,7 +467,7 @@
             </RegistryKey>
             <RegistryKey Root="HKLM" Key="Software\OccluTrace\OccluView\Capabilities">
               <RegistryValue Name="ApplicationName" Type="string" Value="$(var.ProductName)" />
-              <RegistryValue Name="ApplicationDescription" Type="string" Value="Advanced Mesh Repair and Mesh Editing for dental CAD scans." />
+              <RegistryValue Name="ApplicationDescription" Type="string" Value="$(var.ProductDescription)" />
               <RegistryValue Name="ApplicationIcon" Type="string" Value="[INSTALLFOLDER]occluview.exe,0" />
             </RegistryKey>
             <RegistryKey Root="HKLM" Key="Software\OccluTrace\OccluView\Capabilities\FileAssociations">

@@ -1,12 +1,19 @@
-//! A textured PLY export bakes colour into per-vertex RGBA.
+//! A textured PLY export bakes color into per-vertex RGBA.
 
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_formats::{
     dispatch_by_extension, write_mesh_to_new_file, write_textured_glb, MeshWriteFormat,
     MeshWriteOptions,
 };
+
+fn entries(directory: &std::path::Path) -> std::io::Result<Vec<String>> {
+    Ok(std::fs::read_dir(directory)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect())
+}
 
 /// A quad whose four UVs land on four different texels.
 fn textured_mesh() -> Mesh {
@@ -42,10 +49,8 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
     );
     assert!(imported.has_uvs(), "and its coordinates");
 
-    let directory = std::env::temp_dir().join(format!("occluview-ply-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&directory);
-    std::fs::create_dir_all(&directory)?;
-    let export = directory.join("arch-edited.ply");
+    let directory = tempfile::tempdir()?;
+    let export = directory.path().join("arch-edited.ply");
 
     let report = write_mesh_to_new_file(
         &export,
@@ -61,10 +66,7 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
         report.warnings
     );
 
-    let entries: Vec<String> = std::fs::read_dir(&directory)?
-        .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect();
+    let entries = entries(directory.path())?;
     assert_eq!(
         entries,
         vec!["arch-edited.ply".to_string()],
@@ -97,7 +99,7 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
         reopened.texture().is_none(),
         "no phantom image is attached to the reopened mesh"
     );
-    // No image travels, so writing UVs would open an empty texture mode.
+    // The export writes no image, so UVs would be dangling and are omitted.
     assert!(
         !header.contains("property float s"),
         "no dangling coordinates are written:\n{header}"
@@ -107,7 +109,6 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
     assert_eq!(reopened.vertices()[2].color, [255, 255, 0, 255]);
     assert_eq!(reopened.vertices()[3].color, [0, 0, 255, 255]);
 
-    let _ = std::fs::remove_dir_all(&directory);
     Ok(())
 }
 
@@ -123,11 +124,8 @@ fn an_untextured_export_writes_one_file_and_reports_no_loss(
         ],
         vec![0, 1, 2],
     )?;
-    let directory =
-        std::env::temp_dir().join(format!("occluview-ply-plain-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&directory);
-    std::fs::create_dir_all(&directory)?;
-    let export = directory.join("plain.ply");
+    let directory = tempfile::tempdir()?;
+    let export = directory.path().join("plain.ply");
 
     let report = write_mesh_to_new_file(
         &export,
@@ -137,16 +135,12 @@ fn an_untextured_export_writes_one_file_and_reports_no_loss(
     )?;
 
     assert!(report.warnings.is_empty(), "{:?}", report.warnings);
-    let entries: Vec<String> = std::fs::read_dir(&directory)?
-        .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect();
+    let entries = entries(directory.path())?;
     assert_eq!(
         entries,
         vec!["plain.ply".to_string()],
         "a mesh without a texture must not leave anything behind"
     );
 
-    let _ = std::fs::remove_dir_all(&directory);
     Ok(())
 }

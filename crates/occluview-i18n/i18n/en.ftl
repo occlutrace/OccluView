@@ -37,10 +37,9 @@ error-open-title = Cannot open file
 error-add-title = Cannot add file
 
 ## Help surface: section titles, control actions, contextual lines, dialog chrome.
-## Gesture names (key/mouse vocabulary) stay invariant by contract.
+## Gesture names here are the reference; translations may localize key and button names.
 
 help-title = Keyboard and mouse controls
-help-subtitle = The reference below matches the controls currently available in OccluView.
 help-close = Close
 
 help-basic-tools = Edit / Align / Cut View
@@ -165,6 +164,7 @@ load-file-too-large = This file is { $size } GiB, which is above the { $limit } 
 load-memory-budget-exceeded = The current scene and these files need about { $size } GiB; the viewer's import limit is { $limit } GiB. Close layers or load fewer files.
 load-action-failed-open = Open failed: { $detail }
 load-action-failed-add = Add failed: { $detail }
+load-superseded-parked-open = A newer open is waiting: answer its prompt first
 
 export-nothing-visible = Nothing visible to save
 export-unsupported-format = Unsupported output format
@@ -207,16 +207,16 @@ mesh-exported-unmoved-warnings = Exported { $name } (this scan has not been move
 mesh-warning-vertex-colors = vertex colors not included
 mesh-warning-uvs = UVs not included
 mesh-warning-texture-image = texture image not included
+mesh-warning-vertex-alpha = vertex alpha was not written
 mesh-export-warnings = Export warnings: { $warnings }
 mesh-export-failed-title = Could not export layer
 mesh-export-failed-summary = Could not export layer: { $detail }
 
-# $count drives the plural; $grouped is the thousands-grouped number.
+## Repair card and toasts.
 
 repair-title = Mesh Repair
 repair-clean-headline = Nothing to repair — mesh is clean
-repair-copy-details = Copy details
-repair-copy-tooltip = Copy the full per-pass report to the clipboard
+# $count selects the plural; $grouped is the thousands-grouped number.
 repair-line-welded = { $count ->
     [one] Welded { $grouped } duplicate vertex
    *[other] Welded { $grouped } duplicate vertices
@@ -281,7 +281,6 @@ repair-copy-pinholes = Closed pinholes
 repair-copy-unused = Removed unused vertices
 repair-copy-open-rims = Open rims left (scan boundary)
 repair-copy-skipped-rims = Rims skipped (non-simple)
-measure-open-no-opposite-wall = open: no opposite wall
 repair-toast-welded = { $count ->
     [one] welded { $count } vertex
    *[other] welded { $count } vertices
@@ -374,7 +373,6 @@ scene-menu-fit = Fit view
 meshedit-tab-edit = Mesh Editing
 meshedit-tab-sculpt = Sculpt
 meshedit-cancel-session = Cancel the session (edits are reverted)
-meshedit-header-edit = Mesh Editing
 meshedit-section-selection = Selection
 meshedit-section-edit-selection = Edit selection
 meshedit-section-close-holes = Close holes
@@ -440,7 +438,6 @@ meshedit-session-done-hint = Apply the edits and close the editor
 
 ## Align Scans window.
 
-align-title = Align Scans
 align-tab-auto = Align scans
 align-tab-manual = Adjust pose
 align-constraint-free = Move/rotate in all directions
@@ -471,10 +468,10 @@ align-fit-refine = Best fit matching
 align-fit-refine-hint = Refine the current rough pose on nearby matching surfaces. Place roughly with points first, or skip that step if the scans are already close. Check the result before accepting it
 align-max-influence = max influence
 align-max-influence-hint = Only surface below this distance influences the matching. A large value can worsen the result
-align-orientation-title = Surfaces orientation shall match
-align-orientation-match = Surfaces orientation shall match
-align-orientation-inverted = Surfaces orientation shall match inverted
-align-orientation-ignored = Surfaces orientation shall be ignored
+align-orientation-title = Surface orientation must match
+align-orientation-match = Surface orientation must match
+align-orientation-inverted = Surface orientation must match when inverted
+align-orientation-ignored = Surface orientation is ignored
 align-orientation-either-hint = Accepts either facing. The calculation often takes significantly longer
 align-orientation-facing-hint = How the two surfaces are taken to face each other
 align-exclude = Matching: Exclude selected parts
@@ -505,7 +502,6 @@ align-pair-swap = Swap
 align-pair-swap-hint = Fit the other way round — the arrows move with it
 
 align-brush-title = Brush tool
-align-brush-close-hint = Close the brush — the markings are kept
 align-brush-mesh-selection = Mesh selection
 align-brush-moving = Moving
 align-brush-fixed = Fixed
@@ -556,6 +552,7 @@ align-fit-busy = A fit is already running — the window unlocks when it lands
 align-status-measure-dropped = Measurement dropped — the marking brush owns the colours
 align-status-measure-unavailable = Measurement not applied — the scan changed; run Best fit matching again
 align-status-map-elsewhere = Heatmap removed: the pose can change here — run Best fit matching again to bring it back
+
 ## Align result status lines.
 
 align-status-measured = Heatmap updated
@@ -593,7 +590,6 @@ guard-cancel = Cancel
 
 error-retry-graphics = Try again
 error-close = Close
-error-copy-details = Copy Details
 error-details = Error details
 
 about-website = Website
@@ -601,8 +597,6 @@ about-source = Source
 about-licenses = Third-party licenses
 about-license-kind = Apache License 2.0
 about-graphics = Graphics: { $adapter }
-about-copy-details = Copy system details
-about-details-copied = Copied
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -733,6 +727,7 @@ measure-line-angle-hint = How a ruler that ends on another ruler's line meets it
 measure-line-angle-shift = switches while held
 measure-thickness = Wall thickness: { $len }
 measure-open-wall = Open surface: no opposite wall along the inward normal
+measure-open-no-opposite-wall = open: no opposite wall
 measure-cannot-probe = Cannot probe here: degenerate surface geometry
 measure-cleared = Measurements cleared
 
@@ -829,6 +824,7 @@ settings-update-failed = Couldn't check
 settings-save-error = Preferences could not be saved. Retrying…
 settings-save-error-hint = The settings file is currently unavailable
 settings-shortcuts = Keyboard shortcuts
+settings-shortcuts-hint = Keyboard and mouse reference (F1)
 settings-about = About OccluView
 
 bridge-busy = Finish or cancel Bridge split first
@@ -888,7 +884,7 @@ align-job-refine = Refining…
 align-job-measure = Measuring…
 align-markings-dropped = Markings dropped — the scan's surface changed since they were painted
 
-## Align failure messages built on the worker thread; details arrive pre-formatted.
+## Align failures and status lines; no message in this block takes a placeholder.
 
 align-fail-no-surface-fixed = The fixed scan has no usable surface
 align-fail-no-surface-moving = The moving scan has no usable surface
@@ -905,8 +901,8 @@ align-reject-nonfinite = The selected point or surface is invalid
 align-status-stepped = Stepped through history
 align-status-moving-hand = Moving by hand
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Occlusal contacts: right-click a scan to read where it meets its antagonist.
+## Marks mode paints the contact band only; approach mode paints the wider gap-and-depth field.
 layer-menu-contacts = Show contacts
 layer-menu-hide-contacts = Hide contacts
 
@@ -916,15 +912,15 @@ contact-against = { $subject } against { $antagonist }
 contact-unknown-layer = a scan that is no longer open
 
 contact-mode-marks = Contacts
-contact-mode-marks-hint = Where the surfaces meet, coloured by how hard — the rest stays bare, as articulating paper leaves it
+contact-mode-marks-hint = Where the surfaces meet, coloured by contact depth — the rest stays bare, as articulating paper leaves it
 contact-mode-approach = Approach
-contact-mode-approach-hint = How close the other scan is everywhere, load included
+contact-mode-approach-hint = How close the other scan is everywhere, including contact depth
 
-contact-load-label = heavy at
+contact-load-label = red at
 contact-load-suffix = mm
-contact-load-hint = The depth this ramp reads as fully loaded. Moving it recolours the map already measured — no re-measurement.
+contact-load-hint = The depth at which this ramp reaches red. Moving it recolours the map already measured, without measuring again.
 contact-flatten = One colour per contact
-contact-flatten-hint = Flatten every contact patch to its deepest point. Off keeps the force distribution inside each mark.
+contact-flatten-hint = Flatten every contact patch to its deepest point. Off keeps the depth distribution inside each mark.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Measured against
 contact-antagonist-pick-hint = The nearest scan is chosen for you. Pick another layer to read against it instead.
@@ -936,7 +932,7 @@ contact-stats-contacts = Contacts
 contact-stats-deepest = Deepest
 
 contact-readout-gap = gap
-contact-readout-load = load
+contact-readout-load = depth
 
 contact-status-measuring = Measuring…
 contact-status-measuring-hint = Reading the two surfaces against each other
@@ -958,37 +954,29 @@ contact-retry = Read again
 contact-opened = Reading contacts on { $label }
 contact-closed = Contact reading closed
 help-section-contacts = Occlusal Contacts
-help-hintline-contacts = Right-click a layer · Show contacts · drag Heavy at to repaint · Esc closes
+help-hintline-contacts = Right-click a layer · Show contacts · drag Red at to repaint · Esc closes
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Read its occlusal contacts against the scan it bites against
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Read the contact depth under the cursor, on either arch
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Move the depth the ramp calls fully loaded
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Move the depth at which the ramp reaches red
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Switch between marks only and the whole approach
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Close the reading and take the marks off both scans
 contact-legend-gap = gap up to { $mm } mm
 contact-stats-balance = Area each side
+contact-stats-balance-hover = Contact area split by the mid-line: before-line / after-line
 layer-menu-contacts-unavailable = A contact reading needs two visible triangle meshes — show or open the opposing scan first
 
 contact-details = Details
 contact-details-hint = The numbers and the one colour per contact rule
 contact-details-close = Hide details
-settings-shortcuts-hint = Keyboard and mouse reference (F1)
 
 load-units-ambiguous = Units are not verified: this format declares meters while scanner exports usually carry millimetres — { $suggestion }
 load-units-suggest-meters = the size suggests meters, so it is about 1000x smaller than it should be
 load-units-suggest-millimeters = the size suggests millimetre numbers, which is how it was read
 load-units-unclear = the size does not settle it; check a known measurement
-contact-stats-balance-hover = Contact area split by the mid-line: before-line / after-line
-mesh-warning-vertex-alpha = vertex alpha was not written
-load-superseded-parked-open = A newer open is waiting: answer its prompt first
 
 shell-preview-open = Open in OccluView
-shell-preview-front = Front
-shell-preview-top = Top
-shell-preview-side = Side
-shell-preview-isometric = Isometric
 shell-preview-fit-view = Fit view
 shell-preview-wireframe = Wireframe
-shell-preview-copy-image = Copy image
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Scene { $number }
