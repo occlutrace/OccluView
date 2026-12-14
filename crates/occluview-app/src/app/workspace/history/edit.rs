@@ -127,7 +127,8 @@ impl WorkspaceHistory {
         self.entries.get(&id)?.payload.downcast_ref::<T>()
     }
 
-    /// Swap the live value with the stored payload; `None` unless the id is at the head.
+    /// Swap the live value with the stored `T`; `None` unless `id` heads the
+    /// `direction` stack, is not a transfer, and holds `T`.
     pub(crate) fn navigate_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
@@ -164,7 +165,7 @@ impl WorkspaceHistory {
         Some(restored)
     }
 
-    /// Remove every entry and pending command owned by `scope`; `None` means standalone only.
+    /// Remove every entry, pending command, and timeline that belong to `scope`; `None` is standalone.
     pub(crate) fn clear_scope(&mut self, scope: Option<SceneKey>) {
         let ids = self
             .entries
