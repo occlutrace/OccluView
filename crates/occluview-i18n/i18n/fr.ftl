@@ -493,7 +493,7 @@ align-map-not-measured-hint = Aucune surface de l’autre scan à portée de ces
 align-pair-decided = { $moving } → { $fixed }
 align-pair-guessed = { $moving } → { $fixed } (supposé)
 align-pair-hint-decided = { $moving } bouge, { $fixed } reste
-align-pair-hint-guessed = Rien cliqué, supposé par ordre d’ouverture. Premier clic décide : { $moving } bouge, { $fixed } reste
+align-pair-hint-guessed = Aucun clic, supposé par ordre d’ouverture. Premier clic décide : { $moving } bouge, { $fixed } reste
 align-pair-swap = Inverser
 align-pair-swap-hint = Ajuster dans l’autre sens — les flèches suivent
 
@@ -596,7 +596,7 @@ about-graphics = Graphisme : { $adapter }
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
 edit-select-faces-first = Sélectionner d’abord des faces du maillage
-edit-no-changes = Rien changé : { $layer }
+edit-no-changes = Aucun changement : { $layer }
 edit-apply-failed-title = Édition de la sélection impossible
 edit-apply-failed-summary = Édition de la sélection impossible : { $detail }
 edit-selected-faces = { $faces ->
@@ -609,7 +609,7 @@ edit-selected-faces-across = { $faces ->
 }
 
 holes-nothing = Rien à reboucher : { $layer }
-holes-partial = { $segments }, rien rebouché : { $layer }
+holes-partial = { $segments }, aucun trou rebouché : { $layer }
 holes-closed = { $filled ->
     [one] Rebouché { $filled } trou
    *[other] Rebouchés { $filled } trous
@@ -639,7 +639,7 @@ holes-seg-partial = { $n ->
 }
 batchedit-delete = Sélection supprimée
 batchedit-crop = Rogné à la sélection
-batchedit-cut = Sélection coupée vers nouveau calque
+batchedit-cut = Sélection coupée vers un nouveau calque
 batchedit-separate = Sélection séparée
 batchedit-invert = Normales inversées
 batch-close-holes = Trous intérieurs rebouchés
@@ -802,7 +802,7 @@ settings-theme = Thème
 settings-theme-light = Clair
 settings-theme-dark = Sombre
 settings-scale = Échelle de l’interface
-settings-scale-hint = Met tout à l’échelle ; 1.0 garde le système
+settings-scale-hint = Met tout à l’échelle ; 1,0 garde le système
 settings-section-mesh = Édition de maillages
 settings-remember-brush = Mémoriser le pinceau
 settings-remember-brush-hint = Garder taille et force entre sessions
@@ -907,7 +907,7 @@ contact-against = { $subject } contre { $antagonist }
 contact-unknown-layer = un scan qui n’est plus ouvert
 
 contact-mode-marks = Contacts
-contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par intensité — le reste reste nu, comme le laisse le papier d’articulation
+contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par profondeur de contact — le reste reste nu, comme le laisse le papier d’articulation
 contact-mode-approach = Approche
 contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout, charge comprise
 
@@ -915,7 +915,7 @@ contact-load-label = charge à
 contact-load-suffix = mm
 contact-load-hint = La profondeur que cette échelle lit comme pleine charge. La déplacer recolore la carte déjà mesurée, sans remesurer.
 contact-flatten = Une couleur par contact
-contact-flatten-hint = Réduire chaque zone de contact à son point le plus profond. Désactivé conserve la répartition des forces dans chaque marque.
+contact-flatten-hint = Réduire chaque zone de contact à son point le plus profond. Désactivé conserve la répartition des profondeurs dans chaque marque.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Mesuré contre
 contact-antagonist-pick-hint = Le scan le plus proche est choisi automatiquement. Choisissez un autre calque pour mesurer contre lui.

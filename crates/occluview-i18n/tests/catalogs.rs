@@ -503,3 +503,91 @@ fn spanish_contact_copy_names_depth_not_intensity() {
     assert!(flatten.contains("distribución de profundidad"), "{flatten}");
     assert!(!flatten.contains("fuerza"), "{flatten}");
 }
+
+#[test]
+fn french_contact_copy_names_depth_not_force() {
+    let catalog = Catalog::build("fr").expect("fr catalog builds");
+    let marks = catalog
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("profondeur de contact"), "{marks}");
+    assert!(!marks.contains("intensité"), "{marks}");
+    let flatten = catalog
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("répartition des profondeurs"), "{flatten}");
+    assert!(!flatten.contains("forces"), "{flatten}");
+}
+
+#[test]
+fn localized_ui_scale_uses_a_decimal_comma() {
+    for tag in ["es", "fr"] {
+        let text = Catalog::build(tag)
+            .expect("catalog builds")
+            .text("settings-scale-hint")
+            .expect("message is present");
+        assert!(text.contains("1,0"), "{tag}: {text}");
+        assert!(!text.contains("1.0"), "{tag}: {text}");
+    }
+}
+
+#[test]
+fn spanish_layer_state_adjectives_agree_with_capa() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    let label = [("label", "L")];
+    let opaque = catalog
+        .format("layer-opaque-again", Some(&args(&label)))
+        .expect("message is present");
+    assert!(opaque.starts_with("Opaca de nuevo"), "{opaque}");
+    let translucent = catalog
+        .format("layer-translucent", Some(&args(&label)))
+        .expect("message is present");
+    assert!(translucent.starts_with("Translúcida:"), "{translucent}");
+    for text in [&opaque, &translucent] {
+        for wrong in ["Opaco", "Translúcido"] {
+            assert!(!text.starts_with(wrong), "{text}");
+        }
+    }
+}
+
+#[test]
+fn french_negative_status_lines_are_grammatical() {
+    let catalog = Catalog::build("fr").expect("fr catalog builds");
+    let guessed = catalog
+        .format(
+            "align-pair-hint-guessed",
+            Some(&args(&[("moving", "A"), ("fixed", "B")])),
+        )
+        .expect("message is present");
+    let unchanged = catalog
+        .format("edit-no-changes", Some(&args(&[("layer", "L")])))
+        .expect("message is present");
+    let partial = catalog
+        .format(
+            "holes-partial",
+            Some(&args(&[("segments", "1"), ("layer", "L")])),
+        )
+        .expect("message is present");
+    assert!(guessed.starts_with("Aucun clic"), "{guessed}");
+    assert!(unchanged.starts_with("Aucun changement"), "{unchanged}");
+    assert!(partial.contains("aucun trou rebouché"), "{partial}");
+    for text in [guessed, unchanged, partial] {
+        for wrong in ["Rien cliqu", "Rien chang", "rien rebouch"] {
+            assert!(!text.contains(wrong), "{text}");
+        }
+    }
+}
+
+#[test]
+fn cut_to_new_layer_status_names_a_new_layer() {
+    let spanish = Catalog::build("es")
+        .expect("es catalog builds")
+        .text("batchedit-cut")
+        .expect("message is present");
+    assert!(spanish.contains("a una nueva capa"), "{spanish}");
+    let french = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("batchedit-cut")
+        .expect("message is present");
+    assert!(french.contains("vers un nouveau calque"), "{french}");
+}
