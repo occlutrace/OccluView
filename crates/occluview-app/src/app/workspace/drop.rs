@@ -27,6 +27,7 @@ impl OccluViewApp {
             self.enqueue_drop(key);
         }
     }
+
     /// Move queued paths into the scene at `key`; the queue is dropped if it is gone.
     fn enqueue_drop(&mut self, key: SceneKey) {
         let Some(paths) = self.workspace.pending_drop.take() else {
@@ -36,6 +37,7 @@ impl OccluViewApp {
             scene.enqueue_dropped_paths(key, &paths);
         }
     }
+
     pub(super) fn show_workspace_dialogs(&mut self, ctx: &egui::Context) {
         if self.workspace.pending_drop.is_some() {
             if self.workspace.scenes.len() == 1 {
@@ -47,6 +49,7 @@ impl OccluViewApp {
         }
         self.ui.workspace_modal_open = self.workspace.pending_drop_dialog();
     }
+
     fn show_drop_target_dialog(&mut self, ctx: &egui::Context) {
         let title = self
             .ui
