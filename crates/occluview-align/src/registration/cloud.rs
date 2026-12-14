@@ -13,7 +13,7 @@ const MIN_DOUBLE_AREA: f64 = 1e-12;
 pub(super) struct Point {
     pub position: DVec3,
     pub normal: DVec3,
-    /// Area the patch stands for, in square millimetres.
+    /// Area the patch stands for, in square millimeters.
     pub area: f64,
     /// Position of the largest sample piece in the bin, in mm; probes are placed here.
     pub anchor: DVec3,

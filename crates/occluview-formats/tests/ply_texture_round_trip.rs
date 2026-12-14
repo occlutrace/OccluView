@@ -1,4 +1,4 @@
-//! A textured PLY export bakes colour into per-vertex RGBA.
+//! A textured PLY export bakes color into per-vertex RGBA.
 
 #![allow(clippy::expect_used, clippy::panic)]
 

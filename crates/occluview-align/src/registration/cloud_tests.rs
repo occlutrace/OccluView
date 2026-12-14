@@ -1,6 +1,6 @@
 use super::*;
 
-/// A 10 x 10 mm square in the plane z = 0, as quads of half a millimetre.
+/// A 10 x 10 mm square in the plane z = 0, as quads of half a millimeter.
 fn sheet(spacing: f64) -> Cloud {
     let mut gather = CloudBuilder::new(spacing);
     let at = |i: u32, j: u32| DVec3::new(f64::from(i) * 0.5, f64::from(j) * 0.5, 0.);

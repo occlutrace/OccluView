@@ -70,6 +70,7 @@ pub fn colored_uv_triangle_mesh(name: Option<&str>) -> Result<Mesh, CoreError> {
 }
 
 /// Five-by-three vertex grid raised in the middle row, for coarse relief tests.
+// The 5x3 fixture grid keeps every index and coordinate in range.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,

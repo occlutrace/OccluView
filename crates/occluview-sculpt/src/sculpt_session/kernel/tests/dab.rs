@@ -520,3 +520,24 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
     assert!((f64::from(session.live_kin.amplitude) - expected).abs() < 1e-7);
 }
 
+#[test]
+fn flatten_with_preserve_skirt_reports_every_moved_vertex() {
+    let mut session = irregular_sheet_session();
+    session.set_preserve_skirt(true);
+    session.start_stroke();
+    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    let before = session.verts.clone();
+    let moved = session.dab(&centered_dab(2.4, BrushMode::Flatten, 1.0));
+    let mut moved_any = false;
+    for vertex in 0..(before.len() / 3) as u32 {
+        let offset = vertex as usize * 3;
+        if session.verts[offset..offset + 3] != before[offset..offset + 3] {
+            moved_any = true;
+            assert!(
+                moved.binary_search(&vertex).is_ok(),
+                "vertex {vertex} moved but is missing from the dab result"
+            );
+        }
+    }
+    assert!(moved_any, "the flatten dab must move at least one vertex");
+}

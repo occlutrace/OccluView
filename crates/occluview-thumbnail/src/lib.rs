@@ -1,4 +1,16 @@
-//! Platform-neutral thumbnail loading, rendering, caching, and fallback APIs.
+//! Platform-neutral thumbnail pipeline for OccluView.
+//!
+//! Callers use three families of entry points: the `render_thumbnail*` functions render
+//! RGBA8 from a path or a borrowed stream, the `render_thumbnail*_or_placeholder`
+//! functions return a CPU-drawn placeholder when rendering fails, and
+//! [`placeholder_thumbnail`] draws that placeholder directly.
+//!
+//! Inputs are read through `occluview-formats`. Files at or below
+//! [`fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES`] prefer the canonical readers, larger
+//! ones prefer the decimating readers in [`fast_thumb`]. Rendered pixels are cached by
+//! path snapshot, by file content hash, and by stream content hash. Inputs above
+//! [`render_thumb::MAX_THUMBNAIL_INPUT_BYTES`] in memory or
+//! [`render_thumb::MAX_THUMBNAIL_FILE_BYTES`] on disk are rejected before parsing.
 
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]

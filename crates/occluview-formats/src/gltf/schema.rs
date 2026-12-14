@@ -4,8 +4,6 @@
 //! keys). Features the reader cannot represent are kept as opaque JSON so the
 //! reader can reject them with a message.
 
-#![allow(clippy::missing_docs_in_private_items)]
-
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,5 +1,6 @@
-//! Properties every reader must hold: a returned mesh has in-range indices,
-//! finite attributes, and deterministic values.
+//! Contract every format must keep: a parsed mesh has in-range indices and finite
+//! attributes, identical bytes parse identically, malformed input returns an error
+//! without a panic or a hang, and writer output parses back to the same geometry.
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
 

@@ -1,5 +1,7 @@
-//! Surface-value readouts: which side of touch a hover sits on, and the field blend inside a triangle.
+//! Surface-value readouts: which side of touch a hover sits on, and the field
+//! blend inside a triangle.
 
+use crate::narrow::to_f32;
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
 /// Which side of touch a reading lies on.
@@ -47,9 +49,9 @@ impl ContactReading {
 /// Signed field value in millimeters at a point inside a triangle, blended from
 /// its corners, or `None` when a corner index or value is missing, no corner
 /// with a non-zero weight was measured, or the weights sum to a non-positive
-/// value. Corners with a non-finite or zero weight are skipped; other weights
-/// need not be normalized, and a participating unmeasured corner enters as
-/// [`FIELD_FAR_SENTINEL_MM`].
+/// value. A zero or non-finite weight skips a corner only after its index and
+/// value resolve; other weights need not be normalized, and a participating
+/// unmeasured corner enters as [`FIELD_FAR_SENTINEL_MM`].
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
@@ -89,9 +91,4 @@ pub fn interpolate_field_at_triangle(
 /// Whether a field value is unmeasured (infinite or NaN); the sentinel counts as measured.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
-}
-
-#[allow(clippy::cast_possible_truncation)]
-fn to_f32(value: f64) -> f32 {
-    value as f32
 }
