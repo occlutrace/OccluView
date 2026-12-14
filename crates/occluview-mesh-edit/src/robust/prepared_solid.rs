@@ -33,8 +33,9 @@ impl std::fmt::Debug for PreparedRobustSolid {
 }
 
 /// Build a reusable local-space solid from a closed mesh.
+///
 /// # Errors
-/// Returns `Err` for a bad mesh, an open shell, an empty cluster or a kernel rejection.
+/// Returns `InvalidInput`, `AmbiguousShellWinding` or `Kernel`.
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
     PreparedRobustSolid::new(mesh)
 }
@@ -90,8 +91,10 @@ impl PreparedRobustSolid {
     }
 
     /// Split at a local-to-world column-major 4x3 transform; a negative determinant mirrors.
+    ///
     /// # Errors
-    /// Returns `Err` for a bad transform, a missed or ambiguous cut, or ungroupable parts.
+    /// Returns `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`,
+    /// `KerfSpanningComponent` or `Kernel`.
     pub fn split_with_separator_disc(
         &self,
         transform: &[f64; 12],
