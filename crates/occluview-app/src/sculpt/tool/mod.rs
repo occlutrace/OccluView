@@ -23,16 +23,23 @@ mod scale;
 pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 
+/// Seconds between repeated dabs while the pointer is held still.
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
+/// Refused pointer samples retained for replay during one stroke.
 pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+
+/// Input, background session and pending work for the sculpt brush.
 #[derive(Default)]
 pub(crate) struct SculptTool {
     pub(crate) armed: Option<SculptToolKind>,
     /// Background kernel kept alive across strokes on the same layer.
     pub(crate) worker: Option<SculptWorker>,
     pub(crate) stroke: Option<StrokeState>,
+    /// Presses waiting for a session, in pointer order.
     pub(crate) pending_presses: VecDeque<PendingSculptPress>,
+    /// A finish was requested while the worker was busy; completed after it drains.
     pub(crate) finish_requested: bool,
+    /// The last finish could not queue its stroke; retried on the next frame.
     pub(crate) finish_retry: bool,
     /// Pending undo or redo: `Some(true)` is redo; waits for sculpt to finish.
     pub(crate) pending_history: Option<bool>,
@@ -545,6 +552,7 @@ pub(crate) struct RetainedSculptSample {
 
 impl StrokeState {
     /// Retain one refused sample; adjacent continuations collapse into the newest.
+    /// Returns `false` when the queue is full and the sample is dropped.
     pub(crate) fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
         if let Some(previous) = self.retained_samples.back_mut() {
             let both_travel = !previous.step.hold && !sample.step.hold;

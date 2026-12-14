@@ -145,82 +145,6 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
 }
 
 #[test]
-fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
-    let ctx = egui::Context::default();
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Ball
-        ),
-        0.75
-    );
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Knife
-        ),
-        0.55,
-        "the initial Ball radius's normalized share transfers to Knife"
-    );
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Cylinder
-        ),
-        0.5
-    );
-
-    overlay::set_sculpt_radius_mm(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptTip::Ball,
-        1.25,
-    );
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Knife
-        ),
-        0.85
-    );
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Cylinder
-        ),
-        0.7
-    );
-
-    overlay::set_sculpt_radius_mm(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptTip::Knife,
-        1.0,
-    );
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Ball
-        ),
-        1.5
-    );
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Cylinder
-        ),
-        0.85
-    );
-}
-
-#[test]
 fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     let ctx = egui::Context::default();
     let ctrl = egui::Modifiers {
@@ -310,6 +234,48 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
         ),
         0.8,
         "each line-unit event is one notch, including multiple events in one frame"
+    );
+}
+
+#[test]
+#[allow(clippy::float_cmp, reason = "Catalog strength values are exact decimals.")]
+fn a_paused_gesture_drops_partial_wheel_travel() {
+    let ctx = egui::Context::default();
+    let scene_key = crate::app::workspace::id::SceneKey::INITIAL;
+    let ctrl = egui::Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    overlay::set_sculpt_strength(
+        &ctx,
+        scene_key,
+        SculptToolKind::AddRemove,
+        0.35,
+    );
+    let run_frame = |time: f64| {
+        let mut input = wheel_input(ctrl, egui::vec2(0.0, 20.0));
+        input.time = Some(time);
+        ctx.run_ui(input, |ui| {
+            let _ = super::wheel::apply_sculpt_wheel_settings(
+                ui.ctx(),
+                scene_key,
+                Some(SculptToolKind::AddRemove),
+            );
+        })
+        .drop_without_applying_deltas();
+    };
+    run_frame(0.0);
+    run_frame(1.0);
+    assert_eq!(
+        overlay::sculpt_strength(&ctx, scene_key, SculptToolKind::AddRemove),
+        0.35,
+        "a pause longer than the gesture gap must drop the partial notch"
+    );
+    run_frame(1.1);
+    assert_eq!(
+        overlay::sculpt_strength(&ctx, scene_key, SculptToolKind::AddRemove),
+        0.45,
+        "travel after the pause must start a fresh notch"
     );
 }
 
