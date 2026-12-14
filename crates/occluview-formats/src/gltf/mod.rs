@@ -8,8 +8,7 @@
 
 #![allow(
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss
+    reason = "casts are clamped, memory-bounded, or used only for bounds-checked lookups"
 )]
 
 pub(crate) mod glb;
@@ -49,11 +48,7 @@ pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
         });
     }
     let (json_bytes, bin_chunk) = glb::split(bytes)?;
-    let doc: schema::Document =
-        serde_json::from_slice(json_bytes).map_err(|e| FormatError::Malformed {
-            format: "glTF",
-            offset: 0,
-            reason: format!("invalid JSON: {e}"),
-        })?;
+    let doc: schema::Document = serde_json::from_slice(json_bytes)
+        .map_err(|error| error::malformed(&format!("invalid JSON: {error}")))?;
     reader::read_doc(&doc, bin_chunk)
 }
