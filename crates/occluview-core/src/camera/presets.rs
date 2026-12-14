@@ -6,8 +6,8 @@ use crate::bbox::Aabb;
 
 use super::{framing::fit_orthographic_view, Camera};
 
-/// Named dental viewpoints: occlusal from above, buccal from +Z, lingual from
-/// -Z, mesial from +X, distal from -X.
+/// Named dental viewpoints: occlusal from above, buccal from +Z, lingual from -Z,
+/// mesial from +X, distal from -X.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
     Occlusal,
@@ -52,7 +52,7 @@ impl CameraAxisView {
         }
     }
 
-    /// Unit vector along this axis, pointing to the eye side.
+    /// Unit vector along this axis.
     #[must_use]
     pub const fn direction(self) -> Vec3 {
         match self {
@@ -100,8 +100,7 @@ impl CameraPreset {
         }
     }
 
-    /// Frame `bbox`, centered on the box. Falls back to `Camera::default()`
-    /// for an empty or non-finite box, or a non-finite fit.
+    /// Frame `bbox`; falls back to `Camera::default()` for an empty or non-finite box.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {
@@ -134,7 +133,7 @@ fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
 }
 
 impl Camera {
-    /// Snap the camera rig to an axis-aligned view around the orbit pivot.
+    /// Snap the camera rig to an axis-aligned view.
     pub fn snap_to_axis(&mut self, axis: CameraAxisView) {
         let orientation_before = self.resolved_orientation();
         let (yaw, pitch) = axis.axis_yaw_pitch();

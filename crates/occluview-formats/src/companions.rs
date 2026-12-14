@@ -21,7 +21,6 @@ const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
 /// Find and decode the texture this mesh names beside itself; absent or
 /// undecodable images yield `Ok(None)`.
-///
 /// # Errors
 /// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
 pub(crate) fn find(
@@ -76,7 +75,6 @@ fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>
     })
 }
 
-/// Which companion lookup a probed format gets.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LocateKind {
     Obj,

@@ -6,14 +6,11 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
-/// Source staged by one `IInitializeWith*` call: at most one pending stream or
-/// one path, plus a generation every activation advances.
+/// Source staged by one `IInitializeWith*` call: one pending stream or one path plus a generation.
 #[derive(Debug)]
 pub(crate) struct DeferredSource<S> {
     pending_stream: Option<S>,
     path: Option<PathBuf>,
-    /// Format hint from `initialize_path`; a stream activation clears it.
-    extension: Option<String>,
     generation: u64,
 }
 
@@ -61,7 +58,6 @@ impl<S> DeferredSource<S> {
         self.extension.as_deref()
     }
 
-    /// Identity of the current activation.
     pub(crate) fn token(&self) -> SourceToken {
         SourceToken(self.generation)
     }
@@ -71,7 +67,6 @@ impl<S> DeferredSource<S> {
         self.generation == token.0
     }
 
-    /// Take the staged stream with its extension and fencing token.
     pub(crate) fn take_pending_stream(&mut self) -> Option<(S, Option<String>, SourceToken)> {
         let stream = self.pending_stream.take()?;
         let extension = self.extension.clone();

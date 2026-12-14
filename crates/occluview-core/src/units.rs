@@ -1,8 +1,6 @@
 //! Units of measure.
 //!
-//! Geometry is in millimeters. Most APIs take `f32` values with the unit in the
-//! name; [`Millimeters`] carries it for reported sizes. [`UnitInterpretation`]
-//! records the declared unit, the applied scale, and how firmly it is known.
+//! Geometry is in millimeters; [`Millimeters`] carries the unit for reported sizes.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -13,7 +11,6 @@ use core::ops::{Add, Sub};
 pub struct Millimeters(pub(crate) f32);
 
 impl Millimeters {
-    /// Zero length.
     pub const ZERO: Self = Self(0.0);
 
     /// Wrap a length already in millimeters.
@@ -101,7 +98,6 @@ impl SourceUnit {
 pub enum UnitConfidence {
     /// Source declares a trusted unit; no reader reports it.
     Certain,
-    /// Unitless format; coordinates are treated as millimeters.
     AssumedMillimeters,
     /// glTF declares meters but may already be millimeters; nothing is scaled.
     Ambiguous,

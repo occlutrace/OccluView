@@ -13,10 +13,8 @@ pub struct MeshBuilder {
     outgrew_source: bool,
 }
 
-/// Bytes charged per pushed vertex.
 const BYTES_PER_VERTEX: u64 = 36;
 
-/// Bytes charged per pushed index.
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
@@ -184,7 +182,6 @@ impl MeshBuilder {
     }
 
     /// Finalize into a [`Mesh`], validating indices.
-    ///
     /// # Errors
     /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new`].
     pub fn build(self) -> Result<Mesh, CoreError> {
@@ -192,7 +189,6 @@ impl MeshBuilder {
     }
 
     /// Finalize for rendering rather than editing.
-    ///
     /// # Errors
     /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new_for_preview`].
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {

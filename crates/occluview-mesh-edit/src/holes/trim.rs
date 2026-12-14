@@ -44,14 +44,12 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     (lo, hi)
 }
 
-/// One rim about to be capped, with its teeth and debris removed.
 pub(super) struct TrimmedRim {
     pub(super) vertices: Vec<usize>,
     /// Faces in the input mesh removed with this rim.
     pub(super) removed_faces: Vec<usize>,
 }
 
-/// The rims about to be capped, and the mesh with their teeth and debris gone.
 pub(super) struct TrimmedRims {
     pub(super) mesh: MeshEditBuffers,
     pub(super) rims: Vec<TrimmedRim>,
@@ -101,7 +99,6 @@ pub(super) fn trim_rim_teeth(
             .as_ref()
             .and_then(|debris| debris[slot].clone())
             .unwrap_or_default();
-        // A rim needs three vertices left; if one face owns the whole rim, leave it.
         if rim_len - tips < 3 {
             trimmed.push(TrimmedRim {
                 vertices: rim.to_vec(),
@@ -154,15 +151,14 @@ pub(super) fn trim_rim_teeth(
     }
 }
 
-/// Faces of the loose pieces in each rim's hole (`None` when the rim is on one),
-/// and the hole holding the piece each such rim lies on.
+/// Faces of the loose pieces in each rim's hole (`None` when the rim is on one), and the
+/// hole holding each rim that lies on a piece.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
     mark: &MarkedFaces,
 ) -> (Vec<Option<Vec<usize>>>, Vec<Option<usize>>) {
     let triangles = mesh.indices.as_chunks::<3>().0;
-    // Each vertex's piece root; the root is the lowest joined vertex.
     let mut piece_of: Vec<usize> = (0..mesh.vertices.len()).collect();
     let root = |piece_of: &mut [usize], mut vertex: usize| {
         while piece_of[vertex] != vertex {

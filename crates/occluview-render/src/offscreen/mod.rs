@@ -53,7 +53,6 @@ impl Offscreen {
     }
 
     /// Create a headless renderer on the forced fallback adapter.
-    ///
     /// # Errors
     /// [`RenderError::NoAdapter`] with no fallback adapter, [`RenderError::Surface`] if setup fails.
     pub async fn new() -> Result<Self, RenderError> {
@@ -62,7 +61,6 @@ impl Offscreen {
     }
 
     /// Create a renderer that probes hardware first and falls back when it cannot draw.
-    ///
     /// # Errors
     /// When neither the hardware nor the fallback adapter can be initialized.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
@@ -74,7 +72,6 @@ impl Offscreen {
     }
 
     /// Create a renderer under the caller's adapter policy.
-    ///
     /// # Errors
     /// When the deadline has passed or no adapter satisfying `policy` can be initialized.
     pub async fn new_with_adapter_policy(

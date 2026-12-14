@@ -15,7 +15,6 @@ use occluview_core::MeshKind;
 
 impl Offscreen {
     /// Render an uploaded scene into a viewport with no deadline.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] on device loss or buffer-map failure.
     pub async fn render_prepared_viewport(
@@ -35,7 +34,6 @@ impl Offscreen {
 
     /// Render a multi-mesh scene offscreen: opaque entries draw before blended ones,
     /// each group in slice order.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     #[allow(
@@ -168,7 +166,6 @@ impl Offscreen {
     }
 
     /// Render an uploaded scene with a clipping plane.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past the deadline.
     #[allow(
@@ -277,7 +274,6 @@ impl Offscreen {
     }
 
     /// Render an uploaded scene into a viewport.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     pub async fn render_prepared_viewport_with_deadline(
@@ -298,7 +294,6 @@ impl Offscreen {
     }
 
     /// Render an uploaded scene and optional overlay into a viewport.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past the deadline.
     #[allow(
@@ -413,7 +408,6 @@ impl Offscreen {
 
     /// Render an uploaded scene, optional overlay and optional cut-away ghost. The
     /// ghost is depth-tested against the kept side and writes no depth.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past the deadline.
     #[allow(

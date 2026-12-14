@@ -1,6 +1,5 @@
 //! Grid sizing, flat indexing and the chessboard distance transform for the
-//! nearest-surface index. Indices are `[x, y, z]` with x fastest; the transform
-//! sweeps forward and backward over 13 neighbours and saturates at 255.
+//! nearest-surface index; indices are `[x, y, z]` with x fastest.
 
 use glam::DVec3;
 
@@ -65,7 +64,7 @@ fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
     [flat % dims[0], (flat / dims[0]) % dims[1], flat / plane]
 }
 
-/// One raster sweep of the chessboard transform over `gaps`; `dims` entries must be positive.
+/// One raster sweep of the chessboard transform over `gaps`; distances saturate at 255.
 pub(super) fn sweep(
     dims: [i64; 3],
     gaps: &mut [u8],
