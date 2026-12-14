@@ -503,8 +503,9 @@ impl SculptSession {
         self.next_stamp();
     }
 
-    /// Undo one stroke's journal: restore rewired corners and collapsed slots,
-    /// then truncate the appended tail.
+    /// Undo one stroke's journal: restore rewired corners and collapsed slots, then
+    /// truncate the appended tail. The caller must have accepted the journal with
+    /// [`Self::topology_history_is_valid`]; a failure part way leaves earlier events applied.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
         // Dense live prefix: the vec length is the live count.
