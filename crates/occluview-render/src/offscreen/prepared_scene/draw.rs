@@ -1,9 +1,10 @@
+use occluview_core::MeshKind;
+
 use crate::offscreen::scene_types::PreparedSceneEntry;
 use crate::offscreen::{PreparedScene, PreparedSceneTopology, SculptSurfaceFeedbackRequest};
 use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
-use occluview_core::MeshKind;
 
-/// Whether the layer draws in the transparent pass; 0.999 is a cutoff, not opacity.
+/// Whether the layer draws in the transparent pass; 0.999 and above draw opaque.
 fn uses_blended_pass(opacity: f32) -> bool {
     opacity < 0.999
 }
@@ -88,6 +89,9 @@ impl PreparedScene {
     }
 
     /// Draw the display-only Sculpt surface field for one prepared entry.
+    ///
+    /// Returns `false` without drawing when the entry is missing, hidden, not
+    /// a triangle mesh, or has a different topology.
     pub fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
