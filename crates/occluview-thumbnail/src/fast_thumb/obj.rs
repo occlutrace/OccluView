@@ -20,8 +20,14 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         });
     }
 
+    let body = text.trim_start_matches('\u{feff}');
+    let bom_len = text.len() - body.len();
+
     let mut source_vertices = Vec::with_capacity(total_vertices);
-    for line in text.lines() {
+    let mut cursor = bom_len;
+    for line in body.split_inclusive('\n') {
+        let line_offset = cursor;
+        cursor += line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -30,7 +36,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         }
         let vertex = obj_vertex_from_tokens(&mut tokens).ok_or(FormatError::Malformed {
             format: "OBJ",
-            offset: source_vertices.len(),
+            offset: line_offset,
             reason: "malformed vertex line".to_string(),
         })?;
         source_vertices.push(vertex);
@@ -45,7 +51,10 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     let mut seen_faces = 0usize;
     let mut seen_vertices = 0usize;
 
-    for line in text.lines() {
+    let mut cursor = bom_len;
+    for line in body.split_inclusive('\n') {
+        let line_offset = cursor;
+        cursor += line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -60,7 +69,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         let indices = obj_face_indices(&mut tokens, source_vertices.len(), seen_vertices).ok_or(
             FormatError::Malformed {
                 format: "OBJ",
-                offset: seen_faces,
+                offset: line_offset,
                 reason: "malformed face line".to_string(),
             },
         )?;
