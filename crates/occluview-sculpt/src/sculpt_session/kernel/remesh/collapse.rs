@@ -100,7 +100,7 @@ impl SculptSession {
         if !mid.is_finite() {
             return None;
         }
-        // Keep an open-boundary endpoint so the scan rim stays fixed; the lower
+        // Keep an endpoint on the open boundary so the boundary stays fixed; the lower
         // group id breaks an unconstrained tie.
         let take_b = if self.group_is_boundary(b) && !self.group_is_boundary(a) {
             true

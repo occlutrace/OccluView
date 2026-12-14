@@ -1,6 +1,7 @@
 use super::*;
 use crate::triangle_quality_3d as tri_quality;
 
+/// A validated flip: the shared edge, its two faces and the corner triples before and after.
 struct FlipPlan {
     a: u32,
     b: u32,
@@ -33,14 +34,23 @@ impl SculptSession {
         self.commit_flip_edge(plan, journal)
     }
 
+    /// Whether the links of `a`, `b`, `c` and `d` stay one cycle or path with `new_faces` in place of `t0` and `t1`.
     #[allow(clippy::too_many_arguments)]
-    fn flip_result_is_manifold(&self, a: u32, b: u32, c: u32, d: u32, t0: u32, t1: u32) -> bool {
+    fn flip_result_is_manifold(
+        &self,
+        a: u32,
+        b: u32,
+        c: u32,
+        d: u32,
+        t0: u32,
+        t1: u32,
+        new_faces: [[u32; 3]; 2],
+    ) -> bool {
         if !self.topology.edge_triangles(c, d).is_empty()
             || !self.topology.edge_triangles(d, c).is_empty()
         {
             return false;
         }
-        let new_faces = [[c, d, b], [d, c, a]];
         for &v in &[a, b, c, d] {
             let mut edges: Vec<(u32, u32)> = Vec::new();
             for &slot in self.topology.incident_triangles(v) {
@@ -133,11 +143,6 @@ impl SculptSession {
                 return None;
             }
         }
-        if !self.topology.edge_triangles(c, d).is_empty()
-            || !self.topology.edge_triangles(d, c).is_empty()
-        {
-            return None;
-        }
         if (self.group_v(c) - self.group_v(d)).length() > diagonal_limit_mm {
             return None;
         }
@@ -226,7 +231,7 @@ impl SculptSession {
             break;
         }
         let (n0, n1) = accepted?;
-        if !self.flip_result_is_manifold(a, b, c, d, t0, t1) {
+        if !self.flip_result_is_manifold(a, b, c, d, t0, t1, [n0, n1]) {
             return None;
         }
         let raw = |group: u32| self.topology.members(group)[0];
