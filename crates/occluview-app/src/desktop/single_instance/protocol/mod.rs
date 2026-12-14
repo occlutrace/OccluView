@@ -154,7 +154,10 @@ pub(super) fn is_capability_probe(bytes: &[u8]) -> bool {
 pub(super) fn is_native_request(bytes: &[u8]) -> bool {
     bytes.starts_with(REQUEST_MAGIC)
         && bytes.len() >= 6
-        && matches!(u16::from_le_bytes([bytes[4], bytes[5]]), 3 | 4)
+        && matches!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            REQUEST_VERSION_NATIVE_PATHS_ONLY | REQUEST_VERSION_NATIVE_PATHS_WITH_TOKEN
+        )
 }
 
 pub(super) fn serialize_fallback_ack(kind: &[u8; 8], nonce: &str) -> Vec<u8> {

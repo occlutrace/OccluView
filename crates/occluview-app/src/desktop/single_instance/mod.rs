@@ -14,6 +14,8 @@ use ::windows::Win32::Foundation::{CloseHandle, HANDLE};
 
 mod activation;
 mod fallback;
+#[cfg(not(windows))]
+mod lock;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
