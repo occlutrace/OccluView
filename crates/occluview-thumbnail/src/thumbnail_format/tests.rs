@@ -15,6 +15,13 @@ fn the_obj_probe_does_not_read_the_whole_file() {
 }
 
 #[test]
+fn the_obj_probe_does_not_decode_more_than_the_record_cap() {
+    let mut bytes = vec![b' '; 4096];
+    bytes.extend_from_slice(b"v 0 0 0\n");
+    assert!(!looks_like_obj_text(&bytes), "a record after the per-line cap must not be decoded");
+}
+
+#[test]
 fn a_text_obj_is_still_recognised_after_comments_and_a_bom() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice("\u{feff}".as_bytes());
