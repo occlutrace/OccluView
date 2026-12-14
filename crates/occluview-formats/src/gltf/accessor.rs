@@ -9,6 +9,7 @@ fn accessor(doc: &schema::Document, index: usize) -> Result<&schema::Accessor, F
         .ok_or_else(|| malformed("accessor out of range"))
 }
 
+/// `POSITION` or `NORMAL` as `Vec<[f32; 3]>`; requires FLOAT VEC3.
 pub(super) fn read_f32_vec3(
     doc: &schema::Document,
     acc_idx: usize,
@@ -36,7 +37,7 @@ pub(super) fn read_f32_vec3(
     Ok(out)
 }
 
-/// `TEXCOORD_0` as `Vec<[f32; 2]>`: FLOAT or normalized integer VEC2.
+/// `TEXCOORD_0` as `Vec<[f32; 2]>`: FLOAT VEC2, or normalized UBYTE/USHORT VEC2.
 pub(super) fn read_texcoord(
     doc: &schema::Document,
     acc_idx: usize,
@@ -49,7 +50,11 @@ pub(super) fn read_texcoord(
             acc.element_type
         )));
     }
-    let normalized = acc.normalized.unwrap_or(false);
+    if matches!(acc.component_type, 5121 | 5123) && acc.normalized != Some(true) {
+        return Err(malformed(
+            "integer TEXCOORD_0 must set normalized to true",
+        ));
+    }
     match acc.component_type {
         5126 => {
             let bytes = read_accessor_elements(doc, acc, 8, bin_chunk)?;
@@ -69,17 +74,7 @@ pub(super) fn read_texcoord(
                 let off = i * 2;
                 let u = bytes.get(off).copied().unwrap_or(0);
                 let v = bytes.get(off + 1).copied().unwrap_or(0);
-                let uf = if normalized {
-                    f32::from(u) / 255.0
-                } else {
-                    f32::from(u)
-                };
-                let vf = if normalized {
-                    f32::from(v) / 255.0
-                } else {
-                    f32::from(v)
-                };
-                out.push([uf, vf]);
+                out.push([f32::from(u) / 255.0, f32::from(v) / 255.0]);
             }
             Ok(out)
         }
@@ -90,17 +85,7 @@ pub(super) fn read_texcoord(
                 let off = i * 4;
                 let u = u16_at(bytes.get(off..off + 2).unwrap_or(&[0; 2]));
                 let v = u16_at(bytes.get(off + 2..off + 4).unwrap_or(&[0; 2]));
-                let uf = if normalized {
-                    f32::from(u) / 65535.0
-                } else {
-                    f32::from(u)
-                };
-                let vf = if normalized {
-                    f32::from(v) / 65535.0
-                } else {
-                    f32::from(v)
-                };
-                out.push([uf, vf]);
+                out.push([f32::from(u) / 65535.0, f32::from(v) / 65535.0]);
             }
             Ok(out)
         }
@@ -110,8 +95,9 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT values scale from `0..=1`, and `normalized`
-/// is ignored.
+/// `COLOR_0` as `Vec<[u8; 4]>`; only FLOAT and UNSIGNED_BYTE components are
+/// accepted. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE
+/// components are copied, a missing alpha is 255, and `normalized` is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -209,19 +195,21 @@ pub(super) fn read_indices(
     Ok(out)
 }
 
-/// Read 2 little-endian bytes as `u16`. Caller guarantees `b.len() >= 2`.
+/// Read 2 little-endian bytes as `u16`; callers pass exactly two bytes.
 fn u16_at(b: &[u8]) -> u16 {
     let arr: [u8; 2] = b.try_into().unwrap_or([0; 2]);
     u16::from_le_bytes(arr)
 }
 
-/// Read 4 little-endian bytes as `u32`. Caller guarantees `b.len() >= 4`.
+/// Read 4 little-endian bytes as `u32`; callers pass exactly four bytes.
 fn u32_at(b: &[u8]) -> u32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     u32::from_le_bytes(arr)
 }
 
-/// Copy `acc.count` elements from the BIN chunk, honoring view offset and stride.
+/// Copy `acc.count` elements from the BIN chunk, honoring the view and accessor
+/// byte offsets and the view stride. The result is tightly packed; FLOAT
+/// components must be finite and every range is checked before any read.
 fn read_accessor_elements(
     doc: &schema::Document,
     acc: &schema::Accessor,
@@ -305,7 +293,7 @@ fn read_accessor_elements(
     Ok(out)
 }
 
-/// Read 4 little-endian bytes as `f32`. Caller guarantees `b.len() >= 4`.
+/// Read 4 little-endian bytes as `f32`; callers pass exactly four bytes.
 fn f32_at(b: &[u8]) -> f32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     f32::from_le_bytes(arr)
@@ -463,6 +451,19 @@ mod tests {
     }
 
     #[test]
+    fn unnormalized_integer_texcoords_are_refused() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":2,"type":"VEC2","componentType":5121}],
+                "bufferViews":[{"buffer":0,"byteLength":4}],
+                "buffers":[{"byteLength":4}]}"#,
+        )
+        .expect("document");
+        let error = read_texcoord(&doc, 0, &[0, 128, 255, 64])
+            .expect_err("integer TEXCOORD_0 without normalized is invalid glTF");
+        assert!(error.to_string().contains("normalized"), "{error}");
+    }
+
+    #[test]
     fn ubyte_indices_read_as_u32() {
         let doc: schema::Document = serde_json::from_str(
             r#"{"accessors":[{"bufferView":0,"count":3,"type":"SCALAR","componentType":5121}],
@@ -473,6 +474,44 @@ mod tests {
         assert_eq!(
             read_indices(&doc, 0, &[0, 1, 2]).expect("ubyte indices"),
             vec![0, 1, 2]
+        );
+    }
+
+    #[test]
+    fn float_colors_clamp_scale_and_keep_alpha() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":2,"type":"VEC4","componentType":5126}],
+                "bufferViews":[{"buffer":0,"byteLength":32}],
+                "buffers":[{"byteLength":32}]}"#,
+        )
+        .expect("document");
+        let values = [-0.5_f32, 0.5, 1.5, 1.0, 0.25, 0.0, 0.0, 0.5];
+        let bin: Vec<u8> = values
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
+        assert_eq!(
+            read_color(&doc, 0, &bin).expect("float colors"),
+            vec![[0, 127, 255, 255], [63, 0, 0, 127]]
+        );
+    }
+
+    #[test]
+    fn view_and_accessor_byte_offsets_are_applied() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"byteOffset":4,"count":2,"type":"VEC3","componentType":5126}],
+                "bufferViews":[{"buffer":0,"byteOffset":8,"byteLength":32}],
+                "buffers":[{"byteLength":40}]}"#,
+        )
+        .expect("document");
+        let mut bin = [0_u8; 40];
+        for (index, value) in [1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0].into_iter().enumerate() {
+            let offset = 12 + index * 4;
+            bin[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        assert_eq!(
+            read_f32_vec3(&doc, 0, &bin).expect("offset positions"),
+            vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
         );
     }
 }

@@ -2,7 +2,7 @@
 
 use thiserror::Error;
 
-/// Failures building or validating a mesh.
+/// Failures from mesh construction, validation and geometry edits.
 #[derive(Debug, Error)]
 pub enum CoreError {
     /// An index points at or beyond the vertex count.

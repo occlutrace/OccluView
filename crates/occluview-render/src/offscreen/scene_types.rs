@@ -35,7 +35,7 @@ pub struct PreparedSceneSource<'a> {
 pub struct ContactPaintSource {
     /// Per-texel contact values to upload as the layer's contact material.
     pub field: Arc<ContactFieldTexels>,
-    /// Monotone identity of `field`; a change triggers a material re-upload.
+    /// Caller-assigned identity of `field`; any change triggers a material re-upload.
     pub revision: u64,
 }
 
@@ -52,7 +52,7 @@ impl ContactPaintSource {
         &self.field
     }
 
-    /// Monotone identity of the wrapped field.
+    /// Caller-assigned identity of the wrapped field.
     #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
@@ -111,9 +111,9 @@ pub struct SculptTopologyDelta {
     pub appended_vertices: Vec<Vertex>,
     /// Moved vertices already present in the base range, strictly ascending by index.
     pub updated_vertices: Vec<SculptVertexUpdate>,
-    /// Index count the GPU buffer held before the delta.
+    /// Index count the GPU buffer held before the delta; must be a multiple of three.
     pub base_index_count: usize,
-    /// Index count after the delta; always a multiple of three.
+    /// Index count after the delta; must be a multiple of three or the delta is rejected.
     pub live_index_count: usize,
     /// Changed faces, strictly ascending by triangle slot.
     pub face_updates: Vec<SculptFaceUpdate>,
@@ -174,7 +174,7 @@ pub(super) struct EntryContact {
 /// Output size and clear colour for an offscreen thumbnail.
 #[derive(Clone, Copy, Debug)]
 pub struct ThumbnailSpec {
-    /// Output dimension in pixels; at least 1.
+    /// Square output side length in pixels; must be at least 1.
     pub size_px: u16,
     /// Clear colour as RGBA components in 0.0 to 1.0.
     pub background: [f64; 4],
@@ -192,7 +192,7 @@ impl Default for ThumbnailSpec {
 /// Output size and clear colour for a viewport render.
 #[derive(Clone, Copy, Debug)]
 pub struct ViewportSpec {
-    /// Output width and height in pixels.
+    /// Output width and height in pixels, in that order; each must be at least 1.
     pub size_px: [u16; 2],
     /// Clear colour as RGBA components in 0.0 to 1.0.
     pub background: [f64; 4],

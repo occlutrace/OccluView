@@ -1,14 +1,19 @@
-use super::id::{next_scene_mesh_id, SceneMeshId};
-use super::material::default_mesh_tint;
+use std::sync::Arc;
+
+use glam::{Affine3A, Vec3};
+
+use crate::Aabb;
 use crate::mesh::Mesh;
 use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
-use glam::Affine3A;
-use std::sync::Arc;
+
+use super::id::{next_scene_mesh_id, SceneMeshId};
+use super::material::default_mesh_tint;
 
 /// What a layer's per-vertex RGBA overlay means.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayKind {
-    /// A measured color map, drawn opaque without the tint.
+    /// A measured color map: vertex colors replace the material and the tint
+    /// is skipped; layer opacity still applies.
     #[default]
     Measured,
     /// Paint over the material: RGB is color, alpha is weight.
@@ -22,8 +27,9 @@ struct MeshOverlay {
 }
 
 /// A mesh layer with its display state and import provenance.
-// Five orthogonal display toggles, not a state machine.
-#[allow(clippy::struct_excessive_bools)]
+// Five display toggles, not a state machine; `show_texture` also requires
+// `show_vertex_colors`.
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct SceneMesh {
     id: SceneMeshId,
@@ -31,9 +37,10 @@ pub struct SceneMesh {
     pub mesh: Arc<Mesh>,
     /// Placement applied to the mesh geometry.
     pub transform: Affine3A,
-    /// RGBA multiplier applied to the layer's base color.
+    /// RGBA multiplier applied to the layer's base color; not clamped.
     pub tint: [f32; 4],
-    /// Alpha multiplier; the builder clamps it to `0..=1`.
+    /// Alpha multiplier; [`SceneMesh::with_opacity`] clamps to `0..=1`, direct
+    /// writes do not.
     pub opacity: f32,
     /// Whether the layer is drawn.
     pub visible: bool,
@@ -50,7 +57,7 @@ pub struct SceneMesh {
     source_layer_id: Option<SceneMeshId>,
     /// Declared units and the scale applied to reach millimeters.
     import_units: UnitInterpretation,
-    import_bbox: Option<crate::Aabb>,
+    import_bbox: Option<Aabb>,
 }
 
 impl SceneMesh {
@@ -97,7 +104,7 @@ impl SceneMesh {
 
     /// Bounds captured before unit scaling, falling back to the current mesh bounds.
     #[must_use]
-    pub fn import_bbox(&self) -> crate::Aabb {
+    pub fn import_bbox(&self) -> Aabb {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
     }
 
@@ -114,10 +121,11 @@ impl SceneMesh {
     /// On success the transform gains a uniform factor to millimeters,
     /// `import_units` records the new scale and
     /// [`UnitConfidence::ConfirmedByOperator`], and `true` is returned. Returns
-    /// `false` and leaves the layer untouched when the units are already settled
-    /// or unitless, the request repeats the current scale, the stored scale is not
-    /// finite and positive, or the rescaled bounds overflow. Undo history must
-    /// hold the layer before the call.
+    /// `false` and leaves the layer untouched when the layer is `Certain` or
+    /// assumed unitless, `interpreted` is `Unitless`, an operator-confirmed layer
+    /// is asked for its current scale, the stored scale is not finite and
+    /// positive, or the rescaled transform or bounds are not finite. Undo history
+    /// must hold the layer before the call.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(self.import_units.confidence,
@@ -138,7 +146,7 @@ impl SceneMesh {
             return false;
         }
         let transform = self.transform
-            * Affine3A::from_scale(glam::Vec3::splat(scale_to_mm / previous));
+            * Affine3A::from_scale(Vec3::splat(scale_to_mm / previous));
         if !transform.is_finite() {
             return false;
         }
@@ -148,7 +156,7 @@ impl SceneMesh {
             for x in [bounds.min.x, bounds.max.x] {
                 for y in [bounds.min.y, bounds.max.y] {
                     for z in [bounds.min.z, bounds.max.z] {
-                        if !transform.transform_point3(glam::Vec3::new(x, y, z)).is_finite() {
+                        if !transform.transform_point3(Vec3::new(x, y, z)).is_finite() {
                             return false;
                         }
                     }
@@ -243,7 +251,7 @@ impl SceneMesh {
         self
     }
 
-    /// Set the tint. Not clamped; see the `tint` field.
+    /// Set the RGBA multiplier without clamping.
     #[inline]
     #[must_use]
     pub fn with_tint(mut self, tint: [f32; 4]) -> Self {
@@ -284,7 +292,8 @@ impl SceneMesh {
         self
     }
 
-    /// Return a copy with new geometry; the overlay is dropped.
+    /// Return a copy with new geometry, keeping the layer id; the overlay is
+    /// dropped.
     #[inline]
     #[must_use]
     pub fn with_mesh(&self, mesh: impl Into<Arc<Mesh>>) -> Self {

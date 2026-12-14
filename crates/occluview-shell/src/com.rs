@@ -1,5 +1,8 @@
-//! COM server root: DLL exports, HRESULT helpers, and a panic boundary; a transient
-//! miss fails so no placeholder is cached.
+//! COM server root for the shell DLL.
+//!
+//! Exports `DllGetClassObject` and `DllCanUnloadNow`, implements the preview
+//! handler's class factory, starts renderer warmup for a requested class, and
+//! holds the HRESULT helpers and panic boundary shared by the COM modules.
 
 // FFI/COM glue: raw pointers, ABI casts, and generated vtable code.
 #![allow(
@@ -18,58 +21,15 @@
     missing_docs
 )]
 
-use crate::deferred_source::DeferredSource;
-use crate::preview_scene::PreviewSceneState;
-use crate::stream_read::StreamRead;
-use crate::ShellError;
-use glam::Vec2;
-use occluview_render::ThumbnailSpec;
-use occluview_thumbnail::render_thumb::{
-    placeholder_for_oversize_input, reserve_thumbnail_stream_job_for_request,
-    try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
-    ThumbnailAttempt, ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT,
-};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
-use windows::core::{implement, w, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR};
+use std::sync::OnceLock;
+use windows::core::{w, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{
-    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER, HINSTANCE,
-    HWND, LPARAM, LRESULT, POINT, RECT, S_FALSE, S_OK, WPARAM,
+    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
-use windows::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, CreateCompatibleDC, DeleteDC, DeleteObject, EndPaint,
-    RedrawWindow, SelectObject, HBITMAP,
-    HGDIOBJ, PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, SRCCOPY,
-};
-use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
-use windows::Win32::System::Ole::{
-    IObjectWithSite, IObjectWithSite_Impl, IOleWindow, IOleWindow_Impl,
-};
-use windows::Win32::System::Registry::{
-    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
-    REG_DWORD, REG_VALUE_TYPE,
-};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetFocus as GetKeyboardFocus, ReleaseCapture, SetCapture, SetFocus as SetKeyboardFocus,
-};
-use windows::Win32::UI::Shell::PropertiesSystem::{
-    IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithStream,
-    IInitializeWithStream_Impl,
-};
-use windows::Win32::UI::Shell::{
-    IInitializeWithItem, IInitializeWithItem_Impl, IPreviewHandler, IPreviewHandler_Impl,
-    IShellItem, IThumbnailProvider, IThumbnailProvider_Impl, SIGDN_FILESYSPATH, WTSAT_ARGB,
-    WTS_ALPHATYPE,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, MoveWindow, RegisterClassW, SetParent,
-    CREATESTRUCTW, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, MSG, WINDOW_EX_STYLE,
-    WM_CANCELMODE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP,
-    WM_SIZE, WNDCLASSW, WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE,
-};
+use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl};
 
 mod app_launch;
 mod dib;
@@ -84,14 +44,16 @@ mod preview;
 
 use preview::{PreviewHandler, PreviewHandler_Impl};
 
+/// CLSID string of the thumbnail provider as registered under `HKCR\CLSID`.
 pub const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
 
+/// CLSID string of the preview handler as registered under `HKCR\CLSID`.
 pub const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
 
 const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3045);
 const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3046);
-use crate::preview_canvas::center_square_on_canvas;
 
+/// Largest edge in pixels that a thumbnail or preview frame may render.
 pub(super) const MAX_OFFSCREEN_EDGE: u32 = 2048;
 const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
 const ERROR_SUCCESS: u32 = 0;
@@ -124,6 +86,7 @@ fn spawn_renderer_warmup(class: &GUID) {
     }
 }
 
+/// Lowercase file extension without the leading dot, or `None` when absent.
 fn path_extension(path: &Path) -> Option<String> {
     path.extension()
         .and_then(|ext| ext.to_str())
@@ -245,3 +208,6 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
         S_FALSE
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -210,3 +210,29 @@ fn trackball_orbit_keeps_moving_during_large_repeated_drags() {
         previous_eye = eye;
     }
 }
+
+#[test]
+fn orbit_by_ignores_non_finite_and_zero_deltas() {
+    let mut camera = Camera {
+        target: Vec3::new(10.0, 0.0, 0.0),
+        orbit_pivot: Vec3::ZERO,
+        distance: 100.0,
+        ..Camera::default()
+    };
+    camera.orientation = Some(
+        (glam::Quat::from_rotation_y(0.3)
+            * glam::Quat::from_rotation_x(-0.2)
+            * glam::Quat::from_rotation_z(0.4))
+        .normalize(),
+    );
+    let orientation_before = camera.orientation;
+    let target_before = camera.target;
+
+    camera.orbit_by(f32::NAN, f32::NAN);
+    assert_eq!(camera.orientation, orientation_before);
+    assert_eq!(camera.target, target_before);
+
+    camera.orbit_by(0.0, 0.0);
+    assert_eq!(camera.orientation, orientation_before);
+    assert_eq!(camera.target, target_before);
+}

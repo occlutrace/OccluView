@@ -65,8 +65,8 @@ pub fn split_prepared_with_separator_disc(
             manifold.status().map_err(kernel_error)?;
             let part = part_from_manifold(manifold)?;
             let (positive_loops, negative_loops, side) = if source_was_cut {
-                let positive_loops = cap_boundary_loop_count(&part, disc, 1.0);
-                let negative_loops = cap_boundary_loop_count(&part, disc, -1.0);
+                let positive_loops = cap_boundary_loop_count(&part, disc, 1.0)?;
+                let negative_loops = cap_boundary_loop_count(&part, disc, -1.0)?;
                 let side = classify_cut_component(
                     &part,
                     disc,
@@ -270,16 +270,32 @@ fn merge_physical_parts(
 }
 
 /// Number of boundary loops on one cap plane of a cut component.
-fn cap_boundary_loop_count(part: &RobustMeshPart, disc: SeparatorDisc, side: f64) -> usize {
-    let cap_triangles = cap_triangle_indices(part, disc, side);
+fn cap_boundary_loop_count(
+    part: &RobustMeshPart,
+    disc: SeparatorDisc,
+    side: f64,
+) -> Result<usize, RobustCsgError> {
+    let cap_triangles = cap_triangle_indices(part, disc, side)?;
     if cap_triangles.is_empty() {
-        return 0;
+        return Ok(0);
     }
-    count_boundary_loops(part, &cap_triangles)
+    Ok(count_boundary_loops(part, &cap_triangles))
 }
 
 /// Indices of the triangles whose vertices all lie on one cap plane inside the disc radius.
-fn cap_triangle_indices(part: &RobustMeshPart, disc: SeparatorDisc, side: f64) -> Vec<usize> {
+///
+/// # Errors
+/// An incomplete triangle list or an index outside `positions`.
+fn cap_triangle_indices(
+    part: &RobustMeshPart,
+    disc: SeparatorDisc,
+    side: f64,
+) -> Result<Vec<usize>, RobustCsgError> {
+    if !part.indices.len().is_multiple_of(3) {
+        return Err(kernel_error(
+            "native CSG returned an incomplete triangle list",
+        ));
+    }
     let center = DVec3::from_array(disc.center);
     let normal = DVec3::from_array(disc.normal).normalize();
     let cap = side * disc.kerf_mm * 0.5;
@@ -295,7 +311,9 @@ fn cap_triangle_indices(part: &RobustMeshPart, disc: SeparatorDisc, side: f64) -
             })
             .collect::<Option<Vec<_>>>()
         else {
-            return Vec::with_capacity(0);
+            return Err(kernel_error(
+                "native CSG returned an out-of-range triangle index",
+            ));
         };
         let on_cap = vertices.iter().all(|&&position| {
             let offset = DVec3::from_array(position) - center;
@@ -307,7 +325,7 @@ fn cap_triangle_indices(part: &RobustMeshPart, disc: SeparatorDisc, side: f64) -
             cap_triangles.push(triangle_index);
         }
     }
-    cap_triangles
+    Ok(cap_triangles)
 }
 
 /// Number of boundary-edge components among `triangles`; a cap without boundary edges counts as one.
@@ -355,6 +373,8 @@ fn count_boundary_loops(part: &RobustMeshPart, triangles: &[usize]) -> usize {
     loops
 }
 
+/// Minimum and maximum projection of `part` on the normalized disc normal, in
+/// millimeters relative to `disc.center`.
 fn projection_extent(part: &RobustMeshPart, disc: SeparatorDisc) -> (f64, f64) {
     let center = DVec3::from_array(disc.center);
     let normal = DVec3::from_array(disc.normal).normalize();
@@ -444,6 +464,9 @@ fn cylinder_segments(radius_mm: f64) -> i32 {
     segments.clamp(MIN_CYLINDER_SEGMENTS, MAX_CYLINDER_SEGMENTS)
 }
 
+/// Cap-plane and projection tolerance in millimeters: `1.0e-8` times the largest
+/// of `radius_mm`, `kerf_mm` and `1.0`; the center term raises it only for centers
+/// farther than `1.0e12` mm from the origin.
 fn separator_extent_tolerance(disc: SeparatorDisc) -> f64 {
     let center = DVec3::from_array(disc.center);
     1.0e-8

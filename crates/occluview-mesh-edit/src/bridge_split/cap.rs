@@ -10,13 +10,10 @@ use super::rims::{
 #[cfg(test)]
 use super::rims::{build_closed_cut_loops, build_cut_loops};
 use crate::topology::canonical_position_key;
-use crate::{
-    copy_surviving_vertices, recompute_all_normals, remap_triangle_indices, BridgeSplitError,
-    MeshEditBuffers, MeshEditError,
-};
+use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers, MeshEditError};
 
 #[cfg(test)]
-pub(crate) fn cap_open_part(
+pub(super) fn cap_open_part(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     expected_normal: DVec3,
@@ -25,7 +22,9 @@ pub(crate) fn cap_open_part(
     cap_open_part_from_loops(mesh, untagged_loops(loops), None, expected_normal)
 }
 
-pub(crate) fn cap_open_part_with_provenance(
+/// Cap a clipped part from its cut loops and return it with the accepted loop
+/// count; a rim with ambiguous source lineage fails the cap.
+pub(super) fn cap_open_part_with_provenance(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     provenance: &ClipProvenance,
@@ -36,7 +35,7 @@ pub(crate) fn cap_open_part_with_provenance(
 }
 
 #[cfg(test)]
-pub(crate) fn cap_surface_part_best_effort(
+pub(super) fn cap_surface_part_best_effort(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     expected_normal: DVec3,
@@ -45,7 +44,8 @@ pub(crate) fn cap_surface_part_best_effort(
     cap_open_part_from_loops_best_effort(mesh, untagged_loops(loops), None, expected_normal)
 }
 
-pub(crate) fn cap_surface_part_best_effort_with_provenance(
+/// Recover cut rims leniently, then cap each clean region and skip refused ones.
+pub(super) fn cap_surface_part_best_effort_with_provenance(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     provenance: &ClipProvenance,
@@ -70,13 +70,14 @@ fn cap_open_part_from_loops(
     let plan = triangulate_regions(&mesh, &rings, expected_normal)?;
     apply_cut_rim_aliases(&mut mesh, &loops, &plan.accepted_loop_indices, provenance)?;
     mesh.indices.extend(plan.indices);
-    compact_unreferenced_vertices(&mut mesh)?;
+    crate::attributes::remove_unreferenced_vertices(&mut mesh)?;
     recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
     Ok((mesh, plan.accepted_loop_indices.len()))
 }
 
-/// Cap every region whose rims project and nest cleanly; a failing region is skipped,
-/// but a projection or containment error fails the whole part.
+/// Cap every region whose rims project and nest cleanly; a region that cannot be
+/// triangulated is skipped, but an empty result, a containment error or a bounds
+/// failure fails the whole part.
 fn cap_open_part_from_loops_best_effort(
     mut mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
@@ -97,7 +98,7 @@ fn cap_open_part_from_loops_best_effort(
     )?;
     apply_cut_rim_aliases(&mut mesh, &loops, &plan.accepted_loop_indices, provenance)?;
     mesh.indices.extend(plan.indices);
-    compact_unreferenced_vertices(&mut mesh)?;
+    crate::attributes::remove_unreferenced_vertices(&mut mesh)?;
     recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
     Ok((mesh, plan.accepted_loop_indices.len()))
 }
@@ -190,26 +191,5 @@ fn apply_cut_rim_aliases(
             *index = representative;
         }
     }
-    Ok(())
-}
-
-fn compact_unreferenced_vertices(mesh: &mut MeshEditBuffers) -> Result<(), MeshEditError> {
-    let mut referenced = vec![false; mesh.vertices.len()];
-    for &index in &mesh.indices {
-        if let Some(slot) = referenced.get_mut(index as usize) {
-            *slot = true;
-        }
-    }
-    if referenced.iter().all(|is_referenced| *is_referenced) {
-        return Ok(());
-    }
-    let survivors: Vec<usize> = referenced
-        .iter()
-        .enumerate()
-        .filter_map(|(index, is_referenced)| is_referenced.then_some(index))
-        .collect();
-    let (vertices, remap) = copy_surviving_vertices(&mesh.vertices, &survivors)?;
-    mesh.indices = remap_triangle_indices(&mesh.indices, &remap)?;
-    mesh.vertices = vertices;
     Ok(())
 }

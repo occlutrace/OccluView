@@ -4,12 +4,13 @@ mod dp;
 mod ear_clip;
 mod simple;
 
+use glam::{DVec3, Vec3};
+
 use self::dp::min_weight_triangulation;
 use self::ear_clip::{clip_ears, EarRing};
 pub(super) use self::simple::rim_is_simple_3d;
 use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
-use glam::{DVec3, Vec3};
 
 pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
 

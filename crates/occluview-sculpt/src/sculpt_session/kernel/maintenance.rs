@@ -1,4 +1,5 @@
-//! Post-dab upkeep of ray buckets, normals, budgets and the dirty list.
+//! Per-dab upkeep of ray buckets, step budgets, normal caches and the dirty list.
+//! Also holds the group-area pass used at open and the position-based normal refresh run before respace.
 
 use super::*;
 
@@ -6,8 +7,9 @@ use super::*;
 const NO_FACE_SLOT: u32 = u32::MAX;
 
 impl SculptSession {
-    /// Post-dab upkeep bounded to the dab footprint; returns the dirty vertex groups.
-    pub(crate) fn after_dab_maintenance(&mut self) -> Vec<u32> {
+    /// Post-dab upkeep bounded to the dab footprint; returns the sorted vertex ids
+    /// in and around the footprint whose normals were refreshed.
+    pub(super) fn after_dab_maintenance(&mut self) -> Vec<u32> {
         let mut changed = std::mem::take(&mut self.region_candidates);
         changed.clear();
         for index in 0..self.dab_groups.len() {
@@ -90,7 +92,7 @@ impl SculptSession {
         }
         if !respan_triangles.is_empty() {
             respan_triangles.sort_unstable();
-            // The grid widens to hold what moved; it never re-bins mid-stroke.
+            // Re-stamp only the triangles whose span changed; the cell size stays fixed for the stroke.
             self.rays
                 .update_triangles(&self.verts, &self.tris, &respan_triangles);
         }
@@ -111,7 +113,7 @@ impl SculptSession {
     }
 
     /// The given groups plus their welded one-ring, deduped with a group stamp.
-    pub(crate) fn collect_normal_scope(&mut self, groups: &[u32]) -> Vec<u32> {
+    pub(in crate::sculpt_session) fn collect_normal_scope(&mut self, groups: &[u32]) -> Vec<u32> {
         let generation = self.next_stamp();
         let mut scope = std::mem::take(&mut self.normal_scope);
         scope.clear();
@@ -131,7 +133,8 @@ impl SculptSession {
         scope
     }
 
-    pub(crate) fn refresh_scope_normals(&mut self, scope: &[u32]) {
+    /// Recompute brush and display normals for `scope` and the faces incident to it.
+    pub(in crate::sculpt_session) fn refresh_scope_normals(&mut self, scope: &[u32]) {
         if scope.is_empty() {
             return;
         }
@@ -252,6 +255,7 @@ impl SculptSession {
         }
     }
 
+    /// Resolve display normals for `scope` from cached face normals, then average welded duplicates.
     fn refresh_cached_display_scope_normals(&mut self, scope: &[u32]) {
         use glam::Vec3;
         use occluview_geometry::average_duplicate_normal_group;
@@ -347,7 +351,7 @@ impl SculptSession {
     }
 
     /// Refresh kernel normals before respace; display split normals wait for post-dab upkeep.
-    pub(crate) fn refresh_brush_normals_from_positions(&mut self, scope: &[u32]) {
+    pub(super) fn refresh_brush_normals_from_positions(&mut self, scope: &[u32]) {
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
             use rayon::prelude::*;
@@ -417,7 +421,7 @@ impl SculptSession {
     }
 
     /// Area of every group: one third of each incident triangle per corner. Called once at open.
-    pub(crate) fn compute_all_group_areas(&self) -> Vec<f32> {
+    pub(in crate::sculpt_session) fn compute_all_group_areas(&self) -> Vec<f32> {
         let mut areas = vec![0.0f32; self.topology.group_count()];
         for t in self.tris.as_chunks::<3>().0 {
             let (a, b, c) = (self.v(t[0]), self.v(t[1]), self.v(t[2]));
@@ -431,6 +435,8 @@ impl SculptSession {
     }
 }
 
+/// Edge cross products of one triangle: at welded representative positions for the kernel
+/// normal, at raw corners for the display normal; the display product is zero for a sliver.
 fn normal_face_data(
     topology: &SurfaceTopology,
     positions: &[f32],

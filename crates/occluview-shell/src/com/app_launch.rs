@@ -7,6 +7,8 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use super::module::own_unpinned_dll_module;
 
+/// Path of `occluview.exe` in this DLL's directory, or `None` when the module
+/// path cannot be read or does not fit the fixed buffer.
 fn resolve_app_exe() -> Option<HSTRING> {
     let module = own_unpinned_dll_module().ok()?;
 
@@ -20,6 +22,7 @@ fn resolve_app_exe() -> Option<HSTRING> {
     sibling_file(&dll_path, crate::APP_EXE_NAME)
 }
 
+/// Build `filename` in the directory that contains `path`.
 fn sibling_file(path: &HSTRING, filename: &str) -> Option<HSTRING> {
     let wide: &[u16] = path;
     let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;

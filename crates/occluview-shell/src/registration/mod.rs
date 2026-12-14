@@ -1,4 +1,9 @@
-//! COM self-registration for `occluview_shell.dll`.
+//! Self-registration for the shell DLL and the shell-association notification.
+//!
+//! `DllRegisterServer` writes the handler CLSIDs, the approved-extension and
+//! preview-handler lists, per-extension handler keys, ProgIDs, Open with entries
+//! and the file icon. `DllUnregisterServer` removes the entries that still point
+//! at OccluView.
 
 // FFI needs raw pointers and ABI casts; the matching lints are relaxed here.
 #![allow(
@@ -10,8 +15,7 @@
     clippy::ptr_as_ptr,
     clippy::borrow_as_ptr,
     clippy::unnecessary_cast,
-    clippy::doc_markdown,
-    missing_docs
+    clippy::doc_markdown
 )]
 
 mod associations;
@@ -41,6 +45,10 @@ use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 use windows::core::{HRESULT, HSTRING};
 
+/// Register the shell DLL.
+///
+/// Writes the CLSIDs, handler lists, per-extension keys, ProgIDs, Open with
+/// entries and icons. Returns `E_FAIL` if any write fails.
 #[no_mangle]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -56,6 +64,10 @@ pub extern "system" fn DllRegisterServer() -> HRESULT {
     )
 }
 
+/// Unregister the shell DLL.
+///
+/// Removes the CLSIDs, handler lists, per-extension keys and ownership-marked
+/// ProgID and icon values. Returns `E_FAIL` if a CLSID removal fails.
 #[no_mangle]
 pub extern "system" fn DllUnregisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -108,6 +120,7 @@ fn register_all() -> windows::core::Result<()> {
 }
 
 fn unregister_all() -> windows::core::Result<()> {
+    // Unregister still removes entries when the DLL path cannot be resolved.
     let dll_path = own_dll_path().unwrap_or_default();
     let app_path = app_exe_path(&dll_path);
     unregister_clsid()?;
@@ -132,6 +145,7 @@ fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>) {
     let _ = unregister_progid(ext);
 }
 
+/// Notify Explorer that file associations changed.
 pub fn notify_shell_associations_changed() {
     // SAFETY: SHChangeNotify accepts null item pointers for SHCNE_ASSOCCHANGED.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };

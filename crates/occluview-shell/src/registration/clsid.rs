@@ -5,8 +5,9 @@ use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
 
 const FRIENDLY_NAME_H: &HSTRING = h!("OccluView Thumbnail Provider");
 const PREVIEW_FRIENDLY_NAME_H: &HSTRING = h!("OccluView Preview Handler");
-/// Shell handlers use the `Apartment` model; keep shared state synchronized.
+/// Threading model both in-proc handlers register under.
 const THREADING_MODEL_H: &HSTRING = h!("Apartment");
+/// AppID of Windows' `prevhost.exe` preview host.
 const PREVHOST_APPID: &HSTRING = h!("{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}");
 const APPROVED_SHELL_EXTENSIONS_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved";

@@ -1,7 +1,7 @@
 //! Colour, height and action of the sculpt cursor per brush mode.
 
-use super::super::egui;
 use crate::sculpt::sculpt_kernel::BrushMode;
+use eframe::egui;
 use occluview_render::sculpt_tool_length;
 
 const SCULPT_IRON_HEIGHT_SHARE: f32 = 0.22;

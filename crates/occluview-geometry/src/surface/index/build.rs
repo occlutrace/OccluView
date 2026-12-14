@@ -6,15 +6,15 @@ use std::collections::HashMap;
 
 use glam::{DAffine3, DVec3};
 
-use crate::surface::grid::{block_count, cell_count, flat_index, grid_dims, sweep, COARSE_BLOCK};
 use super::{
     mapped_normal, GeometryControl, GeometryStop, Soup, SurfaceIndex, CELL_EDGE_FACTOR, MAX_CELLS,
     MIN_DOUBLE_AREA,
 };
 use crate::surface::control::allocated_vec;
+use crate::surface::grid::{block_count, cell_count, flat_index, grid_dims, sweep, COARSE_BLOCK};
+use crate::surface::topology::TopologyBuilder;
 use crate::surface::triangle::{canonical_bits, longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
-use crate::surface::topology::TopologyBuilder;
 
 fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
     let diagonal = extent.length().max(1e-3);
@@ -219,9 +219,7 @@ impl SurfaceIndex {
         };
         Ok(Some(index.with_buckets(control)?.with_gaps(control)?))
     }
-}
 
-impl SurfaceIndex {
     fn with_buckets(mut self, control: &GeometryControl) -> Result<Self, GeometryStop> {
         let cells = cell_count(self.dims);
         let bytes = cells

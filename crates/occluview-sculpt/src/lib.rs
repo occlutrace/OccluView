@@ -1,8 +1,17 @@
-//! Surface sculpting kernel for dental scan meshes. No UI, renderer or file format.
+//! Surface sculpting kernel for dental scan meshes.
+//!
+//! The crate operates on caller-supplied welded triangle meshes. Positions are stored
+//! as `f32` in millimeters and geometry is evaluated in `f64`. A [`sculpt_session`]
+//! session applies brush strokes to welded groups and records undo state; the fairing
+//! entry points smooth weighted vertex selections, and
+//! [`fair_selection_with_constraint`] removes motion blocked by caller-supplied
+//! contact. The crate owns no UI, renderer or file format.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
-// Geometry crosses the f64/f32 boundary and exact-zero tests detect degeneracy.
+// Numeric kernel: f64 geometry crosses the f32 storage boundary, mesh counts and
+// indices cross integer width and signedness, exact-zero comparisons detect
+// degeneracy, and negated comparisons handle NaN.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -10,7 +19,11 @@
     clippy::cast_lossless,
     clippy::cast_sign_loss,
     clippy::float_cmp,
-    clippy::neg_cmp_op_on_partial_ord,
+    clippy::neg_cmp_op_on_partial_ord
+)]
+// Notation and module style: `use super::*`, short mesh-geometry names, flat
+// brush and option records, and their tuple-heavy signatures.
+#![allow(
     clippy::wildcard_imports,
     clippy::similar_names,
     clippy::many_single_char_names,

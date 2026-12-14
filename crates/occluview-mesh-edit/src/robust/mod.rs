@@ -1,11 +1,13 @@
 //! Finite-cylinder subtraction for closed meshes (feature `robust-csg`).
 //!
 //! All meshes are indexed triangles in millimeters. `prepare_robust_solid`
-//! merges exactly coincident vertices when the raw topology is not closed,
+//! recovers closed shells, merging exactly coincident vertices and pairing
+//! even-count edge fans when the raw index graph is open or non-manifold,
 //! orients the shells, and rejects input that is not a closed solid. A split
 //! subtracts the finite cylinder and returns part A on the positive side of
-//! `SeparatorDisc::normal` and part B on the negative side. Failures are
-//! `RobustCsgError` values.
+//! `SeparatorDisc::normal` and part B on the negative side; a component the
+//! cylinder does not cut goes to the side of its extent midpoint. Failures
+//! are `RobustCsgError` values.
 
 use thiserror::Error;
 
@@ -67,7 +69,7 @@ pub struct SeparatorDisc {
 /// Failure of finite cylindrical-disc subtraction.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum RobustCsgError {
-    /// A supplied mesh, placement, or separator value is unusable.
+    /// A supplied mesh or separator value, or a derived mesh structure, is unusable.
     #[error("invalid robust CSG input: {reason}")]
     InvalidInput {
         /// What is wrong with the input.
@@ -94,10 +96,11 @@ pub enum RobustCsgError {
         /// Index of the offending component in result order.
         component: usize,
     },
-    /// Geometry enters the inset clearance cylinder around the separator.
+    /// The result mesh intersects the inset clearance cylinder around the separator,
+    /// or the intersection volume is not finite.
     #[error("result mesh intersects the interior of the separator clearance")]
     SeparatorClearanceLost,
-    /// An inward shell has no unique containing solid, or a shell has zero signed volume.
+    /// An inward shell is not a proper cavity of the additive solids.
     #[error("inward shell {shell} is not supported by the robust prepared-solid slice: {reason}")]
     AmbiguousShellWinding {
         /// Index of the shell among the prepared shells.
@@ -113,27 +116,20 @@ pub enum RobustCsgError {
     },
 }
 
-pub(crate) fn invalid_input(reason: &str) -> RobustCsgError {
+fn invalid_input(reason: &str) -> RobustCsgError {
     RobustCsgError::InvalidInput {
         reason: reason.to_string(),
     }
 }
 
-pub(crate) fn kernel_error(error: impl std::fmt::Display) -> RobustCsgError {
+fn kernel_error(error: impl std::fmt::Display) -> RobustCsgError {
     RobustCsgError::Kernel {
         reason: error.to_string(),
     }
 }
 
-pub(crate) fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
-    positions
-        .iter()
-        .flat_map(|position| position.iter().copied())
-        .collect()
-}
-
 /// Axis-aligned bounds; empty input yields `(+inf, -inf)` in every axis.
-pub(crate) fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
+fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
     positions.iter().fold(
         ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]),
         |(minimum, maximum), &position| {
@@ -154,6 +150,7 @@ pub(crate) fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
 }
 
 mod disc_split;
+mod disjoint_set;
 mod fan_pairing;
 mod native_mesh;
 mod placement;

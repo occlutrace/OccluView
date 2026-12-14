@@ -31,20 +31,10 @@ fn sparse_file(directory: &Path, name: &str, len: u64) -> PathBuf {
     path
 }
 
-fn tempdir() -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "occluview-dispatch-{}-{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    std::fs::create_dir_all(&base).expect("temp dir");
-    base
-}
-
 #[test]
 fn a_file_above_the_limit_is_refused_before_it_is_read() {
-    let directory = tempdir();
-    let path = sparse_file(&directory, "huge.stl", 4096);
+    let directory = tempfile::tempdir().expect("tempdir");
+    let path = sparse_file(directory.path(), "huge.stl", 4096);
 
     // `FileBytes` has no `Debug` on purpose: a whole scan must not be printable.
     let Err(error) = read_file_bytes_with_limit(&path, 2048) else {
@@ -58,19 +48,17 @@ fn a_file_above_the_limit_is_refused_before_it_is_read() {
         }
         other => panic!("expected TooLarge, got {other:?}"),
     }
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]
 fn a_file_exactly_at_the_limit_is_read() {
-    let directory = tempdir();
-    let path = sparse_file(&directory, "exact.stl", 4096);
+    let directory = tempfile::tempdir().expect("tempdir");
+    let path = sparse_file(directory.path(), "exact.stl", 4096);
 
     let bytes = read_file_bytes_with_limit(&path, 4096).expect("read");
 
     assert_eq!(bytes.as_slice().len(), 4096);
     assert_eq!(bytes.extension(), "stl");
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]

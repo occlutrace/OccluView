@@ -1,5 +1,6 @@
-use crate::error::RenderError;
 use std::time::{Duration, Instant};
+
+use crate::error::RenderError;
 
 /// Time budget for one offscreen render and its readback.
 #[derive(Clone, Copy, Debug)]
@@ -46,11 +47,12 @@ impl RenderDeadline {
         self.deadline
     }
 
-    /// Remaining budget; `Duration::MAX` when unbounded and `ReadbackTimeout`
-    /// once elapsed.
+    /// Remaining budget, or `ReadbackTimeout` when no time is left.
+    /// A zero remainder counts as elapsed; unbounded deadlines return
+    /// `Duration::MAX` and never fail.
     ///
     /// # Errors
-    /// Returns `ReadbackTimeout` once the deadline has passed; unbounded deadlines never fail.
+    /// Returns `ReadbackTimeout` when the deadline has passed or a zero remainder remains.
     pub fn remaining(self) -> Result<Duration, RenderError> {
         if self.unbounded {
             Ok(Duration::MAX)
@@ -74,5 +76,32 @@ impl RenderDeadline {
         RenderError::ReadbackTimeout {
             timeout: self.requested_timeout,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use crate::error::RenderError;
+
+    use super::*;
+
+    #[test]
+    fn unbounded_deadline_has_no_poll_timeout() {
+        assert!(matches!(
+            RenderDeadline::unbounded().poll_timeout(),
+            Ok(None)
+        ));
+    }
+
+    #[test]
+    fn unrepresentable_render_timeout_is_refused_without_panicking() {
+        let deadline = RenderDeadline::after(Duration::MAX);
+        assert!(matches!(
+            deadline.remaining(),
+            Err(RenderError::ReadbackTimeout { timeout }) if timeout == Duration::MAX
+        ));
+        assert!(deadline.poll_timeout().is_err());
     }
 }
