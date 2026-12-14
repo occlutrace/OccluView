@@ -18,12 +18,16 @@ const ANGLE_TOLERANCE: f64 = 0.35;
 /// Most partners beyond the seed that may join its group.
 const SUPPORTERS: usize = 16;
 
+/// Follow and duplicate detection distance threshold, in cloud spacings.
 const FOLLOW: f64 = 1.5;
 
+/// Most refit passes over the following pairs.
 const REFITS: usize = 3;
 
+/// Fewest agreeing partners and fewest followers a motion needs.
 const MIN_PARTNERS: u32 = 3;
 
+/// Most leading seeds whose order is refined by triple support.
 const LEADING: usize = 192;
 
 /// A candidate match from one moving point to one fixed point, in the work frame and millimeters; `moving_normal` already carries the facing sign.
