@@ -239,7 +239,7 @@ pub(super) fn close_holes_status(
                     ("n", &oversize.to_string()),
                     (
                         "limit",
-                        &locale.number_format().decimal(f64::from(limit_mm), 0),
+                        &locale.number_format().decimal(f64::from(limit_mm), limit_decimals(limit_mm)),
                     ),
                 ],
             ),
@@ -297,6 +297,23 @@ pub(super) fn close_holes_status(
                 ("layer", layer_label),
             ],
         )
+    }
+}
+
+/// Decimals needed to print a finite millimeter limit without rounding it.
+fn limit_decimals(limit_mm: f32) -> usize {
+    if !limit_mm.is_finite() {
+        return 0;
+    }
+    let value = f64::from(limit_mm);
+    if (value - value.round()).abs() < 1.0e-4 {
+        0
+    } else if (value * 10.0 - (value * 10.0).round()).abs() < 1.0e-4 {
+        1
+    } else if (value * 100.0 - (value * 100.0).round()).abs() < 1.0e-4 {
+        2
+    } else {
+        3
     }
 }
 

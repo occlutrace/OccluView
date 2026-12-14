@@ -1,12 +1,14 @@
 //! The Ruler options strip: how a ruler ending on another ruler's line meets it.
 //! Reflects `ruler_line_angle`; Shift held picks the other choice.
 
-use super::{egui, SceneContext};
+use eframe::egui;
+
 use crate::app_settings::RulerLineAngle;
 use crate::measure::measure_overlay::ruler_line_angle_key;
 use crate::measure::measure_tool::MeasureMode;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
+use super::SceneContext;
 
 const STRIP_ID: &str = "ruler-options-strip";
 const STRIP_GAP_PX: f32 = 10.0;

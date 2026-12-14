@@ -3,7 +3,7 @@
 use glam::Vec3;
 
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
-use occluview_mesh_edit::FaceSelection;
+use occluview_mesh_edit::{FaceSelection, MeshEditReport};
 
 use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test;
 use crate::edit_mode::{EditModeController, StructuralHistoryStep};
@@ -248,4 +248,30 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
         assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
     }
     Ok(())
+}
+
+#[test]
+fn close_holes_status_shows_a_fractional_rim_limit() {
+    let report = MeshEditReport {
+        input_vertices: 3,
+        input_triangles: 1,
+        output_vertices: 3,
+        output_triangles: 1,
+        removed_triangles: 0,
+        filled_holes: 0,
+        skipped_border_rims: 0,
+        skipped_oversize_rims: 1,
+        skipped_damaged_rims: 0,
+        skipped_partial_rims: 0,
+        healed_rims: 0,
+        warnings: Vec::new(),
+    };
+    let status = super::super::whole_mesh::close_holes_status(
+        "scan",
+        Some(&report),
+        Some(12.5),
+        false,
+        &crate::i18n::LocaleManager::for_tests(),
+    );
+    assert!(status.contains("12.5 mm limit"), "status was {status:?}");
 }
