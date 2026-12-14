@@ -4,7 +4,7 @@ pub enum AdapterPolicy {
     /// Hardware with a draw probe; falls back when hardware cannot be created or
     /// the probe fails. An expired deadline fails construction.
     HardwareThenFallback,
-    /// Software or virtual adapter only, with no hardware probe.
+    /// CPU, virtual, or other adapter only, with no hardware probe.
     FallbackOnly,
 }
 
@@ -57,6 +57,7 @@ mod tests {
 
     #[test]
     fn fallback_policy_records_the_renderer_class_without_driver_metadata() {
+        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
         let result = pollster::block_on(Offscreen::new_with_adapter_policy(
             AdapterPolicy::FallbackOnly,
             RenderDeadline::after(Duration::from_secs(5)),

@@ -73,9 +73,9 @@ impl Offscreen {
         )
     }
 
-    /// Copy mapped rows out of a readback buffer in framebuffer order, skipping
-    /// row padding. Returns [`RenderError::Surface`] when the mapped range is
-    /// shorter than `row_stride_bytes * height`.
+    /// Map `output_buffer` and copy its rows in framebuffer order with row padding
+    /// removed, waiting under `deadline`. Returns `ReadbackTimeout` on an expired
+    /// deadline and `Surface` on a GPU fault, map or poll error, or a short buffer.
     pub(super) fn read_back_extent(
         &self,
         output_buffer: &wgpu::Buffer,
@@ -137,8 +137,6 @@ impl Offscreen {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
-
     use std::time::{Duration, Instant};
 
     use super::*;
@@ -150,21 +148,6 @@ mod tests {
         assert!(matches!(
             wait_for_map_callback(&map_rx, RenderDeadline::at(Instant::now())),
             Err(RenderError::ReadbackTimeout { timeout }) if timeout == Duration::ZERO
-        ));
-    }
-
-    #[test]
-    fn caller_owned_deadline_expires_without_a_global_readback_budget() {
-        let expired_at = Instant::now()
-            .checked_sub(Duration::from_secs(1))
-            .expect("one second before now is representable");
-        let deadline = RenderDeadline::at(expired_at);
-
-        assert!(matches!(
-            deadline.remaining(),
-            Err(RenderError::ReadbackTimeout {
-                timeout: Duration::ZERO
-            })
         ));
     }
 

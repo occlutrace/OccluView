@@ -5,7 +5,7 @@
 //! clears the target, draws and copies it into a mapped buffer. The returned
 //! pixels are RGBA8, four bytes per pixel, row-major from the top row, with the
 //! 256-byte row padding removed. Construction either probes hardware or forces
-//! the software fallback, and the `_with_deadline` methods bound the render and
+//! a fallback adapter, and the `_with_deadline` methods bound the render and
 //! readback with a [`RenderDeadline`].
 
 use glam::Vec3;
