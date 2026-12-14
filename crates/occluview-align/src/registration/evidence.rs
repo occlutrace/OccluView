@@ -1,13 +1,15 @@
 //! Shared surface between two scans and how well it agrees.
 
+use std::collections::HashSet;
+
+use glam::DVec3;
+use rayon::prelude::*;
+
 use super::seat::{pairs, seat, tukey_weight, Meet, Probe, Schedule, Target};
 use super::solve::{eigen, positive, solve_symmetric};
 use crate::{
     CandidateEvidence, Metric, MissingReason, RefinementTermination, ResidualSummary, Rigid,
 };
-use glam::DVec3;
-use rayon::prelude::*;
-use std::collections::HashSet;
 
 /// Surface closer than this to the other scan is common.
 pub(super) const COMMON_MM: f64 = 0.5;

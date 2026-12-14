@@ -271,6 +271,8 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                 if ppvobject.is_null() {
                     return Err(e_pointer());
                 }
+                // SAFETY: ppvobject is a checked non-null out-param owned by the caller.
+                unsafe { *ppvobject = std::ptr::null_mut() };
                 if !punkouter.is_null() {
                     return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
                 }

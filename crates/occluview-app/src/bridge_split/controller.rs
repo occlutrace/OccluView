@@ -112,7 +112,8 @@ impl BridgeSplitController {
         changed
     }
 
-    /// Discard the pending preview and source. A running job's token keeps its result out of the new session.
+    /// Discard the pending preview and source; a running job's token keeps its
+    /// result out of the new session.
     pub(crate) fn cancel(&mut self) {
         self.source = None;
         self.session.cancel();

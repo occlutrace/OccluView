@@ -54,7 +54,9 @@ pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> 
                 fast_binary_stl_thumbnail_mesh(bytes).ok()
             }
         }
-        FormatKind::Obj => fast_obj_thumbnail_mesh(bytes).ok(),
+        FormatKind::Obj => fast_obj_thumbnail_mesh(bytes)
+            .ok()
+            .filter(|mesh| !mesh.vertices().is_empty()),
         // Faceless point clouds only. Surface PLYs go to the full reader.
         FormatKind::Ply => fast_ply_thumbnail_mesh(bytes)
             .ok()

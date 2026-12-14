@@ -1,10 +1,10 @@
 //! Horizontal controls and legend for an open contact reading.
 
 use eframe::egui;
-use occluview_contact::{ContactScale, ContactStats, LOAD_MAX_MM, LOAD_MIN_MM};
+use occluview_contact::{ContactScale, LOAD_MAX_MM, LOAD_MIN_MM};
 
 use super::super::SceneContext;
-use crate::app_settings::UnitDisplay;
+use super::details::DetailsContent;
 use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
@@ -46,7 +46,9 @@ struct ContactBarRequest {
 }
 
 impl SceneContext<'_> {
-    /// The contact bar. Returns whether it took the pointer.
+    /// Paints the strip when a reading is open and, if its details are open, the
+    /// details popover. Publishes both occupied rectangles in egui temp memory for
+    /// viewport click ownership. Returns whether the pointer is over the strip.
     pub(in crate::app) fn show_contact_bar(
         &mut self,
         ui: &mut egui::Ui,
@@ -113,7 +115,7 @@ impl SceneContext<'_> {
             );
         });
 
-        self.apply_contact_bar_request(ctx, request, load_mm, flatten);
+        self.apply_contact_bar_request(ctx, request, flatten);
 
         let hovered = response.hovered();
 
@@ -146,7 +148,6 @@ impl SceneContext<'_> {
         &mut self,
         ctx: &egui::Context,
         request: ContactBarRequest,
-        load_mm: f64,
         flatten: bool,
     ) {
         if request.close {
@@ -160,9 +161,7 @@ impl SceneContext<'_> {
         let mode_changed = request
             .mode
             .is_some_and(|mode| self.tools.contacts.set_mode(mode));
-        let load_changed = request
-            .load_mm
-            .is_some_and(|_| self.tools.contacts.set_load_mm(load_mm));
+        let load_changed = request.load_mm.is_some_and(|mm| self.tools.contacts.set_load_mm(mm));
         if mode_changed || load_changed {
             self.mark_scene_materials_changed();
         }
@@ -324,7 +323,7 @@ fn paint_strip(
 
 /// Keep the bar beside Layers when it fits, otherwise below.
 #[cfg(test)]
-pub(crate) fn contact_bar_rect(viewport_rect: egui::Rect, layer_count: usize) -> egui::Rect {
+pub(super) fn contact_bar_rect(viewport_rect: egui::Rect, layer_count: usize) -> egui::Rect {
     let layers = (layer_count > 0)
         .then(|| crate::layers_overlay::layer_overlay_rect(viewport_rect, layer_count));
     contact_bar_rect_avoiding_layers(viewport_rect, layers)
@@ -354,7 +353,12 @@ fn contact_bar_rect_avoiding_layers(
 
 fn paint_identity(ui: &mut egui::Ui, title: &str) {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
-    crate::ui::icons::paint(ui.painter(), rect, AppIcon::Contacts, ui_theme::ThemeTokens::from_ui(ui).accent());
+    crate::ui::icons::paint(
+        ui.painter(),
+        rect,
+        AppIcon::Contacts,
+        ui_theme::ThemeTokens::from_ui(ui).accent(),
+    );
     response.on_hover_text(title);
 }
 
@@ -541,159 +545,7 @@ pub(in crate::app) fn occupied_contact_bar_rect(
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_bar_occupied_rect", scene_key))))
 }
 
-pub(in crate::app) fn contact_details_rect(
-    ctx: &egui::Context,
-    scene_key: super::super::workspace::id::SceneKey,
-) -> Option<egui::Rect> {
-    ctx.data(|data| data.get_temp(egui::Id::new(("contact_details_occupied_rect", scene_key))))
-}
-
-impl SceneContext<'_> {
-    fn show_contact_details(&mut self, ui: &mut egui::Ui, bar: egui::Rect, shown: DetailsContent) {
-        let locale = &self.ui.locale;
-        let width = 268.0;
-        let rect = egui::Rect::from_min_size(
-            egui::pos2(bar.right() - width, bar.bottom() + 6.0),
-            egui::vec2(width, 0.0),
-        );
-        let flatten = self.tools.contacts.flatten_patches();
-        let busy = self.tools.contacts.is_busy();
-        let mut toggle: Option<bool> = None;
-        let mut close = false;
-        let mut pick: Option<occluview_core::SceneMeshId> = None;
-        let pair = self.tools.contacts.pair();
-        let candidates: Vec<(occluview_core::SceneMeshId, String)> =
-            pair.map_or_else(Vec::new, |pair| {
-                self.document.scene.as_ref().map_or_else(Vec::new, |scene| {
-                    crate::contact::state::antagonist_candidates(scene, pair.subject)
-                        .into_iter()
-                        .filter(|id| *id != pair.antagonist)
-                        .filter_map(|id| self.layer_display_name(id).map(|name| (id, name)))
-                        .collect()
-                })
-            });
-
-        let details_response = ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-            ui.set_width(width);
-            ui_theme::overlay_frame(ui_theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
-                ui.set_width(width - 20.0);
-                ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
-                if crate::align::align_panel::chip(
-                    ui,
-                    ui.available_width(),
-                    None,
-                    &locale.tr(crate::i18n::message_id!("contact-flatten")),
-                    !busy,
-                    flatten,
-                )
-                .on_hover_text(locale.tr(crate::i18n::message_id!("contact-flatten-hint")))
-                .clicked()
-                {
-                    toggle = Some(!flatten);
-                }
-                pick = paint_antagonist_picker(ui, &candidates, busy, locale);
-                if let Some(numbers) = shown.numbers {
-                    paint_stats(ui, numbers, locale, self.persistence.settings.unit_display);
-                }
-                if let Some(sentence) = shown.sentence {
-                    ui.label(
-                        egui::RichText::new(locale.tr(sentence.key()))
-                            .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
-                            .size(11.0),
-                    )
-                    .on_hover_text(locale.tr(status_hint_key(sentence)));
-                }
-                let [red, green, blue, alpha] = self.tools.contacts.scale().color_at(0.0);
-                let (swatch, _) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), 2.0),
-                    egui::Sense::hover(),
-                );
-                ui.painter().rect_filled(
-                    swatch,
-                    0.0,
-                    egui::Color32::from_rgba_unmultiplied(red, green, blue, alpha.max(90)),
-                );
-                if ui
-                    .add(
-                        egui::Button::new(
-                            locale.tr(crate::i18n::message_id!("contact-details-close")),
-                        )
-                        .frame(false),
-                    )
-                    .clicked()
-                {
-                    close = true;
-                }
-            });
-        });
-        // Store the panel's real extent for viewport click ownership checks.
-        ui.ctx().data_mut(|data| {
-            data.insert_temp(
-                egui::Id::new(("contact_details_occupied_rect", self.scene_key)),
-                details_response.response.rect,
-            );
-        });
-
-        if let Some(next) = toggle {
-            if self.tools.contacts.set_flatten_patches(next) {
-                self.tools.contacts.drop_fields();
-                self.mark_scene_materials_changed();
-                self.submit_contacts_job();
-            }
-        }
-        if let Some(antagonist) = pick {
-            if self.tools.contacts.set_antagonist(antagonist) {
-                self.mark_scene_materials_changed();
-                self.submit_contacts_job();
-            }
-        }
-        if close {
-            self.tools.contacts.toggle_details();
-        }
-    }
-}
-
-fn paint_antagonist_picker(
-    ui: &mut egui::Ui,
-    candidates: &[(occluview_core::SceneMeshId, String)],
-    busy: bool,
-    locale: &crate::i18n::LocaleManager,
-) -> Option<occluview_core::SceneMeshId> {
-    if candidates.is_empty() {
-        return None;
-    }
-    let mut pick = None;
-    ui.label(
-        egui::RichText::new(locale.tr(crate::i18n::message_id!("contact-antagonist-pick")))
-            .size(11.0)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
-    )
-    .on_hover_text(locale.tr(crate::i18n::message_id!("contact-antagonist-pick-hint")));
-    for (id, name) in candidates {
-        if crate::align::align_panel::chip(
-            ui,
-            ui.available_width(),
-            None,
-            &crate::align::align_panel_roles::shorten(name),
-            !busy,
-            false,
-        )
-        .on_hover_text(name)
-        .clicked()
-        {
-            pick = Some(*id);
-        }
-    }
-    pick
-}
-
-#[derive(Clone, Copy)]
-struct DetailsContent {
-    numbers: Option<ContactStats>,
-    sentence: Option<ContactStatus>,
-}
-
-fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
+pub(super) fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
     match status {
         ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
         // A held drag defers measurement until the pose is stable.
@@ -712,63 +564,4 @@ fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
         ContactStatus::NoOverlap => crate::i18n::message_id!("contact-status-no-overlap-hint"),
         ContactStatus::Failed(_) => crate::i18n::message_id!("contact-status-failed-hint"),
     }
-}
-
-/// Contact area, patch count, deepest penetration, and left/right balance.
-fn paint_stats(
-    ui: &mut egui::Ui,
-    stats: ContactStats,
-    locale: &crate::i18n::LocaleManager,
-    unit: UnitDisplay,
-) {
-    // Area stays in mm²; depth follows the operator's unit preference.
-    let depth_unit = match unit {
-        UnitDisplay::Millimeters => occluview_contact::ContactLengthUnit::Millimeters,
-        UnitDisplay::Inches => occluview_contact::ContactLengthUnit::Inches,
-    };
-    let number_format = locale.number_format();
-    let rows = [
-        (
-            crate::i18n::message_id!("contact-stats-area"),
-            format!("{} mm²", number_format.decimal(stats.contact_area_mm2, 1)),
-        ),
-        (
-            crate::i18n::message_id!("contact-stats-contacts"),
-            stats.contacts.to_string(),
-        ),
-        (
-            crate::i18n::message_id!("contact-stats-deepest"),
-            occluview_contact::format_contact_value_in(stats.deepest_mm, depth_unit),
-        ),
-        (
-            crate::i18n::message_id!("contact-stats-balance"),
-            format!(
-                "{} / {} mm²",
-                number_format.decimal(stats.minus_x_area_mm2, 1),
-                number_format.decimal(stats.plus_x_area_mm2, 1)
-            ),
-        ),
-    ];
-    egui::Grid::new("contact_details_stats")
-        .num_columns(2)
-        .spacing(egui::vec2(10.0, 3.0))
-        .show(ui, |ui| {
-            for (key, value) in rows {
-                let label = ui.label(
-                    egui::RichText::new(locale.tr(key))
-                        .size(11.0)
-                        .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
-                );
-                // "Area each side" is a mid-line split, not a contact count.
-                if key == crate::i18n::message_id!("contact-stats-balance") {
-                    label.on_hover_text(
-                        locale.tr(crate::i18n::message_id!("contact-stats-balance-hover")),
-                    );
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(value).size(11.5));
-                });
-                ui.end_row();
-            }
-        });
 }

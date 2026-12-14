@@ -29,9 +29,9 @@ fn triangle_eligible(soup: Soup<'_>, corners: [u32; 3]) -> bool {
     })
 }
 
-/// Eligible triangles in world with `origin` subtracted. An out-of-range vertex
-/// id increments `omitted`; a masked, non-finite, or partial triangle is skipped
-/// without counting.
+/// Eligible triangles in world with `origin` subtracted. A triangle naming an
+/// out-of-range vertex id increments `omitted`; a masked or non-finite triangle
+/// is skipped without counting.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
     origin: DVec3,
@@ -94,7 +94,7 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
 }
 
 /// Eligible area in square millimeters and its area-weighted center in world
-/// millimeters; masked and non-finite triangles are skipped.
+/// millimeters; masked, non-finite, and zero-area triangles are skipped.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
     for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {
@@ -169,10 +169,9 @@ impl ReadScan {
     }
 }
 
-/// At most `most` probes at an even stride, each at a point's anchor position
-/// with `stride` times the point's area; a `most` of zero still yields one probe.
-/// The last probe also carries a full stride, so the sampled area can exceed the
-/// cloud area.
+/// One probe per `stride` cloud points: the selected point's anchor and `stride`
+/// times its area. A `most` of zero yields one probe for a non-empty cloud; the
+/// last probe carries a full stride, so the sampled area can exceed the cloud area.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -189,8 +188,8 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
-/// Stride that keeps [`probes`] to at most `most` points; a `most` of zero gives
-/// one point for a non-empty cloud.
+/// Step over `cloud.points` for a probe budget of `most`; zero yields one probe
+/// for a non-empty cloud.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }
@@ -298,5 +297,12 @@ mod tests {
             1,
             "a zero budget keeps one probe"
         );
+    }
+
+    #[test]
+    fn an_empty_cloud_yields_no_probes() {
+        let empty = CloudBuilder::new(0.5).finish();
+        assert!(probes(&empty, 0).is_empty());
+        assert!(probes(&empty, 10).is_empty());
     }
 }

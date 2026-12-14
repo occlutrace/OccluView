@@ -1,10 +1,11 @@
 //! Motions on which many look-alike pairs agree. Shared-partner counts rank the
 //! seeds; nothing is drawn at random.
 
-use super::solve::rigid_from_pairs;
-use crate::Rigid;
 use glam::DVec3;
 use rayon::prelude::*;
+
+use super::solve::rigid_from_pairs;
+use crate::Rigid;
 
 /// Minimum separation between two pairs, in spacings.
 const MIN_APART: f64 = 4.;
@@ -303,5 +304,14 @@ mod tests {
         let found = consensus(&all, 1., 8, &|| asked.fetch_add(1, Ordering::Relaxed) >= 1);
         assert!(found.is_empty());
         assert!(asked.load(Ordering::Relaxed) >= 2);
+    }
+
+    #[test]
+    fn the_motion_limit_caps_the_answer() {
+        let all = pairs(Rigid::IDENTITY, 40, 100);
+        let found = consensus(&all, 1., 1, &|| false);
+
+        assert_eq!(found.len(), 1);
+        assert!(found[0].support >= 40, "{}", found[0].support);
     }
 }

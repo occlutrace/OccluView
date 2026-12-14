@@ -4,7 +4,7 @@
 
 use glam::DVec3;
 
-use occluview_align::{AlignmentSearchResult, Rigid};
+use occluview_align::Rigid;
 
 /// Pose error as `[degrees, millimetres]`.
 pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
@@ -30,29 +30,6 @@ pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2]
         max = max.max(d);
     }
     [(squared / probes.len().max(1) as f64).sqrt(), max]
-}
-
-pub fn top_k_recall(result: &AlignmentSearchResult, truth: Rigid, tolerance: [f64; 2]) -> bool {
-    result.candidates.iter().any(|c| {
-        let e = pose_error(c.pose, truth);
-        e[0] <= tolerance[0] && e[1] <= tolerance[1]
-    })
-}
-
-pub fn overlap_error(estimated: f64, truth: f64, smaller_area: f64) -> f64 {
-    (estimated - truth).abs() / smaller_area
-}
-
-pub fn symmetry_error(
-    estimated: Rigid,
-    truth: Rigid,
-    symmetries: &[Rigid],
-    probes: &[DVec3],
-) -> f64 {
-    symmetries
-        .iter()
-        .map(|s| probe_error(estimated, truth.compose(s), probes)[0])
-        .fold(probe_error(estimated, truth, probes)[0], f64::min)
 }
 
 /// Exact-derivative, deterministic analytic probes; never supplied to search.

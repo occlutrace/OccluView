@@ -13,10 +13,8 @@ use std::thread::{self, JoinHandle};
 #[cfg(test)]
 use std::time::Duration;
 
-use occluview_align::CancelFlag;
+use occluview_align::{CancelFlag, Soup};
 use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettings, ContactStats};
-
-use super::packing::world_soup;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactJobKeys {
@@ -466,6 +464,15 @@ fn wait_for_queued_job(queue: &JobQueue, timeout: Duration) {
 fn signal_waiters(queue: &JobQueue) {
     if let Ok(_state) = queue.state.lock() {
         queue.wake.notify_all();
+    }
+}
+
+/// Wrap vertex slices as an unmasked surface for measurement.
+fn world_soup<'a>(positions: &'a [f32], indices: &'a [u32]) -> Soup<'a> {
+    Soup {
+        positions,
+        indices,
+        mask: None,
     }
 }
 

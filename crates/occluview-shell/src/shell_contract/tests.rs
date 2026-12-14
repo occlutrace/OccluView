@@ -94,6 +94,56 @@ fn progid_extension(extension: &str) -> String {
     extension.to_ascii_uppercase()
 }
 
+fn smoke_script_array(source: &str, name: &str) -> Vec<String> {
+    let opening = format!("${name} = @(");
+    let mut lines = source.lines();
+    let Some(assignment) = lines.find(|line| line.trim().starts_with(opening.as_str())) else {
+        panic!("the smoke must assign ${name} as an array");
+    };
+    let mut body = assignment
+        .trim()
+        .strip_prefix(opening.as_str())
+        .expect("the array opens on its assignment line")
+        .to_owned();
+    while !body.trim_end().ends_with(')') {
+        let Some(line) = lines.next() else {
+            panic!("the smoke array ${name} is closed");
+        };
+        body.push_str(line.trim());
+    }
+    body.trim_end_matches(')')
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(|value| value.trim().to_owned())
+        .collect()
+}
+
+fn smoke_script_map(source: &str, name: &str) -> Vec<(String, String)> {
+    let opening = format!("${name} = @{{");
+    let mut lines = source.lines();
+    let Some(_opening_line) = lines.find(|line| line.trim() == opening.as_str()) else {
+        panic!("the smoke must assign {name} as a map");
+    };
+    let mut entries = Vec::new();
+    for line in lines {
+        let trimmed = line.trim();
+        if trimmed == "}" {
+            break;
+        }
+        if !trimmed.is_empty() {
+            let (key, value) = trimmed
+                .split_once('=')
+                .expect("the smoke map entry assigns a value");
+            entries.push((
+                key.trim().trim_matches('"').to_owned(),
+                value.trim().trim_matches('"').to_owned(),
+            ));
+        }
+    }
+    entries
+}
+
 fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
     assert!(
         occluview_formats::probe::by_extension(extension).is_some(),
@@ -304,6 +354,71 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
         shipped, declared,
         "the installer ships a DefaultIcon for exactly the declared extensions"
     );
+}
+
+#[test]
+fn msi_lifecycle_smoke_lists_every_supported_extension() {
+    let source = repo_file("install/test-msi-lifecycle.ps1");
+
+    let supported: Vec<String> = SUPPORTED_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "supportedExtensions"),
+        supported,
+        "the smoke must check every supported extension"
+    );
+
+    let owned: Vec<String> = SUPPORTED_EXTENSIONS
+        .iter()
+        .filter(|extension| owns_extension(extension))
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "ownedExtensions"),
+        owned,
+        "the smoke must own exactly the extensions this crate owns"
+    );
+
+    let offered: Vec<String> = OFFERED_ONLY_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "offeredOnlyExtensions"),
+        offered,
+        "the smoke must offer exactly the offered-only extensions"
+    );
+
+    let prog_ids = smoke_script_map(&source, "formatProgIds");
+    for extension in SUPPORTED_EXTENSIONS {
+        let prog_id = format!("MeshFile.{}", progid_extension(extension));
+        let actual = prog_ids
+            .iter()
+            .find_map(|(key, value)| (key.as_str() == *extension).then_some(value.as_str()));
+        assert_eq!(
+            actual,
+            Some(prog_id.as_str()),
+            "the smoke must map {extension} to {prog_id}"
+        );
+    }
+
+    let friendly_names = smoke_script_map(&source, "formatFriendlyNames");
+    for (prog_id, _) in &prog_ids {
+        let class = prog_id
+            .strip_prefix("MeshFile.")
+            .expect("the smoke ProgID names a mesh format");
+        let friendly_name = format!("{} File", class.to_ascii_uppercase());
+        let actual = friendly_names
+            .iter()
+            .find_map(|(key, value)| (key == prog_id).then_some(value.as_str()));
+        assert_eq!(
+            actual,
+            Some(friendly_name.as_str()),
+            "the smoke must name {prog_id} as {friendly_name}"
+        );
+    }
 }
 
 #[test]
@@ -530,7 +645,7 @@ fn check_deb_reports_missing_readme() {
 #[test]
 fn ci_macos_launch_services_assigns_sample_inputs() {
     let workflow: serde_yaml_ng::Value =
-        serde_yaml_ng::from_str(&repo_file(".github/workflows/ci.yml"))
+        serde_yaml_ng::from_str(&repo_file(".github/workflows/manual-verification.yml"))
             .expect("the manual verification workflow is well-formed YAML");
     let steps = workflow["jobs"]["macos-arm"]["steps"]
         .as_sequence()

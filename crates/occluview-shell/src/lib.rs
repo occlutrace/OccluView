@@ -9,8 +9,8 @@
 //! associations. Format dispatch, camera control and offscreen rendering also
 //! build on non-Windows targets, where the tests run without COM.
 //!
-//! `unsafe_code` is denied outside tests, not forbidden, so the COM and
-//! registration modules can re-enable it for Win32 calls.
+//! `unsafe_code` is denied outside tests; the COM and registration modules
+//! re-enable it for Win32 calls.
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
 

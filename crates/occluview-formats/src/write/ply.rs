@@ -13,7 +13,7 @@ pub(super) fn write_mesh<W: Write>(
     options: MeshWriteOptions,
     report: &mut MeshWriteReport,
 ) -> Result<(), FormatError> {
-    // PLY has no texture element, so bake the atlas into per-vertex RGBA.
+    // This writer emits no image or texture comment, so bake the atlas into per-vertex RGBA.
     let baked = baked_colors(mesh, &options);
     let plan = VertexPlan {
         colors: options.include_vertex_colors && (baked.is_some() || mesh.has_vertex_colors()),

@@ -3,32 +3,34 @@
 //! The frame thread submits brush commands and drains topology deltas, sparse
 //! updates and completions; the kernel never runs on the frame thread.
 
-use crate::sculpt::sculpt_kernel::BrushRayStep;
-#[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
-#[cfg(test)]
-use crate::sculpt::sculpt_tool::SculptTip;
-use crate::sculpt::sculpt_tool::{DabFailure, DabOutcome, SculptPickState, SculptSession};
-use glam::{Affine3A, DVec3, Vec3};
-use occluview_core::{Mesh, SceneMeshId, Vertex};
-use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock, TryLockError};
 use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
-#[path = "worker_loop.rs"]
-mod worker_loop;
-use worker_loop::{panic_message, run_worker};
+use glam::{Affine3A, DVec3, Vec3};
+
+use occluview_core::{Mesh, SceneMeshId, Vertex};
+use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
+
+use crate::sculpt::sculpt_kernel::BrushRayStep;
+#[cfg(test)]
+use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::sculpt_tool::SculptSession;
+#[cfg(test)]
+use crate::sculpt::sculpt_tool::SculptTip;
 
 mod queue;
+mod run;
+
 use queue::SculptCommandQueue;
+use run::{panic_message, run_worker};
 
 #[cfg(test)]
 mod test_api;
 
-/// Ray samples admitted per open stroke; further samples are refused.
+/// Bound on ray samples queued for one open stroke.
 const MAX_RAY_STEPS_PER_STROKE: usize = 4;
 /// Bound on queued commands; the last slot is reserved for Finish.
 const MAX_QUEUED_COMMANDS: usize = 64;
@@ -105,6 +107,14 @@ enum SculptCommand {
     Finish,
 }
 
+/// Display geometry the worker refreshes for pick queries.
+struct SculptPickState {
+    mesh: Arc<Mesh>,
+    shadow: Arc<RwLock<Vec<Vertex>>>,
+    dirty_triangles: Vec<usize>,
+    indices: Vec<u32>,
+}
+
 /// State shared between the frame thread and the worker thread.
 struct WorkerState {
     shadow: Arc<RwLock<Vec<Vertex>>>,
@@ -143,12 +153,14 @@ pub(crate) enum SculptWorkerInput {
 
 /// Wall-clock dose timing for dispatched dabs, in milliseconds.
 #[derive(Default)]
-pub(crate) struct DabDispatchClock {
+struct DabDispatchClock {
     last_dispatch_started_at: Option<Instant>,
 }
 
 impl DabDispatchClock {
-    pub(crate) fn next_elapsed_ms(&mut self, now: Instant) -> f64 {
+    /// Milliseconds since the previous dispatch, capped at the full-dose window;
+    /// the first dispatch reports the full window.
+    fn next_elapsed_ms(&mut self, now: Instant) -> f64 {
         let elapsed_ms = self
             .last_dispatch_started_at
             .map_or(occluview_sculpt::DWELL_FULL_DOSE_MS, |last| {
@@ -256,25 +268,9 @@ impl WorkerState {
         }
         pick.dirty_triangles
             .extend(delta.dirty_triangles.iter().copied());
-        pick.dirty_triangles.sort_unstable();
-        pick.dirty_triangles.dedup();
-        if pick.dirty_triangles.len() > MAX_DYNAMIC_PICK_TRIANGLES {
-            let shadow = if let Ok(shadow) = pick.shadow.read() {
-                shadow.clone()
-            } else {
-                self.set_error(SculptFailure::ShadowPoisoned);
-                return;
-            };
-            let Some(refreshed) = pick
-                .mesh
-                .with_sculpted_geometry(shadow, pick.indices.clone())
-            else {
-                self.set_error(SculptFailure::ShadowShapeMismatch);
-                return;
-            };
-            refreshed.warm_bvh();
-            pick.mesh = Arc::new(refreshed);
-            pick.dirty_triangles.clear();
+        if let Err(failure) = self.refit_dirty_pick_mesh(&mut pick) {
+            self.set_error(failure);
+            return;
         }
         let Ok(mut topology_deltas) = self.topology_deltas.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -326,25 +322,32 @@ impl WorkerState {
             return;
         }
         pick.dirty_triangles.extend(dirty_triangles);
+        if let Err(failure) = self.refit_dirty_pick_mesh(&mut pick) {
+            self.set_error(failure);
+            return;
+        }
+    }
+
+    /// Sort the dirty pick triangles and refit the dynamic pick mesh past the bound.
+    fn refit_dirty_pick_mesh(&self, pick: &mut SculptPickState) -> Result<(), SculptFailure> {
         pick.dirty_triangles.sort_unstable();
         pick.dirty_triangles.dedup();
-        if pick.dirty_triangles.len() > MAX_DYNAMIC_PICK_TRIANGLES {
-            let refreshed = {
-                let Ok(shadow) = pick.shadow.read() else {
-                    self.set_error(SculptFailure::ShadowPoisoned);
-                    return;
-                };
-                pick.mesh
-                    .with_sculpted_geometry(shadow.clone(), pick.indices.clone())
-            };
-            let Some(refreshed) = refreshed else {
-                self.set_error(SculptFailure::ShadowShapeMismatch);
-                return;
-            };
-            refreshed.warm_bvh();
-            pick.mesh = Arc::new(refreshed);
-            pick.dirty_triangles.clear();
+        if pick.dirty_triangles.len() <= MAX_DYNAMIC_PICK_TRIANGLES {
+            return Ok(());
         }
+        let shadow = pick
+            .shadow
+            .read()
+            .map_err(|_| SculptFailure::ShadowPoisoned)?
+            .clone();
+        let mesh = pick
+            .mesh
+            .with_sculpted_geometry(shadow, pick.indices.clone())
+            .ok_or(SculptFailure::ShadowShapeMismatch)?;
+        mesh.warm_bvh();
+        pick.mesh = Arc::new(mesh);
+        pick.dirty_triangles.clear();
+        Ok(())
     }
 
     /// Block while the completion buffer is full; `false` when stopping or a lock is poisoned.
@@ -439,40 +442,27 @@ impl WorkerState {
         self.full_sync.store(true, Ordering::Release);
     }
 
+    /// Non-blocking output lock; a poisoned lock latches `WorkerStatePoisoned`.
+    fn try_lock_output<'a, T>(
+        &self,
+        slot: &'a Mutex<T>,
+    ) -> Result<std::sync::MutexGuard<'a, T>, ()> {
+        match slot.try_lock() {
+            Ok(guard) => Ok(guard),
+            Err(TryLockError::WouldBlock) => Err(()),
+            Err(TryLockError::Poisoned(_)) => {
+                self.set_error(SculptFailure::WorkerStatePoisoned);
+                Err(())
+            }
+        }
+    }
+
     /// Non-blocking drain of all output queues; `Err` when a lock is busy or poisoned (poison latches `WorkerStatePoisoned`).
     fn take_ordered_outputs(&self) -> Result<SculptOutputSnapshot, ()> {
-        let _publish = match self.publish_boundary.try_lock() {
-            Ok(publish) => publish,
-            Err(TryLockError::WouldBlock) => return Err(()),
-            Err(TryLockError::Poisoned(_)) => {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return Err(());
-            }
-        };
-        let mut topology_deltas = match self.topology_deltas.try_lock() {
-            Ok(deltas) => deltas,
-            Err(TryLockError::WouldBlock) => return Err(()),
-            Err(TryLockError::Poisoned(_)) => {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return Err(());
-            }
-        };
-        let mut completions = match self.completions.try_lock() {
-            Ok(completions) => completions,
-            Err(TryLockError::WouldBlock) => return Err(()),
-            Err(TryLockError::Poisoned(_)) => {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return Err(());
-            }
-        };
-        let mut pending = match self.pending_touched.try_lock() {
-            Ok(pending) => pending,
-            Err(TryLockError::WouldBlock) => return Err(()),
-            Err(TryLockError::Poisoned(_)) => {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return Err(());
-            }
-        };
+        let _publish = self.try_lock_output(&self.publish_boundary)?;
+        let mut topology_deltas = self.try_lock_output(&self.topology_deltas)?;
+        let mut completions = self.try_lock_output(&self.completions)?;
+        let mut pending = self.try_lock_output(&self.pending_touched)?;
         let topology_deltas = std::mem::take(&mut *topology_deltas);
         let completions = std::mem::take(&mut *completions);
         let full_sync = self.full_sync.swap(false, Ordering::AcqRel);
