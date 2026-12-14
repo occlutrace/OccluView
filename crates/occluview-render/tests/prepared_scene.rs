@@ -17,6 +17,7 @@ use std::sync::{mpsc, Arc};
 const SHARED_WIDTH: u32 = 32;
 const SHARED_HEIGHT: u32 = 24;
 const RGBA_BYTES_PER_PIXEL: usize = 4;
+/// `bytes_per_row` in a texture-to-buffer copy must be a multiple of 256.
 const SHARED_PADDED_BYTES_PER_ROW: u32 = 256;
 
 fn opposite_normal_triangles() -> Mesh {
@@ -104,6 +105,8 @@ fn prepared_scene_camera_projection_matches_its_viewport_shape() {
 fn prepared_scene_rejects_same_length_different_mesh_topology() {
     let _gpu = gpu_test_lock();
     let original = render_triangle_mesh().expect("valid triangle mesh");
+    // A freshly built mesh mints a new topology id even when its counts match, so
+    // the update must rebuild instead of matching on counts.
     let replacement = render_triangle_mesh().expect("valid triangle mesh");
     assert_eq!(original.vertices().len(), replacement.vertices().len());
     assert_eq!(original.indices().len(), replacement.indices().len());
@@ -198,53 +201,26 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
 }
 
 /// Draw `prepared` into a test-owned pass and return the readback buffer.
-fn draw_into_caller_owned_pass(
+fn draw_prepared_scene_into_readback(
     renderer: &Renderer,
     prepared: &PreparedScene,
     camera: &GpuCamera,
 ) -> wgpu::Buffer {
     let device = renderer.device();
-    let color = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("prepared scene live test color"),
-        size: wgpu::Extent3d {
-            width: SHARED_WIDTH,
-            height: SHARED_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
-    let depth = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("prepared scene live test depth"),
-        size: wgpu::Extent3d {
-            width: SHARED_WIDTH,
-            height: SHARED_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: renderer.depth_format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
-    let fallback = GpuTexture::fallback(renderer, device, renderer.queue());
+    let queue = renderer.queue();
+    let (color, color_view) = shared_color_target(device);
+    let (_depth, depth_view) = shared_depth_target(renderer);
     let readback = shared_readback_buffer(device);
+    let fallback = GpuTexture::fallback(renderer, device, queue);
 
     renderer.set_camera(camera);
     let camera_bg = renderer.camera_bind_group();
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("prepared scene live test encoder"),
+        label: Some("shared-device prepared scene encoder"),
     });
     {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("prepared scene live test pass"),
+            label: Some("shared-device prepared scene pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &color_view,
                 resolve_target: None,
@@ -292,7 +268,7 @@ fn draw_into_caller_owned_pass(
             depth_or_array_layers: 1,
         },
     );
-    renderer.queue().submit(std::iter::once(encoder.finish()));
+    queue.submit(std::iter::once(encoder.finish()));
     readback
 }
 
@@ -311,7 +287,7 @@ fn prepared_scene_draws_into_existing_render_pass() {
     }]);
     let renderer = offscreen.renderer();
 
-    let readback = draw_into_caller_owned_pass(renderer, &prepared, &cam);
+    let readback = draw_prepared_scene_into_readback(renderer, &prepared, &cam);
     let lit_pixels = count_lit_shared_pixels(renderer, &readback);
 
     assert!(
@@ -427,77 +403,6 @@ fn shared_readback_buffer(device: &wgpu::Device) -> wgpu::Buffer {
     })
 }
 
-fn submit_shared_prepared_scene(
-    renderer: &Renderer,
-    prepared: &PreparedScene,
-    camera: &GpuCamera,
-) -> wgpu::Buffer {
-    let device = renderer.device();
-    let queue = renderer.queue();
-    let (color, color_view) = shared_color_target(device);
-    let (_depth, depth_view) = shared_depth_target(renderer);
-    let readback = shared_readback_buffer(device);
-    let fallback = GpuTexture::fallback(renderer, device, queue);
-
-    renderer.set_camera(camera);
-    let camera_bg = renderer.camera_bind_group();
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("shared-device prepared scene encoder"),
-    });
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("shared-device prepared scene pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        prepared.draw(renderer, &mut pass, &camera_bg, &fallback.bind_group);
-    }
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture: &color,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(SHARED_PADDED_BYTES_PER_ROW),
-                rows_per_image: Some(SHARED_HEIGHT),
-            },
-        },
-        wgpu::Extent3d {
-            width: SHARED_WIDTH,
-            height: SHARED_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-    );
-    queue.submit(std::iter::once(encoder.finish()));
-    readback
-}
-
 fn count_lit_shared_pixels(renderer: &Renderer, readback: &wgpu::Buffer) -> usize {
     let slice = readback.slice(..);
     let (map_tx, map_rx) = mpsc::sync_channel(1);
@@ -549,7 +454,7 @@ fn shared_device_renderer_submits_and_reads_back_a_prepared_scene() {
             contact: None,
         }],
     );
-    let readback = submit_shared_prepared_scene(&renderer, &prepared, &camera_at(2.0));
+    let readback = draw_prepared_scene_into_readback(&renderer, &prepared, &camera_at(2.0));
     let lit_pixels = count_lit_shared_pixels(&renderer, &readback);
 
     assert!(
