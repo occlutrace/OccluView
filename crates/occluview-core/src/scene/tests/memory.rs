@@ -1,10 +1,11 @@
-use super::*;
-
 use std::sync::Arc;
 
 use glam::Vec3;
 
+use crate::mesh::{Mesh, Vertex};
 use crate::test_support::simple_triangle_mesh;
+
+use super::*;
 
 #[test]
 fn scene_memory_estimate_includes_each_layers_mesh_texture_and_overlay() {

@@ -1,8 +1,8 @@
-use super::*;
-
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 
 use crate::test_support::{quad_mesh, simple_triangle_mesh};
+
+use super::*;
 
 #[test]
 fn scene_bbox_unions_visible_meshes() {

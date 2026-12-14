@@ -1,7 +1,10 @@
-use super::*;
+use glam::Vec3;
 
+use crate::mesh::{Mesh, Vertex};
 use crate::test_support::simple_triangle_mesh;
 use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
+
+use super::*;
 
 #[test]
 fn unit_confirmation_scales_the_placement_and_records_the_factor() {

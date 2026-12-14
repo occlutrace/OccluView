@@ -1,8 +1,8 @@
-use super::*;
-
 use std::sync::Arc;
 
 use crate::test_support::simple_triangle_mesh;
+
+use super::*;
 
 #[test]
 fn a_layer_carries_an_optional_deviation_overlay() {

@@ -1,8 +1,9 @@
-use super::*;
-
 use glam::{Affine3A, Vec3};
 
+use crate::mesh::{Mesh, Vertex};
 use crate::test_support::{simple_triangle_mesh, two_triangle_mesh};
+
+use super::*;
 
 #[test]
 fn pick_ray_hits_visible_triangle_surface() {
