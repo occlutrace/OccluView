@@ -32,16 +32,21 @@ mod test_api;
 
 /// Bound on ray samples queued for one open stroke.
 const MAX_RAY_STEPS_PER_STROKE: usize = 4;
+
 /// Bound on queued commands; the last slot is reserved for Finish.
 const MAX_QUEUED_COMMANDS: usize = 64;
+
 /// Completions buffered between frames; the worker waits when full.
 const MAX_PENDING_COMPLETIONS: usize = 2;
+
 /// Vertex ids buffered between frames; overflow forces a full sync.
 const MAX_PENDING_TOUCHED_VERTICES: usize = 250_000;
+
 /// Dirty pick triangles above this bound trigger a refit of the dynamic pick mesh.
 const MAX_DYNAMIC_PICK_TRIANGLES: usize = 100_000;
 
-/// Why a live-surface read returned no hit.
+/// Why a live-surface read produced no answer; `Ok(None)` from the same call
+/// means no usable hit.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SculptSurfaceQueryError {
     /// A pick or shadow lock is busy; retry on the next frame.
@@ -745,8 +750,8 @@ impl SculptWorker {
         Ok(Some((triangle, point, normal)))
     }
 
-    /// Take the latched failure; `None` while the error lock is busy, so the
-    /// caller retries on a later frame.
+    /// Take the latched failure; `None` when none is latched or the error lock is
+    /// busy, so the caller retries on a later frame.
     pub(crate) fn take_error(&self) -> Option<SculptFailure> {
         match self.state.error.try_lock() {
             Ok(mut error) => error.take(),

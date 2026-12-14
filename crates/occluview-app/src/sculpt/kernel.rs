@@ -54,7 +54,7 @@ pub(crate) struct BrushSession {
     vertices: Vec<EditVertex>,
     /// Live triangle indices, patched from the kernel's changed face rows.
     indices: Vec<u32>,
-    /// Whether the kernel has an open stroke; gates live remeshing.
+    /// Whether a kernel stroke is open; the first dab opens it, `finish_stroke` closes it.
     stroke_open: bool,
 }
 
