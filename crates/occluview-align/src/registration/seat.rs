@@ -441,4 +441,17 @@ mod tests {
         assert_eq!(seated.rounds, 0);
         assert_eq!(seated.pose, start);
     }
+
+    #[test]
+    fn support_is_zero_when_no_probe_reaches() {
+        let fixed = bumpy(0.5);
+        let all = probes(&fixed, |_| true);
+        let meet = Meet {
+            sign: 1.,
+            facing: 0.5,
+        };
+        let far = Rigid::new(DQuat::IDENTITY, DVec3::new(0., 0., 10.));
+        assert_eq!(support(&all, &fixed, far, 1., meet), 0.);
+        assert!(support(&all, &fixed, Rigid::IDENTITY, 1., meet) > 0.);
+    }
 }

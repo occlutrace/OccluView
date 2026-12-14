@@ -331,4 +331,11 @@ mod tests {
             assert!(rigid_from_pairs(pairs).is_none(), "bad {bad}");
         }
     }
+
+    #[test]
+    fn zero_total_weight_gives_no_pose() {
+        let moving = points();
+        let pairs = moving.iter().take(4).map(|&point| (point, point, 0.));
+        assert!(rigid_from_pairs(pairs).is_none());
+    }
 }
