@@ -456,7 +456,8 @@ fn menu_title_name(label: &str) -> &str {
 }
 
 /// Middle-elide `text` to fit `max_width` px, keeping a prefix and a suffix joined
-/// by '…'. The tail gets the extra character, so an extension stays visible.
+/// by '…'. The tail gets the extra character, so an extension stays visible; an
+/// input of at most two characters is returned unchanged and '…' is the fallback.
 fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
     const ELLIPSIS: char = '…';
     if measure(text) <= max_width {
@@ -474,7 +475,7 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
         let tail: String = chars[n - back..].iter().collect();
         format!("{head}{ELLIPSIS}{tail}")
     };
-    // Width grows monotonically with `keep`, so a binary search is exact.
+    // Width never shrinks as keep grows; the search stops at the widest fit.
     let mut lo = 0usize;
     let mut hi = n - 1;
     let mut best = 0usize;

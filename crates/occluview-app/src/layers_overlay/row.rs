@@ -50,6 +50,7 @@ pub(super) struct LayerRowView {
     pub(super) unverified_units_extent: Option<f32>,
 }
 
+/// Edited visibility, opacity, and tint for the mesh at `index`.
 #[derive(Clone, Copy)]
 pub(crate) struct LayerRowChange {
     pub(crate) index: usize,
@@ -61,6 +62,7 @@ pub(crate) struct LayerRowChange {
     pub(crate) tint_clicked: bool,
 }
 
+/// Draw one layer row and collect its material edit, focus click, and drag start.
 #[allow(clippy::too_many_lines)]
 #[expect(clippy::too_many_arguments)]
 pub(super) fn show_layer_row(

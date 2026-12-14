@@ -17,6 +17,7 @@ pub(crate) enum SceneContextAction {
     FitView,
 }
 
+/// Show the scene menu; `has_layers` gates save and fit, `any_moved` gates reset.
 pub(crate) fn show_scene_context_menu(
     ui: &mut egui::Ui,
     has_layers: bool,
