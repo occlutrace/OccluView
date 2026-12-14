@@ -11,7 +11,6 @@ use occluview_render::{
     Renderer, ThumbnailSpec, ViewportSpec,
 };
 
-use super::bounds::transformed_bbox;
 use crate::app::selection_overlay::selection_overlay_for_scene;
 use crate::app::state_render::RenderedFrame;
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
@@ -97,42 +96,6 @@ impl SceneContext<'_> {
     /// Whether the selection overlay may draw; hidden while Sculpt is armed or stroking.
     pub(super) fn selection_overlay_visible(&self) -> bool {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
-    }
-
-    /// Bounds of the visible layers, for camera and clip framing. The Sculpt layer
-    /// uses the worker's shadow when it is readable, finite and not empty.
-    pub(in crate::app) fn effective_scene_bbox(&self, scene: &Scene) -> Aabb {
-        let Some(worker) = self.tools.sculpt.worker.as_ref() else {
-            return scene.bbox();
-        };
-        let shadow_handle = worker.shadow();
-        let Some(shadow) = shadow_handle.try_read().ok() else {
-            return scene.bbox();
-        };
-        let sculpted_local = Aabb::enclose_points(
-            shadow
-                .iter()
-                .map(|vertex| glam::Vec3::from_array(vertex.position)),
-        );
-        if sculpted_local.is_empty()
-            || !sculpted_local.min.is_finite()
-            || !sculpted_local.max.is_finite()
-        {
-            return scene.bbox();
-        }
-        scene
-            .meshes()
-            .iter()
-            .filter(|entry| entry.visible)
-            .map(|entry| {
-                let local = if entry.id() == worker.layer_id {
-                    sculpted_local
-                } else {
-                    entry.mesh.bbox_cached()
-                };
-                transformed_bbox(local, entry.transform)
-            })
-            .fold(Aabb::EMPTY, Aabb::enclose_box)
     }
 
     pub(super) fn render_now(&mut self, ctx: &egui::Context) {
