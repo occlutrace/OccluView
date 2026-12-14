@@ -4,7 +4,7 @@ use eframe::egui;
 use glam::{Affine3A, Quat, Vec3};
 
 /// Largest turn one Ctrl-drag frame may apply, in radians.
-pub(crate) const MAX_TILT_STEP_RAD: f32 = 0.18;
+const MAX_TILT_STEP_RAD: f32 = 0.18;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum DragConstraint {
@@ -41,6 +41,7 @@ impl DragConstraint {
     }
 }
 
+/// Millimeters per pixel for an orthographic view: camera height over viewport height, each clamped positive.
 pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f32 {
     orthographic_height.max(f32::EPSILON) / viewport_height.max(1.0)
 }
@@ -50,6 +51,7 @@ const MIN_CONSTRAINT_FORESHORTENING: f32 = 0.2;
 
 /// Motion inside a constraint that keeps the scan under the cursor.
 /// `delta` is cursor travel across the view plane and `toward_viewer` its normal.
+/// A plane seen edge-on slides only along the line the view shares with it.
 pub(crate) fn constrain_translation(
     delta: Vec3,
     constraint: DragConstraint,
@@ -116,6 +118,7 @@ pub(crate) struct TurnFrame {
 }
 
 impl TurnFrame {
+    /// Unit camera axes, or `None` when the basis is mirrored, degenerate, or the ball radius is unusable.
     fn axes(self) -> Option<[Vec3; 3]> {
         let right = self.camera_right.normalize_or_zero();
         let up = self.camera_up.normalize_or_zero();
@@ -130,6 +133,7 @@ impl TurnFrame {
     }
 }
 
+/// Point on the turn ball above a view-plane offset; outside the outline the surface continues without reaching the view plane.
 fn ball_point(offset: glam::Vec2, radius: f32) -> Vec3 {
     let reach = offset.length();
     let height = if reach < radius * std::f32::consts::FRAC_1_SQRT_2 {
@@ -141,6 +145,8 @@ fn ball_point(offset: glam::Vec2, radius: f32) -> Vec3 {
 }
 
 /// Rotation that moves the grabbed point by `travel`, capped at `MAX_TILT_STEP_RAD`.
+/// Identity when the frame is unusable or `travel` is not finite.
+/// An unusable grab turns as the frame centre does.
 pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame) -> Quat {
     let Some([right, up, toward]) = frame.axes() else {
         return Quat::IDENTITY;
@@ -165,6 +171,7 @@ pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame)
     Quat::from_axis_angle(world_axis, angle.min(MAX_TILT_STEP_RAD))
 }
 
+/// Rotation about `pivot`; identity on non-finite input.
 pub(crate) fn rotation_about_pivot(turn: Quat, pivot: Vec3) -> Affine3A {
     if !pivot.is_finite() || !turn.is_finite() {
         return Affine3A::IDENTITY;

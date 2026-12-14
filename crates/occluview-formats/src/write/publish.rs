@@ -5,18 +5,21 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Resolve a symlink chain to its overwrite target. A missing path is returned unchanged
-/// so the caller can create it. At most eight links are followed; a longer chain returns
-/// `InvalidInput`.
+/// so the caller can create it.
 ///
 /// # Errors
-/// Returns [`std::io::ErrorKind::InvalidInput`] when the chain contains more than eight links,
-/// or the I/O error from reading a link.
+///
+/// Returns the inspection error when the destination cannot be inspected for a reason
+/// other than absence, [`std::io::ErrorKind::InvalidInput`] when the chain contains more
+/// than eight links, or the I/O error from reading a link.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
     for depth in 0..=MAX_DESTINATION_LINKS {
-        let Ok(metadata) = std::fs::symlink_metadata(&current) else {
-            return Ok(current);
+        let metadata = match std::fs::symlink_metadata(&current) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(current),
+            Err(error) => return Err(error),
         };
         if !metadata.file_type().is_symlink() {
             return Ok(current);
@@ -89,6 +92,8 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
     }
 }
 
+/// Whether a failed hard link falls back to a copy: every error except an existing
+/// destination, which the caller must report as a collision.
 #[cfg(not(windows))]
 pub(super) fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists

@@ -1,32 +1,38 @@
-//! PLY reader: ASCII and binary, little- or big-endian.
+//! PLY reader: ASCII, binary little-endian, and binary big-endian.
+//!
+//! A valid `png` or `jpeg` `OccluViewTextureBase64` payload in the header is
+//! decoded and attached when the mesh has texture coordinates. Face `texcoord`
+//! lists are kept only when an image is available.
 
 pub(crate) mod ascii;
 pub(crate) mod binary;
-mod embed;
+mod base64;
 pub mod header;
 mod plan;
 
-use crate::error::FormatError;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture};
+
+use crate::error::FormatError;
 
 /// Per-corner texture coordinates from a face's `texcoord` list.
 #[derive(Default)]
 pub(crate) struct FaceTexCoords {
     flip_v: bool,
-    has_picture: bool,
+    keep_corners: bool,
     corners: Vec<[f32; 2]>,
 }
 
 impl FaceTexCoords {
-    pub(crate) fn new(has_picture: bool, flip_v: bool) -> Self {
+    pub(crate) fn new(keep_corners: bool, flip_v: bool) -> Self {
         Self {
             flip_v,
-            has_picture,
+            keep_corners,
             corners: Vec::new(),
         }
     }
 
     /// Record one polygon's corner coordinates; fails unless two coordinates per corner.
+    /// Fewer than three corners, or a loader that drops corner UVs, records nothing.
     pub(crate) fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {
@@ -36,7 +42,7 @@ impl FaceTexCoords {
                     .to_string(),
             });
         }
-        if !self.has_picture || corners.len() < 3 {
+        if !self.keep_corners || corners.len() < 3 {
             return Ok(());
         }
         if let Some((first, rest)) = coords.as_chunks::<2>().0.split_first() {
@@ -54,7 +60,7 @@ impl FaceTexCoords {
     }
 
     pub(crate) fn apply(self, builder: &mut MeshBuilder) {
-        if self.has_picture {
+        if self.keep_corners {
             builder.set_corner_uvs(&self.corners);
         }
     }
@@ -81,7 +87,8 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading, false)
 }
 
-/// Read a PLY whose memory has been admitted.
+/// Read bytes whose memory the caller has admitted; `atlas_beside` keeps face
+/// `texcoord` lists because a texture beside the file may be attached.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -105,6 +112,8 @@ pub(crate) fn read_admitted(
     Ok(mesh)
 }
 
+/// Estimated retained bytes for the declared vertex and face rows; zero when a
+/// vertex element declares rows but no scalar property.
 pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let parsed = header::parse(bytes)?;
@@ -122,6 +131,7 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
     Ok(declared_memory_bytes(&parsed))
 }
 
+/// Whether the header declares vertex texture coordinates or a face `texcoord` list.
 pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let Ok(parsed) = header::parse(bytes) else {
@@ -174,7 +184,8 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
     })
 }
 
-/// Most base64 decoded from a header: four thirds of the companion-image cap.
+/// Most base64 text a header may carry: the companion-image cap converted to
+/// base64 characters.
 pub(crate) fn max_encoded_bytes() -> usize {
     let bytes = usize::try_from(crate::companions::MAX_COMPANION_IMAGE_BYTES).unwrap_or(0);
     bytes / 3 * 4
@@ -195,7 +206,7 @@ fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
     if encoded.len() > max_encoded_bytes() {
         return None;
     }
-    let decoded = embed::decode(encoded)?;
+    let decoded = base64::decode(encoded)?;
     crate::texture_decode::decode_embedded_raster(&decoded, "PLY").ok()
 }
 

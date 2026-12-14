@@ -78,7 +78,7 @@ impl ThumbnailRenderRequest {
 }
 
 /// Create and cache the shared offscreen renderer, blocking until it exists or
-/// the prewarm budget expires. Call from a worker thread, not the COM callback;
+/// the prewarm budget expires. Call from a worker thread, not a shell callback;
 /// a failure is ignored and the next request retries.
 pub fn prewarm_thumbnail_renderer() {
     let _ = ThumbnailRendererPool::shared().with_renderer(

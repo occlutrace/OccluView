@@ -73,9 +73,7 @@ impl SceneContext<'_> {
         self.document.clear_scene_paths();
         self.render.clear_camera_and_frame();
         self.document.finish_scene_clear();
-        self.tools.bridge_split.cancel();
-        self.tools.bridge_split_disc.disarm();
-        self.tools.bridge_split_section.reset();
+        self.teardown_bridge_split();
         self.tools.cut_view.disable();
         self.tools.measure.disarm();
         self.render.section_cache.clear();

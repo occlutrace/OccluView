@@ -37,11 +37,6 @@ fn every_cursor_colour_is_washed_and_still_names_its_mode() {
                 "the wash is three quarters toward white: {} vs {expected}",
                 washed[index]
             );
-            assert!(
-                washed[index] > 0.7,
-                "a washed channel must stay pale, got {}",
-                washed[index]
-            );
         }
         // The wash keeps the channel order, so the hue still names the mode.
         assert_eq!(

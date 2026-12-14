@@ -12,9 +12,11 @@ fn repo_file(path: &str) -> String {
 }
 
 fn registry_key<'a, 'input>(document: &'a Document<'input>, key: &str) -> Option<Node<'a, 'input>> {
+    // The package installs perMachine, so every shell key is under HKLM.
     document.descendants().find(|node| {
         node.is_element()
             && node.tag_name().name() == "RegistryKey"
+            && node.attribute("Root") == Some("HKLM")
             && node
                 .attribute("Key")
                 .is_some_and(|value| expand_wix_value(document, value) == key)
@@ -242,13 +244,10 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
         assert_supported_registry_entry(&wix, extension);
     }
 
-    assert!(OFFERED_ONLY_EXTENSIONS.is_empty());
-    for extension in SUPPORTED_EXTENSIONS {
-        assert!(
-            owns_extension(extension),
-            "every supported extension must be owned while OFFERED_ONLY_EXTENSIONS is empty"
-        );
-    }
+    assert!(
+        OFFERED_ONLY_EXTENSIONS.is_empty(),
+        "every supported extension must be owned by the shell"
+    );
     assert!(
         registry_key(
             &wix,
@@ -303,6 +302,28 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
             assert_eq!(registry_section_exists(&manual, &direct), owned);
             assert_eq!(registry_section_exists(&manual, &system), owned);
         }
+    }
+}
+
+#[test]
+fn open_with_lists_cover_every_supported_extension() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let manual = repo_file("install/occluview-shell-registration.reg");
+    let key = "Software\\Classes\\Applications\\occluview.exe\\SupportedTypes";
+    let manual_key = "HKEY_CLASSES_ROOT\\Applications\\occluview.exe\\SupportedTypes";
+    for extension in SUPPORTED_EXTENSIONS {
+        let name = format!(".{extension}");
+        assert_eq!(
+            registry_value(&wix, key, Some(name.as_str())).as_deref(),
+            Some(""),
+            "the MSI Open with list offers {name}"
+        );
+        assert_eq!(
+            registry_string_value(&manual, manual_key, name.as_str()).as_deref(),
+            Some(""),
+            "the manual registration Open with list offers {name}"
+        );
     }
 }
 
@@ -496,7 +517,10 @@ fn linux_mime_metadata_preserves_supported_types() {
 }
 
 #[cfg(target_os = "linux")]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the fixture builds a complete package tree before one checker run"
+)]
 #[test]
 fn check_deb_reports_missing_readme() {
     use std::os::unix::fs::PermissionsExt;

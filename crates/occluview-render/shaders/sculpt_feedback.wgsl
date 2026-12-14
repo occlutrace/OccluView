@@ -1,5 +1,6 @@
 // Display-only tint for the sculpt brush, drawn as a second pass over the
-// selected mesh.
+// selected mesh. Concatenated after `sculpt_field.wgsl` by
+// `SCULPT_FEEDBACK_SHADER_SRC`, which supplies `sculpt_brush_field`.
 
 struct Camera {
     view: mat4x4<f32>,
@@ -10,7 +11,8 @@ struct Camera {
     point_viewport_height: f32,
 }
 
-// Matches the first fields of the mesh.wgsl uniform; this pass reads no further.
+// Mirrors the head of the mesh.wgsl uniform; the two slots after `measured_map`
+// are `contact_map` and `contact_field_width`, read by neither pass here.
 struct MeshUniform {
     model: mat4x4<f32>,
     tint: vec4<f32>,
@@ -77,7 +79,7 @@ fn vs_main(in: VertexIn) -> VertexOut {
     return out;
 }
 
-// Blend the brush colour over the surface; only RGB is written, so the
+// Blend the brush color over the surface; only RGB is written, so the
 // material opacity and untouched pixels stay as they were.
 @fragment
 fn fs_sculpt_feedback(in: VertexOut) -> @location(0) vec4<f32> {

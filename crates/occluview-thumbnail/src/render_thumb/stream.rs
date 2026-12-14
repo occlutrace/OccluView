@@ -25,11 +25,16 @@ use super::{
 /// A stream job lane reserved before shell bytes are copied into memory.
 pub struct ThumbnailJobReservation {
     permit: ThumbnailJobPermit,
-    /// Deadline set at reservation time; slot wait, stream copy and rendering share it.
+    /// Request fixed at reservation time: the slot wait and the shell's stream copy use its
+    /// response deadline; the render uses its cache-warm deadline.
     request: ThumbnailRenderRequest,
 }
 
 /// Reserve one bounded stream thumbnail job for a prepared render request.
+///
+/// Returns `None` when no lane frees up before `request.response_deadline()`, including
+/// a deadline that has already passed; no render is queued and the caller answers the
+/// request itself.
 #[must_use]
 pub fn reserve_thumbnail_stream_job_for_request(
     request: ThumbnailRenderRequest,

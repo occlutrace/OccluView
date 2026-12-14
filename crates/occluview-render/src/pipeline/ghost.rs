@@ -4,7 +4,7 @@ use crate::gpu::GpuMesh;
 
 /// Build the ghost pipeline; it shares `layout` and `shader` with the mesh pipeline.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn build_ghost_pipeline(
+pub(super) fn build_ghost_pipeline(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     shader: &wgpu::ShaderModule,

@@ -46,7 +46,9 @@ struct ContactBarRequest {
 }
 
 impl SceneContext<'_> {
-    /// The contact bar. Returns whether it took the pointer.
+    /// Paints the strip when a reading is open and, if its details are open, the
+    /// details popover. Publishes both occupied rectangles in egui temp memory for
+    /// viewport click ownership. Returns whether the pointer is over the strip.
     pub(in crate::app) fn show_contact_bar(
         &mut self,
         ui: &mut egui::Ui,
@@ -113,7 +115,7 @@ impl SceneContext<'_> {
             );
         });
 
-        self.apply_contact_bar_request(ctx, request, load_mm, flatten);
+        self.apply_contact_bar_request(ctx, request, flatten);
 
         let hovered = response.hovered();
 
@@ -146,7 +148,6 @@ impl SceneContext<'_> {
         &mut self,
         ctx: &egui::Context,
         request: ContactBarRequest,
-        load_mm: f64,
         flatten: bool,
     ) {
         if request.close {
@@ -160,9 +161,7 @@ impl SceneContext<'_> {
         let mode_changed = request
             .mode
             .is_some_and(|mode| self.tools.contacts.set_mode(mode));
-        let load_changed = request
-            .load_mm
-            .is_some_and(|_| self.tools.contacts.set_load_mm(load_mm));
+        let load_changed = request.load_mm.is_some_and(|mm| self.tools.contacts.set_load_mm(mm));
         if mode_changed || load_changed {
             self.mark_scene_materials_changed();
         }
@@ -324,7 +323,7 @@ fn paint_strip(
 
 /// Keep the bar beside Layers when it fits, otherwise below.
 #[cfg(test)]
-pub(crate) fn contact_bar_rect(viewport_rect: egui::Rect, layer_count: usize) -> egui::Rect {
+pub(super) fn contact_bar_rect(viewport_rect: egui::Rect, layer_count: usize) -> egui::Rect {
     let layers = (layer_count > 0)
         .then(|| crate::layers_overlay::layer_overlay_rect(viewport_rect, layer_count));
     contact_bar_rect_avoiding_layers(viewport_rect, layers)
@@ -722,10 +721,7 @@ fn paint_stats(
     unit: UnitDisplay,
 ) {
     // Area stays in mm²; depth follows the operator's unit preference.
-    let depth_unit = match unit {
-        UnitDisplay::Millimeters => occluview_contact::ContactLengthUnit::Millimeters,
-        UnitDisplay::Inches => occluview_contact::ContactLengthUnit::Inches,
-    };
+    let depth_unit = super::contact_length_unit(unit);
     let number_format = locale.number_format();
     let rows = [
         (
@@ -759,7 +755,7 @@ fn paint_stats(
                         .size(11.0)
                         .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
                 );
-                // "Area each side" is a mid-line split, not a contact count.
+                // The balance row splits contact area at the subject's mean vertex x, not by contact count.
                 if key == crate::i18n::message_id!("contact-stats-balance") {
                     label.on_hover_text(
                         locale.tr(crate::i18n::message_id!("contact-stats-balance-hover")),

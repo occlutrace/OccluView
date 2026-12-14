@@ -455,6 +455,36 @@ fn non_finite_dab_input_is_refused_without_geometry_changes() {
 }
 
 #[test]
+fn non_positive_radius_or_strength_is_refused_without_geometry_changes() {
+    let mut session = grid_session(4, 1.0, 0.0);
+    let original_verts = session.verts.clone();
+    let original_faces = session.faces().to_vec();
+    let base = centered_dab(2.0, BrushMode::Deposit, 1.0);
+    for invalid in [
+        Dab {
+            radius: 0.0,
+            ..base
+        },
+        Dab {
+            radius: -1.0,
+            ..base
+        },
+        Dab {
+            strength: 0.0,
+            ..base
+        },
+        Dab {
+            strength: -0.5,
+            ..base
+        },
+    ] {
+        assert!(session.dab(&invalid).is_empty());
+        assert_eq!(session.verts, original_verts);
+        assert_eq!(session.faces(), original_faces);
+    }
+}
+
+#[test]
 fn add_dose_tracks_elapsed_brush_time_and_caps_a_stall() {
     let center = grid_vertex(8, 0, 0);
     let dab = centered_dab(1.0, BrushMode::Deposit, 0.25);

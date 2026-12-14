@@ -17,7 +17,8 @@ pub struct ArchSpec {
     pub gum_half_width_mm: f64,
     /// Tooth-crest height scale, in millimeters.
     pub crest_mm: f64,
-    /// Palate dome depth at its center, in millimeters.
+    /// Palate dome depth at its center, in millimeters; a nonpositive depth
+    /// builds the band alone.
     pub palate_mm: f64,
     pub teeth: usize,
     pub asymmetry_seed: u64,

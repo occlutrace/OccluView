@@ -74,7 +74,7 @@ pub(super) enum PreviewDragMode {
 }
 
 /// Explorer Preview Pane handler. Keeps a GPU-prepared scene resident so
-/// resizes and pointer input re-render without reparsing. Cells make it `!Sync`.
+/// resizes and pointer input re-render without reparsing. Its `Cell` and `RefCell` fields make it `!Sync`.
 #[implement(
     IPreviewHandler,
     IOleWindow,
@@ -134,7 +134,8 @@ impl PreviewHandler {
         drop(retired);
     }
 
-    /// Size of the pane from the last `SetRect`, clamped so a frame can be drawn.
+    /// Pane size from the rectangle stored by `SetWindow` or `SetRect`, with each
+    /// edge at least one pixel so a frame can be drawn.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
@@ -152,7 +153,8 @@ impl PreviewHandler {
     }
 
     /// Render the current scene at `width` x `height`, each edge clamped to
-    /// `MAX_OFFSCREEN_EDGE`; a render failure returns a placeholder instead.
+    /// `MAX_OFFSCREEN_EDGE`. A render failure returns a placeholder; a result
+    /// superseded by a newer activation fails.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
         // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
@@ -483,14 +485,16 @@ impl PreviewHandler {
         self.drag_mode.set(PreviewDragMode::None);
     }
 
-    pub(super) fn zoom_preview(&self, scroll_y: f32) -> windows::core::Result<()> {
+    /// Apply `change` to the loaded scene and repaint when it reports a change.
+    pub(super) fn apply_scene_change(
+        &self,
+        change: impl FnOnce(&mut PreviewSceneState) -> bool,
+    ) -> windows::core::Result<()> {
         self.ensure_preview_scene_loaded()
             .map_err(shell_error_to_hresult)?;
         let changed = {
             let mut preview = self.preview_scene.borrow_mut();
-            preview
-                .as_mut()
-                .is_some_and(|state| state.zoom_scroll(scroll_y))
+            preview.as_mut().is_some_and(change)
         };
         if changed {
             self.render_preview_now()?;
@@ -498,22 +502,17 @@ impl PreviewHandler {
         Ok(())
     }
 
+    pub(super) fn zoom_preview(&self, scroll_y: f32) -> windows::core::Result<()> {
+        self.apply_scene_change(|state| state.zoom_scroll(scroll_y))
+    }
+
     pub(super) fn focus_preview_point(&self, pointer: POINT) -> windows::core::Result<()> {
-        self.ensure_preview_scene_loaded()
-            .map_err(shell_error_to_hresult)?;
-        let changed = {
-            let mut preview = self.preview_scene.borrow_mut();
-            preview.as_mut().is_some_and(|state| {
-                state.focus_pointer(
-                    Vec2::new(pointer.x as f32, pointer.y as f32),
-                    self.preview_size_u16(),
-                )
-            })
-        };
-        if changed {
-            self.render_preview_now()?;
-        }
-        Ok(())
+        self.apply_scene_change(|state| {
+            state.focus_pointer(
+                Vec2::new(pointer.x as f32, pointer.y as f32),
+                self.preview_size_u16(),
+            )
+        })
     }
 
     /// Blit the cached bitmap into `hwnd`'s paint cycle.
@@ -585,7 +584,7 @@ impl Drop for PreviewHandler {
     }
 }
 
-pub(super) fn shell_error_to_hresult(error: ShellError) -> windows::core::Error {
+fn shell_error_to_hresult(error: ShellError) -> windows::core::Error {
     windows::core::Error::new(HRESULT(0x8000_4005_u32 as i32), format!("{error}"))
 }
 

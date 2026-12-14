@@ -1,5 +1,6 @@
-//! Atomic layer moves between scenes, linked to workspace history.
-//! Applying clones `SceneMesh` entries that share the original `Arc<Mesh>`; no buffers are copied.
+//! Layer moves between two scenes as one workspace history step.
+//! Applying clones `SceneMesh` entries that share the original `Arc<Mesh>`; geometry buffers
+//! are not copied.
 
 mod apply;
 mod command;
