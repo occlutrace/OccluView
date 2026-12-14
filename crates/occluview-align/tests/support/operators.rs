@@ -253,7 +253,9 @@ pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     out
 }
 
-/// Exclusion mask (1 = keep) from the selected reference regions.
+/// Per-vertex mask in the `Soup` polarity: zero includes a vertex, nonzero
+/// excludes it. Every vertex is nonzero except those touched by a triangle in
+/// `regions`, so a vertex shared with another region is included.
 pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     let mut mask = vec![1; mesh.positions.len() / 3];
     for (t, r) in mesh

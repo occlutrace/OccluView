@@ -21,6 +21,7 @@ fn incomplete_scale_conflict_cannot_publish_probable() {
         ..arch::ArchSpec::default()
     };
     let fixed = arch::dental_arch(&spec);
+    // A uniform 10% scale difference is the suspected unit conflict.
     let moving = operators::scale_geometry(&operators::resample_density(&fixed, 1.), 1.1);
     let result = search_alignment(
         &alignment_input(moving.soup(), fixed.soup()),
