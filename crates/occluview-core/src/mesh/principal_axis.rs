@@ -18,7 +18,7 @@ pub struct PrincipalFrame {
 /// remain, when the largest eigenvalue of the scatter matrix is at most `1e-12` mm^2, or
 /// when an axis comes out degenerate.
 #[must_use]
-pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<PrincipalFrame> {
+pub(super) fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<PrincipalFrame> {
     let mut count: u64 = 0;
     let mut centroid = Vec3::ZERO;
     for p in points.clone() {

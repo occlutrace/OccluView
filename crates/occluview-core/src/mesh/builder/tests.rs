@@ -1,9 +1,11 @@
+use std::mem::size_of;
+
 use glam::Vec3;
 
 use crate::error::CoreError;
 use crate::mesh::Vertex;
 
-use super::MeshBuilder;
+use super::{BYTES_PER_INDEX, BYTES_PER_VERTEX, MeshBuilder};
 
 #[test]
 fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {
@@ -35,6 +37,40 @@ fn the_geometry_budget_allows_at_least_a_fourfold_expansion() {
     assert!(
         MeshBuilder::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE > realistic_ratio,
         "the budget must sit above what a real scan reaches"
+    );
+}
+
+#[test]
+fn a_mesh_four_times_its_input_size_builds_within_the_budget() {
+    let vertices = 1_000;
+    let input_bytes = vertices * 12;
+    let mut builder = MeshBuilder::new().from_input_of(input_bytes);
+    for _ in 0..vertices {
+        let index = builder.push_vertex(Vertex::at(Vec3::ZERO));
+        builder.push_triangle(index, index, index);
+    }
+    let mesh = builder.build().expect("a fourfold mesh fits the budget");
+    assert_eq!(mesh.vertices().len(), vertices);
+    assert_eq!(mesh.indices().len(), vertices * 3);
+}
+
+#[test]
+fn the_byte_budget_admits_its_limit_and_refuses_one_byte_less() {
+    let mut at_limit = MeshBuilder::new().from_input_of(4);
+    at_limit.push_vertex(Vertex::at(Vec3::ZERO));
+    at_limit.push_triangle(0, 0, 0);
+    let mesh = at_limit.build().expect("48 bytes fit a 48-byte budget");
+    assert_eq!(mesh.vertices().len(), 1);
+
+    let mut over_limit = MeshBuilder::new().from_input_of(3);
+    over_limit.push_vertex(Vertex::at(Vec3::ZERO));
+    over_limit.push_triangle(0, 0, 0);
+    assert!(
+        matches!(
+            over_limit.build(),
+            Err(CoreError::MeshOutgrewItsSource { .. })
+        ),
+        "one byte less must refuse the triangle"
     );
 }
 
@@ -154,4 +190,18 @@ fn a_declared_uv_channel_counts_even_when_every_coordinate_is_zero() {
         .iter()
         .all(|vertex| vertex.uv == [0.0, 0.0]));
     assert!(mesh.has_uvs());
+}
+
+#[test]
+fn byte_charges_match_the_vertex_and_index_layouts() {
+    assert_eq!(
+        BYTES_PER_VERTEX,
+        size_of::<Vertex>() as u64,
+        "the vertex charge must track the vertex layout"
+    );
+    assert_eq!(
+        BYTES_PER_INDEX,
+        size_of::<u32>() as u64,
+        "the index charge must track the index width"
+    );
 }
