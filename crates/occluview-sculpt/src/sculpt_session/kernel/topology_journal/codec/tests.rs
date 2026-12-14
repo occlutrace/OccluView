@@ -255,3 +255,27 @@ fn decoded_journal_refuses_extra_trailing_words() {
     trailing.push(0);
     assert!(TopoJournal::decode(&trailing, &floats).is_none());
 }
+
+#[test]
+fn decoded_journal_refuses_events_that_do_not_cover_each_record_once() {
+    let (words, floats) = one_added_vertex_streams();
+    let mut index_past_count = words.clone();
+    index_past_count[15] = 1;
+    assert!(TopoJournal::decode(&index_past_count, &floats).is_none());
+    let mut kind_without_record = words.clone();
+    kind_without_record[14] = 2;
+    assert!(TopoJournal::decode(&kind_without_record, &floats).is_none());
+}
+
+#[test]
+fn decoded_journal_refuses_a_recorded_vertex_without_an_events_section() {
+    let (words, floats) = one_added_vertex_streams();
+    assert!(TopoJournal::decode(&words[..13], &floats).is_none());
+}
+
+#[test]
+fn decoded_journal_refuses_an_empty_material_section() {
+    let (mut words, floats) = one_added_vertex_streams();
+    words.push(0);
+    assert!(TopoJournal::decode(&words, &floats).is_none());
+}
