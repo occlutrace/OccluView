@@ -24,7 +24,9 @@ impl EntryContact {
 }
 
 impl PreparedScene {
-    pub(super) fn upload(renderer: &Renderer, sources: &[PreparedSceneSource<'_>]) -> Self {
+    /// Upload a multi-mesh scene into GPU memory for repeated draws.
+    #[must_use]
+    pub fn prepare(renderer: &Renderer, sources: &[PreparedSceneSource<'_>]) -> Self {
         let device = renderer.device();
         let queue = renderer.queue();
         let entries = sources
@@ -58,12 +60,6 @@ impl PreparedScene {
             })
             .collect();
         Self { entries }
-    }
-
-    /// Upload a multi-mesh scene into GPU memory for repeated draws.
-    #[must_use]
-    pub fn prepare(renderer: &Renderer, sources: &[PreparedSceneSource<'_>]) -> Self {
-        Self::upload(renderer, sources)
     }
 
     /// Update uniforms, visibility, wireframe and contact paint without

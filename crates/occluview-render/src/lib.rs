@@ -26,7 +26,7 @@ pub mod camera;
 pub mod clipping;
 pub mod contact_texture;
 pub mod cut_camera;
-/// [`RenderError`] variants for GPU surface, readback, and adapter failures.
+/// The [`RenderError`] type for GPU surface, readback, and adapter failures.
 pub mod error;
 pub mod gpu;
 pub mod mesh_uniform;

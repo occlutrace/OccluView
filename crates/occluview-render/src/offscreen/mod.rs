@@ -59,7 +59,6 @@ impl Offscreen {
     /// # Errors
     ///
     /// Returns an error when no adapter is available or the renderer cannot be initialized.
-    #[allow(clippy::unused_async)]
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
@@ -78,7 +77,7 @@ impl Offscreen {
         .await
     }
 
-    /// Create with the caller's adapter policy; errors when none can draw inside `deadline`.
+    /// Create a renderer under the caller's adapter policy.
     ///
     /// # Errors
     ///
@@ -192,7 +191,7 @@ impl Offscreen {
     /// Upload sources into GPU memory for repeated draws.
     #[must_use]
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
-        PreparedScene::upload(&self.renderer, sources)
+        PreparedScene::prepare(&self.renderer, sources)
     }
 
     /// Bind group layout expected by per-mesh uniforms.

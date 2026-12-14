@@ -35,8 +35,11 @@ impl PreparedScene {
         true
     }
 
-    /// Overwrite vertices at `touched` (strictly ascending); contiguous ids coalesce and above
-    /// `SPARSE_WRITE_MAX_TOUCHED_VERTICES` the whole buffer is written. `false` if no match or bad.
+    /// Overwrite the entry matching `topology` at the vertex ids in `touched`,
+    /// which must be strictly ascending. Contiguous ids coalesce into one write;
+    /// more than `SPARSE_WRITE_MAX_TOUCHED_VERTICES` ids writes the whole buffer.
+    /// Returns `false` when `touched` is not strictly ascending, an id is out of
+    /// range, no entry matches, or the vertex count differs.
     pub fn write_entry_vertices_sparse(
         &self,
         renderer: &Renderer,
@@ -93,7 +96,9 @@ impl PreparedScene {
         true
     }
 
-    /// Apply appended vertices and changed face rows to an existing triangle entry.
+    /// Apply appended and moved vertices and rewired faces from `delta` to the
+    /// entry matching `topology`. Returns `None` when no entry matches, the entry
+    /// is not a triangle mesh, or the delta is rejected by the buffer validation.
     pub fn write_entry_sculpt_delta(
         &mut self,
         renderer: &Renderer,
@@ -112,7 +117,10 @@ impl PreparedScene {
             .write_sculpt_delta(renderer.device(), renderer.queue(), delta, entry.wireframe)
     }
 
-    /// Reconcile a newly prepared entry with the live sculpt arrays.
+    /// Replace the matching triangle entry's vertex and index buffers from the
+    /// live sculpt arrays, and rebuild its wireframe rows when the entry draws
+    /// wireframe. Returns `None` when no entry matches, the entry is not a
+    /// triangle mesh, or the geometry is rejected by the buffer validation.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,
