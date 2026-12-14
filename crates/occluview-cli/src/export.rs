@@ -41,6 +41,7 @@ pub(crate) fn close_holes_file(
     Ok((result.report, write_report))
 }
 
+/// Output container format selected by the output path extension.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ExportFormat {
     Obj,
@@ -73,6 +74,7 @@ impl ExportFormat {
         }
     }
 
+    /// Lowercase extension without the dot that names this format.
     pub(crate) fn extension(self) -> &'static str {
         match self {
             Self::Obj => "obj",
@@ -82,6 +84,7 @@ impl ExportFormat {
     }
 }
 
+/// Read `input` and write it to `output` in the format named by the output extension.
 pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat, MeshWriteReport)> {
     let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "convert")?;
@@ -95,6 +98,7 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
     Ok((format, report))
 }
 
+/// Print one stderr line for each attribute the writer dropped.
 pub(crate) fn print_write_warnings(report: &MeshWriteReport) {
     for warning in &report.warnings {
         let message = match warning {

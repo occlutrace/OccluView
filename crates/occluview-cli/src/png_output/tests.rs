@@ -121,6 +121,17 @@ fn implicit_thumbnail_naming_steps_aside_an_existing_png() {
     assert_eq!(destination, directory.path().join("scan-thumb.png"));
 }
 
+#[test]
+fn implicit_thumbnail_naming_uses_the_indexed_suffix_when_earlier_alternatives_are_occupied() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    std::fs::write(directory.path().join("scan.png"), b"occupied image")
+        .expect("seed scan image");
+    std::fs::write(directory.path().join("scan-thumb.png"), b"occupied thumb")
+        .expect("seed thumb image");
+    let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
+    assert_eq!(destination, directory.path().join("scan-thumb-2.png"));
+}
+
 #[cfg(unix)]
 #[test]
 fn overwrite_thumbnail_publication_follows_a_symlink_target() {

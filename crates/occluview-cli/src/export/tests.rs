@@ -1,8 +1,6 @@
 #![allow(clippy::expect_used)]
 
 use std::fs;
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::*;
 
@@ -45,8 +43,9 @@ fn an_unsupported_output_names_the_calling_command() {
 
 #[test]
 fn convert_file_routes_through_writer_format_mapping() {
-    let input = temp_output_path("obj");
-    let output = temp_output_path("ply");
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let input = directory.path().join("scan.obj");
+    let output = directory.path().join("scan.ply");
     fs::write(
         &input,
         "o sample\n\
@@ -76,14 +75,4 @@ fn convert_file_routes_through_writer_format_mapping() {
         .expect("end header");
     let header = String::from_utf8_lossy(&written[..header_end]);
     assert!(header.contains("property float s\nproperty float t\n"));
-    assert!(output.exists());
-    let _ = fs::remove_file(input);
-    let _ = fs::remove_file(output);
-}
-
-fn temp_output_path(extension: &str) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    std::env::temp_dir().join(format!("occluview-export-{unique}.{extension}"))
 }

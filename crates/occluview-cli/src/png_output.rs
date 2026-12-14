@@ -10,6 +10,7 @@ use anyhow::{Result, anyhow};
 
 use crate::output_path;
 
+/// Require a `png` extension after collapsing a repeated final extension.
 pub(crate) fn normalize_path(path: PathBuf) -> Result<PathBuf> {
     let path = output_path::normalize_output_path(path);
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
