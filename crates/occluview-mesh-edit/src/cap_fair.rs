@@ -7,10 +7,13 @@ use crate::numeric::count_as_f32;
 
 const MAX_FAIR_SWEEPS: usize = 160;
 
+/// Stop when no vertex moves more than this fraction of the cap's half-diagonal.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
 
+/// Clamp on triangle cotangents so near-degenerate hinges do not dominate the weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
+/// Scan-side rim support across one rim edge: unnormalized cotangent-weighted conormal and scan triangle area, both zero when the scan triangle is missing or degenerate.
 #[derive(Copy, Clone, Debug, Default)]
 pub(super) struct RimSupport {
     pub(super) conormal: Vec3,
@@ -18,6 +21,7 @@ pub(super) struct RimSupport {
 }
 
 impl RimSupport {
+    /// Build from the scan triangle `[from, to, apex]` across rim edge `from..to`; zero for a degenerate or non-finite triangle.
     pub(super) fn across(from: Vec3, to: Vec3, apex: Vec3) -> Self {
         CotangentFrame::at([from, to, apex]).map_or_else(Self::default, |face| Self {
             conormal: face.cotangents[0] * (apex - to) + face.cotangents[1] * (apex - from),
@@ -26,6 +30,7 @@ impl RimSupport {
     }
 }
 
+/// Cotangents at the three corners and area of one triangle; cotangents are clamped to `COTANGENT_LIMIT`.
 struct CotangentFrame {
     cotangents: [f32; 3],
     area: f32,
@@ -53,14 +58,14 @@ impl CotangentFrame {
     }
 }
 
-/// Fairing mode: `Tangent` adds the scan conormal to the bending energy.
+/// Fairing mode: `Tangent` adds the scan conormal; `Position` uses the rim positions alone.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Continuity {
     Tangent,
     Position,
 }
 
-/// Generated vertex positions in `cap.generated` order; `support[i]` spans rim edge `i`.
+/// Generated positions in `cap.generated` order; rim vertices keep theirs, `support[i]` spans rim edge `i -> i + 1`, and `Continuity::Position` ignores it.
 pub(super) fn shape_cap(
     rim: &[Vec3],
     cap: &RefinedCap,
@@ -124,7 +129,7 @@ pub(super) fn shape_cap(
 struct Side {
     edge: (usize, usize),
     face: usize,
-    apex: usize,
+    corner: usize,
 }
 
 fn hinge_support(
@@ -180,12 +185,12 @@ impl LevelHinges {
             if faces[face].is_none() {
                 continue;
             }
-            for apex in 0..3 {
-                let (u, v) = (triangle[(apex + 1) % 3], triangle[(apex + 2) % 3]);
+            for corner in 0..3 {
+                let (u, v) = (triangle[(corner + 1) % 3], triangle[(corner + 2) % 3]);
                 sides.push(Side {
                     edge: (u.min(v), u.max(v)),
                     face,
-                    apex,
+                    corner,
                 });
             }
         }
@@ -204,11 +209,11 @@ impl LevelHinges {
                     continue;
                 };
                 let triangle = triangles[side.face];
-                let (u, v) = ((side.apex + 1) % 3, (side.apex + 2) % 3);
+                let (u, v) = ((side.corner + 1) % 3, (side.corner + 2) % 3);
                 entries.push((triangle[u], hinge, -face.cotangents[v]));
                 entries.push((triangle[v], hinge, -face.cotangents[u]));
                 entries.push((
-                    triangle[side.apex],
+                    triangle[side.corner],
                     hinge,
                     face.cotangents[u] + face.cotangents[v],
                 ));
@@ -285,6 +290,7 @@ impl LevelHinges {
     }
 }
 
+/// Half the bounding-box diagonal of `positions`; returns 1.0 when the box has no finite positive extent.
 fn cap_scale(positions: &[Vec3]) -> f32 {
     let mut lo = Vec3::splat(f32::MAX);
     let mut hi = Vec3::splat(f32::MIN);

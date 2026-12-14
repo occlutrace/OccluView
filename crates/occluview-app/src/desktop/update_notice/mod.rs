@@ -1,9 +1,10 @@
-//! Launch-time update check and notice: offer, never install silently. Network
-//! and verification live in `occluview-update`; `OCCLUVIEW_NO_UPDATE_CHECK=1`
-//! disables the check.
+//! Update check, download, and install notice: the check runs at launch when
+//! enabled and on request; downloading and installing start from a button.
+//! Network access and signature verification live in `occluview-update`; any
+//! set `OCCLUVIEW_NO_UPDATE_CHECK` disables the check.
 
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::mpsc::{self, TryRecvError};
 
 use eframe::egui;
 use occluview_update::AvailableUpdate;
@@ -198,7 +199,6 @@ impl UpdateNotice {
     }
 
     fn drain_events(&mut self, ctx: &egui::Context) {
-        use std::sync::mpsc::TryRecvError;
         if let Some(rx) = &self.check_rx {
             match rx.try_recv() {
                 Ok(result) => {
@@ -335,7 +335,6 @@ fn drain_download_events(
     phase: &mut Phase,
     events: &mpsc::Receiver<DownloadEvent>,
 ) -> DownloadDrain {
-    use std::sync::mpsc::TryRecvError;
     let mut outcome = DownloadDrain::default();
     loop {
         match events.try_recv() {

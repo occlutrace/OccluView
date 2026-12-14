@@ -8,7 +8,7 @@ use super::*;
 /// A feasible position in millimeters and the directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
-    /// Feasible position in millimeters that the constraint permits.
+    /// Feasible position in millimeters.
     pub position: DVec3,
     /// Unit blocked directions; entries past `normal_count` are zero.
     normals: [DVec3; 3],
@@ -26,7 +26,8 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`; non-finite and near-parallel directions are dropped.
+    /// Block motion along `normal`; non-finite and near-parallel directions are dropped
+    /// and at most three normals are kept.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
@@ -60,12 +61,14 @@ pub struct FairingContactStats {
     pub linear_steps: usize,
     /// Step halvings rejected before a pass made progress.
     pub backtracks: usize,
-    /// Largest projected position change in the last outer iteration, millimeters.
+    /// Largest projected position change of the unweighted solve in the last outer
+    /// iteration, in millimeters before the per-vertex weight scale.
     pub projected_residual_mm: f64,
 }
 
-/// Fair one selection under a caller-owned position constraint; contact only removes
-/// forbidden motion. `constrain` must be deterministic; an invalid selection leaves `out` empty.
+/// Fair one selection under a caller-owned constraint; `constrain` gets
+/// `(vertex, original, proposed)` in millimeters and must be deterministic.
+/// Invalid selection clears `out`; a non-finite result stops the solve where it is.
 #[expect(
     clippy::too_many_arguments,
     reason = "public entry point mirrors the fair_selection argument list"

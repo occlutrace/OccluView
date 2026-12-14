@@ -49,7 +49,7 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`; merges bit-identical positions and retries with edge fans when the raw graph does not close.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`. Rejects faces with two corners at the same canonicalized position. If recovery on the raw indices fails, positions are merged after mapping `-0.0` to `0.0` and recovery retries with edge fans allowed.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh
@@ -59,7 +59,6 @@ pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgE
         .iter()
         .map(|face| [face[0], face[1], face[2]])
         .collect::<Vec<_>>();
-    // Duplicate positions leave the raw index graph open; retry after merging them.
     if let Ok(shells) = recover_from_topology(&mesh.positions, &raw_triangles, false) {
         return Ok(shells);
     }
@@ -68,6 +67,7 @@ pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgE
     recover_from_topology(&positions, &triangles, true)
 }
 
+/// Reject a face whose two corners have the same canonicalized position; collinear corners pass.
 fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     for face in mesh.indices.as_chunks::<3>().0 {
         let keys = face
@@ -87,7 +87,7 @@ fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustC
     Ok(())
 }
 
-/// Pair edge uses into shells; refuses open edges, inconsistent winding, and odd or oversized fans.
+/// Pair edge uses into shells; refuses open edges, inconsistent winding, non-manifold edges when `allow_edge_fans` is false, and fans that are odd, over `MAX_EDGE_FAN_PAIRS` pairs, degenerate, or ambiguous.
 fn recover_from_topology(
     positions: &[[f64; 3]],
     triangles: &[[u64; 3]],
@@ -224,6 +224,8 @@ fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError>
     ))
 }
 
+/// Union overlapping positive-volume shells and subtract contained negative-volume voids.
+/// Fails with `InvalidInput`, `AmbiguousShellWinding` or `Kernel`.
 pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, RobustCsgError> {
     let mut additives = Vec::new();
     let mut voids = Vec::new();

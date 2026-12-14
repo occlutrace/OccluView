@@ -204,7 +204,7 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
         let entry = scene.meshes().iter().find(|e| e.id() == id).expect("layer");
         let centre_world = entry
             .transform
-            .transform_point3(entry.mesh.bbox_cached().center());
+            .transform_point3(entry.mesh.bbox().center());
         assert!(
             (first_step.transform_point3(centre_world) - centre_world).length() < 1e-3,
             "{constraint:?}: the scan must turn in place"
@@ -236,7 +236,7 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
         .expect("scene")
         .meshes()[0]
         .mesh
-        .bbox_cached();
+        .bbox();
     let radius = bounds.size().length() * 0.5;
     let view = camera.view_direction();
     let right = view.cross(camera.view_up()).normalize();
@@ -294,7 +294,7 @@ fn an_absurd_grab_still_produces_a_usable_step() {
         .scene
         .as_ref()
         .expect("scene");
-    let centre = scene.meshes()[0].mesh.bbox_cached().center();
+    let centre = scene.meshes()[0].mesh.bbox().center();
     let pinned = step.transform_point3(centre);
     assert!(
         (pinned - centre).length() < 1e-3,
@@ -383,7 +383,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
         .expect("scene")
         .meshes()[0]
         .mesh
-        .bbox_cached()
+        .bbox()
         .center();
     app.workspace.scenes[0].tools.align.drag = Some(drag);
     let mut scene = app.workspace.scenes[0]

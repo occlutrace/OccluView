@@ -1,7 +1,6 @@
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::surface::{BuildOutcome, GeometryControl};
-use super::super::SurfaceIndex;
+use crate::surface::{BuildOutcome, GeometryControl, SurfaceIndex};
 use super::support::{
     assert_same, awkward_mesh, brute_nearest, plane, sheet_3_4_5, soup, Xorshift,
 };
@@ -33,6 +32,30 @@ fn nearest_radius_boundary_is_inclusive() {
     assert!(index.nearest(above_vertex, 0.0).is_none());
     assert!(index.nearest(above_vertex, -1.0).is_none());
     assert!(index.nearest(above_vertex, f64::INFINITY).is_none());
+    assert!(
+        index.nearest(above_vertex, f64::NAN).is_none(),
+        "a NaN radius must yield no hit"
+    );
+    assert!(
+        index
+            .nearest(DVec3::new(f64::INFINITY, 0.0, 0.0), 10.0)
+            .is_none(),
+        "a non-finite query point must yield no hit"
+    );
+}
+
+#[test]
+fn huge_finite_radius_returns_the_true_nearest_point() {
+    let (positions, indices) = plane(32, 0.25);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let hit = index
+        .nearest(DVec3::new(4.0, 4.0, 1.0), f64::MAX)
+        .expect("the plane is within any finite radius");
+    assert!(
+        (hit.point - DVec3::new(4.0, 4.0, 0.0)).length() < 1e-9,
+        "expected the foot at (4, 4, 0), got {:?}",
+        hit.point
+    );
 }
 
 #[test]
@@ -63,6 +86,22 @@ fn triangle_winding_sets_the_normal_sign() {
     assert!(
         hit.normal.dot(DVec3::Z) > 0.99,
         "counter-clockwise winding must give a +Z normal, got {:?}",
+        hit.normal
+    );
+}
+
+#[test]
+fn reversed_triangle_winding_reverses_the_normal() {
+    let (positions, indices) = plane(4, 1.0);
+    let reversed: Vec<u32> = indices
+        .chunks_exact(3)
+        .flat_map(|triangle| [triangle[0], triangle[2], triangle[1]])
+        .collect();
+    let index = SurfaceIndex::build(soup(&positions, &reversed)).unwrap();
+    let hit = index.nearest(DVec3::new(1.5, 1.5, 3.0), 10.0).unwrap();
+    assert!(
+        hit.normal.dot(DVec3::NEG_Z) > 0.99,
+        "reversed winding must give a -Z normal, got {:?}",
         hit.normal
     );
 }

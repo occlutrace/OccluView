@@ -1,4 +1,5 @@
-//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces.
+//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces. Tokens carry
+//! no byte position, so `FormatError::Malformed` reports offset 0.
 
 use glam::Vec3;
 
@@ -27,8 +28,8 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             .find(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty())
             .ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
-                expected: 0,
-                got: 0,
+                expected: bytes.len() + 1,
+                got: bytes.len(),
             })?
             .to_string(),
     };
@@ -58,7 +59,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let mut builder = MeshBuilder::new()
         .with_name("OFF")
         .from_input_of(bytes.len());
-    let mut lexer = Lexer::new(lines);
+    let mut lexer = Lexer::new(lines, bytes.len());
 
     for _ in 0..v_count {
         let x = lexer.next_f32()?;
@@ -108,13 +109,15 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
 struct Lexer<'a> {
     lines: std::str::Lines<'a>,
     tokens: std::str::SplitWhitespace<'a>,
+    data_len: usize,
 }
 
 impl<'a> Lexer<'a> {
-    fn new(lines: std::str::Lines<'a>) -> Self {
+    fn new(lines: std::str::Lines<'a>, data_len: usize) -> Self {
         Self {
             lines,
             tokens: "".split_whitespace(),
+            data_len,
         }
     }
 
@@ -140,8 +143,8 @@ impl<'a> Lexer<'a> {
             }
             let line = self.lines.next().ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
-                expected: 0,
-                got: 0,
+                expected: self.data_len + 1,
+                got: self.data_len,
             })?;
             let trimmed = line.trim();
             if trimmed.is_empty() || trimmed.starts_with('#') {
@@ -154,7 +157,7 @@ impl<'a> Lexer<'a> {
 
 fn malformed_ascii(reason: &str) -> FormatError {
     FormatError::Malformed {
-        format: "OFF",
+        format: "OFF (ascii)",
         offset: 0,
         reason: reason.to_string(),
     }

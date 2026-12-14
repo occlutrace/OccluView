@@ -2,6 +2,7 @@ use glam::DVec3;
 
 use super::*;
 
+/// Largest fraction of a group's altitude budget one dab step may take.
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
 impl SculptSession {
@@ -49,6 +50,7 @@ impl SculptSession {
         smallest
     }
 
+    /// Shortest neighbor edge in millimeters, capped at 1 mm; 1 mm when none is valid.
     pub(in crate::sculpt_session) fn shortest_incident_edge(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut shortest = f64::MAX;

@@ -2,15 +2,16 @@ use std::collections::BTreeMap;
 
 use glam::DVec3;
 
-use super::clip::{ClipProvenance, LineageKey};
+use super::lineage::{ClipProvenance, LineageKey};
 use super::planar_cap::{triangulate_regions, triangulate_regions_best_effort, CapPlan};
 use super::rims::{
     build_closed_cut_loops_with_provenance, build_cut_loops_with_provenance, CutLoop,
 };
-#[cfg(test)]
-use super::rims::{build_closed_cut_loops, build_cut_loops};
 use crate::topology::canonical_position_key;
 use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers, MeshEditError};
+
+#[cfg(test)]
+use super::rims::{build_closed_cut_loops, build_cut_loops};
 
 #[cfg(test)]
 pub(super) fn cap_open_part(
@@ -22,7 +23,7 @@ pub(super) fn cap_open_part(
     cap_open_part_from_loops(mesh, untagged_loops(loops), None, expected_normal)
 }
 
-/// Cap a clipped part from its cut loops; a rim with ambiguous lineage fails.
+/// Cap a clipped part from its cut loops; any damaged or ambiguous rim fails.
 pub(super) fn cap_open_part_with_provenance(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -70,7 +71,8 @@ fn cap_open_part_from_loops(
     apply_cap_plan(mesh, &loops, plan, provenance)
 }
 
-/// Cap clean regions, skip untriangulable ones; other failures fail the part.
+/// Skip refused rims and untriangulable regions; containment, bounds or empty-result
+/// failures fail the part.
 fn cap_open_part_from_loops_best_effort(
     mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
@@ -78,7 +80,8 @@ fn cap_open_part_from_loops_best_effort(
     expected_normal: DVec3,
 ) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
     let rings = loop_vertices(&loops);
-    // Bounds-only vertices are rejected geometry, not rims.
+    // Ambiguous rims and bounds-only components are not capped; they only block regions
+    // whose bounds overlap theirs.
     let rejected_geometry: Vec<_> = loops
         .iter()
         .map(|ring| !ring.cap_eligible || ring.bounds_only)

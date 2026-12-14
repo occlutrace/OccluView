@@ -11,7 +11,7 @@ use crate::bridge_split::cap::cap_open_part;
 use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{
     split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
-    MeshTopology,
+    MeshEditError, MeshTopology,
 };
 
 #[test]
@@ -32,6 +32,24 @@ fn branching_cut_graph_is_refused() {
         build_cut_loops(&mesh, &edges),
         Err(BridgeSplitError::DamagedCutRim { reason })
             if reason == "cut rim has a branching outgoing junction"
+    ));
+}
+
+#[test]
+fn opposing_cut_segments_are_refused_by_the_strict_walker() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+
+    assert!(matches!(
+        build_cut_loops(&mesh, &[[0, 1], [1, 0]]),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "cut rim contains opposing duplicate segments"
     ));
 }
 
@@ -93,6 +111,30 @@ fn surface_recovery_refuses_a_fully_collapsed_cut() {
         Err(BridgeSplitError::DamagedCutRim { reason })
             if reason == "every cut segment collapsed to one geometric point"
     ));
+}
+
+#[test]
+fn collapsed_cut_edge_is_skipped_by_the_surface_walker() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+            EditVertex::at([0.5, 0.5, 0.0]),
+            EditVertex::at([0.5, 0.5, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let loops =
+        build_closed_cut_loops(&mesh, &[[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]])
+            .expect("the remaining cut cycle is recovered");
+
+    assert_eq!(loops.len(), 1);
+    let mut vertices = loops[0].clone();
+    vertices.sort_unstable();
+    assert_eq!(vertices, vec![0, 1, 2, 3]);
 }
 
 #[test]
@@ -193,6 +235,89 @@ fn surface_recovery_marks_an_ambiguous_edge_cycle_uncapped() {
     assert_eq!(loops[0].vertices.len(), 4);
     assert!(!loops[0].bounds_only);
     assert!(!loops[0].cap_eligible);
+}
+
+#[test]
+fn surface_recovery_marks_a_conflicting_vertex_lineage_cycle_uncapped() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    let lineage = |vertex: u32, fan: usize| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: vec![
+            [lineage(0, 0), lineage(1, 0)],
+            [lineage(1, 0), lineage(2, 0)],
+            [lineage(2, 0), lineage(3, 0)],
+            [lineage(3, 0), lineage(0, 1)],
+        ],
+    };
+
+    let loops = build_closed_cut_loops_with_provenance(&mesh, &edges, &provenance)
+        .expect("the simple cycle is still recovered");
+
+    assert_eq!(loops.len(), 1);
+    assert_eq!(loops[0].vertices.len(), 4);
+    assert!(!loops[0].bounds_only);
+    assert!(!loops[0].cap_eligible);
+}
+
+#[test]
+fn surface_recovery_returns_a_non_cycle_component_as_bounds_only() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+            EditVertex::at([3.0, 0.0, 0.0]),
+            EditVertex::at([4.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]];
+    let lineage = |vertex: u32| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan: 0 },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: edges
+            .iter()
+            .map(|&[first, second]| [lineage(first), lineage(second)])
+            .collect(),
+    };
+
+    let loops = build_closed_cut_loops_with_provenance(&mesh, &edges, &provenance)
+        .expect("the simple cycle is still recovered");
+
+    assert_eq!(loops.len(), 2);
+    let bounds_only = loops
+        .iter()
+        .find(|ring| ring.bounds_only)
+        .expect("the open path is bounds-only");
+    assert!(!bounds_only.cap_eligible);
+    let mut open_vertices = bounds_only.vertices.clone();
+    open_vertices.sort_unstable();
+    assert_eq!(open_vertices, vec![4, 5]);
+    let cycle = loops
+        .iter()
+        .find(|ring| !ring.bounds_only)
+        .expect("the simple cycle is recovered");
+    assert!(cycle.cap_eligible);
+    assert_eq!(cycle.vertices.len(), 4);
 }
 
 #[test]
@@ -337,5 +462,47 @@ fn unrepresentable_absolute_kerf_is_refused_instead_of_silently_collapsing() {
     assert!(matches!(
         split_bridge(&source, split_request),
         Err(BridgeSplitError::SeparationViolation { .. })
+    ));
+}
+
+#[test]
+fn empty_cut_edge_list_is_refused() {
+    assert!(matches!(
+        build_cut_loops(&closed_cube(), &[]),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "no cut edges were generated"
+    ));
+}
+
+#[test]
+fn out_of_range_cut_edge_endpoint_is_refused() {
+    for (edge, expected) in [
+        ([8, 0], "cut edge start is out of range"),
+        ([0, 8], "cut edge end is out of range"),
+    ] {
+        assert!(matches!(
+            build_cut_loops(&closed_cube(), &[edge]),
+            Err(BridgeSplitError::Mesh(MeshEditError::MalformedMesh { reason }))
+                if reason.as_str() == expected
+        ));
+    }
+}
+
+#[test]
+fn provenance_with_wrong_cut_edge_count_is_refused() {
+    let lineage = |vertex: u32| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan: 0 },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: vec![[lineage(0), lineage(1)]],
+    };
+    let edges = [[0, 1], [1, 2], [2, 0]];
+
+    assert!(matches!(
+        build_cut_loops_with_provenance(&closed_cube(), &edges, &provenance),
+        Err(BridgeSplitError::Mesh(MeshEditError::MalformedMesh { reason }))
+            if reason == "cut edge lineage count does not match generated cut edges"
     ));
 }

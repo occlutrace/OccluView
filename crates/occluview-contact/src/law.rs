@@ -21,13 +21,13 @@ pub const MAX_CONTACT_STOPS: usize = 16;
 pub struct ContactLaw {
     /// Stable short identifier, such as `"clinical"`.
     pub id: &'static str,
-    /// Widest gap in the paint gate, mm; farther gaps are unpainted.
+    /// Far edge of the paint gate, in millimeters; gaps beyond it are unpainted, and a positive feather reaches zero opacity here.
     pub paint_far_mm: f64,
     /// Width over which paint fades in from the far edge, in millimeters.
     pub far_fade_mm: f64,
     /// Penetration depth mapped to the red stop, mm; [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Magnitude of the deepest stop in `stops`, mm; [`ContactScale::stop_mm`] is authoritative.
+    /// Magnitude of the deepest stop in `stops`, in millimeters. Runtime scaling can move or cap that stop; [`ContactScale::stop_mm`] is the authoritative value.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending.
     pub stops: &'static [(f64, [u8; 3])],
@@ -81,7 +81,7 @@ pub static CLINICAL: ContactLaw = ContactLaw {
 /// A law compiled to scaled stops and Oklab colors for the GPU uniform.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StopTable {
-    /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
+    /// `(mm, L, a, b)` per stop, non-increasing in `mm`; scaled stops that reach the `-SEARCH_RADIUS_MM` cap can share a position, and unused slots are zeroed.
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
     /// Number of valid stops in `stops`.
     pub count: u32,
@@ -142,7 +142,7 @@ impl ContactScale {
         self.law.paint_weight_at(signed_mm)
     }
 
-    /// Whether `signed_mm` is inside the paint gate, inclusive of the far edge.
+    /// Whether `signed_mm` is inside the paint gate, inclusive of the far edge; non-finite values are not painted.
     pub fn is_painted(&self, signed_mm: f64) -> bool {
         signed_mm.is_finite() && signed_mm <= self.law.paint_far_mm
     }
@@ -160,7 +160,8 @@ impl ContactScale {
         [red, green, blue, to_u8(weight)]
     }
 
-    /// Compile the scaled stops and paint gate into fixed-size arrays for the renderer.
+    /// Compile the scaled stops and paint gate into fixed-size arrays for the renderer, using at most [`MAX_CONTACT_STOPS`] stops.
+    /// A law with no stops produces a table with `count` zero and a zero ramp.
     pub fn stop_table(&self) -> StopTable {
         let mut table = StopTable {
             stops: [[0.0; 4]; MAX_CONTACT_STOPS],
@@ -237,7 +238,7 @@ impl ContactScale {
 }
 
 impl ContactLaw {
-    /// Paint opacity at `signed_mm` from the law's bands; the gap side does not scale.
+    /// Paint opacity in `0.0..=1.0` at `signed_mm` from the law's bands; a non-finite value is `0.0`, and the gap side does not scale.
     pub fn paint_weight_at(&self, signed_mm: f64) -> f64 {
         if !signed_mm.is_finite() || signed_mm > self.paint_far_mm {
             return 0.0;

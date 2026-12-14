@@ -1,6 +1,25 @@
 use super::super::whole_mesh::apply_layer_mesh_edit;
 use super::*;
 
+fn select_face_at(
+    scene: &Scene,
+    edit_mode: &mut EditModeController,
+    triangle_index: usize,
+    point: Vec3,
+) {
+    let layer_id = scene.meshes()[0].id();
+    assert!(edit_mode.select_face_hit(
+        scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id,
+            triangle_index,
+            point,
+            distance: 10.0,
+        },
+    ));
+}
+
 #[test]
 fn mesh_edit_layer_action_replaces_geometry_and_preserves_layer_material() {
     let Some(mut scene) = scene_with_islands() else {
@@ -220,16 +239,7 @@ fn selected_face_mesh_edit_deletes_selection_and_records_undo() {
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let before_transform = scene.meshes()[0].transform;
     let before_tint = scene.meshes()[0].tint;
@@ -303,14 +313,16 @@ fn whole_mesh_layer_noop_discards_snapshot_and_stays_clean() {
     let Some(token) = edit_mode.begin_layer_edit(&layer, EditModeCommand::CloseHoles) else {
         panic!("required test setup or expected result was missing");
     };
-    let apply = apply_layer_mesh_edit(&mut scene, request, None);
+    let selection = FaceSelection::new(vec![true; scene.meshes()[0].mesh.triangle_count()]);
+    let apply = apply_layer_mesh_edit(&mut scene, request, Some(&selection));
     assert!(
         apply.is_ok(),
         "closing holes on a watertight mesh must not error"
     );
-    let Ok((apply, _report)) = apply else {
+    let Ok((apply, report)) = apply else {
         panic!("required test setup or expected result was missing");
     };
+    assert!(report.is_some(), "a content no-op still returns the report");
 
     assert!(!apply.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
@@ -326,16 +338,7 @@ fn selected_face_mesh_edit_crops_to_selection_and_ignores_stale_layer() {
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     let stale = apply_selection_action(
@@ -377,16 +380,7 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let before_transform = scene.meshes()[0].transform;
     let before_tint = scene.meshes()[0].tint;
@@ -446,16 +440,7 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
@@ -504,16 +489,7 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 0,
-            point: Vec3::new(0.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 0, Vec3::new(0.25, 0.25, 0.0));
     // A plain click adds to the highlight instead of replacing it;
     assert!(edit_mode.select_face_hit_with_mode(
         &scene,

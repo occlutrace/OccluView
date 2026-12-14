@@ -1,7 +1,8 @@
 //! Import units per [`FormatKind`] and an advisory glTF scale suggestion.
 
-use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
+
+use crate::probe::FormatKind;
 
 /// Import-unit policy for `kind`; assumed millimeters, except glTF which stays ambiguous.
 #[inline]
@@ -28,7 +29,9 @@ pub enum GlbScaleRecommendation {
     Unclear,
 }
 
-/// Suggest a glTF scale from the largest raw extent, in file units; other extents are [`GlbScaleRecommendation::Unclear`].
+/// Suggest a glTF scale from the largest raw extent, in file units: a positive extent
+/// below 1.0 suggests meters, above 10.0 suggests millimeters, and every other value
+/// returns [`GlbScaleRecommendation::Unclear`].
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {
@@ -46,8 +49,9 @@ pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use occluview_core::units::{SourceUnit, UnitConfidence};
+
+    use super::*;
 
     #[test]
     fn unitless_formats_assume_millimeters() {

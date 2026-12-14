@@ -19,8 +19,12 @@ pub(super) fn one_triangle_glb() -> Vec<u8> {
     glb::build_glb(json, &bin)
 }
 
-pub(super) fn unit_triangle_bin() -> Vec<u8> {
-    occluview_core::test_support::minimal_triangle_glb_chunks().1
+/// The minimal triangle GLB after `edit` mutates its JSON document.
+pub(super) fn edited_triangle_glb(edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    edit(&mut doc);
+    glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin)
 }
 
 /// One textured triangle; `declared_mime` is metadata only, not the raster format.
@@ -67,13 +71,71 @@ pub(super) fn textured_triangle_glb(raster: &[u8], declared_mime: &str) -> Vec<u
     glb::build_glb(json.as_bytes(), &bin)
 }
 
-pub(super) fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
-    let image = image::RgbaImage::from_raw(1, 1, vec![255, 0, 0, 255]).expect("image dims");
+fn solid_raster_sized(width: u32, height: u32, format: image::ImageFormat) -> Vec<u8> {
+    let mut pixels = Vec::new();
+    for _ in 0..width * height {
+        pixels.extend_from_slice(&[255, 0, 0, 255]);
+    }
+    let image = image::RgbaImage::from_raw(width, height, pixels).expect("image dims");
     let mut output = std::io::Cursor::new(Vec::new());
     image::DynamicImage::ImageRgba8(image)
         .write_to(&mut output, format)
         .expect("encode test raster");
     output.into_inner()
+}
+
+pub(super) fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
+    solid_raster_sized(1, 1, format)
+}
+
+/// Six-vertex textured quad over a 2x2 red PNG atlas.
+pub(super) fn textured_quad_glb() -> Vec<u8> {
+    let png = solid_raster_sized(2, 2, image::ImageFormat::Png);
+    let png_len = png.len();
+
+    // BIN: positions, UVs, u16 indices, PNG bytes.
+    let uv_start = 72usize;
+    let idx_start = uv_start + 48;
+    let img_start = idx_start + 12;
+    let total = img_start + png_len;
+
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"}},
+"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"indices":2,"material":0}}]}}],
+"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
+"textures":[{{"source":0}}],
+"images":[{{"bufferView":3,"mimeType":"image/png"}}],
+"accessors":[{{"bufferView":0,"count":6,"type":"VEC3","componentType":5126}},
+             {{"bufferView":1,"count":6,"type":"VEC2","componentType":5126}},
+             {{"bufferView":2,"count":6,"type":"SCALAR","componentType":5123}}],
+"bufferViews":[{{"buffer":0,"byteLength":72}},
+               {{"buffer":0,"byteOffset":{uv_start},"byteLength":48}},
+               {{"buffer":0,"byteOffset":{idx_start},"byteLength":12}},
+               {{"buffer":0,"byteOffset":{img_start},"byteLength":{png_len}}}],
+"buffers":[{{"byteLength":{total}}}]}}"#
+    );
+
+    let mut bin = Vec::with_capacity(total);
+    bin.extend(std::iter::repeat_n(0u8, 72));
+    for &(u, v) in &[
+        (0.0f32, 0.0f32),
+        (1.0, 0.0),
+        (0.5, 1.0),
+        (0.0, 0.0),
+        (1.0, 0.0),
+        (0.5, 1.0),
+    ] {
+        bin.extend_from_slice(&u.to_le_bytes());
+        bin.extend_from_slice(&v.to_le_bytes());
+    }
+    for i in [0u16, 1, 2, 3, 4, 5] {
+        bin.extend_from_slice(&i.to_le_bytes());
+    }
+    bin.extend_from_slice(&png);
+    assert_eq!(bin.len(), total);
+
+    glb::build_glb(json.as_bytes(), &bin)
 }
 
 pub(super) fn assert_whitelist_rejection(result: Result<Mesh, FormatError>) {
@@ -104,7 +166,22 @@ pub(super) fn chain_glb(depth: usize) -> Vec<u8> {
     glb::build_glb(json.as_bytes(), &[])
 }
 
-/// Two primitives share one index accessor; `corner` is the first index, rebased onto vertices 3..5 by the second.
+/// Assert the GLB length and JSON chunk alone fit `budget`, so a refusal comes
+/// from metadata admission rather than the byte-based part of the estimate.
+pub(super) fn assert_source_estimate_fits(glb: &[u8], budget: u64) {
+    let (json_chunk, _) = glb::split(glb).expect("valid GLB fixture");
+    let source_estimate = u64::try_from(glb.len())
+        .unwrap_or(u64::MAX)
+        .saturating_add(
+            u64::try_from(json_chunk.len())
+                .unwrap_or(u64::MAX)
+                .saturating_mul(4),
+        );
+    assert!(source_estimate < budget, "the byte-based estimate fits");
+}
+
+/// Two primitives share one position accessor and one u32 index accessor;
+/// `corner` is the first index and the second primitive adds a base of 3 to every index.
 pub(super) fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],
@@ -123,4 +200,40 @@ pub(super) fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
     bin.extend_from_slice(&1u32.to_le_bytes());
     bin.extend_from_slice(&2u32.to_le_bytes());
     glb::build_glb(json, &bin)
+}
+
+/// A triangle scene with explicit normals and u32 indices, transformed by `nodes`.
+pub(super) fn transformed_triangle_glb(
+    nodes: serde_json::Value,
+    positions: [f32; 9],
+    normals: [f32; 9],
+) -> Vec<u8> {
+    let json = serde_json::json!({
+        "asset": {"version": "2.0"},
+        "scenes": [{"nodes": [0]}],
+        "nodes": nodes,
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}, "indices": 2}]}],
+        "accessors": [
+            {"bufferView": 0, "count": 3, "type": "VEC3", "componentType": 5126},
+            {"bufferView": 1, "count": 3, "type": "VEC3", "componentType": 5126},
+            {"bufferView": 2, "count": 3, "type": "SCALAR", "componentType": 5125}
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 36, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 72, "byteLength": 12}
+        ],
+        "buffers": [{"byteLength": 84}]
+    });
+    let mut bin = Vec::with_capacity(84);
+    for value in positions {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    for value in normals {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    for index in 0u32..3 {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    glb::build_glb(&serde_json::to_vec(&json).expect("JSON"), &bin)
 }

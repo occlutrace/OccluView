@@ -2,7 +2,7 @@ use glam::DVec3;
 
 use super::*;
 
-/// Squared area ratio below which a face counts as collapsed.
+/// Squared area ratio at or below which a face counts as collapsed.
 const COLLAPSE_FRACTION_SQUARED: f64 = 1e-4;
 
 #[derive(Clone, Copy)]
@@ -34,6 +34,7 @@ impl SculptSession {
                 < -0.5 * candidate.double_area * baseline.double_area
     }
 
+    /// Whether `now` collapsed to the collapse floor or reversed past 120 degrees from `pre`.
     pub(super) fn triangle_flipped(pre: TriangleMeasure, now: TriangleMeasure) -> bool {
         let pre_area_squared = pre.cross.dot(pre.cross);
         let collapsed = pre_area_squared > 1e-24
@@ -42,7 +43,10 @@ impl SculptSession {
     }
 
     /// Whether `candidate` may replace `baseline`: shape floors hold and winding did not reverse.
-    pub fn triangle_final_is_safe(baseline: [DVec3; 3], candidate: [DVec3; 3]) -> bool {
+    pub(in crate::sculpt_session) fn triangle_final_is_safe(
+        baseline: [DVec3; 3],
+        candidate: [DVec3; 3],
+    ) -> bool {
         Self::triangle_final_is_safe_measured(
             TriangleMeasure::new(baseline),
             TriangleMeasure::new(candidate),

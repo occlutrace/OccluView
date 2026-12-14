@@ -1,5 +1,5 @@
 //! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
-//! Region build, weights, the pre-dab snapshot, operation budgets and guards live in the parent modules.
+//! Region build, weights and pre-dab snapshot in `super`; budgets in `remesh`, guards in `guards`.
 
 use super::*;
 use crate::hash::FxHashMap;
@@ -384,7 +384,7 @@ impl SculptSession {
         let point = centroid * (1.0 / total);
         let mut proposals = std::mem::take(&mut self.proposals);
         proposals.clear();
-        // Phase one is read-only: walls and budgets need the session mutable, so they wait.
+        // The displacement and clamp loops read pre-dab positions; writes happen afterwards.
         let displacements: Vec<(u32, DVec3)> = {
             let surface = LiveGroupSurface { session: &*self };
             let mut out = Vec::with_capacity(weighted.len());

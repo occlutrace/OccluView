@@ -1,7 +1,10 @@
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
-/// Report a GPU-test skip on stderr, or fail when `OCCLUVIEW_REQUIRE_GPU_TESTS` is not `0`.
-#[allow(clippy::panic, clippy::print_stderr)]
+/// Report a GPU-test skip on stderr as `SKIPPED (<reason>): <test_name>`, replacing line breaks in
+/// `reason` with spaces. Fails instead when `OCCLUVIEW_REQUIRE_GPU_TESTS` is set to any value
+/// other than `0`; an unset variable allows the skip.
+// A skipped GPU test reports on stderr; a required test fails through the assert.
+#[expect(clippy::print_stderr)]
 pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
     let reason = reason.replace(['\n', '\r'], " ");
     let may_skip = std::env::var_os("OCCLUVIEW_REQUIRE_GPU_TESTS").is_none_or(|value| value == "0");
@@ -12,8 +15,21 @@ pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
     eprintln!("SKIPPED ({reason}): {test_name}");
 }
 
-/// Serialize renderer tests behind one process-wide lock; `runtime_name` is one path component.
+/// Serialize renderer tests behind one process-wide lock. On Unix, the first call per process
+/// ensures the private (0700) runtime directory named from its `runtime_name` exists, reusing an
+/// existing directory, and records it; later calls reuse that recorded directory regardless of
+/// their `runtime_name`, and each call sets `XDG_RUNTIME_DIR` when it is unset. Other platforms
+/// validate the name and only take the lock. A poisoned lock is recovered. `runtime_name` must be
+/// one non-empty path component without path separators and not `.` or `..`; a symlinked runtime
+/// directory is refused.
 pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> {
+    assert!(
+        !runtime_name.is_empty()
+            && !runtime_name.contains(['/', '\\'])
+            && runtime_name != "."
+            && runtime_name != "..",
+        "runtime_name must be one path component"
+    );
     static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     let guard = RENDER_TEST_LOCK
         .get_or_init(|| Mutex::new(()))
@@ -24,8 +40,6 @@ pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> 
 }
 
 #[cfg(unix)]
-// Test setup failures are the intended outcome.
-#[allow(clippy::panic)]
 fn ensure_test_runtime_dir(runtime_name: &str) {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     use std::path::PathBuf;
@@ -103,6 +117,40 @@ mod tests {
 
         assert!(result.is_err(), "a symlinked runtime dir must be refused");
         assert_eq!(mode, 0o750, "the symlink target permissions must not change");
+    }
+
+    #[test]
+    fn runtime_name_with_a_path_separator_is_rejected() {
+        let unique = format!(
+            "escape-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("system clock after the Unix epoch")
+                .as_nanos()
+        );
+        let runtime_name = format!("nested/{unique}");
+        let escaped = std::env::temp_dir()
+            .join("occluview-nested")
+            .join(format!("{unique}-wgpu-runtime"));
+        let result = std::panic::catch_unwind(|| acquire_render_test_guard(&runtime_name));
+
+        assert!(result.is_err(), "a separator in runtime_name must be rejected");
+        assert!(
+            !escaped.exists(),
+            "no runtime directory may be created for a runtime name with a separator"
+        );
+    }
+
+    #[test]
+    fn empty_dot_and_dotdot_runtime_names_are_rejected() {
+        for invalid in ["", ".", ".."] {
+            let result = std::panic::catch_unwind(|| acquire_render_test_guard(invalid));
+            assert!(
+                result.is_err(),
+                "invalid runtime_name {invalid:?} must be rejected"
+            );
+        }
     }
 
     #[test]

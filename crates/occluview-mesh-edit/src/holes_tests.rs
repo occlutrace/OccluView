@@ -1,5 +1,6 @@
 //! Hole-filling tests: pinched rims, selection gating, mm perimeter cap.
 
+use crate::tests::open_edge_count;
 use crate::{
     fill_holes, fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions,
     MeshTopology,
@@ -11,24 +12,6 @@ fn tri_mesh(vertices: Vec<EditVertex>, indices: Vec<u32>) -> MeshEditBuffers {
         indices,
         topology: MeshTopology::TriangleMesh,
     }
-}
-
-/// Directed edges without a reverse twin; 0 means watertight.
-fn boundary_edge_count(indices: &[u32]) -> usize {
-    let mut directed = std::collections::HashSet::new();
-    for triangle in indices.as_chunks::<3>().0 {
-        for edge in [
-            (triangle[0], triangle[1]),
-            (triangle[1], triangle[2]),
-            (triangle[2], triangle[0]),
-        ] {
-            directed.insert(edge);
-        }
-    }
-    directed
-        .iter()
-        .filter(|(a, b)| !directed.contains(&(*b, *a)))
-        .count()
 }
 
 fn two_bowls_sharing_a_pinch_vertex() -> MeshEditBuffers {
@@ -89,7 +72,7 @@ fn adjacent_pinched_rims_both_close() {
     let result = fill_holes(&mesh, None, options).expect("close adjacent holes");
     assert_eq!(result.report.filled_holes, 2);
     assert!(result.report.warnings.is_empty());
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 }
 
 #[test]
@@ -97,17 +80,23 @@ fn lasso_majority_selection_closes_a_large_rim() {
     let mesh = fan_mesh(64, 1.0);
     let tight = MeshEditOptions {
         max_boundary_loop: 10,
+        protect_scan_border: false,
         ..MeshEditOptions::default()
     };
 
     let unselected = fill_holes(&mesh, None, tight).expect("unselected large rim");
     assert_eq!(unselected.report.filled_holes, 0);
     assert_eq!(unselected.report.warnings.len(), 1);
+    assert_eq!(
+        unselected.report.skipped_oversize_rims, 1,
+        "the unselected rim exceeds max_boundary_loop"
+    );
 
+    // A selection raises the edge cap to `CLOSE_HOLES_EDGE_CEILING`, above this rim.
     let selection = first_n_selected(64, 64);
     let selected = fill_holes(&mesh, Some(&selection), tight).expect("selected large rim");
     assert_eq!(selected.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&selected.mesh.indices), 0);
+    assert_eq!(open_edge_count(&selected.mesh), 0);
 }
 
 #[test]
@@ -141,6 +130,7 @@ fn mm_perimeter_cap_gates_the_unselected_button() {
 
     let skipped = fill_holes(&over, None, capped).expect("over mm cap");
     assert_eq!(skipped.report.filled_holes, 0);
+    assert_eq!(skipped.report.skipped_oversize_rims, 1);
     assert_eq!(skipped.report.warnings.len(), 1);
 }
 
@@ -149,11 +139,13 @@ fn selection_respects_the_mm_perimeter_cap_when_enabled() {
     let mesh = fan_mesh(16, 1.0);
     let tiny_cap = MeshEditOptions {
         max_rim_perimeter_mm: Some(5.0),
+        protect_scan_border: false,
         ..MeshEditOptions::default()
     };
 
     let button = fill_holes(&mesh, None, tiny_cap).expect("button over mm cap");
     assert_eq!(button.report.filled_holes, 0);
+    assert_eq!(button.report.skipped_oversize_rims, 1);
 
     let selection = first_n_selected(16, 16);
     let lasso = fill_holes(&mesh, Some(&selection), tiny_cap).expect("selected rim exceeds mm cap");
@@ -175,7 +167,7 @@ fn default_options_leave_mm_gating_off() {
     };
     let result = fill_holes(&mesh, None, options).expect("no mm cap");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 }
 
 #[test]
@@ -186,8 +178,15 @@ fn lone_triangle_rim_is_never_capped_with_its_reverse_twin() {
         EditVertex::at([0.0, 1.0, 0.0]),
     ];
     let mesh = tri_mesh(vertices, vec![0, 1, 2]);
-    let result =
-        fill_holes(&mesh, None, MeshEditOptions::default()).expect("fill runs on a lone triangle");
+    let options = MeshEditOptions {
+        protect_scan_border: false,
+        ..MeshEditOptions::default()
+    };
+    let result = fill_holes(&mesh, None, options).expect("fill runs on a lone triangle");
+    assert_eq!(
+        result.report.skipped_damaged_rims, 1,
+        "the rim reaches the capper and is refused"
+    );
     assert_eq!(
         result.report.filled_holes, 0,
         "the reverse-twin cap must be refused"

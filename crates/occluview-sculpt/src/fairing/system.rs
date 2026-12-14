@@ -10,7 +10,7 @@ pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
 
 /// Surface geometry the fairing solve reads; indices are below `vertex_count`.
 pub trait FairingSurface {
-    /// Number of vertices addressable by index.
+    /// Vertex count; every vertex id passed to the other methods is below it.
     fn vertex_count(&self) -> usize;
     /// Vertex position in millimeters.
     fn position(&self, vertex: u32) -> DVec3;
@@ -21,7 +21,8 @@ pub trait FairingSurface {
 }
 
 /// Reusable buffers for repeated fairing solves. A full solve warm-starts from the
-/// previous one when `feature_size_mm` matches bit for bit.
+/// previous full solve when `feature_size_mm` matches bit for bit; brush passes
+/// clear the stored start, and a fresh scratch gives an independent result.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,
@@ -132,8 +133,9 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x.dot(*y)).sum()
 }
 
-/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that moves.
-/// Non-finite or unchanged targets are omitted; invalid input leaves `out` empty.
+/// Fair one selection into `out` as moved `(vertex, target)` pairs in millimeters;
+/// weights in `0..=1` (zero holds) scale displacement; `feature_size_mm` is the detail
+/// size in millimeters; non-finite or unchanged targets are omitted; invalid input clears `out`.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -180,6 +182,8 @@ pub(super) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
     out
 }
 
+/// True when `selection` is non-empty, every weight is finite in `0..=1`, and
+/// every selected vertex and neighbor id is below `vertex_count`.
 pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -196,11 +200,12 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
         })
 }
 
-pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
+/// Reset touched slots, then map each selected vertex to its row in `scratch`.
+fn map_selection_slots<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
     scratch: &mut FairingScratch,
-) -> Vec<(u32, f64)> {
+) {
     for &vertex in &scratch.touched {
         if let Some(slot) = scratch.slot_of.get_mut(vertex as usize) {
             *slot = u32::MAX;
@@ -212,6 +217,15 @@ pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
         scratch.slot_of[vertex as usize] = row as u32;
         scratch.touched.push(vertex);
     }
+}
+
+/// Reverse breadth-first order per movable component, neighbors by (degree, id); zero weights last.
+pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
+    surface: &S,
+    selection: &[(u32, f64)],
+    scratch: &mut FairingScratch,
+) -> Vec<(u32, f64)> {
+    map_selection_slots(surface, selection, scratch);
 
     let mut degree = vec![0usize; selection.len()];
     for (row, &(vertex, weight)) in selection.iter().enumerate() {
@@ -286,18 +300,7 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
     scratch: &mut FairingScratch,
 ) -> Option<FairingSystem> {
     let count = selection.len();
-    let vertex_count = surface.vertex_count();
-    for &vertex in &scratch.touched {
-        if let Some(slot) = scratch.slot_of.get_mut(vertex as usize) {
-            *slot = u32::MAX;
-        }
-    }
-    scratch.slot_of.resize(vertex_count, u32::MAX);
-    scratch.touched.clear();
-    for (row, &(vertex, _)) in selection.iter().enumerate() {
-        scratch.slot_of[vertex as usize] = row as u32;
-        scratch.touched.push(vertex);
-    }
+    map_selection_slots(surface, selection, scratch);
     let FairingSystem {
         mut row_start,
         mut column,
@@ -449,6 +452,29 @@ mod tests {
         let mut out = vec![(0, DVec3::X)];
         fair_selection(&surface, &[(0, 0.0), (1, 0.0)], 1.0, &mut scratch, &mut out);
         assert!(out.is_empty());
+    }
+
+    #[test]
+    fn non_positive_or_non_finite_feature_size_leaves_out_empty() {
+        let surface = GridSurface {
+            positions: vec![DVec3::ZERO; 2],
+            neighbors: vec![vec![1], vec![0]],
+        };
+        let mut scratch = FairingScratch::default();
+        for feature_size_mm in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let mut out = vec![(0, DVec3::X)];
+            fair_selection(
+                &surface,
+                &[(0, 1.0), (1, 1.0)],
+                feature_size_mm,
+                &mut scratch,
+                &mut out,
+            );
+            assert!(
+                out.is_empty(),
+                "feature size {feature_size_mm} must leave out empty"
+            );
+        }
     }
 
     #[cfg(feature = "parallel")]

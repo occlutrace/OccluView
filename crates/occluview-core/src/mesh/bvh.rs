@@ -8,8 +8,10 @@ use rayon::prelude::*;
 
 use super::{LiveRayPick, Vertex};
 
+/// Largest triangle count in a leaf before the build splits it.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
+/// Traversal stack capacity; median splits over u32 triangle ordinals need at most 30 levels, so every pending sibling fits.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(super) struct BvhHit {
@@ -40,12 +42,14 @@ pub(super) struct TriangleBvh {
 }
 
 impl TriangleBvh {
+    /// Resident bytes of the node and order buffers.
     pub(super) fn estimated_memory_bytes(&self) -> u64 {
         let node_bytes = self.nodes.capacity().saturating_mul(size_of::<Node>());
         let order_bytes = self.order.capacity().saturating_mul(size_of::<u32>());
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
+    /// Bytes needed to build over `triangle_count` triangles: node and order capacities plus the temporary bounds array.
     pub(super) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
@@ -83,7 +87,7 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse.
+    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse. Panics if a corner index in `indices` is at or beyond `vertices.len()`.
     pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
@@ -117,6 +121,7 @@ impl TriangleBvh {
         }
     }
 
+    /// Nearest hit against `vertices` and `indices` accepted by `keep`; nodes whose entry distance exceeds the best accepted hit are skipped.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn pick<K>(
         &self,
@@ -177,30 +182,22 @@ impl TriangleBvh {
                     {
                         continue;
                     }
-                    let base = triangle as usize * 3;
-                    let Some(corners) = ray.indices.get(base..base + 3) else {
+                    let Some((distance, point)) = hit_triangle(
+                        ray.query.vertices,
+                        ray.indices,
+                        triangle as usize,
+                        ray.query.origin,
+                        direction,
+                    ) else {
                         continue;
                     };
-                    if corners
-                        .iter()
-                        .any(|&vertex| vertex as usize >= ray.query.vertices.len())
-                    {
-                        continue;
-                    }
-                    let a = vertex_position(ray.query.vertices, corners[0]);
-                    let b = vertex_position(ray.query.vertices, corners[1]);
-                    let c = vertex_position(ray.query.vertices, corners[2]);
-                    if let Some((distance, point)) =
-                        ray_triangle(ray.query.origin, direction, a, b, c)
-                    {
-                        let nearer = best.as_ref().is_none_or(|hit| distance < hit.distance);
-                        if nearer && keep(point) {
-                            best = Some(BvhHit {
-                                triangle_index: triangle as usize,
-                                point,
-                                distance,
-                            });
-                        }
+                    let nearer = best.as_ref().is_none_or(|hit| distance < hit.distance);
+                    if nearer && keep(point) {
+                        best = Some(BvhHit {
+                            triangle_index: triangle as usize,
+                            point,
+                            distance,
+                        });
                     }
                 }
             } else if depth + 2 <= stack.len() {
@@ -212,6 +209,7 @@ impl TriangleBvh {
         best
     }
 
+    /// Nearest hit accepted by `keep`: triangle ordinals from the tree skip `ray.query.dirty_triangles` by binary search, dirty ordinals are tested directly, and every tested triangle reads positions from `ray.query.vertices` and corners from `ray.indices`.
     pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
@@ -226,25 +224,13 @@ impl TriangleBvh {
             return best;
         }
         for &triangle in ray.query.dirty_triangles {
-            let Some(base) = triangle.checked_mul(3) else {
-                continue;
-            };
-            let Some(end) = base.checked_add(3) else {
-                continue;
-            };
-            let Some(corners) = ray.indices.get(base..end) else {
-                continue;
-            };
-            if corners
-                .iter()
-                .any(|&vertex| vertex as usize >= ray.query.vertices.len())
-            {
-                continue;
-            }
-            let a = vertex_position(ray.query.vertices, corners[0]);
-            let b = vertex_position(ray.query.vertices, corners[1]);
-            let c = vertex_position(ray.query.vertices, corners[2]);
-            let Some((distance, point)) = ray_triangle(ray.query.origin, direction, a, b, c) else {
+            let Some((distance, point)) = hit_triangle(
+                ray.query.vertices,
+                ray.indices,
+                triangle,
+                ray.query.origin,
+                direction,
+            ) else {
                 continue;
             };
             if keep(point) && best.as_ref().is_none_or(|hit| distance < hit.distance) {
@@ -257,6 +243,28 @@ impl TriangleBvh {
         }
         best
     }
+}
+
+fn hit_triangle(
+    vertices: &[Vertex],
+    indices: &[u32],
+    triangle: usize,
+    origin: Vec3,
+    direction: Vec3,
+) -> Option<(f32, Vec3)> {
+    let base = triangle.checked_mul(3)?;
+    let end = base.checked_add(3)?;
+    let corners = indices.get(base..end)?;
+    if corners
+        .iter()
+        .any(|&vertex| vertex as usize >= vertices.len())
+    {
+        return None;
+    }
+    let a = vertex_position(vertices, corners[0]);
+    let b = vertex_position(vertices, corners[1]);
+    let c = vertex_position(vertices, corners[2]);
+    ray_triangle(origin, direction, a, b, c)
 }
 
 struct TriangleBounds {

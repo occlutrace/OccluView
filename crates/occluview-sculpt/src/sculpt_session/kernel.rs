@@ -1,9 +1,10 @@
 //! One dab of a stroke: prepare the footprint, run the brush solver, remesh and
 //! run per-dab maintenance.
 
+use occluview_geometry::closest_point_on_triangle;
+
 use super::*;
 use super::sheet::smoothstep;
-use occluview_geometry::closest_point_on_triangle;
 
 mod clay;
 mod densify;
@@ -102,9 +103,12 @@ impl SculptSession {
         self.after_dab_maintenance()
     }
 
-    /// Validate `dab`, reseed a stale hit, build and snapshot the footprint; `false` rejects before any edit.
+    /// Validate `dab`, reseed a stale hit, build and snapshot the footprint;
+    /// `false` leaves the mesh unchanged.
     pub(super) fn prepare_dab(&mut self, dab: &Dab) -> bool {
         self.wall_facing = None;
+        self.dab_groups.clear();
+        self.region_points.clear();
         if !dab.center.is_finite()
             || !dab.view.is_finite()
             || !dab.radius.is_finite()
@@ -166,7 +170,7 @@ impl SculptSession {
         );
     }
 
-    /// Rebuild the brush grid when its cell size no longer suits `radius`.
+    /// Record `radius` on the first call; rebuild when `radius` leaves its build window.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;
@@ -182,7 +186,7 @@ impl SculptSession {
 
     /// Flood the footprint connected to the seed; the walk stops where the carried sheet normal flips.
     #[allow(clippy::too_many_lines)]
-    pub(super) fn build_region(
+    fn build_region(
         &mut self,
         seed_triangle: u32,
         center: DVec3,
@@ -336,7 +340,7 @@ impl SculptSession {
     }
 
     /// Weight every region point into `out`, keeping positive weights in region order.
-    pub(super) fn weigh_region_into(
+    fn weigh_region_into(
         region: &[SurfacePoint],
         out: &mut Vec<(u32, f64)>,
         weigh: impl Fn(SurfacePoint) -> f64 + Sync,
@@ -366,7 +370,7 @@ impl SculptSession {
         self.stamp_weight_at(point, dab) * self.sheet_share(point.group)
     }
 
-    pub(super) fn stamp_weight_at(&self, point: SurfacePoint, dab: &Dab) -> f64 {
+    fn stamp_weight_at(&self, point: SurfacePoint, dab: &Dab) -> f64 {
         let position = self.group_v(point.group);
         let f = if self.path_is_active() {
             self.path_mean_stamp(position, dab.radius)

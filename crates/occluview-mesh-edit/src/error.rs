@@ -38,14 +38,15 @@ pub enum BridgeSplitError {
     #[error(transparent)]
     Mesh(#[from] MeshEditError),
 
-    /// The disc plane or kerf settings are not finite and physically meaningful.
+    /// The disc center, normal, kerf, or radius settings are non-finite, non-positive,
+    /// degenerate, or out of range.
     #[error("invalid bridge split request: {reason}")]
     InvalidRequest {
         /// Detail naming the rejected request field.
         reason: String,
     },
 
-    /// The source mesh has no triangles.
+    /// The mesh has no triangles.
     #[error("bridge split requires a non-empty triangle mesh")]
     EmptyInput,
 
@@ -63,7 +64,7 @@ pub enum BridgeSplitError {
         components: usize,
     },
 
-    /// The source is open, non-manifold, or inconsistently oriented.
+    /// The mesh is open, non-manifold, or inconsistently oriented.
     #[error(
         "bridge split requires a closed oriented manifold (boundary edges: {boundary_edges}, non-manifold edges: {non_manifold_edges}, inconsistent edges: {inconsistent_winding_edges}, non-manifold vertices: {non_manifold_vertices})"
     )]
@@ -82,29 +83,29 @@ pub enum BridgeSplitError {
     #[error("separator disc does not intersect the bridge")]
     NoIntersection,
 
-    /// The disc grazes the bridge instead of crossing its full cross-section.
+    /// The mesh does not extend past both kerf-slab faces, or clipping leaves a side without faces or cut edges.
     #[error("separator disc only touches the bridge; move it farther into the connector")]
     TangentContact,
 
-    /// The radius needed to span the bridge exceeds the configured ceiling.
+    /// The required separator radius exceeds the configured ceiling.
     #[error(
         "required separator radius {required_radius_mm:.3} mm exceeds the {max_radius_mm:.3} mm limit"
     )]
     DiscLimitExceeded {
-        /// Radius needed to span the full kerf cross-section, in millimeters.
+        /// Radius needed to cover the kerf cross-section plus a clearance margin, in millimeters.
         required_radius_mm: f32,
         /// Configured upper bound on the disc radius, in millimeters.
         max_radius_mm: f32,
     },
 
-    /// The selected disc radius cannot span the bridge cross-section.
+    /// The selected disc radius is below the radius needed for the cut.
     #[error(
         "separator disc radius {disc_radius_mm:.3} mm is below the {required_radius_mm:.3} mm needed to split the bridge"
     )]
     DiscTooSmall {
         /// Radius selected for the separator disc, in millimeters.
         disc_radius_mm: f32,
-        /// Radius needed to span the full kerf cross-section, in millimeters.
+        /// Radius needed to cover the kerf cross-section plus a clearance margin, in millimeters.
         required_radius_mm: f32,
     },
 
@@ -122,7 +123,7 @@ pub enum BridgeSplitError {
         reason: String,
     },
 
-    /// A capped side failed final manufacturability validation.
+    /// A capped output part failed validation as a non-empty closed oriented manifold.
     #[error("invalid bridge split output {side}: {reason}")]
     InvalidOutput {
         /// Which part failed, such as `Part A` or `Part B`.
@@ -131,10 +132,10 @@ pub enum BridgeSplitError {
         reason: String,
     },
 
-    /// The split parts are closer than the requested kerf.
+    /// Projected separation plus the position tolerance is below the requested kerf.
     #[error("bridge split gap {observed_mm:.4} mm is below requested {requested_mm:.4} mm")]
     SeparationViolation {
-        /// Measured gap between the parts, in millimeters.
+        /// Projected gap between the parts along the disc normal, clamped to zero, in millimeters.
         observed_mm: f32,
         /// Minimum gap requested as the kerf, in millimeters.
         requested_mm: f32,
@@ -145,7 +146,7 @@ pub enum BridgeSplitError {
 mod tests {
     use super::*;
 
-    fn every_mesh_edit_variant_is_listed(error: &MeshEditError) {
+    fn match_every_mesh_edit_variant(error: &MeshEditError) {
         match error {
             MeshEditError::UnsupportedPointCloud
             | MeshEditError::InvalidSelectionLength { .. }
@@ -154,7 +155,7 @@ mod tests {
         }
     }
 
-    fn every_bridge_split_variant_is_listed(error: &BridgeSplitError) {
+    fn match_every_bridge_split_variant(error: &BridgeSplitError) {
         match error {
             BridgeSplitError::Mesh(_)
             | BridgeSplitError::InvalidRequest { .. }
@@ -189,11 +190,11 @@ mod tests {
             },
         ];
         for variant in &variants {
-            every_mesh_edit_variant_is_listed(variant);
+            match_every_mesh_edit_variant(variant);
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
-                !message.contains("occlu-") && !message.contains("occlu_"),
+                !message.contains("occluview-") && !message.contains("occluview_"),
                 "operator message names an internal crate: {message:?}"
             );
         }
@@ -241,11 +242,11 @@ mod tests {
             },
         ];
         for variant in &variants {
-            every_bridge_split_variant_is_listed(variant);
+            match_every_bridge_split_variant(variant);
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
-                !message.contains("occlu-") && !message.contains("occlu_"),
+                !message.contains("occluview-") && !message.contains("occluview_"),
                 "operator message names an internal crate: {message:?}"
             );
         }

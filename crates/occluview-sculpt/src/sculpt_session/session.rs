@@ -1,17 +1,26 @@
 //! Session construction, accessors, scratch helpers, the wall-thickness memo and dab safety
 //! checks. Stroke and undo logic live in `history.rs`.
 
+use glam::{DVec3, Vec3};
+
 use super::*;
 use crate::TopologyRevision;
 
 /// Fallback and maximum opposing-wall thickness reading, in millimeters.
 const WALL_PROBE_CAP_MM: f64 = 10.0;
+
+/// Cone rays sampled per probe point.
 const WALL_PROBE_RAYS: usize = 8;
+
+/// Maximum cone-ray tilt from the surface normal, in degrees.
 const WALL_PROBE_CONE_DEG: f64 = 30.0;
+
+/// Material-pose drift, in millimeters, up to which a memoized reading is reused.
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {
-    /// Open a session over a welded triangle mesh in millimetres.
+    /// Open a session over a welded triangle mesh in millimeters.
+    /// Returns the [`crate::SculptInputError`] from [`SurfaceTopology::new`] for invalid buffers.
     #[expect(
         clippy::too_many_lines,
         reason = "one constructor fills every session field in one place"
@@ -214,12 +223,12 @@ impl SculptSession {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
-    /// Enable the shape-preserve skirt for subsequent deposit and flatten dabs.
+    /// Enable the shape-preserve skirt for Deposit, Erode and Flatten dabs until changed.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
 
-    /// Vertex position, millimetres.
+    /// Vertex position in millimeters.
     #[inline]
     pub(super) fn v(&self, i: u32) -> DVec3 {
         let k = i as usize * 3;
@@ -327,7 +336,6 @@ impl SculptSession {
     }
 
     fn refresh_all_display_normals(&mut self) {
-        use glam::Vec3;
         use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 
         let vertex_count = self.verts.len() / 3;
@@ -365,7 +373,8 @@ impl SculptSession {
         }
     }
 
-    /// Elapsed time since the previous dab, in milliseconds; the dose clamps to one interval.
+    /// Elapsed time since the previous dab, in milliseconds. The dose clamps to
+    /// `0..=1` of one full interval; non-finite input gives no dose.
     pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
         self.dab_dose = if elapsed_ms.is_finite() {
             (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)
@@ -453,8 +462,8 @@ impl SculptSession {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at most
-    /// `budget` uncached groups and returning the number of fresh readings.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
+    /// at most `budget` uncached groups; invalid arguments return 0. Returns the fresh count.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -598,7 +607,7 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face passes [`Self::triangle_final_is_safe`] against its baseline.
+    /// True when every live face passes `triangle_final_is_safe` against its baseline.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;
@@ -649,21 +658,11 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     component
 }
 
+#[derive(Clone)]
 pub(super) struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,
     next: u32,
-}
-
-/// Restarts at the first group; `GroupGrid::build` clones before consuming.
-impl Clone for GroupPositionIter<'_> {
-    fn clone(&self) -> Self {
-        GroupPositionIter {
-            verts: self.verts,
-            topology: self.topology,
-            next: 0,
-        }
-    }
 }
 
 impl Iterator for GroupPositionIter<'_> {

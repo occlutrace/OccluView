@@ -1,8 +1,10 @@
-//! STL reading: binary when the length matches an 80-byte header, a count and 50-byte
-//! records; ASCII when the first bytes look textual; otherwise binary.
+//! STL reading: binary when the byte length matches an 80-byte header, a little-endian count
+//! and 50-byte records; ASCII when `solid` plus whitespace leads and the first 512 bytes
+//! hold no control byte but whitespace; else binary. A leading UTF-8 BOM is tolerated.
+
+use occluview_core::Mesh;
 
 use crate::error::FormatError;
-use occluview_core::Mesh;
 
 const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
 
@@ -57,7 +59,7 @@ pub(crate) fn read_admitted(
     }
 }
 
-/// Whether `bytes` is exactly a binary STL: header, count, and 50-byte records.
+/// Whether `bytes` has the binary STL length: 80-byte header, count and 50-byte records.
 pub(crate) fn binary_layout_matches(bytes: &[u8]) -> bool {
     const HEADER: usize = 80;
     const COUNT: usize = 4;

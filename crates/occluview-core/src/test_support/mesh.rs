@@ -34,6 +34,7 @@ pub fn two_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
 }
 
 /// Square spanning `-1..=1` in X and Y, split into two triangles.
+/// Returns `None` if the mesh data is rejected.
 pub fn quad_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),
@@ -71,7 +72,7 @@ pub fn colored_uv_triangle_mesh(name: Option<&str>) -> Result<Mesh, CoreError> {
 }
 
 /// Five-by-three vertex grid raised in the middle row, for coarse relief tests.
-// The 5x3 fixture grid keeps every index and coordinate in range.
+// The 5x3 grid keeps every index in u32 range and every coordinate exact in f32.
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 pub fn coarse_ridge_mesh() -> Result<Mesh, CoreError> {
     let mut vertices = Vec::new();

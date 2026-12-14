@@ -21,6 +21,7 @@ const SOLVE_TOLERANCE: f64 = 1e-4;
 /// Settlement threshold in mm for the scaled residual and the largest projected step.
 const SOLVE_SETTLED_MM: f64 = 1.0e-7;
 
+/// Cap on CG iterations per solve, outer contact passes, and each projected CG call.
 const MAX_SOLVE_STEPS: usize = 192;
 
 const MIN_VERTEX_AREA_MM2: f64 = 1e-9;

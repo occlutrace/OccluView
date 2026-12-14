@@ -1,17 +1,19 @@
 //! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records; refuses trailing or partial data and tolerates an overstated count.
 
+use glam::Vec3;
+use rayon::prelude::*;
+
+use occluview_core::{Mesh, Vertex};
+
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
-use glam::Vec3;
-use occluview_core::{Mesh, Vertex};
-use rayon::prelude::*;
 
 const HEADER_SIZE: usize = 80;
 const COUNT_SIZE: usize = 4;
 const TRIANGLE_SIZE: usize = 50;
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
-/// Read a binary STL from `bytes`.
+/// Read a binary STL from `bytes`; the binary layout must already be selected, and no BOM is stripped.
 ///
 /// # Errors
 /// Returns `Err` on truncated or trailing data, a non-finite coordinate, budget overflow, or a mesh build failure.

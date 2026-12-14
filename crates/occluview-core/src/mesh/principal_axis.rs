@@ -11,8 +11,8 @@ pub struct PrincipalFrame {
     pub axes: [Vec3; 3],
 }
 
-/// Frame of the finite positions in `points`, in millimetres; the iterator is traversed
-/// twice and must yield the same sequence. `None` under three finite points.
+/// Frame of the finite positions in `points`, in millimeters; the iterator is traversed
+/// twice and must yield the same sequence. `None` with fewer than three finite points, a scatter eigenvalue at or below 1e-12, or an axis that cannot be normalized.
 #[must_use]
 pub(super) fn principal_frame(
     points: impl Iterator<Item = Vec3> + Clone,

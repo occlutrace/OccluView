@@ -60,10 +60,18 @@ fn mac_command_modifier_is_not_doubled() {
 }
 
 #[test]
-fn mac_command_modifier_is_not_doubled_for_ctrl_slash_glyph() {
+fn non_mac_shortcut_text_collapses_command_pairs() {
     assert_eq!(
-        super::platform_shortcut_text_for("Ctrl/⌘+Shift", true),
-        "⌘+Shift"
+        super::platform_shortcut_text_for("Ctrl/Command+drag", false),
+        "Ctrl+drag"
+    );
+    assert_eq!(
+        super::platform_shortcut_text_for("Ctrl/⌘+Shift", false),
+        "Ctrl+Shift"
+    );
+    assert_eq!(
+        super::platform_shortcut_text_for("Strg/⌘+Ziehen", false),
+        "Strg+Ziehen"
     );
 }
 

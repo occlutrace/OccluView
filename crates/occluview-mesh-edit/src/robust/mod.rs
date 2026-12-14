@@ -2,7 +2,10 @@
 //!
 //! All meshes are indexed triangles in millimeters. `prepare_robust_solid`
 //! recovers closed shells, unions overlapping additive shells, subtracts contained
-//! voids, and rejects input that is not a closed solid. Failures are `RobustCsgError`.
+//! voids, and rejects input that is not a closed solid. A split removes a finite
+//! separator disc and returns the two logical sides with physical-component and
+//! cut-loop counts; `validate_separator_clearance` rejects a closed mesh that
+//! enters the tolerance-shrunk disc. Failures are `RobustCsgError`.
 
 use thiserror::Error;
 
@@ -48,16 +51,17 @@ pub struct RobustSplit {
     pub report: RobustSplitReport,
 }
 
-/// Finite separator geometry in world space, in millimeters.
+/// Finite cylindrical separator in world space; positions and lengths are in millimeters.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct SeparatorDisc {
-    /// Disc center in world space, in millimeters.
+    /// Finite disc center in world space, in millimeters.
     pub center: [f64; 3],
-    /// Direction from Part B towards Part A; normalized by the split operations.
+    /// Input direction from Part B towards Part A; requires finite components and a finite
+    /// length above `f64::EPSILON`; split and clearance operations normalize it.
     pub normal: [f64; 3],
-    /// Removed slab thickness in millimeters, centered on the disc plane.
+    /// Positive finite removed slab thickness in millimeters, centered on the disc plane.
     pub kerf_mm: f64,
-    /// Disc radius in millimeters.
+    /// Positive finite disc radius in millimeters.
     pub radius_mm: f64,
 }
 
@@ -88,10 +92,11 @@ pub enum RobustCsgError {
     /// One physical component reaches both sides of the removed slab.
     #[error("physical result component {component} spans the separator kerf")]
     KerfSpanningComponent {
-        /// Index of the offending component in result order.
+        /// Index of the offending component in kernel decomposition order across all transformed
+        /// source solids, before parts are sorted by bounds.
         component: usize,
     },
-    /// The result mesh intersects the separator clearance, or the volume is not finite.
+    /// A tested mesh intersects the tolerance-shrunk separator, or the clearance overlap volume is not finite.
     #[error("result mesh intersects the interior of the separator clearance")]
     SeparatorClearanceLost,
     /// An inward shell is not a proper cavity of the additive solids.
@@ -102,7 +107,8 @@ pub enum RobustCsgError {
         /// Why the shell is unsupported.
         reason: String,
     },
-    /// The placement transform is singular, ill-conditioned, or maps to non-finite positions.
+    /// The placement transform has non-finite entries, a zero, non-finite or ill-conditioned
+    /// linear part, or maps to non-finite positions.
     #[error("invalid robust CSG placement transform: {reason}")]
     InvalidTransform {
         /// What is wrong with the transform.
@@ -156,6 +162,7 @@ pub use disc_split::{
     normalize_closed_mesh, split_prepared_with_separator_disc, split_with_separator_disc,
     validate_separator_clearance,
 };
+
 pub use prepared_solid::{prepare_robust_solid, PreparedRobustSolid};
 
 #[cfg(test)]

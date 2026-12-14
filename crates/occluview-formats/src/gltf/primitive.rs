@@ -294,4 +294,99 @@ mod tests {
         );
         assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0]);
     }
+
+    #[test]
+    fn non_indexed_vertex_count_not_divisible_by_three_is_refused() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "buffers": [{ "byteLength": 48 }],
+            "bufferViews": [{ "buffer": 0, "byteLength": 48 }],
+            "accessors": [{
+                "bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"
+            }]
+        }))
+        .expect("four positions");
+        let primitive = schema::Primitive {
+            targets: Vec::new(),
+            attributes: schema::VertexAttributes {
+                position: Some(0),
+                ..schema::VertexAttributes::default()
+            },
+            indices: None,
+            mode: None,
+            material: None,
+        };
+        let mut builder = MeshBuilder::new();
+        let error = emit_primitive(
+            &doc,
+            &primitive,
+            Mat4::IDENTITY,
+            &[0_u8; 48],
+            &mut builder,
+        )
+        .expect_err("four unindexed vertices cannot form triangles");
+        assert!(
+            error.to_string().contains("not divisible by 3"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_singular_transform_leaves_normals_unchanged() {
+        let transform = Mat4::from_scale(Vec3::new(1.0, 0.0, 1.0));
+        let actual = normal_transform_for(transform).transform_vector3(Vec3::X.as_dvec3());
+        assert_eq!(actual, Vec3::X.as_dvec3());
+    }
+
+    #[test]
+    fn a_primitive_without_positions_is_refused() {
+        let doc: schema::Document =
+            serde_json::from_value(serde_json::json!({})).expect("empty document");
+        let primitive = schema::Primitive {
+            targets: Vec::new(),
+            attributes: schema::VertexAttributes::default(),
+            indices: None,
+            mode: None,
+            material: None,
+        };
+        let mut builder = MeshBuilder::new();
+        let error = emit_primitive(&doc, &primitive, Mat4::IDENTITY, &[], &mut builder)
+            .expect_err("a primitive without POSITION is malformed");
+        assert!(error.to_string().contains("no POSITION"), "{error}");
+    }
+
+    #[test]
+    fn a_transformed_non_finite_position_is_refused() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "buffers": [{ "byteLength": 36 }],
+            "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+            "accessors": [{
+                "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"
+            }]
+        }))
+        .expect("a position stream");
+        let primitive = schema::Primitive {
+            targets: Vec::new(),
+            attributes: schema::VertexAttributes {
+                position: Some(0),
+                ..schema::VertexAttributes::default()
+            },
+            indices: None,
+            mode: None,
+            material: None,
+        };
+        let mut bytes = Vec::new();
+        for _ in 0..9 {
+            bytes.extend_from_slice(&f32::MAX.to_le_bytes());
+        }
+        let mut builder = MeshBuilder::new();
+        let error = emit_primitive(
+            &doc,
+            &primitive,
+            Mat4::from_scale(Vec3::new(2.0, 1.0, 1.0)),
+            &bytes,
+            &mut builder,
+        )
+        .expect_err("a position that overflows f32 after the transform must be refused");
+        assert!(error.to_string().contains("not finite"), "{error}");
+    }
 }

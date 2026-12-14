@@ -457,6 +457,38 @@ fn non_normalizable_finite_disc_normal_is_rejected_as_invalid_input() {
 }
 
 #[test]
+fn invalid_disc_geometry_is_rejected_as_invalid_input() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
+    let prepared = prepare_robust_solid(&mesh).expect("prepared box");
+    let invalid = [
+        SeparatorDisc {
+            center: [f64::NAN, 0.0, 0.0],
+            ..bridge_disc()
+        },
+        SeparatorDisc {
+            normal: [0.0; 3],
+            ..bridge_disc()
+        },
+        SeparatorDisc {
+            kerf_mm: 0.0,
+            ..bridge_disc()
+        },
+        SeparatorDisc {
+            radius_mm: f64::INFINITY,
+            ..bridge_disc()
+        },
+    ];
+
+    for disc in invalid {
+        assert!(matches!(
+            prepared.split_with_separator_disc(&identity_transform(), disc),
+            Err(RobustCsgError::InvalidInput { .. })
+        ));
+    }
+}
+
+#[test]
 fn clearance_validation_detects_volume_crossing_without_an_inside_vertex() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-0.02, -2.0, -2.0], [0.02, 2.0, 2.0]);
@@ -538,6 +570,13 @@ fn finite_discs_produce_two_closed_components_for_axis_and_oblique_normals() {
         assert!(!result.part_b.indices.is_empty());
         assert_eq!(result.part_a.indices.len() % 3, 0);
         assert_eq!(result.part_b.indices.len() % 3, 0);
+        for part in [&result.part_a, &result.part_b] {
+            prepare_robust_solid(&RobustMesh {
+                positions: part.positions.clone(),
+                indices: part.indices.clone(),
+            })
+            .expect("each finite-disc part must be a closed solid");
+        }
         let normal = DVec3::from_array(normal).normalize();
         let positive_min = result
             .part_a
@@ -561,7 +600,6 @@ fn operator_kerf_and_disc_bounds_remain_valid_and_precise() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
     let prepared = prepare_robust_solid(&mesh).expect("prepared box");
-    // Mirrors the app slider bounds: kerf 0.01 to 1.0 mm, disc radius up to 60 mm.
     for (kerf_mm, radius_mm) in [(0.01, 4.0), (1.0, 60.0)] {
         let disc = SeparatorDisc {
             center: [0.0; 3],
@@ -597,6 +635,24 @@ fn normalizing_a_quantized_mesh_keeps_a_closed_component() {
         .expect("quantized manifold remains closed");
     assert!(!normalized.positions.is_empty());
     assert!(!normalized.indices.is_empty());
+    prepare_robust_solid(&RobustMesh {
+        positions: normalized.positions.clone(),
+        indices: normalized.indices.clone(),
+    })
+    .expect("normalized output must still recover a closed shell");
+}
+
+#[test]
+fn closed_cap_without_boundary_edges_counts_as_one_loop() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
+    let part = RobustMeshPart {
+        positions: mesh.positions,
+        indices: mesh.indices,
+    };
+    let all_triangles: Vec<usize> = (0..part.indices.len() / 3).collect();
+
+    assert_eq!(count_boundary_loops(&part, &all_triangles), 1);
 }
 
 #[test]
@@ -618,5 +674,20 @@ fn malformed_kernel_triangles_are_kernel_errors() {
     assert!(matches!(
         cap_triangle_indices(&incomplete, disc, 1.0),
         Err(RobustCsgError::Kernel { .. })
+    ));
+}
+
+#[test]
+fn disc_smaller_than_the_solid_section_is_rejected_as_a_kerf_spanning_component() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-2.0; 3], [2.0; 3]);
+    let disc = SeparatorDisc {
+        radius_mm: 1.0,
+        ..bridge_disc()
+    };
+
+    assert!(matches!(
+        split_with_separator_disc(&mesh, disc),
+        Err(RobustCsgError::KerfSpanningComponent { .. })
     ));
 }

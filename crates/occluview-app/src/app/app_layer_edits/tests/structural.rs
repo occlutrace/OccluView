@@ -10,8 +10,7 @@ use super::super::{
     selection_ops::apply_selection_action,
     SelectedFaceEditContext,
 };
-use super::structural_perf::separate_directly;
-use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh};
+use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh, separate_directly};
 use crate::edit_mode::{EditModeCommand, EditModeController};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use glam::Vec3;
@@ -58,6 +57,8 @@ fn separate_two_strips_yields_two_layers_and_deterministic_order() {
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
     assert_eq!(scene.meshes()[1].mesh.triangle_count(), 2);
     assert_eq!(scene.meshes()[2].mesh.triangle_count(), 2);
+    assert_eq!(scene.meshes()[1].mesh.bbox().min.x, 0.0);
+    assert_eq!(scene.meshes()[2].mesh.bbox().min.x, 3.0);
 }
 
 #[test]
@@ -75,6 +76,12 @@ fn separate_preserves_vertex_attributes_on_components() {
         })
         .collect();
     mesh = Mesh::new(Some("grid".into()), colored, mesh.indices().to_vec()).expect("recolor");
+    let mut expected: Vec<[u8; 4]> = mesh.indices()[..6]
+        .iter()
+        .map(|&index| mesh.vertices()[index as usize].color)
+        .collect();
+    expected.sort_unstable();
+    expected.dedup();
     let mut scene = scene_with_mesh(mesh);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1]);
@@ -85,9 +92,13 @@ fn separate_preserves_vertex_attributes_on_components() {
     assert!(apply.scene_changed);
     let component = &scene.meshes()[1].mesh;
     assert_eq!(component.triangle_count(), 2);
-    for vertex in component.vertices() {
-        assert_ne!(vertex.color, [255, 255, 255, 255], "attributes were reset");
-    }
+    let mut actual: Vec<[u8; 4]> = component
+        .vertices()
+        .iter()
+        .map(|vertex| vertex.color)
+        .collect();
+    actual.sort_unstable();
+    assert_eq!(actual, expected, "component vertices keep the source colors");
 }
 
 /// `n` pairwise-disconnected triangles, so a full selection has `n` components.
@@ -312,6 +323,12 @@ fn separate_parts_get_distinct_tints_so_the_split_is_visible() {
             part.tint, source_tint,
             "a spawned part must not share the source tint (invisible split)"
         );
+    }
+    let parts: Vec<_> = scene.meshes().iter().skip(1).collect();
+    for (index, part) in parts.iter().enumerate() {
+        for other in parts.iter().skip(index + 1) {
+            assert_ne!(part.tint, other.tint, "spawned parts must have distinct tints");
+        }
     }
 }
 

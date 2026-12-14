@@ -1,12 +1,13 @@
+use occluview_core::MeshTexture;
+
 use super::error::malformed;
 use super::schema;
 use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
-use occluview_core::MeshTexture;
 
 /// Decode a material's base-color texture from the GLB binary chunk, or `None`.
-/// A non-default color factor, an alternate UV set or texture extension, or an
-/// external image is an error; the PNG/JPEG signature decides, not the mimeType.
+/// A non-default color factor, alternate UVs or texture extensions, or an image
+/// without a `bufferView` are errors; the PNG/JPEG signature decides, not the mimeType.
 pub(super) fn resolve_material_texture(
     doc: &schema::Document,
     material_idx: usize,
@@ -16,9 +17,15 @@ pub(super) fn resolve_material_texture(
         .materials
         .get(material_idx)
         .ok_or_else(|| malformed("material out of range"))?;
+    if !material.is_object() {
+        return Err(malformed("material must be a JSON object"));
+    }
     let Some(pbr) = material.get("pbrMetallicRoughness") else {
         return Ok(None);
     };
+    if !pbr.is_object() {
+        return Err(malformed("pbrMetallicRoughness must be a JSON object"));
+    }
     if pbr.get("baseColorFactor").is_some_and(|factor| {
         factor.as_array().is_none_or(|values| {
             values.len() != 4 || values.iter().any(|value| value.as_f64() != Some(1.0))
@@ -116,14 +123,20 @@ mod tests {
         let (mut doc, png) = image_document();
         doc.buffer_views[0].byte_offset = Some(usize::MAX);
         doc.buffer_views[0].byte_length = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("offset plus length must not overflow");
+        assert!(format!("{error}").contains("overflows"), "{error}");
     }
 
     #[test]
     fn image_view_rejects_the_wrong_buffer() {
         let (mut doc, png) = image_document();
         doc.buffer_views[0].buffer = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png).expect_err("only buffer 0 exists");
+        assert!(
+            format!("{error}").contains("image buffer out of range"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -147,7 +160,12 @@ mod tests {
     fn image_view_cannot_read_past_its_declared_buffer() {
         let (mut doc, png) = image_document();
         doc.buffers[0].byte_length = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("the view must fit its buffer");
+        assert!(
+            format!("{error}").contains("extends past its declared buffer"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -175,5 +193,88 @@ mod tests {
             .expect("valid view")
             .expect("image");
         assert_eq!(texture.rgba, [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn non_object_material_and_pbr_are_refused() {
+        let (mut doc, png) = image_document();
+        doc.materials = vec![serde_json::json!(42)];
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("a material record must be a JSON object");
+        assert!(
+            matches!(&error, FormatError::Malformed { .. }),
+            "{error}"
+        );
+        assert!(
+            format!("{error}").contains("material must be a JSON object"),
+            "{error}"
+        );
+
+        let (mut doc, png) = image_document();
+        doc.materials = vec![serde_json::json!({"pbrMetallicRoughness": 7})];
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("pbrMetallicRoughness must be a JSON object");
+        assert!(
+            format!("{error}").contains("pbrMetallicRoughness must be a JSON object"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn image_view_cannot_read_past_the_bin_chunk() {
+        let (doc, png) = image_document();
+        let short = &png[..png.len() - 1];
+        let error = resolve_material_texture(&doc, 0, short)
+            .expect_err("a BIN chunk shorter than the declared view is truncated");
+        match &error {
+            FormatError::Truncated { format, expected, got } => {
+                assert_eq!(*format, "glTF");
+                assert_eq!(*expected, png.len());
+                assert_eq!(*got, png.len() - 1);
+            }
+            other => panic!("expected a truncated glTF error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn material_reference_out_of_range_is_refused() {
+        let (doc, png) = image_document();
+        let error = resolve_material_texture(&doc, 1, &png)
+            .expect_err("material index 1 does not exist");
+        assert!(
+            format!("{error}").contains("material out of range"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn missing_texture_references_are_refused() {
+        let (mut doc, png) = image_document();
+        doc.textures.clear();
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("base color texture index 0 has no texture");
+        assert!(format!("{error}").contains("texture out of range"), "{error}");
+
+        let (mut doc, png) = image_document();
+        doc.textures[0].source = None;
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("texture has no source image");
+        assert!(format!("{error}").contains("texture has no source"), "{error}");
+
+        let (mut doc, png) = image_document();
+        doc.textures[0].source = Some(1);
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("image index 1 does not exist");
+        assert!(format!("{error}").contains("image out of range"), "{error}");
+
+        let (mut doc, png) = image_document();
+        doc.materials =
+            vec![serde_json::json!({"pbrMetallicRoughness":{"baseColorTexture":{}}})];
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("baseColorTexture without index is malformed");
+        assert!(
+            format!("{error}").contains("baseColorTexture has no index"),
+            "{error}"
+        );
     }
 }

@@ -1,6 +1,10 @@
-use super::*;
-use glam::Vec3;
+use std::sync::Arc;
+
+use glam::{Affine3A, DVec3, Quat, Vec3};
+
 use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+
+use super::*;
 
 /// Closed unit cube [0,1]^3 with two triangles per face.
 fn cube() -> Mesh {
@@ -152,7 +156,6 @@ fn cache_invalidates_on_sculpted_vertices() {
 #[test]
 fn far_affine_layer_contour_stays_on_the_world_plane() {
     // f64 pull-back keeps a far, rotated, non-uniformly scaled layer on the world plane.
-    use glam::Quat;
     let scale = Vec3::new(3.0, 7.0, 2.0);
     let rot = Quat::from_axis_angle(Vec3::new(0.3, 0.8, 0.5).normalize(), 0.9);
     let trans = Vec3::new(1.0e6, -2.0e6, 3.0e6);
@@ -212,7 +215,7 @@ fn intersecting_section_keeps_a_local_offset_beyond_f32_range() {
         .iter()
         .flat_map(|line| &line.points)
     {
-        // One model unit of slack: the fixture coordinates sit near the f32 limit.
+        // One world-space unit of slack: the fixture coordinates sit near the f32 limit.
         assert!((normal.as_dvec3().dot(*point) - f64::from(plane.distance)).abs() < 1.0);
     }
 }
@@ -223,4 +226,15 @@ fn hidden_layers_contribute_no_contour() {
     scene.meshes_mut()[0].visible = false;
     let section = SceneSection::compute(&scene, xplane(0.5));
     assert!(section.per_layer.is_empty());
+}
+
+#[test]
+fn cache_clear_forces_recomputation() {
+    let scene = scene_with(cube());
+    let mut cache = SectionCache::new();
+    let first = cache.get_or_compute(&scene, xplane(0.5));
+    cache.clear();
+    let second = cache.get_or_compute(&scene, xplane(0.5));
+    assert!(!Arc::ptr_eq(&first, &second));
+    assert_eq!(*second, *first);
 }

@@ -1,4 +1,4 @@
-//! Pre-edit surface for a live remesh edit; a patch holds at most 32 faces.
+//! Pre-edit surface for a live remesh edit; a fixed-capacity face patch.
 
 use super::*;
 use occluview_geometry::closest_point_on_triangle;
@@ -18,7 +18,7 @@ impl LocalSurface {
         }
     }
 
-    pub(in crate::sculpt_session::kernel) fn clear(&mut self) {
+    fn clear(&mut self) {
         self.len = 0;
     }
 
@@ -40,6 +40,7 @@ impl LocalSurface {
         &self.faces[..self.len]
     }
 
+    /// Closest point on the patch to `point` and its distance in millimeters; earlier face on ties, `None` when empty or every distance is non-finite.
     pub(in crate::sculpt_session::kernel) fn nearest(&self, point: DVec3) -> Option<(DVec3, f64)> {
         let mut best: Option<(DVec3, f64)> = None;
         for &(_, [a, b, c]) in self.filled() {
@@ -75,6 +76,7 @@ impl LocalSurface {
             .any(|&(face, corners)| Some(face) != hint && close(corners))
     }
 
+    /// Whether the three edge midpoints and centroid of `triangle` all lie within `tolerance` of the patch, trying `hint` first.
     pub(in crate::sculpt_session::kernel) fn covers(
         &self,
         triangle: [DVec3; 3],

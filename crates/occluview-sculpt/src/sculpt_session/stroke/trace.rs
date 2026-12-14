@@ -10,11 +10,14 @@ use crate::sculpt_session::{diag, visible_ray};
 use super::*;
 
 const KNIFE_SPACING_SHARE: f64 = 0.10;
+
 const BALL_SPACING_SHARE: f64 = 0.15;
+
 /// Floor for dab spacing and path sampling, in millimeters.
 const MIN_SPACING_MM: f64 = 0.03;
 
-/// Distance between dabs along the travel path, in millimeters; the radius sign is ignored.
+/// Distance between dabs along the travel path in millimeters: a tip-dependent
+/// share of `|radius_mm|`, floored at `MIN_SPACING_MM`; the radius sign is ignored.
 #[must_use]
 pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     let share = match tip {
@@ -25,23 +28,30 @@ pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
 }
 
 const PATH_SAMPLE_SHARE: f64 = 0.5;
-/// One step's reach cap in millimeters.
+
+/// Reach limit in millimeters before the radius floor is applied.
 const STEP_TRAVEL_MM: f64 = 3.0;
+
 const MIN_STEP_TRAVEL_SHARE: f64 = 2.0;
+
 const MAX_STEP_TRAVEL_SHARE: f64 = 4.0;
+
 const STRETCH_START_TRIES: usize = 3;
+
 const PATH_REFINE_DEPTH: u32 = 3;
 
 enum PathTrace {
     Continuous,
     /// A sample missed the surface or crossed a gap; the prefix stands.
     Broken,
-    /// No sampled tail is within reach; the step restarts at the endpoint as a press.
+    /// No sampled tail is within reach or the travel is not finite; the step restarts
+    /// at the endpoint as a press.
     TooFar,
 }
 
 impl SculptSession {
-    /// One step's sweep reach in millimeters, capped and floored by the radius shares.
+    /// One step's sweep reach in millimeters: `min(STEP_TRAVEL_MM, radius *
+    /// MAX_STEP_TRAVEL_SHARE)` raised to at least `radius * MIN_STEP_TRAVEL_SHARE`.
     pub(super) fn step_reach_mm(radius: f64) -> f64 {
         STEP_TRAVEL_MM
             .min(radius * MAX_STEP_TRAVEL_SHARE)
@@ -87,9 +97,9 @@ impl SculptSession {
         (ray_origin, ray_dir)
     }
 
-    /// Apply one ray step with unbounded visibility. Returns one journal slice, empty
-    /// on a miss; `radius` is in millimeters, `strength` runs 0 to 1, and `hold` dabs
-    /// once at the endpoint without sweeping.
+    /// Apply one ray step with unbounded visibility. The result carries this step's
+    /// journal slice, empty on a miss; `radius` is in millimeters, `strength` runs 0
+    /// to 1, and `hold` dabs once at the endpoint without sweeping.
     #[expect(
         clippy::too_many_arguments,
         reason = "the public step entry point keeps the brush fields in one call"
@@ -115,8 +125,9 @@ impl SculptSession {
     }
 
     /// One call is one step and returns at most one journal slice. The sweep path
-    /// carries across calls; changed `clip_planes` drop it. A non-positive or
-    /// non-finite `radius` or `strength` leaves the surface unchanged.
+    /// carries across calls; different `clip_planes` contents drop it, as does a near
+    /// or far change while the previous or new far bound is infinite. A non-positive
+    /// or non-finite `radius` or `strength` leaves the surface unchanged.
     #[expect(
         clippy::too_many_arguments,
         reason = "the public step entry point keeps the brush fields in one call"
@@ -262,7 +273,8 @@ impl SculptSession {
         self.dab_axis = None;
     }
 
-    /// Raycast, sweep, deform and remesh; returns dirty vertices, endpoint hit and whether a dab ran.
+    /// Raycast, sweep, deform and remesh; returns dirty vertices, endpoint hit and
+    /// whether a dab ran.
     #[expect(
         clippy::too_many_arguments,
         reason = "the step keeps the brush fields, path scale and constraints in one call"
@@ -297,6 +309,8 @@ impl SculptSession {
             self.stroke_path = None;
             return Ok((Vec::new(), None, false));
         };
+        // Finite far limits interpolate in `trace_path`; with an infinite far on
+        // either side, a changed interval drops the carried path.
         if let Some(previous) = self.stroke_path {
             let both_finite = previous.far.is_finite() && constraints.far.is_finite();
             if !both_finite
@@ -409,7 +423,8 @@ impl SculptSession {
         ))
     }
 
-    /// Sample the pointer path into `dab_path` with interpolated rays; a long jump starts at a recent tail.
+    /// Sample the pointer path into `dab_path` with interpolated rays; a long jump
+    /// starts at a recent tail.
     #[expect(
         clippy::too_many_arguments,
         reason = "the sample walk keeps the ray, scale and endpoint in one call"

@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used)] // Test assertions call expect on fixed inputs.
 use super::{RecentFiles, RecentFilesDecode, NATIVE_V2_HEADER};
 use std::path::PathBuf;
 
@@ -207,6 +207,23 @@ fn future_v2_version_and_malformed_envelopes_remain_unsupported() {
     );
     assert!(matches!(
         RecentFiles::deserialize_storage(8, &trailing_content),
+        RecentFilesDecode::Unsupported
+    ));
+}
+
+#[test]
+fn foreign_platform_envelope_stays_unsupported() {
+    let foreign_platform = if cfg!(unix) {
+        "windows_utf16"
+    } else {
+        "unix_bytes"
+    };
+    let stored = format!(
+        "{NATIVE_V2_HEADER}{{\"platform\":\"{foreign_platform}\",\"version\":2,\"entries\":[[[97]]]}}"
+    );
+
+    assert!(matches!(
+        RecentFiles::deserialize_storage(8, &stored),
         RecentFilesDecode::Unsupported
     ));
 }

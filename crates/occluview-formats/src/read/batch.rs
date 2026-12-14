@@ -23,7 +23,7 @@ struct AdmittedInput {
     kind: FormatKind,
 }
 
-pub(crate) fn import_batches(
+fn import_batches(
     sizes: &[u64],
     budget: u64,
     parallelism: usize,

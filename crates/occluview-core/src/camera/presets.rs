@@ -62,7 +62,7 @@ impl CameraAxisView {
         }
     }
 
-    /// Unit vector along this axis.
+    /// Unit vector from the target toward the eye for this view.
     #[must_use]
     pub const fn direction(self) -> Vec3 {
         match self {
@@ -75,6 +75,7 @@ impl CameraAxisView {
         }
     }
 
+    /// Yaw and pitch in radians that place the eye on this axis.
     #[must_use]
     const fn axis_yaw_pitch(self) -> (f32, f32) {
         match self {
@@ -110,7 +111,7 @@ impl CameraPreset {
         }
     }
 
-    /// Frame `bbox`; falls back to `Camera::default()` for an empty or non-finite box.
+    /// Frame `bbox` for this preset; `Camera::default()` on an invalid box, a negative or non-finite `fovy`, a `fovy` at or above π, or a non-finite fit.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {
@@ -123,9 +124,16 @@ impl CameraPreset {
     }
 }
 
+/// Frame `bbox` at `yaw`/`pitch`; half diagonal (1 mm floor) radius; default on an invalid box, `fovy` or fit.
 fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
     let mut camera = Camera::default();
-    if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
+    if bbox.is_empty()
+        || !bbox.min.is_finite()
+        || !bbox.max.is_finite()
+        || !fovy.is_finite()
+        || fovy < 0.0
+        || fovy >= core::f32::consts::PI
+    {
         return camera;
     }
 
@@ -143,7 +151,7 @@ fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
 }
 
 impl Camera {
-    /// Snap the camera rig to an axis-aligned view.
+    /// Set yaw and pitch to axis and rotate target about orbit_pivot; distance and clip unchanged.
     pub fn snap_to_axis(&mut self, axis: CameraAxisView) {
         let orientation_before = self.resolved_orientation();
         let (yaw, pitch) = axis.axis_yaw_pitch();

@@ -1,14 +1,19 @@
 //! Close Holes on STL triangle soup: every triangle owns its corners, so every
 //! edge is a boundary until the mesh is welded.
 
-// Torus grid loops use i, j, u, v.
-#![allow(clippy::many_single_char_names)]
+#![expect(
+    clippy::many_single_char_names,
+    reason = "torus and triangle fixtures use single-letter coordinates and indices"
+)]
+
+use std::collections::HashSet;
+
+use glam::Vec3;
 
 use crate::holes::fill_holes;
+use crate::tests::open_edge_count;
 use crate::topology::weld_soup_topology;
 use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology};
-use glam::Vec3;
-use std::collections::HashSet;
 
 fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(nu * nv);
@@ -75,19 +80,6 @@ fn punch_holes(mesh: &MeshEditBuffers, holes: &[(Vec3, f32)]) -> MeshEditBuffers
         indices,
         topology: MeshTopology::TriangleMesh,
     }
-}
-
-fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
-    let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
-    for tri in mesh.indices.as_chunks::<3>().0 {
-        for e in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
-            directed.insert(e);
-        }
-    }
-    directed
-        .iter()
-        .filter(|&&(a, b)| !directed.contains(&(b, a)))
-        .count()
 }
 
 fn close_holes_options() -> MeshEditOptions {

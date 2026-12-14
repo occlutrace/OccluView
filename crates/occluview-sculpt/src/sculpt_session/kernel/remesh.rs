@@ -60,7 +60,7 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
     node
 }
 
-/// Whether `edges` form one connected path or cycle, so a vertex link is a single fan.
+/// Whether `edges` form one connected simple path or cycle, so a vertex link is a single fan.
 pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
@@ -90,6 +90,9 @@ pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u
     }
     canonical.sort_unstable();
     if canonical.windows(2).any(|pair| pair[0] == pair[1]) {
+        return false;
+    }
+    if canonical.iter().any(|&(a, b)| a == b) {
         return false;
     }
     for (index, &(a, b)) in canonical.iter().enumerate() {
@@ -137,12 +140,21 @@ pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u
 }
 
 impl SculptSession {
+    /// Faces on the undirected edge `(a, b)`, sorted and deduplicated.
+    fn edge_faces(&self, a: u32, b: u32) -> Vec<u32> {
+        let mut faces = self.topology.edge_triangles(a, b).to_vec();
+        faces.extend_from_slice(&self.topology.edge_triangles(b, a));
+        faces.sort_unstable();
+        faces.dedup();
+        faces
+    }
+
     /// Largest distance in millimeters a new remesh sample may lie from the pre-edit local surface.
     pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
         (0.25 * target).clamp(0.010, 0.100)
     }
 
-    /// Target edge length for a dab: the smaller of input spacing and the policy target.
+    /// Target edge length for a dab: positive finite input spacing capped by the policy target; `None` when the radius has no target.
     pub(in crate::sculpt_session::kernel) fn target_edge_mm(
         &self,
         radius: f64,
@@ -158,12 +170,13 @@ impl SculptSession {
         )
     }
 
-    /// Sum of the two face normals at an interior edge; `None` if missing, degenerate or opposed.
-    pub(super) fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
+    /// Normalized bisector of the two face normals; `None` when either face is missing or degenerate or the normals cancel.
+    fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
         let sum = self.triangle_normal(face0)? + self.triangle_normal(face1)?;
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
     }
 
+    /// Whether `group` has fewer incident faces than neighbors, which marks an open boundary on a manifold fan.
     pub(super) fn group_is_boundary(&self, group: u32) -> bool {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
     }
@@ -223,10 +236,7 @@ impl SculptSession {
     }
 
     fn collapse_result_is_manifold(&self, a: u32, b: u32) -> bool {
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 {
             return false;
         }
@@ -296,7 +306,7 @@ impl SculptSession {
         inside_stamp
     }
 
-    /// Whether another edit fits the per-dab op budget and journal byte caps.
+    /// Whether another edit fits the per-dab op budget and the per-dab and per-stroke journal byte caps.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,

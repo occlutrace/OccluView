@@ -1,7 +1,8 @@
 //! One pointer call raycasts the live surface and processes a bounded swept segment.
 
-use super::*;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+use super::*;
 
 /// Point of a stroke call where a stop is observed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

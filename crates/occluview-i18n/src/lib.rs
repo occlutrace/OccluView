@@ -266,7 +266,7 @@ fn join_errors<T: std::fmt::Display>(errors: &[T]) -> String {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
+    #![expect(clippy::expect_used, reason = "tests assert on catalog output")]
 
     use super::*;
 

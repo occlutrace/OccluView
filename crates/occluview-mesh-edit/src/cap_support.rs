@@ -3,10 +3,57 @@ use std::collections::{HashMap, HashSet};
 use glam::Vec3;
 
 use super::cap_fair::RimSupport;
-use super::cap_guard::VertexTriangleIncidence;
 use super::MeshEditBuffers;
 
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
+
+/// Whole-mesh vertex-to-triangle incidence: for each vertex, its triangle slots, ascending.
+pub(super) struct VertexTriangleIncidence {
+    offsets: Vec<usize>,
+    data: Vec<usize>,
+}
+
+impl VertexTriangleIncidence {
+    /// Build from the whole triangles of `mesh`; a trailing partial triangle and out-of-range vertex indices are ignored.
+    pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
+        let vertex_count = mesh.vertices.len();
+        let mut counts = vec![0_usize; vertex_count + 1];
+        for tri in mesh.indices.as_chunks::<3>().0 {
+            for &index in tri {
+                let vertex = index as usize;
+                if vertex < vertex_count {
+                    counts[vertex + 1] += 1;
+                }
+            }
+        }
+        for slot in 1..counts.len() {
+            counts[slot] += counts[slot - 1];
+        }
+        let mut data = vec![0_usize; *counts.last().unwrap_or(&0)];
+        let mut cursor = counts.clone();
+        for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
+            for &index in tri {
+                let vertex = index as usize;
+                if vertex < vertex_count {
+                    data[cursor[vertex]] = triangle;
+                    cursor[vertex] += 1;
+                }
+            }
+        }
+        Self {
+            offsets: counts,
+            data,
+        }
+    }
+
+    /// Triangle slots that use `vertex`, ascending; empty when `vertex` is out of range.
+    pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
+        if vertex >= self.offsets.len().saturating_sub(1) {
+            return &[];
+        }
+        &self.data[self.offsets[vertex]..self.offsets[vertex + 1]]
+    }
+}
 
 const GUARD_RING_DEPTH: usize = 2;
 

@@ -58,7 +58,7 @@ impl Xorshift {
     }
 }
 
-/// Brute-force answer the index must reproduce.
+/// Full scan of indexed facets for the closest hit; normals and border come from `surface_hit`.
 #[allow(clippy::float_cmp)]
 pub(super) fn brute_nearest(index: &SurfaceIndex, point: DVec3, radius: f64) -> Option<SurfaceHit> {
     if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {

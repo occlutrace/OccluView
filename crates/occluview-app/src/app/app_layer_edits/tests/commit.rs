@@ -1,14 +1,16 @@
 //! Tests for [`super::super::commit_layer_edit`] and the shared busy refusal.
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used)] // Dialog assertions call expect.
 
-use super::super::{
-    commit_layer_edit, refuse_busy_layer_edit, LayerContextApply, LayerEditResolution,
-};
-use super::vertex;
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh};
+
 use crate::app::state_document::DocumentState;
 use crate::app::state_ui::{AppErrorDialog, SceneUiState};
 use crate::edit_mode::EditModeCommand;
-use occluview_core::{CoreError, Mesh, Scene, SceneMesh};
+use crate::i18n::LocaleManager;
+use crate::layer_actions::LayerContextApply;
+
+use super::super::{commit_layer_edit, refuse_busy_layer_edit, LayerEditResolution};
+use super::vertex;
 
 pub(super) fn commit_scene() -> Option<Scene> {
     let mesh = Mesh::new(
@@ -30,13 +32,13 @@ pub(super) fn commit_scene() -> Option<Scene> {
 pub(super) fn owners() -> (
     DocumentState,
     SceneUiState,
-    crate::i18n::LocaleManager,
+    LocaleManager,
     Option<AppErrorDialog>,
 ) {
     (
         DocumentState::new(),
         SceneUiState::default(),
-        crate::i18n::LocaleManager::for_tests(),
+        LocaleManager::for_tests(),
         None,
     )
 }

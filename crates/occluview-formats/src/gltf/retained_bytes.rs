@@ -20,12 +20,15 @@ const BTREE_MAX_CHILDREN: u64 = 2 * BTREE_DEGREE;
 /// Why the estimate stopped.
 #[derive(Debug)]
 pub(super) enum MetadataAdmissionError {
+    /// JSON syntax or glTF record-shape error from the scan.
     Json(serde_json::Error),
     /// The estimate crossed the budget, with its total.
     BudgetExceeded(u64),
 }
 
 /// Estimate dynamic storage retained by the typed document without building it.
+/// `Ok` is the charged total; unknown fields and non-heap values are not charged.
+/// JSON errors return `Json`; the first total above `additional_budget` is `BudgetExceeded`.
 pub(super) fn estimate_heap_bytes(
     json_bytes: &[u8],
     additional_budget: u64,
@@ -105,7 +108,6 @@ impl EstimateBudget {
 enum Schema {
     Object(ObjectKind),
     Sequence(SequenceKind),
-    FixedF32Array,
     String,
     Value,
     Ignore,
@@ -206,9 +208,6 @@ enum Field {
     Children,
     Name,
     Matrix,
-    Translation,
-    Rotation,
-    Scale,
     Primitives,
     Targets,
     Attributes,
@@ -277,9 +276,6 @@ fn field_for_name(name: &str) -> Field {
         "children" => Field::Children,
         "name" => Field::Name,
         "matrix" => Field::Matrix,
-        "translation" => Field::Translation,
-        "rotation" => Field::Rotation,
-        "scale" => Field::Scale,
         "primitives" => Field::Primitives,
         "targets" => Field::Targets,
         "attributes" => Field::Attributes,
@@ -313,9 +309,6 @@ fn field_schema(object: ObjectKind, field: Field) -> Schema {
         (ObjectKind::Node, Field::Children) => Schema::Sequence(SequenceKind::Usize),
         (ObjectKind::Node, Field::Name) | (ObjectKind::Mesh, Field::Name) => Schema::String,
         (ObjectKind::Node, Field::Matrix) => Schema::Sequence(SequenceKind::F32),
-        (ObjectKind::Node, Field::Translation | Field::Rotation | Field::Scale) => {
-            Schema::FixedF32Array
-        }
         (ObjectKind::Mesh, Field::Primitives) => Schema::Sequence(SequenceKind::Primitive),
         (ObjectKind::Primitive, Field::Targets) => Schema::Sequence(SequenceKind::Value),
         (ObjectKind::Primitive, Field::Attributes) => Schema::Object(ObjectKind::Attributes),
@@ -575,6 +568,33 @@ mod tests {
         let json = format!(r#"{{"materials":[{{"note":"{}"}}]}}"#, "g".repeat(4096));
         let error = estimate_heap_bytes(json.as_bytes(), 4096)
             .expect_err("a retained materials value must be charged");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
+    }
+
+    #[test]
+    fn a_retained_value_array_is_charged() {
+        let json = format!(r#"{{"materials":[["{}"]]}}"#, "g".repeat(4096));
+        let error = estimate_heap_bytes(json.as_bytes(), 4096)
+            .expect_err("a retained materials array value must be charged");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
+    }
+
+    #[test]
+    fn trailing_bytes_after_the_document_are_rejected() {
+        let error = estimate_heap_bytes(b"{} x", 1024)
+            .expect_err("trailing data after the JSON document must be rejected");
+        assert!(matches!(error, MetadataAdmissionError::Json(_)));
+    }
+
+    #[test]
+    fn value_map_entries_are_charged_for_strings_and_btree_nodes() {
+        let entries = (0..8)
+            .map(|index| format!("\"k{index}\":0"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let json = format!(r#"{{"materials":[{{{entries}}}]}}"#);
+        let error = estimate_heap_bytes(json.as_bytes(), 512)
+            .expect_err("retained value map entries must exceed the budget");
         assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
     }
 }

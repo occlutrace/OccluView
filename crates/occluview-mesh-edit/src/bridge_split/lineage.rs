@@ -7,7 +7,8 @@ use crate::topology::CanonicalTopology;
 use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters, EdgeIncidence};
 use crate::{BridgeSplitError, MeshEditError};
 
-/// Provenance key of a source corner or edge; ids are canonical-topology ids, and an edge `fan` is 0 when manifold.
+/// Provenance key of a source corner or edge; ids are canonical-topology ids. A corner
+/// `fan` is its vertex fan cluster; an edge `fan` is 0 when two faces use it, else the face index.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
@@ -17,7 +18,8 @@ pub(super) enum LineageKey {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) struct VertexLineage {
     pub(super) key: LineageKey,
-    /// True when this corner's fan is unreliable (duplicate face or non-manifold edge).
+    /// True when the corner fan or edge lineage is unreliable: a duplicate face
+    /// or a non-manifold edge.
     pub(super) ambiguous: bool,
 }
 
@@ -28,9 +30,9 @@ pub(super) struct ClipProvenance {
 }
 
 pub(super) struct SourceLineage<'a> {
-    pub(super) canonical: &'a [u32],
+    pub(super) canonical_indices: &'a [u32],
     pub(super) corners: Vec<VertexLineage>,
-    pub(super) edges: Vec<VertexLineage>,
+    pub(super) edge_lineages: Vec<VertexLineage>,
 }
 
 pub(super) fn build_source_lineage(
@@ -68,7 +70,7 @@ pub(super) fn build_source_lineage(
         {
             ambiguous_edges.insert(edge);
         }
-        // A cluster can span a non-manifold edge, so mark every incident corner fan ambiguous.
+        // A fan cluster can span a non-manifold edge, so mark the corner fans at both edge endpoints ambiguous.
         if incident_faces.len() > 2 {
             for &(_, face) in incident_faces {
                 for corner in 0..3 {
@@ -110,9 +112,9 @@ pub(super) fn build_source_lineage(
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(SourceLineage {
-        canonical: indices,
+        canonical_indices: indices,
         corners,
-        edges,
+        edge_lineages: edges,
     })
 }
 

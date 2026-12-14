@@ -2,6 +2,8 @@
 
 use super::*;
 
+/// Per-dab smoothing rate for `strength`; at most 0.55, zero for non-positive or NaN
+/// `strength`.
 pub(super) fn smooth_rate(strength: f64) -> f64 {
     let strength = strength.clamp(0.0, 1.0);
     if !(strength > 0.0) {
@@ -10,12 +12,14 @@ pub(super) fn smooth_rate(strength: f64) -> f64 {
     strength * 0.55
 }
 
-/// Layer depth in millimeters for one full-dose dab of a `radius` mm brush at `strength`.
+/// Layer depth in millimeters for one full-dose dab of a `radius` mm brush at
+/// `strength`; `strength` is clamped to `0..=1` and a non-positive or NaN value gives zero.
 pub(super) fn layer_depth_mm(radius: f64, strength: f64) -> f64 {
     (radius * 0.12 * strength.clamp(0.0, 1.0)).max(0.0)
 }
 
-/// Share in `0..=1` of the way to the target after `dabs` dabs at `strength`.
+/// Share in `0..=1` of the way to the target after `dabs` dabs at `strength`; zero for
+/// non-positive or non-finite `dabs` and for non-positive or NaN `strength`.
 pub(super) fn compounded_share(dabs: f64, strength: f64) -> f64 {
     if !(dabs > 0.0) || !(strength > 0.0) || !dabs.is_finite() {
         return 0.0;
@@ -37,8 +41,6 @@ mod tests {
         assert_eq!(compounded_share(0.0, 0.5), 0.0);
         assert_eq!(compounded_share(f64::NAN, 0.5), 0.0);
         assert_eq!(compounded_share(f64::INFINITY, 0.5), 0.0);
-        assert_eq!(smooth_rate(2.0), smooth_rate(1.0));
-        assert_eq!(smooth_rate(0.0), 0.0);
     }
 
     #[test]
@@ -55,5 +57,14 @@ mod tests {
         assert_eq!(smooth_rate(f64::NAN), 0.0);
         assert_eq!(smooth_rate(-1.0), 0.0);
         assert_eq!(smooth_rate(1.0), 0.55);
+        assert_eq!(smooth_rate(0.0), 0.0);
+        assert_eq!(smooth_rate(2.0), smooth_rate(1.0));
+    }
+
+    #[test]
+    fn compounded_share_compounds_below_full_strength() {
+        let share = compounded_share(2.0, 0.5);
+        assert!((share - 0.75).abs() < 1e-12);
+        assert_eq!(compounded_share(0.5, 2.0), 0.5);
     }
 }

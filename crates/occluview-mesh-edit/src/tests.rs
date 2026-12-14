@@ -1,4 +1,20 @@
+use std::collections::HashSet;
+
 use super::*;
+
+/// Directed mesh edges without a reverse twin; zero when every edge has an opposite.
+pub(crate) fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
+    let mut directed = HashSet::with_capacity(mesh.indices.len());
+    for tri in mesh.indices.as_chunks::<3>().0 {
+        for edge in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+            directed.insert(edge);
+        }
+    }
+    directed
+        .iter()
+        .filter(|&&(a, b)| !directed.contains(&(b, a)))
+        .count()
+}
 
 fn v(position: [f32; 3]) -> EditVertex {
     EditVertex::at(position)

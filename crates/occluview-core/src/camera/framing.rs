@@ -27,7 +27,9 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit the near and far planes around `bbox`, padded by 35% of its radius.
+    /// Refit the near and far planes around `bbox`, padded by 35% of its radius
+    /// (1 mm floor, 10 mm minimum span). An invalid box, view or range leaves
+    /// the planes unchanged.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
             return;
@@ -69,10 +71,16 @@ impl Camera {
     }
 
     /// Frame `bbox` in the occlusal orientation, raising the eye above the horizontal.
-    /// Sets `target` and `orbit_pivot` to the box center; a bad box or view changes nothing.
+    /// Sets `target` and `orbit_pivot` to the box center; an empty or non-finite box, a negative or non-finite `fovy`, a `fovy` at or above π, or a non-finite fit changes nothing.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
-        if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
+        if bbox.is_empty()
+            || !bbox.min.is_finite()
+            || !bbox.max.is_finite()
+            || !fovy.is_finite()
+            || fovy < 0.0
+            || fovy >= core::f32::consts::PI
+        {
             return self;
         }
         let center = bbox.center();

@@ -31,10 +31,11 @@ pub(crate) use admission::estimate_peak_bytes;
 /// # Errors
 /// Returns [`FormatError`] when the GLB is rejected or exceeds the memory budget.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
-    crate::memory::check_estimate(estimate_peak_bytes(bytes, 0)?)?;
+    estimate_peak_bytes(bytes, 0)?;
     read_admitted(bytes)
 }
 
+/// Decode a GLB without a budget check; the caller must admit its peak estimate first.
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if !bytes.starts_with(b"glTF") {
         return Err(FormatError::BadSignature {
