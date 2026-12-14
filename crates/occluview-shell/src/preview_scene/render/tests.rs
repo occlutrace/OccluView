@@ -18,22 +18,14 @@ fn preview_presented_buffer_is_app_convention_right_side_up() {
         .render_rgba(PARITY_SIZE)
         .expect("preview render should succeed");
 
-    let marker_top = lit_centroid_row_in_half(&frame, w, h, true);
-    let blob_bottom = lit_centroid_row_in_half(&frame, w, h, false);
-    assert!(
-        marker_top.is_some(),
+    let marker_row = lit_centroid_row_in_half(&frame, w, h, true).expect(
         "the small +Y marker must light the top half in app convention; \
-             a vertical mirror would push it into the bottom half"
+         a vertical mirror would push it into the bottom half",
     );
-    assert!(
-        blob_bottom.is_some(),
-        "the big low blob must light the bottom half in app convention"
-    );
+    let blob_row = lit_centroid_row_in_half(&frame, w, h, false)
+        .expect("the big low blob must light the bottom half in app convention");
 
     // Direction matters, not just presence.
-    let (Some(marker_row), Some(blob_row)) = (marker_top, blob_bottom) else {
-        panic!("required test setup or expected result was missing");
-    };
     assert!(
         marker_row < blob_row,
         "world +Y (marker, row {marker_row}) must sit above world -Y (blob, row {blob_row})"
@@ -72,27 +64,19 @@ fn preview_downward_drag_moves_top_feature_down_on_screen() {
 
 #[test]
 fn preview_scene_renders_rectangular_pixels() {
-    let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-    assert!(state.is_ok(), "preview state should load a simple STL");
-    let Ok(state) = state else {
-        panic!("required test setup or expected result was missing");
-    };
+    let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle())
+        .expect("preview state should load a simple STL");
 
-    let pixels = state.render_rgba([320, 180]);
-    assert!(pixels.is_ok(), "preview render should succeed");
-    let Ok(pixels) = pixels else {
-        panic!("required test setup or expected result was missing");
-    };
+    let pixels = state
+        .render_rgba([320, 180])
+        .expect("preview render should succeed");
     assert_eq!(pixels.len(), 320 * 180 * 4);
 }
 
 #[test]
 fn preview_scene_uses_black_background() {
-    let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh());
-    assert!(state.is_ok(), "preview state should load an asymmetric STL");
-    let Ok(state) = state else {
-        panic!("required test setup or expected result was missing");
-    };
+    let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh())
+        .expect("preview state should load an asymmetric STL");
 
     let pixels = state
         .render_rgba([320, 180])
@@ -136,11 +120,8 @@ fn wireframe_toggle_reports_change_and_alters_pixels() {
 
 #[test]
 fn preview_scene_accepts_light_theme_background() {
-    let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh());
-    assert!(state.is_ok(), "preview state should load an asymmetric STL");
-    let Ok(state) = state else {
-        panic!("required test setup or expected result was missing");
-    };
+    let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh())
+        .expect("preview state should load an asymmetric STL");
 
     let pixels = state
         .render_rgba_with_background([320, 180], [0.80, 0.82, 0.84, 1.0])

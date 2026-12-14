@@ -21,3 +21,6 @@ pub const OFFERED_ONLY_EXTENSIONS: &[&str] = &[];
 pub fn owns_extension(extension: &str) -> bool {
     SUPPORTED_EXTENSIONS.contains(&extension) && !OFFERED_ONLY_EXTENSIONS.contains(&extension)
 }
+
+#[cfg(test)]
+mod tests;

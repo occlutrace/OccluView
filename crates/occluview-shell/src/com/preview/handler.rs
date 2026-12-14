@@ -39,7 +39,7 @@ use crate::ShellError;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
     elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
-    ShellDiagnosticAdapter, Component, ShellDiagnosticOutcome, ShellDiagnosticStage,
+    ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticOutcome, ShellDiagnosticStage,
 };
 #[cfg(test)]
 use super::super::ThumbnailProvider;
@@ -238,7 +238,7 @@ impl PreviewHandler {
                             ShellDiagnosticStage::Adapter,
                         ] {
                             record_event(
-                                Component::Preview,
+                                ShellDiagnosticComponent::Preview,
                                 stage,
                                 ShellDiagnosticOutcome::Completed,
                                 adapter,
@@ -249,7 +249,7 @@ impl PreviewHandler {
                 }
                 Err(error) => record_shell_error(
                     error,
-                    Component::Preview,
+                    ShellDiagnosticComponent::Preview,
                     ShellDiagnosticStage::SceneLoad,
                     ShellDiagnosticAdapter::NotObserved,
                     elapsed_ms_since(started),
@@ -266,7 +266,7 @@ impl PreviewHandler {
         if let Err(error) = &rendered {
             record_shell_error(
                 error,
-                Component::Preview,
+                ShellDiagnosticComponent::Preview,
                 ShellDiagnosticStage::Render,
                 diagnostic_adapter(state.adapter_result()),
                 elapsed_ms_since(started),
