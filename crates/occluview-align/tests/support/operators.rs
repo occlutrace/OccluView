@@ -1,5 +1,6 @@
-//! Synthetic geometry operators; areas are measured independently from triangle
-//! sums. Clipping follows Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
+//! Synthetic geometry operators for registration fixtures. Areas are the
+//! fixture triangle sums, not values reported by the solver. Clipping follows
+//! Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
 
 use glam::DVec3;
 use occluview_align::Rigid;
