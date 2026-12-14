@@ -31,3 +31,37 @@ fn owned_registry_keys_close_after_scope() {
     );
     delete_tree_at(HKEY_CURRENT_USER, &name).expect("remove test key");
 }
+
+#[test]
+fn string_values_round_trip_and_dword_values_are_not_strings() {
+    let name = HSTRING::from(format!("Software\\OccluViewValueTest-{}", std::process::id()));
+    let key = create_key_at(HKEY_CURRENT_USER, &name).expect("test key");
+    set_string(key.raw(), None, &HSTRING::from("value with spaces")).expect("write default");
+    set_string(
+        key.raw(),
+        Some(&HSTRING::from("named")),
+        &HSTRING::from("named value"),
+    )
+    .expect("write named");
+    set_dword(key.raw(), &HSTRING::from("dword"), 7).expect("write dword");
+
+    assert_eq!(
+        query_string_value(key.raw(), None).expect("read default"),
+        Some(HSTRING::from("value with spaces"))
+    );
+    assert_eq!(
+        query_string_value(key.raw(), Some(&HSTRING::from("named"))).expect("read named"),
+        Some(HSTRING::from("named value"))
+    );
+    assert_eq!(
+        query_string_value(key.raw(), Some(&HSTRING::from("dword"))).expect("read dword"),
+        None
+    );
+    assert_eq!(
+        query_string_value(key.raw(), Some(&HSTRING::from("missing"))).expect("read missing"),
+        None
+    );
+
+    drop(key);
+    delete_tree_at(HKEY_CURRENT_USER, &name).expect("remove test key");
+}
