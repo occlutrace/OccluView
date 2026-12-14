@@ -8,6 +8,7 @@ use super::cluster::{
     sample_stride, RobustBoundsSampler, SurfaceGridCluster, CLUSTER_GRID_CELLS,
     FAST_POINT_CLOUD_TARGET, ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
+use super::parse_color_channel;
 
 pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = String::from_utf8_lossy(bytes);
@@ -20,8 +21,14 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         });
     }
 
+    let body = text.trim_start_matches('\u{feff}');
+    let bom_len = text.len() - body.len();
+
     let mut source_vertices = Vec::with_capacity(total_vertices);
-    for line in text.lines() {
+    let mut cursor = bom_len;
+    for line in body.split_inclusive('\n') {
+        let line_offset = cursor;
+        cursor += line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -30,7 +37,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         }
         let vertex = obj_vertex_from_tokens(&mut tokens).ok_or(FormatError::Malformed {
             format: "OBJ",
-            offset: source_vertices.len(),
+            offset: line_offset,
             reason: "malformed vertex line".to_string(),
         })?;
         source_vertices.push(vertex);
@@ -45,7 +52,10 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     let mut seen_faces = 0usize;
     let mut seen_vertices = 0usize;
 
-    for line in text.lines() {
+    let mut cursor = bom_len;
+    for line in body.split_inclusive('\n') {
+        let line_offset = cursor;
+        cursor += line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -60,7 +70,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         let indices = obj_face_indices(&mut tokens, source_vertices.len(), seen_vertices).ok_or(
             FormatError::Malformed {
                 format: "OBJ",
-                offset: seen_faces,
+                offset: line_offset,
                 reason: "malformed face line".to_string(),
             },
         )?;
@@ -181,21 +191,11 @@ fn obj_vertex_from_tokens<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Opt
     let b = tokens.next();
     if let (Some(r), Some(g), Some(b)) = (r, g, b) {
         vertex = vertex.with_color([
-            parse_obj_color_channel(r)?,
-            parse_obj_color_channel(g)?,
-            parse_obj_color_channel(b)?,
+            parse_color_channel(r)?,
+            parse_color_channel(g)?,
+            parse_color_channel(b)?,
             255,
         ]);
     }
     Some(vertex)
-}
-
-/// OBJ color tokens are byte values in `0..=255` or normalized floats in
-/// `0.0..=1.0`, and both become one RGBA8 channel.
-fn parse_obj_color_channel(token: &str) -> Option<u8> {
-    if let Ok(value) = token.parse::<i32>() {
-        return Some(value.clamp(0, 255) as u8);
-    }
-    let value = token.parse::<f32>().ok()?;
-    Some((value.clamp(0.0, 1.0) * 255.0).round() as u8)
 }

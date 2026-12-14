@@ -3,6 +3,9 @@
 
 use super::*;
 
+use glam::Vec3;
+use occluview_geometry::{average_duplicate_normal_group, facet_contributes_normal};
+
 /// Empty slot in the per-triangle normal-face table.
 const NO_FACE_SLOT: u32 = u32::MAX;
 
@@ -64,10 +67,28 @@ impl SculptSession {
         dirty.sort_unstable();
         dirty.dedup();
         self.dab_dirty_triangles = dirty;
+        self.normal_scope = self.respan_changed_triangles(&changed);
+        let mut scope_seed = changed.clone();
+        scope_seed.extend_from_slice(&topo_groups);
+        let scope = self.collect_normal_scope(&scope_seed);
+        self.refresh_step_budget(&scope);
+        self.refresh_scope_normals(&scope);
+        let mut dirty_vertices: Vec<u32> = Vec::with_capacity(scope.len() * 2);
+        for &group in &scope {
+            dirty_vertices.extend_from_slice(self.topology.members(group));
+        }
+        self.normal_scope = scope;
+        self.region_candidates = changed;
+        dirty_vertices.sort_unstable();
+        dirty_vertices
+    }
+
+    /// Re-stamp the incidents of changed whose grid span moved; returns them sorted, using normal_scope as the buffer.
+    fn respan_changed_triangles(&mut self, changed: &[u32]) -> Vec<u32> {
         let tri_generation = self.next_tri_stamp();
         let mut respan_triangles = std::mem::take(&mut self.normal_scope);
         respan_triangles.clear();
-        for &group in &changed {
+        for &group in changed {
             for &triangle in self.topology.incident_triangles(group) {
                 if self.tri_marks[triangle as usize] != tri_generation {
                     self.tri_marks[triangle as usize] = tri_generation;
@@ -96,20 +117,7 @@ impl SculptSession {
             self.rays
                 .update_triangles(&self.verts, &self.tris, &respan_triangles);
         }
-        self.normal_scope = respan_triangles;
-        let mut scope_seed = changed.clone();
-        scope_seed.extend_from_slice(&topo_groups);
-        let scope = self.collect_normal_scope(&scope_seed);
-        self.refresh_step_budget(&scope);
-        self.refresh_scope_normals(&scope);
-        let mut dirty_vertices: Vec<u32> = Vec::with_capacity(scope.len() * 2);
-        for &group in &scope {
-            dirty_vertices.extend_from_slice(self.topology.members(group));
-        }
-        self.normal_scope = scope;
-        self.region_candidates = changed;
-        dirty_vertices.sort_unstable();
-        dirty_vertices
+        respan_triangles
     }
 
     /// The given groups plus their welded one-ring, deduped with a group stamp.
@@ -167,7 +175,7 @@ impl SculptSession {
         self.normal_group_faces
             .resize(self.normal_triangles.len(), DVec3::ZERO);
         self.normal_display_faces
-            .resize(self.normal_triangles.len(), glam::Vec3::ZERO);
+            .resize(self.normal_triangles.len(), Vec3::ZERO);
         let topology = &self.topology;
         let positions = &self.verts;
         let triangles = &self.tris;
@@ -238,6 +246,24 @@ impl SculptSession {
         (area as f32, (normal.length() > 1e-12).then_some(normal))
     }
 
+    /// Area-weighted brush normal of `group` from its live incident faces; None
+    /// when they cancel.
+    fn brush_normal_from_positions(&self, group: u32) -> (f32, Option<DVec3>) {
+        let mut sum = DVec3::ZERO;
+        let mut area = 0.0f64;
+        for &triangle in self.topology.incident_triangles(group) {
+            let Some([a, b, c]) = self.topology.triangle(triangle) else {
+                continue;
+            };
+            let origin = self.group_v(a);
+            let face = (self.group_v(b) - origin).cross(self.group_v(c) - origin);
+            sum += face;
+            area += face.length() / 6.0;
+        }
+        let normal = sum.normalize_or_zero();
+        (area as f32, (normal.length() > 1e-12).then_some(normal))
+    }
+
     fn publish_brush_normals(&mut self, scope: &[u32], computed: &[(f32, Option<DVec3>)]) {
         for (&group, &(area, normal)) in scope.iter().zip(computed) {
             self.group_area[group as usize] = area;
@@ -257,9 +283,6 @@ impl SculptSession {
 
     /// Resolve display normals for `scope` from cached face normals, then average welded duplicates.
     fn refresh_cached_display_scope_normals(&mut self, scope: &[u32]) {
-        use glam::Vec3;
-        use occluview_geometry::average_duplicate_normal_group;
-
         self.display_normals.resize(self.verts.len(), 0.0);
         for &group in scope {
             for &vertex in self.topology.members(group) {
@@ -360,55 +383,17 @@ impl SculptSession {
             computed
                 .par_iter_mut()
                 .zip(scope.par_iter())
-                .for_each(|(slot, &group)| {
-                    let mut sum = DVec3::ZERO;
-                    let mut area = 0.0f64;
-                    for &triangle in self.topology.incident_triangles(group) {
-                        let Some([a, b, c]) = self.topology.triangle(triangle) else {
-                            continue;
-                        };
-                        let origin = self.group_v(a);
-                        let face = (self.group_v(b) - origin).cross(self.group_v(c) - origin);
-                        sum += face;
-                        area += face.length() / 6.0;
-                    }
-                    let normal = sum.normalize_or_zero();
-                    *slot = (area as f32, (normal.length() > 1e-12).then_some(normal));
-                });
-            for (&group, &(area, normal)) in scope.iter().zip(&computed) {
-                self.group_area[group as usize] = area;
-                let Some(normal) = normal else {
-                    continue;
-                };
-                let member_count = self.topology.members(group).len();
-                for member_index in 0..member_count {
-                    let vertex = self.topology.members(group)[member_index];
-                    let k = vertex as usize * 3;
-                    self.brush_normals[k] = normal.x as f32;
-                    self.brush_normals[k + 1] = normal.y as f32;
-                    self.brush_normals[k + 2] = normal.z as f32;
-                }
-            }
+                .for_each(|(slot, &group)| *slot = self.brush_normal_from_positions(group));
+            self.publish_brush_normals(scope, &computed);
             self.normal_scratch = computed;
             return;
         }
         for &group in scope {
-            let mut sum = DVec3::ZERO;
-            let mut area = 0.0f64;
-            for &triangle in self.topology.incident_triangles(group) {
-                let Some([a, b, c]) = self.topology.triangle(triangle) else {
-                    continue;
-                };
-                let origin = self.group_v(a);
-                let face = (self.group_v(b) - origin).cross(self.group_v(c) - origin);
-                sum += face;
-                area += face.length() / 6.0;
-            }
-            self.group_area[group as usize] = area as f32;
-            let normal = sum.normalize_or_zero();
-            if normal.length() <= 1e-12 {
+            let (area, normal) = self.brush_normal_from_positions(group);
+            self.group_area[group as usize] = area;
+            let Some(normal) = normal else {
                 continue;
-            }
+            };
             for &vertex in self.topology.members(group) {
                 let offset = vertex as usize * 3;
                 self.brush_normals[offset..offset + 3].copy_from_slice(&[
@@ -442,10 +427,7 @@ fn normal_face_data(
     positions: &[f32],
     triangles: &[u32],
     triangle: u32,
-) -> (DVec3, glam::Vec3) {
-    use glam::Vec3;
-    use occluview_geometry::facet_contributes_normal;
-
+) -> (DVec3, Vec3) {
     let Some(groups) = topology.triangle(triangle) else {
         return (DVec3::ZERO, Vec3::ZERO);
     };

@@ -6,6 +6,8 @@ use crate::hash::FxHashMap;
 /// Pass gain of the two-pass relaxation; the second pass negates it.
 const RELAX_LAMBDA: f64 = 0.5;
 
+/// One pass of the two-pass relaxation: the vertex's start point, the two maps
+/// consulted for neighbor positions, and the pass gain.
 struct RelaxStencil<'a> {
     gain: f64,
     here: DVec3,
@@ -14,6 +16,8 @@ struct RelaxStencil<'a> {
 }
 
 impl SculptSession {
+    /// Relax one dab: a positive and a negative normal-only pass over the weighted
+    /// region, then commit the targets through `commit_even_layer`.
     pub(super) fn dab_relax(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| self.weight(point, dab));
@@ -83,7 +87,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// One smoothing pass along `normal`; neighbours come from the stencil maps, then the live surface.
+    /// One smoothing pass along `normal`; neighbors come from the stencil maps, then the live surface.
     fn relax_pass(&self, group: u32, normal: DVec3, pass: RelaxStencil<'_>) -> Option<DVec3> {
         let mut mean = DVec3::ZERO;
         let mut count = 0usize;

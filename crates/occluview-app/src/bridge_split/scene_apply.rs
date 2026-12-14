@@ -1,6 +1,7 @@
-//! Atomic scene replacement for an accepted Bridge Split preview.
+//! Builds the post-split scene for an accepted Bridge Split preview: the source
+//! layer becomes part A and part B is inserted directly after it.
 
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::CoreBridgeSplitResult;
 use std::sync::Arc;
 
@@ -19,6 +20,13 @@ pub(crate) struct BridgeSplitSceneResult {
     pub(crate) part_b_layer_id: SceneMeshId,
 }
 
+/// Build the scene for an accepted preview without mutating `scene`.
+///
+/// The target layer keeps its id and presentation and receives `part_a`;
+/// `part_b` is inserted directly after it with the same presentation and the
+/// source's import provenance. Fails with `InvalidPreview` when a part has no
+/// triangles, `TargetUnavailable` when the target is missing, hidden or a point
+/// cloud, and `TargetChanged` when the layer no longer matches `target`.
 pub(crate) fn apply_preview_to_scene(
     scene: &Scene,
     target: BridgeSplitTarget,
@@ -57,7 +65,7 @@ pub(crate) fn apply_preview_to_scene(
     })
 }
 
-fn layer_like(source: &SceneMesh, mesh: occluview_core::Mesh) -> SceneMesh {
+fn layer_like(source: &SceneMesh, mesh: Mesh) -> SceneMesh {
     let mut layer = SceneMesh::new(mesh)
         .with_source_layer_id(source.export_source_layer_id())
         .with_import_provenance(source)

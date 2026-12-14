@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       run_deep_fuzz:
-        description: Run five additional fuzz targets for 300 seconds each.
+        description: Run the four fuzz targets for 300 seconds each instead of 60.
         type: boolean
         required: false
         default: false
@@ -240,8 +240,8 @@ jobs:
         env:
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
         run: cargo test --workspace --all-targets --locked --no-fail-fast
-      - name: cargo test (shipped feature set)
-        # Lint and test the release feature set.
+      - name: cargo test (formats in isolation)
+        # Build the formats crate without features enabled by other workspace members.
         run: |
           cargo clippy -p occluview-formats \
             --all-features --all-targets --locked -- -D warnings
@@ -287,6 +287,20 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --workspace --no-deps --all-features --locked
+
+  layers:
+    name: layer ranks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
+        with:
+          toolchain: "1.98.0"
+      - name: check layer ranks
+        run: python3 scripts/check-layer-ranks.py
 
   deny:
     name: cargo deny (licenses + advisories)

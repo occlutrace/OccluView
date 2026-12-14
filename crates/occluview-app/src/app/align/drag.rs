@@ -6,16 +6,22 @@ use eframe::egui;
 use glam::{Affine3A, Vec3};
 use occluview_core::SceneMeshId;
 
-use super::super::SceneContext;
-use super::layer_of;
+use crate::align::align_drag::{
+    constrain_translation, mm_per_pixel, rotation_about_pivot, screen_delta_to_world,
+    turn_following_grab, TurnFrame,
+};
 use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
 use crate::viewer::pick_scene_hit;
+
+use super::super::SceneContext;
+use super::layer_of;
 
 mod replay;
 #[cfg(test)]
 mod tests;
 
+/// One frame's viewport rectangle, pointer travel, and turn modifier.
 #[derive(Clone, Copy)]
 struct DragFrame {
     viewport: egui::Rect,
@@ -23,6 +29,7 @@ struct DragFrame {
     rotating: bool,
 }
 
+/// The raw pointer state captured once per frame, before event replay.
 struct AlignDragInput {
     events: Vec<egui::Event>,
     primary_down: bool,
@@ -31,6 +38,7 @@ struct AlignDragInput {
     input_modifiers: egui::Modifiers,
 }
 
+/// Replay bookkeeping for one frame: modifiers, last pointer, and ownership.
 struct DragReplayState {
     had_drag: bool,
     modifiers: egui::Modifiers,
@@ -61,6 +69,7 @@ impl DragReplayState {
     }
 }
 
+/// An open hand drag: the layer, its start pose, and the grabbed surface point.
 #[derive(Clone, Copy)]
 pub(crate) struct AlignDrag {
     pub(in crate::app) layer: SceneMeshId,
@@ -71,10 +80,7 @@ pub(crate) struct AlignDrag {
 }
 
 impl SceneContext<'_> {
-    pub(in crate::app) fn abandon_align_drag(&mut self) {
-        self.finish_align_drag();
-    }
-
+    /// Drop the open drag and its per-frame state; the layer keeps the drawn pose.
     pub(in crate::app) fn discard_align_drag(&mut self) {
         self.tools.align.drag = None;
         self.tools.align.drag_last_pointer_pos = None;
@@ -84,7 +90,7 @@ impl SceneContext<'_> {
     }
 
     /// Begin, continue, or finish a hand drag; any layer under the press moves, fixed scan included.
-    pub(in crate::app) fn handle_align_drag(
+    pub(super) fn handle_align_drag(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -141,7 +147,7 @@ impl SceneContext<'_> {
             return false;
         };
         // Keep the pressed point in local space so a later translation carries it; a non-invertible
-        // pose falls back to the centre.
+        // pose falls back to the center.
         let inverse = entry.transform.inverse();
         let mapped = if inverse.is_finite() {
             inverse.transform_point3(hit.point)
@@ -212,7 +218,8 @@ impl SceneContext<'_> {
         true
     }
 
-    /// World-space step for one drag frame. `None` means the rotation pivot is unresolved.
+    /// World-space step for one drag frame. `None` means a Ctrl turn has no live
+    /// layer or pivot.
     fn align_drag_step(
         &self,
         drag: AlignDrag,
@@ -229,18 +236,18 @@ impl SceneContext<'_> {
                 .view_direction()
                 .cross(camera.view_up())
                 .normalize_or_zero();
-            let world_per_pixel = crate::align::align_drag::mm_per_pixel(
+            let world_per_pixel = mm_per_pixel(
                 camera.orthographic_height,
                 viewport.height(),
             );
-            let moved = crate::align::align_drag::screen_delta_to_world(
+            let moved = screen_delta_to_world(
                 motion,
                 right,
                 camera.view_up(),
                 world_per_pixel,
             );
             return Some(Affine3A::from_translation(
-                crate::align::align_drag::constrain_translation(
+                constrain_translation(
                     moved,
                     self.tools.align.constraint,
                     -camera.view_direction(),
@@ -249,24 +256,24 @@ impl SceneContext<'_> {
         }
         // A Ctrl-drag is a turn, so the translation constraint chips do not apply.
         let (grabbed, turn_frame) = self.align_turn_frame(drag, camera)?;
-        let travel = crate::align::align_drag::screen_delta_to_world(
+        let travel = screen_delta_to_world(
             motion,
             turn_frame.camera_right,
             turn_frame.camera_up,
-            crate::align::align_drag::mm_per_pixel(camera.orthographic_height, viewport.height()),
+            mm_per_pixel(camera.orthographic_height, viewport.height()),
         );
-        Some(crate::align::align_drag::rotation_about_pivot(
-            crate::align::align_drag::turn_following_grab(grabbed, travel, turn_frame),
+        Some(rotation_about_pivot(
+            turn_following_grab(grabbed, travel, turn_frame),
             turn_frame.centre,
         ))
     }
 
     /// The grabbed point now and the frame a Ctrl-drag turns in, both read through the live pose.
-    pub(in crate::app) fn align_turn_frame(
+    fn align_turn_frame(
         &self,
         drag: AlignDrag,
         camera: &occluview_core::Camera,
-    ) -> Option<(Vec3, crate::align::align_drag::TurnFrame)> {
+    ) -> Option<(Vec3, TurnFrame)> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, drag.layer)?;
         let bounds = entry.mesh.bbox_cached();
@@ -280,7 +287,7 @@ impl SceneContext<'_> {
         let view = camera.view_direction();
         Some((
             entry.transform.transform_point3(drag.grab_local),
-            crate::align::align_drag::TurnFrame {
+            TurnFrame {
                 toward_viewer: -view,
                 camera_right: view.cross(camera.view_up()).normalize_or_zero(),
                 camera_up: camera.view_up(),
@@ -290,7 +297,8 @@ impl SceneContext<'_> {
         ))
     }
 
-    pub(in crate::app) fn paint_align_turn_ball(
+    /// Draw the turn ball while a Ctrl-drag has a resolved pivot.
+    pub(super) fn paint_align_turn_ball(
         &self,
         painter: &egui::Painter,
         viewport: egui::Rect,
@@ -313,7 +321,7 @@ impl SceneContext<'_> {
             return;
         };
         let world_per_pixel =
-            crate::align::align_drag::mm_per_pixel(camera.orthographic_height, viewport.height());
+            mm_per_pixel(camera.orthographic_height, viewport.height());
         crate::align::align_overlay::paint_turn_ball(
             painter,
             centre,
@@ -344,6 +352,9 @@ impl SceneContext<'_> {
         self.document.unsaved_drag_pose = Some(pose) != started_at;
     }
 
+    /// Commit the open drag as one history step and report the moved distance.
+    /// Returns false when there is no drag, the pose did not change, or the
+    /// history step is refused.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
         self.document.unsaved_drag_pose = false;
         self.tools.align.drag_last_pointer_pos = None;

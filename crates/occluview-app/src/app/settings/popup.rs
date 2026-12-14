@@ -6,9 +6,7 @@ use crate::app_settings::{
     RulerLineAngle, Settings, ThemePreference, UnitDisplay, ViewportBackground,
 };
 use crate::desktop::update_notice::UpdateCheckStatus;
-use crate::i18n::catalog::EMBEDDED_TAGS;
-use crate::i18n::preference::UiLanguagePreference;
-use crate::i18n::{endonym, LocaleManager};
+use crate::i18n::LocaleManager;
 use crate::measure::measure_overlay::ruler_line_angle_key;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
@@ -69,7 +67,8 @@ pub(in crate::app) enum SettingsAction {
     OpenShortcuts,
 }
 
-/// Scrollable Settings popup with fixed width and screen-bounded height.
+/// Scrollable Settings popup with a fixed width, anchored below `trigger`.
+/// Returns at most one `SettingsAction` per frame.
 #[allow(clippy::too_many_lines)]
 #[expect(
     clippy::too_many_arguments,
@@ -138,7 +137,7 @@ pub(in crate::app) fn settings_popup(
                         &locale.tr(crate::i18n::message_id!("settings-scale-hint")),
                         &mut action,
                     );
-                    language_section(ui, locale, &mut action);
+                    language::language_section(ui, locale, &mut action);
                     if language_save_error.is_some() {
                         ui.label(
                             egui::RichText::new(
@@ -354,7 +353,7 @@ pub(in crate::app) fn settings_popup(
                             }
                         },
                     );
-                    update_row(ui, update_status, locale, &mut action);
+                    update::update_row(ui, update_status, locale, &mut action);
                 });
 
             if save_error.is_some() {
@@ -623,169 +622,8 @@ fn segmented_row<T: Copy + PartialEq>(
     );
 }
 
-const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
-// Radio sentinel for the System row; never a catalog tag.
-const SYSTEM_LANGUAGE_OPTION: &str = "__system_language__";
+mod language;
+mod update;
 
-/// Inline selector. It must not open another popup.
-fn language_section(
-    ui: &mut egui::Ui,
-    locale: &LocaleManager,
-    action: &mut Option<SettingsAction>,
-) {
-    let header = format!(
-        "{} · {}",
-        locale.text(crate::i18n::message_id!("settings-language-label")),
-        selected_language_summary(locale)
-    );
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size.y = ROW_HEIGHT;
-        ui.visuals_mut().collapsing_header_frame = true;
-        egui::CollapsingHeader::new(header)
-            .id_salt(LANGUAGE_SELECTOR_ID)
-            .show(ui, |ui| {
-                let mut selected = match locale.snapshot().preference {
-                    UiLanguagePreference::Auto => SYSTEM_LANGUAGE_OPTION,
-                    UiLanguagePreference::Explicit(tag) => tag,
-                };
-                if ui
-                    .radio_value(
-                        &mut selected,
-                        SYSTEM_LANGUAGE_OPTION,
-                        system_language_choice_label(locale),
-                    )
-                    .clicked()
-                {
-                    *action = Some(SettingsAction::UseSystemLanguage);
-                    ui.close();
-                    ui.ctx().request_repaint();
-                }
-                for tag in EMBEDDED_TAGS {
-                    if ui.radio_value(&mut selected, tag, endonym(tag)).clicked() {
-                        *action = Some(SettingsAction::SetExplicitLanguage(tag));
-                        ui.close();
-                        ui.ctx().request_repaint();
-                    }
-                }
-                if let Some(tag) = active_language_fallback_tag(locale) {
-                    ui.add_space(2.0);
-                    ui.label(
-                        egui::RichText::new(locale.tr_with(
-                            crate::i18n::message_id!("settings-language-catalog-fallback"),
-                            &[("tag", tag)],
-                        ))
-                        .size(10.5)
-                        .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
-                    );
-                }
-            });
-    });
-}
-
-fn selected_language_summary(locale: &LocaleManager) -> String {
-    match &locale.snapshot().preference {
-        UiLanguagePreference::Auto => {
-            locale.text(crate::i18n::message_id!("settings-language-auto"))
-        }
-        UiLanguagePreference::Explicit(tag) if *tag == locale.snapshot().render_tag => {
-            endonym(tag).to_owned()
-        }
-        UiLanguagePreference::Explicit(_) => endonym(locale.snapshot().render_tag).to_owned(),
-    }
-}
-
-fn system_language_choice_label(locale: &LocaleManager) -> String {
-    locale.tr_with(
-        crate::i18n::message_id!("settings-language-auto-current"),
-        &[("language", endonym(locale.system_render_tag()))],
-    )
-}
-
-fn active_language_fallback_tag(locale: &LocaleManager) -> Option<&'static str> {
-    let snapshot = locale.snapshot();
-    (snapshot.active_tag != snapshot.render_tag).then_some(snapshot.active_tag)
-}
-
-fn update_row(
-    ui: &mut egui::Ui,
-    status: &UpdateCheckStatus,
-    locale: &LocaleManager,
-    action: &mut Option<SettingsAction>,
-) {
-    ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), ROW_HEIGHT),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            let enabled = !matches!(
-                status,
-                UpdateCheckStatus::Disabled | UpdateCheckStatus::Checking
-            );
-            if ui
-                .add_enabled(
-                    enabled,
-                    egui::Button::new(locale.tr(crate::i18n::message_id!("settings-check-now"))),
-                )
-                .on_disabled_hover_text(match status {
-                    UpdateCheckStatus::Disabled => {
-                        locale.tr(crate::i18n::message_id!("settings-check-disabled-hint"))
-                    }
-                    _ => locale.tr(crate::i18n::message_id!("settings-check-busy-hint")),
-                })
-                .clicked()
-            {
-                *action = Some(SettingsAction::CheckForUpdates);
-            }
-            ui.add_space(5.0);
-            let (text, color, detail) =
-                update_status_text(status, locale, ui_theme::ThemeTokens::from_ui(ui));
-            if !text.is_empty() {
-                let response = ui.label(egui::RichText::new(text).size(10.5).color(color));
-                if let Some(detail) = detail {
-                    response.on_hover_text(detail);
-                }
-            }
-        },
-    );
-}
-
-fn update_status_text<'a>(
-    status: &'a UpdateCheckStatus,
-    locale: &LocaleManager,
-    theme: ui_theme::ThemeTokens,
-) -> (String, egui::Color32, Option<&'a str>) {
-    match status {
-        UpdateCheckStatus::Idle => (String::new(), theme.text_weak(), None),
-        UpdateCheckStatus::Disabled => (
-            locale.tr(crate::i18n::message_id!("settings-update-disabled")),
-            theme.text_muted(),
-            None,
-        ),
-        UpdateCheckStatus::Checking => (
-            locale.tr(crate::i18n::message_id!("settings-update-checking")),
-            theme.text_weak(),
-            None,
-        ),
-        UpdateCheckStatus::Current => (
-            locale.tr(crate::i18n::message_id!("settings-update-current")),
-            theme.text_weak(),
-            None,
-        ),
-        UpdateCheckStatus::Available(version) => (
-            locale.tr(crate::i18n::message_id!("update-available-title")),
-            theme.text(),
-            Some(version.as_str()),
-        ),
-        UpdateCheckStatus::Skipped(version) => (
-            locale.tr(crate::i18n::message_id!("settings-update-skipped")),
-            theme.text_muted(),
-            Some(version.as_str()),
-        ),
-        UpdateCheckStatus::Failed(error) => (
-            locale.tr(crate::i18n::message_id!("settings-update-failed")),
-            theme.danger(),
-            Some(error.as_str()),
-        ),
-    }
-}
 #[cfg(test)]
-mod panel_shots;
+mod language_shots;

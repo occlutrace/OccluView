@@ -20,7 +20,7 @@ use occluview_render::ThumbnailSpec;
 pub enum PlaceholderKind {
     /// Neutral cube for inputs that were not rendered.
     Plain,
-    /// Cube plus a "!" badge for a recognised format that failed to decode.
+    /// Cube plus a "!" badge for a recognized format that failed to decode.
     Corrupt,
 }
 
@@ -44,8 +44,8 @@ pub fn placeholder_thumbnail(spec: ThumbnailSpec) -> Vec<u8> {
     placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)
 }
 
-/// RGBA placeholder thumbnail of `kind`, rows top-to-bottom, length
-/// `spec.size_px * spec.size_px * 4`. Pure and deterministic.
+/// RGBA placeholder thumbnail of `kind`, rows top-to-bottom, with
+/// `side = max(spec.size_px, 1)` and length `side * side * 4`. Pure and deterministic.
 #[must_use]
 pub fn placeholder_thumbnail_kind(spec: ThumbnailSpec, kind: PlaceholderKind) -> Vec<u8> {
     let size = usize::from(spec.size_px.max(1));

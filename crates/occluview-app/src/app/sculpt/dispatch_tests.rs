@@ -5,7 +5,7 @@
     clippy::unwrap_used
 )]
 
-use super::lifecycle_tests::{app_with_a_live_stroke, pump_sculpt_worker_until_idle};
+use super::test_support::{app_with_a_live_stroke, pump_sculpt_worker_until_idle};
 use crate::sculpt::sculpt_tool::SculptToolKind;
 use eframe::egui;
 use glam::Vec3;

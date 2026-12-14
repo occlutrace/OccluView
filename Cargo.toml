@@ -1,5 +1,5 @@
-# OccluView Cargo workspace root. Layer ranks are advisory; keep dependencies
-# pointing down.
+# OccluView Cargo workspace root. Layer ranks are enforced by
+# scripts/check-layer-ranks.py.
 #
 # License: Apache-2.0 (NOTICE + LICENSE).
 
@@ -24,7 +24,8 @@ members = [
 exclude = ["fuzz"]
 
 # `cargo check/test` without `--workspace` uses default-members. The Windows
-# COM shell crate stays opt-in unless the full workspace is requested.
+# COM shell crate and the leaf libraries `occluview-geometry` and
+# `occluview-i18n` are not default members; use `--workspace` to test them.
 default-members = [
     "crates/occluview-mesh-edit",
     "crates/occluview-sculpt",
@@ -50,11 +51,12 @@ occluview-sculpt = 1
 occluview-core = 1
 occluview-mesh-edit = 2
 # Query consumers and scene services.
-occluview-align = 2
 occluview-contact = 2
 occluview-formats = 3
 occluview-render = 3
 occluview-thumbnail = 4
+# Align's test fixtures load the formats reader.
+occluview-align = 4
 # User-facing entry points.
 occluview-shell = 5
 occluview-app = 5
@@ -67,9 +69,9 @@ edition = "2021"
 rust-version = "1.98"        # MSRV; matches rust-toolchain.toml
 authors = ["Dental Cloud Technologies and contributors"]
 license = "Apache-2.0"
-repository = "https://github.com/occlutrace/occluview"
+repository = "https://github.com/occlutrace/OccluView"
 homepage = "https://occlutrace.ai"
-publish = false              # we are not on crates.io yet
+publish = false              # not published to crates.io
 
 # Shared dependency versions (single source of truth). Reference as
 # `dep = { workspace = true }` in each crate's [dependencies].

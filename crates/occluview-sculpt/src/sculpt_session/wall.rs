@@ -1,5 +1,6 @@
 //! Triangle-grid ray caster for the Remove wall reserve.
-//! A CSR cell grid lets each cone ray visit only the cells it crosses.
+//! A CSR cell grid lets each cone ray visit only the cells it crosses; faces left
+//! out of the grid are tested by every ray.
 
 use glam::DVec3;
 
@@ -11,7 +12,12 @@ const GOLDEN_ANGLE_RAD: f64 = 2.399_963_229_728_653;
 const OPPOSING_WALL_COS: f64 = 0.5;
 /// Starting cell edge in mm; the constructor grows it to fit the cell budget.
 const PROBE_CELL_MM: f64 = 0.3;
+/// Upper bound on grid cells; the constructor grows the cell edge until the estimated cell count fits.
 const MAX_PROBE_CELLS: f64 = 16_000_000.0;
+/// Largest cell box one face may occupy; broader faces are tested by every ray.
+const MAX_TRIANGLE_CELLS: u64 = 1024;
+/// Largest total triangle-reference count in the grid; later faces are spilled.
+const MAX_GRID_ENTRIES: u64 = 16_000_000;
 
 /// Finite bounds of the vertex buffer, or `(ZERO, ZERO)` when none is finite.
 fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
@@ -58,7 +64,7 @@ fn ray_hit_exit(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
 pub(super) struct WallProbe {
     verts: Vec<f32>,
     tris: Vec<u32>,
-    /// Reading cap and per-ray reach, millimetres.
+    /// Reading cap and per-ray reach, millimeters.
     max_mm: f64,
     n_rays: usize,
     cone_rad: f64,
@@ -68,6 +74,8 @@ pub(super) struct WallProbe {
     /// CSR offsets into `cell_triangles`, one entry per cell plus the end.
     cell_offsets: Vec<u32>,
     cell_triangles: Vec<u32>,
+    /// Faces left out of the grid; every cone ray tests them.
+    spilled_triangles: Vec<u32>,
 }
 
 impl WallProbe {
@@ -137,10 +145,20 @@ impl WallProbe {
             ))
         };
         let mut counts = vec![0u32; cell_count + 1];
+        let mut spilled_triangles = Vec::new();
+        let mut placements = 0u64;
         for triangle in 0..triangle_count {
             let Some((from, to)) = tri_span(triangle) else {
                 continue;
             };
+            let cells = (to.0 - from.0 + 1) as u64
+                * (to.1 - from.1 + 1) as u64
+                * (to.2 - from.2 + 1) as u64;
+            if cells > MAX_TRIANGLE_CELLS || placements + cells > MAX_GRID_ENTRIES {
+                spilled_triangles.push(triangle as u32);
+                continue;
+            }
+            placements += cells;
             for x in from.0..=to.0 {
                 for y in from.1..=to.1 {
                     for z in from.2..=to.2 {
@@ -154,10 +172,18 @@ impl WallProbe {
         }
         let mut cursor = counts.clone();
         let mut cell_triangles = vec![0u32; counts[cell_count] as usize];
+        placements = 0;
         for triangle in 0..triangle_count {
             let Some((from, to)) = tri_span(triangle) else {
                 continue;
             };
+            let cells = (to.0 - from.0 + 1) as u64
+                * (to.1 - from.1 + 1) as u64
+                * (to.2 - from.2 + 1) as u64;
+            if cells > MAX_TRIANGLE_CELLS || placements + cells > MAX_GRID_ENTRIES {
+                continue;
+            }
+            placements += cells;
             for x in from.0..=to.0 {
                 for y in from.1..=to.1 {
                     for z in from.2..=to.2 {
@@ -179,6 +205,7 @@ impl WallProbe {
             dimensions: dims,
             cell_offsets: counts,
             cell_triangles,
+            spilled_triangles,
         }
     }
 
@@ -223,8 +250,9 @@ impl WallProbe {
         )
     }
 
-    /// Walk the grid along `dir` and return the nearest opposing-wall distance
-    /// within `reach`, or `None`.
+    /// Test the spilled faces, then walk the grid along `dir`; return the nearest exit
+    /// distance within `reach` when that face opposes `inward`. A nearer exit that
+    /// does not oppose suppresses any farther wall.
     fn cast(&self, origin: DVec3, dir: DVec3, inward: DVec3, reach: f64) -> Option<f64> {
         let rel = origin - self.origin;
         let mut cell_at = (
@@ -252,23 +280,13 @@ impl WallProbe {
         let (step_z, mut next_z, delta_z) = axis(rel.z, dir.z, cell_at.2);
         let mut best = f64::INFINITY;
         let mut best_opposes = false;
+        for &triangle in &self.spilled_triangles {
+            self.test_face(origin, dir, inward, triangle, &mut best, &mut best_opposes);
+        }
         let mut enter = 0.0;
         while enter <= reach && enter <= best {
             for &triangle in self.cell_range(cell_at.0, cell_at.1, cell_at.2) {
-                let offset = triangle as usize * 3;
-                let (a, b, c) = (
-                    self.point(self.tris[offset] as usize),
-                    self.point(self.tris[offset + 1] as usize),
-                    self.point(self.tris[offset + 2] as usize),
-                );
-                if let Some((distance, exits)) = ray_hit_exit(origin, dir, a, b, c) {
-                    if exits && distance < best {
-                        best = distance;
-                        let normal = (b - a).cross(c - a);
-                        best_opposes = normal.length() > 0.0
-                            && normal.dot(inward) >= OPPOSING_WALL_COS * normal.length();
-                    }
-                }
+                self.test_face(origin, dir, inward, triangle, &mut best, &mut best_opposes);
             }
             if next_x <= next_y && next_x <= next_z {
                 enter = next_x;
@@ -290,6 +308,31 @@ impl WallProbe {
         (best <= reach && best_opposes).then_some(best)
     }
 
+    fn test_face(
+        &self,
+        origin: DVec3,
+        dir: DVec3,
+        inward: DVec3,
+        triangle: u32,
+        best: &mut f64,
+        best_opposes: &mut bool,
+    ) {
+        let offset = triangle as usize * 3;
+        let (a, b, c) = (
+            self.point(self.tris[offset] as usize),
+            self.point(self.tris[offset + 1] as usize),
+            self.point(self.tris[offset + 2] as usize),
+        );
+        if let Some((distance, exits)) = ray_hit_exit(origin, dir, a, b, c) {
+            if exits && distance < *best {
+                *best = distance;
+                let normal = (b - a).cross(c - a);
+                *best_opposes = normal.length() > 0.0
+                    && normal.dot(inward) >= OPPOSING_WALL_COS * normal.length();
+            }
+        }
+    }
+
     /// Orthonormal axes perpendicular to `inward` for the cone directions.
     fn cone_frame(inward: DVec3) -> (DVec3, DVec3) {
         let helper = if inward.x.abs() < 0.9 {
@@ -302,7 +345,8 @@ impl WallProbe {
         (u, w)
     }
 
-    /// Cone-median wall thickness in mm; a zero normal or too few hits return `max_mm`.
+    /// Upper-median wall thickness in mm from the cone rays; a zero normal or
+    /// fewer than half the rays finding a wall returns `max_mm`.
     pub(super) fn thickness_at_pose(&self, origin: DVec3, normal: DVec3) -> f32 {
         let length = normal.length();
         if length < 1e-12 {
@@ -355,5 +399,20 @@ mod tests {
             assert!(inward.dot(u).abs() < 1e-12);
             assert!(inward.dot(w).abs() < 1e-12);
         }
+    }
+
+    #[test]
+    fn broad_wall_faces_stay_out_of_the_grid_and_still_measure() {
+        let verts = vec![
+            -10.0, -10.0, 0.0, 10.0, -10.0, 0.0, 0.0, 10.0, 0.0,
+            -10.0, -10.0, -1.0, 0.0, 10.0, -1.0, 10.0, -10.0, -1.0,
+        ];
+        let probe = WallProbe::new(verts, vec![0, 1, 2, 3, 4, 5], 10.0, 8, 30.0);
+        assert!(probe.cell_triangles.len() <= 4_096);
+        let wall = probe.thickness_at_pose(DVec3::ZERO, DVec3::Z);
+        assert!(
+            (wall - 1.0).abs() < 0.05,
+            "spilled faces must still bound a wall, got {wall}"
+        );
     }
 }

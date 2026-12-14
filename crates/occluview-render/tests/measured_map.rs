@@ -237,3 +237,42 @@ fn a_measured_map_has_visible_scalar_form_and_gloss_contrast() {
         "the measured surface is too flat to show form/gloss: {minimum:.3}..{maximum:.3}"
     );
 }
+
+#[test]
+fn render_scene_with_deadline_blends_a_translucent_entry() {
+    let _gpu = gpu_test_lock();
+    let cam = camera_looking_at_origin();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mesh = colored_dome_mesh([255, 0, 0, 255]);
+    let render = |opacity: f32| {
+        let uniform = identity_uniform([1.0, 0.0, 0.0, 1.0], opacity);
+        let entries = [occluview_render::SceneDrawEntry {
+            mesh: &mesh,
+            uniform: &uniform,
+            texture: None,
+        }];
+        pollster::block_on(offscreen.render_scene_with_deadline(
+            &entries,
+            &cam,
+            dark_thumbnail_spec(),
+            test_render_deadline(),
+        ))
+        .expect("render scene")
+    };
+    let opaque = render(1.0);
+    let translucent = render(0.5);
+    let center = (usize::from(SIZE / 2) * usize::from(SIZE) + usize::from(SIZE / 2)) * 4;
+    let opaque_center = &opaque[center..center + 4];
+    let translucent_center = &translucent[center..center + 4];
+    assert!(
+        translucent_center[0] < opaque_center[0],
+        "a half-opacity red entry rendered as {} against the opaque {}",
+        translucent_center[0],
+        opaque_center[0]
+    );
+    assert_eq!(
+        translucent_center[3],
+        u8::MAX,
+        "blending over an opaque background must leave alpha opaque"
+    );
+}

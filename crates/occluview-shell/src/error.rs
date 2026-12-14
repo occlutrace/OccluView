@@ -14,7 +14,7 @@ pub enum ShellError {
     Render(#[from] occluview_render::RenderError),
 
     /// Win32, file, or preview-state failure carrying an operator message.
-    #[error("win32 error: {0}")]
+    #[error("{0}")]
     Platform(String),
 }
 
@@ -57,5 +57,11 @@ mod error_contract {
                 "operator message names an internal crate: {message:?}"
             );
         }
+    }
+
+    #[test]
+    fn platform_message_is_rendered_without_a_win32_prefix() {
+        let error = ShellError::Platform("a preview call failed".to_string());
+        assert_eq!(error.to_string(), "a preview call failed");
     }
 }

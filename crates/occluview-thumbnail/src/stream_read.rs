@@ -1,16 +1,22 @@
+//! Bounded copies of shell-provided streams into memory.
+//!
+//! `read_capped_stream` stops at `max_bytes`, or one byte past it to report
+//! [`StreamRead::OverCap`]. `read_capped_stream_until` also checks its deadline
+//! before each chunk, so a read in progress may finish after it.
+
 use std::time::Instant;
 
 /// Result of a bounded stream copy.
 #[derive(Debug, PartialEq, Eq)]
 pub enum StreamRead {
-    /// Every byte read, within the cap.
+    /// The stream ended at or below `max_bytes`; holds every byte read.
     Complete(Vec<u8>),
-    /// Cap crossing; the field holds the length that crossed it.
+    /// The cap was crossed; `byte_len` reports the declared length or the crossing.
     OverCap {
-        /// Declared or observed length that exceeded the cap.
+        /// Declared length when it exceeds the cap, otherwise `max_bytes + 1`.
         byte_len: usize,
     },
-    /// The reader errored, over-reported, or the chunk size was zero.
+    /// The reader errored, reported more bytes than requested, or `chunk_bytes` was zero.
     ReadFailed,
     /// The deadline passed before a chunk could start.
     TimedOut,
@@ -110,7 +116,7 @@ fn read_capped_stream_inner(
 #[cfg(test)]
 mod tests {
     use super::{read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds};
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     const BOUNDS: StreamReadBounds = StreamReadBounds {
         declared_len: Some(8),
@@ -181,6 +187,29 @@ mod tests {
             !read_started,
             "an expired request must not issue a shell read"
         );
+    }
+
+    #[test]
+    fn stream_read_with_a_future_deadline_completes() {
+        let data = *b"deadline";
+        let mut cursor = 0usize;
+        let result = read_capped_stream_until(
+            StreamReadBounds {
+                declared_len: Some(data.len() as u64),
+                ..BOUNDS
+            },
+            Instant::now() + Duration::from_secs(1),
+            |buf| {
+                if cursor >= data.len() {
+                    return Ok(0);
+                }
+                let take = (data.len() - cursor).min(buf.len());
+                buf[..take].copy_from_slice(&data[cursor..cursor + take]);
+                cursor += take;
+                Ok(take)
+            },
+        );
+        assert_eq!(result, StreamRead::Complete(data.to_vec()));
     }
 
     #[test]

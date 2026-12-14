@@ -3,7 +3,8 @@ use glam::{DMat3, DVec3};
 use super::{RobustCsgError, RobustMesh};
 
 /// Apply a column-major affine transform and optionally reverse winding.
-/// Coordinates are summed in written order.
+/// Coordinates are summed in written order. Fails when a transformed position
+/// is not finite.
 pub(super) fn transform_mesh(
     mesh: &RobustMesh,
     transform: &[f64; 12],
@@ -30,9 +31,7 @@ pub(super) fn transform_mesh(
             DVec3::from_array(transformed)
                 .is_finite()
                 .then_some(transformed)
-                .ok_or_else(|| RobustCsgError::InvalidTransform {
-                    reason: "transformed position is non-finite".to_string(),
-                })
+                .ok_or_else(|| invalid_transform("transformed position is non-finite"))
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut indices = mesh.indices.clone();
@@ -80,5 +79,39 @@ pub(super) fn checked_placement_determinant(transform: &[f64; 12]) -> Result<f64
 fn invalid_transform(reason: &str) -> RobustCsgError {
     RobustCsgError::InvalidTransform {
         reason: reason.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn condition_estimate_below_the_limit_is_accepted() {
+        let transform = [1.0, 0.0, 0.0, 0.0, 1.0e-9, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+        let determinant = checked_placement_determinant(&transform).expect("well-conditioned");
+        assert!((determinant - 1.0e-9).abs() < 1.0e-15);
+    }
+
+    #[test]
+    fn condition_estimate_above_the_limit_is_refused() {
+        let transform = [1.0, 0.0, 0.0, 0.0, 1.0e-11, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+        assert!(matches!(
+            checked_placement_determinant(&transform),
+            Err(RobustCsgError::InvalidTransform { .. })
+        ));
+    }
+
+    #[test]
+    fn non_finite_transformed_position_is_refused() {
+        let mesh = RobustMesh {
+            positions: vec![[2.0, 0.0, 0.0]],
+            indices: Vec::new(),
+        };
+        let transform = [f64::MAX, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+        assert!(matches!(
+            transform_mesh(&mesh, &transform, false),
+            Err(RobustCsgError::InvalidTransform { .. })
+        ));
     }
 }

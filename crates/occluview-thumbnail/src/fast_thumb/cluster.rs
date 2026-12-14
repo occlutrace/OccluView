@@ -5,10 +5,11 @@
 //! corners, degenerate triangles, and exact repeats are dropped, so a dense scan
 //! becomes a small surface surrogate instead of millions of triangles.
 
+use std::collections::{HashMap, HashSet};
+
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::FormatError;
-use std::collections::{HashMap, HashSet};
 
 pub(super) const FAST_POINT_CLOUD_TARGET: usize = 32_000;
 pub(super) const ROBUST_BOUNDS_SAMPLE_LIMIT: usize = 16_384;

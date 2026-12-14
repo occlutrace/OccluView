@@ -5,11 +5,27 @@ use windows::Win32::Graphics::Gdi::{
     HGDIOBJ,
 };
 
-/// Build a 32bpp top-down BGRA `HBITMAP` from straight RGBA8 pixels; the caller
-/// owns the handle. Returns a failure `HRESULT` for a zero dimension or a pixel
-/// length that does not match the dimensions.
-pub(super) fn pixels_to_hbitmap(pixels: &[u8], width: u32, height: u32) -> windows::core::Result<HBITMAP> {
-    if width == 0 || height == 0 || pixels.len() != (width * height * 4) as usize {
+/// Byte length of a `width` x `height` 32bpp image; `None` for a zero
+/// dimension or a product that overflows `u32`.
+fn pixel_byte_len(width: u32, height: u32) -> Option<u32> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    width.checked_mul(height)?.checked_mul(4)
+}
+
+/// Build a 32bpp top-down BGRA `HBITMAP` from RGBA8 pixels; the caller owns the
+/// handle. Alpha is copied unchanged. Returns a failure `HRESULT` for a zero
+/// dimension or a pixel length that does not match the dimensions.
+pub(super) fn pixels_to_hbitmap(
+    pixels: &[u8],
+    width: u32,
+    height: u32,
+) -> windows::core::Result<HBITMAP> {
+    let Some(byte_len) = pixel_byte_len(width, height) else {
+        return Err(e_fail());
+    };
+    if pixels.len() != byte_len as usize {
         return Err(e_fail());
     }
     let mut bgra = vec![0u8; pixels.len()];
@@ -37,7 +53,10 @@ pub(super) fn create_top_down_bgra_dib(
     height: u32,
     bgra: &[u8],
 ) -> windows::core::Result<HBITMAP> {
-    if width == 0 || height == 0 || bgra.len() != (width * height * 4) as usize {
+    let Some(byte_len) = pixel_byte_len(width, height) else {
+        return Err(e_fail());
+    };
+    if bgra.len() != byte_len as usize {
         return Err(e_fail());
     }
     let bitmap_info = BITMAPINFO {
@@ -49,7 +68,7 @@ pub(super) fn create_top_down_bgra_dib(
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB.0,
-            biSizeImage: width * height * 4,
+            biSizeImage: byte_len,
             ..Default::default()
         },
         ..Default::default()
@@ -65,4 +84,15 @@ pub(super) fn create_top_down_bgra_dib(
     // SAFETY: CreateDIBSection allocated exactly `width*height*4` bytes and `bgra` is that long.
     unsafe { std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits.cast::<u8>(), bgra.len()) };
     Ok(hbmp)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{create_top_down_bgra_dib, pixels_to_hbitmap};
+
+    #[test]
+    fn pixel_counts_that_overflow_are_rejected() {
+        assert!(pixels_to_hbitmap(&[], u32::MAX, u32::MAX).is_err());
+        assert!(create_top_down_bgra_dib(u32::MAX, u32::MAX, &[]).is_err());
+    }
 }

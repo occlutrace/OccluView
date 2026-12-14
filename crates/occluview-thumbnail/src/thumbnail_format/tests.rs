@@ -30,6 +30,13 @@ fn a_text_obj_is_still_recognised_after_comments_and_a_bom() {
 }
 
 #[test]
+fn obj_text_with_bom_before_an_indented_comment_is_detected() {
+    let obj = b"\xef\xbb\xbf   # scanner metadata\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    assert!(looks_like_obj_text(obj));
+    assert!(matches!(infer_thumbnail_format(None, obj), Ok(FormatKind::Obj)));
+}
+
+#[test]
 fn glb_magic_wins_without_extension() {
     assert!(matches!(
         infer_thumbnail_format(None, b"glTF\x02\x00\x00\x00"),
