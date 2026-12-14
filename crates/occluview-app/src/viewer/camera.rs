@@ -2,6 +2,7 @@
 
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene};
+use occluview_render::GpuCamera;
 
 /// Fit field of view in radians; the orthographic projection ignores it.
 const FRAME_HALF_ANGLE_RAD: f32 = 45.0_f32.to_radians();
@@ -23,6 +24,16 @@ pub(crate) fn camera_studio_light_dir(cam: &Camera) -> Vec3 {
     let up = cam.view_up();
     let right = forward.cross(up).normalize_or_zero();
     (-forward + up * 0.32 + right * 0.22).normalize_or_zero()
+}
+
+/// GPU camera for `cam` at `aspect`, with the studio light direction.
+pub(crate) fn gpu_camera(cam: &Camera, aspect: f32) -> GpuCamera {
+    GpuCamera::new(
+        build_view_matrix(cam),
+        build_proj_matrix(cam, aspect),
+        camera_studio_light_dir(cam),
+        cam.eye(),
+    )
 }
 
 #[cfg(test)]
