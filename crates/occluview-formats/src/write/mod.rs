@@ -50,7 +50,8 @@ pub struct MeshWriteOptions {
     pub include_vertex_colors: bool,
     /// Write texture coordinates.
     pub include_uvs: bool,
-    /// Write the referenced texture image, where the format supports it.
+    /// Bake the referenced texture into per-vertex color when
+    /// `include_vertex_colors` is also set; these writers emit no image file.
     pub include_texture: bool,
 }
 
@@ -72,7 +73,7 @@ pub enum MeshWriteWarning {
     VertexColorsNotWritten,
     /// Texture coordinates were present but not written.
     UvsNotWritten,
-    /// A texture image was referenced but could not be embedded.
+    /// A texture image was attached but the export writes no image data.
     TextureImageNotWritten,
     /// Vertex alpha was dropped because the target carries no alpha channel.
     VertexAlphaNotWritten,
@@ -113,6 +114,8 @@ impl MeshWriteReport {
 /// One RGBA pixel, as stored in a baked atlas.
 type Rgba8 = [u8; 4];
 
+/// Record each payload the writer drops; `baked` is the atlas that replaced
+/// per-vertex colors and `uvs_written` says whether coordinates were emitted.
 pub(super) fn append_omission_warnings(
     mesh: &Mesh,
     options: &MeshWriteOptions,

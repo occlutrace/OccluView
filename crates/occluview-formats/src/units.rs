@@ -18,18 +18,23 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
     }
 }
 
-/// Scale suggestion from raw extent: under 1.0 meters, over 10.0 millimeters.
+/// Scale suggestion from the raw largest bounding-box extent, in file units:
+/// below 1.0 reads as meters; above 10.0 reads as millimeters.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
     /// Extent under 1.0 suggests meters; scale by 1000 to reach millimeters.
     MetersToMillimeters,
     /// Extent over 10.0 already reads as millimeters; keep the values.
     KeepAsMillimeters,
-    /// Extent in the 1.0 to 10.0 band, or non-finite, so either reading fits.
+    /// Extent from 1.0 through 10.0, or non-positive or non-finite, so either reading fits.
     Unclear,
 }
 
 /// Suggest a glTF scale from the largest raw bounding-box extent, in file units.
+///
+/// An extent below 1.0 recommends meters, above 10.0 millimeters; the 1.0 through
+/// 10.0 band, zero, negative, and non-finite extents return
+/// [`GlbScaleRecommendation::Unclear`].
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {

@@ -1,9 +1,11 @@
+use std::io::Read;
+use std::path::Path;
+
+use occluview_core::Mesh;
+
 use super::MAX_IMPORT_BYTES;
 use crate::dispatch::dispatch_by_extension;
 use crate::error::FormatError;
-use occluview_core::Mesh;
-use std::io::Read;
-use std::path::Path;
 
 /// File bytes read once; a later replacement on disk does not change them.
 pub struct FileBytes {

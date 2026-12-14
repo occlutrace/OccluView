@@ -1,5 +1,6 @@
-use super::*;
 use std::path::{Path, PathBuf};
+
+use super::*;
 
 pub(crate) fn one_triangle_binary_stl() -> Vec<u8> {
     one_triangle_binary_stl_with_x_offset(0.0)

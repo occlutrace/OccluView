@@ -10,8 +10,9 @@ mod embed;
 pub mod header;
 mod plan;
 
-use crate::error::FormatError;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture};
+
+use crate::error::FormatError;
 
 /// Per-corner texture coordinates from a face's `texcoord` list.
 #[derive(Default)]

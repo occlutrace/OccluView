@@ -11,10 +11,12 @@ pub use bytes::{
 #[cfg(test)]
 pub(crate) use batch::import_batches;
 
+use std::path::Path;
+
+use occluview_core::Mesh;
+
 use crate::dispatch::LoadedMesh;
 use crate::error::FormatError;
-use occluview_core::Mesh;
-use std::path::Path;
 
 /// Default file-size limit for the path-based readers, in bytes (1 GiB).
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;

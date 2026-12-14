@@ -1,3 +1,9 @@
+use std::path::PathBuf;
+
+use rayon::prelude::*;
+
+use occluview_core::{Scene, SceneMesh};
+
 use super::{
     FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES,
     read_file_bytes_with_limit,
@@ -8,9 +14,6 @@ use crate::memory::{
     SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_scene_estimate, estimate_file_peak_bytes,
 };
 use crate::probe::FormatKind;
-use occluview_core::{Scene, SceneMesh};
-use rayon::prelude::*;
-use std::path::PathBuf;
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
 
