@@ -1,4 +1,13 @@
-//! Camera model and the dental occlusal default framing, shared by the app and the thumbnail renderer.
+//! Orbit camera shared by the app, the shell preview and the thumbnail renderer.
+//!
+//! `target` is the view center; `orbit_pivot` is the point orbit gestures rotate
+//! around, so the two differ after a pan or a cursor-anchored zoom. `yaw` and
+//! `pitch` convert to a world-Y turn, with positive `pitch` raising the eye;
+//! `orientation` overrides that pair for free orbit, and orbit gestures wrap the
+//! angles to `[-π, π)` without a pole clamp.
+//!
+//! Positions are in millimeters and angles in radians. The only projection is
+//! orthographic, sized by `orthographic_height`.
 
 mod framing;
 mod input;
@@ -22,7 +31,7 @@ pub const MIN_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
 pub const BBOX_FRAME_FILL: f32 = 0.7;
 
 /// Largest orthographic view height in millimeters; zoom clamps to it.
-pub(in crate::camera) const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
+const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
 
 /// Projection model used to render the camera.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
