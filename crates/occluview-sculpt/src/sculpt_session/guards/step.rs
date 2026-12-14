@@ -12,7 +12,8 @@ impl SculptSession {
             .collect()
     }
 
-    /// Smallest altitude from `group` to the opposite edge; 1 mm with no triangle.
+    /// Smallest altitude from `group` to the opposite edge; 1 mm when no incident
+    /// triangle yields a positive finite altitude.
     pub(super) fn step_budget_mm_for(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut smallest = f64::MAX;
@@ -50,7 +51,8 @@ impl SculptSession {
         smallest
     }
 
-    /// Shortest incident edge in millimetres, capped at 1 mm.
+    /// Shortest incident edge in millimeters, capped at 1 mm; 1 mm when no
+    /// neighbor has a positive finite distance.
     pub(in crate::sculpt_session) fn shortest_incident_edge(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut shortest = f64::MAX;
@@ -96,6 +98,7 @@ impl SculptSession {
         }
     }
 
+    /// Clamp `proposed` to the one-dab altitude bound, then to one-ring clearance.
     pub(in crate::sculpt_session) fn clamp_step_at(
         &self,
         group: u32,
