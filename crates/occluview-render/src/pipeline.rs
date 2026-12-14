@@ -1,13 +1,13 @@
 //! Mesh render pipeline state: shader modules, render pipelines, bind-group
 //! layouts and the per-renderer uniforms used by live and offscreen draws.
 //!
-//! The mesh, transparent, point-splat, wireframe and ghost pipelines share one
-//! four-group layout: 0 camera, 1 mesh uniform, 2 texture and contact field,
-//! 3 clip plane. The Sculpt feedback, Sculpt tool and cap pipelines use their
-//! own layouts. Each [`Renderer`] owns its camera and Sculpt uniforms;
-//! [`Renderer::new_peer`] clones the immutable handles to make a sibling on the
-//! same device. Uncaptured wgpu errors are latched; [`Renderer::new_peer`]
-//! siblings share the latch and the fault flag.
+//! The mesh, transparent, point-splat, wireframe, ghost and stencil-face
+//! pipelines share one four-group layout: 0 camera, 1 mesh uniform, 2 texture
+//! and contact field, 3 clip plane. The Sculpt feedback, Sculpt tool and cap
+//! pipelines use their own layouts. Each [`Renderer`] owns its camera and
+//! Sculpt uniforms; [`Renderer::new_peer`] clones the immutable handles to make
+//! a sibling on the same device. Uncaptured wgpu errors are latched;
+//! [`Renderer::new_peer`] siblings share the latch and the fault flag.
 
 use std::sync::{
     atomic::{AtomicBool, AtomicU32, Ordering},
@@ -54,6 +54,8 @@ pub(crate) fn drain_gpu_error(latch: &GpuErrorLatch) -> Option<String> {
     latch.lock().ok().and_then(|mut slot| slot.take())
 }
 
+/// Bind groups for the Sculpt surface feedback pass: 0 camera, 1 mesh,
+/// 2 clip plane, 3 brush uniform.
 pub(crate) struct SculptSurfaceFeedbackBindings<'a> {
     pub(crate) camera_bg: &'a wgpu::BindGroup,
     pub(crate) mesh_bg: &'a wgpu::BindGroup,
@@ -172,10 +174,9 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// Upload the camera uniform, with the point-splat viewport written into its padding.
-    ///
-    /// Call `set_point_splat_viewport` first; the padding carries the size recorded at
-    /// this call.
+    /// Upload the camera uniform with the point-splat viewport size written into
+    /// `pad0` and `pad1`. Call `set_point_splat_viewport` first; this call reads
+    /// the size it recorded.
     pub fn set_camera(&self, camera: &GpuCamera) {
         let mut camera = *camera;
         camera.pad0 = f32::from_bits(self.point_splat_viewport_width_bits.load(Ordering::Relaxed));
@@ -353,6 +354,8 @@ impl Renderer {
         mesh.draw(rpass, occluview_core::MeshKind::TriangleMesh);
     }
 
+    /// Draw the display-only brush footprint over `bindings.mesh`. Group 2 is the
+    /// clip plane and group 3 the brush uniform, not the group 2 texture layout.
     pub(crate) fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
