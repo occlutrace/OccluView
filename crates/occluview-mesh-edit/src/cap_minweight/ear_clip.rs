@@ -66,7 +66,9 @@ impl EarRing {
     }
 }
 
-/// Clip ears off `ring` to `target` points, skipping folds and taken triangles.
+/// Clip ears off `ring` down to `target` points (at least three), appending each
+/// clipped triangle to `triangles`; stops early when a round clips no ear. Skips
+/// needles, backward folds and triples in `taken`.
 pub(super) fn clip_ears(
     points: &[Vec3],
     ring: &mut EarRing,

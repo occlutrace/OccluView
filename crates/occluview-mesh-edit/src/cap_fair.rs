@@ -248,7 +248,8 @@ impl LevelHinges {
         }
     }
 
-    /// Move the interior to the minimum of the summed bending energy.
+    /// Relax the interior toward the minimum of the summed bending energy, stopping
+    /// when no vertex moves more than `FAIR_TOLERANCE_FACTOR` or the sweep cap is hit.
     fn relax(&self, positions: &mut [Vec3]) {
         let count = positions.len();
         let mut bend = self.fixed.clone();

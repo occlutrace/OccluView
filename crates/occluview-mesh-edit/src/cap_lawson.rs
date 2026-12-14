@@ -147,14 +147,16 @@ impl CapMesh {
         suspects.extend([edge_key(u, midpoint_index), edge_key(v, midpoint_index)]);
     }
 
-    /// Lawson repair in the planar parameterization `uv`.
+    /// Lawson repair in the planar parameterization `uv`; stops when the flip
+    /// budget is spent, leaving the remaining suspects unexamined.
     pub(super) fn lawson(&mut self, uv: &[Vec2], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             normalized_quad([uv[u], uv[v], uv[apex1], uv[apex2]])
         });
     }
 
-    /// Lawson repair in each quad's own tangent frame.
+    /// Lawson repair in each quad's own tangent frame, with the same flip budget
+    /// as `lawson`.
     pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)

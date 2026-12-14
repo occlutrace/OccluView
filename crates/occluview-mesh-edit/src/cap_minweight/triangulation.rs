@@ -24,7 +24,7 @@ impl CoverWeight {
     };
 
     /// Whether this cover is the better one: the one that folds less, and of
-    /// two that fold alike the smaller. A cover that is not a number is never
+    /// two that fold alike the smaller. A cover that does not exist is never
     /// the better one.
     fn beats(self, other: Self) -> bool {
         // Exactly alike is the common case: the sharpest fold of a cover is
@@ -58,8 +58,7 @@ struct CoverTable {
 }
 
 impl CoverTable {
-    /// Every part covered by nothing, with nothing across: the state of a
-    /// single edge.
+    /// Initial table: every cell is one uncovered edge with nothing across.
     fn edges(cells: usize) -> Self {
         Self {
             straightness: vec![1.0; cells],

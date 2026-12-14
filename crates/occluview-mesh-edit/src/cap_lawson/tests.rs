@@ -127,3 +127,32 @@
         assert!(taken.owner_pair((0, 2)).is_some());
         assert!(taken.owner_pair((1, 3)).is_none());
     }
+
+    #[test]
+    fn a_cocircular_quad_flips_to_the_shorter_diagonal() {
+        let on_circle = |degrees: f32| {
+            let angle = degrees.to_radians();
+            Vec2::new(angle.cos(), angle.sin())
+        };
+        let uv = [
+            on_circle(0.0),
+            on_circle(20.0),
+            on_circle(160.0),
+            on_circle(250.0),
+        ];
+        assert!(
+            matches!(
+                circumcircle_verdict(uv[0], uv[2], uv[1], uv[3]),
+                CircleVerdict::Tie
+            ),
+            "the four points are cocircular, so the verdict must be a tie"
+        );
+        let mut cap = CapMesh::new(vec![[0, 1, 2], [0, 2, 3]]);
+        cap.lawson(&uv, cap.edges_sorted().into_iter().collect());
+        assert!(
+            cap.owner_pair((1, 3)).is_some(),
+            "the shorter diagonal must win the tie: {:?}",
+            cap.triangles()
+        );
+        assert!(cap.owner_pair((0, 2)).is_none());
+    }
