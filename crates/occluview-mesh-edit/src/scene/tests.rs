@@ -224,3 +224,14 @@ fn hidden_layers_contribute_no_contour() {
     let section = SceneSection::compute(&scene, xplane(0.5));
     assert!(section.per_layer.is_empty());
 }
+
+#[test]
+fn cache_clear_forces_recomputation() {
+    let scene = scene_with(cube());
+    let mut cache = SectionCache::new();
+    let first = cache.get_or_compute(&scene, xplane(0.5));
+    cache.clear();
+    let second = cache.get_or_compute(&scene, xplane(0.5));
+    assert!(!Arc::ptr_eq(&first, &second));
+    assert_eq!(*second, *first);
+}
