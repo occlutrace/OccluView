@@ -6,58 +6,11 @@ use std::collections::HashSet;
 
 use glam::{DVec3, Vec3};
 
-use super::cap_support::TakenTriangles;
+use super::cap_support::{TakenTriangles, VertexTriangleIncidence};
 use super::MeshEditBuffers;
 
 /// Parameter margin that keeps edge or endpoint contact out of the interior test (dimensionless).
 const PIERCE_EPSILON: f64 = 1e-9;
-
-/// Vertex-to-triangle incidence in compressed row form: `offsets[v]..offsets[v + 1]`
-/// indexes `data`, which holds the triangle slots that use vertex `v`.
-pub(super) struct VertexTriangleIncidence {
-    offsets: Vec<usize>,
-    data: Vec<usize>,
-}
-
-impl VertexTriangleIncidence {
-    /// Build from `mesh.indices`; out-of-range vertex indices are ignored.
-    pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
-        let vertex_count = mesh.vertices.len();
-        let mut counts = vec![0_usize; vertex_count + 1];
-        for &index in &mesh.indices {
-            let vertex = index as usize;
-            if vertex < vertex_count {
-                counts[vertex + 1] += 1;
-            }
-        }
-        for slot in 1..counts.len() {
-            counts[slot] += counts[slot - 1];
-        }
-        let mut data = vec![0_usize; *counts.last().unwrap_or(&0)];
-        let mut cursor = counts.clone();
-        for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-            for &index in tri {
-                let vertex = index as usize;
-                if vertex < vertex_count {
-                    data[cursor[vertex]] = triangle;
-                    cursor[vertex] += 1;
-                }
-            }
-        }
-        Self {
-            offsets: counts,
-            data,
-        }
-    }
-
-    /// Triangle slots that use `vertex`, ascending; empty when `vertex` is out of range.
-    pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
-        if vertex + 1 >= self.offsets.len() {
-            return &[];
-        }
-        &self.data[self.offsets[vertex]..self.offsets[vertex + 1]]
-    }
-}
 
 /// One candidate cap in local indices: `0..rim.len()` are rim positions, the rest
 /// generated vertices at `generated_base + (local - rim.len())`.
@@ -356,6 +309,26 @@ mod tests {
                 "piercing is symmetric at scale {scale}"
             );
         }
+    }
+
+    #[test]
+    fn triangles_sharing_a_vertex_are_not_piercing() {
+        let cap = [GuardTriangle {
+            ids: [0, 1, 2],
+            positions: [Vec3::ZERO, Vec3::X, Vec3::Y],
+        }];
+        let surround = [GuardTriangle {
+            ids: [0, 3, 4],
+            positions: [
+                Vec3::ZERO,
+                Vec3::new(0.2, 0.2, -1.0),
+                Vec3::new(0.2, 0.2, 1.0),
+            ],
+        }];
+        assert!(
+            !cap_pierces(&cap, &surround),
+            "a pair sharing a vertex id must not be reported as piercing"
+        );
     }
 
     #[test]

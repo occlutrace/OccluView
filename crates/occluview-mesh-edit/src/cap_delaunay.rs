@@ -1,4 +1,4 @@
-//! Planar Delaunay predicates for hole caps.
+//! Planar predicates, triangle corner helpers, and quad projection for cap Delaunay repair.
 
 use glam::{Vec2, Vec3};
 
@@ -32,14 +32,18 @@ pub(super) fn double_signed_area(uv: &[Vec2], triangle: [usize; 3]) -> f32 {
     (b - a).perp_dot(c - a)
 }
 
+/// Which side of the circumcircle of a triangle its fourth quad point lies on.
 pub(super) enum CircleVerdict {
     Inside,
     Outside,
     Tie,
 }
 
-/// In-circle determinant with a relative tie band, since the determinant scales
-/// with the quad size. The sign is taken against the triangle's winding.
+/// Which side of the circumcircle of `tri_a`, `tri_b`, `tri_c` the `query` point lies
+/// on; the winding of the triangle does not change the verdict. The tie band is
+/// relative to the mean squared distance from the query and the orientation test is
+/// absolute, so the four points must be unit-sized as `normalized_quad` returns them.
+/// A degenerate triangle returns `Outside`.
 pub(super) fn circumcircle_verdict(
     tri_a: Vec2,
     tri_b: Vec2,
@@ -67,8 +71,10 @@ pub(super) fn circumcircle_verdict(
     }
 }
 
-/// Project the quad `u -> apex1 -> v -> apex2` into its own tangent plane.
-/// `None` when an edge, the quad normal, the basis, or the projected extent is degenerate.
+/// Project the quad `u -> apex1 -> v -> apex2` into its own tangent plane and
+/// normalize it: `u` at the origin, the `u -> v` edge along +x, largest extent 1.
+/// `None` when the `u -> v` edge or the Newell normal is degenerate, or the projected
+/// extent is zero.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,

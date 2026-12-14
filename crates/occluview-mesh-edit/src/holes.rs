@@ -20,8 +20,7 @@ mod trim;
 
 use glam::Vec3;
 
-use super::cap_guard::VertexTriangleIncidence;
-use super::cap_support::build_vertex_adjacency;
+use super::cap_support::{build_vertex_adjacency, VertexTriangleIncidence};
 use super::holes_cleanup::RimHealOutcome;
 use super::holes_walk::{build_boundary_maps, DirectedEdgeOwners};
 use super::{
