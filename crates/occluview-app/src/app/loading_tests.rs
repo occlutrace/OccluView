@@ -131,6 +131,40 @@ fn replace_delivered_into_an_idle_clean_session_is_applied() {
 }
 
 #[test]
+fn replace_with_queued_append_keeps_camera_reset_idle() {
+    let mut app = test_app("replace-queued-append");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let pending = delivered_load_for_scene(
+        target.scene_key,
+        target.document.content_revision,
+        named_scene("scene-b", 10.0),
+        SceneLoadMode::Replace,
+        "/cases/b.stl",
+    );
+    target.loader.enqueue(SceneLoadRequest {
+        scene_key: target.scene_key,
+        paths: vec![PathBuf::from("/cases/append.stl")],
+        source: "test",
+        mode: SceneLoadMode::Append,
+        content_revision_at_request: target.document.content_revision,
+        dirty_at_request: false,
+        requested_at: pending.requested_at + Duration::from_millis(1),
+    });
+    assert!(target.loader.has_queued_append_for(target.scene_key));
+
+    let loaded = named_scene("scene-b", 10.0);
+    let expected_camera = home_camera_for_scene(&loaded);
+    apply_result(&mut target, pending, Ok(loaded));
+
+    assert_eq!(
+        target.document.load_queue_camera_reset,
+        LoadQueueCameraReset::Idle
+    );
+    assert_eq!(target.render.camera, Some(expected_camera));
+}
+
+#[test]
 fn a_completed_load_stays_with_its_captured_scene_after_focus_changes() {
     let mut app = test_app("load-target-survives-focus-change");
     let first_key = app.workspace.scenes[0].key;

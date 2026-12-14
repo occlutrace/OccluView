@@ -242,4 +242,13 @@ mod tests {
         assert!(box_.ray_entry(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::X).is_none());
         assert!(box_.ray_entry(Vec3::ZERO, Vec3::new(0.0, f32::INFINITY, 0.0)).is_none());
     }
+
+    #[test]
+    fn empty_box_has_no_ray_entry() {
+        let from_origin = Aabb::EMPTY.ray_entry(Vec3::ZERO, Vec3::new(0.3, 0.5, -0.8));
+        assert!(from_origin.is_none());
+        let from_elsewhere =
+            Aabb::EMPTY.ray_entry(Vec3::new(4.0, -2.0, 7.0), Vec3::new(1.1, 2.2, 3.3));
+        assert!(from_elsewhere.is_none());
+    }
 }
