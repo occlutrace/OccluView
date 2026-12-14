@@ -1,7 +1,5 @@
-//! End-to-end GPU color fidelity tests for the measured deviation map.
-//!
-//! The ramp colors are fixtures copied from `occluview-align`; the deviation-to-color
-//! mapping itself is covered in that crate, not here.
+//! End-to-end GPU colour fidelity tests for the measured deviation map. Ramp fixtures
+//! are copied from `occluview-align`; the deviation-to-colour mapping is tested there.
 
 #![allow(clippy::expect_used)]
 
@@ -90,18 +88,15 @@ fn dome_mesh(ring: usize, color_at: impl Fn(usize) -> [u8; 4]) -> Mesh {
     builder.build().expect("valid dome mesh")
 }
 
-/// A shallow dome in one uniform color; the curvature makes the shading vary.
 fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     dome_mesh(12, |_| color)
 }
 
-/// A dome whose rim sweeps a color ramp.
 fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
     const RING: usize = 24;
     dome_mesh(RING, |slot| stops[slot * stops.len() / RING.max(1)])
 }
 
-/// A full-frame quad on the XY plane with a `+Z` normal.
 fn full_frame_quad_mesh(color: [u8; 4]) -> Mesh {
     let mut builder = MeshBuilder::new();
     let corners = [
@@ -144,22 +139,18 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
 const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
 const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
 
-/// Uploaded colours reach the screen unchanged apart from one uniform shade factor.
 #[test]
 fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     let _gpu = gpu_test_lock();
     for uploaded in [DEVIATION_ZERO, DEVIATION_MAX, [24, 200, 64, 255]] {
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
-        // One shade factor must explain all three channels.
         let (slot, brightest) = (0..3)
             .map(|slot| (slot, uploaded[slot]))
             .max_by_key(|(_, value)| *value)
             .expect("a brightest channel");
-        // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
         let step = 1.0 / f64::from(brightest);
         for px in pixels.as_chunks::<4>().0 {
-            // A single-sample target leaves background at the clear colour.
             if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
                 continue;
             }
@@ -182,7 +173,6 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     }
 }
 
-/// A swept deviation keeps its transition on screen.
 #[test]
 fn a_swept_deviation_arrives_on_screen_as_a_transition() {
     let _gpu = gpu_test_lock();

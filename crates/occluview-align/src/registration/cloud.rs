@@ -1,6 +1,5 @@
-//! Evenly spaced point clouds of a surface and bounded nearest-point lookup.
-//! Each cell and facing holds at most one representative, and cells keep the
-//! order in which they were first filled.
+//! Evenly spaced point clouds of a surface and bounded nearest-point lookup. Each
+//! cell and facing holds at most one representative, in first-fill order.
 
 use std::collections::HashMap;
 
@@ -19,11 +18,10 @@ const MIN_DOUBLE_AREA: f64 = 1e-12;
 pub(super) struct Point {
     /// Area-weighted mean position of the patch, in millimeters.
     pub position: DVec3,
-    /// Unit normal of the patch.
     pub normal: DVec3,
     /// Area the patch stands for, in square millimeters.
     pub area: f64,
-    /// Position of the largest sample piece in the bin, in mm; probes are placed here.
+    /// Largest sample piece in the bin, in mm; probes are placed here.
     pub anchor: DVec3,
 }
 
@@ -60,7 +58,7 @@ impl Bin {
 
 struct Cell {
     facing: DVec3,
-    /// Bins for surface facing with and against the cell's first normal.
+    /// Surface bins facing with and against the cell's first normal.
     sides: [Bin; 2],
 }
 
@@ -93,8 +91,7 @@ impl CloudBuilder {
         })
     }
 
-    /// Add one sample; a non-finite or extreme position is dropped without counting
-    /// its area.
+    /// Add one sample; a non-finite or extreme position is dropped without its area.
     fn add(&mut self, position: DVec3, normal: DVec3, area: f64, anchor: DVec3) {
         let Some(key) = self.key(position) else {
             return;
@@ -115,14 +112,12 @@ impl CloudBuilder {
         self.area += area;
     }
 
-    /// Add one triangle, cut into at most [`MAX_SPLIT`] steps per edge.
     #[cfg(test)]
     pub(super) fn add_triangle(&mut self, corners: [DVec3; 3]) {
         self.add_triangle_with_normal(corners, None);
     }
 
-    /// Add one triangle, split into at most [`MAX_SPLIT`] steps per edge; a given
-    /// `authored_normal` replaces the normal taken from the world winding.
+    /// Add one triangle split into at most [`MAX_SPLIT`] steps per edge; `authored_normal` replaces the world-winding normal.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -165,8 +160,7 @@ impl CloudBuilder {
         }
     }
 
-    /// Total area of the samples added, in square millimeters; includes samples
-    /// whose bin has no usable weighted normal.
+    /// Total area of the samples added, in square millimeters.
     pub(super) fn area(&self) -> f64 {
         self.area
     }
@@ -186,15 +180,11 @@ pub(super) struct Cloud {
     pub points: Vec<Point>,
     /// Sampling spacing of the cloud, in millimeters.
     pub spacing: f64,
-    /// Lower corner of the representative bounds, in work-frame millimeters.
     min: DVec3,
-    /// Upper corner of the representative bounds, in work-frame millimeters.
     max: DVec3,
     /// Lookup cell side in millimeters; at least twice the spacing.
     cell: f64,
-    /// Cell counts along each axis, in x, y, z order.
     dims: [usize; 3],
-    /// Start of every cell's run in `order`, plus one past the last.
     starts: Vec<u32>,
     /// Point ordinals grouped by grid cell; the runs are in `starts`.
     order: Vec<u32>,
@@ -267,8 +257,6 @@ impl Cloud {
         cloud
     }
 
-    /// Rebuild the cloud at `spacing` from the representatives' positions, normals,
-    /// areas and anchors.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
         let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {
@@ -277,13 +265,11 @@ impl Cloud {
         gather.finish()
     }
 
-    /// Axis-aligned bounds of the representatives in the work frame, in
-    /// millimeters; both zero when the cloud is empty.
+    /// Axis-aligned bounds of the representatives, in millimeters; both zero when the cloud is empty.
     pub(super) fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
 
-    /// Sum of the representatives' areas, in square millimeters.
     #[cfg(test)]
     pub(super) fn area(&self) -> f64 {
         self.points.iter().map(|point| point.area).sum()
@@ -317,9 +303,7 @@ impl Cloud {
             || position.cmpgt(self.max + radius).any()
     }
 
-    /// The nearest representative within `radius` and its squared distance; equal
-    /// distances resolve to the lower ordinal. `None` when the cloud is empty,
-    /// `position` is not finite, or no representative lies within `radius`.
+    /// Nearest representative within `radius` and its squared distance; equal distances resolve to the lower ordinal, and none yields `None`.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub(super) fn nearest(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         if self.outside(position, radius) {
@@ -364,9 +348,7 @@ impl Cloud {
         best
     }
 
-    /// Visit every representative at or within `radius`, in millimeters, with its
-    /// squared distance; the order is unspecified. A non-finite `position` visits
-    /// nothing.
+    /// Visit every representative within `radius` with its squared distance, in unspecified order.
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {
@@ -391,9 +373,7 @@ impl Cloud {
         }
     }
 
-    /// Distance to the plane of the nearest representative within one spacing
-    /// beyond `radius`. Absent past `radius`, or more than 1.5 spacings beside
-    /// the patch.
+    /// Distance to the plane of the nearest representative within one spacing beyond `radius`; absent past `radius` or beside the patch.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
         let point = &self.points[ordinal as usize];

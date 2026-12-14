@@ -323,7 +323,6 @@ impl SurfaceTopology {
     #[inline]
     /// Faces touching `group`, following overlay rewrites.
     pub fn incident_triangles(&self, group: u32) -> &[u32] {
-        // Same overlay-empty shortcut as `neighbors`.
         if self.incident_overlay.is_empty() && group < self.base_groups {
             return self.base_incident(group);
         }
@@ -337,7 +336,7 @@ impl SurfaceTopology {
         }
     }
 
-    /// Incident row without trapping on a group that has no row yet.
+    /// Incident row, empty for a group with no row.
     pub fn incident_or_empty(&self, group: u32) -> Vec<u32> {
         if let Some(row) = self.incident_overlay.get(&group) {
             return row.clone();

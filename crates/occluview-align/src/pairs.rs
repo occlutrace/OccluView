@@ -1,12 +1,7 @@
-//! Rigid fitting from clicked surface point pairs.
+//! Rigid fitting from clicked surface point pairs; lengths in millimeters.
 //!
-//! Three or more pairs are fitted with Horn's quaternion method and trimmed one
-//! outlier at a time, never below three. Two pairs need one normal per point: the
-//! segment supplies the rotation axis and the normals fix the roll. Counts,
-//! finiteness, scale ratio, collinearity and overlap are checked before a pose is
-//! returned, and a reflection is never produced.
-//!
-//! All lengths are in millimeters.
+//! Three or more pairs use Horn's method with one-outlier trimming; two pairs need
+//! one normal per point. A reflection is never produced.
 
 use glam::{DMat3, DQuat, DVec3};
 
@@ -19,11 +14,10 @@ const MIN_PAIRS: usize = 2;
 /// Resource cap on manual-fit pairs, not a geometric test.
 pub const MAX_PAIRS: usize = 128;
 
-/// Perpendicular spread share; one of the two conditions a click set must clear
-/// to count as non-collinear, the other being [`MIN_OFF_LINE_SPREAD_MM`].
+/// Perpendicular spread share below which a click set counts as collinear.
 const COLLINEAR_FRACTION: f64 = 1e-6;
 
-/// Smallest off-line RMS spread, in millimeters, for a non-collinear click set.
+/// Smallest off-line RMS spread for a non-collinear click set, mm.
 const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
 /// Inclusive lower bound of the accepted fixed-to-moving pair distance ratio.
@@ -90,8 +84,8 @@ pub enum FitRejection {
     },
     /// Point spread or normals leave some rotation undetermined.
     Degenerate {
-        /// Per world axis, whether the dominant click direction is at least half
-        /// aligned with it; `[true; 3]` is the sentinel when no direction is available.
+        /// Per axis, whether the dominant click direction is near it; `[true; 3]` when
+        /// no direction is available.
         weak_axes: [bool; 3],
     },
     /// Pair spacing ratio lies outside the accepted unit range.
@@ -108,8 +102,7 @@ pub enum FitRejection {
     },
     /// Input or computed pose is not finite.
     NonFinite,
-    /// A clicked normal in a two-pair fit ends up at or beyond perpendicular to
-    /// its fitted image; the two roll estimates are averaged below that angle.
+    /// A clicked normal ends up at or beyond perpendicular to its fitted image.
     Inconsistent {
         /// Implied lateral displacement, in mm.
         error_mm: f64,
@@ -121,11 +114,8 @@ const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
     weak_axes: [true, true, true],
 };
 
-/// Overlap guard: the moving center and diagonal are in the moving mesh's frame;
-/// the fixed center and diagonal are in the fixed mesh's frame.
-///
-/// [`fit_pairs`] requires finite centers and finite, non-negative diagonals; a
-/// negative or non-finite value is refused as [`FitRejection::NonFinite`].
+/// Bounding-box overlap guard; each center and diagonal is in its own mesh's frame.
+/// [`fit_pairs`] refuses non-finite centers and negative or non-finite diagonals.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FitBounds {
     /// Bounding-box center of the moving mesh, in millimeters.
@@ -139,8 +129,8 @@ pub struct FitBounds {
 }
 
 impl FitBounds {
-    /// Center separation and the largest accepted value, when the fit leaves the
-    /// bounds apart; `Err(FitRejection::NonFinite)` when either value is uncomputable.
+    /// Separation and the largest accepted value when the pose leaves the bounds apart;
+    /// `Err(NonFinite)` when either is uncomputable.
     fn overlap_violation(&self, rigid: &Rigid) -> Result<Option<(f64, f64)>, FitRejection> {
         let separation = (rigid.apply(self.moving_center) - self.fixed_center).length();
         #[expect(
@@ -156,16 +146,11 @@ impl FitBounds {
     }
 }
 
-/// Fits `moving` onto `fixed` and returns the pose with its diagnostics.
-///
-/// `normals` supplies one clicked normal per point and is read only when exactly
-/// two pairs are given; for three or more pairs it is ignored apart from the
-/// [`MAX_PAIRS`] count check. A count above [`MAX_PAIRS`] in any argument is
-/// refused before pairing and numeric checks.
+/// Fit `moving` onto `fixed`. `normals` is read only for exactly two pairs, and any
+/// argument above [`MAX_PAIRS`] is refused first.
 ///
 /// # Errors
-/// Returns [`FitRejection`] when counts, pairing, finiteness, unit scale,
-/// collinearity, clicked normals, or overlap fail validation.
+/// Counts, pairing, finiteness, unit scale, collinearity, normals, or overlap failed.
 pub fn fit_pairs(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -289,9 +274,7 @@ fn horn_fit(
     ))
 }
 
-/// `None` when the click set clears both the perpendicular spread share and the
-/// minimum off-line RMS; otherwise rotation about the click line is
-/// undetermined and the refusal reports the weak axes.
+/// `None` when the clicks are non-collinear; otherwise the refusal names the weak axes.
 fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<FitRejection> {
     let mut spread = DMat3::ZERO;
     let mut total = 0.0f64;
@@ -445,8 +428,8 @@ fn residuals_of(rigid: &Rigid, moving: &[DVec3], fixed: &[DVec3], keep: &[usize]
         .collect()
 }
 
-/// Position within `keep` of the pair whose removal leaves the smallest rest
-/// RMS, when its own miss exceeds the outlier floor and three times that RMS.
+/// Position in `keep` of the outlier whose removal leaves the smallest rest RMS,
+/// when its miss clears the floor and three times that RMS.
 fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<usize> {
     let mut best: Option<(usize, f64, f64)> = None;
     for position in 0..keep.len() {
@@ -492,8 +475,7 @@ fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     upper_median(&mut fixed_gaps) / moving_median
 }
 
-/// Upper median: the middle value, or the upper middle for an even count.
-/// Returns 0.0 for an empty slice.
+/// Upper median: the middle value, or the upper middle for an even count; 0.0 when empty.
 fn upper_median(values: &mut [f64]) -> f64 {
     if values.is_empty() {
         return 0.0;

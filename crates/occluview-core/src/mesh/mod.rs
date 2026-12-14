@@ -1,10 +1,5 @@
-//! Mesh data model: vertices, triangle indices, an optional texture, and the
-//! bounds, principal frame and lazily built picking tree cached with them.
-//!
-//! File parsing, GPU upload and rendering live in other crates. Triangle meshes
-//! built through [`Mesh::new`] get absent normals filled and, when every normal is
-//! usable, a mostly flat facet field on a large mesh smoothed in `normals`; point
-//! clouds keep the normals they arrived with.
+//! Mesh data model: vertices, triangle indices, optional texture, and cached bounds,
+//! principal frame and picking tree. File parsing, GPU upload and rendering live elsewhere.
 
 mod builder;
 mod bvh;
@@ -49,10 +44,10 @@ enum MeshNormalPolicy {
 /// Whether a mesh holds indexed triangles or loose points.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshKind {
-    /// Triangles addressed by three indices each.
     #[default]
+    /// Indexed triangles, drawn from the index buffer.
     TriangleMesh,
-    /// Unconnected points with an empty index buffer.
+    /// Loose points with no index buffer.
     PointCloud,
 }
 
@@ -61,12 +56,11 @@ pub enum MeshKind {
 pub struct LiveRayPick<'a> {
     /// Snapshot positions, at least as many as the mesh holds.
     pub vertices: &'a [Vertex],
-    /// Ascending, deduplicated triangle indices whose live bounds are checked
-    /// separately; the tree skips them by binary search, so the order is required.
+    /// Ascending, deduplicated triangle indices; the tree skips them by binary search.
     pub dirty_triangles: &'a [usize],
     /// Live topology when it changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
-    /// Ray origin in mesh-local coordinates.
+    /// Ray start in mesh-local coordinates.
     pub origin: Vec3,
     /// Ray direction in mesh-local coordinates, normalized internally.
     pub direction: Vec3,
@@ -106,12 +100,10 @@ pub struct Mesh {
     /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
-    /// True when any vertex has a nonzero texture coordinate, or the builder was
-    /// told the source declares a UV channel (even an all-zero one).
+    /// True when any vertex has a UV, or the source declares a UV channel.
     has_uvs: bool,
     kind: MeshKind,
     texture: Option<MeshTexture>,
-    /// Computed once and shared with clones.
     cached_bbox: Arc<OnceLock<Aabb>>,
     cached_principal_frame: Option<PrincipalFrame>,
     topology_id: u64,
@@ -162,15 +154,9 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh. When the index list is non-empty, normals
-    /// are repaired for editing: absent ones are filled, usable ones normalized and
-    /// coincident ones averaged. When every normal is usable, a mostly flat facet
-    /// field on a mesh above 100 vertices is smoothed.
-    ///
+    /// Build an editable triangle mesh with absent normals filled and usable ones repaired.
     /// # Errors
-    /// [`CoreError::IndexCountNotMultipleOfThree`] when the index count is not a
-    /// multiple of three, [`CoreError::IndexOutOfRange`] when an index is not
-    /// below `vertices.len()`.
+    /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`].
     pub fn new(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -180,9 +166,6 @@ impl Mesh {
     }
 
     /// Build a triangle mesh and keep every authored normal as supplied.
-    ///
-    /// Validates shape like [`Mesh::new`] but skips all normal repair.
-    ///
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_preserving_sculpt_normals(
@@ -222,10 +205,7 @@ impl Mesh {
         })
     }
 
-    /// Build a render-only triangle mesh: no principal frame is computed, and
-    /// normals are kept as authored unless the index list is non-empty and no
-    /// vertex has a usable normal.
-    ///
+    /// Build a render-only triangle mesh: no principal frame, and normals kept as authored.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_for_preview(
@@ -306,8 +286,7 @@ impl Mesh {
         self.has_vertex_colors
     }
 
-    /// True when any vertex has a nonzero texture coordinate, or the builder was
-    /// told the source declares a UV channel (even an all-zero one).
+    /// True when any vertex has a UV, or the source declares a UV channel.
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
@@ -336,17 +315,14 @@ impl Mesh {
         }
     }
 
-    /// GPU-upload token. A clone keeps it and the vertex-only sculpt constructors
-    /// keep it; attaching or removing a texture, or building a mesh with new
-    /// indices, mints a new one.
+    /// GPU-upload token; changes when the texture or topology changes.
     #[inline]
     #[must_use]
     pub fn topology_id(&self) -> u64 {
         self.topology_id
     }
 
-    /// Identity of the vertex positions and indices. A clone keeps it; every
-    /// sculpt constructor that takes new vertices or indices mints a new one.
+    /// Identity of the vertex positions and indices.
     #[inline]
     #[must_use]
     pub fn geometry_id(&self) -> u64 {

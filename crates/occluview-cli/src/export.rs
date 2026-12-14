@@ -11,9 +11,7 @@ use occluview_mesh_edit::{
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Load `input`, close holes over the whole mesh, and write `output`.
-/// When `limit_mm` is set it caps the rim perimeter and raises `max_boundary_loop`
-/// to `CLOSE_HOLES_EDGE_CEILING`; the scan border stays protected.
+/// Load `input`, close holes, and write `output`; `limit_mm` caps the rim perimeter.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
@@ -76,7 +74,6 @@ impl ExportFormat {
         }
     }
 
-    /// Lowercase file extension for this format, without the dot.
     pub(crate) fn extension(self) -> &'static str {
         match self {
             Self::Obj => "obj",
@@ -99,8 +96,7 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
     Ok((format, report))
 }
 
-/// Collapse adjacent copies of the final extension: `scan.stl.stl` becomes
-/// `scan.stl`, while `scan.stl.obj` keeps both.
+/// Collapse adjacent copies of the final extension: `scan.stl.stl` becomes `scan.stl`.
 pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;
@@ -133,8 +129,7 @@ pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
     }
 }
 
-/// ASCII case-insensitive comparison. Non-Unix targets compare lossy UTF-8, so
-/// distinct non-UTF-8 names can compare equal there.
+/// ASCII case-insensitive comparison; non-Unix targets compare lossy UTF-8.
 fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
     #[cfg(unix)]
     {
@@ -148,7 +143,6 @@ fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
     }
 }
 
-/// Print non-fatal lossy-write warnings on stderr; stdout stays machine-readable.
 pub(crate) fn print_write_warnings(report: &MeshWriteReport) {
     for warning in &report.warnings {
         let message = match warning {

@@ -1,3 +1,5 @@
+//! Repository contract tests: the Debian package checker, workflow secret
+//! handling and the macOS LaunchServices sample inputs.
 #![allow(clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;

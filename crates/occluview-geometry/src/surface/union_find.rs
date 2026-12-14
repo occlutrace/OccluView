@@ -1,8 +1,6 @@
-//! Disjoint-set forest over vertex indices, used by the surface index to weld
-//! coincident positions and to group connected components.
+//! Disjoint-set forest over vertex indices: welds coincident positions and groups components.
 
-/// Root of `node`'s component; compresses the path from `node` to the root.
-/// `parent` must contain `node` and be a forest.
+/// Root of `node`'s component; `parent` must be a forest containing `node`.
 pub(super) fn root_of(parent: &mut [usize], node: usize) -> usize {
     let mut root = node;
     while parent[root] != root {
@@ -17,9 +15,7 @@ pub(super) fn root_of(parent: &mut [usize], node: usize) -> usize {
     root
 }
 
-/// Join the components containing `left` and `right`, attaching the smaller
-/// component under the root of the larger. `size` holds member counts indexed
-/// by root.
+/// Join the components of `left` and `right`, smaller under larger; `size` counts members by root.
 pub(super) fn join_components(parent: &mut [usize], size: &mut [usize], left: usize, right: usize) {
     let left_root = root_of(parent, left);
     let right_root = root_of(parent, right);

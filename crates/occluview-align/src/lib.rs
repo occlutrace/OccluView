@@ -1,20 +1,8 @@
 //! Scan-to-scan registration and deviation metrology for dental meshes.
 //!
-//! [`search_alignment`] searches for rigid corrections and returns candidates
-//! with their evidence; [`fit_pairs`] fits one correction from clicked point
-//! pairs. Neither function edits a scene.
-//!
-//! [`deviation`] compares every unmasked moving vertex with the nearest fixed
-//! triangle in millimeters and records why a vertex has no value; [`Orientation`]
-//! sets the sign. The closest-surface residual is one-sided: tangential motion
-//! and missing coverage hide displacement. Read the statistics together with
-//! [`observability`], the unmeasured counts in [`DeviationStats`] and the
-//! per-vertex [`Validity`] before treating a small deviation as agreement.
-//!
-//! Geometry is borrowed in the caller's authored frame. Only the exclusion mask
-//! is written. A [`CancelFlag`] ends long passes early; a cancelled [`deviation`]
-//! pass still returns a full map, with [`Validity::OutOfReach`] where cancellation
-//! stopped measurement.
+//! [`search_alignment`] and [`fit_pairs`] return rigid corrections without editing a
+//! scene; [`deviation`] compares moving vertices with the nearest fixed triangle.
+//! Geometry is borrowed and only the exclusion mask is written.
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
 

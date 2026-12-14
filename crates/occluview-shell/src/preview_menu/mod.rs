@@ -1,4 +1,4 @@
-//! Explorer preview context menu: commands, ids, labels, icons and layout.
+//! Preview context menu: commands, ids, labels, icons and layout.
 
 mod icons;
 
@@ -7,7 +7,6 @@ mod dib;
 
 pub(crate) use icons::PreviewMenuIcon;
 
-/// One action the preview context menu can run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuCommand {
     Open,
@@ -58,7 +57,6 @@ const MENU_COMMANDS: [PreviewMenuCommand; 3] = [
     PreviewMenuCommand::ToggleWireframe,
 ];
 
-/// One row of the context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuEntry {
     Separator,

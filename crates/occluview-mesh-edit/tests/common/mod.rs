@@ -4,7 +4,7 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::CoreBridgeSplitResult;
 
-/// Closed U-shaped solid used by the finite-disc tests.
+/// Closed U-shaped solid for the finite-disc tests.
 pub fn extruded_u_bridge() -> Mesh {
     let outline = [
         [-10.0, -10.0],
@@ -42,7 +42,6 @@ pub fn extruded_u_bridge() -> Mesh {
     Mesh::new(Some("U bridge".to_string()), vertices, indices).expect("closed U bridge")
 }
 
-/// Subdivided octahedron plus a tiny closed tetrahedron far from the origin.
 pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     let mut vertices = vec![
         Vertex::at([0.0, 0.0, 10.0].into()),
@@ -100,9 +99,7 @@ pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     Mesh::new(Some("Bridge with debris".to_string()), vertices, indices).expect("closed fixture")
 }
 
-/// World-space gap along `normal` in millimeters: smallest Part A projection minus
-/// largest Part B projection, both from `center` after `transform`; positive when
-/// Part A lies on the `normal` side. `normal` is normalized first. Not a nearest pair.
+/// Gap along `normal` in millimetres: smallest Part A minus largest Part B projection; not a nearest pair.
 pub fn world_gap(
     result: &CoreBridgeSplitResult,
     transform: Affine3A,

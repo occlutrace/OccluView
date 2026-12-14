@@ -1,27 +1,13 @@
-//! ASCII STL reader. Keywords are case-insensitive. Tokens between `solid` and the
-//! first `facet` form its optional name. An unexpected token inside a facet is
-//! malformed. Parsing stops at `endsolid` or end of file; a missing `endsolid` is
-//! tolerated and the tokens after it are not inspected.
-//!
-//! ```text
-//! solid <optional name>
-//!   facet [normal nx ny nz]
-//!     outer loop
-//!       vertex x y z   (three per facet)
-//!     endloop
-//!   endfacet
-//! endsolid [<optional name>]
-//! ```
-//! A facet without a `normal` line uses the zero normal; reconstructed shading fills one in.
+//! ASCII STL reader. Keywords are case-insensitive; tokens between `solid` and the
+//! first `facet` are the name. Parsing stops at `endsolid` or end of file. A facet
+//! without a `normal` line uses the zero normal, which reconstructed shading fills in.
 
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// Whether `bytes` starts with `solid` followed by a space, newline, carriage
-/// return, or tab, and its first 512 bytes contain no ASCII control byte other
-/// than ASCII whitespace. A binary STL may carry the `solid` prefix.
+/// Whether `bytes` has a `solid` prefix and no control bytes but whitespace in the first 512.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -39,20 +25,15 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
         .all(|&b| !b.is_ascii_control() || b.is_ascii_whitespace())
 }
 
-/// Read an ASCII STL from `bytes`; a bad signature or token sequence returns
-/// [`FormatError`].
+/// Read an ASCII STL from `bytes`.
 ///
 /// # Errors
-/// Returns `Err` for invalid UTF-8, a missing `solid` signature, a missing or
-/// unexpected token, no facets, an over-budget estimate, or a mesh build failure.
+/// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget estimate, or a mesh failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// Read an ASCII STL using the requested normal shading policy.
-///
-/// # Errors
-/// Returns `Err` for the same reasons as [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -141,8 +122,7 @@ pub(super) fn read_admitted(
     shading.build(builder).map_err(FormatError::Core)
 }
 
-/// Peak bytes for an ASCII import: source bytes plus one per-triangle estimate per
-/// `facet` token; invalid UTF-8 is malformed.
+/// Peak bytes for an ASCII import: source bytes plus one per-triangle estimate per facet.
 pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "STL (ascii)",

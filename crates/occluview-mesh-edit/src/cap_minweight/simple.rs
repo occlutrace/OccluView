@@ -1,16 +1,11 @@
 use glam::{DVec3, Vec3};
 
-/// Two non-adjacent rim segments closer than this fraction of the shorter edge count as
-/// contact.
 const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
-/// Pair comparisons one rim test may spend; exhaustion counts as not simple.
 const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 200_000_000;
 
-/// Whether the closed polyline has no crossing or mid-segment contact; fewer than four
-/// points are simple. Two non-adjacent segments closer than `RIM_PROXIMITY_FRACTION` of the
-/// shorter edge fail unless they share an endpoint; `RIM_SIMPLICITY_PAIR_BUDGET` pairs bound
-/// the work and exhaustion reports not simple.
+/// Whether the closed polyline has no crossing or mid-segment contact; fewer
+/// than four points are simple. Exhausting the pair budget reports not simple.
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
     if n < 4 {
@@ -51,7 +46,6 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     true
 }
 
-/// Shortest distance between segments `a0..a1` and `b0..b1`.
 fn segment_distance(a0: DVec3, a1: DVec3, b0: DVec3, b1: DVec3) -> f64 {
     let dir_a = a1 - a0;
     let dir_b = b1 - b0;

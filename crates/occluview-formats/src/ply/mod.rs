@@ -1,8 +1,5 @@
-//! PLY reader: ASCII, binary little-endian, and binary big-endian.
-//!
-//! A valid `png` or `jpeg` `OccluViewTextureBase64` payload in the header is
-//! decoded and attached when the mesh has texture coordinates. Face `texcoord`
-//! lists are kept only when an image is available.
+//! PLY reader: ASCII, binary little-endian, and binary big-endian. A valid `png`
+//! or `jpeg` header payload is decoded and attached when the mesh has UVs.
 
 pub(crate) mod ascii;
 pub(crate) mod binary;
@@ -30,8 +27,8 @@ impl FaceTexCoords {
         }
     }
 
-    /// Record one polygon's corner coordinates; fails unless two coordinates per corner.
-    /// Fewer than three corners, or a loader that drops corner UVs, records nothing.
+    /// Record one polygon's corner coordinates; fails unless each corner has two, and a
+    /// polygon under three corners records nothing.
     pub(crate) fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {
@@ -66,17 +63,15 @@ impl FaceTexCoords {
 }
 
 /// Read a PLY into a mesh, reconstructing normals.
-///
 /// # Errors
-/// [`FormatError`] on a bad signature, malformed or truncated data, a memory estimate above the budget, or a mesh build failure.
+/// [`FormatError`] on a bad signature, malformed or truncated data, an over-budget estimate, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// Read a PLY with the requested normal handling.
-///
 /// # Errors
-/// [`FormatError`] on a bad signature, malformed or truncated data, a memory estimate above the budget, or a mesh build failure.
+/// [`FormatError`] on a bad signature, malformed or truncated data, an over-budget estimate, or a mesh build failure.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Ply,
@@ -86,8 +81,7 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading, false)
 }
 
-/// Read bytes whose memory the caller has admitted; `atlas_beside` keeps face
-/// `texcoord` lists because a texture beside the file may be attached.
+/// Read bytes whose memory the caller admitted; `atlas_beside` keeps face `texcoord` lists.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -109,8 +103,7 @@ pub(crate) fn read_admitted(
     Ok(mesh)
 }
 
-/// Estimated retained bytes for the declared vertex and face rows; zero when a
-/// vertex element declares rows but no scalar property.
+/// Estimated retained bytes for the declared rows; zero when a vertex element has rows but no scalar property.
 pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let parsed = header::parse(bytes)?;
     let empty_vertex_rows = parsed.elements.iter().any(|element| {
@@ -127,8 +120,7 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
     Ok(declared_memory_bytes(&parsed))
 }
 
-/// Whether the header declares vertex texture coordinates or a face `texcoord`
-/// list; a header that does not parse reports `false`.
+/// Whether the header declares vertex UVs or a face `texcoord` list; `false` when it does not parse.
 pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
     let Ok(parsed) = header::parse(bytes) else {
         return false;
@@ -180,14 +172,12 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
     })
 }
 
-/// Maximum base64 text, including padding, a header may carry: the companion-image
-/// cap converted to base64 characters.
+/// Maximum base64 text, including padding, a header may carry, from the companion-image cap.
 pub(crate) fn max_encoded_bytes() -> usize {
     let bytes = usize::try_from(crate::companions::MAX_COMPANION_IMAGE_BYTES).unwrap_or(0);
     bytes.div_ceil(3).saturating_mul(4)
 }
 
-/// Decode the texture an export carried in its own header.
 fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
     if let Some(format) = comments.format.as_deref() {
         if format != "png" && format != "jpeg" {

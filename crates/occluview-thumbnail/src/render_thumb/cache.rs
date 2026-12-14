@@ -1,7 +1,4 @@
-//! Thumbnail caches shared by the render pipeline.
-//! `keys` derives the path, content-hash, and stream keys; `lru` stores pixels by
-//! key and evicts by key count and packed RGBA bytes; `metadata` reads the file
-//! snapshot behind a path key.
+//! Thumbnail cache keys, pixel LRUs, and file metadata snapshots.
 
 mod keys;
 mod lru;

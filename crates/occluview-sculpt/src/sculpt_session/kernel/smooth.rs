@@ -1,16 +1,13 @@
-//! Smooth brush: weighted implicit fairing of the footprint, with open-boundary
-//! groups and the surrounding one-ring held.
+//! Smooth brush: weighted implicit fairing of the footprint; boundary and one-ring groups are held.
 
 use super::*;
 
-/// Crease threshold: a one-ring neighbor whose absolute offset along the group
-/// normal exceeds this fraction of its edge length marks the group as a crease.
+/// Crease threshold: normal offset beyond this fraction of the edge length marks a crease.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
-/// Cap on one group's travel per stroke, as a multiple of the local smoothing scale, scaled by the group's stamp weight.
+/// Per-stroke travel cap, as a multiple of the smoothing scale, scaled by stamp weight.
 const SMOOTH_STROKE_TRAVEL_SHARE: f64 = 2.0;
 
-/// Presents live groups as fairing vertices; a vertex id is a group id.
 struct GroupSurface<'a> {
     session: &'a SculptSession,
 }
@@ -38,8 +35,7 @@ impl crate::FairingSurface for GroupSurface<'_> {
 }
 
 impl SculptSession {
-    /// Smooth: weighted implicit fairing of the footprint with boundary and one-ring groups held;
-    /// crease groups keep the fairing target, other groups move along the normal; travel is capped per stroke.
+    /// Smooth the footprint by weighted implicit fairing; travel is capped per stroke.
     pub(super) fn dab_smooth(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| {
@@ -123,16 +119,13 @@ impl SculptSession {
         selection
     }
 
-    /// Keep each fairing target only along the group normal unless the group is a crease,
-    /// then cap the step at the travel this stroke has left for the group.
+    /// Keep only the normal component unless the group is a crease; cap the step at the remaining travel.
     fn plan_smooth_targets(
         &mut self,
         targets: &[(u32, DVec3)],
         weighted: &[(u32, f64)],
         feature_size_mm: f64,
     ) -> Vec<(u32, DVec3)> {
-        // A non-crease target keeps only its normal component; tangential
-        // motion belongs to live remesh.
         let travel_scale = SMOOTH_STROKE_TRAVEL_SHARE * feature_size_mm;
         let mut travel_weight: crate::hash::FxHashMap<u32, f64> =
             crate::hash::FxHashMap::default();

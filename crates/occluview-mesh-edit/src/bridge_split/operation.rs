@@ -11,17 +11,10 @@ use super::validate::{
 use super::{BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};
 use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers};
 
-/// Split one closed bridge mesh into two closed parts.
-///
-/// The mesh is cut at `±kerf_mm / 2` around the separator plane; `part_a` is the
-/// positive side of `request.normal` and `part_b` the negative side. Input buffers
-/// are not modified. All-or-nothing: a failing rim, cap or output check returns an
-/// error and no partial result.
+/// Split one closed bridge mesh into two closed parts at `±kerf_mm / 2`.
 ///
 /// # Errors
-///
-/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, a bad
-/// disc, a missed cut, or output that fails validation.
+/// Malformed buffers, an invalid request, a bad disc, a missed cut, or invalid output.
 pub fn split_bridge(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -29,7 +22,6 @@ pub fn split_bridge(
     let prepared = clone_with_rebuilt_normals(mesh)?;
     let open = clip_bridge_open(&prepared, request)?;
     let normal = request.normal.as_dvec3().normalize();
-    // Caps face out of each part: -normal for the positive side, +normal for the negative side.
     let (positive_mesh, positive_loop_count) =
         cap_open_part_with_provenance(
             open.part_a,
@@ -64,14 +56,8 @@ pub fn split_bridge(
 
 /// Clip an open surface and cap only simple closed cut rims.
 ///
-/// The mesh is cut at `±kerf_mm / 2` around the separator plane; `part_a` is the
-/// positive side of `request.normal`. Capping is best effort, so open borders stay
-/// open and `report.parts_closed` is always false.
-///
 /// # Errors
-///
-/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, a bad
-/// disc, a missed cut, or output that fails validation.
+/// Malformed buffers, an invalid request, a bad disc, a missed cut, or invalid output.
 pub fn split_bridge_surface(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -108,7 +94,6 @@ pub fn split_bridge_surface(
     })
 }
 
-/// Clone the mesh with normals rebuilt from winding; the caller's buffers stay untouched.
 fn clone_with_rebuilt_normals(
     mesh: &MeshEditBuffers,
 ) -> Result<MeshEditBuffers, BridgeSplitError> {

@@ -16,8 +16,7 @@ pub(crate) struct TopoRewire {
     pub(crate) after: [u32; 3],
 }
 
-/// One appended vertex and the per-group state redo restores for it. The position
-/// and reference fields are mesh-local millimeters; `component` is the sheet component id.
+/// One appended vertex and the per-group state redo restores; positions are mesh-local millimeters.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoAddedVert {
     pub(crate) vertex: u32,
@@ -32,7 +31,6 @@ pub(crate) struct TopoAddedVert {
 }
 
 /// One swap-deleted face; the last live face moves into the removed slot.
-/// `at_removed_origin` and `at_last_origin` are the recorded face origins.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
@@ -43,7 +41,6 @@ pub(crate) struct TopoCollapsedSlot {
     pub(crate) at_last_origin: u32,
 }
 
-/// Opening-surface point of one vertex before and after, in mesh-local millimeters.
 #[derive(Clone, Debug)]
 pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
@@ -58,10 +55,7 @@ pub struct TopoJournal {
     pub(crate) base_tris: usize,
     pub(crate) base_groups: u32,
     pub(crate) base_live_tris: usize,
-    /// Live face count at the journal end.
     pub(crate) live_tris: u32,
-    /// Topology revision at the journal start; redo requires it and undo
-    /// requires `next_revision`.
     pub(crate) base_revision: u32,
     pub(crate) next_revision: u32,
     pub(crate) rewired: Vec<TopoRewire>,
@@ -75,8 +69,6 @@ pub struct TopoJournal {
     pub(crate) material: Vec<MaterialEdit>,
 }
 
-/// One journal record: a kind and an index into the matching vector. The
-/// `KIND_*` constants are the ids written to the encoded stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TopoEvent {
     AddedVert(u32),
@@ -150,7 +142,6 @@ impl TopoJournal {
         self.material.push(edit);
     }
 
-    /// No stored record; base counts and revisions alone do not make a journal non-empty.
     pub(crate) fn is_empty(&self) -> bool {
         self.rewired.is_empty()
             && self.added_verts.is_empty()
