@@ -302,3 +302,29 @@ fn ascii_face_index_past_the_vertex_count_is_refused() {
         })
     ));
 }
+
+#[test]
+fn ascii_data_after_the_declared_elements_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0 1\n";
+
+    let error = crate::ply::read(ply).expect_err("a value after the declared rows");
+
+    assert!(
+        error
+            .to_string()
+            .contains("data remains after the declared elements"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn an_ascii_unknown_element_declaring_a_list_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement edge 1\nproperty list uchar int endpoints\nend_header\n0 0 0\n2 0 1\n";
+
+    let error = crate::ply::read(ply).expect_err("an unknown list element cannot be skipped");
+
+    assert!(
+        error.to_string().contains("cannot skip unknown list element"),
+        "unexpected refusal: {error}"
+    );
+}

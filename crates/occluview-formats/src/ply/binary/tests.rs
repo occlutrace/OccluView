@@ -45,8 +45,11 @@ fn binary_list_counts_reject_negative_values() {
         .replace("list uchar int", "list char int");
     let mut bytes = header.into_bytes();
     bytes.extend_from_slice(&original[header_end..]);
-    let prefix = bytes.len() - 13;
-    bytes[prefix] = 255;
+    // The face row is the last 13 bytes: one count byte plus three u32 indices.
+    const FACE_ROW_BYTES: usize = 1 + 3 * 4;
+    let face_count_at = bytes.len() - FACE_ROW_BYTES;
+    assert_eq!(bytes[face_count_at], 3, "the patched byte is the face count");
+    bytes[face_count_at] = 255;
     assert!(read_le(&header::parse(&bytes).expect("header")).is_err());
 }
 
@@ -309,4 +312,35 @@ fn binary_face_index_past_the_vertex_count_is_refused() {
             vertex_count: 3
         })
     ));
+}
+
+#[test]
+fn binary_data_after_the_declared_elements_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n".to_vec();
+    bytes.extend_from_slice(&[0_u8; 12]);
+    bytes.push(1);
+
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a byte after the declared rows");
+
+    assert!(
+        error
+            .to_string()
+            .contains("data remains after the declared elements"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn a_binary_unknown_element_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement edge 1\nproperty float weight\nend_header\n".to_vec();
+    bytes.extend_from_slice(&[0_u8; 12]);
+
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("an unknown binary element is refused");
+
+    assert!(
+        error.to_string().contains("unknown binary element"),
+        "unexpected refusal: {error}"
+    );
 }
