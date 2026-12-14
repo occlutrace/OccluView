@@ -4,7 +4,7 @@
 //! Order of attempts: a plain ear-clip lid below `MIN_SHAPED_LOOP` edges; a refined cap
 //! from the planar ear clip up to `MAX_PLANAR_LOOP`; a refined membrane from the
 //! hierarchical minimum-weight triangulation; then a plain membrane or ear-clip lid. A
-//! candidate that duplicates a surface triangle or pierces the surface is refused.
+//! candidate that duplicates a surface triangle or pierces itself or the surface is refused.
 
 use std::collections::HashSet;
 
@@ -54,7 +54,8 @@ pub(super) struct LoopFillContext<'a> {
     pub(super) incidence: &'a VertexTriangleIncidence,
 }
 
-/// One rim under triangulation: ring vertices, positions, guard neighborhood and taken surface triangles.
+/// One rim under triangulation: ring vertices, positions, guard neighborhood and taken
+/// surface triangles.
 struct Rim<'a> {
     vertices: &'a [usize],
     positions: Vec<Vec3>,
@@ -309,6 +310,7 @@ fn settle_cap(
     None
 }
 
+/// Copies of the rim's edit vertices, in ring order; attributes are kept.
 fn rim_edit_vertices(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

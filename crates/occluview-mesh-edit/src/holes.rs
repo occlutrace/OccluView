@@ -3,13 +3,13 @@
 //!
 //! Vocabulary: a rim is one closed chain of boundary edges; a cap is the triangles that
 //! close it; a mark is a face selection. A mark holds a rim when at least half the rim
-//! edges are marked and every owning face is inside the marked region. The scan border
-//! is the outermost rim of a scan, left open by default. A dangling triangle has three
-//! boundary edges, or two and a needle shape, and is removed when `heal_boundary_rims`
-//! is set. A tooth is a face owning two consecutive rim edges with surface behind it; a
-//! rag is a loose unmarked piece inside a hole. Teeth go when their rim closes; rags
-//! are removed with the marked-region cleanup. `holes_gate` admits rims, `holes_cleanup`
-//! pre-cleans them, and `cap_emit` builds caps.
+//! edges are marked and every owning face is at least `EDGE_RINGS` rings inside the
+//! region border. The scan border is the outermost rim of a scan, left open by default.
+//! A dangling triangle has three boundary edges, or two and a needle shape, and is
+//! removed when `heal_boundary_rims` is set. A tooth is a face owning two consecutive rim
+//! edges with surface behind it; a rag is a loose unmarked piece inside a hole. Teeth go
+//! when their rim closes; rags are removed with the marked-region cleanup. `holes_gate`
+//! admits rims, `holes_cleanup` pre-cleans them, and `cap_emit` builds caps.
 
 mod cap_emit;
 mod report;
@@ -286,7 +286,9 @@ struct RimWalk {
     /// The mesh the rims were walked on when boundary junctions were split.
     split: Option<MeshEditBuffers>,
     owner_by_edge: DirectedEdgeOwners,
+    /// Rim vertices and perimeter in millimeters, one per loop.
     loops: Vec<(Vec<usize>, f64)>,
+    /// Slots into `loops` that passed the hold and size gates.
     admitted: Vec<usize>,
     stats: FillLoopStats,
 }

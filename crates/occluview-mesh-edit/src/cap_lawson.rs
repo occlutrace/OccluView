@@ -6,8 +6,8 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Vec2, Vec3};
 
 use super::cap_delaunay::{
-    apex_of, circumcircle_verdict, replace_edge_apex, double_signed_area, normalized_quad,
-    quad_from_positions, CircleVerdict,
+    apex_of, circumcircle_verdict, double_signed_area, normalized_quad, quad_from_positions,
+    replace_edge_apex, CircleVerdict,
 };
 use super::cap_support::TakenTriangles;
 
@@ -157,7 +157,11 @@ impl CapMesh {
 
     /// Lawson repair in each quad's own tangent frame, with the same flip budget
     /// as `lawson`.
-    pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
+    pub(super) fn lawson_in_space(
+        &mut self,
+        positions: &[Vec3],
+        suspects: BTreeSet<(usize, usize)>,
+    ) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)
         });
