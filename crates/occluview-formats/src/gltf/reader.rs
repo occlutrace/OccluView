@@ -1,10 +1,11 @@
-use super::error::malformed;
-use super::schema;
-use super::scene::SceneWalk;
-use super::texture::resolve_material_texture;
-use crate::error::FormatError;
 use glam::Mat4;
 use occluview_core::{Mesh, MeshBuilder};
+
+use super::error::malformed;
+use super::scene::SceneWalk;
+use super::schema;
+use super::texture::resolve_material_texture;
+use crate::error::FormatError;
 
 /// Read the default scene into a mesh.
 pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh, FormatError> {

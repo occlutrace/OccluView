@@ -98,7 +98,10 @@ impl SculptSession {
     /// Every call returns one journal slice, empty on a miss. `radius` is the
     /// falloff radius in millimeters, `strength` runs from 0 to 1, and `hold` skips
     /// the sweep and dabs once at the endpoint.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the public step entry point keeps the brush fields in one call"
+    )]
     pub fn dab_at_ray(
         &mut self,
         origin: DVec3,
@@ -122,7 +125,10 @@ impl SculptSession {
     /// One call is one step and returns at most one journal slice. The sweep path
     /// carries across calls; a changed `clip_planes` slice drops it, as does a near
     /// or far change while the previous or new far bound is infinite.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the public step entry point keeps the brush fields in one call"
+    )]
     pub fn dab_at_ray_visible(
         &mut self,
         origin: DVec3,
@@ -151,7 +157,10 @@ impl SculptSession {
     /// Cancellable form; `None` means a stop was observed and the session must be
     /// discarded. `Some` with `hit == None` covers a miss, a bad triangle or a break.
     /// Visibility constraints apply as in [`Self::dab_at_ray_visible`].
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the public cancellable entry point keeps the brush fields in one call"
+    )]
     pub fn dab_at_ray_visible_cancellable(
         &mut self,
         origin: DVec3,
@@ -176,7 +185,10 @@ impl SculptSession {
         .ok()
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the cancellable core keeps the brush fields in one call"
+    )]
     pub(super) fn dab_at_ray_visible_with_cancel<C: Cancellation>(
         &mut self,
         origin: DVec3,
@@ -260,8 +272,14 @@ impl SculptSession {
 
     /// Raycast, sweep, deform and remesh; returns dirty vertices, endpoint hit and
     /// whether a dab ran.
-    #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the step keeps the brush fields, path scale and constraints in one call"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "trace, dab and journal publish read in one order"
+    )]
     fn stroke_step<C: Cancellation>(
         &mut self,
         origin: DVec3,
@@ -403,7 +421,10 @@ impl SculptSession {
 
     /// Sample the pointer path into `dab_path` with interpolated rays; a long jump
     /// starts at a recent tail.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the sample walk keeps the ray, scale and endpoint in one call"
+    )]
     fn trace_path<C: Cancellation>(
         &mut self,
         previous: StrokePathState,
@@ -523,7 +544,10 @@ impl SculptSession {
     }
 
     /// Append `to` after `from`, bisecting the ray interval while the hits are too far apart.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "recursion carries the same ray and scale context"
+    )]
     fn join_path<C: Cancellation>(
         &mut self,
         previous: StrokePathState,

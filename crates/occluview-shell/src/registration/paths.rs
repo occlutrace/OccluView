@@ -4,22 +4,8 @@ use windows::Win32::Storage::FileSystem::GetFileAttributesW;
 
 /// App exe beside `dll_path`; `None` if it is missing.
 pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
-    let wide: &[u16] = dll_path;
-    let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
-    let dir = &wide[..=sep];
-    let exe_name: Vec<u16> = APP_EXE_NAME
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    let mut full = dir.to_vec();
-    full.extend_from_slice(&exe_name);
-    let full = HSTRING::from_wide(&full[..full.len() - 1]);
-    // SAFETY: `full` is a NUL-terminated wide string.
-    let attrs = unsafe { GetFileAttributesW(PCWSTR(full.as_ptr())) };
-    if attrs == u32::MAX {
-        return None;
-    }
-    Some(full)
+    let exe = sibling_path(dll_path, APP_EXE_NAME)?;
+    path_exists(&exe).then_some(exe)
 }
 
 pub(super) fn sibling_path(path: &HSTRING, filename: &str) -> Option<HSTRING> {
@@ -41,3 +27,6 @@ pub(super) fn path_exists(path: &HSTRING) -> bool {
 pub(super) fn utf16_to_string(s: &HSTRING) -> String {
     s.to_string_lossy()
 }
+
+#[cfg(test)]
+mod tests;

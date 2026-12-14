@@ -54,6 +54,16 @@ per case; the manifest has no acceptance defaults.
   mean the parser rejects the file or that the application has
   accepted/rejected an operator action.
 
+The exact keys are `truth.rotation_xyzw`, `truth.translation_mm`,
+`transform_tolerance.rotation_deg`, `transform_tolerance.translation_mm`,
+`control_landmarks[].moving_mm`, `control_landmarks[].fixed_mm`, and
+`maximum_control_landmark_error_mm`; `quality` holds `minimum_confidence`,
+`minimum_overlap_smaller`, `maximum_rms_mm`, and `maximum_p95_mm`. A pose case
+requires 3 to 128 control landmarks. `truth` is the correction that maps the
+moving scan onto the fixed scan, in the same sense as `AlignmentCandidate::pose`.
+For `not_verified`, the keys are `maximum_confidence` and `required_reason`.
+`validate_manifest` enforces the 3..=128 range at private_acceptance.rs:333 and the direction in `pose_result` at lines 533-543.
+
 Confidence values are `weak`, `ambiguous`, `probable`, and `verified`. A
 `not_verified` case names one manifest `required_reason` from
 `insufficient_support`, `unobservable_motion`, `close_rival`,

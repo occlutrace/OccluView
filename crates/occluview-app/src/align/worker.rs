@@ -15,6 +15,7 @@ use occluview_align::{
     FitRejection, Observability, Orientation, RampMode, RampSettings, Rigid, Soup, SurfaceIndex,
     MAX_PAIRS,
 };
+use occluview_geometry::surface::BuildOutcome;
 
 pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
 pub(crate) const DISPLAY_MIN_MM: f64 = 0.0;
@@ -589,14 +590,9 @@ fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
         return recolor(job, cached);
     }
 
-    let Some(index) = surface_index(&mut cached.surface, job, cancel) else {
-        return AlignOutcome::Failed {
-            rejection: if cancel.is_cancelled() {
-                AlignFailure::MeasurementUnavailable
-            } else {
-                AlignFailure::FixedSurfaceMissing
-            },
-        };
+    let index = match surface_index(&mut cached.surface, job, cancel) {
+        Ok(index) => index,
+        Err(rejection) => return AlignOutcome::Failed { rejection },
     };
 
     let map = deviation(moving, index, job.pose, &job.settings.deviation(), cancel);
@@ -676,17 +672,29 @@ fn paint(
     }
 }
 
+/// A built fixed-surface index, or the reason the lookup produced none.
+///
+/// `Empty` means the scan has nothing usable; a `Partial` build, such as a
+/// failed allocation, leaves an index unusable for a deviation map.
+fn surface_outcome(outcome: BuildOutcome<SurfaceIndex>) -> Result<SurfaceIndex, AlignFailure> {
+    match outcome {
+        BuildOutcome::Complete(index) => Ok(index),
+        BuildOutcome::Empty => Err(AlignFailure::FixedSurfaceMissing),
+        BuildOutcome::Partial { .. } => Err(AlignFailure::MeasurementUnavailable),
+    }
+}
+
 fn surface_index<'a>(
     cached: &'a mut Option<(SurfaceKey, SurfaceIndex)>,
     job: &AlignJob,
     cancel: &CancelFlag,
-) -> Option<&'a SurfaceIndex> {
+) -> Result<&'a SurfaceIndex, AlignFailure> {
     if cancel.is_cancelled() {
-        return None;
+        return Err(AlignFailure::MeasurementUnavailable);
     }
     if cached.as_ref().is_none_or(|(key, _)| *key != job.fixed_key) {
-        use occluview_geometry::surface::{BuildOutcome, GeometryControl};
-        let built = match SurfaceIndex::build_controlled(
+        use occluview_geometry::surface::GeometryControl;
+        let built = surface_outcome(SurfaceIndex::build_controlled(
             Soup {
                 positions: &job.fixed_world_positions,
                 indices: &job.fixed_indices,
@@ -694,17 +702,17 @@ fn surface_index<'a>(
             },
             glam::DAffine3::IDENTITY,
             &GeometryControl::cancellable(cancel.clone()),
-        ) {
-            BuildOutcome::Complete(index) => index,
-            BuildOutcome::Partial { .. } | BuildOutcome::Empty => return None,
-        };
+        ))?;
         // Only a complete, uncancelled build may replace the cache.
         if cancel.is_cancelled() {
-            return None;
+            return Err(AlignFailure::MeasurementUnavailable);
         }
         *cached = Some((job.fixed_key, built));
     }
-    cached.as_ref().map(|(_, index)| index)
+    cached
+        .as_ref()
+        .map(|(_, index)| index)
+        .ok_or(AlignFailure::MeasurementUnavailable)
 }
 
 fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {

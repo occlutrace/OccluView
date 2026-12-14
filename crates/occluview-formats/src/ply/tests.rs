@@ -369,3 +369,41 @@ fn truncated_vertex_lists_are_rejected_in_every_encoding() {
         assert!(read(&bytes).is_err(), "accepted truncated {format} list");
     }
 }
+
+#[test]
+fn a_payload_with_an_unknown_format_is_not_decoded() {
+    let header = "ply\nformat ascii 1.0\n\
+             comment OccluViewTextureFormat webp\n\
+             comment OccluViewTextureBase64 aGVsbG8=\n\
+             element vertex 3\n\
+             property float x\nproperty float y\nproperty float z\n\
+             property float s\nproperty float t\n\
+             end_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n";
+    let mesh = crate::ply::read(header.as_bytes()).expect("the mesh still reads");
+    assert!(
+        mesh.texture().is_none(),
+        "an unknown payload is not decoded"
+    );
+}
+
+/// A PLY whose header carries an encoded PNG still decodes to that image.
+#[test]
+fn a_legacy_embedded_ply_header_still_decodes_to_its_image() {
+    // 1x1 opaque red PNG.
+    const RED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+    let header = format!(
+        "ply\nformat ascii 1.0\n\
+             comment OccluViewTextureFormat png\n\
+             comment OccluViewTextureWidth 1\n\
+             comment OccluViewTextureHeight 1\n\
+             comment OccluViewTextureBase64 {RED_PNG}\n\
+             element vertex 3\n\
+             property float x\nproperty float y\nproperty float z\n\
+             property float s\nproperty float t\n\
+             end_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n"
+    );
+    let mesh = crate::ply::read(header.as_bytes()).expect("the legacy file still reads");
+    let texture = mesh.texture().expect("the legacy image decodes");
+    assert_eq!((texture.width, texture.height), (1, 1));
+    assert_eq!(texture.rgba, vec![255, 0, 0, 255]);
+}
