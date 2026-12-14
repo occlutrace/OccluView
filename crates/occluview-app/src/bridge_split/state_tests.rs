@@ -1,19 +1,20 @@
+use std::sync::Arc;
+
+use glam::{Affine3A, Vec3};
+use occluview_core::{Mesh, SceneMesh, Vertex};
+use occluview_mesh_edit::BridgeSplitError;
+
 use super::state::{
     clamp_bridge_split_kerf_mm, next_nonzero_session_id, BridgeSplitGuard,
     DEFAULT_BRIDGE_SPLIT_KERF_MM,
 };
-use super::{
-    BridgeSplitController, BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession,
-    BridgeSplitTarget, BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
-};
-use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, SceneMesh, Vertex};
-use occluview_mesh_edit::BridgeSplitError;
-use std::sync::Arc;
-
 use super::test_fixtures::{
     planted_controller, sample_entry, sample_guard, sample_mesh, sample_pose, sample_result,
     sample_scene, sample_target, submit_scene_entry,
+};
+use super::{
+    BridgeSplitController, BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession,
+    BridgeSplitTarget, BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
 
 #[test]
@@ -341,6 +342,37 @@ fn stale_generation_layer_topology_and_transform_results_are_discarded() {
     ));
     assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
     assert!(session.preview().is_none());
+}
+
+#[test]
+fn warm_failure_blocks_pose_and_kerf_until_restart() {
+    let target = sample_target();
+    let mut session = BridgeSplitSession::default();
+    session.start(target);
+    assert!(session.plant(sample_pose(8.0)).is_some());
+    let Some(guard) = session.warm_guard() else {
+        panic!("a started session must have a warm guard");
+    };
+    assert!(session.apply_warm_failure(
+        Some(target),
+        guard,
+        BridgeSplitToolError::WorkerStopped,
+    ));
+    assert_eq!(session.mode(), BridgeSplitMode::Failed);
+
+    assert!(session.update_pose(sample_pose(9.0)).is_none());
+    assert!(session.set_kerf_mm(0.5).is_none());
+    assert_eq!(session.mode(), BridgeSplitMode::Failed);
+    assert_eq!(session.pose(), Some(sample_pose(8.0)));
+    assert!(!session.can_apply());
+
+    session.start(target);
+    assert_eq!(session.mode(), BridgeSplitMode::Following);
+    assert!(session.failure().is_none());
+    assert_eq!(
+        session.kerf_mm().to_bits(),
+        DEFAULT_BRIDGE_SPLIT_KERF_MM.to_bits()
+    );
 }
 
 #[test]
