@@ -1,6 +1,8 @@
-use super::*;
-use manifold_csg::Manifold;
 use std::ops::Range;
+
+use manifold_csg::Manifold;
+
+use super::*;
 
 fn append_box(mesh: &mut RobustMesh, min: [f64; 3], max: [f64; 3]) -> Range<usize> {
     let base = mesh.positions.len() as u64;

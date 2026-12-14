@@ -1,9 +1,11 @@
-use super::BridgeSplitRequest;
+use glam::DVec3;
+
 use super::clip::finite_f64_to_f32;
+use super::BridgeSplitRequest;
+
 use crate::topology::{canonical_topology, indexed_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshEditError};
-use glam::DVec3;
 
 #[derive(Copy, Clone, Debug)]
 pub(super) struct NormalizedBridgeSplitRequest {

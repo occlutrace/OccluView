@@ -6,7 +6,7 @@ use super::{invalid_input, kernel_error, RobustCsgError};
 
 /// Clusters shells whose intersection has positive volume and unions each.
 /// Fails on kernel error, non-finite overlap, or mismatched input lengths.
-pub(crate) fn union_overlapping_clusters(
+pub(super) fn union_overlapping_clusters(
     manifolds: &[Manifold],
     bounds: &[([f64; 3], [f64; 3])],
 ) -> Result<Vec<Manifold>, RobustCsgError> {
@@ -55,7 +55,7 @@ pub(crate) fn union_overlapping_clusters(
 
 /// Subtracts each inward shell from the one cluster that fully contains it; a
 /// partial or dual fit is refused.
-pub(crate) fn subtract_contained_voids(
+pub(super) fn subtract_contained_voids(
     mut solids: Vec<Manifold>,
     voids: Vec<(usize, Manifold)>,
 ) -> Result<Vec<Manifold>, RobustCsgError> {

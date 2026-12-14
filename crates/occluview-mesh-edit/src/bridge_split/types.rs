@@ -1,5 +1,6 @@
-use crate::MeshEditBuffers;
 use glam::Vec3;
+
+use crate::MeshEditBuffers;
 
 /// Separator-disc placement for one bridge split.
 #[derive(Copy, Clone, Debug, PartialEq)]

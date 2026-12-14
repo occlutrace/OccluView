@@ -1,12 +1,10 @@
 use glam::DVec3;
 use manifold_csg::Manifold;
 
-use super::{
-    flatten_positions, invalid_input, kernel_error, RobustCsgError, RobustMesh, RobustMeshPart,
-};
+use super::{invalid_input, kernel_error, RobustCsgError, RobustMesh, RobustMeshPart};
 
 /// Checks triangle count, finiteness and index range.
-pub(crate) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
+pub(super) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     if mesh.positions.is_empty() || mesh.indices.is_empty() || !mesh.indices.len().is_multiple_of(3)
     {
         return Err(invalid_input("mesh must contain indexed triangles"));
@@ -26,14 +24,22 @@ pub(crate) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), Robust
     Ok(())
 }
 
-pub(crate) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCsgError> {
+/// Flattens positions to the interleaved `x, y, z` layout the kernel takes.
+fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
+    positions
+        .iter()
+        .flat_map(|position| position.iter().copied())
+        .collect()
+}
+
+pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCsgError> {
     validate_indexed_triangles(mesh)?;
     Manifold::from_mesh_f64(&flatten_positions(&mesh.positions), 3, &mesh.indices)
         .map_err(kernel_error)
 }
 
 /// Build a manifold from a closed shell; the caller-supplied bounds are trusted.
-pub(crate) fn manifold_from_closed_shell(
+pub(super) fn manifold_from_closed_shell(
     mesh: &RobustMesh,
     bounds_min: [f64; 3],
     bounds_max: [f64; 3],
@@ -65,7 +71,7 @@ pub(crate) fn manifold_from_closed_shell(
 }
 
 /// Positions and indices from kernel output; extra vertex properties are ignored.
-pub(crate) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
+pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {
         return Err(RobustCsgError::Kernel {
