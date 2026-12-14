@@ -6,7 +6,7 @@ use occluview_core::{
     Camera, CameraProjection, Mesh, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex,
 };
 
-use super::selection::FaceSelectionState;
+use super::face_selection::FaceSelectionState;
 use super::ScreenPolygonSelectionRequest;
 
 pub(super) fn pick_hit(

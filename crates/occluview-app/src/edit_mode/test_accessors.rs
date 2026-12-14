@@ -51,7 +51,7 @@ impl EditModeController {
     pub(crate) fn visible_selections<'a>(
         &'a self,
         scene: &'a Scene,
-    ) -> impl Iterator<Item = &'a super::selection::FaceSelectionState> + 'a {
+    ) -> impl Iterator<Item = &'a super::face_selection::FaceSelectionState> + 'a {
         self.selections.visible_selections(scene)
     }
 }

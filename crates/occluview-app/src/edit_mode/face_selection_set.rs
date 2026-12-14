@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
 
-use super::selection::{FaceSelectionState, ScreenPolygonSelectionRequest};
+use super::face_selection::{is_selectable, FaceSelectionState, ScreenPolygonSelectionRequest};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct SelectionKey {
@@ -279,10 +279,6 @@ fn matches_selection(entry: &SceneMesh, key: &SelectionKey, triangle_count: usiz
     entry.id() == key.layer_id
         && entry.mesh.topology_id() == key.topology_id
         && entry.mesh.triangle_count() == triangle_count
-}
-
-fn is_selectable(entry: &SceneMesh) -> bool {
-    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
 
 fn selectable_entry(

@@ -3,7 +3,7 @@
 use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
 
-use super::selection::ScreenPolygonSelectionRequest;
+use super::face_selection::ScreenPolygonSelectionRequest;
 use super::EditModeController;
 
 impl EditModeController {
@@ -82,7 +82,7 @@ impl EditModeController {
     pub(crate) fn visible_selection_plan(
         &self,
         scene: &Scene,
-    ) -> Vec<super::selection_set::VisibleFaceSelection> {
+    ) -> Vec<super::face_selection_set::VisibleFaceSelection> {
         self.selections.visible_selection_plan(scene)
     }
 

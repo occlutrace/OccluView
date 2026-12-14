@@ -2,7 +2,7 @@
 
 use occluview_core::{Mesh, Vertex};
 
-use super::super::selection_geometry::{
+use super::super::screen_polygon::{
     point_in_polygon_pts, triangle_intersects_polygon, ScreenPoint,
 };
 use super::super::test_fixtures::{
