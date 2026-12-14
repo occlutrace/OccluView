@@ -171,6 +171,7 @@ fn crop_case(
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
     let crop = operators::crop_by_area(&operators::resample_density(&fixed, 1.), fraction, window);
     let (values, cells) = metrics::reference_information(&crop);
+    // The crop must stay informative enough and span enough area to be a registration problem.
     assert!(values[0] >= 0.004 && cells >= 200 && crop.area() >= 100.);
     let mut passed = 0;
     let rms = match id {

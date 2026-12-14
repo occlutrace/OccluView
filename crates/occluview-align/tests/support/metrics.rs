@@ -120,6 +120,10 @@ pub fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
     values
 }
 
+/// Eigenvalues of the area-weighted information matrix of `mesh`, ascending by
+/// value, and the number of distinct integer-millimeter cells that the
+/// parameter-space triangle centroids land in. Region 0 is read as the band and
+/// every other region as the palate. Panics when `mesh` carries no analytic spec.
 pub fn reference_information(mesh: &super::SyntheticMesh) -> ([f64; 6], usize) {
     let spec = mesh.spec.as_ref().unwrap();
     let mut cells = std::collections::BTreeSet::new();
