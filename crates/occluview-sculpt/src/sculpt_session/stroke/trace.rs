@@ -1,3 +1,13 @@
+//! One pointer step: endpoint raycast, pointer-path sampling, dab, journal slice.
+//!
+//! `SculptSession::dab_at_ray` and its visibility and cancellation variants are
+//! the public entry points; all three run `dab_at_ray_visible_with_cancel`. The
+//! sweep state carries from one call to the next, and a discontinuity starts a
+//! new segment instead of sweeping across the gap. A completed call publishes one
+//! `TopoSlice`, empty when the step committed no topology. A stop observed by the
+//! cancellable core returns `Err`, possibly after an edit, and leaves the session
+//! unusable.
+
 use std::sync::atomic::AtomicBool;
 
 use crate::sculpt_session::{diag, visible_ray};
@@ -23,14 +33,13 @@ pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     (radius_mm.abs() * share).max(MIN_SPACING_MM)
 }
 
-/// Path sample spacing as a share of the brush radius; `join_path` bisects a gap
-/// wider than the continuity window.
+/// Path sample spacing as a share of the brush radius, floored at `MIN_SPACING_MM`.
 const PATH_SAMPLE_SHARE: f64 = 0.5;
 /// One step's reach cap in millimeters.
 const STEP_TRAVEL_MM: f64 = 3.0;
-/// Radius-share floor applied after the reach cap in `step_reach_mm`.
+/// Floor of the step reach as a share of the brush radius.
 const MIN_STEP_TRAVEL_SHARE: f64 = 2.0;
-/// Radius-share cap applied before the floor in `step_reach_mm`.
+/// Cap of the step reach as a share of the brush radius.
 const MAX_STEP_TRAVEL_SHARE: f64 = 4.0;
 /// Attempts to find the start of the last sweepable tail of a long jump.
 const STRETCH_START_TRIES: usize = 3;
@@ -283,7 +292,7 @@ impl SculptSession {
     )]
     #[expect(
         clippy::too_many_lines,
-        reason = "trace, dab and journal publish read in one order"
+        reason = "the endpoint raycast, sweep, dab and path update share one `&mut self` borrow"
     )]
     fn stroke_step<C: Cancellation>(
         &mut self,
