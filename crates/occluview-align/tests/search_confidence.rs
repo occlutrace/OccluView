@@ -3,24 +3,27 @@
 mod support;
 
 use std::time::Duration;
+
 use occluview_align::{
-    CancelFlag, Completion, Confidence, EvidenceReason, SearchControl, SearchSettings,
+    search_alignment, CancelFlag, Completion, Confidence, EvidenceReason, SearchControl,
+    SearchSettings,
 };
+
+use support::{alignment_input, arch, operators};
 
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 #[test]
 fn incomplete_scale_conflict_cannot_publish_probable() {
-    let spec = support::arch::ArchSpec {
+    let spec = arch::ArchSpec {
         grid: [40, 10],
         asymmetry_seed: 1,
-        ..support::arch::ArchSpec::default()
+        ..arch::ArchSpec::default()
     };
-    let fixed = support::arch::dental_arch(&spec);
-    let moving =
-        support::operators::scale_geometry(&support::operators::resample_density(&fixed, 1.), 1.1);
-    let result = occluview_align::search_alignment(
-        &support::alignment_input(moving.soup(), fixed.soup()),
+    let fixed = arch::dental_arch(&spec);
+    let moving = operators::scale_geometry(&operators::resample_density(&fixed, 1.), 1.1);
+    let result = search_alignment(
+        &alignment_input(moving.soup(), fixed.soup()),
         &SearchSettings {
             wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
             ..SearchSettings::default()
