@@ -29,24 +29,21 @@ fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
         .open(&lock_path)
         .with_context(|| format!("opening single-instance lock {}", lock_path.display()))?;
 
-    match lock_file.try_lock() {
-        Ok(()) => Ok(SingleInstance {
-            lock_file: Some(lock_file),
-            secondary: false,
-        }),
-        Err(std::fs::TryLockError::WouldBlock) => Ok(SingleInstance {
+    let Some(lock_file) = super::lock::classify_lock(lock_file)? else {
+        return Ok(SingleInstance {
             lock_file: None,
             secondary: true,
-        }),
-        Err(std::fs::TryLockError::Error(error)) => {
-            Err(error).context("acquiring single-instance file lock")
-        }
-    }
+        });
+    };
+    Ok(SingleInstance {
+        lock_file: Some(lock_file),
+        secondary: false,
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::panic)]
+    #![allow(clippy::expect_used)]
 
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};

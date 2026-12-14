@@ -1,9 +1,8 @@
-//! Type-name migration and `SHChangeNotify`, kept out of the thumbnail provider.
+//! Refresh the registered mesh type names and tell the shell the associations changed.
 
-// SHChangeNotify is this module's only shell FFI call.
+// Registry writes and `SHChangeNotify` are FFI; each unsafe block has its own SAFETY note.
 #![allow(unsafe_code)]
 
-#[cfg(windows)]
 pub(crate) fn notify_shell_associations_changed() {
     use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 
@@ -12,7 +11,6 @@ pub(crate) fn notify_shell_associations_changed() {
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }
 
-#[cfg(windows)]
 fn refresh_owned_type_names() {
     use windows::Win32::System::Registry::{
         HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_SET_VALUE, REG_SZ, RegCloseKey,

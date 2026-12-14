@@ -163,6 +163,28 @@ fn request_parser_rejects_truncated_token() {
 }
 
 #[test]
+fn request_parser_rejects_trailing_bytes_after_the_envelope() {
+    let payload = serialize_request(&request(&["/tmp/a.stl"], None));
+    assert!(payload.is_ok(), "serialize failed: {payload:?}");
+    let Ok(mut payload) = payload else {
+        panic!("required test setup or expected result was missing");
+    };
+    let declared = u32::from_le_bytes([payload[8], payload[9], payload[10], payload[11]]);
+    payload[8..12].copy_from_slice(&(declared + 1).to_le_bytes());
+    payload.push(b'X');
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "trailing bytes must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("trailing bytes"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
 fn request_serializer_rejects_path_count_over_limit() {
     let paths = (0..=MAX_REQUEST_PATHS)
         .map(|index| format!("/tmp/{index}.stl"))

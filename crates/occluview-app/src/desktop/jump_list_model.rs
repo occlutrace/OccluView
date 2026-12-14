@@ -1,7 +1,6 @@
 //! Windows Jump List item model.
 //!
 //! Platform independent, so titles and quoting are testable off Windows.
-#![cfg_attr(not(windows), allow(dead_code))]
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 use std::path::Path;
@@ -120,7 +119,6 @@ fn push_backslashes(out: &mut Vec<u16>, count: usize) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
     use super::*;
     use std::path::PathBuf;
 

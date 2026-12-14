@@ -137,34 +137,29 @@ fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
         std::fs::create_dir_all(parent).context("creating single-instance directory")?;
     }
 
-    let mut lock_file = std::fs::OpenOptions::new()
+    let lock_file = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .read(true)
         .write(true)
         .open(&lock_path)
         .context("opening single-instance lock file")?;
-    match lock_file.try_lock() {
-        Ok(()) => {
-            // Ownership is established before publishing the diagnostic PID.
-            lock_file
-                .set_len(0)
-                .context("clearing single-instance PID")?;
-            writeln!(lock_file, "{}", std::process::id())
-                .context("writing single-instance lock file")?;
-            Ok(SingleInstance {
-                lock_file: Some(lock_file),
-                secondary: false,
-            })
-        }
-        Err(std::fs::TryLockError::WouldBlock) => Ok(SingleInstance {
+    let Some(mut lock_file) = super::lock::classify_lock(lock_file)? else {
+        return Ok(SingleInstance {
             lock_file: None,
             secondary: true,
-        }),
-        Err(std::fs::TryLockError::Error(error)) => {
-            Err(error).context("acquiring single-instance file lock")
-        }
-    }
+        });
+    };
+    // Ownership is established before publishing the diagnostic PID.
+    lock_file
+        .set_len(0)
+        .context("clearing single-instance PID")?;
+    writeln!(lock_file, "{}", std::process::id())
+        .context("writing single-instance lock file")?;
+    Ok(SingleInstance {
+        lock_file: Some(lock_file),
+        secondary: false,
+    })
 }
 
 fn bind_socket_listener() -> std::io::Result<UnixListener> {

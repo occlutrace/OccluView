@@ -3,6 +3,7 @@
 pub(crate) mod app_paths;
 #[cfg(windows)]
 pub(crate) mod jump_list;
+#[cfg(any(windows, test))]
 pub(crate) mod jump_list_model;
 pub(crate) mod recent_files;
 #[cfg(windows)]
