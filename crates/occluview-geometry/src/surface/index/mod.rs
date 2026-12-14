@@ -3,8 +3,8 @@
 //! The grid is sized from the mean of each triangle's longest edge and visited in
 //! outward shells pruned by a box lower bound. Distance ties go to the lower source
 //! triangle index. Facet normals are mapped through the inverse transpose of the build
-//! transform, and a query stopped by its control returns a best-so-far hit as an upper
-//! bound only.
+//! transform. A controlled query reports a best-so-far hit as an upper bound;
+//! [`SurfaceIndex::nearest`] returns `None` for any interrupted query.
 
 use std::collections::BTreeMap;
 use std::ops::Range;

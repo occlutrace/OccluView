@@ -349,6 +349,33 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_normal_group_past_the_pairwise_limit_averages_each_crease_side() {
+        let count = MAX_PAIRWISE_DUPLICATE_GROUP + 3;
+        let mut out = vec![Vec3::ZERO; count];
+        average_duplicate_normal_group(
+            count,
+            |slot| if slot % 2 == 0 { Vec3::X } else { Vec3::Y },
+            &mut out,
+        );
+        for (slot, normal) in out.iter().enumerate() {
+            let expected = if slot % 2 == 0 { Vec3::X } else { Vec3::Y };
+            assert!(normal.dot(expected) > 0.99, "slot {slot} got {normal:?}");
+        }
+    }
+
+    #[test]
+    fn duplicate_normal_group_leaves_a_zero_source_slot_unchanged() {
+        let mut out = [Vec3::Z; 2];
+        average_duplicate_normal_group(
+            2,
+            |slot| if slot == 0 { Vec3::ZERO } else { Vec3::X },
+            &mut out,
+        );
+        assert_eq!(out[0], Vec3::Z);
+        assert!(out[1].dot(Vec3::X) > 0.99);
+    }
+
+    #[test]
     fn closest_segment_parameter_clamps_and_handles_degenerate_segments() {
         let (middle_t, middle_distance_sq) = closest_param_on_segment_2d(
             Vec2::new(3.0, 4.0),

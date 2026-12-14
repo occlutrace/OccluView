@@ -219,9 +219,7 @@ impl SurfaceIndex {
         };
         Ok(Some(index.with_buckets(control)?.with_gaps(control)?))
     }
-}
 
-impl SurfaceIndex {
     fn with_buckets(mut self, control: &GeometryControl) -> Result<Self, GeometryStop> {
         let cells = cell_count(self.dims);
         let bytes = cells
