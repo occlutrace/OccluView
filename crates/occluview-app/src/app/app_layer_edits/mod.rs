@@ -27,16 +27,16 @@ use occluview_core::{CoreError, SceneMesh, SceneMeshId};
 use std::path::PathBuf;
 use repair::apply_layer_repair_action_with_status;
 use selection_ops::apply_visible_selection_batch_with_status;
-pub(crate) use selection_ops::{selection_batch_status, SelectionActionOptions};
+pub(in crate::app) use selection_ops::{selection_batch_status, SelectionActionOptions};
 
 #[cfg(test)]
-pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_for_test;
+pub(in crate::app) use selection_batch::apply_visible_selected_face_mesh_edit_action_for_test;
 pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
 use undo_redo::apply_layer_undo_with_status;
 use whole_mesh::apply_layer_mesh_edit_action_with_status;
 
 /// Report a scene-level change: a mesh was replaced or the layer set changed.
-pub(super) fn structural_apply() -> LayerContextApply {
+fn structural_apply() -> LayerContextApply {
     LayerContextApply {
         scene_changed: true,
         structural_scene_change: true,
@@ -44,6 +44,7 @@ pub(super) fn structural_apply() -> LayerContextApply {
     }
 }
 
+/// Layer request fields plus the edit-session token for one structural edit.
 #[derive(Clone, Copy)]
 struct SelectedFaceEditContext {
     index: usize,
@@ -51,6 +52,7 @@ struct SelectedFaceEditContext {
     token: EditSessionToken,
 }
 
+/// Route one layer request to its executor; a busy bridge split or Sculpt edit returns no change.
 pub(super) fn apply_layer_context_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -149,6 +151,7 @@ pub(super) fn apply_layer_context_action_with_status(
     apply
 }
 
+/// Start or switch the face-edit session for one layer request and set the status.
 fn begin_face_selection_with_status(
     app: &mut SceneContext<'_>,
     scene: &Scene,
@@ -194,7 +197,7 @@ fn begin_face_selection_with_status(
 }
 
 /// Resolve a request's layer index and id against the live scene and build its label.
-pub(super) fn resolve_layer<'s>(
+fn resolve_layer<'s>(
     scene: &'s Scene,
     paths: &[PathBuf],
     request: &LayerContextRequest,
@@ -212,7 +215,7 @@ pub(super) fn resolve_layer<'s>(
 
 /// Append the "not undoable" note when the last pre-op snapshot was skipped as
 /// oversized. One `edit-locked-status` message keeps word order translatable.
-pub(super) fn with_undoable_note(
+fn with_undoable_note(
     edit_mode: &EditModeController,
     locale: &LocaleManager,
     status: String,
@@ -227,7 +230,8 @@ pub(super) fn with_undoable_note(
     }
 }
 
-pub(super) enum LayerEditResolution {
+/// Outcome of one resolved layer edit consumed by commit_layer_edit.
+enum LayerEditResolution {
     Applied { changed: bool, status: String },
     Failed {
         error: CoreError,
@@ -235,7 +239,8 @@ pub(super) enum LayerEditResolution {
     },
 }
 
-pub(super) fn refuse_busy_layer_edit(
+/// Set the busy status message and return an unchanged apply.
+fn refuse_busy_layer_edit(
     scene_ui: &mut SceneUiState,
     locale: &LocaleManager,
 ) -> LayerContextApply {
@@ -246,8 +251,8 @@ pub(super) fn refuse_busy_layer_edit(
 
 /// Commit one resolved layer edit: finish the session, mark unsaved, set the
 /// status, and open the error dialog on failure.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn commit_layer_edit(
+#[expect(clippy::too_many_arguments)]
+fn commit_layer_edit(
     document: &mut DocumentState,
     scene_ui: &mut SceneUiState,
     locale: &LocaleManager,

@@ -28,7 +28,7 @@ pub struct FeaturePoint {
 #[doc(hidden)]
 pub const FEATURE_VOXEL_MM: f64 = 0.7;
 
-/// Voxel key for the feature grid; a non-finite or huge coordinate yields `None`.
+/// Voxel key of `point`; `None` if non-finite or |floored voxel index| >= 1,000,000.
 #[doc(hidden)]
 #[allow(clippy::cast_possible_truncation)]
 pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
@@ -43,6 +43,7 @@ pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
     ))
 }
 
+/// Radical inverse of `index` in `base`, in `[0, 1)`; `base` must be at least 2.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
     let mut result = 0.0;
@@ -56,7 +57,13 @@ pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
 }
 
 impl SurfaceIndex {
-    /// Deterministic area samples in feature voxels, at most 4096; empty below 10,000 triangles or on failure.
+    fn feature_cloud_charge_failed(&self) -> bool {
+        self.query_control
+            .as_ref()
+            .is_some_and(|control| control.charge_operations(1).is_err())
+    }
+
+    /// Area-weighted feature-voxel samples, at most 4096; empty below 10,000 triangles or failure.
     #[allow(clippy::cast_precision_loss)]
     #[doc(hidden)]
     pub fn feature_cloud(&self) -> Vec<FeaturePoint> {
@@ -73,11 +80,7 @@ impl SurfaceIndex {
         }
         let mut total = 0.;
         for triangle in &self.corners {
-            if self
-                .query_control
-                .as_ref()
-                .is_some_and(|c| c.charge_operations(1).is_err())
-            {
+            if self.feature_cloud_charge_failed() {
                 return Vec::new();
             }
             let area = (triangle[1] - triangle[0])
@@ -94,21 +97,13 @@ impl SurfaceIndex {
         let mut triangle_slot = 0;
         let mut preceding_area = 0.0;
         for sample_slot in 0..SAMPLE_COUNT {
-            if self
-                .query_control
-                .as_ref()
-                .is_some_and(|c| c.charge_operations(1).is_err())
-            {
+            if self.feature_cloud_charge_failed() {
                 return Vec::new();
             }
             let target = (sample_slot as f64 + 0.5) * total / SAMPLE_COUNT as f64;
             while triangle_slot + 1 < areas.len() && preceding_area + areas[triangle_slot] < target
             {
-                if self
-                    .query_control
-                    .as_ref()
-                    .is_some_and(|c| c.charge_operations(1).is_err())
-                {
+                if self.feature_cloud_charge_failed() {
                     return Vec::new();
                 }
                 preceding_area += areas[triangle_slot];

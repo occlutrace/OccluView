@@ -538,6 +538,13 @@ fn finite_discs_produce_two_closed_components_for_axis_and_oblique_normals() {
         assert!(!result.part_b.indices.is_empty());
         assert_eq!(result.part_a.indices.len() % 3, 0);
         assert_eq!(result.part_b.indices.len() % 3, 0);
+        for part in [&result.part_a, &result.part_b] {
+            prepare_robust_solid(&RobustMesh {
+                positions: part.positions.clone(),
+                indices: part.indices.clone(),
+            })
+            .expect("each finite-disc part must be a closed solid");
+        }
         let normal = DVec3::from_array(normal).normalize();
         let positive_min = result
             .part_a
@@ -561,7 +568,6 @@ fn operator_kerf_and_disc_bounds_remain_valid_and_precise() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
     let prepared = prepare_robust_solid(&mesh).expect("prepared box");
-    // Mirrors the app slider bounds: kerf 0.01 to 1.0 mm, disc radius up to 60 mm.
     for (kerf_mm, radius_mm) in [(0.01, 4.0), (1.0, 60.0)] {
         let disc = SeparatorDisc {
             center: [0.0; 3],
@@ -597,6 +603,11 @@ fn normalizing_a_quantized_mesh_keeps_a_closed_component() {
         .expect("quantized manifold remains closed");
     assert!(!normalized.positions.is_empty());
     assert!(!normalized.indices.is_empty());
+    prepare_robust_solid(&RobustMesh {
+        positions: normalized.positions.clone(),
+        indices: normalized.indices.clone(),
+    })
+    .expect("normalized output must still recover a closed shell");
 }
 
 #[test]

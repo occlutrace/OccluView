@@ -50,7 +50,7 @@ fn a_gap_above_the_touch_tolerance_contributes_no_area() {
 
 #[test]
 fn two_contacts_four_millimetres_apart_stay_two() {
-    // Half-millimetre cells spread cluster points a fraction of a cell past a contact edge.
+    // Half-millimeter cells spread cluster points a fraction of a cell past a contact edge.
     let subject = plate(5.0, 5.0, 20, 20, 0.0, false);
     let left = quad(-5.0, -2.0, -5.0, 5.0, -0.01, false);
     let right = quad(2.0, 5.0, -5.0, 5.0, -0.01, false);
@@ -178,6 +178,48 @@ fn flattening_collapses_a_patch_to_its_peak() {
     assert_eq!(
         plain.stats.deepest_mm, flattened.stats.deepest_mm,
         "the deepest penetration is the same number either way"
+    );
+}
+
+#[test]
+fn flattening_collapses_a_patch_on_the_antagonist_too() {
+    let subject = plate(1.0, 1.0, 4, 4, 0.0, false);
+    let stepped = Mesh::new(
+        &[
+            [-0.5, 0.0, -0.05],
+            [-0.5, 1.0, -0.05],
+            [0.0, 0.0, -0.10],
+            [0.0, 1.0, -0.10],
+            [0.5, 0.0, -0.05],
+            [0.5, 1.0, -0.05],
+        ],
+        &[0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4],
+    );
+    let plain = field(&subject, &stepped);
+    assert_eq!(
+        distinct(&plain.antagonist_signed_mm).len(),
+        2,
+        "two depths before flattening"
+    );
+
+    let flattened = field_with(
+        &subject,
+        &stepped,
+        ContactSettings {
+            flatten_patches: true,
+            ..ContactSettings::default()
+        },
+    );
+    let peaks = distinct(&flattened.antagonist_signed_mm);
+    assert_eq!(
+        peaks.len(),
+        1,
+        "one patch must read one depth on the antagonist: {peaks:?}"
+    );
+    assert!(
+        (peaks[0] + 0.1).abs() < 1e-4,
+        "the antagonist patch collapsed to its deepest vertex, not its shallowest: {}",
+        peaks[0]
     );
 }
 

@@ -2,7 +2,8 @@ use super::bvh::TriangleBvh;
 use super::{Mesh, MeshKind, Vertex};
 
 impl Mesh {
-    /// Estimated CPU bytes, including the picking tree's build peak or resident size.
+    /// Estimated CPU buffer bytes: vertex and index capacities, texture RGBA bytes,
+    /// and the larger of the picking tree's build peak and resident size.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let vertex_bytes = self.vertices.capacity().saturating_mul(size_of::<Vertex>());
@@ -29,7 +30,8 @@ impl Mesh {
             .saturating_add(bvh_bytes)
     }
 
-    /// Estimated GPU bytes, with geometry buffers rounded up to a power of two.
+    /// Estimated GPU bytes: vertex and index buffers rounded up to powers of two,
+    /// the optional wireframe index buffer, and texture RGBA bytes.
     #[must_use]
     pub fn estimated_gpu_memory_bytes(&self, include_wireframe: bool) -> u64 {
         let vertex_bytes = self.vertices.len().saturating_mul(size_of::<Vertex>());

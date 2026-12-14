@@ -95,8 +95,9 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT is clamped to `0..=1` and scaled by 255, UBYTE is
-/// copied, a missing alpha is 255.
+/// `COLOR_0` as `Vec<[u8; 4]>`; only FLOAT and UNSIGNED_BYTE components are
+/// accepted. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE
+/// components are copied, a missing alpha is 255, and `normalized` is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -204,8 +205,9 @@ fn u32_at(b: &[u8]) -> u32 {
     u32::from_le_bytes(arr)
 }
 
-/// Copy `acc.count` elements from the BIN chunk, honoring view and accessor byte offsets and the
-/// view stride. FLOAT components must be finite; ranges are checked before any read.
+/// Copy `acc.count` elements from the BIN chunk, honoring the view and accessor
+/// byte offsets and the view stride. The result is tightly packed; FLOAT
+/// components must be finite and every range is checked before any read.
 fn read_accessor_elements(
     doc: &schema::Document,
     acc: &schema::Accessor,
@@ -508,5 +510,73 @@ mod tests {
             read_f32_vec3(&doc, 0, &bin).expect("offset positions"),
             vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
         );
+    }
+
+    #[test]
+    fn non_scalar_index_accessors_are_refused() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":1,"type":"VEC3","componentType":5121}],
+                "bufferViews":[{"buffer":0,"byteLength":12}],
+                "buffers":[{"byteLength":12}]}"#,
+        )
+        .expect("document");
+        let error = read_indices(&doc, 0, &[0; 12])
+            .expect_err("a VEC3 index accessor must be refused");
+        assert!(error.to_string().contains("SCALAR"), "{error}");
+    }
+
+    #[test]
+    fn float_index_accessors_are_refused() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":3,"type":"SCALAR","componentType":5126}],
+                "bufferViews":[{"buffer":0,"byteLength":12}],
+                "buffers":[{"byteLength":12}]}"#,
+        )
+        .expect("document");
+        let error = read_indices(&doc, 0, &[0; 12])
+            .expect_err("FLOAT index accessors are invalid glTF");
+        assert!(error.to_string().contains("not supported"), "{error}");
+    }
+
+    #[test]
+    fn non_float_positions_are_refused() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5123}],
+                "bufferViews":[{"buffer":0,"byteLength":36}],
+                "buffers":[{"byteLength":36}]}"#,
+        )
+        .expect("document");
+        let error = read_f32_vec3(&doc, 0, &[0; 36])
+            .expect_err("USHORT positions are unsupported in this subset");
+        assert!(error.to_string().contains("5126"), "{error}");
+    }
+
+    #[test]
+    fn accessor_range_reports_a_truncated_bin_chunk() {
+        let doc = accessor_document();
+        let error = read_f32_vec3(&doc, 0, &[0; 24])
+            .expect_err("the BIN chunk is shorter than the buffer view");
+        assert!(
+            matches!(error, FormatError::Truncated { expected: 36, got: 24, .. }),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn non_finite_float_components_are_refused() {
+        let doc = accessor_document();
+        let mut bin = [0_u8; 36];
+        bin[12..16].copy_from_slice(&f32::NAN.to_le_bytes());
+        let error = read_f32_vec3(&doc, 0, &bin)
+            .expect_err("a NaN position component must be refused");
+        assert!(error.to_string().contains("not finite"), "{error}");
+    }
+
+    #[test]
+    fn out_of_range_accessor_index_is_malformed() {
+        let doc = accessor_document();
+        let error = read_f32_vec3(&doc, 1, &[0; 36])
+            .expect_err("accessor index 1 does not exist");
+        assert!(error.to_string().contains("accessor out of range"), "{error}");
     }
 }

@@ -6,8 +6,6 @@ use std::collections::HashMap;
 
 use super::{validate_triangle_mesh_data, EditVertex, MeshEditError};
 
-pub use occluview_geometry::MAX_PAIRWISE_DUPLICATE_GROUP;
-
 /// Recompute every vertex normal from triangle winding.
 /// # Errors
 /// [`MeshEditError::MalformedMesh`] if indices are invalid.

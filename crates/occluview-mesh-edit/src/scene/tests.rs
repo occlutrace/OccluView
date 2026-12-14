@@ -212,7 +212,7 @@ fn intersecting_section_keeps_a_local_offset_beyond_f32_range() {
         .iter()
         .flat_map(|line| &line.points)
     {
-        // One model unit of slack: the fixture coordinates sit near the f32 limit.
+        // One world-space unit of slack: the fixture coordinates sit near the f32 limit.
         assert!((normal.as_dvec3().dot(*point) - f64::from(plane.distance)).abs() < 1.0);
     }
 }
@@ -223,4 +223,15 @@ fn hidden_layers_contribute_no_contour() {
     scene.meshes_mut()[0].visible = false;
     let section = SceneSection::compute(&scene, xplane(0.5));
     assert!(section.per_layer.is_empty());
+}
+
+#[test]
+fn cache_clear_forces_recomputation() {
+    let scene = scene_with(cube());
+    let mut cache = SectionCache::new();
+    let first = cache.get_or_compute(&scene, xplane(0.5));
+    cache.clear();
+    let second = cache.get_or_compute(&scene, xplane(0.5));
+    assert!(!Arc::ptr_eq(&first, &second));
+    assert_eq!(*second, *first);
 }

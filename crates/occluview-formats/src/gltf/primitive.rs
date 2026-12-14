@@ -294,4 +294,46 @@ mod tests {
         );
         assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0]);
     }
+
+    #[test]
+    fn non_indexed_vertex_count_not_divisible_by_three_is_refused() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "buffers": [{ "byteLength": 48 }],
+            "bufferViews": [{ "buffer": 0, "byteLength": 48 }],
+            "accessors": [{
+                "bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"
+            }]
+        }))
+        .expect("four positions");
+        let primitive = schema::Primitive {
+            targets: Vec::new(),
+            attributes: schema::VertexAttributes {
+                position: Some(0),
+                ..schema::VertexAttributes::default()
+            },
+            indices: None,
+            mode: None,
+            material: None,
+        };
+        let mut builder = MeshBuilder::new();
+        let error = emit_primitive(
+            &doc,
+            &primitive,
+            Mat4::IDENTITY,
+            &[0_u8; 48],
+            &mut builder,
+        )
+        .expect_err("four unindexed vertices cannot form triangles");
+        assert!(
+            error.to_string().contains("not divisible by 3"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_singular_transform_leaves_normals_unchanged() {
+        let transform = Mat4::from_scale(Vec3::new(1.0, 0.0, 1.0));
+        let actual = normal_transform_for(transform).transform_vector3(Vec3::X.as_dvec3());
+        assert_eq!(actual, Vec3::X.as_dvec3());
+    }
 }

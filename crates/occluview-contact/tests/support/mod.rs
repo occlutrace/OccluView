@@ -51,6 +51,7 @@ impl Mesh {
 }
 
 /// Flat plate at height `z_mm` split into a `cells_x` by `cells_y` quad grid.
+/// The normal is +z unless `flip`.
 // Six independent geometry parameters.
 #[allow(clippy::too_many_arguments)]
 pub fn plate(

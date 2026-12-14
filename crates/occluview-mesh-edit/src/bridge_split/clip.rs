@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use glam::DVec3;
 
 use super::attributes::{interpolate_vertex, VertexAttributeKey};
-pub(super) use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
-use super::lineage::{build_source_lineage, SourceLineage};
+use super::lineage::{build_source_lineage, ClipProvenance, SourceLineage, VertexLineage};
 use super::validate::{normalize_request, prepare_bridge_split, NormalizedBridgeSplitRequest};
 use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, CanonicalTopology, TopologyWeldPolicy};
@@ -447,7 +446,8 @@ fn intersection_key(
     }
 }
 
-/// Smallest disc radius spanning every clipped slab polygon, plus a kerf margin.
+/// Disc radius spanning every clipped slab polygon: the largest radial extent of the
+/// clipped slabs from the disc axis plus half the kerf clamped to a fixed margin range.
 fn required_disc_radius(
     mesh: &MeshEditBuffers,
     request: NormalizedBridgeSplitRequest,

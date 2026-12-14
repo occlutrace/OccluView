@@ -1,4 +1,5 @@
-//! Pass 6: coherent triangle orientation by BFS, majority flip, and outward volume check.
+//! Orient triangles per connected component: BFS propagation, majority-area flip,
+//! then flip closed components with negative signed volume to face outward.
 
 use std::collections::VecDeque;
 
@@ -108,6 +109,8 @@ fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -
     closed
 }
 
+/// Six times the signed volume about the origin with `flip` applied; negative for
+/// an inward-facing closed component.
 fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
     let mut six_volume = 0.0_f64;
     for &triangle in members {

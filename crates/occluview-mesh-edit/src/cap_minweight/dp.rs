@@ -23,7 +23,7 @@ impl CoverWeight {
     /// Whether this cover folds less, and of two that fold alike, is smaller.
     fn beats(self, other: Self) -> bool {
         // Equal straightness means both covers share their sharpest fold.
-        #[allow(clippy::float_cmp)]
+        #[expect(clippy::float_cmp)]
         let alike = self.straightness == other.straightness;
         self.straightness > other.straightness || (alike && self.area < other.area)
     }
@@ -63,8 +63,9 @@ impl CoverTable {
     }
 }
 
-/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`; triangles
-/// are `[i, j, k]` with `i < k < j`, or `None` if the rim is degenerate.
+/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`;
+/// triangles are `[i, j, k]` with `i < k < j`. `None` outside `3..=MIN_WEIGHT_MAX_RIM`
+/// or when no positive-area cover avoids `taken`.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],
@@ -154,7 +155,7 @@ pub(super) fn min_weight_triangulation(
         return None;
     }
 
-    // Explicit stack: the kernel avoids recursion.
+    // Explicit stack avoids recursion on large rims.
     let mut triangles = Vec::with_capacity(n - 2);
     let mut stack = vec![(0_usize, n - 1)];
     while let Some((i, j)) = stack.pop() {

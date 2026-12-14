@@ -43,7 +43,8 @@ pub(super) fn transform_mesh(
 }
 
 /// Validate the placement and return the linear determinant; negative means mirrored.
-/// Non-finite entries, singular matrices and condition estimates at or above `1.0e10` are refused.
+/// Refuses non-finite entries, singular matrices, non-finite inverses, and matrices whose max
+/// column length times the inverse's max column length is at least `1.0e10`.
 pub(super) fn checked_placement_determinant(transform: &[f64; 12]) -> Result<f64, RobustCsgError> {
     if transform.iter().any(|value| !value.is_finite()) {
         return Err(invalid_transform("matrix contains non-finite values"));

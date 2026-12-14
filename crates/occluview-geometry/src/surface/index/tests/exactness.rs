@@ -1,7 +1,6 @@
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::surface::{BuildOutcome, GeometryControl};
-use super::super::SurfaceIndex;
+use crate::surface::{BuildOutcome, GeometryControl, SurfaceIndex};
 use super::support::{
     assert_same, awkward_mesh, brute_nearest, plane, sheet_3_4_5, soup, Xorshift,
 };
@@ -33,6 +32,16 @@ fn nearest_radius_boundary_is_inclusive() {
     assert!(index.nearest(above_vertex, 0.0).is_none());
     assert!(index.nearest(above_vertex, -1.0).is_none());
     assert!(index.nearest(above_vertex, f64::INFINITY).is_none());
+    assert!(
+        index.nearest(above_vertex, f64::NAN).is_none(),
+        "a NaN radius must yield no hit"
+    );
+    assert!(
+        index
+            .nearest(DVec3::new(f64::INFINITY, 0.0, 0.0), 10.0)
+            .is_none(),
+        "a non-finite query point must yield no hit"
+    );
 }
 
 #[test]

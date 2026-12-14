@@ -86,6 +86,12 @@ fn non_finite_scroll_is_no_zoom() {
 }
 
 #[test]
+fn extreme_finite_scroll_returns_unit_factor() {
+    assert_eq!(zoom_factor_from_scroll(f32::MAX), 1.0);
+    assert_eq!(zoom_factor_from_scroll(-f32::MAX), 1.0);
+}
+
+#[test]
 fn orbit_delta_rejects_invalid_input_and_near_zero_motion() {
     let viewport = Vec2::new(400.0, 200.0);
 
@@ -94,4 +100,11 @@ fn orbit_delta_rejects_invalid_input_and_near_zero_motion() {
         orbit_delta_from_pointer_motion(Vec2::new(1.0, 0.0), Vec2::new(0.0, 200.0)).is_none()
     );
     assert!(orbit_delta_from_pointer_motion(Vec2::new(1.0e-6, 0.0), viewport).is_none());
+}
+
+#[test]
+fn orbit_delta_rejects_an_overflowing_drag() {
+    assert!(
+        orbit_delta_from_pointer_motion(Vec2::new(f32::MAX, 0.0), Vec2::new(1.0, 1.0)).is_none()
+    );
 }

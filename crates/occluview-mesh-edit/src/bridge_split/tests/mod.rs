@@ -93,7 +93,6 @@ fn translated_cube(offset: Vec3) -> MeshEditBuffers {
     cube
 }
 
-/// Concatenate two meshes, remapping the second mesh's indices.
 fn concatenated(first: MeshEditBuffers, second: MeshEditBuffers) -> MeshEditBuffers {
     let offset = u32::try_from(first.vertices.len()).expect("small fixture");
     let mut vertices = first.vertices;

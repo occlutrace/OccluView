@@ -179,4 +179,24 @@ mod tests {
         assert_eq!(positioned.indices, vec![0, 2, 3, 0, 2, 3]);
         assert_eq!(positioned.merged_vertex_count, 1);
     }
+
+    #[test]
+    fn full_payload_weld_key_ignores_normals_and_uvs() {
+        let mut mesh = MeshEditBuffers {
+            vertices: vec![
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([1.0, 0.0, 0.0]),
+            ],
+            indices: vec![0, 2, 1],
+            topology: MeshTopology::TriangleMesh,
+        };
+        mesh.vertices[1].normal = [0.0, 0.0, 1.0];
+        mesh.vertices[1].uv = [0.5, 0.5];
+
+        let canonical =
+            canonical_topology(&mesh, TopologyWeldPolicy::FullPayload).expect("weld key");
+        assert_eq!(canonical.indices, vec![0, 2, 0]);
+        assert_eq!(canonical.merged_vertex_count, 1);
+    }
 }
