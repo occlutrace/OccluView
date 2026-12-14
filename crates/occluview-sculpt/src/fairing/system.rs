@@ -167,12 +167,12 @@ pub fn fair_selection<S: FairingSurface + ?Sized>(
 
 /// Stop tolerance and iteration cap; `steps` is clamped to `MAX_SOLVE_STEPS`.
 #[derive(Clone, Copy)]
-pub(crate) struct FairingSolveBounds {
-    pub(crate) tolerance: f64,
-    pub(crate) steps: usize,
+pub(super) struct FairingSolveBounds {
+    pub(super) tolerance: f64,
+    pub(super) steps: usize,
 }
 
-pub(crate) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
+pub(super) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
     feature_size_mm: f64,
