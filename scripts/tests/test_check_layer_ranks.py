@@ -1,0 +1,71 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "check-layer-ranks.py"
+spec = importlib.util.spec_from_file_location("check_layer_ranks", SCRIPT)
+check_layer_ranks = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check_layer_ranks)
+
+
+def package(name, *dependencies):
+    return {
+        "name": name,
+        "dependencies": [
+            {"name": dependency, "kind": kind} for dependency, kind in dependencies
+        ],
+    }
+
+
+class CheckRanksTests(unittest.TestCase):
+    def test_member_without_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {"packages": [package("a")], "metadata": {"layer-ranks": {}}}
+        )
+        self.assertEqual(problems, ["a: no layer rank"])
+
+    def test_stray_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a")],
+                "metadata": {"layer-ranks": {"a": 1, "c": 0}},
+            }
+        )
+        self.assertEqual(
+            problems, ["c: rank for a crate that is not a workspace member"]
+        )
+
+    def test_same_rank_dependency_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "normal")), package("b")],
+                "metadata": {"layer-ranks": {"a": 1, "b": 1}},
+            }
+        )
+        self.assertEqual(problems, ["a (1) depends on b (1, normal)"])
+
+    def test_non_integer_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "normal")), package("b")],
+                "metadata": {"layer-ranks": {"a": "1", "b": 0}},
+            }
+        )
+        self.assertEqual(
+            problems, ["a: layer rank must be a non-negative integer"]
+        )
+
+    def test_negative_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "normal")), package("b")],
+                "metadata": {"layer-ranks": {"a": -1, "b": 0}},
+            }
+        )
+        self.assertEqual(
+            problems, ["a: layer rank must be a non-negative integer"]
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
