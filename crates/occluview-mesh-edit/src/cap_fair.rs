@@ -9,18 +9,15 @@ const MAX_FAIR_SWEEPS: usize = 160;
 
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
 
-/// Clamp on a triangle's cotangents, or near-degenerate triangles dominate the weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
 #[derive(Copy, Clone, Debug, Default)]
 pub(super) struct RimSupport {
-    /// Cotangent-weighted conormal across the rim edge; not normalized.
     pub(super) conormal: Vec3,
     area: f32,
 }
 
 impl RimSupport {
-    /// Builds from the scan triangle `[from, to, apex]`; zero when degenerate.
     pub(super) fn across(from: Vec3, to: Vec3, apex: Vec3) -> Self {
         CotangentFrame::at([from, to, apex]).map_or_else(Self::default, |face| Self {
             conormal: face.cotangents[0] * (apex - to) + face.cotangents[1] * (apex - from),
@@ -35,7 +32,6 @@ struct CotangentFrame {
 }
 
 impl CotangentFrame {
-    /// `None` for a triangle with no area or a non-finite corner.
     fn at(points: [Vec3; 3]) -> Option<Self> {
         let doubled = (points[1] - points[0])
             .cross(points[2] - points[0])
@@ -131,7 +127,6 @@ struct Side {
     apex: usize,
 }
 
-/// Area and scan conormal of the fixed side of a hinge; `None` when the edge is skipped.
 fn hinge_support(
     edge_sides: &[Side],
     rim_len: usize,
@@ -163,7 +158,6 @@ struct LevelHinges {
 }
 
 impl LevelHinges {
-    /// Hinge system of one level; rim edges take the scan side from `support`.
     fn build(
         flat: &[Vec3],
         rim_len: usize,
@@ -244,7 +238,6 @@ impl LevelHinges {
         }
     }
 
-    /// Move the interior to the minimum of the summed bending energy.
     fn relax(&self, positions: &mut [Vec3]) {
         let count = positions.len();
         let mut bend = self.fixed.clone();
@@ -292,7 +285,6 @@ impl LevelHinges {
     }
 }
 
-/// Half the bounding-box diagonal; the cap is shaped in units of it.
 fn cap_scale(positions: &[Vec3]) -> f32 {
     let mut lo = Vec3::splat(f32::MAX);
     let mut hi = Vec3::splat(f32::MIN);

@@ -3,9 +3,9 @@
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseSpec {
     pub sigma_mm: f64,
-    /// Stream seed; the same seed and mesh reproduce the same field.
+    /// Stream seed; seed and mesh reproduce the field.
     pub seed: u64,
-    /// Correlation length in millimeters; `None` draws each vertex independently.
+    /// Correlation length in mm; `None` draws each vertex independently.
     pub correlation_mm: Option<f64>,
 }
 
@@ -13,7 +13,7 @@ pub struct NoiseSpec {
 pub struct Rng(pub u64);
 
 impl Rng {
-    /// Uniform in `[0, 1)` with 53-bit resolution. Advances the state.
+    /// Uniform in `[0, 1)` with 53-bit resolution; advances the state.
     pub fn uniform(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
@@ -22,7 +22,7 @@ impl Rng {
         ((z ^ (z >> 31)) >> 11) as f64 / 9_007_199_254_740_992.
     }
 
-    /// Standard normal sample. Consumes two uniforms.
+    /// Standard normal sample; consumes two uniforms.
     pub fn gaussian(&mut self) -> f64 {
         (-2. * self.uniform().max(f64::MIN_POSITIVE).ln()).sqrt()
             * (std::f64::consts::TAU * self.uniform()).cos()

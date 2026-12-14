@@ -23,7 +23,7 @@ const MIN_PARTNERS: u32 = 3;
 
 const LEADING: usize = 192;
 
-/// One candidate moving-to-fixed point match, in the work frame and millimeters.
+/// A moving point and the fixed point it may match, in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
@@ -32,7 +32,6 @@ pub(super) struct Pairing {
     pub fixed_normal: DVec3,
 }
 
-/// A motion and the number of pairs that follow it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hypothesis {
     pub pose: Rigid,
@@ -59,7 +58,6 @@ fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
         )
 }
 
-/// Which pairs agree with which, one bit per ordered pair.
 struct AgreementBits {
     words: usize,
     bits: Vec<u64>,
@@ -104,8 +102,7 @@ impl AgreementBits {
     }
 }
 
-/// Up to `limit` distinct motions, best supported first. `stop` is polled before
-/// the pair agreement and between seeds.
+/// Up to `limit` distinct motions, best supported first; `stop` is polled before the pair agreement and between seeds.
 pub(super) fn consensus(
     pairs: &[Pairing],
     spacing: f64,
@@ -201,7 +198,6 @@ fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid
     (pose, followers)
 }
 
-/// Whether `found` already holds a motion this near `pose`, sampled every `stride`-th pair.
 fn repeats(
     found: &[Hypothesis],
     pairs: &[Pairing],

@@ -1,8 +1,5 @@
-//! Opt-in lifecycle log for the Windows shell hosts.
-//!
-//! Writes one JSON object per line to `shell-events.jsonl` under `LocalAppDataLow`,
-//! gated by a registry DWORD. Keys and enum strings are the schema; scan names, paths,
-//! mesh data, driver strings and error text are not written. Events drop while the queue is full; delivery is best effort.
+//! Opt-in JSONL lifecycle log for the Windows shell hosts, gated by a registry DWORD.
+//! Keys and enum strings are the schema; scan names, paths, mesh data and error text are never written.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
 // Test builds compile this module on every host; the shell hosts are Windows-only.
 #![cfg_attr(test, allow(dead_code))]

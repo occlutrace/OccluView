@@ -42,7 +42,6 @@ define_id!(
     "Monotonic lifetime token that distinguishes reuse after undo or replacement."
 );
 
-/// A scene id plus the epoch of one live lifetime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct SceneKey {
     pub(crate) id: SceneId,
@@ -127,7 +126,6 @@ impl IdAllocator {
         Self::take_next(&mut self.epoch).map(SceneEpoch)
     }
 
-    /// New lifetime token for an existing scene id.
     pub(in crate::app) fn allocate_scene_key(
         &mut self,
         id: SceneId,

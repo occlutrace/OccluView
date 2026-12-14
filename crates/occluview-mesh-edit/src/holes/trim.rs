@@ -1,4 +1,4 @@
-//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains, then drop their triangles.
+//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains.
 
 use crate::holes_region::MarkedFaces;
 use crate::holes_walk::DirectedEdgeOwners;
@@ -31,7 +31,6 @@ pub(super) fn mesh_without_faces(
     }
 }
 
-/// Axis-aligned box of the rim's positions; an out-of-range vertex adds no point.
 pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for &vertex in rim {
@@ -56,7 +55,7 @@ pub(super) struct TrimmedRims {
     pub(super) dropped: Vec<Option<usize>>,
 }
 
-/// Take teeth off the rims and loose pieces out of their holes; a rim on a loose piece is not capped.
+/// Drop loose pieces from holes and teeth from rims; a rim on a loose piece is not capped.
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -150,8 +149,7 @@ pub(super) fn trim_rim_teeth(
     }
 }
 
-/// Faces of the loose pieces in each rim's hole (`None` when the rim is on one), and the
-/// hole holding the piece each rim lies on.
+/// Loose-piece faces per rim hole (`None` when the rim is on one), and each rim's parent hole.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],

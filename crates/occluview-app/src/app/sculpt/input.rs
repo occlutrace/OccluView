@@ -1,5 +1,4 @@
-//! Pointer events and per-frame input state for one sculpt gesture. Positions are
-//! egui screen points; a ray sample pairs one with the viewport rect it came from.
+//! Pointer events and per-frame input state for one sculpt gesture.
 
 use eframe::egui;
 use glam::Affine3A;
@@ -104,8 +103,7 @@ pub(super) enum SculptSampleAdmission {
     Overflow,
 }
 
-/// Pairs each pointer event with the modifier state in force at that point. Without a
-/// `ModifiersChanged` event the frame's final modifiers seed the sequence.
+/// Pairs each pointer event with the modifier state in force at that point.
 pub(super) fn collect_sculpt_pointer_events(
     events: &[egui::Event],
     previous_modifiers: egui::Modifiers,

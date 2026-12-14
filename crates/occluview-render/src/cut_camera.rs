@@ -6,7 +6,7 @@ use occluview_core::Aabb;
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 
-/// Orthographic camera along the normal at the bbox center, framed to the section.
+/// Orthographic camera on the cut normal at the bbox center, framed to the section.
 #[must_use]
 pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     if bbox.is_empty() {
@@ -49,14 +49,14 @@ fn slice_up_hint(normal: Vec3) -> Vec3 {
     }
 }
 
-/// World-space `(right, up)` matching the basis `look_at_mat4` induces; offsets are in mm.
+/// World-space `(right, up)` matching `look_at_mat4`; offsets are in mm.
 #[must_use]
 pub fn slice_view_basis(normal: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
     slice_view_basis_with_up(forward, slice_up_hint(forward))
 }
 
-/// In-plane axes from `up_hint` projected into the plane; a degenerate hint falls back.
+/// In-plane axes from `up_hint`; a degenerate hint falls back.
 #[must_use]
 pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
@@ -73,7 +73,7 @@ pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     (right, up)
 }
 
-/// Camera at `focus` framed to `half_extent`; `scene_extent` sizes standoff and far plane.
+/// Camera at `focus` framed to `half_extent`; `scene_extent` sets standoff and far plane.
 #[must_use]
 pub fn cut_view_camera_focused(
     plane: &ClipPlane,
@@ -103,7 +103,7 @@ pub fn cut_view_camera_focused_with_up(
     let normal = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
     let half_extent = half_extent.max(0.1);
     let scene_extent = scene_extent.max(half_extent);
-    // Stand off past the whole mesh so the section face is nearest.
+    // Stand off past the mesh so the section face is nearest.
     let back_off = scene_extent * 2.0 + 1.0;
     let eye = focus - normal * back_off;
     let (_, up) = slice_view_basis_with_up(normal, up_hint);

@@ -8,8 +8,7 @@ use crate::cap_support::TakenTriangles;
 /// What a cover of part of a rim weighs (Liepa 2003).
 #[derive(Copy, Clone)]
 struct CoverWeight {
-    /// Cosine of the sharpest fold in the cover; one where everything goes
-    /// straight on, minus one for a fold-back.
+    /// Cosine of the sharpest fold: 1 straight on, -1 folded back.
     straightness: f32,
     /// Cover area in mm²; infinite for a cover that does not exist.
     area: f64,
@@ -30,8 +29,7 @@ impl CoverWeight {
     }
 }
 
-/// The triangle across an edge as a fold frame: its unit normal with a zero
-/// behind it, or `Vec4::W` where there is no triangle.
+/// Triangle normal with a zero behind it, or `Vec4::W` where there is no triangle.
 fn fold_frame(normal: Vec3) -> Vec4 {
     if normal == Vec3::ZERO {
         Vec4::W
@@ -40,8 +38,7 @@ fn fold_frame(normal: Vec3) -> Vec4 {
     }
 }
 
-/// Best covers of every part of a rim, `W[i][j]` at `i * n + j`, and the triangle
-/// each puts on the edge between its ends.
+/// Best cover per rim part, `W[i][j]` at `i * n + j`.
 #[derive(Clone)]
 struct CoverTable {
     straightness: Vec<f32>,
@@ -66,9 +63,8 @@ impl CoverTable {
     }
 }
 
-/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`.
-/// `edges[i]` is the unit normal from point `i` to the next, zero when unknown.
-/// Returns `[i, j, k]` with `i < k < j`, or `None` if the rim is degenerate.
+/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`; triangles
+/// are `[i, j, k]` with `i < k < j`, or `None` if the rim is degenerate.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],
@@ -99,7 +95,6 @@ pub(super) fn min_weight_triangulation(
         by_column.across[(i + 1) * n + i] = by_row.across[i * n + i + 1];
     }
     let mut split = vec![0_usize; n * n];
-    // The last point closes the polygon.
     let closing = edge(n - 1);
     for gap in 2..n {
         for i in 0..(n - gap) {
@@ -125,7 +120,6 @@ pub(super) fn min_weight_triangulation(
                 }
                 let doubled = chord.cross(points[k] - points[i]);
                 let length = doubled.length();
-                // The triangle's own folds, each times `length`.
                 let facing = doubled.extend(length);
                 let mut fold = facing
                     .dot(by_row.across[row + k])

@@ -1,6 +1,4 @@
-//! ASCII STL reader. Keywords are case-insensitive; tokens between `solid` and the
-//! first `facet` are the name. Parsing stops at `endsolid` or end of file. A facet
-//! without a `normal` line uses the zero normal, which reconstructed shading fills in.
+//! ASCII STL reader; keywords are case-insensitive and a missing normal is left zero.
 
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
@@ -26,7 +24,6 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
 }
 
 /// Read an ASCII STL from `bytes`.
-///
 /// # Errors
 /// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget estimate, or a mesh failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -39,7 +36,6 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
-/// Read an ASCII STL whose memory estimate the caller has already checked.
 pub(super) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -122,7 +118,6 @@ pub(super) fn read_admitted(
     shading.build(builder).map_err(FormatError::Core)
 }
 
-/// Peak bytes for an ASCII import: source bytes plus one per-triangle estimate per facet.
 pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "STL (ascii)",

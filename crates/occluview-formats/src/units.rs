@@ -1,5 +1,4 @@
-//! Import units: the initial [`UnitInterpretation`] per [`FormatKind`], and an advisory
-//! glTF scale suggestion. glTF stays ambiguous so the operator confirms the factor.
+//! Import units per [`FormatKind`] and an advisory glTF scale suggestion.
 
 use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
@@ -21,16 +20,15 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
 /// Advisory scale suggestion for an ambiguous glTF import.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
-    /// The extents read as meters; multiplying by 1000 is suggested.
+    /// Extents read as meters; scaling by 1000 is suggested.
     MetersToMillimeters,
-    /// The extents already read as millimeters; no scaling is suggested.
+    /// Extents already read as millimeters.
     KeepAsMillimeters,
-    /// The extents do not decide; the operator picks the factor.
+    /// Extents do not decide; the operator picks the factor.
     Unclear,
 }
 
-/// Suggest a glTF scale from the largest raw bounding-box extent, in file units.
-/// Non-positive, non-finite and mid-band extents are [`GlbScaleRecommendation::Unclear`].
+/// Suggest a glTF scale from the largest raw extent, in file units; other extents are [`GlbScaleRecommendation::Unclear`].
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {

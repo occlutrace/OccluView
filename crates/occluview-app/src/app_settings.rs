@@ -1,7 +1,5 @@
-//! Persisted viewer preferences: the schema, defaults and legacy migration,
-//! loading, save through a temporary file, and write-retry state. `Settings` is
-//! the whole `settings.json` document; unknown fields are ignored on load and
-//! dropped on the next save.
+//! Persisted viewer preferences: schema, defaults, legacy migration, loading, and
+//! atomic save with write-retry. `Settings` is the whole `settings.json` document.
 
 use anyhow::{Context as _, Result};
 use eframe::egui;
@@ -24,7 +22,7 @@ pub(crate) enum ViewportBackground {
 impl ViewportBackground {
     pub(crate) const OPTIONS: [Self; 3] = [Self::Gray, Self::White, Self::Dark];
 
-    /// Whether the clear color reads as dark; render overlays pick ink by this.
+    /// Whether the clear color reads as dark; overlays pick ink by this.
     pub(crate) const fn is_dark(self) -> bool {
         matches!(self, Self::Dark)
     }
@@ -79,7 +77,7 @@ impl UnitDisplay {
 /// How a ruler ending on another ruler's line meets it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum RulerLineAngle {
-    /// The end follows the pointer along the line and reads out the angle.
+    /// The end follows the pointer and reads out the angle.
     #[default]
     Free,
     Perpendicular,
@@ -119,7 +117,7 @@ impl ScrollBehavior {
     pub(crate) const OPTIONS: [Self; 2] = [Self::Pan, Self::Zoom];
 }
 
-/// Number of recent scenes the Open menu keeps. Not a preference.
+/// Recent scenes the Open menu keeps; not a preference.
 pub(crate) const RECENT_FILES_LIMIT: usize = 8;
 
 #[allow(clippy::struct_excessive_bools)]

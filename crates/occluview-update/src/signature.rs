@@ -1,5 +1,3 @@
-//! Detached minisign verification for the manifest, artifact, and installer paths; any trusted key accepts.
-
 use minisign_verify::{PublicKey, Signature};
 
 use super::UpdateError;

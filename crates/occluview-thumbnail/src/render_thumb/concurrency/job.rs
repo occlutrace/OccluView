@@ -14,10 +14,9 @@ pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
     Finished(T),
 }
 
-/// How a worker job ended relative to the caller's deadline.
 pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
     Finished(T),
-    /// The deadline passed before a lane was acquired or before `Prepared`.
+    /// The deadline passed before a lane or before `Prepared`.
     SetupTimedOut,
     /// `Prepared` arrived but no verdict before the deadline.
     RenderTimedOut,
@@ -64,7 +63,6 @@ where
     run_thumbnail_job_with_permit(permit, deadline, work)
 }
 
-/// Run `work` with an already-acquired permit, so an earlier wait is not restarted.
 pub(in crate::render_thumb) fn run_thumbnail_job_with_permit<T, F>(
     permit: ThumbnailJobPermit,
     deadline: Instant,
@@ -80,9 +78,7 @@ where
     let spawn = std::thread::Builder::new()
         .name("occluview-thumbnail-job".to_string())
         .spawn(move || {
-            // The read cannot be cancelled, so the lane stays held until this thread exits.
             let _permit = permit;
-            // A panic drops the sender, so the caller reports Failed.
             let _ = panic::catch_unwind(AssertUnwindSafe(|| work(tx)));
             if timed_out_worker.load(Ordering::Relaxed) {
                 tracing::debug!(
@@ -126,7 +122,6 @@ where
     }
 }
 
-/// A verdict received at or after `deadline` is a timeout.
 fn finished_message_outcome<T>(
     deadline: Instant,
     received_at: Instant,

@@ -1,5 +1,4 @@
-//! Align Scans point-pair selection. Points are stored in their layer's local
-//! frame, so markers stay welded when a fit moves the scan.
+//! Align Scans point-pair selection; points stay in their layer's local frame.
 
 use glam::Vec3;
 use occluview_core::SceneMeshId;
@@ -20,15 +19,12 @@ pub(crate) struct AlignPair {
     pub(crate) fixed: AlignPoint,
 }
 
-/// Result of one click; the app maps each outcome to status text and invalidation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ClickOutcome {
     Ignored,
     StartedPair,
-    /// A pair was added; holds its zero-based index in `AlignTool::pairs`.
     CompletedPair(usize),
     MovedPending,
-    /// A scan other than the two named roles was clicked; nothing changed.
     RefusedThirdLayer,
 }
 
@@ -39,9 +35,8 @@ pub(crate) struct AlignTool {
     fixed: Option<SceneMeshId>,
     pairs: Vec<AlignPair>,
     pending: Option<AlignPoint>,
-    /// Whether the roles are still the arm-time guess.
     implied: bool,
-    /// Set when a click traded the roles; cleared by [`Self::take_role_swap`].
+    /// Cleared by [`Self::take_role_swap`].
     role_swap_pending: bool,
 }
 
@@ -79,13 +74,11 @@ impl AlignTool {
         self.pairs.len() >= MIN_PAIRS_TO_ALIGN
     }
 
-    /// Whether both layers are known, enough for a deviation map.
     pub(crate) fn can_measure(&self) -> bool {
         self.moving.is_some() && self.fixed.is_some()
     }
 
-    /// Name the first eligible layer moving and the second fixed when exactly two
-    /// are eligible and no role is set.
+    /// Name the first eligible layer moving and the second fixed when exactly two are eligible.
     pub(crate) fn imply_pair(&mut self, eligible: &[SceneMeshId]) {
         if !self.armed || self.moving.is_some() || eligible.len() != 2 {
             return;
@@ -95,12 +88,11 @@ impl AlignTool {
         self.implied = true;
     }
 
-    /// Whether the roles are still the arm-time guess.
     pub(crate) fn roles_are_implied(&self) -> bool {
         self.implied
     }
 
-    /// Swap both roles and both halves of every pair; false until both roles are named.
+    /// Swap both roles and every pair; false until both roles are named.
     pub(crate) fn swap_roles(&mut self) -> bool {
         if self.moving.is_none() || self.fixed.is_none() {
             return false;
@@ -134,7 +126,6 @@ impl AlignTool {
         if self.implied {
             self.implied = false;
             if self.fixed == Some(layer) {
-                // Report the swap so the application can invalidate the map.
                 self.role_swap_pending = self.swap_roles();
             }
         }
@@ -182,7 +173,6 @@ impl AlignTool {
         ClickOutcome::CompletedPair(self.pairs.len() - 1)
     }
 
-    /// Undo one click: the pending point first, then the last pair.
     pub(crate) fn back(&mut self) -> bool {
         if self.pending.take().is_some() {
             return true;
@@ -190,7 +180,6 @@ impl AlignTool {
         self.pairs.pop().is_some()
     }
 
-    /// Drop every point and both layer names; the tool stays armed.
     pub(crate) fn clear(&mut self) {
         self.moving = None;
         self.fixed = None;

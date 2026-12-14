@@ -1,5 +1,4 @@
-//! Shape-preserving implicit smoothing: two bounded membrane solves combined so
-//! a round form keeps its shape while detail below the smoothing scale is removed.
+//! Shape-preserving implicit smoothing: two bounded membrane solves keep a round form while removing fine detail.
 
 use glam::DVec3;
 
@@ -7,17 +6,12 @@ use super::system::selection_is_valid;
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Relative residual tolerance for one brush pass; looser than a full solve.
 const BRUSH_TOLERANCE: f64 = 1e-2;
 
-/// Bound on each solve; later calls start from the latest live surface.
 const BRUSH_SOLVE_STEPS: usize = 48;
 
-/// Two bounded solves combined into one correction; `out` gets `(vertex, target)`
-/// for selected vertices whose weight is positive and whose target moves.
-/// `feature_size_mm` is the detail size removed, in millimeters; each vertex's
-/// weight scales its final correction. Both passes use unit shares, and refusal
-/// matches [`fair_selection`].
+/// Two bounded solves combined into one correction; `out` receives selected vertices whose target moves.
+/// Both passes use unit shares; the caller's weight is applied once at the end.
 pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -29,7 +23,6 @@ pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     if !selection_is_valid(surface, selection) {
         return;
     }
-    // Both passes use unit shares; the caller's weight is applied once at the end.
     let mask: Vec<(u32, f64)> = selection
         .iter()
         .map(|&(vertex, weight)| (vertex, if weight > 0.0 { 1.0 } else { 0.0 }))

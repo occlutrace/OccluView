@@ -27,8 +27,7 @@ fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert) {
 }
 
 impl TopoJournal {
-    /// Encoded size of the full journal in 32-bit words, equal to
-    /// `encode_u32().len() + encode_f32().len()`.
+    /// Encoded size of the full journal in 32-bit words.
     pub fn encoded_size_words(&self) -> usize {
         if self.is_empty() {
             return 0;
@@ -50,9 +49,8 @@ impl TopoJournal {
         u32_words + f32_words
     }
 
-    /// Flat wire layout: 11-word header, rewired triples, appended corners and
-    /// origins, collapsed slots, retired ids, events, then optional material.
-    /// Header word 4 is reserved and always zero; `decode` rejects a nonzero value.
+    /// Wire layout: 11-word header, then rewires, corners, origins, collapsed slots,
+    /// retired ids, events and material.
     pub fn encode_u32(&self) -> Vec<u32> {
         if self.is_empty() {
             return Vec::new();
@@ -111,9 +109,8 @@ impl TopoJournal {
         out
     }
 
-    /// Encode the records past `mark` as a standalone journal based at `base`, with event
-    /// indexes rebased onto the slice streams. `live_tris` is the end live-face count; the
-    /// result is empty when no record lies past `mark` and the revision is unchanged.
+    /// Encode the records past `mark` as a standalone journal based at `base`; empty when
+    /// nothing changed.
     pub fn encode_slice_u32(
         &self,
         mark: &TopoSliceMark,
@@ -192,10 +189,7 @@ impl TopoJournal {
     }
 
     /// Decode one journal from its two streams; `None` on any structural mismatch.
-    /// Rejects non-finite floats, a nonzero reserved header word, truncated or trailing
-    /// words, a wrong float count, and per-kind event indexes that do not run 0, 1, 2, ...
-    /// over every record. Corner, face and group ranges are not checked here; replay
-    /// refuses them before any session state changes.
+    /// Corner, face and group ranges are checked by replay, not here.
     #[allow(clippy::too_many_lines)]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {

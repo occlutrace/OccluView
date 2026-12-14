@@ -203,7 +203,6 @@ fn classify_cut_component(
     }
 }
 
-/// Place a cutter-free component on the side of its projection midpoint.
 fn classify_untouched_component(part: &RobustMeshPart, disc: SeparatorDisc) -> LogicalSide {
     let (minimum, maximum) = projection_extent(part, disc);
     if minimum + maximum >= 0.0 {
@@ -243,7 +242,6 @@ fn merge_physical_parts(
     Ok(RobustMeshPart { positions, indices })
 }
 
-/// Number of boundary loops on one cap plane of a cut component.
 fn cap_boundary_loop_count(
     part: &RobustMeshPart,
     disc: SeparatorDisc,
@@ -256,7 +254,6 @@ fn cap_boundary_loop_count(
     Ok(count_boundary_loops(part, &cap_triangles))
 }
 
-/// Triangles whose vertices all lie on one cap plane inside the disc radius.
 fn cap_triangle_indices(
     part: &RobustMeshPart,
     disc: SeparatorDisc,

@@ -22,8 +22,7 @@ fn triangle_eligible(soup: Soup<'_>, corners: [u32; 3]) -> bool {
     })
 }
 
-/// Eligible triangles in world with `origin` subtracted. A triangle naming an
-/// out-of-range vertex id increments `omitted`; a masked or non-finite one is skipped.
+/// Eligible triangles in world with `origin` subtracted; an out-of-range id bumps `omitted`.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
     origin: DVec3,
@@ -62,7 +61,6 @@ fn world_triangles<'a>(
         })
 }
 
-/// Inverse transpose of the authored linear part; `None` when singular or not finite.
 fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
     let determinant = matrix.determinant();
     if !determinant.is_finite() || determinant == 0. {
@@ -72,7 +70,6 @@ fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
     inverse.is_finite().then_some(inverse)
 }
 
-/// Map a local normal with the inverse transpose and normalize; `None` when unusable.
 fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     let transformed = matrix * normal;
     let scale = transformed.abs().max_element();
@@ -83,7 +80,6 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
 }
 
-/// Eligible area in square millimeters and its area-weighted center in world millimeters.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
     for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {
@@ -107,8 +103,7 @@ pub(super) struct ReadScan {
 }
 
 impl ReadScan {
-    /// Read `mesh` into fine and coarse clouds and index its triangles when `admission`
-    /// allows. A partial or empty build leaves `exact` unset.
+    /// Read `mesh` into clouds and index its triangles when `admission` allows; a partial build leaves `exact` unset.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -146,7 +141,6 @@ impl ReadScan {
         })
     }
 
-    /// Whether the indexed triangles have coherent winding and a usable normal frame.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }
@@ -169,7 +163,6 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
-/// Step over `cloud.points` for a probe budget of `most`; zero yields one probe.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }

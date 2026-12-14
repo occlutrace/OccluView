@@ -1,8 +1,5 @@
-//! Signed, offer-only update checks.
-//!
-//! Fetches `latest.json`, verifies its minisign signature and the artifact hash,
-//! and offers a release only above the running semver. Nothing is installed
-//! without an explicit handoff call, and plain HTTP is refused.
+//! Signed, offer-only update checks. Fetches and verifies `latest.json`; nothing
+//! is installed without an explicit handoff call, and plain HTTP is refused.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(

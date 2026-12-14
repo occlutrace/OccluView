@@ -5,7 +5,6 @@ pub(super) fn grid_session(half_cells: usize, spacing: f64, spike_height: f64) -
     grid_session_with_offset_spike(half_cells, spacing, spike_height, 0)
 }
 
-/// As `grid_session`, with the raised vertex shifted by `spike_offset_x` cells along X.
 pub(super) fn grid_session_with_offset_spike(
     half_cells: usize,
     spacing: f64,
@@ -203,7 +202,6 @@ pub(super) fn grid_vertex(half_cells: usize, x: usize, y: usize) -> u32 {
     ((y + half_cells) * (half_cells * 2 + 1) + x + half_cells) as u32
 }
 
-/// Four by four vertex grid in the XY plane with two triangles per cell.
 pub(super) fn four_by_four_grid_mesh() -> (Vec<f32>, Vec<u32>) {
     let mut verts = Vec::new();
     let mut tris = Vec::new();
@@ -221,7 +219,6 @@ pub(super) fn four_by_four_grid_mesh() -> (Vec<f32>, Vec<u32>) {
     (verts, tris)
 }
 
-/// Two perpendicular cube faces meeting at a shared crease.
 pub(super) fn cube_crease_session() -> SculptSession {
     let faces = [
         [

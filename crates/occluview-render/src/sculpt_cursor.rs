@@ -1,5 +1,4 @@
-//! Sculpt brush cursor: display-only uniform blocks, the open tool profile mesh and CPU falloff
-//! helpers. Never scene geometry.
+//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and CPU falloff helpers. Never scene geometry.
 
 use std::f32::consts::TAU;
 

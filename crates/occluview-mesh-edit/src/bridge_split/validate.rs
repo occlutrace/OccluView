@@ -22,7 +22,7 @@ pub(super) struct PreparedBridgeSplit {
     pub(super) topology: CanonicalTopology,
 }
 
-/// Validate that one separator-disc request targets a single closed, oriented, manifold mesh.
+/// Validate that a separator-disc request targets a single closed, oriented, manifold mesh.
 /// # Errors
 /// Returns [`BridgeSplitError`] for any invalid, open, non-manifold or disconnected input.
 pub fn validate_bridge_split(
@@ -32,8 +32,7 @@ pub fn validate_bridge_split(
     prepare_bridge_split(mesh, request).map(|_| ())
 }
 
-/// Validate separator geometry without a source mesh; backend adapters must call this before
-/// choosing a clipping or CSG path. The CSG disc carries no radius ceiling.
+/// Validate separator geometry without a source mesh; the CSG disc has no radius ceiling.
 /// # Errors
 /// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero or out-of-range geometry.
 pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), BridgeSplitError> {
@@ -53,8 +52,7 @@ pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, Bridg
     Ok(components)
 }
 
-/// Validate a closed target mesh and its request; returns the normalized request and the
-/// canonical clipping topology (position-welded unless closed and manifold).
+/// Validate a closed target mesh and its request, returning the normalized request and topology.
 pub(super) fn prepare_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -143,8 +141,6 @@ fn closed_manifold_component_count(
     Ok(components)
 }
 
-/// Faces with at least two identical vertex indices; zero-area faces with distinct indices
-/// are rejected earlier.
 fn repeated_index_face_count(topology: &CanonicalTopology) -> usize {
     topology
         .indices()
@@ -249,8 +245,7 @@ pub(super) fn validate_output(
         })
 }
 
-/// Check that the gap reaches `kerf_mm` within a position tolerance; `request` must have
-/// passed `normalize_request`.
+/// Check that the gap reaches `kerf_mm` within a position tolerance.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,

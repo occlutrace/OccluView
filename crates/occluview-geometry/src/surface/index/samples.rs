@@ -7,7 +7,7 @@ use glam::DVec3;
 use crate::surface::control::GeometryStop;
 use super::SurfaceIndex;
 
-/// Triangle centroid in the query frame with its unit normal and component index.
+/// Triangle centroid with unit normal and component index.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct SurfaceSample {
@@ -56,8 +56,7 @@ pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
 }
 
 impl SurfaceIndex {
-    /// Deterministic area samples in feature voxels, at most 4096; empty below
-    /// 10,000 triangles or on a resource failure.
+    /// Deterministic area samples in feature voxels, at most 4096; empty below 10,000 triangles or on failure.
     #[allow(clippy::cast_precision_loss)]
     #[doc(hidden)]
     pub fn feature_cloud(&self) -> Vec<FeaturePoint> {

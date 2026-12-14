@@ -19,8 +19,7 @@ use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
 use crate::i18n::message_id;
 
-/// PLY when the payload needs colour, a texture or a mapping, and for any point
-/// cloud; STL only for a triangle mesh with nothing to lose.
+/// PLY when the payload needs colour, a texture or a mapping, or for a point cloud; STL otherwise.
 fn scene_export_format(mesh: &Mesh) -> MeshWriteFormat {
     representable_export_format(format_for_mesh_payload(mesh), mesh)
 }
@@ -59,8 +58,7 @@ fn merge_drops_visible_texture(scene: &Scene) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// Write every visible layer, in its current pose, as one file. A texture
-    /// belongs to one mesh and is dropped from a merge; the status line says so.
+    /// Write every visible layer as one posed file; a merge drops textures.
     pub(in crate::app) fn save_scene_dialog(&mut self) {
         let ctx = self.ui.repaint_ctx.clone();
         if self.refuse_export_during_stroke(&ctx) {
@@ -147,7 +145,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Show one failed scene export in the status line and the error dialog.
     fn report_scene_export_failure(&mut self, detail: &str, details: String) {
         let summary = self.ui.locale.tr_with(
             message_id!("export-scene-failed-summary"),
@@ -162,8 +159,7 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Write every visible layer to its own file in a chosen folder, each in its
-    /// current pose. Partial success and warnings are reported in one batch.
+    /// Write each visible layer to its own file in a chosen folder, in its current pose.
     #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn save_each_layer_dialog(&mut self) {
         let ctx = self.ui.repaint_ctx.clone();
@@ -302,9 +298,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Write one batch layer without replacing an existing file. A collision advances
-/// to the next numbered name; after 1024 attempts the export fails with
-/// `FormatError::Io(AlreadyExists)`.
+/// Write one batch layer without replacing an existing file; a collision advances the name.
 fn write_layer_export_new_with_retry(
     initial_path: &Path,
     directory: &Path,
@@ -340,8 +334,7 @@ fn export_path_already_exists(error: &occluview_formats::FormatError) -> bool {
     )
 }
 
-/// Every visible layer merged into one posed mesh, or `None` when nothing visible
-/// remains. A merge drops textures; a single visible layer is exported as itself.
+/// Every visible layer merged into one posed mesh; a single visible layer is exported as itself.
 fn merged_scene_mesh(scene: &Scene) -> Result<Option<Mesh>, SceneMergeError> {
     let visible: Vec<&SceneMesh> = scene
         .meshes()

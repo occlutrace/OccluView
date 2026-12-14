@@ -1,7 +1,5 @@
 //! Edge and vertex pseudonormals, open-border flags and winding coherence for an
-//! indexed triangle set. Zero-area connectors add edge uses and vertex ids but no
-//! face normal, direction or slot; normals are unit sums of kept face normals in the
-//! build frame, zero when the contributions cancel.
+//! indexed triangle set. Zero-area connectors add edge uses but no face normal.
 
 use std::collections::HashMap;
 
@@ -30,7 +28,7 @@ pub(super) struct Topology {
 }
 
 impl Topology {
-    /// Unit pseudonormal at `feature` of `slot` and whether it is an open border; an `Edge` or `Corner` id wraps modulo 3, an unusable normal falls back to `face`, and a face is never a border.
+    /// Unit pseudonormal at `feature` of `slot` and whether it is an open border; an unusable normal falls back to `face`.
     pub(super) fn feature_normal(
         &self,
         slot: usize,
@@ -305,7 +303,6 @@ mod tests {
         builder
             .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
             .unwrap();
-        // Same +Z normal; only the index order decides coherence.
         builder
             .add_kept([2, 0, 3], &[corners[2], corners[0], corners[3]], DVec3::Z, &control)
             .unwrap();

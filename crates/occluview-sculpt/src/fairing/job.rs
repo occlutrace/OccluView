@@ -7,7 +7,6 @@ use super::system::{
 };
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 
-/// One fairing solve, advanced in steps over persistent CG state.
 pub(super) struct FairingJob {
     pub(super) system: FairingSystem,
     pub(super) operator: FreeOperator,
@@ -39,9 +38,8 @@ fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
 }
 
 impl FairingJob {
-    /// Returns `None` for an empty selection, a non-finite or out-of-range
-    /// weight, an out-of-range selected or neighbor id, a non-positive or
-    /// non-finite feature size, or a selection with no movable row.
+    /// Returns `None` for an empty or immovable selection, an invalid weight or
+    /// vertex id, or a non-positive feature size.
     pub(super) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -138,8 +136,7 @@ impl FairingJob {
         })
     }
 
-    /// Advance the conjugate-gradient solve by at most `steps` iterations; returns
-    /// true when the solve is complete or cannot progress further.
+    /// Advance the solve by at most `steps` iterations; true when complete or stuck.
     pub(super) fn advance(&mut self, steps: usize) -> bool {
         for _ in 0..steps {
             if self.done {

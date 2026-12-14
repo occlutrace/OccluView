@@ -1,5 +1,3 @@
-//! Render and tool state resync after layers move between scenes.
-
 use occluview_core::SceneMeshId;
 
 use crate::app::workspace::id::SceneKey;

@@ -34,8 +34,7 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a headless renderer on the fallback (software or virtual) adapter; errors without
-    /// one or when the device cannot be created.
+    /// Create a headless renderer on the fallback (software or virtual) adapter.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
@@ -112,9 +111,8 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Create a renderer with an explicit render-pass sample count.
-    /// `sample_count` must match the pass eframe creates; 0 is treated as 1.
-    /// A second call on one device replaces the first renderer's fault handlers.
+    /// Create a renderer with an explicit sample count, which must match the pass eframe
+    /// creates; 0 means 1.
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
@@ -491,7 +489,6 @@ fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<A
     (gpu_error, gpu_faulted)
 }
 
-/// Camera uniform buffer sized for one `GpuCamera`; `label` distinguishes peer buffers.
 fn camera_uniform_buffer(device: &wgpu::Device, label: &str) -> Result<wgpu::Buffer, RenderError> {
     let size = size_of::<GpuCamera>() as u64;
     if size == 0 {

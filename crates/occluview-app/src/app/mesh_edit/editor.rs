@@ -1,6 +1,5 @@
 //! Mesh editor panel integration: the overlay call, panel actions, mode
-//! toggles, session lifecycle and history navigation. Hotkeys and pointer
-//! gestures live in the sibling modules; `app/render/scene.rs` calls the overlay.
+//! toggles, session lifecycle and history navigation. Hotkeys and pointer gestures live in sibling modules.
 
 use eframe::egui;
 
@@ -152,8 +151,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Shared side effects of changing a selection mode: abort the sculpt stroke,
-    /// disarm the sculpt tool, drop the drag, and report the new state.
+    /// Shared side effects of changing a selection mode: abort the sculpt stroke, disarm the tool, drop the drag.
     fn apply_selection_mode_change(
         &mut self,
         ctx: &egui::Context,
@@ -330,8 +328,7 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Confirm the session: edits stay live, tool state and selection clear, and
-    /// undo history is kept.
+    /// Confirm the session: edits stay live, tool state and selection clear, and undo history is kept.
     fn finish_mesh_edit_session(&mut self, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
             if self.tools.sculpt.stroke.is_some() {
@@ -352,8 +349,7 @@ impl SceneContext<'_> {
         self.finish_mesh_edit_session_now(ctx);
     }
 
-    /// Finish the session without waiting for the sculpt worker; the worker calls
-    /// this once its last stroke has landed.
+    /// Finish the session without waiting for the sculpt worker; the worker calls this once its last stroke has landed.
     pub(in crate::app) fn finish_mesh_edit_session_now(&mut self, ctx: &egui::Context) {
         self.tools.sculpt.disarm();
         self.document.edit_mode.finish_edit_session();
@@ -368,8 +364,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Revert the session to its captured baseline and restore the pre-session edit
-    /// metadata, so the layer state matches the scene again.
+    /// Revert the session to its captured baseline and restore the pre-session edit metadata.
     fn cancel_mesh_edit_session(&mut self, ctx: &egui::Context) {
         self.abort_sculpt_stroke();
         self.tools.sculpt.disarm();
@@ -391,7 +386,6 @@ impl SceneContext<'_> {
     }
 
     /// Undo (`redo == false`) or redo the last mesh edit and commit the draft.
-    /// Shared by the panel buttons and the Ctrl+Z / Ctrl+Y shortcuts.
     pub(super) fn apply_history_navigation(&mut self, redo: bool, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
             if self.tools.sculpt.stroke.is_some() {
@@ -412,8 +406,7 @@ impl SceneContext<'_> {
         self.apply_history_navigation_now(redo, ctx);
     }
 
-    /// Undo or redo without waiting for the sculpt worker; the worker calls this
-    /// once its last stroke has landed.
+    /// Undo or redo without waiting for the sculpt worker; the worker calls this once its last stroke has landed.
     pub(in crate::app) fn apply_history_navigation_now(&mut self, redo: bool, ctx: &egui::Context) {
         // Close the align drag before cloning: it snapshots the installed scene as
         // its `before`, so closing after the swap records this undo as a new entry.
@@ -455,8 +448,7 @@ impl SceneContext<'_> {
             return;
         }
         self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);
-        // Here so Ctrl+Z gets it too: history can revert the pose an align overlay
-        // describes.
+        // Ctrl+Z can revert the pose an align overlay describes.
         self.forget_align_fit(
             &self
                 .ui

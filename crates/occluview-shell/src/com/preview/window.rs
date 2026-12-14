@@ -1,5 +1,5 @@
-//! Preview child window: class registration, the wndproc message map, and the
-//! `GWLP_USERDATA` back-pointer to the `PreviewHandler`.
+//! Preview child window: window class, wndproc message map, and the
+//! `PreviewHandler` back-pointer.
 
 use std::sync::OnceLock;
 
@@ -188,7 +188,7 @@ unsafe fn preview_window_proc_body(
             }
         }
         WM_NCDESTROY => {
-            // Clear both back-pointers so a later Unload cannot act on a reused handle.
+            // Clear back-pointers so a later Unload cannot touch a reused handle.
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 if handler.preview_hwnd.get() == hwnd {
                     handler.preview_hwnd.set(HWND::default());
@@ -203,7 +203,6 @@ unsafe fn preview_window_proc_body(
     unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
 
-/// Whether `hwnd` still carries `handler` as its back-pointer. Only the pointer is compared.
 pub(super) fn window_owns_handler(hwnd: HWND, handler: *const PreviewHandler) -> bool {
     // SAFETY: reads the back-pointer slot this module sets at WM_NCCREATE.
     let stored = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler };
@@ -223,7 +222,6 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
     }
 }
 
-/// Start a pointer drag and give the preview child focus and capture.
 fn begin_pointer_drag(handler: &PreviewHandler, hwnd: HWND, mode: PreviewDragMode, point: POINT) {
     handler.begin_drag(mode, point);
     // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
@@ -231,7 +229,6 @@ fn begin_pointer_drag(handler: &PreviewHandler, hwnd: HWND, mode: PreviewDragMod
     unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
 }
 
-/// End a pointer drag and report whether the pointer moved since it began.
 fn finish_pointer_drag(handler: &PreviewHandler) -> bool {
     let dragged = handler.drag_moved.get();
     handler.end_drag();
@@ -239,7 +236,6 @@ fn finish_pointer_drag(handler: &PreviewHandler) -> bool {
     dragged
 }
 
-/// Whether a key message marks an OS auto-repeat.
 fn is_auto_repeat(lparam: LPARAM) -> bool {
     lparam.0 & (1_isize << 30) != 0
 }

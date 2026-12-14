@@ -1,6 +1,5 @@
-//! Synthetic geometry operators for registration fixtures. Areas are fixture
-//! triangle sums, not solver values. Clipping follows Sutherland and Hodgman
-//! <https://doi.org/10.1145/360767.360802>.
+//! Synthetic geometry operators for registration fixtures; areas are fixture
+//! triangle sums, not solver values. Clipping follows Sutherland and Hodgman.
 
 use glam::DVec3;
 use occluview_align::Rigid;
@@ -8,7 +7,7 @@ use occluview_align::Rigid;
 use super::arch;
 use super::{NoiseSpec, Rng, SyntheticMesh};
 
-/// Parameter windows for [`crop_by_area`]; each keeps `fraction` of the total area.
+/// Parameter windows for [`crop_by_area`].
 #[derive(Clone, Copy)]
 pub enum CropWindow {
     Centered,
@@ -146,7 +145,7 @@ fn clip(mesh: &SyntheticMesh, min: f64, max: f64) -> SyntheticMesh {
     out
 }
 
-/// Apply `truth.inverse()` to positions; `truth` maps the result onto `fixed`.
+/// Apply `truth.inverse()` to positions so `truth` maps the result onto `fixed`.
 pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     let mut out = mesh.clone();
     let inverse = truth.inverse();
@@ -161,7 +160,7 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     out
 }
 
-/// Rebuild with cell counts scaled by `sqrt(factor)`; `factor == 1` returns the fixed 193x47 remesh.
+/// Rebuild with cell counts scaled by `sqrt(factor)`; `factor == 1` restores the fixture grid.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {
@@ -178,8 +177,8 @@ pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     arch::dental_arch(&spec)
 }
 
-/// Gaussian displacement along the analytic normal from `mesh.spec`, or +z without
-/// one; samples clamp to three sigma. `mesh.parameters` and region tags must describe `spec`.
+/// Gaussian displacement along the analytic normal, or +z without one; samples clamp to
+/// three sigma. `mesh.parameters` and region tags must describe `mesh.spec`.
 pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     let mut out = mesh.clone();
     let mut rng = Rng(noise.seed ^ mesh.positions.len() as u64);
@@ -210,8 +209,7 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     out
 }
 
-/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`, unit variance;
-/// `length` must be positive.
+/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`; `length` must be positive.
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;
     let base = p.floor();
@@ -256,7 +254,7 @@ pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     out
 }
 
-/// Per-vertex mask in the `Soup` polarity: zero includes a vertex, nonzero excludes it.
+/// Per-vertex mask in the `Soup` polarity: zero includes, nonzero excludes.
 pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     let mut mask = vec![1; mesh.positions.len() / 3];
     for (t, r) in mesh
@@ -275,7 +273,6 @@ pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     mask
 }
 
-/// Lift the one-sided region by `lift_mm` along +z.
 pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> SyntheticMesh {
     let patch = crop_by_area(mesh, fraction, CropWindow::OneSided);
     let cutoff = patch
@@ -292,7 +289,6 @@ pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> Synth
     out
 }
 
-/// Append translated copies along x.
 pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for i in 1..copies {
@@ -305,7 +301,7 @@ pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> Synth
     out
 }
 
-/// Replace the requested measured area by a disconnected unrelated patch.
+/// Replace the requested area with a disconnected unrelated patch.
 pub fn outliers(mesh: &SyntheticMesh, fraction: f64, seed: u64) -> SyntheticMesh {
     let mut out = crop_by_area(mesh, 1. - fraction, CropWindow::Centered);
     let wanted = mesh.area() - out.area();
@@ -324,7 +320,7 @@ pub fn outliers(mesh: &SyntheticMesh, fraction: f64, seed: u64) -> SyntheticMesh
     out
 }
 
-/// Unrelated outer handle with measured area ten times the gum surface.
+/// Unrelated outer handle with area ten times the gum surface.
 pub fn outer_extent(shell: &SyntheticMesh, gum_area: f64) -> SyntheticMesh {
     let mut out = shell.clone();
     let patch = arch::plane();
@@ -338,7 +334,7 @@ pub fn outer_extent(shell: &SyntheticMesh, gum_area: f64) -> SyntheticMesh {
     out
 }
 
-/// Identical analytic surfaces at a 1:20 triangle-density ratio.
+/// Identical analytic surfaces at two triangle densities.
 pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     let sparse = arch::ArchSpec {
         grid: [32, 8],

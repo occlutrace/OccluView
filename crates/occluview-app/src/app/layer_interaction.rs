@@ -1,10 +1,8 @@
 //! Layers panel and viewport layer gestures.
 //!
-//! Draws the workspace-wide Layers panel, applies its row edits and scene tab
-//! commands, and runs the viewport layer gestures: right-click menu, Ctrl+middle-click
-//! hide, Shift+middle-click translucency, and Shift+Ctrl+middle-click restore.
-//! The panel is drawn once, by the active scene, and row edits commit through
-//! the same paths as the context menu.
+//! Draws the workspace-wide Layers panel and applies its row edits and scene tab
+//! commands. The viewport gestures are right-click menu, Ctrl+middle-click hide,
+//! Shift+middle-click translucency, and Shift+Ctrl+middle-click restore.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -700,7 +698,6 @@ impl SceneContext<'_> {
                 .iter_mut()
                 .find(|entry| entry.id() == layer_id)
             else {
-                // Gone from the scene; try the next.
                 continue;
             };
             if entry.visible {

@@ -26,9 +26,7 @@ pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatEr
 /// A decoded mesh with the detected format kind and unit policy.
 #[derive(Clone, Debug)]
 pub struct LoadedMesh {
-    /// Mesh geometry including any attached texture.
     pub mesh: Mesh,
-    /// Format detected from the extension and bytes.
     pub kind: FormatKind,
     /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,
@@ -87,7 +85,6 @@ pub fn dispatch_by_kind_loaded(
 }
 
 /// As [`dispatch_by_kind_loaded`], for bytes whose peak the caller admitted.
-/// `atlas_beside` keeps per-corner texture coordinates in the PLY reader.
 pub(crate) fn dispatch_by_kind_loaded_admitted(
     kind: FormatKind,
     bytes: &[u8],
@@ -98,7 +95,6 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
         FormatKind::Stl => crate::stl::read_admitted(bytes, shading),
         FormatKind::Ply => crate::ply::read_admitted(bytes, shading, atlas_beside),
         FormatKind::Obj => crate::obj::read_admitted(bytes, shading),
-        // The GLB reader takes the binary container only.
         FormatKind::Gltf if looks_like_json(bytes) => Err(FormatError::Deferred {
             format: "glTF",
             reason: ".gltf (JSON) is not read; export .glb".to_string(),
@@ -166,7 +162,6 @@ fn dispatch_by_extension_loaded_inner(
     shading: crate::MeshShading,
     find_atlas: Option<&mut dyn FnMut(FormatKind) -> Result<bool, FormatError>>,
 ) -> Result<LoadedMesh, FormatError> {
-    // Unchanged bytes: `probe` accepts a leading BOM and the readers strip it.
     let kind = probe_kind(extension, bytes)?;
     let file_estimate = estimate_file_peak_bytes(kind, bytes, 0)?;
     let companion_estimate = if find_atlas.is_some() {

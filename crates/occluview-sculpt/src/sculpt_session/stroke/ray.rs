@@ -1,6 +1,5 @@
 use super::*;
 
-/// Mesh-local position of `index` in a flat xyz `f32` buffer.
 fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
     let offset = index as usize * 3;
     DVec3::new(

@@ -87,8 +87,7 @@ fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     out
 }
 
-/// Display scale from the summary p95, rounded up to a listed step.
-/// The floor is 0.01 mm; without a finite p95 it is 0.01 mm.
+/// Display scale from the summary p95, rounded up to a listed step and floored at 0.01 mm.
 #[must_use]
 pub fn suggested_scale_mm(stats: &DeviationStats) -> f64 {
     const FLOOR_MM: f64 = 0.01;

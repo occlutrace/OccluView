@@ -9,17 +9,15 @@ use crate::ui::ui_theme;
 /// Characters kept from a scan name, ellipsis included.
 const NAME_BUDGET: usize = 13;
 
-/// Scan names for the role row and whether the operator chose them.
 #[derive(Clone)]
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
     pub(crate) fixed: String,
-    /// Guessed from scene order rather than chosen by the operator.
+    /// Guessed from scene order, not chosen.
     pub(crate) implied: bool,
 }
 
 impl AlignRoles {
-    /// One line naming the moving and fixed scan, with names shortened for the row.
     fn sentence(&self, locale: &crate::i18n::LocaleManager) -> String {
         let moving = shorten_tail(&self.moving);
         let fixed = shorten_tail(&self.fixed);
@@ -31,7 +29,6 @@ impl AlignRoles {
         locale.tr_with(key, &[("moving", &moving), ("fixed", &fixed)])
     }
 
-    /// Hover text with both full names and how the roles were decided.
     fn hint(&self, locale: &crate::i18n::LocaleManager) -> String {
         let key = if self.implied {
             crate::i18n::message_id!("align-pair-hint-guessed")
@@ -44,7 +41,6 @@ impl AlignRoles {
         )
     }
 
-    /// Shortened name of one side, for labels that name the mesh.
     pub(crate) fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),
@@ -53,7 +49,6 @@ impl AlignRoles {
     }
 }
 
-/// Cut to the budget, keeping the tail where scan names differ.
 pub(crate) fn shorten_tail(name: &str) -> String {
     let name = name.trim();
     let characters: Vec<char> = name.chars().collect();

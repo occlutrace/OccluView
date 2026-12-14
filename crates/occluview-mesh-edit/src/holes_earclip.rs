@@ -79,7 +79,6 @@ pub(crate) fn ear_clip_cap(
         cap_triangles.push([ring[0], ring[2], ring[1]]);
     }
 
-    // A stalled clip is refused rather than emitted as a partial cap.
     if cap_triangles.len() != loop_len - 2 {
         return Ok(Vec::new());
     }
@@ -113,8 +112,7 @@ pub(crate) fn vertex_position(
         })
 }
 
-/// Linked-ring ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past
-/// `u16::MAX` yield an empty result.
+/// Linked-ring ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past `u16::MAX` return empty.
 fn ear_clip_cap_linked_ring(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -198,8 +196,7 @@ fn ear_clip_cap_linked_ring(
                     }
                 }
                 reflex_list.retain(|&index| is_reflex[index]);
-                // Skip one vertex before the next clip: consecutive corners rebuild a
-                // fan that explodes under refinement.
+                // Skip one vertex before the next clip: consecutive corners rebuild an exploding fan.
                 current = ring.next[i2];
                 clipped = true;
                 break;
@@ -253,7 +250,6 @@ fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
-/// Ear test against the reflex set only; each visited entry spends one unit of `work_left`.
 fn is_ear_reflex(
     projected: &[[f32; 2]],
     reflex_list: &[usize],
@@ -276,7 +272,6 @@ fn is_ear_reflex(
         if index == i0 || index == i1 || index == i2 {
             continue;
         }
-        // An unlinked vertex is no longer its predecessor's successor.
         if ring.next[ring.prev[index]] != index {
             continue;
         }

@@ -81,7 +81,6 @@ impl Camera {
         self.sync_yaw_pitch_from_orientation();
     }
 
-    /// Rotate `target` around `orbit_pivot` by the orientation change since `before`.
     pub(super) fn rotate_view_center_by_orientation_change(&mut self, before: Quat) {
         let rotation = self.resolved_orientation() * before.inverse();
         self.rotate_view_center_around_pivot(rotation);

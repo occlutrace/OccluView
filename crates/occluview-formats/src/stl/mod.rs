@@ -1,17 +1,14 @@
-//! STL reading. Binary when the length is exactly an 80-byte header, a 4-byte
-//! count and that many 50-byte records; ASCII when the first bytes look textual;
-//! otherwise binary, which tolerates an overstated count.
+//! STL reading: binary when the length matches an 80-byte header, a count and 50-byte
+//! records; ASCII when the first bytes look textual; otherwise binary.
 
 use crate::error::FormatError;
 use occluview_core::Mesh;
 
-/// Estimated retained bytes per triangle for memory estimates.
 const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
 
 pub mod ascii;
 pub mod binary;
 
-/// Peak bytes for an STL import: source bytes plus the per-triangle estimate.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let stripped = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     if binary_layout_matches(bytes) {
@@ -41,7 +38,6 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
-/// Route admitted STL bytes to the binary or ASCII reader with `shading`.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,

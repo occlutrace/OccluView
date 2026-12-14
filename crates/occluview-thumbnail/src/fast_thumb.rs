@@ -1,5 +1,4 @@
-//! Decimating thumbnail readers for binary STL, OBJ, and point-cloud PLY. Each returns a
-//! small welded or sampled surrogate; other formats stay with the canonical readers.
+//! Decimating thumbnail readers for binary STL, OBJ, and point-cloud PLY; other formats use the canonical readers.
 
 // Scalar decoding casts between integer widths; geometry helpers use x/y/z and a/b/c.
 #![allow(
@@ -68,7 +67,7 @@ pub fn try_read_fast_thumbnail_mesh_from_file(path: &Path) -> Option<Mesh> {
     try_read_fast_thumbnail_mesh(Some(file_bytes.extension()), file_bytes.as_slice())
 }
 
-/// OBJ and PLY color tokens are byte values in `0..=255` or normalized floats in `0.0..=1.0`.
+/// OBJ and PLY color tokens are bytes in `0..=255` or normalized floats in `0.0..=1.0`.
 fn parse_color_channel(token: &str) -> Option<u8> {
     if let Ok(value) = token.parse::<i32>() {
         return Some(value.clamp(0, 255) as u8);

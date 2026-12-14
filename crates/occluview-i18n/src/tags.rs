@@ -111,8 +111,7 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// First preferred member that maps to a known tag, else [`FALLBACK_TAG`];
-/// `:`-separated members are tried in order.
+/// First preferred member that maps to a known tag, else [`FALLBACK_TAG`]; `:`-separated members are tried in order.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         for member in raw.as_ref().split(':') {

@@ -14,8 +14,7 @@ pub struct FieldTexels {
     pub height: u32,
 }
 
-/// Pack values row-major into rows of at most `max_width` texels, one
-/// little-endian `f32` each; non-finite values and padding hold the sentinel.
+/// Pack values row-major into rows of at most `max_width` texels; non-finite values and padding hold the sentinel.
 pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     let count = values.len();
     if count == 0 {

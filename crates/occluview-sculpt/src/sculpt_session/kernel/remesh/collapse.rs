@@ -394,8 +394,7 @@ impl SculptSession {
         Some(rewires)
     }
 
-    /// Capture the two swap deletions across the edge. Reads predicted state: an earlier
-    /// removal can rewrite a later slot.
+    /// Capture the two swap deletions across the edge; an earlier removal can rewrite a later slot.
     fn plan_removals(
         &self,
         dying: [u32; 2],

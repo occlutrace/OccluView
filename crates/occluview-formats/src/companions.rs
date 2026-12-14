@@ -1,6 +1,5 @@
 //! Companion images for a mesh file: the image an OBJ reaches through
-//! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment.
-//! A missing image leaves the mesh usable.
+//! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment. A missing image leaves the mesh usable.
 
 use std::path::{Path, PathBuf};
 
@@ -19,8 +18,7 @@ pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
-/// Find and decode the texture this mesh names beside itself; absent or
-/// undecodable images yield `Ok(None)`.
+/// Find and decode the texture this mesh names beside itself; absent or undecodable images yield `Ok(None)`.
 /// # Errors
 /// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
 pub(crate) fn find(
@@ -287,8 +285,7 @@ fn strip_options(tokens: &mut Vec<&str>) {
     }
 }
 
-/// Resolve `name` under `directory`, refusing anything outside `root` by `..` or
-/// symlink. A case-only difference is matched by reading the directory.
+/// Resolve `name` under `directory`, refusing anything outside `root` by `..` or symlink.
 fn confined_path(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
     let name = name.replace('\\', "/");
     let root = root.canonicalize().ok()?;

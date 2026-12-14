@@ -95,9 +95,8 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; only FLOAT and UNSIGNED_BYTE components are
-/// accepted. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE
-/// components are copied, a missing alpha is 255, and `normalized` is ignored.
+/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT is clamped to `0..=1` and scaled by 255, UBYTE is
+/// copied, a missing alpha is 255.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -195,21 +194,18 @@ pub(super) fn read_indices(
     Ok(out)
 }
 
-/// Read 2 little-endian bytes as `u16`; callers pass exactly two bytes.
 fn u16_at(b: &[u8]) -> u16 {
     let arr: [u8; 2] = b.try_into().unwrap_or([0; 2]);
     u16::from_le_bytes(arr)
 }
 
-/// Read 4 little-endian bytes as `u32`; callers pass exactly four bytes.
 fn u32_at(b: &[u8]) -> u32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     u32::from_le_bytes(arr)
 }
 
-/// Copy `acc.count` elements from the BIN chunk, honoring the view and accessor
-/// byte offsets and the view stride. The result is tightly packed; FLOAT
-/// components must be finite and every range is checked before any read.
+/// Copy `acc.count` elements from the BIN chunk, honoring view and accessor byte offsets and the
+/// view stride. FLOAT components must be finite; ranges are checked before any read.
 fn read_accessor_elements(
     doc: &schema::Document,
     acc: &schema::Accessor,
@@ -293,7 +289,6 @@ fn read_accessor_elements(
     Ok(out)
 }
 
-/// Read 4 little-endian bytes as `f32`; callers pass exactly four bytes.
 fn f32_at(b: &[u8]) -> f32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     f32::from_le_bytes(arr)

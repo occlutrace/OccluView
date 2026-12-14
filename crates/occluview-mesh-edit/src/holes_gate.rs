@@ -1,4 +1,4 @@
-//! Fill gating: loop collection, the scan-border guard, size caps, rim ownership, soup guard.
+//! Fill gating: boundary loops, size caps, rim ownership, soup guard.
 
 use std::collections::{HashMap, HashSet};
 
@@ -52,7 +52,7 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
-                // Partial chains reaching an already mapped rim share its slot and are counted once.
+                // Partial chains reaching an existing rim share its slot and count once.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {
@@ -132,7 +132,6 @@ fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     }
 }
 
-/// Whether a rim is over the edge cap or the optional perimeter cap.
 pub(super) fn rim_exceeds_size_cap(
     boundary_loop: &[usize],
     perimeter_mm: f64,
@@ -178,7 +177,7 @@ pub(super) fn rim_hold(
     }
     if marked == 0 {
         RimHold::Untouched
-    // `marked / loop_len >= 0.5`, in integers to stay exact.
+    // Integer form of `marked / loop_len >= 0.5`.
     } else if out_of_reach || 2 * marked < loop_len {
         RimHold::Partial
     } else {
@@ -197,7 +196,7 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
     Ok(perimeter)
 }
 
-/// Refuse a large triangle soup whose corners are not shared: filling it is quadratic.
+/// Refuse a large unshared-corner triangle soup: filling it is quadratic.
 pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
     let triangles = mesh.triangle_count();
     const SOUP_MIN_TRIANGLES: usize = 20_000;

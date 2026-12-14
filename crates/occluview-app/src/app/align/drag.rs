@@ -1,7 +1,5 @@
-//! Moving a scan by hand while Align Scans is armed.
-//!
-//! The parent module routes clicks and jobs; this module owns one pointer
-//! gesture and its history entry.
+//! Moving a scan by hand while Align Scans is armed. The parent routes clicks and
+//! jobs; this module owns one pointer gesture and its history entry.
 
 use eframe::egui;
 use glam::{Affine3A, Vec3};
@@ -148,8 +146,7 @@ impl SceneContext<'_> {
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
             return false;
         };
-        // Keep the pressed point in local space so a later translation carries it; a non-invertible
-        // pose falls back to the center.
+        // Keep the pressed point in local space; a non-invertible pose falls back to the center.
         let inverse = entry.transform.inverse();
         let mapped = if inverse.is_finite() {
             inverse.transform_point3(hit.point)
@@ -353,11 +350,9 @@ impl SceneContext<'_> {
         self.document.unsaved_drag_pose = Some(pose) != started_at;
     }
 
-    /// Commit the open drag as one history step and report the moved distance.
-    /// The value is the change of the pose translation, so a Ctrl turn reports
-    /// the motion of the layer's local origin.
-    /// Returns false when there is no drag, the layer left the scene, the pose
-    /// did not change, or the history step is refused.
+    /// Commit the open drag as one history step and report the pose translation change.
+    /// Returns false when there is no drag, the layer left, the pose did not change,
+    /// or history refuses.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
         self.document.unsaved_drag_pose = false;
         self.tools.align.drag_last_pointer_pos = None;

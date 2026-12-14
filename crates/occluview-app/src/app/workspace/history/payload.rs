@@ -25,7 +25,6 @@ impl dyn HistoryPayload {
 
 impl HistoryPayload for TransferRecord {
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
-        // Transfers retain identities and paths, not mesh buffers.
         MemoryContribution::from_exclusive(declared_bytes)
     }
 }

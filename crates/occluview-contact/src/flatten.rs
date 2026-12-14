@@ -50,7 +50,6 @@ pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f3
     }
 }
 
-/// Vertex positions for `penetrating`, or `None` on an out-of-range index or non-finite position.
 fn collect_member_points(positions: &[f32], penetrating: &[usize]) -> Option<Vec<DVec3>> {
     let mut points = Vec::with_capacity(penetrating.len());
     for vertex in penetrating {

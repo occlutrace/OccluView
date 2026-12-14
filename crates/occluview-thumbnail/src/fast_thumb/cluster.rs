@@ -1,5 +1,4 @@
-//! Surface clustering for the decimating thumbnail readers: triangle corners weld
-//! to one representative per cell of a `grid^3` lattice over trimmed per-axis bounds.
+//! Surface clustering for the decimating thumbnail readers: one representative per `grid^3` cell.
 
 use std::collections::{HashMap, HashSet};
 
@@ -73,7 +72,6 @@ pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     Some((values[trim], values[len - 1 - trim]))
 }
 
-/// Welds triangle corners onto one vertex per cell of a `grid^3` lattice.
 pub(super) struct SurfaceGridCluster {
     min: Vec3,
     max: Vec3,
@@ -127,7 +125,7 @@ impl SurfaceGridCluster {
         cx + cy * self.grid + cz * self.grid * self.grid
     }
 
-    /// Representative index for `vertex`'s cell; the position is clamped into the robust box first.
+    /// Representative index for `vertex`'s cell; the position is clamped into the box first.
     fn corner(&mut self, mut vertex: Vertex) -> u32 {
         vertex.position = Vec3::from_array(vertex.position)
             .clamp(self.min, self.max)

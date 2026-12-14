@@ -1,5 +1,4 @@
-//! Align result application and invalidation: worker completions, pose commits,
-//! and the claims a scene change revokes.
+//! Align result application: worker completions, pose commits, and the claims a scene change revokes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
@@ -57,8 +56,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply the current generation's worker completions; a stopped worker is
-    /// dropped and reported.
+    /// Apply the current generation's worker completions; a failed worker is dropped and reported.
     pub(in crate::app) fn drain_align_worker(&mut self, ctx: &egui::Context) {
         let worker_failed = self
             .tools
@@ -199,9 +197,8 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale and colors when the map is authorized and shown,
-    /// the brush is closed, a summary and an observability estimate exist, and the
-    /// layer accepts one color per vertex; a refused map sets the status that explains it.
+    /// Adopt the measurement's scale and colors when the map is authorized and shown.
+    /// A refused map sets the status that explains it.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -263,8 +260,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Re-run the measurement when the map is enabled, the fit is authorized, and
-    /// the brush is closed.
+    /// Re-run the measurement when the map is enabled, the fit is authorized, and the brush is closed.
     pub(super) fn measure_if_shown(&mut self) {
         // Not while the brush is open: markings and map share vertex colors.
         if self.tools.align.brush.is_armed() {
@@ -351,7 +347,6 @@ impl SceneContext<'_> {
     }
 
     /// Forget the fit: outlier marks, map, and in-flight jobs.
-    /// Rejected marks hold pair positions, so a pair change invalidates them.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
         self.invalidate_deviation_map(reason);

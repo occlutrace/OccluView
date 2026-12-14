@@ -1,11 +1,10 @@
-//! The stream or path staged by one shell activation, with a generation token.
+//! Stream or path staged by one shell activation, with a generation token.
 
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
-/// Source staged by one `IInitializeWith*` call: one pending stream or one path plus a generation.
 #[derive(Debug)]
 pub(crate) struct DeferredSource<S> {
     pending_stream: Option<S>,
@@ -14,7 +13,6 @@ pub(crate) struct DeferredSource<S> {
     generation: u64,
 }
 
-// Manual impl: `S` need not implement `Default`.
 impl<S> Default for DeferredSource<S> {
     fn default() -> Self {
         Self {
@@ -40,7 +38,6 @@ impl<S> DeferredSource<S> {
         retired
     }
 
-    /// Stage a path and extension, clear any pending stream, and return the retired stream.
     pub(crate) fn initialize_path(&mut self, path: PathBuf, extension: Option<String>) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();
@@ -61,7 +58,6 @@ impl<S> DeferredSource<S> {
         SourceToken(self.generation)
     }
 
-    /// Whether `token` still identifies the current activation.
     pub(crate) fn is_current(&self, token: SourceToken) -> bool {
         self.generation == token.0
     }
@@ -72,7 +68,6 @@ impl<S> DeferredSource<S> {
         Some((stream, extension, self.token()))
     }
 
-    /// Revoke the current activation, clear the path and stream, and return the retired stream.
     pub(crate) fn clear_all(&mut self) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();
