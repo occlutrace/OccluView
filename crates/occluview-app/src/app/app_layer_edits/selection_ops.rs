@@ -10,11 +10,10 @@ use super::selection_batch::{
     SelectionBatchRefusal,
 };
 use super::cut_separate::{
-    apply_cut_selection_to_new_layer, apply_separate_selected_components, structural_apply,
-    MAX_SEPARATE_COMPONENTS,
+    apply_cut_selection_to_new_layer, apply_separate_selected_components, MAX_SEPARATE_COMPONENTS,
 };
 use super::whole_mesh::{edit_command_for_layer_action, layer_edit_status};
-use super::{resolve_layer, with_undoable_note, SelectedFaceEditContext};
+use super::{resolve_layer, structural_apply, with_undoable_note, SelectedFaceEditContext};
 use crate::i18n::message_id;
 use occluview_core::{CoreError, SceneMeshId};
 use occluview_mesh_edit::{
@@ -307,13 +306,7 @@ pub(super) fn apply_selection_action(
         layer_id,
         action,
     } = request;
-    if !matches!(
-        action,
-        LayerContextAction::DeleteSelectedFaces
-            | LayerContextAction::CropToSelectedFaces
-            | LayerContextAction::CutSelectionToNewLayer
-            | LayerContextAction::SeparateSelectedComponents
-    ) {
+    if !action.acts_on_selection() {
         return Ok(LayerContextApply::default());
     }
     let Some(entry) = scene.meshes().get(index) else {

@@ -108,6 +108,19 @@ pub(crate) enum LayerContextAction {
     Remove,
 }
 
+impl LayerContextAction {
+    /// True for actions that edit marked faces of a layer or a visible selection.
+    pub(crate) fn acts_on_selection(self) -> bool {
+        matches!(
+            self,
+            Self::DeleteSelectedFaces
+                | Self::CropToSelectedFaces
+                | Self::CutSelectionToNewLayer
+                | Self::SeparateSelectedComponents
+        )
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LayerContextRequest {
     pub(crate) index: usize,

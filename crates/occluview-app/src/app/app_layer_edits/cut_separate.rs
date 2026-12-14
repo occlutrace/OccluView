@@ -5,7 +5,7 @@
 
 use super::super::{EditModeController, LayerContextAction, LayerContextApply, Scene};
 use super::selection_ops::run_face_edit;
-use super::SelectedFaceEditContext;
+use super::{structural_apply, SelectedFaceEditContext};
 use occluview_core::{CoreError, Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection};
 use std::collections::BTreeMap;
@@ -205,14 +205,6 @@ fn rebuild_mesh_with_metadata(
         }
     }
     Ok(mesh)
-}
-
-pub(super) fn structural_apply() -> LayerContextApply {
-    LayerContextApply {
-        scene_changed: true,
-        structural_scene_change: true,
-        ..LayerContextApply::default()
-    }
 }
 
 pub(super) fn cut_selection_meshes(

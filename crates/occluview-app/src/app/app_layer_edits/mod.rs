@@ -1,15 +1,15 @@
 //! Layer-context action dispatch: whole-mesh, visible-selection, structural,
 //! repair, and undo/redo.
 
+mod cut_separate;
 mod repair;
 mod selection_batch;
 mod selection_ops;
-mod cut_separate;
-#[cfg(test)]
-mod tests;
 mod undo_redo;
 mod units;
-pub(super) mod whole_mesh;
+mod whole_mesh;
+#[cfg(test)]
+mod tests;
 
 pub(super) use undo_redo::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
@@ -17,13 +17,14 @@ pub(super) use undo_redo::{
 
 use super::{
     layer_actions, layers_overlay, LayerContextAction, LayerContextApply, LayerContextRequest,
-    PathBuf, Scene, SceneContext,
+    Scene, SceneContext,
 };
-use super::{
-    state_document::DocumentState, state_ui::SceneUiState, AppErrorAction, AppErrorDialog,
-};
+use super::state_document::DocumentState;
+use super::state_ui::{AppErrorAction, AppErrorDialog, SceneUiState};
 use crate::edit_mode::{EditModeController, EditSessionStartFailure, EditSessionToken};
+use crate::i18n::LocaleManager;
 use occluview_core::{CoreError, SceneMesh, SceneMeshId};
+use std::path::PathBuf;
 use repair::apply_layer_repair_action_with_status;
 use selection_ops::apply_visible_selection_batch_with_status;
 pub(crate) use selection_ops::{selection_batch_status, SelectionActionOptions};
@@ -33,6 +34,15 @@ pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_for
 pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
 use undo_redo::apply_layer_undo_with_status;
 use whole_mesh::apply_layer_mesh_edit_action_with_status;
+
+/// Report a scene-level change: a mesh was replaced or the layer set changed.
+pub(super) fn structural_apply() -> LayerContextApply {
+    LayerContextApply {
+        scene_changed: true,
+        structural_scene_change: true,
+        ..LayerContextApply::default()
+    }
+}
 
 #[derive(Clone, Copy)]
 struct SelectedFaceEditContext {
@@ -54,16 +64,13 @@ pub(super) fn apply_layer_context_action_with_status(
     }
 
     if app.tools.sculpt.is_busy()
-        && matches!(
-            request.action,
-            LayerContextAction::DeleteSelectedFaces
-                | LayerContextAction::CropToSelectedFaces
-                | LayerContextAction::CutSelectionToNewLayer
-                | LayerContextAction::SeparateSelectedComponents
-                | LayerContextAction::CloseHoles
-                | LayerContextAction::InvertNormals
-                | LayerContextAction::RepairMesh
-        )
+        && (request.action.acts_on_selection()
+            || matches!(
+                request.action,
+                LayerContextAction::CloseHoles
+                    | LayerContextAction::InvertNormals
+                    | LayerContextAction::RepairMesh
+            ))
     {
         app.scene_ui.status_message = Some(
             app.ui
@@ -87,13 +94,7 @@ pub(super) fn apply_layer_context_action_with_status(
         return LayerContextApply::default();
     }
 
-    if matches!(
-        request.action,
-        LayerContextAction::DeleteSelectedFaces
-            | LayerContextAction::CropToSelectedFaces
-            | LayerContextAction::CutSelectionToNewLayer
-            | LayerContextAction::SeparateSelectedComponents
-    ) {
+    if request.action.acts_on_selection() {
         // These act on every visible layer with marked faces, matching the Mesh
         // Editor buttons.
         return apply_visible_selection_batch_with_status(app, scene, paths, request);
@@ -197,7 +198,7 @@ pub(super) fn resolve_layer<'s>(
     scene: &'s Scene,
     paths: &[PathBuf],
     request: &LayerContextRequest,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<(&'s SceneMesh, String)> {
     let entry = scene.meshes().get(request.index)?;
     if entry.id() != request.layer_id {
@@ -213,7 +214,7 @@ pub(super) fn resolve_layer<'s>(
 /// oversized. One `edit-locked-status` message keeps word order translatable.
 pub(super) fn with_undoable_note(
     edit_mode: &EditModeController,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     status: String,
 ) -> String {
     if edit_mode.last_edit_undoable() {
@@ -236,7 +237,7 @@ pub(super) enum LayerEditResolution {
 
 pub(super) fn refuse_busy_layer_edit(
     scene_ui: &mut SceneUiState,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> LayerContextApply {
     let busy = locale.tr(crate::i18n::message_id!("repair-edit-busy"));
     scene_ui.status_message = Some(busy);
@@ -249,7 +250,7 @@ pub(super) fn refuse_busy_layer_edit(
 pub(super) fn commit_layer_edit(
     document: &mut DocumentState,
     scene_ui: &mut SceneUiState,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     app_error: &mut Option<AppErrorDialog>,
     token: EditSessionToken,
     layer_id: SceneMeshId,

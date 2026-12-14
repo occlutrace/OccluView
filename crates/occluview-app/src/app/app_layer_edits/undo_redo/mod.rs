@@ -12,7 +12,7 @@ use crate::edit_mode::{EditModeController, StructuralHistoryStep};
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 use crate::layers_overlay;
 
-use super::cut_separate::structural_apply;
+use super::structural_apply;
 use super::resolve_layer;
 
 pub(in crate::app) fn apply_last_mesh_edit_undo_with_status(

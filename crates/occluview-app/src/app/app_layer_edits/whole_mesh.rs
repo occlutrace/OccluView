@@ -13,7 +13,7 @@ use crate::app::SceneContext;
 use crate::edit_mode::EditModeCommand;
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 
-use super::cut_separate::structural_apply;
+use super::structural_apply;
 use super::resolve_layer;
 
 pub(super) fn apply_layer_mesh_edit_action_with_status(
