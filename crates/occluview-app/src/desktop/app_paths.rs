@@ -6,6 +6,8 @@ const APP_STATE_DIR_NAME: &str = "OccluView";
 #[cfg(test)]
 pub(crate) const TEST_STATE_DIR_ENV: &str = "OCCLUVIEW_TEST_STATE_DIR";
 
+/// Root for persisted viewer state (settings, recent files, language preference,
+/// update state, diagnostics); `None` when the platform base is unavailable.
 pub(crate) fn app_state_dir() -> Option<PathBuf> {
     #[cfg(test)]
     if let Some(directory) = std::env::var_os(TEST_STATE_DIR_ENV) {

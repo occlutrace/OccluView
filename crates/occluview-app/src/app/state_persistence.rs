@@ -4,13 +4,17 @@
 //! Workers never mutate this state; document content lives in
 //! [`DocumentState`](super::state_document::DocumentState).
 
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+
 use crate::app_files::{load_recent_files, save_recent_files};
 use crate::app_settings::{Settings, SettingsPersistence, RECENT_FILES_LIMIT};
 use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateNotice;
-use eframe::egui;
-use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use crate::mesh_editor::overlay;
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 /// How long the sculpt sliders must stay still before settings are marked dirty.
 const SCULPT_SETTINGS_PERSIST_DELAY: Duration = Duration::from_secs(1);
@@ -139,15 +143,14 @@ impl PersistenceState {
             self.sculpt_settings_dirty_since = None;
             return;
         }
-        let radii = crate::sculpt::tool::SculptTip::ALL
-            .map(|tip| super::overlay::sculpt_radius_mm(ctx, scene_key, tip));
+        let radii = SculptTip::ALL.map(|tip| overlay::sculpt_radius_mm(ctx, scene_key, tip));
         let strengths = [
-            crate::sculpt::tool::SculptToolKind::AddRemove,
-            crate::sculpt::tool::SculptToolKind::Smooth,
+            SculptToolKind::AddRemove,
+            SculptToolKind::Smooth,
         ]
-        .map(|kind| crate::mesh_editor::overlay::sculpt_strength(ctx, scene_key, kind));
-        let tip = crate::mesh_editor::overlay::sculpt_tip(ctx, scene_key);
-        let radius_share = super::overlay::sculpt_radius_share(ctx, scene_key);
+        .map(|kind| overlay::sculpt_strength(ctx, scene_key, kind));
+        let tip = overlay::sculpt_tip(ctx, scene_key);
+        let radius_share = overlay::sculpt_radius_share(ctx, scene_key);
         let tip_changed = self.settings.last_sculpt_tip != tip;
         let share_changed = self
             .settings
@@ -245,7 +248,7 @@ mod tests {
             panic!("test clock cannot represent the settling interval");
         };
         persistence.sculpt_settings_dirty_since = Some(aged_timestamp);
-        super::super::overlay::set_sculpt_radius_share(&ctx, key, 0.5);
+        overlay::set_sculpt_radius_share(&ctx, key, 0.5);
         persistence.sync_sculpt_preferences(&ctx, key);
         persistence.sync_sculpt_preferences(&ctx, key);
         assert!(
@@ -278,7 +281,7 @@ mod tests {
         };
         viewport.events.push(egui::ViewportEvent::Close);
         ctx.run_ui(input, |_ui| {
-            super::super::overlay::set_sculpt_radius_share(&ctx, key, 0.5);
+            overlay::set_sculpt_radius_share(&ctx, key, 0.5);
             persistence.sync_sculpt_preferences(&ctx, key);
         })
         .drop_without_applying_deltas();
@@ -294,12 +297,12 @@ mod tests {
     fn sculpt_sync_persists_the_exact_shared_radius_and_active_tip() {
         let ctx = egui::Context::default();
         let share = 0.123_456_7_f32;
-        crate::mesh_editor::overlay::set_sculpt_tip(
+        overlay::set_sculpt_tip(
             &ctx,
             crate::app::workspace::id::SceneKey::INITIAL,
-            crate::sculpt::tool::SculptTip::Cylinder,
+            SculptTip::Cylinder,
         );
-        crate::mesh_editor::overlay::set_sculpt_radius_share(
+        overlay::set_sculpt_radius_share(
             &ctx,
             crate::app::workspace::id::SceneKey::INITIAL,
             share,
@@ -310,7 +313,7 @@ mod tests {
 
         assert_eq!(
             persistence.settings.last_sculpt_tip,
-            crate::sculpt::tool::SculptTip::Cylinder
+            SculptTip::Cylinder
         );
         assert_eq!(
             persistence.settings.sculpt_radius_share.map(f32::to_bits),
@@ -318,20 +321,20 @@ mod tests {
             "saved share must not pass through another tip's millimetre step grid"
         );
         let expected_radii = [
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
                 crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::tool::SculptTip::Ball,
+                SculptTip::Ball,
             ),
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
                 crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::tool::SculptTip::Knife,
+                SculptTip::Knife,
             ),
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
                 crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::tool::SculptTip::Cylinder,
+                SculptTip::Cylinder,
             ),
         ];
         assert_eq!(

@@ -2,13 +2,16 @@
 //! `None` exactly when there is no scene to frame; prepared scenes and the section
 //! cache rebuild only on a cursor or content-key change.
 
-use super::egui;
-use super::Instant;
+use std::time::Instant;
+
+use eframe::egui;
+
+use occluview_core::Camera;
+use occluview_render::{Offscreen, PreparedScene};
+
 use crate::invalidation::RenderInvalidation;
 use crate::live_viewport::SharedLiveViewport;
 use crate::viewer::DEFAULT_RENDER_EXTENT_PX;
-use occluview_core::Camera;
-use occluview_render::{Offscreen, PreparedScene};
 
 pub(super) struct RenderedFrame {
     pub(super) texture: egui::TextureHandle,

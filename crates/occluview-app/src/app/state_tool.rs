@@ -2,7 +2,10 @@
 //! mesh-editor tab. Stale worker results are rejected at the tool boundary.
 //! Selection and undo live in `DocumentState`.
 
-use super::{egui, SceneContext};
+use eframe::egui;
+
+use occluview_core::SceneMeshId;
+
 use crate::align::align_state::AlignState;
 use crate::bridge_split::{BridgeSplitController, BridgeSplitMode};
 use crate::cut::cut_manipulator::CutManipulator;
@@ -11,7 +14,8 @@ use crate::cut::section_view::SectionView;
 use crate::measure::measure_tool::MeasureTool;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::tool::SculptTool;
-use occluview_core::SceneMeshId;
+
+use super::SceneContext;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum ViewportTool {

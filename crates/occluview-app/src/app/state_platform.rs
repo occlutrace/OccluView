@@ -28,8 +28,7 @@ impl PlatformState {
     }
 
     #[cfg(test)]
-    pub(super) fn for_tests(repaint_ctx: egui::Context) -> Self {
-        let _ = repaint_ctx;
+    pub(super) fn for_tests() -> Self {
         Self {
             incoming_open_requests: single_instance::OpenRequestListener::for_tests(),
             _single_instance: None,
