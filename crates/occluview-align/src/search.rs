@@ -332,17 +332,14 @@ fn validate(
 /// rotation becomes identity and a non-finite one is returned for validation.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
+    if !q.iter().all(|value| value.is_finite()) {
+        return seed;
+    }
     let max = q.into_iter().map(f64::abs).fold(0., f64::max);
-    if max == 0. || !max.is_finite() {
-        if max == 0. {
-            reasons.push(EvidenceReason::InvalidSeed);
-        }
+    if max == 0. {
+        reasons.push(EvidenceReason::InvalidSeed);
         return Rigid {
-            rotation: if max == 0. {
-                DQuat::IDENTITY
-            } else {
-                seed.rotation
-            },
+            rotation: DQuat::IDENTITY,
             translation: seed.translation,
         };
     }
@@ -354,5 +351,33 @@ fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     Rigid {
         rotation: if sign < 0. { -scaled } else { scaled },
         translation: seed.translation,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::{DQuat, DVec3};
+
+    use super::canonical_seed;
+    use crate::Rigid;
+
+    #[test]
+    fn canonical_seed_returns_a_non_finite_rotation_unchanged() {
+        for rotation in [
+            DQuat::from_xyzw(f64::NAN, 0., 0., 1.),
+            DQuat::from_array([f64::NAN; 4]),
+        ] {
+            let seed = Rigid {
+                rotation,
+                translation: DVec3::ZERO,
+            };
+            let mut reasons = Vec::new();
+            let canonical = canonical_seed(seed, &mut reasons);
+            assert_eq!(
+                canonical.rotation.to_array().map(f64::to_bits),
+                seed.rotation.to_array().map(f64::to_bits)
+            );
+            assert!(reasons.is_empty());
+        }
     }
 }
