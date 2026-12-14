@@ -43,6 +43,8 @@ fn unsupported(extension: &str) -> Result<FormatKind, FormatError> {
     })
 }
 
+/// Whether the first non-comment line starts with an OBJ statement keyword;
+/// only the first 64 KiB of input and 4096 bytes of that line are decoded.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
     const MAX_RECORD_BYTES: usize = 4096;
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;
