@@ -155,6 +155,56 @@ fn an_uncached_sculpt_snapshot_holds_the_same_geometry_without_the_caches() {
 }
 
 #[test]
+fn sculpted_geometry_rejects_malformed_indices() {
+    let mesh = Mesh::new(
+        Some("tri".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    let vertices = mesh.vertices().to_vec();
+
+    assert!(mesh
+        .with_sculpted_geometry(vertices.clone(), Vec::new())
+        .is_none());
+    assert!(mesh
+        .with_sculpted_geometry(vertices.clone(), vec![0, 1])
+        .is_none());
+    assert!(mesh.with_sculpted_geometry(vertices, vec![0, 1, 3]).is_none());
+}
+
+#[test]
+fn sculpted_vertices_require_the_current_vertex_count() {
+    let mesh = Mesh::new(
+        Some("tri".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+
+    assert!(mesh.with_sculpted_vertices(Vec::new()).is_none());
+}
+
+#[test]
+fn sculpted_vertex_positions_keep_topology_and_mint_geometry_identity() {
+    let mesh = Mesh::new(
+        Some("tri".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    let topology_id = mesh.topology_id();
+    let geometry_id = mesh.geometry_id();
+
+    let sculpted = mesh
+        .with_sculpted_vertices(mesh.vertices().to_vec())
+        .expect("same vertex count");
+
+    assert_eq!(sculpted.topology_id(), topology_id);
+    assert_ne!(sculpted.geometry_id(), geometry_id);
+}
+
+#[test]
 fn a_huge_coincident_vertex_group_stays_linear() {
     let group = 20_000usize;
     let mut vertices = Vec::with_capacity(group * 3);
@@ -527,4 +577,24 @@ fn reading_the_box_caches_it() {
     assert!(!cold.bbox_is_cached());
     let _ = cold.bbox();
     assert!(cold.bbox_is_cached(), "bbox() should fill the cache");
+}
+
+#[test]
+fn sculpted_geometry_keeps_a_texture_when_the_declared_uv_channel_is_all_zero() {
+    let mut builder = MeshBuilder::new().with_name("uv-zero");
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.mark_texture_coordinates();
+    builder.push_triangle(0, 1, 2);
+    let mut mesh = builder.build().expect("valid mesh");
+    mesh.set_texture(MeshTexture::white_1x1());
+
+    let rebuilt = mesh
+        .with_sculpted_geometry(mesh.vertices().to_vec(), vec![0, 1, 2])
+        .expect("valid topology");
+
+    assert!(rebuilt.has_uvs());
+    assert!(rebuilt.texture().is_some());
+    assert_eq!(rebuilt.name(), Some("uv-zero"));
 }

@@ -139,3 +139,19 @@ fn a_list_out_of_step_with_the_indices_changes_nothing() {
     assert_eq!(mesh.vertices().len(), 4);
     assert!(mesh.vertices().iter().all(|vertex| vertex.uv == [0.0, 0.0]));
 }
+
+#[test]
+fn a_declared_uv_channel_counts_even_when_every_coordinate_is_zero() {
+    let mut marked = corner_mesh();
+    marked.mark_texture_coordinates();
+    assert!(marked.build().expect("valid mesh").has_uvs());
+
+    let mut cornered = corner_mesh();
+    cornered.set_corner_uvs(&[[0.0, 0.0]; 6]);
+    let mesh = cornered.build().expect("valid mesh");
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.uv == [0.0, 0.0]));
+    assert!(mesh.has_uvs());
+}

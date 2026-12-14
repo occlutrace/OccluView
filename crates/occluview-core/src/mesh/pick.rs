@@ -109,3 +109,6 @@ impl Mesh {
         self.bvh.get().is_some()
     }
 }
+
+#[cfg(test)]
+mod tests;
