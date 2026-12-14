@@ -46,7 +46,7 @@ pub enum BridgeSplitError {
         reason: String,
     },
 
-    /// The source mesh has no triangles.
+    /// The mesh has no triangles.
     #[error("bridge split requires a non-empty triangle mesh")]
     EmptyInput,
 
@@ -64,7 +64,7 @@ pub enum BridgeSplitError {
         components: usize,
     },
 
-    /// The source is open, non-manifold, or inconsistently oriented.
+    /// The mesh is open, non-manifold, or inconsistently oriented.
     #[error(
         "bridge split requires a closed oriented manifold (boundary edges: {boundary_edges}, non-manifold edges: {non_manifold_edges}, inconsistent edges: {inconsistent_winding_edges}, non-manifold vertices: {non_manifold_vertices})"
     )]
@@ -83,7 +83,7 @@ pub enum BridgeSplitError {
     #[error("separator disc does not intersect the bridge")]
     NoIntersection,
 
-    /// The disc grazes the bridge instead of crossing its full cross-section.
+    /// The mesh does not extend past both kerf-slab faces, or clipping leaves a side without faces or cut edges.
     #[error("separator disc only touches the bridge; move it farther into the connector")]
     TangentContact,
 
@@ -132,7 +132,7 @@ pub enum BridgeSplitError {
         reason: String,
     },
 
-    /// The split parts are closer than the requested kerf.
+    /// Projected separation plus the position tolerance is below the requested kerf.
     #[error("bridge split gap {observed_mm:.4} mm is below requested {requested_mm:.4} mm")]
     SeparationViolation {
         /// Projected gap between the parts along the disc normal, clamped to zero, in millimeters.
@@ -194,7 +194,7 @@ mod tests {
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
-                !message.contains("occlu-") && !message.contains("occlu_"),
+                !message.contains("occluview-") && !message.contains("occluview_"),
                 "operator message names an internal crate: {message:?}"
             );
         }
@@ -246,7 +246,7 @@ mod tests {
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
-                !message.contains("occlu-") && !message.contains("occlu_"),
+                !message.contains("occluview-") && !message.contains("occluview_"),
                 "operator message names an internal crate: {message:?}"
             );
         }

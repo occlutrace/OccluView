@@ -543,3 +543,21 @@ fn a_crease_survives_a_group_past_the_threshold_on_the_edit_path() {
     assert!(shared.iter().any(|n| n.dot(glam::Vec3::Y) > 0.99));
     assert!(shared.iter().any(|n| n.dot(glam::Vec3::X) > 0.99));
 }
+
+#[test]
+fn delete_and_crop_reject_invalid_options() {
+    let mesh = mesh_with_two_triangles();
+    let selection = selected_faces(&[false, false]);
+    let invalid = MeshEditOptions {
+        max_boundary_loop: 0,
+        ..MeshEditOptions::default()
+    };
+    assert!(matches!(
+        delete_selected_faces(&mesh, &selection, invalid),
+        Err(MeshEditError::InvalidOptions { .. })
+    ));
+    assert!(matches!(
+        crop_to_selected_faces(&mesh, &selection, invalid),
+        Err(MeshEditError::InvalidOptions { .. })
+    ));
+}
