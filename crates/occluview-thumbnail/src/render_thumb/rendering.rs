@@ -7,21 +7,29 @@ use occluview_render::{
 
 use super::{ThumbnailError, ThumbnailRendererPool};
 
+/// Projected bounding-box span divided by the orthographic height; the rest is margin.
 const THUMBNAIL_PROJECTED_BBOX_FILL: f32 = 0.86;
 
+/// Projected mesh span divided by the orthographic height; the rest is margin.
 const THUMBNAIL_PROJECTED_MESH_FILL: f32 = 0.90;
 
+/// Floor for the orthographic height in millimeters, so a degenerate span cannot collapse the frame.
 const MIN_THUMBNAIL_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
 
+/// Target vertex sample size for measuring the projected mesh frame.
 const THUMBNAIL_FRAME_SAMPLE_LIMIT: usize = 12_000;
 
+/// Target triangle sample size for scoring a preset's projected area.
 const THUMBNAIL_AREA_SAMPLE_LIMIT: usize = 12_000;
 
+/// Largest output size rendered at 2x and given the one-pixel spread in `dilate_sparse_thumbnail_pixels`.
 const MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX: u16 = 256;
 
+/// Projected-area ratio a side preset must beat before it replaces the occlusal preset.
 const EDGE_ON_FALLBACK_AREA_GAIN: f32 = 2.5;
 
-/// Render `mesh` through the shared pool, retrying once with a fresh device.
+/// Render `mesh` through the shared pool, retrying once on any error. A failed render
+/// discards its device, so the retry after one gets a fresh device.
 pub(super) fn render_mesh_thumbnail(
     mesh: Mesh,
     spec: ThumbnailSpec,
@@ -182,7 +190,9 @@ pub(super) fn downsample_rgba_premultiplied(
     out
 }
 
-/// Spread visible pixels by one pixel when few pixels are opaque.
+/// Spread each visible pixel into its 3x3 neighborhood when fewer than `max(8, area/48)`
+/// pixels are visible; sizes above `MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX` are returned
+/// unchanged. Neighbor color comes from the pre-pass snapshot; written pixels are opaque.
 fn dilate_sparse_thumbnail_pixels(mut pixels: Vec<u8>, size_px: u16) -> Vec<u8> {
     let size = usize::from(size_px.max(1));
     if size > usize::from(MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX) {
@@ -453,8 +463,8 @@ fn projected_vertex_uv(position: [f32; 3], center: Vec3, right: Vec3, up: Vec3) 
     Vec2::new(rel.dot(right), rel.dot(up))
 }
 
-/// Span of a sorted slice, trimming one percent from each end above 128 values.
-/// Panics if `sorted` is empty.
+/// Span of a sorted slice after trimming `len / 100` samples (at least one) from each end
+/// when `len >= 128`; the full span below that. Panics if `sorted` is empty.
 fn robust_range(sorted: &[f32]) -> (f32, f32) {
     if sorted.len() < 128 {
         return (sorted[0], sorted[sorted.len() - 1]);

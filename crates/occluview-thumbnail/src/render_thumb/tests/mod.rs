@@ -18,7 +18,7 @@ use super::loading::{
     load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file,
     load_thumbnail_mesh_from_opened_file, thumbnail_format_kind_from_file_bytes,
 };
-use super::outcome::thumbnail_attempt_for_job_outcome;
+use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
 use super::preflight::{
     FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,
     prepare_stream_thumbnail_render,
