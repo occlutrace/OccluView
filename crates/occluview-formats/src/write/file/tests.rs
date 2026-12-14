@@ -451,3 +451,35 @@ fn overwriting_preserves_the_destination_file_mode() {
         0o604
     );
 }
+
+#[test]
+fn obj_export_accepts_non_finite_payloads_the_options_exclude() {
+    let mesh = Mesh::new_for_preview(
+        Some("bad".to_owned()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO)
+                .with_normal(glam::Vec3::new(f32::NAN, 0.0, 1.0))
+                .with_uv([f32::NAN, 0.0]),
+            Vertex::at(glam::Vec3::X)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([0.0, 0.0]),
+            Vertex::at(glam::Vec3::Y)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([0.0, 1.0]),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though its payloads are not");
+    let options = MeshWriteOptions {
+        include_normals: false,
+        include_uvs: false,
+        ..MeshWriteOptions::default()
+    };
+    let mut bytes = Vec::new();
+    let report = write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
+        .expect("excluded payloads must not block an OBJ export");
+    assert_eq!(report.triangles, 1);
+    let text = std::str::from_utf8(&bytes).expect("obj text");
+    assert!(!text.contains("vn "), "no normals are written:\n{text}");
+    assert!(!text.contains("vt "), "no coordinates are written:\n{text}");
+}

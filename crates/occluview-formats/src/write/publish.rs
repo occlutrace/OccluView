@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::FormatError;
 
-/// Resolve a symlink chain to its overwrite target; a missing path is returned unchanged.
+/// Resolve a symlink chain to its overwrite target; a non-symlink or missing path ends the walk and returns the current path, relative targets resolve against the link directory, and the result is not canonicalized.
 /// # Errors
-/// Inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
+/// Returns inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
