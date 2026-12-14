@@ -20,7 +20,9 @@ use super::SceneContext;
 use crate::align::align_geometry::transform_key;
 use crate::align::align_markings::{AlignSide, MaskIdentity};
 use crate::align::align_tool::{AlignPoint, ClickOutcome};
-use crate::align::align_worker::{AlignJob, AlignJobKind, MeasureKey, SurfaceKey, WorldPair};
+use crate::align::align_worker::{
+    AlignJob, AlignJobKind, AlignWorker, MeasureKey, SurfaceKey, WorldPair,
+};
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
@@ -499,6 +501,25 @@ impl SceneContext<'_> {
                 .locale
                 .tr(crate::i18n::message_id!("align-job-measure")),
         });
+    }
+
+    /// The align worker; a failed one refuses every job, so it is respawned.
+    pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
+        if self
+            .tools
+            .align
+            .worker
+            .as_ref()
+            .is_some_and(AlignWorker::has_failed)
+        {
+            // Dropping it stops the thread and clears its queue.
+            self.tools.align.worker = None;
+        }
+        let repaint_ctx = self.ui.repaint_ctx.clone();
+        self.tools
+            .align
+            .worker
+            .get_or_insert_with(|| AlignWorker::spawn_with_repaint(repaint_ctx))
     }
 }
 

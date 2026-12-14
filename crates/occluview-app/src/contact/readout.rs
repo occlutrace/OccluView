@@ -67,3 +67,7 @@ pub(crate) fn reading_of(signed_mm: f32) -> Option<ContactReading> {
     }
     ContactReading::from_signed_mm(signed_mm)
 }
+
+#[cfg(test)]
+#[path = "readout_tests.rs"]
+mod tests;

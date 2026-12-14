@@ -33,3 +33,7 @@ pub(crate) fn world_soup<'a>(positions: &'a [f32], indices: &'a [u32]) -> Soup<'
         mask: None,
     }
 }
+
+#[cfg(test)]
+#[path = "packing_tests.rs"]
+mod tests;

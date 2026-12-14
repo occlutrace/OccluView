@@ -38,6 +38,16 @@ fn broken_recognized_formats_get_the_corrupt_badge() {
 }
 
 #[test]
+fn malformed_errors_stay_corrupt_whatever_the_reader_label() {
+    let error = ThumbnailError::Format(FormatError::Malformed {
+        format: "thumbnail cache",
+        offset: 0,
+        reason: "bad header".to_string(),
+    });
+    assert_eq!(placeholder_kind_for_error(&error), PlaceholderKind::Corrupt);
+}
+
+#[test]
 fn deferred_unsupported_and_infra_failures_stay_plain() {
     let plain = [
         ThumbnailError::Format(FormatError::Deferred {
@@ -53,6 +63,14 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
         ThumbnailError::Format(FormatError::MemoryBudgetExceeded {
             estimated_bytes: 3_u64 << 30,
             limit: 2_u64 << 30,
+        }),
+        ThumbnailError::Format(FormatError::TooLarge {
+            bytes: 600 * 1024 * 1024,
+            limit: 512 * 1024 * 1024,
+        }),
+        ThumbnailError::Format(FormatError::UnsafePath {
+            format: "3MF",
+            path: "../outside".to_string(),
         }),
         ThumbnailError::Render(RenderError::NoAdapter),
         ThumbnailError::Render(RenderError::Surface("lost the offscreen lease".to_string())),

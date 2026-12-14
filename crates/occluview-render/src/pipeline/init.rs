@@ -9,20 +9,21 @@ use std::{
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::error::RenderError;
-use crate::gpu::GpuMesh;
 use crate::sculpt_cursor::{
-    cylinder_geometry, tool_vertex_layout as sculpt_tool_vertex_layout, SculptBrushUniform,
-    SculptToolUniform, SculptToolVertex,
+    unit_tube_geometry, SculptBrushUniform, SculptToolUniform, SculptToolVertex,
 };
 
 use super::{
-    cap_vertex_layout,
+    builders::{
+        build_cap_pipeline, build_sculpt_feedback_pipeline, build_sculpt_tool_pipeline,
+        build_stencil_back_faces_pipeline, build_stencil_front_faces_pipeline, live_pipelines,
+        LivePipelines,
+    },
     layouts::{
         camera_bind_layout, clip_plane_bind_layout, mesh_uniform_bind_layout,
         sculpt_brush_bind_layout, sculpt_tool_bind_layout, texture_bind_layout,
     },
-    multisample_state, point_instance_layout, Renderer, CAP_SHADER_SRC,
-    DEFAULT_POINT_SPLAT_VIEWPORT, SCULPT_FEEDBACK_SHADER_SRC, SCULPT_TOOL_SHADER_SRC, SHADER_SRC,
+    multisample_state, Renderer, CAP_SHADER_SRC, DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
 };
 
 /// Depth/stencil format of the live render pass. eframe resolves
@@ -215,187 +216,20 @@ impl Renderer {
                 immediate_size: 0,
             });
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("occluview mesh pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(GpuMesh::vertex_layout())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
+        let LivePipelines {
+            triangle: pipeline,
+            point: point_pipeline,
+            transparent_triangle: transparent_pipeline,
+            transparent_point: transparent_point_pipeline,
+            wireframe: wireframe_pipeline,
+        } = live_pipelines(
+            &device,
+            &pipeline_layout,
+            &shader,
+            target_format,
+            depth_format,
             multisample,
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let point_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("occluview point splat pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_point_splat"),
-                buffers: &[Some(point_instance_layout())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_format,
-                    // Point shader emits coverage alpha; REPLACE leaves a hard edge.
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample,
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let transparent_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("occluview transparent mesh pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(GpuMesh::vertex_layout())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample,
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let transparent_point_pipeline =
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("occluview transparent point splat pipeline"),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_point_splat"),
-                    buffers: &[Some(point_instance_layout())],
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: target_format,
-                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: depth_format,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample,
-                multiview_mask: None,
-                cache: None,
-            });
-
-        let wireframe_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("occluview wireframe pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(GpuMesh::vertex_layout())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_wireframe"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::LineList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample,
-            multiview_mask: None,
-            cache: None,
-        });
+        );
 
         let ghost_pipeline = super::ghost::build_ghost_pipeline(
             &device,
@@ -447,16 +281,7 @@ impl Renderer {
             &device, &cap_shader, &cap_pipeline_layout, target_format, depth_format, multisample,
         );
 
-        let camera_size = size_of::<GpuCamera>() as u64;
-        if camera_size == 0 {
-            return Err(RenderError::Surface("zero-sized camera".into()));
-        }
-        let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview camera uniform"),
-            size: camera_size,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let camera_buffer = camera_uniform_buffer(&device, "occluview camera uniform")?;
 
         let disabled_clip_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview clip plane (disabled)"),
@@ -518,7 +343,9 @@ impl Renderer {
             }],
         });
 
-        let (tool_vertices, tool_indices) = cylinder_geometry();
+        // Every tool shape draws this unit-cylinder profile; the tool shader
+        // derives the visible shape from `tool.shape`.
+        let (tool_vertices, tool_indices) = unit_tube_geometry();
         let (sculpt_tool_cone_buffer, sculpt_tool_cone_vertex_bytes) = upload_sculpt_tool_buffer(
             &device,
             &queue,
@@ -593,12 +420,12 @@ impl Renderer {
         })
     }
 
-    /// Create an independent viewport renderer on the same device and queue.
-    /// Pipelines and layouts are shared; camera and uniform state are new.
+    /// Create a sibling viewport renderer on the same device and queue.
+    /// Pipelines, layouts, the disabled-clip bind group and the GPU fault latch
+    /// are shared; the camera and Sculpt uniforms and the viewport size are new.
     ///
     /// # Errors
     /// [`RenderError::Surface`] if the shared device is faulted.
-    #[allow(clippy::too_many_lines)]
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(
@@ -606,17 +433,7 @@ impl Renderer {
             ));
         }
 
-        let camera_size = size_of::<GpuCamera>() as u64;
-        if camera_size == 0 {
-            return Err(RenderError::Surface("zero-sized camera".into()));
-        }
-
-        let camera_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview peer camera uniform"),
-            size: camera_size,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let camera_buffer = camera_uniform_buffer(&self.device, "occluview peer camera uniform")?;
         let sculpt_brush_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview peer sculpt brush uniform"),
             size: size_of::<SculptBrushUniform>() as u64,
@@ -709,291 +526,18 @@ impl Renderer {
     }
 }
 
-fn build_sculpt_feedback_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    target_format: wgpu::TextureFormat,
-    depth_format: wgpu::TextureFormat,
-    multisample: wgpu::MultisampleState,
-) -> wgpu::RenderPipeline {
-    let sculpt_feedback_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("occluview sculpt feedback shader"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SCULPT_FEEDBACK_SHADER_SRC)),
-    });
-    // Tint only the depth-tested brush footprint; destination alpha stays.
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("occluview sculpt surface feedback pipeline"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: &sculpt_feedback_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(GpuMesh::vertex_layout())],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &sculpt_feedback_shader,
-            entry_point: Some("fs_sculpt_feedback"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: target_format,
-                blend: Some(wgpu::BlendState {
-                    color: wgpu::BlendComponent {
-                        src_factor: wgpu::BlendFactor::SrcAlpha,
-                        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                        operation: wgpu::BlendOperation::Add,
-                    },
-                    alpha: wgpu::BlendComponent {
-                        src_factor: wgpu::BlendFactor::Zero,
-                        dst_factor: wgpu::BlendFactor::One,
-                        operation: wgpu::BlendOperation::Add,
-                    },
-                }),
-                write_mask: wgpu::ColorWrites::RED
-                    | wgpu::ColorWrites::GREEN
-                    | wgpu::ColorWrites::BLUE,
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: depth_format,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample,
-        multiview_mask: None,
-        cache: None,
-    })
-}
-
-fn build_sculpt_tool_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    target_format: wgpu::TextureFormat,
-    depth_format: wgpu::TextureFormat,
-    multisample: wgpu::MultisampleState,
-) -> wgpu::RenderPipeline {
-    let sculpt_tool_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("occluview sculpt tool shader"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SCULPT_TOOL_SHADER_SRC)),
-    });
-    // Depth-tested but never writes depth, so it cannot occlude later draws.
-    // It must declare the live pass's depth format.
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("occluview sculpt tool volume pipeline"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: &sculpt_tool_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(sculpt_tool_vertex_layout())],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &sculpt_tool_shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: target_format,
-                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: depth_format,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample,
-        multiview_mask: None,
-        cache: None,
-    })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn build_stencil_back_faces_pipeline(
-    device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    pipeline_layout: &wgpu::PipelineLayout,
-    target_format: wgpu::TextureFormat,
-    depth_format: wgpu::TextureFormat,
-    multisample: wgpu::MultisampleState,
-) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("occluview stencil-back pipeline"),
-        layout: Some(pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(GpuMesh::vertex_layout())],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: target_format,
-                blend: Some(wgpu::BlendState::REPLACE),
-                write_mask: wgpu::ColorWrites::empty(),
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: Some(wgpu::Face::Front),
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: depth_format,
-            // Builds only the stencil mask; writing depth would make the
-            // opaque pass's `Less` test reject the same surface.
-            depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState {
-                front: wgpu::StencilFaceState::default(),
-                back: wgpu::StencilFaceState {
-                    compare: wgpu::CompareFunction::Always,
-                    fail_op: wgpu::StencilOperation::Keep,
-                    depth_fail_op: wgpu::StencilOperation::Keep,
-                    pass_op: wgpu::StencilOperation::IncrementClamp,
-                },
-                read_mask: 0xFF,
-                write_mask: 0xFF,
-            },
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample,
-        multiview_mask: None,
-        cache: None,
-    })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn build_stencil_front_faces_pipeline(
-    device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    pipeline_layout: &wgpu::PipelineLayout,
-    target_format: wgpu::TextureFormat,
-    depth_format: wgpu::TextureFormat,
-    multisample: wgpu::MultisampleState,
-) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("occluview stencil-front pipeline"),
-        layout: Some(pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(GpuMesh::vertex_layout())],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: target_format,
-                blend: Some(wgpu::BlendState::REPLACE),
-                write_mask: wgpu::ColorWrites::empty(),
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: Some(wgpu::Face::Back),
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: depth_format,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState {
-                front: wgpu::StencilFaceState {
-                    compare: wgpu::CompareFunction::Always,
-                    fail_op: wgpu::StencilOperation::Keep,
-                    depth_fail_op: wgpu::StencilOperation::Keep,
-                    pass_op: wgpu::StencilOperation::DecrementClamp,
-                },
-                back: wgpu::StencilFaceState::default(),
-                read_mask: 0xFF,
-                write_mask: 0xFF,
-            },
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample,
-        multiview_mask: None,
-        cache: None,
-    })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn build_cap_pipeline(
-    device: &wgpu::Device,
-    cap_shader: &wgpu::ShaderModule,
-    cap_pipeline_layout: &wgpu::PipelineLayout,
-    target_format: wgpu::TextureFormat,
-    depth_format: wgpu::TextureFormat,
-    multisample: wgpu::MultisampleState,
-) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("occluview cap pipeline"),
-        layout: Some(cap_pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: cap_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(cap_vertex_layout())],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: cap_shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: target_format,
-                blend: Some(wgpu::BlendState::REPLACE),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: depth_format,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState {
-                front: wgpu::StencilFaceState {
-                    compare: wgpu::CompareFunction::NotEqual,
-                    fail_op: wgpu::StencilOperation::Keep,
-                    depth_fail_op: wgpu::StencilOperation::Keep,
-                    pass_op: wgpu::StencilOperation::Zero,
-                },
-                back: wgpu::StencilFaceState {
-                    compare: wgpu::CompareFunction::NotEqual,
-                    fail_op: wgpu::StencilOperation::Keep,
-                    depth_fail_op: wgpu::StencilOperation::Keep,
-                    pass_op: wgpu::StencilOperation::Zero,
-                },
-                read_mask: 0xFF,
-                write_mask: 0xFF,
-            },
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample,
-        multiview_mask: None,
-        cache: None,
-    })
+/// Camera uniform buffer sized for one `GpuCamera`; `label` distinguishes peer buffers.
+fn camera_uniform_buffer(device: &wgpu::Device, label: &str) -> Result<wgpu::Buffer, RenderError> {
+    let size = size_of::<GpuCamera>() as u64;
+    if size == 0 {
+        return Err(RenderError::Surface("zero-sized camera".into()));
+    }
+    Ok(device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    }))
 }
 
 /// Upload vertices followed by indices into one buffer; returns the vertex byte length.

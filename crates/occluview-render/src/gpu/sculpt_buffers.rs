@@ -1,14 +1,70 @@
 //! Incremental vertex, index and wireframe writes for a sculpt topology delta.
-//! A delta is validated against the live buffer counts before any bytes move;
-//! stale, unsorted or out-of-range updates return `None`.
+//! A delta carries appended and moved vertices, rewired faces and the live index
+//! count. `GpuMesh` validates it against the live buffer counts before any bytes
+//! move, and a stale, unsorted or out-of-range delta is rejected.
+//! The delta types themselves are the input contract and are re-exported by
+//! `gpu` beside `GpuMesh`.
 
 use std::mem::size_of;
 
 use occluview_core::Vertex;
 
-use crate::offscreen::{SculptBufferUpdateStats, SculptTopologyDelta};
-
 use super::{wireframe_indices_for_triangle_mesh, GpuMesh};
+
+/// Rewired index triple for one face in a sculpt delta.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SculptFaceUpdate {
+    /// Dense triangle slot in the live index prefix.
+    pub triangle: u32,
+    /// Vertex indices for the face, in triangle order.
+    pub indices: [u32; 3],
+}
+
+/// Moved position for one existing vertex in a sculpt delta.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SculptVertexUpdate {
+    /// Index into the pre-delta vertex array.
+    pub vertex: u32,
+    /// New vertex attributes, in mesh coordinates.
+    pub value: Vertex,
+}
+
+/// Local geometry changes for one sculpt topology publication.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SculptTopologyDelta {
+    /// Vertex count the GPU buffer held before the delta; a mismatch with the
+    /// live count rejects the delta.
+    pub base_vertex_count: usize,
+    /// Vertices appended directly after the base range.
+    pub appended_vertices: Vec<Vertex>,
+    /// Moved vertices already present in the base range, strictly ascending by
+    /// index; unsorted or out-of-range indices reject the delta.
+    pub updated_vertices: Vec<SculptVertexUpdate>,
+    /// Index count the GPU buffer held before the delta; must equal the live
+    /// count and be a multiple of three.
+    pub base_index_count: usize,
+    /// Index count after the delta; must be a multiple of three or the delta is
+    /// rejected.
+    pub live_index_count: usize,
+    /// Changed faces, strictly ascending by triangle slot. Every triangle slot
+    /// from the base index count to the live index count must be present.
+    pub face_updates: Vec<SculptFaceUpdate>,
+    /// Faces whose bounds may have moved, for pick-tree refresh.
+    pub dirty_triangles: Vec<usize>,
+}
+
+/// Counters describing GPU buffer writes for one sculpt update.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SculptBufferUpdateStats {
+    /// Bytes uploaded to GPU buffers.
+    pub bytes_written: u64,
+    /// Bytes copied from old buffers when they were reallocated.
+    pub bytes_copied: u64,
+    /// Number of buffers reallocated during the update.
+    pub buffers_grown: u8,
+    /// Triangle rows written, including rows collapsed to zero indices.
+    pub faces_written: u32,
+}
 
 /// Full vertex and index arrays for one triangle mesh plus the wireframe flag.
 pub(crate) struct SculptGeometry<'a> {
@@ -31,7 +87,7 @@ struct SculptDeltaLayout {
     index_copy_bytes: u64,
     wireframe_copy_bytes: u64,
     wireframe_index_count: u32,
-    draw_wireframe: bool,
+    has_wireframe_buffer: bool,
 }
 
 impl GpuMesh {
@@ -39,6 +95,8 @@ impl GpuMesh {
     ///
     /// Returns `None` when `delta` is stale for the live counts, an update is
     /// out of order or out of range, or a buffer cannot grow within the device limit.
+    /// `draw_wireframe` requires the entry's wireframe index buffer to exist; when
+    /// it does, every wireframe row touched by the delta is refreshed.
     pub(crate) fn write_sculpt_delta(
         &mut self,
         device: &wgpu::Device,
@@ -78,36 +136,10 @@ impl GpuMesh {
         let live_index_count = u32::try_from(delta.live_index_count).ok()?;
         let base_triangles = delta.base_index_count / 3;
         let live_triangles = delta.live_index_count / 3;
-        if !delta
-            .updated_vertices
-            .windows(2)
-            .all(|pair| pair[0].vertex < pair[1].vertex)
-            || delta
-                .updated_vertices
-                .iter()
-                .any(|update| update.vertex as usize >= delta.base_vertex_count)
-            || !delta
-                .face_updates
-                .windows(2)
-                .all(|pair| pair[0].triangle < pair[1].triangle)
-            || delta.face_updates.iter().any(|update| {
-                update.triangle as usize >= live_triangles
-                    || update
-                        .indices
-                        .iter()
-                        .any(|&index| index as usize >= vertex_count)
-            })
+        if !delta_updates_are_ordered_and_in_range(delta, vertex_count, live_triangles)
+            || !every_new_triangle_has_an_update(delta, base_triangles, live_triangles)
         {
             return None;
-        }
-        for triangle in base_triangles..live_triangles {
-            if delta
-                .face_updates
-                .binary_search_by_key(&(triangle as u32), |update| update.triangle)
-                .is_err()
-            {
-                return None;
-            }
         }
         let draw_indices = usize::try_from(self.index_count)
             .ok()?
@@ -135,7 +167,7 @@ impl GpuMesh {
                 .ok()?
                 .checked_mul(4)? as u64,
             wireframe_index_count: u32::try_from(draw_triangles.checked_mul(6)?).ok()?,
-            draw_wireframe: self.wireframe_index_buffer.is_some(),
+            has_wireframe_buffer: self.wireframe_index_buffer.is_some(),
         })
     }
 
@@ -159,7 +191,7 @@ impl GpuMesh {
             self.ensure_index_capacity(device, queue, layout.index_bytes, layout.index_copy_bytes)?;
         stats.buffers_grown += grown;
         stats.bytes_copied += copied;
-        if layout.draw_wireframe {
+        if layout.has_wireframe_buffer {
             let (grown, copied) = self.ensure_wireframe_capacity(
                 device,
                 queue,
@@ -172,7 +204,8 @@ impl GpuMesh {
         Some(stats)
     }
 
-    /// Write appended vertices, moved vertices, changed faces and, when shrinking, the degenerate tail.
+    /// Write appended vertices, moved vertices, changed faces, their wireframe rows and,
+    /// when shrinking, the degenerate tail.
     fn upload_sculpt_delta(
         &mut self,
         queue: &wgpu::Queue,
@@ -219,7 +252,8 @@ impl GpuMesh {
         }
     }
 
-    /// Replace the full vertex and index buffers from a published sculpt pose.
+    /// Replace the full vertex and index buffers from a published sculpt pose and,
+    /// when `draw_wireframe` is set, rebuild the wireframe indices.
     ///
     /// Returns `None` when the indices are empty, not a multiple of three or out
     /// of range, or a buffer cannot grow within the device limit.
@@ -273,14 +307,10 @@ impl GpuMesh {
         } else {
             self.wireframe_index_count = 0;
         }
-        if !vertices.is_empty() {
-            queue.write_buffer(&self.vertex_buffer, 0, bytemuck::cast_slice(vertices));
-            stats.bytes_written += vertex_bytes;
-        }
-        if !indices.is_empty() {
-            queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(indices));
-            stats.bytes_written += index_bytes;
-        }
+        queue.write_buffer(&self.vertex_buffer, 0, bytemuck::cast_slice(vertices));
+        stats.bytes_written += vertex_bytes;
+        queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(indices));
+        stats.bytes_written += index_bytes;
         stats.faces_written = u32::try_from(indices.len() / 3).unwrap_or(u32::MAX);
         self.vertex_count = vertex_count;
         self.live_index_count = index_count;
@@ -365,6 +395,39 @@ impl GpuMesh {
     }
 }
 
+/// `updated_vertices` strictly ascending and inside the base range; `face_updates`
+/// strictly ascending, inside the live triangles and indexing vertices below `vertex_count`.
+fn delta_updates_are_ordered_and_in_range(
+    delta: &SculptTopologyDelta,
+    vertex_count: usize,
+    live_triangles: usize,
+) -> bool {
+    delta.updated_vertices.windows(2).all(|pair| pair[0].vertex < pair[1].vertex)
+        && delta
+            .updated_vertices
+            .iter()
+            .all(|update| (update.vertex as usize) < delta.base_vertex_count)
+        && delta.face_updates.windows(2).all(|pair| pair[0].triangle < pair[1].triangle)
+        && delta.face_updates.iter().all(|update| {
+            (update.triangle as usize) < live_triangles
+                && update.indices.iter().all(|&index| (index as usize) < vertex_count)
+        })
+}
+
+/// Every triangle slot added after the base index count carries an update.
+fn every_new_triangle_has_an_update(
+    delta: &SculptTopologyDelta,
+    base_triangles: usize,
+    live_triangles: usize,
+) -> bool {
+    (base_triangles..live_triangles).all(|triangle| {
+        delta
+            .face_updates
+            .binary_search_by_key(&(triangle as u32), |update| update.triangle)
+            .is_ok()
+    })
+}
+
 /// Double capacity until `required_bytes` fits, copy up to `copy_bytes`, and refuse sizes above the device limit.
 #[allow(clippy::too_many_arguments)]
 fn grow_buffer(
@@ -404,7 +467,7 @@ fn grow_buffer(
 fn write_face_updates(
     queue: &wgpu::Queue,
     buffer: &wgpu::Buffer,
-    updates: &[crate::offscreen::SculptFaceUpdate],
+    updates: &[SculptFaceUpdate],
 ) -> u64 {
     let mut bytes_written = 0u64;
     let mut start = 0;
@@ -431,7 +494,7 @@ fn write_face_updates(
 fn write_vertex_updates(
     queue: &wgpu::Queue,
     buffer: &wgpu::Buffer,
-    updates: &[crate::offscreen::SculptVertexUpdate],
+    updates: &[SculptVertexUpdate],
 ) -> u64 {
     let mut bytes_written = 0u64;
     let mut start = 0;
@@ -476,7 +539,7 @@ fn write_degenerate_faces(
 fn write_wireframe_updates(
     queue: &wgpu::Queue,
     buffer: &wgpu::Buffer,
-    updates: &[crate::offscreen::SculptFaceUpdate],
+    updates: &[SculptFaceUpdate],
 ) -> u64 {
     let mut bytes_written = 0u64;
     let mut start = 0;

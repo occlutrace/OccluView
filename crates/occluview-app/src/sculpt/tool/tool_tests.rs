@@ -548,7 +548,7 @@ fn an_invalid_remesh_vertex_id_leaves_the_entire_shadow_unchanged() {
     );
 }
 
-/// Spread of moved vertices along x and y from the dab centre at [4, 4].
+/// Spread of moved vertices along x and y from the dab center at [4, 4].
 fn moved_spread(shadow: &Arc<RwLock<Vec<Vertex>>>, original: &[Vertex]) -> (f32, f32) {
     let shadow = shadow.read().expect("shadow lock");
     let mut x: f32 = 0.0;

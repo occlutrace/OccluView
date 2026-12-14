@@ -6,8 +6,8 @@
 //! full mesh. Surface PLYs, ASCII STL, and every other format are left to the
 //! canonical readers. A failure returns `None` so the caller can fall back.
 
-// Scalar decoding of untrusted files needs narrowing casts, and geometry helpers use
-// the conventional x/y/z and a/b/c names.
+// Scalar decoding converts between every integer width with `as`, and geometry
+// helpers use the conventional x/y/z and a/b/c names.
 #![allow(
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
@@ -24,7 +24,7 @@ mod obj;
 mod ply;
 mod stl;
 
-use occluview_core::Mesh;
+use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::dispatch::{read_file_bytes, read_file_bytes_with_limit};
 use occluview_formats::stl::ascii as stl_ascii;
 use occluview_formats::FormatKind;
@@ -54,7 +54,9 @@ pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> 
                 fast_binary_stl_thumbnail_mesh(bytes).ok()
             }
         }
-        FormatKind::Obj => fast_obj_thumbnail_mesh(bytes).ok(),
+        FormatKind::Obj => fast_obj_thumbnail_mesh(bytes)
+            .ok()
+            .filter(|mesh| !mesh.vertices().is_empty()),
         // Faceless point clouds only. Surface PLYs go to the full reader.
         FormatKind::Ply => fast_ply_thumbnail_mesh(bytes)
             .ok()
@@ -84,6 +86,13 @@ fn parse_color_channel(token: &str) -> Option<u8> {
     }
     let value = token.parse::<f32>().ok()?;
     Some((value.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// Push `vertex` unless a coordinate is non-finite.
+fn push_finite_point(builder: &mut MeshBuilder, vertex: Vertex) {
+    if vertex.position.iter().all(|value| value.is_finite()) {
+        builder.push_vertex(vertex);
+    }
 }
 
 #[cfg(test)]

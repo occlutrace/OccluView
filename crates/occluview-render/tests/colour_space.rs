@@ -1,4 +1,4 @@
-//! Colour tests: texture, vertex colour and tint reach an unencoded RGBA8 target unchanged.
+//! Color tests for texture, vertex color and layer tint through an unencoded RGBA8 target.
 
 #![allow(clippy::expect_used)]
 
@@ -193,8 +193,8 @@ fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
         .map(|px| [px[0], px[1], px[2], px[3]])
 }
 
-/// A nominal colour reaches the screen the same way through a texture and a vertex.
-/// `TOLERANCE` covers the lighting difference between branches, not colour-space error.
+/// A nominal color reaches the screen the same way through a texture and a vertex.
+/// `TOLERANCE` covers the lighting difference between branches, not color-space error.
 #[test]
 fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     const TOLERANCE: i32 = 20;

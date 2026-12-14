@@ -24,21 +24,6 @@ fn append_triangle_delta(worker: &SculptWorker) -> SculptTopologyDelta {
     delta
 }
 
-fn queue_face_delta(worker: &SculptWorker, triangle: u32, indices: [u32; 3]) {
-    let pick = worker.state.pick.read().expect("pick state");
-    let delta = SculptTopologyDelta {
-        base_vertex_count: pick.shadow.read().expect("display shadow").len(),
-        appended_vertices: Vec::new(),
-        updated_vertices: Vec::new(),
-        base_index_count: pick.indices.len(),
-        live_index_count: pick.indices.len(),
-        face_updates: vec![occluview_render::SculptFaceUpdate { triangle, indices }],
-        dirty_triangles: vec![triangle as usize],
-    };
-    drop(pick);
-    worker.queue_topology_delta_for_tests(delta);
-}
-
 /// A drained update survives frame-path shadow contention and is restored.
 #[test]
 fn drained_update_is_not_lost_on_shadow_contention() {

@@ -135,7 +135,10 @@ pub(crate) fn read_admitted(
             "vt" => {
                 texcoords.push(parse::texcoord_line(&mut tokens, line_offset, line)?);
             }
-            #[allow(clippy::match_same_arms)]
+            #[allow(
+                clippy::match_same_arms,
+                reason = "the listed keywords are named so a reader can see which directives are ignored"
+            )]
             "g" | "o" | "s" | "mtllib" | "newmtl" | "bevel" | "cstype" | "deg" | "curv"
             | "curv2" | "surf" | "parm" | "trim" | "hole" | "scrv" | "sp" | "end" | "con"
             | "bmat" | "step" => {}

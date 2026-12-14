@@ -98,6 +98,84 @@ fn a_generated_manifest_round_trips_through_the_client_parser() {
     );
 }
 
+/// The release script emits the schema, platform keys, URLs and signatures the
+/// client reads.
+#[cfg(unix)]
+#[test]
+fn write_latest_json_script_emits_the_published_platform_keys() {
+    let directory =
+        std::env::temp_dir().join(format!("occluview-write-latest-json-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).expect("create the script directory");
+    let signature = "untrusted comment: signature\nRWS1\n";
+    let windows_signature = directory.join("win.minisig");
+    let linux_signature = directory.join("deb.minisig");
+    let macos_signature = directory.join("pkg.minisig");
+    for path in [&windows_signature, &linux_signature, &macos_signature] {
+        std::fs::write(path, signature).expect("write a signature file");
+    }
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("scripts/write-latest-json.py");
+    let output = directory.join("latest.json");
+    let digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let run = |macos: bool| {
+        let mut command = std::process::Command::new("python3");
+        command
+            .arg(script.as_path())
+            .args(["1.3.0", "v1.3.0", "Win.msi", digest])
+            .arg(windows_signature.as_path())
+            .args(["OccluView-Linux.deb", digest])
+            .arg(linux_signature.as_path());
+        if macos {
+            command
+                .args(["OccluView-macOS-AppleSilicon.pkg", digest])
+                .arg(macos_signature.as_path());
+        }
+        let result = command
+            .arg("--output")
+            .arg(output.as_path())
+            .output()
+            .expect("run write-latest-json.py");
+        assert!(
+            result.status.success(),
+            "write-latest-json.py failed: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        serde_json::from_slice::<Manifest>(&std::fs::read(&output).expect("read latest.json"))
+            .expect("latest.json parses")
+    };
+
+    let manifest = run(true);
+    assert_eq!(manifest.schema, MANIFEST_SCHEMA);
+    let mut keys: Vec<&str> = manifest.platforms.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    let mut published = PUBLISHED_PLATFORMS.to_vec();
+    published.sort_unstable();
+    assert_eq!(
+        keys, published,
+        "write-latest-json.py must emit every published platform key"
+    );
+    for (platform, name) in [
+        ("windows-x86_64", "Win.msi"),
+        ("linux-x86_64", "OccluView-Linux.deb"),
+        ("macos-aarch64", "OccluView-macOS-AppleSilicon.pkg"),
+    ] {
+        let artifact = manifest.platforms.get(platform).expect("platform entry");
+        assert_eq!(
+            artifact.url,
+            format!("https://github.com/occlutrace/OccluView/releases/download/v1.3.0/{name}")
+        );
+        assert_eq!(artifact.signature, signature);
+    }
+
+    let manifest = run(false);
+    let mut keys: Vec<&str> = manifest.platforms.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["linux-x86_64", "windows-x86_64"]);
+    std::fs::remove_dir_all(&directory).expect("remove the script directory");
+}
+
 #[test]
 fn a_manifest_without_a_schema_field_is_read_as_the_current_schema() {
     let legacy = br#"{"version": "1.2.4", "platforms": {}}"#;

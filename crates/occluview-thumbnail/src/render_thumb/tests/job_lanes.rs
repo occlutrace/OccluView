@@ -10,9 +10,10 @@ fn missing_file_errors_do_not_include_case_paths() {
     let path = fixtures::write_temp_fixture("case-identifier.stl", b"");
     fs::remove_file(&path).expect("remove fixture before metadata lookup");
     let error = cache::thumbnail_file_metadata_and_regular(&path).expect_err("missing file");
-    let diagnostic = format!("{error:?}");
-    assert!(!diagnostic.contains("case-identifier"));
-    assert!(!diagnostic.contains(&path.to_string_lossy().to_string()));
+    for rendered in [format!("{error:?}"), error.to_string()] {
+        assert!(!rendered.contains("case-identifier"));
+        assert!(!rendered.contains(&path.to_string_lossy().to_string()));
+    }
 }
 
 #[test]
@@ -96,11 +97,14 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
     let path = fixtures::write_temp_fixture("obj", b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     let plan = prepare_file_thumbnail_render(&path)
         .expect("supported mesh file should produce a render plan");
+    let expected_metadata = cache::thumbnail_file_metadata(&path).expect("fresh metadata");
+    assert_eq!(plan.metadata, expected_metadata);
     assert_eq!(
         plan.cache_key,
-        ThumbnailFileCacheKey::new(&path, &plan.metadata),
+        ThumbnailFileCacheKey::new(&path, &expected_metadata),
         "preflight owns cache identity; the request object owns the deadline"
     );
+    let _ = fs::remove_file(path);
 }
 
 #[test]

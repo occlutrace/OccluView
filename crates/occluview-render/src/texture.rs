@@ -1,9 +1,10 @@
 //! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture, view, sampler and
 //! group-2 bind group.
 
+use occluview_core::MeshTexture;
+
 use crate::contact_texture::{inert_field_texture, white_base};
 use crate::pipeline::Renderer;
-use occluview_core::MeshTexture;
 
 /// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or
 /// `limit` is 0.
@@ -53,19 +54,18 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
 
 /// A texture resident on the GPU with its view, sampler and group-2 bind group.
 ///
-/// Only `bind_group` and the `view`/`sampler` accessors are read. The texture,
-/// view, sampler and contact-field sentinel are owned here so they outlive the
-/// bind group.
+/// Only `bind_group` and the `view`/`sampler` accessors are read. The other
+/// fields own the handles the bind group was created from.
 pub struct GpuTexture {
     #[allow(dead_code)]
-    pub(crate) texture: wgpu::Texture,
-    pub(crate) view: wgpu::TextureView,
-    pub(crate) sampler: wgpu::Sampler,
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
     /// Inert 1x1 contact-field sentinel at binding 2.
     #[allow(dead_code)]
-    pub(crate) contact_field: wgpu::Texture,
+    contact_field: wgpu::Texture,
     #[allow(dead_code)]
-    pub(crate) contact_field_view: wgpu::TextureView,
+    contact_field_view: wgpu::TextureView,
     /// Group-2 bindings: base color texture, sampler, and contact-field sentinel.
     pub bind_group: wgpu::BindGroup,
 }

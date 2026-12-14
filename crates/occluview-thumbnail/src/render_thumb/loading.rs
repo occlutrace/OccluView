@@ -12,18 +12,12 @@ use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
 use crate::thumbnail_format::infer_thumbnail_format;
 
-use super::{
-    MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError, cache,
-    input_too_large_error,
-};
+use super::limits::{file_too_large_error, input_too_large_error};
+use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError, cache};
 
-/// Thumbnail meshes keep the normals the file wrote: reconstructing them costs
-/// most of a read and the difference is not visible at thumbnail size.
+/// Thumbnail meshes keep the normals written in the file; normal repair is
+/// skipped because the difference is not visible at thumbnail size.
 const THUMBNAIL_SHADING: MeshShading = MeshShading::AsWritten;
-
-// At or below the cutoff the canonical reader is preferred, above it the
-// decimating `fast_thumb` reader; each falls back when its mesh is not
-// renderable. `crate::fidelity` owns the cutoff table (memory, not time).
 
 fn reject_oversize_input(bytes: &[u8]) -> Result<(), ThumbnailError> {
     if bytes.len() > MAX_THUMBNAIL_INPUT_BYTES {
@@ -58,9 +52,7 @@ pub(super) fn load_thumbnail_mesh_from_file(
     metadata: cache::ThumbnailFileMetadata,
 ) -> Result<Mesh, ThumbnailError> {
     if metadata.byte_len > MAX_THUMBNAIL_FILE_BYTES as u64 {
-        return Err(cache::file_too_large_error(
-            usize::try_from(metadata.byte_len).unwrap_or(usize::MAX),
-        ));
+        return Err(file_too_large_error(usize::try_from(metadata.byte_len).unwrap_or(usize::MAX)));
     }
     let source = read_opened_file_bytes_with_limit(path, MAX_THUMBNAIL_FILE_BYTES as u64)?;
     let file_bytes = source.file_bytes();
@@ -76,7 +68,7 @@ pub(super) fn load_thumbnail_mesh_from_opened_file(
     let file_bytes = source.file_bytes();
     let bytes = file_bytes.as_slice();
     if bytes.len() > MAX_THUMBNAIL_FILE_BYTES {
-        return Err(cache::file_too_large_error(bytes.len()));
+        return Err(file_too_large_error(bytes.len()));
     }
     select_thumbnail_mesh(
         bytes.len() as u64 <= THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
@@ -91,6 +83,9 @@ pub(super) fn thumbnail_format_kind_from_file_bytes(
     infer_thumbnail_format(Some(file_bytes.extension()), file_bytes.as_slice()).map_err(Into::into)
 }
 
+// At or below the cutoff the canonical reader is preferred, above it the
+// decimating `fast_thumb` reader; each falls back when its mesh is not
+// renderable. `crate::fidelity` owns the cutoff table (memory, not time).
 /// Pick the mesh to render: try the preferred reader first, fall back to the other
 /// source when it yields drawable geometry, and return the canonical reader's error
 /// when neither does.

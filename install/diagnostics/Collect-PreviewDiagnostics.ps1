@@ -46,7 +46,13 @@ function Add-RegistryQuery {
     if (-not [string]::IsNullOrWhiteSpace($View)) {
         $arguments += $View
     }
-    $result = & reg.exe @arguments 2>&1
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $result = & reg.exe @arguments 2>&1
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
     foreach ($line in $result) {
         $Writer.WriteLine($line)
     }

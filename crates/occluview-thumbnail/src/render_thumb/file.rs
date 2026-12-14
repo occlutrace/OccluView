@@ -21,7 +21,7 @@ use super::preflight::{
     prepare_file_thumbnail_render,
 };
 #[cfg(test)]
-use super::tests::support::notify_thumbnail_file_cache_changed;
+use super::test_support::notify_thumbnail_file_cache_changed;
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
@@ -30,12 +30,23 @@ use super::{
     thumbnail_file_content_cache, thumbnail_file_content_key, run_thumbnail_job_by_deadline,
 };
 
-/// Load a local file through the shared reader and render a thumbnail.
+fn non_regular_file_error() -> ThumbnailError {
+    ThumbnailError::Format(FormatError::Io(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        "thumbnail path is not a regular file",
+    )))
+}
+
+/// Load a regular local file through the shared reader and render a thumbnail.
 /// The filename supplies the extension hint.
 /// # Errors
 /// [`ThumbnailError::Format`] for bad input, [`ThumbnailError::Render`] for GPU failure.
+/// A path that is not a regular file is an `InvalidInput` I/O error.
 pub fn render_thumbnail_file(path: &Path, spec: ThumbnailSpec) -> Result<Vec<u8>, ThumbnailError> {
-    let metadata = cache::thumbnail_file_metadata(path)?;
+    let (metadata, is_regular_file) = cache::thumbnail_file_metadata_and_regular(path)?;
+    if !is_regular_file {
+        return Err(non_regular_file_error());
+    }
     let mesh = load_thumbnail_mesh_from_file(path, metadata)?;
     rendering::render_mesh_thumbnail(mesh, spec, RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT))
 }
@@ -85,6 +96,18 @@ pub fn try_render_thumbnail_file_with_request(
             "thumbnail file extension is not registered for OccluView; returning placeholder"
         );
         return ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec));
+    }
+
+    // Answer an unchanged path before it waits for a worker lane.
+    if let Some(pixels) = prepare_file_thumbnail_render(path)
+        .ok()
+        .and_then(|plan| file_path_cache_lookup(&plan.cache_key, spec))
+    {
+        return if Instant::now() < request.response_deadline() {
+            ThumbnailAttempt::Bitmap(pixels)
+        } else {
+            ThumbnailAttempt::TransientFailure
+        };
     }
 
     let path = path.to_path_buf();
@@ -171,6 +194,11 @@ fn render_file_thumbnail_worker(
             return;
         }
     };
+
+    if let Some(pixels) = file_path_cache_lookup(&plan.cache_key, spec) {
+        finish(&progress, ThumbnailAttempt::Bitmap(pixels));
+        return;
+    }
 
     let source = match read_thumbnail_file_source(&path, &plan.metadata, spec) {
         Ok(source) => source,
@@ -281,6 +309,15 @@ fn file_content_cache_lookup(
     spec: ThumbnailSpec,
 ) -> Option<Vec<u8>> {
     thumbnail_file_content_cache()
+        .lock()
+        .ok()
+        .and_then(|mut cache| {
+            cache.get_with_background(key, spec.size_px, thumbnail_background_key(spec.background))
+        })
+}
+
+fn file_path_cache_lookup(key: &ThumbnailFileCacheKey, spec: ThumbnailSpec) -> Option<Vec<u8>> {
+    thumbnail_file_cache()
         .lock()
         .ok()
         .and_then(|mut cache| {

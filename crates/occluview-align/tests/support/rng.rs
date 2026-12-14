@@ -7,12 +7,14 @@ pub struct NoiseSpec {
     pub sigma_mm: f64,
     /// Stream seed. The same seed and mesh reproduce the same field.
     pub seed: u64,
-    /// Correlation length in millimeters. `None` draws each vertex independently.
+    /// Correlation length in millimeters; must be finite and positive. `None`
+    /// draws each vertex independently.
     pub correlation_mm: Option<f64>,
 }
 
-/// SplitMix64 stream state. Construct with any seed. Deterministic across
-/// platforms.
+/// SplitMix64 stream state. Construct with any seed. `uniform` is
+/// bit-identical across platforms; `gaussian` also rounds through the platform
+/// `ln`, `sqrt` and `cos`.
 pub struct Rng(pub u64);
 
 impl Rng {

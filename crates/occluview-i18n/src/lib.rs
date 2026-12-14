@@ -210,9 +210,9 @@ impl LocalizedCatalog {
 
     /// Build a catalog for a requested language tag.
     ///
-    /// The tag is resolved through [`tags::resolve`], so a regional tag selects its
-    /// base catalog. A known tag without an embedded catalog renders English, and a
-    /// missing message falls back per message to English.
+    /// The tag is resolved through [`tags::resolve`] to an embedded catalog
+    /// when one covers it; every other tag renders English. A missing message
+    /// also falls back per message to English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);
@@ -262,7 +262,7 @@ pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
 
 /// Wrap a count as a Fluent number, saturating at `i64::MAX`.
 #[must_use]
-pub fn count(value: usize) -> FluentValue<'static> {
+fn count(value: usize) -> FluentValue<'static> {
     FluentValue::from(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
@@ -386,5 +386,17 @@ mod tests {
         assert_eq!(format.decimal(f64::NAN, 2), "NaN");
         assert_eq!(format.decimal(f64::INFINITY, 2), "inf");
         assert_eq!(format.decimal(f64::NEG_INFINITY, 2), "-inf");
+    }
+
+    #[test]
+    fn format_returns_none_when_a_variable_is_missing() {
+        let source = "counted = { $count } items\n";
+        let catalog = Catalog::from_source("en", source).expect("fixture parses");
+        assert_eq!(catalog.text("counted"), None);
+        let params = args(&[("count", "3")]);
+        let rendered = catalog
+            .format("counted", Some(&params))
+            .expect("message renders");
+        assert!(rendered.contains("items"), "{rendered}");
     }
 }

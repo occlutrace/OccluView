@@ -57,6 +57,7 @@ fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
         ("Strg/Command", "⌘"),
         ("Strg/Cmd", "⌘"),
         ("Strg/⌘", "⌘"),
+        ("Ctrl/⌘", "⌘"),
         ("Ctrl", "⌘"),
         ("Strg", "⌘"),
     ] {

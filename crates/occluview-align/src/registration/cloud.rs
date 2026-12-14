@@ -1,13 +1,17 @@
-//! Even point clouds of a surface and bounded nearest-point lookup in them.
-//! One representative per cell and facing; equal input gives an equal cloud.
+//! Evenly spaced point clouds of a surface and bounded nearest-point lookup.
+//! At most one representative per grid cell and facing; input order fixes the
+//! representative ordinals.
+
+use std::collections::HashMap;
 
 use glam::DVec3;
-use std::collections::HashMap;
 
 /// Upper bound on lookup-grid cells; the cell size grows until the grid fits.
 const MAX_GRID_CELLS: usize = 4_000_000;
+
 /// Most steps each triangle edge is cut into when sampling.
 const MAX_SPLIT: usize = 64;
+
 /// Double area at or below this is treated as no surface.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
@@ -89,6 +93,8 @@ impl CloudBuilder {
         })
     }
 
+    /// Add one sample; a non-finite or extreme position is dropped without counting
+    /// its area.
     fn add(&mut self, position: DVec3, normal: DVec3, area: f64, anchor: DVec3) {
         let Some(key) = self.key(position) else {
             return;
@@ -115,8 +121,8 @@ impl CloudBuilder {
         self.add_triangle_with_normal(corners, None);
     }
 
-    /// Sample corners with the authored inverse-transpose normal, falling back
-    /// to the world triangle's winding.
+    /// Add one triangle, split into at most [`MAX_SPLIT`] steps per edge; a given
+    /// `authored_normal` replaces the normal taken from the world winding.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -159,6 +165,8 @@ impl CloudBuilder {
         }
     }
 
+    /// Total area of the samples added, in square millimeters; includes samples
+    /// whose bin has no usable weighted normal.
     pub(super) fn area(&self) -> f64 {
         self.area
     }
@@ -174,14 +182,21 @@ impl CloudBuilder {
 }
 
 pub(super) struct Cloud {
+    /// Representatives in insertion order.
     pub points: Vec<Point>,
+    /// Sampling spacing of the cloud, in millimeters.
     pub spacing: f64,
+    /// Lower corner of the representative bounds, in work-frame millimeters.
     min: DVec3,
+    /// Upper corner of the representative bounds, in work-frame millimeters.
     max: DVec3,
+    /// Lookup cell side in millimeters; at least twice the spacing.
     cell: f64,
+    /// Cell counts along each axis, in x, y, z order.
     dims: [usize; 3],
     /// Start of every cell's run in `order`, plus one past the last.
     starts: Vec<u32>,
+    /// Point ordinals grouped by grid cell; the runs are in `starts`.
     order: Vec<u32>,
 }
 
@@ -252,6 +267,8 @@ impl Cloud {
         cloud
     }
 
+    /// Rebuild the cloud at `spacing` from the representatives' positions, normals,
+    /// areas and anchors.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
         let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {
@@ -260,10 +277,13 @@ impl Cloud {
         gather.finish()
     }
 
+    /// Axis-aligned bounds of the representatives in the work frame, in
+    /// millimeters; both zero when the cloud is empty.
     pub(super) fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
 
+    /// Sum of the representatives' areas, in square millimeters.
     #[cfg(test)]
     pub(super) fn area(&self) -> f64 {
         self.points.iter().map(|point| point.area).sum()

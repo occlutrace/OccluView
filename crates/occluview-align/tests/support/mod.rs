@@ -1,7 +1,7 @@
 //! Synthetic-only registration fixtures. Fixed streams and Box-Muller noise;
 //! no OS randomness.
 #![allow(
-    dead_code,
+    dead_code, // Each test binary uses a subset of the shared fixtures.
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

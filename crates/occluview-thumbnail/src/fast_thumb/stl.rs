@@ -7,11 +7,19 @@ use super::cluster::{
     ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
 
+/// Bytes in the fixed header.
 pub(super) const STL_HEADER_SIZE: usize = 80;
-pub(super) const STL_COUNT_SIZE: usize = 4;
-pub(super) const STL_TRIANGLE_SIZE: usize = 50;
+
+/// Bytes in the little-endian triangle count.
+const STL_COUNT_SIZE: usize = 4;
+
+/// Bytes in one triangle record.
+const STL_TRIANGLE_SIZE: usize = 50;
+
+/// Offset of the first triangle record.
 pub(super) const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
+/// Read a binary STL surrogate; a cluster with no surface returns `Err(Deferred)`.
 pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if bytes.len() < STL_FIRST_TRIANGLE_OFFSET {
         return Err(FormatError::Truncated {
@@ -44,26 +52,13 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     for triangle_index in 0..actual_count {
         let (normal, a, b, c) = decode_stl_triangle(bytes, triangle_index)?;
         let color = [255, 255, 255, 255];
-        cluster.push_triangle(
-            Vertex {
-                position: a,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-            Vertex {
-                position: b,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-            Vertex {
-                position: c,
-                normal,
-                color,
-                uv: [0.0, 0.0],
-            },
-        );
+        let vertex = |position: [f32; 3]| Vertex {
+            position,
+            normal,
+            color,
+            uv: [0.0, 0.0],
+        };
+        cluster.push_triangle(vertex(a), vertex(b), vertex(c));
     }
 
     if cluster.triangle_count() == 0 {
