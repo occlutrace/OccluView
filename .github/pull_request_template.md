@@ -5,9 +5,10 @@
 ## Testing
 
 - [ ] `cargo fmt --all -- --check`
-- [ ] `cargo clippy --workspace --all-targets --locked -- -D warnings`
+- [ ] `cargo fmt --check --manifest-path fuzz/Cargo.toml`
+- [ ] `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`
 - [ ] `cargo test --workspace --all-targets --locked`
-- [ ] `cargo doc --workspace --no-deps --all-features --locked` (no warnings)
+- [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked`
 
 ## Checklist
 

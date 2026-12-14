@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use crate::export;
 use crate::{take_file_or_usage, take_path_argument};
 
-/// `convert <file> -o output.{stl|ply|obj}`
+/// `convert <file> -o output.{stl|ply|obj}`: write the input mesh in the format
+/// named by `output`'s extension. An existing `output` is replaced, and a
+/// symlink at `output` is followed to its target.
 pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
     let Some(input) = take_file_or_usage(args, "convert")? else {
         return Ok(());

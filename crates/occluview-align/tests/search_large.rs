@@ -50,7 +50,7 @@ fn truth_pose() -> Rigid {
     )
 }
 
-/// Each triangle cut into four at its edge middles, shared between neighbours.
+/// Each triangle cut into four at its edge middles, shared between neighbors.
 /// New midpoint parameters are zero; this mesh is used for positions only.
 fn quartered(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut out = mesh.clone();

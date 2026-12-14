@@ -2,6 +2,8 @@
 //! is classed by its evidence. A request that passes validation returns at least
 //! one pose.
 
+use glam::DQuat;
+
 use crate::registration::{register, SearchResult};
 use crate::search_result::{
     AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
@@ -10,7 +12,6 @@ use crate::search_result::{
     SearchWork, SeedOrigin,
 };
 use crate::{Rigid, SearchControl};
-use glam::DQuat;
 
 const MAX_TRIANGLES: usize = 8_000_000;
 const MAX_VERTICES: usize = 12_000_000;
@@ -325,9 +326,9 @@ fn validate(
     Ok(None)
 }
 
-/// Normalize a seed rotation to unit length with a fixed sign, leaving
-/// translation unchanged; a zero rotation becomes identity and a non-finite
-/// rotation is returned for validation to reject.
+/// Normalize a seed rotation to unit length; the first nonzero component of
+/// `w`, `z`, `y`, `x` is made positive. Translation is unchanged; a zero
+/// rotation becomes identity and a non-finite one is returned for validation.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     let max = q.into_iter().map(f64::abs).fold(0., f64::max);

@@ -108,7 +108,7 @@ fn open_sheet_erode_keeps_the_probe_cap_and_remains_editable() {
     session.start_stroke();
     session.remesh_armed = false;
     let _ = session.dab(&centered_dab(1.5, BrushMode::Erode, 1.0));
-    // Without a probe the opposing-wall reading is the probe cap.
+    // Without a probe the opposing-wall reading is `WALL_PROBE_CAP_MM` (10 mm).
     assert_eq!(session.reference_group_wall_mm(group), 10.0);
     assert!(
         session.group_v(group).z < -1e-3,

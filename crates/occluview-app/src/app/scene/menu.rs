@@ -2,9 +2,11 @@
 
 use super::super::SceneContext;
 use crate::edit_mode::EditModeCommand;
+use crate::i18n::message_id;
 use crate::layers_overlay::SceneContextAction;
 use eframe::egui;
 use glam::Affine3A;
+use occluview_core::{SceneMesh, SceneMeshId};
 
 impl SceneContext<'_> {
     /// Whether the scene has layers and whether any moved.
@@ -42,7 +44,7 @@ impl SceneContext<'_> {
             return;
         };
         let mut next = scene.as_ref().clone();
-        let Some(focus) = next.meshes().first().map(occluview_core::SceneMesh::id) else {
+        let Some(focus) = next.meshes().first().map(SceneMesh::id) else {
             return;
         };
         if next
@@ -53,7 +55,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("scene-already-origin")),
+                    .tr(message_id!("scene-already-origin")),
             );
             return;
         }
@@ -71,11 +73,7 @@ impl SceneContext<'_> {
         self.document
             .edit_mode
             .finish_scene_edit_success(token, &next);
-        let moved: Vec<occluview_core::SceneMeshId> = next
-            .meshes()
-            .iter()
-            .map(occluview_core::SceneMesh::id)
-            .collect();
+        let moved: Vec<SceneMeshId> = next.meshes().iter().map(SceneMesh::id).collect();
         self.set_scene(next, false);
         for layer in moved {
             self.document.mark_mesh_edits_unsaved(layer);
@@ -83,7 +81,7 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("scene-positions-reset")),
+                .tr(message_id!("scene-positions-reset")),
         );
         ctx.request_repaint();
     }

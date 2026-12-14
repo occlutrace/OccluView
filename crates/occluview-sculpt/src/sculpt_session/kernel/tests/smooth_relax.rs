@@ -57,6 +57,7 @@ fn single_relax_step_applies_one_bilaplacian_pair() {
         ..centered_dab(3.0, BrushMode::Relax, 1.0)
     };
     let _ = session.dab(&dab);
+    // Full dose: share 0.55 at strength 1.0; the two Relax passes move the vertex 0.25 of the offset.
     let expected_z = before.z * (1.0 - 0.55 * 0.25);
     let after = session.v(center);
     assert!((after.z - expected_z).abs() < 1e-8);
@@ -126,6 +127,17 @@ fn smooth_reduces_the_curvature_of_a_synthetic_spike() {
         after < before * 0.90,
         "curvature changed from {before} to {after}"
     );
+}
+
+#[test]
+fn smooth_reports_its_committed_proposals_in_the_live_trace() {
+    let mut session = grid_session(6, 0.5, 2.0);
+    session.start_stroke();
+    session.live_kin.proposals = 0;
+    let moved = session.dab(&centered_dab(2.5, BrushMode::Smooth, 1.0));
+    assert!(!moved.is_empty(), "the spike accepts the Smooth dab");
+    assert!(session.live_kin.proposals > 0, "the trace reports this dab's proposals");
+    assert_eq!(session.live_kin.proposals as usize, session.proposals.len());
 }
 
 #[test]

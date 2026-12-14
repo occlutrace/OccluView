@@ -192,7 +192,11 @@ impl TopoJournal {
         out
     }
 
-    /// Fail-closed decode: any truncation or count mismatch refuses the journal.
+    /// Decode one journal from its two streams; `None` on any structural mismatch.
+    /// Rejects non-finite floats, a nonzero reserved header word, truncated or trailing
+    /// words, a wrong float count, and per-kind event indexes that do not run 0, 1, 2, ...
+    /// over every record. Corner, face and group ranges are not checked here; replay
+    /// refuses them before any session state changes.
     #[allow(clippy::too_many_lines)]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {
@@ -560,5 +564,56 @@ mod tests {
             (decoded.material[0].vertex, decoded.material[0].before, decoded.material[0].after),
             (1, [0.0, 0.0, 0.0], [0.1, 0.2, 0.3])
         );
+    }
+
+    fn one_added_vertex_streams() -> (Vec<u32>, Vec<f32>) {
+        let mut journal = TopoJournal {
+            base_verts: 3,
+            base_tris: 1,
+            base_groups: 3,
+            base_live_tris: 1,
+            live_tris: 1,
+            ..TopoJournal::default()
+        };
+        journal.push_added_vert(TopoAddedVert {
+            vertex: 3,
+            group: 3,
+            component: 0,
+            pos: [0.5, 0.0, 0.0],
+            nrm: [0.0, 0.0, 1.0],
+            ref_nrm: [0.0, 0.0, 1.0],
+            reference: [0.5, 0.0, 0.0],
+            budget: 1.0,
+            area: 1.0,
+        });
+        (journal.encode_u32(), journal.encode_f32())
+    }
+
+    #[test]
+    fn decoded_journal_refuses_a_nonzero_reserved_header_word() {
+        let mut words = [3u32, 1, 3, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0];
+        assert!(TopoJournal::decode(&words, &[]).is_some());
+        words[4] = 1;
+        assert!(TopoJournal::decode(&words, &[]).is_none());
+    }
+
+    #[test]
+    fn decoded_journal_refuses_truncated_words() {
+        let (words, floats) = one_added_vertex_streams();
+        assert!(TopoJournal::decode(&words[..words.len() - 1], &floats).is_none());
+    }
+
+    #[test]
+    fn decoded_journal_refuses_truncated_floats() {
+        let (words, floats) = one_added_vertex_streams();
+        assert!(TopoJournal::decode(&words, &floats[..floats.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn decoded_journal_refuses_extra_trailing_words() {
+        let (words, floats) = one_added_vertex_streams();
+        let mut trailing = words.clone();
+        trailing.push(0);
+        assert!(TopoJournal::decode(&trailing, &floats).is_none());
     }
 }

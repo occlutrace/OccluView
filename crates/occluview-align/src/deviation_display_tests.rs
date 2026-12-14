@@ -1,3 +1,4 @@
+//! Display-map tests: smoothing, welded soup corners, unmeasured gaps, length mismatch, and cancellation.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,

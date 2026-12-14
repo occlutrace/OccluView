@@ -1,7 +1,8 @@
 use anyhow::{Context, Result, anyhow};
 use occluview_core::{SourceUnit, UnitInterpretation};
+use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{read_file_loaded, read_files};
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::print_usage;
@@ -22,7 +23,7 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
     {
         return Err(anyhow!(
             "info: expected file paths, got the flag {}; the files come first",
-            display_os_str(flag)
+            flag.to_string_lossy()
         ));
     }
     let files: Vec<PathBuf> = arguments.into_iter().map(PathBuf::from).collect();
@@ -95,12 +96,12 @@ fn cmd_info_one(file: &Path) -> Result<()> {
 
     println!("File:       {}", file.display());
     let format = match loaded.kind {
-        occluview_formats::FormatKind::Stl => "stl",
-        occluview_formats::FormatKind::Ply => "ply",
-        occluview_formats::FormatKind::Obj => "obj",
-        occluview_formats::FormatKind::Gltf => "glb",
-        occluview_formats::FormatKind::Threemf => "3mf",
-        occluview_formats::FormatKind::Off => "off",
+        FormatKind::Stl => "stl",
+        FormatKind::Ply => "ply",
+        FormatKind::Obj => "obj",
+        FormatKind::Gltf => "glb",
+        FormatKind::Threemf => "3mf",
+        FormatKind::Off => "off",
     };
     println!("Format:     {format}");
     println!("Units:      {}", loaded.units);
@@ -155,8 +156,4 @@ fn bbox_unit(units: UnitInterpretation) -> &'static str {
         SourceUnit::Millimeters | SourceUnit::Unitless => "mm",
         SourceUnit::Meters => "(source units)",
     }
-}
-
-fn display_os_str(arg: &OsStr) -> String {
-    arg.to_string_lossy().into_owned()
 }

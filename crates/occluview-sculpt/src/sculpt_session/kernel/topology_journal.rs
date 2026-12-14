@@ -149,6 +149,7 @@ impl TopoJournal {
         self.material.push(edit);
     }
 
+    /// No stored record; base counts and revisions alone do not make a journal non-empty.
     pub(crate) fn is_empty(&self) -> bool {
         self.rewired.is_empty()
             && self.added_verts.is_empty()

@@ -9,8 +9,9 @@ use crate::{CancelFlag, DeviationMap, Soup, Validity};
 /// Neighbor-averaging passes; each pass follows one triangle-edge ring, so the reach follows tessellation rather than millimeters.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Copy of `map` with each measured value averaged over triangle-edge neighbors,
-/// [`DISPLAY_PASSES`] times, coincident positions welded; unmeasured values are kept.
+/// Copy of `map` with each measured value replaced by the mean of itself and its
+/// measured triangle-edge neighbors, [`DISPLAY_PASSES`] times; coincident positions
+/// are welded and unmeasured values are kept.
 ///
 /// This entry point passes a fresh, uncancelled flag; a cancelled internal pass
 /// falls back to the raw copy.

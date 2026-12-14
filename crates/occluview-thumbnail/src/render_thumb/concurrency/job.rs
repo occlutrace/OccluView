@@ -112,6 +112,8 @@ where
     }
 }
 
+/// A message received at or after `deadline` is a timeout; `prepared` selects
+/// render timeout versus setup timeout.
 pub(super) fn finished_message_outcome<T>(
     deadline: Instant,
     received_at: Instant,

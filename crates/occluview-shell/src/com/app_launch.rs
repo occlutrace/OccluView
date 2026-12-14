@@ -1,3 +1,4 @@
+use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::HWND;
@@ -31,13 +32,22 @@ fn sibling_file(path: &HSTRING, filename: &str) -> Option<HSTRING> {
     Some(HSTRING::from_wide(&full))
 }
 
+/// Quoted `ShellExecuteW` parameter that keeps every UTF-16 unit of `path`.
+fn quoted_path_parameter(path: &Path) -> HSTRING {
+    let mut wide = Vec::with_capacity(path.as_os_str().len() + 2);
+    wide.push(u16::from(b'"'));
+    wide.extend(path.as_os_str().encode_wide());
+    wide.push(u16::from(b'"'));
+    HSTRING::from_wide(&wide)
+}
+
 pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
     let Some(exe) = resolve_app_exe() else {
         tracing::warn!("could not resolve occluview.exe next to the shell DLL");
         return;
     };
     // The app has no `--edit` verb, so pass only the file path.
-    let params = HSTRING::from(format!("\"{}\"", path.display()));
+    let params = quoted_path_parameter(path);
     // SAFETY: all string pointers stay alive across this synchronous call.
     let result = unsafe {
         ShellExecuteW(
@@ -54,5 +64,21 @@ pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
             code = result.0 as usize,
             "ShellExecuteW failed to launch OccluView"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quoted_path_parameter;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use std::path::PathBuf;
+
+    #[test]
+    fn preview_open_quotes_an_unpaired_surrogate_path_without_replacing_units() {
+        let name = OsString::from_wide(&[0xD800, 0x2E, 0x6F, 0x62, 0x6A]);
+        let params = quoted_path_parameter(&PathBuf::from(name));
+        let wide: &[u16] = &params;
+        assert_eq!(wide, &[0x22, 0xD800, 0x2E, 0x6F, 0x62, 0x6A, 0x22][..]);
     }
 }

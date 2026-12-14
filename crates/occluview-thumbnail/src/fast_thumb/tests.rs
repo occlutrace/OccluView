@@ -322,6 +322,21 @@ nan 0 0
 }
 
 #[test]
+fn ply_binary_fast_path_scales_unit_float_colors() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\n\
+property float x\nproperty float y\nproperty float z\n\
+property float red\nproperty float green\nproperty float blue\nend_header\n"
+        .to_vec();
+    for value in [0.0_f32, 0.0, 0.0, 0.5, 0.25, 0.0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let mesh = fast_ply_thumbnail_mesh(&bytes).expect("fast binary unit-float PLY");
+
+    assert_eq!(mesh.vertices()[0].color, [128, 64, 0, 255]);
+}
+
+#[test]
 fn ply_binary_point_cloud_fast_path_skips_non_finite_positions() {
     let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 3\n\
 property float x\nproperty float y\nproperty float z\nend_header\n"

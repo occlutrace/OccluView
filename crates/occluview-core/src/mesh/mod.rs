@@ -2,9 +2,9 @@
 //! bounds, principal frame and lazily built picking tree cached with them.
 //!
 //! File parsing, GPU upload and rendering live in other crates. Triangle meshes
-//! built through [`Mesh::new`] get absent normals filled and, on large meshes,
-//! flat facet normals smoothed in `normals`; point clouds keep the normals they
-//! arrived with.
+//! built through [`Mesh::new`] get absent normals filled and, when every normal is
+//! usable, a mostly flat facet field on a large mesh smoothed in `normals`; point
+//! clouds keep the normals they arrived with.
 
 mod builder;
 mod bvh;
@@ -37,6 +37,7 @@ pub use texture::MeshTexture;
 pub use vertex::Vertex;
 
 static NEXT_MESH_TOPOLOGY_ID: AtomicU64 = AtomicU64::new(1);
+
 static NEXT_MESH_GEOMETRY_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy)]
@@ -105,7 +106,8 @@ pub struct Mesh {
     /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
-    /// True when the source supplies UVs, including an all-zero channel.
+    /// True when any vertex has a nonzero texture coordinate, or the builder was
+    /// told the source declares a UV channel (even an all-zero one).
     has_uvs: bool,
     kind: MeshKind,
     texture: Option<MeshTexture>,
@@ -162,8 +164,8 @@ impl Mesh {
 
     /// Build an editable triangle mesh. When the index list is non-empty, normals
     /// are repaired for editing: absent ones are filled, usable ones normalized and
-    /// coincident ones averaged; on meshes above 100 vertices, a mostly flat facet
-    /// field is smoothed.
+    /// coincident ones averaged. When every normal is usable, a mostly flat facet
+    /// field on a mesh above 100 vertices is smoothed.
     ///
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] when the index count is not a
@@ -304,7 +306,8 @@ impl Mesh {
         self.has_vertex_colors
     }
 
-    /// True when the source supplies UVs, including an all-zero channel.
+    /// True when any vertex has a nonzero texture coordinate, or the builder was
+    /// told the source declares a UV channel (even an all-zero one).
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {

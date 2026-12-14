@@ -5,8 +5,10 @@ use super::super::{Scene, SceneContext};
 impl SceneContext<'_> {
     pub(in crate::app) fn set_scene(&mut self, scene: Scene, reset_camera: bool) {
         self.document.begin_scene_install();
-        self.abandon_align_drag();
-        self.teardown_bridge_split();
+        self.finish_align_drag();
+        self.tools.bridge_split.cancel();
+        self.tools.bridge_split_disc.disarm();
+        self.tools.bridge_split_section.reset();
         self.document.sync_edit_mode_to_scene(&scene);
         // A sculpt session survives a commit; a scene swap must drop it.
         self.tools.sculpt.invalidate_session();

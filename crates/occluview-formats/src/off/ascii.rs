@@ -52,7 +52,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         .parse()
         .map_err(|_| malformed_ascii("bad face count"))?;
     if let Some(edge_count) = counts.next() {
-        let _: usize = edge_count
+        let _: i64 = edge_count
             .parse()
             .map_err(|_| malformed_ascii("bad edge count"))?;
     }

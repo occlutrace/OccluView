@@ -106,7 +106,8 @@ mod replace_file {
     }
 }
 
-// Windows rename cannot replace an existing file; the FFI below can.
+// Windows `rename` replaces a file but cannot request a write-through move;
+// the FFI below sets `MOVEFILE_WRITE_THROUGH`.
 #[cfg(windows)]
 mod replace_file {
     #![allow(unsafe_code)]
@@ -170,3 +171,6 @@ pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
         "thumbnail: no unused output name; choose an explicit -o <output-path>"
     ))
 }
+
+#[cfg(test)]
+mod tests;

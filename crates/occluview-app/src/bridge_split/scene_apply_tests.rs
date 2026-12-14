@@ -146,6 +146,40 @@ fn scene_apply_rejects_position_edits_with_unchanged_topology() {
 }
 
 #[test]
+fn scene_apply_rejects_a_preview_with_an_empty_part() {
+    let Some(bridge) = mesh("Bridge", 0.0) else {
+        panic!("missing bridge fixture");
+    };
+    let Some(result) = split_result() else {
+        panic!("missing preview fixture");
+    };
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(bridge));
+    let target = BridgeSplitTarget::capture(&scene.meshes()[index]);
+    let empty_a = CoreBridgeSplitResult {
+        part_a: Mesh::empty(),
+        part_b: result.part_b.clone(),
+        report: BridgeSplitReport::default(),
+    };
+    let empty_b = CoreBridgeSplitResult {
+        part_a: result.part_a.clone(),
+        part_b: Mesh::empty(),
+        report: BridgeSplitReport::default(),
+    };
+
+    for preview in [&empty_a, &empty_b] {
+        assert!(
+            matches!(
+                apply_preview_to_scene(&scene, target, preview),
+                Err(BridgeSplitSceneApplyError::InvalidPreview)
+            ),
+            "a preview with an empty part must be rejected"
+        );
+    }
+    assert_eq!(scene.meshes().len(), 1, "the input scene must be unchanged");
+}
+
+#[test]
 fn bridge_split_undo_restores_the_exact_pre_split_scene_without_part_b() {
     let Some(bridge) = mesh("Bridge", 0.0) else {
         panic!("required test setup or expected result was missing");
