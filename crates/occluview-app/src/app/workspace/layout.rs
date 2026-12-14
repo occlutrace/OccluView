@@ -291,6 +291,27 @@ mod tests {
     }
 
     #[test]
+    fn finite_ratios_are_clamped_to_the_visible_band() {
+        assert!(matches!(
+            WorkspaceLayout::side_by_side(pane(1), pane(2), -1.0).unwrap(),
+            WorkspaceLayout::SideBySide { ratio: 0.05, .. }
+        ));
+        assert!(matches!(
+            WorkspaceLayout::side_by_side(pane(1), pane(2), 2.0).unwrap(),
+            WorkspaceLayout::SideBySide { ratio: 0.95, .. }
+        ));
+        let layout = WorkspaceLayout::side_by_side(pane(1), pane(2), 0.5).unwrap();
+        assert_eq!(
+            layout.with_ratio(f32::INFINITY),
+            WorkspaceLayout::SideBySide {
+                left: pane(1),
+                right: pane(2),
+                ratio: 0.5,
+            }
+        );
+    }
+
+    #[test]
     fn split_requires_two_minimum_panes_and_the_divider() {
         let layout = WorkspaceLayout::side_by_side(pane(1), pane(2), 0.5).unwrap();
         let constraints = |minimum_pane_width| LayoutConstraints {

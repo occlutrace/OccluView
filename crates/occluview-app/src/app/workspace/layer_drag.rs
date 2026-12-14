@@ -9,13 +9,14 @@ use crate::app::workspace::commands::{
 };
 use crate::app::OccluViewApp;
 
-/// Extra margin an edge target stays active after the pointer leaves its band.
+/// Distance outside an edge band that keeps the split-edge target active
+/// after the pointer leaves the band.
 const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
 
 impl OccluViewApp {
     /// Resolve where a live layer drag would land; preview and release share it.
-    /// Precedence: scene tab, new-scene control, chrome or Layers panel (cancel), pane canvas,
-    /// split edge; a previous split edge stays active within `EDGE_DROP_ZONE_RELEASE_MARGIN` outside its band.
+    /// Precedence: another scene's tab, new-scene control, chrome or Layers panel (cancel),
+    /// another scene's canvas, then split edge while one scene is open; the source never qualifies.
     fn resolve_layer_drop_target(
         &self,
         ctx: &egui::Context,

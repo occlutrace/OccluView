@@ -14,7 +14,10 @@ use crate::ui::icons::AppIcon;
 
 impl OccluViewApp {
     /// Draw one pane header and queue its activate, close, and layout commands.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the header paints, routes, and queues for one pane in a single pass"
+    )]
     pub(super) fn show_pane_header(
         &mut self,
         ui: &mut egui::Ui,
