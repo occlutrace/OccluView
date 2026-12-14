@@ -4,7 +4,7 @@ use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
 use occluview_core::MeshKind;
 
 /// Whether the layer draws in the transparent pass; 0.999 is a cutoff, not opacity.
-fn uses_blended_pass(opacity: f32) -> bool {
+pub(in crate::offscreen) fn uses_blended_pass(opacity: f32) -> bool {
     opacity < 0.999
 }
 

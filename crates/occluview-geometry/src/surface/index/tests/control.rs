@@ -222,6 +222,36 @@ fn per_query_test_cap_does_not_stop_the_shared_control() {
     assert!(index.nearest(DVec3::new(2., 2., 1.), 2.).is_some());
 }
 
+#[test]
+fn query_local_numerical_stop_does_not_poison_attached_control() {
+    let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
+    let indices = [0u32, 1, 2];
+    let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let control = GeometryControl::new(
+        CancelFlag::new(),
+        Duration::from_secs(10),
+        GeometryLimits::default(),
+    );
+    index.set_query_control(control.clone());
+    let mut scratch = SurfaceQueryScratch::new(&control).unwrap();
+    assert!(matches!(
+        index.nearest_with_scratch(DVec3::new(2., 2., 1.), 20., &mut scratch),
+        QueryOutcome::Complete(Some(_))
+    ));
+    assert!(matches!(
+        index.nearest_with_scratch(DVec3::splat(f64::MAX), f64::MAX, &mut scratch),
+        QueryOutcome::Interrupted {
+            reason: GeometryStop::Numerical,
+            ..
+        }
+    ));
+    assert_eq!(control.checkpoint(), None);
+    assert!(matches!(
+        index.nearest_with_scratch(DVec3::new(2., 2., 1.), 20., &mut scratch),
+        QueryOutcome::Complete(Some(_))
+    ));
+}
+
 /// A dense bucket's upper bound is not exact nearest evidence.
 #[test]
 fn deadline_and_work_caps_are_honest_in_dense_queries() {

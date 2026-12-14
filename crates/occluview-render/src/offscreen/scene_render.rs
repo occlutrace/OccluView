@@ -1,3 +1,4 @@
+use super::prepared_scene::draw::uses_blended_pass;
 use super::{
     readback::padded_bytes_per_row,
     targets::{
@@ -35,7 +36,7 @@ impl Offscreen {
     }
 
     /// Render a multi-mesh scene offscreen.
-    /// Entries are uploaded for this call; `opacity` below 1 is written but not blended.
+    /// Entries with `opacity` below 0.999 use the blended pipeline.
     ///
     /// # Errors
     ///
@@ -115,9 +116,15 @@ impl Offscreen {
         let clip_bg = self.renderer.disabled_clip_bind_group();
         for (index, (gpu_mesh, _, mesh_bg, kind)) in uploaded.iter().enumerate() {
             let tex_bg = texture_bind_groups[index].unwrap_or(&self.texture_bind_group);
-            self.renderer.draw(
-                &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
-            );
+            if uses_blended_pass(entries[index].uniform.opacity) {
+                self.renderer.draw_transparent(
+                    &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
+                );
+            } else {
+                self.renderer.draw(
+                    &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
+                );
+            }
         }
         drop(rpass);
 
