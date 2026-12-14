@@ -4,33 +4,20 @@
 
 mod common;
 
+use common::{gpu_test_lock, identity_uniform, pixel_at, point_cloud_mesh, test_render_deadline};
 use glam::Vec3;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{
     GpuCamera, GpuMeshUniform, GpuTexture, Offscreen, PreparedScene, PreparedSceneSource,
-    PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, RenderDeadline, Renderer,
-    ViewportSpec,
+    PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, Renderer, ViewportSpec,
 };
-use std::sync::{mpsc, Arc, Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+use std::sync::{mpsc, Arc};
 
 const SHARED_WIDTH: u32 = 32;
 const SHARED_HEIGHT: u32 = 24;
 const RGBA_BYTES_PER_PIXEL: usize = 4;
 const SHARED_PADDED_BYTES_PER_ROW: u32 = 256;
-
-fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("prepared-scene GPU test lock is not poisoned")
-}
-
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
 
 fn opposite_normal_triangles() -> Mesh {
     let mut builder = MeshBuilder::new();
@@ -61,70 +48,21 @@ fn reversed_winding_triangle() -> Mesh {
     builder.build().expect("valid reversed-winding mesh")
 }
 
-fn point_cloud_mesh() -> Mesh {
-    let mut builder = MeshBuilder::new();
-    for (x, y) in [
-        (-0.5, -0.5),
-        (0.5, -0.5),
-        (0.0, 0.5),
-        (-0.3, 0.0),
-        (0.3, 0.0),
-    ] {
-        builder.push_vertex(Vertex::at(Vec3::new(x, y, 0.0)).with_normal(Vec3::Z));
-    }
-    builder.as_point_cloud().build().expect("valid point cloud")
-}
-
-fn camera_looking_at_origin() -> GpuCamera {
-    let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO, Vec3::Y);
-    let proj =
-        glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 4.0 / 3.0, 0.1, 100.0);
-    GpuCamera::new(
-        view,
-        proj,
-        Vec3::new(0.0, 0.0, 1.0),
-        Vec3::new(0.0, 0.0, 2.0),
-    )
-}
-
-fn camera_looking_from_negative_z() -> GpuCamera {
-    let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, -2.0), Vec3::ZERO, Vec3::Y);
-    let proj =
-        glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 4.0 / 3.0, 0.1, 100.0);
-    GpuCamera::new(
-        view,
-        proj,
-        Vec3::new(0.0, 0.0, -1.0),
-        Vec3::new(0.0, 0.0, -2.0),
-    )
-}
-
-fn identity_uniform() -> GpuMeshUniform {
-    GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint: [0.9, 0.95, 1.0, 1.0],
-        opacity: 1.0,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
-        ..GpuMeshUniform::identity()
-    }
+/// Perspective camera on the z axis, aspect matching the 96x64 test viewport.
+fn camera_at(eye_z: f32) -> GpuCamera {
+    let eye = Vec3::new(0.0, 0.0, eye_z);
+    let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let proj = glam::camera::rh::proj::directx::perspective(
+        45.0_f32.to_radians(),
+        96.0 / 64.0,
+        0.1,
+        100.0,
+    );
+    GpuCamera::new(view, proj, Vec3::new(0.0, 0.0, eye_z.signum()), eye)
 }
 
 fn pixel_luma(pixel: &[u8]) -> i32 {
     i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
-}
-
-fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8] {
-    let start = (y * width + x) * 4;
-    &pixels[start..start + 4]
 }
 
 fn render_lighting_view(
@@ -152,6 +90,17 @@ fn pixel_delta_sum(left: &[u8], right: &[u8]) -> u64 {
 }
 
 #[test]
+fn prepared_scene_camera_projection_matches_its_viewport_shape() {
+    let camera = camera_at(2.0);
+    let expected = 1.0 / ((45.0_f32.to_radians() / 2.0).tan() * (96.0 / 64.0));
+    assert!(
+        (camera.projection[0] - expected).abs() < 1.0e-5,
+        "projection x scale {} does not match the 96x64 viewport ({expected})",
+        camera.projection[0]
+    );
+}
+
+#[test]
 fn prepared_scene_rejects_same_length_different_mesh_topology() {
     let _gpu = gpu_test_lock();
     let original = render_triangle_mesh().expect("valid triangle mesh");
@@ -162,7 +111,7 @@ fn prepared_scene_rejects_same_length_different_mesh_topology() {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &original,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -172,7 +121,7 @@ fn prepared_scene_rejects_same_length_different_mesh_topology() {
         offscreen.renderer(),
         &[PreparedSceneUpdate {
             topology: PreparedSceneTopology::from_mesh(&replacement),
-            uniform: identity_uniform(),
+            uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
             visible: true,
             wireframe: false,
             contact: None,
@@ -192,7 +141,7 @@ fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -222,7 +171,7 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -351,11 +300,11 @@ fn draw_into_caller_owned_pass(
 fn prepared_scene_draws_into_existing_render_pass() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
-    let cam = camera_looking_at_origin();
+    let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -594,13 +543,13 @@ fn shared_device_renderer_submits_and_reads_back_a_prepared_scene() {
         &renderer,
         &[PreparedSceneSource {
             mesh: &mesh,
-            uniform: identity_uniform(),
+            uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
             visible: true,
             wireframe: false,
             contact: None,
         }],
     );
-    let readback = submit_shared_prepared_scene(&renderer, &prepared, &camera_looking_at_origin());
+    let readback = submit_shared_prepared_scene(&renderer, &prepared, &camera_at(2.0));
     let lit_pixels = count_lit_shared_pixels(&renderer, &readback);
 
     assert!(
@@ -618,11 +567,11 @@ fn prepared_viewport_can_draw_selection_overlay_after_base_scene() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let overlay = render_triangle_mesh().expect("valid triangle mesh");
-    let cam = camera_looking_at_origin();
+    let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let base = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -632,7 +581,7 @@ fn prepared_viewport_can_draw_selection_overlay_after_base_scene() {
         uniform: GpuMeshUniform {
             tint: [1.0, 0.58, 0.06, 1.0],
             opacity: 0.45,
-            ..identity_uniform()
+            ..identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0)
         },
         visible: true,
         wireframe: true,
@@ -671,11 +620,11 @@ fn prepared_viewport_can_draw_selection_overlay_after_base_scene() {
 fn studio_material_lights_opposite_normals_evenly() {
     let _gpu = gpu_test_lock();
     let mesh = opposite_normal_triangles();
-    let cam = camera_looking_at_origin();
+    let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -711,7 +660,7 @@ fn studio_material_keeps_both_sides_readable_while_orbiting() {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -720,11 +669,11 @@ fn studio_material_keeps_both_sides_readable_while_orbiting() {
     for (view, pixels) in [
         (
             "positive z",
-            render_lighting_view(&offscreen, &prepared, &camera_looking_at_origin()),
+            render_lighting_view(&offscreen, &prepared, &camera_at(2.0)),
         ),
         (
             "negative z",
-            render_lighting_view(&offscreen, &prepared, &camera_looking_from_negative_z()),
+            render_lighting_view(&offscreen, &prepared, &camera_at(-2.0)),
         ),
     ] {
         for (x, side) in [(29, "left"), (66, "right")] {
@@ -741,11 +690,11 @@ fn studio_material_keeps_both_sides_readable_while_orbiting() {
 fn studio_material_draws_reversed_winding_meshes() {
     let _gpu = gpu_test_lock();
     let mesh = reversed_winding_triangle();
-    let cam = camera_looking_at_origin();
+    let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -772,11 +721,11 @@ fn studio_material_draws_reversed_winding_meshes() {
 fn prepared_scene_point_cloud_uses_readable_splats() {
     let _gpu = gpu_test_lock();
     let mesh = point_cloud_mesh();
-    let cam = camera_looking_at_origin();
+    let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,

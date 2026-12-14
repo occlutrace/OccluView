@@ -9,7 +9,7 @@
 mod common;
 
 use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform,
+    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform, pixel_at,
     test_render_deadline, SIZE,
 };
 use occluview_core::test_support::render_triangle_mesh;
@@ -30,11 +30,6 @@ fn render_to_pixels() -> Vec<u8> {
         test_render_deadline(),
     ))
     .expect("render")
-}
-
-fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8] {
-    let start = (y * width + x) * 4;
-    &pixels[start..start + 4]
 }
 
 #[test]

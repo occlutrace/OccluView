@@ -84,7 +84,7 @@ fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
     b.build().expect("valid sphere mesh")
 }
 
-/// A UV sphere with white vertex colour, so only the texture colours it.
+/// A UV sphere with white vertex color, so only the texture colors it.
 fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
     let mut b = MeshBuilder::new();
     let white = [255, 255, 255, 255];
@@ -153,7 +153,7 @@ fn prepared_textured(offscreen: &Offscreen, mesh: &Mesh) -> PreparedScene {
     }])
 }
 
-/// Mean per-channel colour (0..255) of a normalized rectangular patch.
+/// Mean per-channel color (0..255) of a normalized rectangular patch.
 /// Panics when the normalized patch is empty.
 fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32) -> [f32; 3] {
     let size = usize::from(size);

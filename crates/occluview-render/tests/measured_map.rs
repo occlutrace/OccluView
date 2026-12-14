@@ -1,4 +1,4 @@
-//! End-to-end GPU colour fidelity tests for the deviation heatmap.
+//! End-to-end GPU color fidelity tests for the deviation heatmap.
 
 #![allow(clippy::expect_used)]
 
@@ -12,7 +12,7 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuMeshUniform, Offscreen};
 
-/// A shallow dome in one uniform colour; the curvature makes the shading vary.
+/// A shallow dome in one uniform color; the curvature makes the shading vary.
 fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     const RING: usize = 12;
     let mut builder = MeshBuilder::new();
@@ -39,7 +39,7 @@ fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     builder.build().expect("valid dome mesh")
 }
 
-/// A dome whose rim sweeps a colour ramp.
+/// A dome whose rim sweeps a color ramp.
 fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
     const RING: usize = 24;
     let mut builder = MeshBuilder::new();
@@ -89,11 +89,11 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     .expect("render scene")
 }
 
-/// Deviation ramp endpoints; they mirror `occluview-align`, unchecked.
+/// Deviation ramp endpoints copied from `occluview-align`'s `MAGNITUDE_RAMP`; the crates stay independent.
 const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
 const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
 
-/// Uploaded colours reach the screen unchanged apart from one uniform shade factor.
+/// Uploaded colors reach the screen unchanged apart from one uniform shade factor.
 #[test]
 fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     let _gpu = gpu_test_lock();
@@ -101,7 +101,7 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
         for px in pixels.as_chunks::<4>().0 {
-            // A single-sample target leaves background at the clear colour.
+            // A single-sample target leaves background at the clear color.
             if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
                 continue;
             }
@@ -112,7 +112,8 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
                 .max_by_key(|(_, value)| *value)
                 .expect("a brightest channel");
             let shade = f64::from(px[slot]) / f64::from(brightest);
-            // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
+            // Shader clamp 0.96..=1.05: lower bound less one 8-bit level, upper
+            // plus one level and 0.01.
             let step = 1.0 / f64::from(brightest);
             assert!(
                 (0.96 - step..=1.06 + step).contains(&shade),
