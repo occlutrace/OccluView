@@ -30,7 +30,7 @@ pub struct LoadedMesh {
     pub mesh: Mesh,
     /// Format detected from the extension and bytes.
     pub kind: FormatKind,
-    /// Unit interpretation applied to the file's coordinates.
+    /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,
 }
 
@@ -146,7 +146,7 @@ pub fn dispatch_by_extension_loaded(
 }
 
 /// Read `bytes` with the companion image admitted to the same budget; `find_atlas` runs once.
-pub(crate) fn dispatch_by_extension_loaded_with_companion_budget(
+fn dispatch_by_extension_loaded_with_companion_budget(
     extension: &str,
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -183,7 +183,7 @@ pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, Fo
 }
 
 /// Whether `bytes` starts a JSON object; a leading BOM is skipped.
-pub(crate) fn looks_like_json(bytes: &[u8]) -> bool {
+fn looks_like_json(bytes: &[u8]) -> bool {
     matches!(
         strip_utf8_bom(bytes)
             .iter()
