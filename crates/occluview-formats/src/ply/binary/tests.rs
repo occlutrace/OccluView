@@ -218,3 +218,56 @@ fn a_binary_face_element_without_vertex_indices_is_refused() {
         "the reason must name the missing list: {error}"
     );
 }
+
+#[test]
+fn binary_face_element_before_vertices_keeps_its_coordinates() {
+    for endian in [Endian::Little, Endian::Big] {
+        let format = match endian {
+            Endian::Little => "binary_little_endian",
+            Endian::Big => "binary_big_endian",
+        };
+        let index_bytes = |value: i32| match endian {
+            Endian::Little => value.to_le_bytes(),
+            Endian::Big => value.to_be_bytes(),
+        };
+        let float_bytes = |value: f32| match endian {
+            Endian::Little => value.to_le_bytes(),
+            Endian::Big => value.to_be_bytes(),
+        };
+
+        let mut bytes = format!("ply\nformat {format} 1.0\n").into_bytes();
+        bytes.extend_from_slice(b"element face 1\n");
+        bytes.extend_from_slice(b"property list uchar int vertex_indices\n");
+        bytes.extend_from_slice(b"property list uchar float texcoord\n");
+        bytes.extend_from_slice(b"element vertex 3\n");
+        bytes.extend_from_slice(b"property float x\nproperty float y\nproperty float z\n");
+        bytes.extend_from_slice(b"end_header\n");
+        bytes.push(3);
+        for corner in [0_i32, 1, 2] {
+            bytes.extend_from_slice(&index_bytes(corner));
+        }
+        bytes.push(6);
+        for coord in [0.0_f32, 1.0, 1.0, 1.0, 0.0, 0.0] {
+            bytes.extend_from_slice(&float_bytes(coord));
+        }
+        for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+            for component in position {
+                bytes.extend_from_slice(&float_bytes(component));
+            }
+        }
+
+        let parsed = header::parse(&bytes).expect("header");
+        let mesh = match endian {
+            Endian::Little => read_le_shaded(&parsed, crate::MeshShading::Reconstructed),
+            Endian::Big => read_be_shaded(&parsed, crate::MeshShading::Reconstructed),
+        }
+        .expect("read");
+
+        assert!(
+            mesh.has_uvs(),
+            "{endian:?}: the corners' coordinates were dropped"
+        );
+        assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0], "{endian:?}");
+        assert_eq!(mesh.vertices()[2].uv, [0.0, 1.0], "{endian:?}");
+    }
+}
