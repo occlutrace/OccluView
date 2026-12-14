@@ -57,7 +57,8 @@ pub(crate) enum EditSessionStartFailure {
     HistoryCapacityUnavailable,
 }
 
-/// Edit-mode state for one document: face marks, session state, and the scene undo journal.
+/// Edit-mode state for one document: per-layer face marks, the session and busy
+/// state machine, and the scene-scoped undo journal.
 pub(crate) struct EditModeController {
     state: EditModeState,
     history: WorkspaceHistoryHandle,
@@ -82,7 +83,7 @@ impl Default for EditModeController {
 }
 
 impl EditModeController {
-    /// Controller over a new journal with the given limits, scoped to no scene.
+    /// Controller over a new journal with the given step and byte limits, scoped to no scene.
     pub(crate) fn new(max_undo_count: usize, max_undo_bytes: usize) -> Self {
         Self::new_with_history(
             WorkspaceHistory::shared(max_undo_count, max_undo_bytes),
@@ -91,7 +92,8 @@ impl EditModeController {
     }
 
     /// Controller over a journal shared with the workspace, recording steps under
-    /// `scene_key`, with limits capped at the given step and byte counts.
+    /// `scene_key` and keeping the journal's limits at or below `max_undo_count`
+    /// steps and `max_undo_bytes` bytes.
     pub(crate) fn new_for_scene(
         history: WorkspaceHistoryHandle,
         scene_key: SceneKey,
@@ -195,7 +197,8 @@ impl EditModeController {
             .top_step(self.history_scope, direction)
     }
 
-    /// Start a new scene lifetime under `new_key`; the session and old scope's steps are dropped.
+    /// Start a new scene lifetime under `new_key`; the session and the previous
+    /// scope's steps are dropped.
     pub(crate) fn rebind_scene_scope(&mut self, new_key: SceneKey) {
         self.clear();
         self.history_scope = Some(new_key);

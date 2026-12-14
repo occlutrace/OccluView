@@ -51,7 +51,8 @@ impl FaceSelectionSet {
         self.ensure_for_entry(entry)
     }
 
-    /// True when the hit belongs to a selectable layer, whether or not a mark changed.
+    /// Mark or unmark the hit face; true when the hit belongs to a selectable
+    /// layer, whether or not a mark changed.
     pub(super) fn select_face_hit(
         &mut self,
         scene: &Scene,
@@ -64,7 +65,7 @@ impl FaceSelectionSet {
         selection.select_scene_hit(scene, hit, unmark).is_some()
     }
 
-    /// True when the component was resolved, whether or not a mark changed.
+    /// Mark or unmark the component at `hit`; true when the component was resolved.
     pub(super) fn select_component_hit(
         &mut self,
         scene: &Scene,
@@ -79,7 +80,7 @@ impl FaceSelectionSet {
             .is_some()
     }
 
-    /// True when at least one mark changed.
+    /// Apply the outline to every selectable layer; true when at least one mark changed.
     pub(super) fn select_screen_polygon(
         &mut self,
         scene: &Scene,
@@ -101,7 +102,7 @@ impl FaceSelectionSet {
         changed
     }
 
-    /// True when at least one mark was cleared.
+    /// Clear marks on selectable layers; true when any mark was cleared.
     pub(super) fn clear_visible(&mut self, scene: &Scene) -> bool {
         let mut changed = false;
         for entry in scene.meshes().iter().filter(|entry| is_selectable(entry)) {
@@ -130,7 +131,7 @@ impl FaceSelectionSet {
             .is_some_and(|selection| selection.invert_selection())
     }
 
-    /// True when at least one mark changed.
+    /// Select every face of every selectable layer; true when any mark changed.
     pub(super) fn select_all_visible(&mut self, scene: &Scene) -> bool {
         let mut changed = false;
         for entry in scene.meshes().iter().filter(|entry| is_selectable(entry)) {
@@ -142,7 +143,7 @@ impl FaceSelectionSet {
         changed
     }
 
-    /// True when at least one mark changed.
+    /// Invert the marks of every selectable layer; true when any mark changed.
     pub(super) fn invert_visible(&mut self, scene: &Scene) -> bool {
         let mut changed = false;
         for entry in scene.meshes().iter().filter(|entry| is_selectable(entry)) {
