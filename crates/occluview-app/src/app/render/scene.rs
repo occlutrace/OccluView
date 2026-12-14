@@ -115,10 +115,7 @@ impl SceneContext<'_> {
                     ),
                 );
             }
-        }
-        if let Some(camera) = self.render.camera.as_ref() {
-            let gizmo_hidden = self.axis_gizmo_is_hidden();
-            if !gizmo_hidden {
+            if !self.axis_gizmo_is_hidden() {
                 let gizmo_avoid = self.active_section_panel_rect(response.rect);
                 axis_snap = paint_axis_gizmo(AxisGizmoInput {
                     ui,

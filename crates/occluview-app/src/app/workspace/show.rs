@@ -128,7 +128,6 @@ impl OccluViewApp {
                     |ui| {
                         ui.set_clip_rect(pane.canvas);
                         if let Some(mut scene) = self.scene_context(pane.key) {
-                            scene.workspace_rect = Some(canvas_bounds);
                             scene.input_allowed &= ctx.input(|input| input.focused) && !modal_open;
                             scene.show_pane(ui, pane.canvas, canvas_bounds, &ctx);
                         }
