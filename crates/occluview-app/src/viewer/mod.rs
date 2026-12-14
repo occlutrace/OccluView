@@ -13,7 +13,7 @@ pub(crate) use camera::{
 pub(crate) use picking::{
     orbit_delta_from_drag, pick_layer_hit, pick_scene_hit, pick_scene_point,
     project_world_to_viewport, viewport_orbit_drag_active, viewport_pan_drag_active, viewport_ray,
-    zoom_factor_from_scroll,
+    zoom_factor_from_scroll, OrthoProjector,
 };
 pub(crate) use viewport_size::{
     desired_render_extent_px, render_extent_change_requires_rerender, DEFAULT_RENDER_EXTENT_PX,

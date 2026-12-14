@@ -324,6 +324,7 @@ impl ContactState {
             && self.failed != Some(keys)
     }
 
+    /// Store a matching answer; `false` when held or the request is no longer in flight.
     pub(crate) fn store_measured(
         &mut self,
         request: ContactRequest,
@@ -426,6 +427,7 @@ impl ContactState {
         self.stats = None;
     }
 
+    /// Whether the last status is a failure that offers a retry.
     pub(crate) fn refused(&self) -> bool {
         matches!(self.status, Some(ContactStatus::Failed(_)))
     }

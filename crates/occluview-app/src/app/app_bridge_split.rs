@@ -12,7 +12,7 @@ use crate::bridge_split_overlay::{
 };
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::section_view::{SectionMainView, SectionViewFrame};
-use crate::edit_mode::state::{BusyFinish, EditModeCommand};
+use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::viewer::viewport_ray;
 use occluview_core::{Camera, SceneMesh, SceneMeshId};
 
