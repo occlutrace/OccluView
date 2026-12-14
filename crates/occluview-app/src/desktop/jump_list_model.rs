@@ -6,16 +6,16 @@ use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct JumpListItem {
-    pub title: String,
-    pub tooltip: String,
+pub(super) struct JumpListItem {
+    pub(super) title: String,
+    pub(super) tooltip: String,
     /// UTF-16 Windows command-line arguments that reopen the scene.
-    pub arguments: Vec<u16>,
+    pub(super) arguments: Vec<u16>,
 }
 
 impl RecentFiles {
     #[must_use]
-    pub(crate) fn jump_list_items(&self, limit: usize) -> Vec<JumpListItem> {
+    pub(super) fn jump_list_items(&self, limit: usize) -> Vec<JumpListItem> {
         self.entries()
             .iter()
             .take(limit)

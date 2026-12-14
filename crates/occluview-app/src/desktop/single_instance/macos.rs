@@ -1,4 +1,4 @@
-//! macOS single-instance ownership: an advisory lock on the app state directory.
+//! macOS single-instance ownership: an advisory file lock in the app state directory.
 
 use super::SingleInstance;
 use anyhow::{Context, Result};

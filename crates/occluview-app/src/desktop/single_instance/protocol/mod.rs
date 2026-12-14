@@ -19,8 +19,9 @@ const NATIVE_PATH_CODEC_WINDOWS_UTF16LE: u8 = 2;
 pub(super) const CAPABILITY_PROBE: [u8; REQUEST_HEADER_BYTES] = [
     b'O', b'C', b'V', b'Q', 0, 0, 0, 0, 0, 0, 0, 0,
 ];
-/// Acknowledged only after the request is recognized and queued.
+/// Reply to a path-free capability probe; the probe is never queued.
 pub(super) const CAPABILITY_ACK: &[u8; 8] = b"OCVA\x01\x00\x01\x00";
+/// Reply to a native-path request after it has been parsed and queued.
 pub(super) const OPEN_REQUEST_ACK: &[u8; 8] = b"OCVA\x01\x00\x02\x00";
 const FALLBACK_ACK_MAGIC: &[u8; 4] = b"OCFA";
 const FALLBACK_ACK_HEADER_BYTES: usize = 8;
