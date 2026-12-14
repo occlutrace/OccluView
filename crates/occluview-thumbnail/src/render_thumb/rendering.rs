@@ -7,18 +7,25 @@ use occluview_render::{
 
 use super::{ThumbnailError, ThumbnailRendererPool};
 
+/// Projected bounding-box span divided by the orthographic height; the rest is margin.
 const THUMBNAIL_PROJECTED_BBOX_FILL: f32 = 0.86;
 
+/// Projected mesh span divided by the orthographic height; the rest is margin.
 const THUMBNAIL_PROJECTED_MESH_FILL: f32 = 0.90;
 
+/// Floor for the orthographic height in millimeters, so a degenerate span cannot collapse the frame.
 const MIN_THUMBNAIL_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
 
+/// Target vertex sample size for measuring the projected mesh frame.
 const THUMBNAIL_FRAME_SAMPLE_LIMIT: usize = 12_000;
 
+/// Target triangle sample size for scoring a preset's projected area.
 const THUMBNAIL_AREA_SAMPLE_LIMIT: usize = 12_000;
 
+/// Largest output size rendered at 2x and given the one-pixel spread in `dilate_sparse_thumbnail_pixels`.
 const MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX: u16 = 256;
 
+/// Projected-area ratio a side preset must beat before it replaces the occlusal preset.
 const EDGE_ON_FALLBACK_AREA_GAIN: f32 = 2.5;
 
 /// Render `mesh` through the shared pool, retrying once with a fresh device.

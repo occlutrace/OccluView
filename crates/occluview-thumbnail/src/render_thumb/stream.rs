@@ -12,10 +12,10 @@ use super::preflight::{
     StreamThumbnailPreflightError, StreamThumbnailRenderPlan, prepare_stream_thumbnail_render,
 };
 use super::outcome::{
-    thumbnail_attempt_for_job_outcome, thumbnail_attempt_for_thumbnail_worker_outcome,
+    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
 };
 use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobOutcome, ThumbnailJobPermit,
+    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobPermit,
     ThumbnailJobProgress, ThumbnailRenderRequest,
     ThumbnailRequestKey, concurrency, render_coalesced_thumbnail_by, rendering,
     thumbnail_background_key, thumbnail_stream_cache, run_thumbnail_job_with_permit,
@@ -177,7 +177,7 @@ fn try_render_thumbnail_shared_impl(
         }
         None => run_thumbnail_job_by_deadline(request.response_deadline(), work),
     };
-    thumbnail_attempt_for_thumbnail_worker_outcome(outcome, spec, worker_request, "stream")
+    thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")
 }
 
 pub(super) fn render_stream_thumbnail_worker<F>(
@@ -268,12 +268,7 @@ pub(super) fn render_stream_thumbnail_worker<F>(
                     );
                 }
             }
-            thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(result),
-                spec,
-                request.response_timeout(),
-                "stream",
-            )
+            thumbnail_attempt_for_job_result(result, spec, "stream")
         });
     let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
 }

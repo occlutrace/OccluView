@@ -284,11 +284,14 @@ fn unrecognized_stream_bytes_are_a_deterministic_placeholder_verdict() {
 
 #[test]
 fn io_error_mid_decode_is_transient_not_a_cacheable_placeholder() {
-    let outcome = ThumbnailJobOutcome::Finished(Err(ThumbnailError::Format(FormatError::Io(
+    let result = Err(ThumbnailError::Format(FormatError::Io(
         std::io::Error::from(std::io::ErrorKind::PermissionDenied),
-    ))));
-    let attempt =
-        thumbnail_attempt_for_job_outcome(outcome, spec_64(), Duration::from_secs(1), "file");
+    )));
+    let source = "file";
+    let request = ThumbnailRenderRequest::new(Duration::from_secs(1));
+    let outcome =
+        ThumbnailJobOutcome::Finished(thumbnail_attempt_for_job_result(result, spec_64(), source));
+    let attempt = thumbnail_attempt_for_worker_outcome(outcome, request, source);
     assert_eq!(attempt, ThumbnailAttempt::TransientFailure);
 }
 
@@ -298,12 +301,15 @@ fn an_unsupported_package_is_transient() {
         size_px: 32,
         ..Default::default()
     };
+    let result = Err(ThumbnailError::Format(FormatError::Deferred {
+        format: "3MF",
+        reason: "This container is not supported.".to_string(),
+    }));
+    let source = "file";
+    let request = ThumbnailRenderRequest::new(Duration::from_secs(6));
     let outcome =
-        ThumbnailJobOutcome::Finished(Err(ThumbnailError::Format(FormatError::Deferred {
-            format: "3MF",
-            reason: "This container is not supported.".to_string(),
-        })));
-    let attempt = thumbnail_attempt_for_job_outcome(outcome, spec, Duration::from_secs(6), "file");
+        ThumbnailJobOutcome::Finished(thumbnail_attempt_for_job_result(result, spec, source));
+    let attempt = thumbnail_attempt_for_worker_outcome(outcome, request, source);
     assert!(
         matches!(attempt, ThumbnailAttempt::TransientFailure),
         "unsupported format support follows the deferred thumbnail contract"
