@@ -7,7 +7,7 @@ fn stl_soup_cube_welds_watertight() {
     assert_eq!(result.report.welded_vertices, 28);
     assert_eq!(result.mesh.vertices.len(), 8);
     assert_eq!(result.mesh.triangle_count(), 12);
-    assert_eq!(boundary_edge_count(&result.mesh), 0);
+    assert_eq!(one_face_edge_count(&result.mesh), 0);
     assert!(signed_volume(&result.mesh) > 0.0);
     assert!(result.report.warnings.is_empty());
 }
@@ -39,7 +39,7 @@ fn degenerate_triangles_are_removed_with_exact_counts() {
     assert_eq!(result.report.removed_degenerate_triangles, 2);
     assert_eq!(result.report.removed_unreferenced_vertices, 1);
     assert_eq!(result.mesh.triangle_count(), 12);
-    assert_eq!(boundary_edge_count(&result.mesh), 0);
+    assert_eq!(one_face_edge_count(&result.mesh), 0);
 }
 
 #[test]

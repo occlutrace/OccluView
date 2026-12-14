@@ -100,7 +100,7 @@ fn repair(buffers: &MeshEditBuffers) -> RepairResult {
     repair_mesh(buffers, RepairOptions::default()).expect("repair succeeds")
 }
 
-fn boundary_edge_count(buffers: &MeshEditBuffers) -> usize {
+fn one_face_edge_count(buffers: &MeshEditBuffers) -> usize {
     edge_runs(buffers)
         .into_iter()
         .filter(|&count| count == 1)
