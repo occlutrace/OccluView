@@ -1,7 +1,12 @@
 #![allow(clippy::expect_used)]
 
-use super::*;
-use occluview_core::{Mesh, SceneMesh, SceneMeshId, Vertex};
+use super::{OccluViewApp, SceneContext};
+use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
+use eframe::egui;
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+use std::path::PathBuf;
+use std::sync::mpsc;
+use std::time::Instant;
 
 pub(super) fn test_app(name: &str) -> OccluViewApp {
     let _ = name;
@@ -19,8 +24,8 @@ fn test_state_dir() -> PathBuf {
     root
 }
 
-pub(super) fn named_scene(name: &str, x_offset: f32) -> Scene {
-    let mesh = Mesh::new(
+fn named_mesh(name: &str, x_offset: f32) -> Mesh {
+    Mesh::new(
         Some(name.to_string()),
         vec![
             Vertex::at(glam::Vec3::new(x_offset, 0.0, 0.0)),
@@ -29,24 +34,17 @@ pub(super) fn named_scene(name: &str, x_offset: f32) -> Scene {
         ],
         vec![0, 1, 2],
     )
-    .expect("test mesh");
+    .expect("test mesh")
+}
+
+pub(super) fn named_scene(name: &str, x_offset: f32) -> Scene {
     let mut scene = Scene::new();
-    scene.add(SceneMesh::new(mesh));
+    scene.add(SceneMesh::new(named_mesh(name, x_offset)));
     scene
 }
 
 pub(super) fn push_named_layer(scene: &mut Scene, name: &str, x_offset: f32) -> SceneMeshId {
-    let mesh = Mesh::new(
-        Some(name.to_string()),
-        vec![
-            Vertex::at(glam::Vec3::new(x_offset, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(x_offset + 1.0, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(x_offset, 1.0, 0.0)),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("test mesh");
-    let entry = SceneMesh::new(mesh);
+    let entry = SceneMesh::new(named_mesh(name, x_offset));
     let id = entry.id();
     scene.add(entry);
     id

@@ -1,4 +1,4 @@
-//! Workspace commands and document lifetime transitions.
+//! Workspace commands, document lifetime transitions, and the Scenes toolbar menu.
 
 use super::guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
 use super::layer_export::SaveEditedLayersOutcome;
@@ -65,7 +65,6 @@ impl OccluViewApp {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
     pub(super) fn apply_workspace_commands(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.ui.render_preferences_changed) {
             for scene in &mut self.workspace.scenes {
@@ -110,34 +109,7 @@ impl OccluViewApp {
                     side,
                 } => self.create_workspace_scene(anchor, scene, pane, side),
                 WorkspaceCommand::SetLayout(layout) => {
-                    let valid = match layout {
-                        WorkspaceLayout::Single { pane } => {
-                            self.workspace.scenes.iter().any(|scene| scene.pane == pane)
-                        }
-                        WorkspaceLayout::SideBySide { left, right, .. } => {
-                            left != right
-                                && [left, right].iter().all(|pane| {
-                                    self.workspace
-                                        .scenes
-                                        .iter()
-                                        .any(|scene| scene.pane == *pane)
-                                })
-                        }
-                    };
-                    if valid {
-                        if matches!(layout, WorkspaceLayout::SideBySide { .. }) {
-                            self.workspace.saved_split = Some(layout);
-                        } else if matches!(
-                            self.workspace.layout,
-                            WorkspaceLayout::SideBySide { .. }
-                        ) {
-                            self.workspace.saved_split = Some(self.workspace.layout);
-                        }
-                        self.workspace.layout = layout;
-                        for scene in &mut self.workspace.scenes {
-                            scene.preserve_on_transfer_undo = true;
-                        }
-                    }
+                    self.apply_workspace_layout(layout);
                     Ok(())
                 }
                 WorkspaceCommand::CloseScene { scene } => {
@@ -164,6 +136,39 @@ impl OccluViewApp {
         }
         if had_commands {
             ctx.request_repaint();
+        }
+    }
+
+    /// Apply a layout whose panes all exist, remembering the split that a single view replaces.
+    fn apply_workspace_layout(&mut self, layout: WorkspaceLayout) {
+        let valid = match layout {
+            WorkspaceLayout::Single { pane } => {
+                self.workspace.scenes.iter().any(|scene| scene.pane == pane)
+            }
+            WorkspaceLayout::SideBySide { left, right, .. } => {
+                left != right
+                    && [left, right].iter().all(|pane| {
+                        self.workspace
+                            .scenes
+                            .iter()
+                            .any(|scene| scene.pane == *pane)
+                    })
+            }
+        };
+        if !valid {
+            return;
+        }
+        if matches!(layout, WorkspaceLayout::SideBySide { .. }) {
+            self.workspace.saved_split = Some(layout);
+        } else if matches!(
+            self.workspace.layout,
+            WorkspaceLayout::SideBySide { .. }
+        ) {
+            self.workspace.saved_split = Some(self.workspace.layout);
+        }
+        self.workspace.layout = layout;
+        for scene in &mut self.workspace.scenes {
+            scene.preserve_on_transfer_undo = true;
         }
     }
 
