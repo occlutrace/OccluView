@@ -2,14 +2,15 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::rc::Rc;
 
 use windows::core::{w, ComObject, GUID, IUnknown, Interface, PCWSTR, PWSTR, Ref};
-use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
+use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, E_FAIL, E_POINTER};
 use windows::Win32::System::Com::{
     CoInitializeEx, CoTaskMemAlloc, CoUninitialize, IBindCtx, IClassFactory,
     COINIT_APARTMENTTHREADED,
 };
+use windows::Win32::System::Ole::IObjectWithSite;
 use windows::Win32::System::SystemServices::SFGAO_FLAGS;
 use windows::Win32::UI::Shell::{
-    IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
+    IPreviewHandler, IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
 };
 
 use crate::com::{ThumbnailProvider, e_notimpl};
@@ -196,4 +197,64 @@ fn an_oversized_pane_fills_the_strips_the_render_cap_leaves() {
         }],
         "a height-capped frame leaves only the bottom strip"
     );
+}
+
+#[test]
+fn get_site_without_a_site_nulls_the_out_pointer() {
+    let handler = ComObject::new(PreviewHandler::new());
+    let site: IObjectWithSite = handler.to_interface();
+    let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    // SAFETY: the site interface stays live and each `out` slot is writable.
+    let hr = unsafe {
+        (Interface::vtable(&site).GetSite)(
+            Interface::as_raw(&site),
+            &IUnknown::IID,
+            &mut out,
+        )
+    };
+    assert_eq!(hr, E_FAIL);
+    assert!(out.is_null());
+
+    let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    let hr = unsafe {
+        (Interface::vtable(&site).GetSite)(
+            Interface::as_raw(&site),
+            std::ptr::null(),
+            &mut out,
+        )
+    };
+    assert_eq!(hr, E_POINTER);
+    assert!(out.is_null());
+}
+
+#[test]
+fn set_window_keeps_the_previous_parent_when_reparenting_fails() {
+    let handler = ComObject::new(PreviewHandler::new());
+    handler.preview_hwnd.set(windows::Win32::Foundation::HWND(2));
+    let preview: IPreviewHandler = handler.to_interface();
+    let result = unsafe {
+        preview.SetWindow(
+            windows::Win32::Foundation::HWND(1),
+            &windows::Win32::Foundation::RECT {
+                left: 0,
+                top: 0,
+                right: 10,
+                bottom: 10,
+            },
+        )
+    };
+    assert!(result.is_err());
+    assert!(handler.parent_hwnd.get().0.is_null());
+}
+
+#[test]
+fn preview_size_saturates_an_extreme_rectangle() {
+    let handler = PreviewHandler::new();
+    *handler.rect.borrow_mut() = windows::Win32::Foundation::RECT {
+        left: i32::MIN,
+        top: i32::MIN,
+        right: i32::MAX,
+        bottom: i32::MAX,
+    };
+    assert_eq!(handler.preview_size_u16(), [2048, 2048]);
 }
