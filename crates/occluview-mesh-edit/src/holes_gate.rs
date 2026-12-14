@@ -1,4 +1,4 @@
-//! Fill gating: boundary loops, size caps, rim ownership, soup guard.
+//! Fill gating: boundary-loop walking, scan-border threshold, size caps, rim hold, soup guard.
 
 use std::collections::{HashMap, HashSet};
 
