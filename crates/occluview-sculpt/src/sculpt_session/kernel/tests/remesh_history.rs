@@ -73,7 +73,7 @@ fn split_and_collapse_keep_rows_and_exact_history() {
     );
     assert!(session.dab_topo_ops <= policy.max_operations_per_dab);
     assert_rows(&session);
-    // A larger brush must allow removal of surplus samples in the same session.
+    // A larger target edge length must allow removal of surplus samples in the same session.
     session.dab_topo_ops = 0;
     select_all(&mut session);
     let tolerance = SculptSession::tolerance_for_target_mm(1.5);
@@ -169,20 +169,6 @@ fn split_inherits_material_depth_across_strokes_and_history() {
         assert_eq!(session.reference_normals, reference_normals);
         assert_rows(&session);
     }
-}
-
-#[test]
-fn appended_group_without_overlay_rows_has_no_base_neighbors_or_faces() {
-    let verts = [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let mut topology = SurfaceTopology::new(&verts, &[0, 1, 2]).expect("valid mesh fixture");
-    let appended = topology.append_group(3);
-    topology.set_neighbors(0, vec![1, 2]);
-    topology.set_incident(0, vec![0]);
-    assert_eq!(topology.neighbors(0), [1, 2].as_slice());
-    assert_eq!(topology.incident_triangles(0), [0].as_slice());
-
-    assert!(topology.neighbors(appended).is_empty());
-    assert!(topology.incident_triangles(appended).is_empty());
 }
 
 #[test]

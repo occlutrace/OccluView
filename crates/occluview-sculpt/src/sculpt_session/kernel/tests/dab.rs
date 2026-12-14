@@ -1,3 +1,5 @@
+use glam::Vec3;
+
 use super::fixtures::*;
 use super::super::*;
 
@@ -61,7 +63,7 @@ fn motion_limits_preserve_identity_and_requested_direction_after_compression() {
     assert!(limited.x > 0.0 && limited.x < 0.1);
     assert_eq!(limited.y, 0.0);
     assert_eq!(limited.z, 0.0);
-    // A tangential request cannot acquire an outward correction from old edges.
+    // The clamp only shortens a step, so this tangential request passes through unchanged.
     let sideways = DVec3::new(0.0, 0.02, 0.0);
     assert_eq!(session.clamp_step_at(0, here, sideways), sideways);
 }
@@ -383,8 +385,6 @@ fn cylinder_tip_makes_a_flat_deposit_plateau() {
 
 #[test]
 fn sculpt_dab_preserves_split_shading_normals_on_a_cube_crease() {
-    use glam::Vec3;
-
     let mut session = cube_crease_session();
     let top_corner = 2;
     let side_corner = 6;
