@@ -335,17 +335,13 @@ impl SceneContext<'_> {
             return;
         };
 
-        if response.double_clicked() {
-            if let Some(target) = scene_pick {
-                camera.focus_on(target);
-                self.request_camera_repaint(ctx);
-            }
-            return;
-        }
-
         if let Some(target) = scene_pick {
             camera.focus_on(target);
             self.request_camera_repaint(ctx);
+            return;
+        }
+
+        if response.double_clicked() {
             return;
         }
 
