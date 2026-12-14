@@ -36,12 +36,13 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 if hwnd.0.is_null() {
                     return Err(e_fail());
                 }
-                let previous_parent = self.this.parent_hwnd.replace(hwnd);
+                let previous_parent = self.this.parent_hwnd.get();
                 let preview = self.this.preview_hwnd.get();
                 if !preview.0.is_null() && previous_parent != hwnd {
                     // SAFETY: `preview` is our live child preview window.
                     let _ = unsafe { SetParent(preview, Some(hwnd))? };
                 }
+                self.this.parent_hwnd.set(hwnd);
                 // SAFETY: `prc` is a caller-owned RECT pointer valid for this call.
                 *self.this.rect.borrow_mut() = unsafe { *prc };
                 self.this.resize_preview_window()?;
@@ -163,7 +164,12 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
             "IObjectWithSite::GetSite",
             || Err(e_fail()),
             || {
-                if riid.is_null() || ppvsite.is_null() {
+                if ppvsite.is_null() {
+                    return Err(e_pointer());
+                }
+                // SAFETY: ppvsite is a checked non-null out-parameter owned by the caller.
+                unsafe { *ppvsite = std::ptr::null_mut() };
+                if riid.is_null() {
                     return Err(e_pointer());
                 }
                 // End the borrow before calling the external site, which can reenter.

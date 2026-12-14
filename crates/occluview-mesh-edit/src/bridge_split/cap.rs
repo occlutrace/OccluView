@@ -71,8 +71,7 @@ fn cap_open_part_from_loops(
     apply_cap_plan(mesh, &loops, plan, provenance)
 }
 
-/// Skip refused rims and untriangulable regions; containment, bounds or empty-result
-/// failures fail the part.
+/// Skip refused rims and untriangulable regions; containment, bounds or empty results are errors.
 fn cap_open_part_from_loops_best_effort(
     mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
@@ -80,8 +79,7 @@ fn cap_open_part_from_loops_best_effort(
     expected_normal: DVec3,
 ) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
     let rings = loop_vertices(&loops);
-    // Ambiguous rims and bounds-only components are not capped; they only block regions
-    // whose bounds overlap theirs.
+    // Ambiguous rims and bounds-only components are not capped; they block overlapping regions.
     let rejected_geometry: Vec<_> = loops
         .iter()
         .map(|ring| !ring.cap_eligible || ring.bounds_only)

@@ -266,7 +266,7 @@ fn close_holes_without_healing_refuses_lone_triangle_nick() {
     let report = fill_holes(&mesh, None, options).expect("fill").report;
     assert_eq!(report.healed_rims, 0, "default options must not heal");
     assert_eq!(report.skipped_damaged_rims, 1, "the rim reaches the capper");
-    // A lone triangle has no cap but its reverse twin, so none is filled.
+    // The only candidate cap is the reverse twin, which is refused, so none is filled.
     assert_eq!(report.filled_holes, 0);
 }
 

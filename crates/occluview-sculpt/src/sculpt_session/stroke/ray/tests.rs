@@ -1,4 +1,4 @@
-use super::super::tests::cancellable_path_grid;
+use super::super::tests::flat_grid;
 
 use super::*;
 
@@ -140,7 +140,7 @@ fn opposite_normal_coincident_faces_choose_the_lower_triangle_id() {
 
 #[test]
 fn raycast_visible_rejects_invalid_constraints() {
-    let mut session = cancellable_path_grid();
+    let mut session = flat_grid();
     let origin = DVec3::new(0.0, 0.0, 5.0);
     let direction = -DVec3::Z;
     assert!(session
@@ -167,7 +167,7 @@ fn raycast_visible_rejects_invalid_constraints() {
 
 #[test]
 fn raycast_visible_rejects_invalid_planes_and_bounds() {
-    let mut session = cancellable_path_grid();
+    let mut session = flat_grid();
     let origin = DVec3::new(0.0, 0.0, 5.0);
     let direction = -DVec3::Z;
 
@@ -236,8 +236,32 @@ fn raycast_visible_rejects_invalid_planes_and_bounds() {
 }
 
 #[test]
+fn raycast_visible_rejects_non_finite_interval_bounds() {
+    let mut session = flat_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    let direction = -DVec3::Z;
+    for (near, far) in [
+        (f64::NAN, 10.0),
+        (f64::INFINITY, f64::INFINITY),
+        (0.0, f64::NAN),
+    ] {
+        assert!(session
+            .raycast_visible(
+                origin,
+                direction,
+                SculptRayConstraints {
+                    near,
+                    far,
+                    clip_planes: &[],
+                },
+            )
+            .is_none());
+    }
+}
+
+#[test]
 fn raycast_visible_hits_the_surface_at_a_zero_length_interval() {
-    let mut session = cancellable_path_grid();
+    let mut session = flat_grid();
     let hit = session
         .raycast_visible(
             DVec3::new(0.0, 0.0, 5.0),
@@ -250,4 +274,28 @@ fn raycast_visible_hits_the_surface_at_a_zero_length_interval() {
         )
         .expect("a hit on the near limit is visible");
     assert!((hit.0 - DVec3::ZERO).length() < 1e-9);
+}
+
+#[test]
+fn a_miss_clears_the_cached_hit_face() {
+    let mut session = flat_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    assert!(session.raycast(origin, -DVec3::Z).is_some());
+    assert!(session.hit_triangle.is_some());
+    assert!(session.raycast(origin, DVec3::Z).is_none());
+    assert_eq!(session.hit_triangle, None);
+}
+
+#[test]
+fn a_back_facing_face_is_hit_with_its_winding_normal() {
+    let mut session = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh fixture");
+    let (hit, normal) = session
+        .raycast(DVec3::new(0.2, 0.2, 1.0), -DVec3::Z)
+        .expect("a back-facing triangle is visible to raycast");
+    assert!((hit - DVec3::new(0.2, 0.2, 0.0)).length() < 1e-9);
+    assert!(normal.z < -0.99, "the winding normal must face -Z: {normal:?}");
 }

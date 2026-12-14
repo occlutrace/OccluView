@@ -72,7 +72,13 @@ impl NumberFormat {
         } else {
             value
         };
-        let rendered = format!("{value:.fraction_digits$}");
+        let mut rendered = format!("{value:.fraction_digits$}");
+        let drops_sign = rendered
+            .strip_prefix('-')
+            .is_some_and(|digits| digits.bytes().all(|byte| byte == b'0' || byte == b'.'));
+        if drops_sign {
+            rendered.remove(0);
+        }
         let (integer, fraction) = rendered.split_once('.').unwrap_or((rendered.as_str(), ""));
         let mut out = self.group_digits(integer);
         if !fraction.is_empty() {
@@ -299,6 +305,12 @@ mod tests {
     #[test]
     fn a_negative_value_keeps_its_sign_and_groups_its_digits() {
         assert_eq!(NumberFormat::for_tag("de").decimal(-1234.5, 1), "-1.234,5");
+    }
+
+    #[test]
+    fn negative_value_rounding_to_zero_omits_the_sign() {
+        assert_eq!(NumberFormat::for_tag("en").decimal(-0.001, 2), "0.00");
+        assert_eq!(NumberFormat::for_tag("de").decimal(-0.001, 2), "0,00");
     }
 
     #[test]

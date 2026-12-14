@@ -2,7 +2,6 @@
 //! windows and COM interfaces stay in `com::preview`.
 
 #![cfg_attr(not(windows), allow(dead_code))]
-#![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::expect_used))]
 
 mod interaction;
 mod load;

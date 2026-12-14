@@ -185,7 +185,7 @@ pub(super) fn stream_and_verify(
     if actual != artifact.sha256 {
         return Err(UpdateError::BadHash);
     }
-    let payload = std::fs::read(temp_path)?;
+    let payload = read_artifact(temp_path, max_bytes)?;
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
@@ -307,7 +307,8 @@ pub(super) fn fetch_bytes(
 
 /// Parse a version string, tolerating a leading `v` and surrounding whitespace.
 pub(super) fn parse_version(raw: &str) -> Result<semver::Version, UpdateError> {
-    semver::Version::parse(raw.trim().trim_start_matches('v'))
+    let trimmed = raw.trim();
+    semver::Version::parse(trimmed.strip_prefix('v').unwrap_or(trimmed))
         .map_err(|error| UpdateError::BadManifest(format!("bad version {raw:?}: {error}")))
 }
 

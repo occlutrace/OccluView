@@ -98,4 +98,12 @@ mod tests {
         assert!(pixels_to_hbitmap(&[0_u8; 15], 2, 2).is_err());
         assert!(create_top_down_bgra_dib(2, 2, &[0_u8; 15]).is_err());
     }
+
+    #[test]
+    fn zero_width_or_height_is_rejected() {
+        assert!(pixels_to_hbitmap(&[], 0, 4).is_err());
+        assert!(pixels_to_hbitmap(&[], 4, 0).is_err());
+        assert!(create_top_down_bgra_dib(0, 4, &[]).is_err());
+        assert!(create_top_down_bgra_dib(4, 0, &[]).is_err());
+    }
 }

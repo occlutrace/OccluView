@@ -15,7 +15,7 @@ use glam::Vec2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuIcon {
     Open,
-    FitFrame,
+    FitView,
     Wireframe,
 }
 
@@ -31,7 +31,7 @@ impl PreviewMenuIcon {
         let hw = 0.045;
         match self {
             Self::Open => paint_open(r, hw),
-            Self::FitFrame => paint_fit(r, hw),
+            Self::FitView => paint_fit(r, hw),
             Self::Wireframe => paint_wireframe(r, hw),
         }
     }
@@ -168,7 +168,7 @@ mod tests {
 
     const ALL_ICONS: [PreviewMenuIcon; 3] = [
         PreviewMenuIcon::Open,
-        PreviewMenuIcon::FitFrame,
+        PreviewMenuIcon::FitView,
         PreviewMenuIcon::Wireframe,
     ];
 

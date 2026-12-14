@@ -265,3 +265,17 @@ fn russian_closed_running_session_keeps_scans_as_seen() {
     );
     assert!(!text.contains("сканы как вы их видели"), "{text}");
 }
+
+#[test]
+fn russian_brush_role_labels_agree_with_scan_gender() {
+    let catalog = Catalog::build("ru").expect("ru catalog builds");
+    assert_eq!(
+        catalog.text("align-brush-moving").as_deref(),
+        Some("Подвижный")
+    );
+    assert_eq!(
+        catalog.text("align-brush-fixed").as_deref(),
+        Some("Неподвижный")
+    );
+    assert_eq!(catalog.text("align-brush-both").as_deref(), Some("Оба"));
+}
