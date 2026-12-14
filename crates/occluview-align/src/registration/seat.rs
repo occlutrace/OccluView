@@ -1,12 +1,14 @@
 //! Seating a moving surface on a fixed one from a nearby start.
 //! Each reach runs point-to-plane rounds with Tukey-weighted correspondences.
 
+use glam::DVec3;
+use rayon::prelude::*;
+
+use occluview_geometry::surface::{GeometryControl, QueryOutcome, SurfaceQueryScratch};
+
 use super::cloud::Cloud;
 use super::solve::PlaneSystem;
 use crate::{RefinementTermination, Rigid, SurfaceIndex};
-use glam::DVec3;
-use occluview_geometry::surface::{GeometryControl, QueryOutcome, SurfaceQueryScratch};
-use rayon::prelude::*;
 
 /// A step whose turn at one RMS radius plus pivot shift is below this, in
 /// millimeters, ends the current reach.

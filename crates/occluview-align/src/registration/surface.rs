@@ -1,12 +1,14 @@
 //! One scan as the search reads it: even clouds of its eligible surface, plus
 //! its triangles when memory allows.
 
+use glam::{DAffine3, DMat3, DVec3};
+
+use occluview_geometry::surface::{BuildOutcome, GeometryControl};
+
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
 use crate::{MeshInput, RegionPolicy, SurfaceIndex};
-use glam::{DAffine3, DMat3, DVec3};
-use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
 /// Work-frame origin and cloud spacings shared by both scans.
 #[derive(Clone, Copy, Debug)]
@@ -89,7 +91,9 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
 /// millimeters; masked and non-finite triangles are skipped.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>, regions: RegionPolicy) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
-    for ([first, second, third], _) in world_triangles(mesh, regions, DVec3::ZERO, &mut omitted, None) {
+    for ([first, second, third], _) in
+        world_triangles(mesh, regions, DVec3::ZERO, &mut omitted, None)
+    {
         let piece = (second - first).cross(third - first).length() * 0.5;
         if piece.is_finite() && piece > 0. {
             area += piece;
