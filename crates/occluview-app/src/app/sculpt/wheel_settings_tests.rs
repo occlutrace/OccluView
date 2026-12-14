@@ -1,9 +1,10 @@
 #![allow(clippy::float_cmp)]
 
+use eframe::egui;
+
 use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
-use eframe::egui;
 
 fn wheel_input(modifiers: egui::Modifiers, delta: egui::Vec2) -> egui::RawInput {
     egui::RawInput {
@@ -241,7 +242,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
 #[allow(clippy::float_cmp, reason = "Catalog strength values are exact decimals.")]
 fn a_paused_gesture_drops_partial_wheel_travel() {
     let ctx = egui::Context::default();
-    let scene_key = crate::app::workspace::id::SceneKey::INITIAL;
+    let scene_key = SceneKey::INITIAL;
     let ctrl = egui::Modifiers {
         ctrl: true,
         ..Default::default()
