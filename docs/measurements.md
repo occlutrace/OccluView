@@ -33,11 +33,11 @@ Search-candidate residual evidence uses its own area-weighted population. It is
 separate from this vertex-weighted deviation summary; their RMS and percentile
 values need not agree.
 
-The maximum is sampled over the finite measured moving vertices; it is not a
-certified continuous-surface maximum. Unmeasured vertices are excluded and
-counted by cause; non-finite readings are counted as unusable. If fewer than 32
-finite measured vertices remain, the summary is absent. Absence does not mean
-zero deviation or perfect alignment.
+The maximum is the largest absolute deviation over the finite measured moving
+vertices; it is not a certified continuous-surface maximum. Unmeasured vertices
+are excluded and counted by cause; non-finite readings are counted as unusable.
+If fewer than 32 finite measured vertices remain, the summary is absent.
+Absence does not mean zero deviation or perfect alignment.
 
 The heatmap smooths a copy of the measured field for display. Statistics retain
 the raw readings. Display smoothing uses three triangle-edge neighborhood
