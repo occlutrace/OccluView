@@ -66,7 +66,8 @@ fn field_probes(brush: SculptBrushUniform) -> [FieldProbe; 12] {
     ]
 }
 
-// Mirrors `FieldProbe` and calls the crate's `sculpt_brush_field` kernel.
+// Mirrors `FieldProbe` and calls `sculpt_brush_field`, prepended from
+// `shaders/sculpt_field.wgsl`.
 const FIELD_PROBE_SHADER_MAIN: &str = r"
 struct FieldProbe {
     offset_radius: vec4<f32>,
