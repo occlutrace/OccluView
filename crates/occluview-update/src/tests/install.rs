@@ -39,6 +39,11 @@ fn windows_handoff_runs_the_system_msiexec_and_not_a_path_lookup() {
         "msiexec must come from %SystemRoot%\\System32"
     );
     assert_eq!(command.get_args().next(), Some(OsStr::new("/i")));
+    assert_eq!(
+        command.get_args().nth(1),
+        Some(OsStr::new(r"C:\Temp\occluview.msi")),
+        "the installer path must follow /i"
+    );
 }
 
 #[test]

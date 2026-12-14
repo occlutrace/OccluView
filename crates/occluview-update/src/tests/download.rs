@@ -219,7 +219,7 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
             version: semver::Version::new(9, 9, 9),
             notes: None,
             artifact: Some(PlatformArtifact {
-                url: serve_once(payload.clone(), path),
+                url: format!("https://example.invalid{path}"),
                 signature: sign(&keypair, &payload),
                 sha256: sha256_hex(&payload),
             }),

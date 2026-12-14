@@ -247,7 +247,7 @@ fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
         .timeout_connect(Some(METADATA_TIMEOUT))
         .timeout_recv_response(Some(METADATA_TIMEOUT))
         .max_redirects(5)
-        // HTTPS only, including redirect hops; tests allow loopback HTTP.
+        // HTTPS only, including redirect hops.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
