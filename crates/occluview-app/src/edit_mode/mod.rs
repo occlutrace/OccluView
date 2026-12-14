@@ -6,10 +6,10 @@ mod gesture;
 mod scene_sync;
 #[cfg(test)]
 mod scene_sync_tests;
-mod selection;
-mod selection_geometry;
-mod selection_ops;
-mod selection_set;
+mod face_selection;
+mod screen_polygon;
+mod selection_commands;
+mod face_selection_set;
 mod session;
 #[cfg(test)]
 mod session_multi_layer_tests;
@@ -18,6 +18,10 @@ mod session_tests;
 mod state;
 #[cfg(test)]
 mod state_tests;
+#[cfg(test)]
+mod test_accessors;
+#[cfg(test)]
+mod test_fixtures;
 mod undo;
 
 use crate::app::workspace::history::{
@@ -26,8 +30,8 @@ use crate::app::workspace::history::{
 };
 use crate::app::workspace::id::SceneKey;
 use occluview_core::SceneMeshId;
-pub(crate) use selection::ScreenPolygonSelectionRequest;
-use selection_set::FaceSelectionSet;
+pub(crate) use face_selection::ScreenPolygonSelectionRequest;
+use face_selection_set::FaceSelectionSet;
 use gesture::SelectGesture;
 use state::EditModeState;
 pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
@@ -169,21 +173,6 @@ impl EditModeController {
         }
         self.through_mesh = through_mesh;
         true
-    }
-
-    #[cfg(test)]
-    pub(crate) fn state(&self) -> &EditModeState {
-        &self.state
-    }
-
-    #[cfg(test)]
-    pub(crate) fn active_layer(&self) -> Option<LayerKey> {
-        self.state.active_layer()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn undo_len(&self) -> usize {
-        self.history.borrow().undo_len(self.history_scope)
     }
 
     pub(crate) fn next_history_step(&self, direction: HistoryDirection) -> Option<HistoryStepInfo> {

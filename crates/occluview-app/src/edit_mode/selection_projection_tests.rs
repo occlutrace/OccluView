@@ -3,34 +3,34 @@
 use occluview_core::{Mesh, Vertex};
 
 use crate::viewer::OrthoProjector;
-use super::polygon_tests::{box_polygon, ortho_camera_above, polygon_selected};
+use super::super::test_fixtures::{box_polygon, ortho_camera, polygon_selected};
 use super::*;
 
 #[test]
 fn selection_projection_rejects_invalid_camera_scale_and_viewport() {
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    let camera = ortho_camera_above();
+    let camera = ortho_camera();
     let Some(projector) = OrthoProjector::new(&camera, viewport) else {
         panic!("valid projection");
     };
     assert!(projector.project(Vec3::new(f32::MAX, 0.0, 0.0)).is_none());
     for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-        let mut camera = ortho_camera_above();
+        let mut camera = ortho_camera();
         camera.target.x = invalid;
         assert!(OrthoProjector::new(&camera, viewport).is_none());
         let viewport =
             egui::Rect::from_min_size(egui::pos2(invalid, 0.0), egui::vec2(400.0, 400.0));
-        assert!(OrthoProjector::new(&ortho_camera_above(), viewport).is_none());
+        assert!(OrthoProjector::new(&ortho_camera(), viewport).is_none());
     }
     for height in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.0, -1.0] {
-        let mut camera = ortho_camera_above();
+        let mut camera = ortho_camera();
         camera.orthographic_height = height;
         assert!(
             OrthoProjector::new(&camera, viewport).is_none(),
             "height {height}"
         );
     }
-    let camera = ortho_camera_above();
+    let camera = ortho_camera();
     for width in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.0, -1.0] {
         let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 400.0));
         assert!(
@@ -113,7 +113,7 @@ fn hemisphere(rings: u32, segs: u32, radius: f32, front: bool) -> Mesh {
 fn surface_selects_flat_plane_facing_camera() {
     let (sel, total) = polygon_selected(
         grid_plane(16, 30.0, |p| p, Vec3::ZERO),
-        &ortho_camera_above(),
+        &ortho_camera(),
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
     );
@@ -126,7 +126,7 @@ fn surface_selects_tilted_planes() {
         let a = tilt.to_radians();
         let (sel, total) = polygon_selected(
             grid_plane(16, 30.0, move |p| rot_x(p, a), Vec3::ZERO),
-            &ortho_camera_above(),
+            &ortho_camera(),
             &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
             false,
         );
@@ -142,7 +142,7 @@ fn surface_selects_oblique_flat_patch_offset_from_view_axis() {
         for &off_x in &[20.0_f32, 30.0] {
             let (sel, total) = polygon_selected(
                 grid_plane(12, 5.0, move |p| rot_y(p, a), Vec3::new(off_x, 0.0, 0.0)),
-                &ortho_camera_above(),
+                &ortho_camera(),
                 &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
                 false,
             );
@@ -159,7 +159,7 @@ fn surface_selects_oblique_flat_patch_offset_from_view_axis() {
 fn surface_selects_dome_front_but_not_back() {
     let (front_sel, front_total) = polygon_selected(
         hemisphere(16, 24, 30.0, true),
-        &ortho_camera_above(),
+        &ortho_camera(),
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
     );
@@ -168,7 +168,7 @@ fn surface_selects_dome_front_but_not_back() {
 
     let (back_sel, _) = polygon_selected(
         hemisphere(16, 24, 30.0, false),
-        &ortho_camera_above(),
+        &ortho_camera(),
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
     );
@@ -204,7 +204,7 @@ fn surface_selects_by_geometry_ignoring_stored_vertex_normals() {
     };
     let (sel, total) = polygon_selected(
         plane,
-        &ortho_camera_above(),
+        &ortho_camera(),
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
     );
