@@ -5,10 +5,11 @@
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
-    crop_mesh_to_selected_faces, delete_selected_faces_in_mesh, fill_holes_in_mesh,
-    fill_selected_holes_in_mesh, invert_mesh_orientation, mesh_edit_buffers_from_mesh,
-    mesh_from_edit_buffers_like, mesh_from_sculpt_session_like, repair_mesh_in_mesh, EditVertex,
-    FaceSelection, MeshEditOptions, RepairOptions, SculptSessionBuffers,
+    component_at_triangle_in_mesh, crop_mesh_to_selected_faces, delete_selected_faces_in_mesh,
+    fill_holes_in_mesh, fill_selected_holes_in_mesh, invert_mesh_orientation,
+    mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_like, mesh_from_sculpt_session_like,
+    repair_mesh_in_mesh, selected_connected_components_in_mesh, EditVertex, FaceSelection,
+    MeshEditOptions, MeshTopology, RepairOptions, SculptSessionBuffers,
 };
 
 struct Session {
@@ -112,7 +113,7 @@ fn point_cloud_round_trip_stays_point_cloud() {
     let buffers = mesh_edit_buffers_from_mesh(&mesh);
     assert_eq!(
         buffers.topology,
-        occluview_mesh_edit::MeshTopology::PointCloud
+        MeshTopology::PointCloud
     );
     assert!(buffers.indices.is_empty());
 
@@ -496,4 +497,49 @@ fn sculpt_commit_preserves_authored_vertex_rows_at_coincident_positions() {
     );
     assert_ne!(rebuilt.topology_id(), source.topology_id());
     assert_ne!(rebuilt.geometry_id(), source.geometry_id());
+}
+
+#[test]
+fn core_component_wrappers_return_ascending_components_and_none_for_missing_triangles() {
+    let mesh = Mesh::new(
+        Some("two islands".into()),
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(5.0, 0.0, 0.0),
+            vertex_at(6.0, 0.0, 0.0),
+            vertex_at(5.0, 1.0, 0.0),
+        ],
+        vec![0, 1, 2, 3, 4, 5],
+    )
+    .expect("valid mesh");
+
+    let both = selected_connected_components_in_mesh(&mesh, &FaceSelection::new(vec![true, true]))
+        .expect("components");
+    assert_eq!(both, vec![vec![0], vec![1]]);
+    let first = selected_connected_components_in_mesh(&mesh, &FaceSelection::new(vec![true, false]))
+        .expect("one selected component");
+    assert_eq!(first, vec![vec![0]]);
+    assert_eq!(
+        component_at_triangle_in_mesh(&mesh, 1).expect("component of triangle 1"),
+        Some(vec![1])
+    );
+    assert!(component_at_triangle_in_mesh(&mesh, 2)
+        .expect("out-of-range triangle is not an error")
+        .is_none());
+}
+
+#[test]
+fn core_component_wrappers_reject_point_clouds() {
+    let cloud = Mesh::point_cloud(Some("cloud".into()), vec![vertex_at(0.0, 0.0, 0.0)]);
+
+    assert!(matches!(
+        selected_connected_components_in_mesh(&cloud, &FaceSelection::new(Vec::new())),
+        Err(CoreError::Geometry(message)) if message.contains("point cloud")
+    ));
+    assert!(matches!(
+        component_at_triangle_in_mesh(&cloud, 0),
+        Err(CoreError::Geometry(message)) if message.contains("point cloud")
+    ));
 }

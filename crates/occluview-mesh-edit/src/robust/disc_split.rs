@@ -11,7 +11,7 @@ use super::{
 
 const MIN_CYLINDER_SEGMENTS: i32 = 96;
 const MAX_CYLINDER_SEGMENTS: i32 = 512;
-/// Allowed chord sag between the cutter wall and the true circle, in millimeters.
+/// Chord-sag target in millimeters; the `MAX_CYLINDER_SEGMENTS` clamp exceeds it above about 265 mm radius.
 const CUTTER_CHORD_TOLERANCE_MM: f64 = 0.005;
 
 struct PhysicalComponent {
@@ -22,9 +22,9 @@ struct PhysicalComponent {
 
 /// Split a prepared solid at one placement without rebuilding its shell union.
 ///
-/// `transform` is a column-major 4x3 local-to-world matrix; a negative determinant mirrors.
+/// `transform` is a column-major 4x3 local-to-world matrix (negative determinant mirrors); part A is the positive side of `disc.normal`, part B the negative side.
 /// # Errors
-/// Invalid placement, missed or ambiguous cut, or ungroupable components.
+/// `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`, `KerfSpanningComponent` or `Kernel`.
 pub fn split_prepared_with_separator_disc(
     prepared: &PreparedRobustSolid,
     transform: &[f64; 12],
@@ -93,7 +93,7 @@ pub fn split_prepared_with_separator_disc(
     if !removed_any {
         return Err(RobustCsgError::SeparatorMiss);
     }
-    if !cut_has_positive || !cut_has_negative || positive.is_empty() || negative.is_empty() {
+    if !cut_has_positive || !cut_has_negative {
         return Err(RobustCsgError::UnexpectedComponents {
             components: positive.len() + negative.len(),
         });
@@ -389,6 +389,7 @@ fn validate_disc(disc: SeparatorDisc) -> Result<(), RobustCsgError> {
     Ok(())
 }
 
+/// Cylinder of height `kerf_mm` and radius `radius_mm`, centered on `disc.center` with its axis along `disc.normal`.
 fn separator_cutter(disc: SeparatorDisc) -> Manifold {
     let normal = DVec3::from_array(disc.normal).normalize();
     let seed = if normal.x.abs() < 0.9 {
