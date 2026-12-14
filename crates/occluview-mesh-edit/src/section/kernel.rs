@@ -2,6 +2,7 @@ use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
 use glam::DVec3;
 
+/// Squared length below which a crossing is degenerate and dropped, in input units squared.
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
 /// One connected contour where the plane crosses the mesh.
@@ -20,7 +21,11 @@ pub struct SectionResult {
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`; invalid vertices skip their triangle.
+/// Intersect a triangle mesh with `plane`.
+///
+/// `positions` are `f32` triples and `indices` holds three vertex indices per
+/// triangle; a trailing partial triangle is ignored. A triangle with an
+/// out-of-range index or a non-finite vertex is skipped.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -36,6 +41,7 @@ pub fn plane_section(
 }
 
 /// Intersect with `normal · p = offset` in `f64`; `normal` must be unit length.
+/// Triangles with an out-of-range index or a non-finite position are skipped.
 pub(crate) fn plane_section_f64(
     positions: &[[f32; 3]],
     indices: &[u32],
@@ -52,12 +58,14 @@ pub(crate) fn plane_section_f64(
     stitch(segments)
 }
 
+/// The two unordered endpoints of one triangle-plane crossing.
 pub(super) struct Segment {
     pub(super) a: DVec3,
     pub(super) b: DVec3,
 }
 
-/// Segment where one triangle straddles the plane; `proj >= offset` is the kept side.
+/// Crossing segment of a triangle that straddles the plane; `None` when all
+/// three vertices are on the same side, with on-plane counted positive.
 pub(super) fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
@@ -104,7 +112,7 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
 }
 
 /// Plane crossing on edge `from -> to`; on-plane endpoints return the stored vertex.
-#[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
+#[expect(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {
         return from;

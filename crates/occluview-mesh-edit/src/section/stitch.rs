@@ -3,6 +3,7 @@ use glam::DVec3;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
+/// Weld-cell quantization for crossing points, in cells per input unit.
 const WELD_SCALE: f64 = 1.0e6;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -14,7 +15,7 @@ fn weld_key(point: DVec3) -> WeldKey {
     WeldKey([quant(point.x), quant(point.y), quant(point.z)])
 }
 
-/// Stitch loose segments into deterministically ordered polylines.
+/// Stitch segments into connected polylines; the result is sorted by first point.
 pub(super) fn stitch(mut segments: Vec<Segment>) -> SectionResult {
     if segments.is_empty() {
         return SectionResult::default();
@@ -82,7 +83,7 @@ impl Stitcher {
         }
     }
 
-    /// Walk every polyline in deterministic order.
+    /// Walk every segment once, starting from nodes that are not degree two.
     fn run(mut self) -> SectionResult {
         let mut polylines = Vec::new();
         for node in 0..self.points.len() {

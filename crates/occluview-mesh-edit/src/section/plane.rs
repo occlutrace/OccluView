@@ -1,6 +1,7 @@
 use glam::{DVec3, Vec3};
 use thiserror::Error;
 
+/// Maximum deviation of the normal length from unity that [`SectionPlane::new`] accepts.
 const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 
 /// Rejected section plane input.
@@ -51,7 +52,7 @@ impl SectionPlane {
     }
 }
 
-pub(super) fn validate_unit_normal(normal: Vec3) -> Result<(), SectionError> {
+fn validate_unit_normal(normal: Vec3) -> Result<(), SectionError> {
     if !normal.is_finite() {
         return Err(SectionError::NonFinite);
     }
