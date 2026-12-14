@@ -58,12 +58,16 @@ fn create_private_runtime_dir(dir: &Path) {
         .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
 }
 
+/// Serialize GPU tests in one test binary.
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {
+    gpu_test_lock_for("golden-image GPU test lock is not poisoned")
+}
+
+/// Serialize GPU tests in one test binary; `message` names the poisoning failure.
+pub(crate) fn gpu_test_lock_for(message: &'static str) -> MutexGuard<'static, ()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("golden-image GPU test lock is not poisoned")
+    LOCK.get_or_init(|| Mutex::new(())).lock().expect(message)
 }
 
 pub(crate) fn test_render_deadline() -> RenderDeadline {
@@ -89,6 +93,28 @@ pub(crate) fn point_cloud_mesh() -> Mesh {
         builder.push_vertex(Vertex::at(Vec3::new(x, y, 0.0)).with_normal(Vec3::Z));
     }
     builder.as_point_cloud().build().expect("valid point cloud")
+}
+
+/// Triangle whose UVs span the unit square.
+pub(crate) fn textured_triangle_mesh() -> Mesh {
+    let mut b = MeshBuilder::new();
+    let a = b.push_vertex(
+        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([0.0, 0.0]),
+    );
+    let c = b.push_vertex(
+        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([1.0, 0.0]),
+    );
+    let d = b.push_vertex(
+        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([0.5, 1.0]),
+    );
+    b.push_triangle(a, c, d);
+    b.build().expect("valid textured mesh")
 }
 
 pub(crate) fn camera_looking_at_origin() -> GpuCamera {

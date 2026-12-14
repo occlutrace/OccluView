@@ -1,3 +1,5 @@
+use crate::pipeline::SculptSurfaceFeedbackBindings;
+
 use super::readback::{
     different_pixels, read_sculpt_profile_pixels, SculptProfileTarget,
     SCULPT_PROFILE_BYTES_PER_ROW, SCULPT_PROFILE_HEIGHT, SCULPT_PROFILE_WIDTH,
@@ -201,7 +203,7 @@ fn render_sculpt_feedback_ground(
         });
         renderer.draw_sculpt_surface_feedback(
             &mut pass,
-            super::SculptSurfaceFeedbackBindings {
+            SculptSurfaceFeedbackBindings {
                 camera_bg: &camera_bg,
                 mesh_bg: &mesh_bg,
                 clip_bg: renderer.disabled_clip_bind_group(),
