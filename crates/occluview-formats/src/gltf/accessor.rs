@@ -194,13 +194,13 @@ pub(super) fn read_indices(
     Ok(out)
 }
 
-/// Read 2 little-endian bytes as `u16`. Caller guarantees `b.len() >= 2`.
+/// Read 2 little-endian bytes as `u16`; callers pass exactly two bytes.
 fn u16_at(b: &[u8]) -> u16 {
     let arr: [u8; 2] = b.try_into().unwrap_or([0; 2]);
     u16::from_le_bytes(arr)
 }
 
-/// Read 4 little-endian bytes as `u32`. Caller guarantees `b.len() >= 4`.
+/// Read 4 little-endian bytes as `u32`; callers pass exactly four bytes.
 fn u32_at(b: &[u8]) -> u32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     u32::from_le_bytes(arr)
@@ -290,7 +290,7 @@ fn read_accessor_elements(
     Ok(out)
 }
 
-/// Read 4 little-endian bytes as `f32`. Caller guarantees `b.len() >= 4`.
+/// Read 4 little-endian bytes as `f32`; callers pass exactly four bytes.
 fn f32_at(b: &[u8]) -> f32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     f32::from_le_bytes(arr)
