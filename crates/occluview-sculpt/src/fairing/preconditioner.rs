@@ -79,7 +79,7 @@ impl ModifiedIncompleteCholesky {
         factor
     }
 
-    /// Solve `L L^T z = r` in place by forward then back substitution.
+    /// Solve `L L^T z = r` into `out` by forward then back substitution.
     pub(super) fn apply(&self, residual: &[DVec3], out: &mut Vec<DVec3>) {
         out.clear();
         out.extend_from_slice(residual);

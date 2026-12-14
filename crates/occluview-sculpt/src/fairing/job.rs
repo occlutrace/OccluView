@@ -30,7 +30,8 @@ pub(crate) struct FairingJob {
 }
 
 impl FairingJob {
-    /// Returns `None` for invalid weights, selected ids, or neighbour ids.
+    /// Returns `None` for invalid weights, selected or neighbor ids, a
+    /// non-positive or non-finite feature size, or a selection with no movable row.
     pub(crate) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -46,6 +47,7 @@ impl FairingJob {
         )
     }
 
+    /// [`new`] with an explicit row order and warm-start policy.
     pub(super) fn new_with_policy<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -126,6 +128,8 @@ impl FairingJob {
         })
     }
 
+    /// Advance the conjugate-gradient solve by at most `steps` iterations; returns
+    /// true when the solve is complete or cannot progress further.
     pub(crate) fn advance(&mut self, steps: usize) -> bool {
         for _ in 0..steps {
             if self.done {
@@ -229,7 +233,7 @@ impl FairingJob {
         scratch.recycled = Some(self.system);
     }
 
-    /// Targets always refer to the original surface, never an intermediate iterate.
+    /// Targets are relative to the surface passed to `new`, never an intermediate iterate.
     pub(crate) fn targets(&self, out: &mut Vec<(u32, DVec3)>) {
         out.clear();
         for (row, &(vertex, weight)) in self.selection.iter().enumerate() {

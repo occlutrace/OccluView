@@ -142,8 +142,13 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x.dot(*y)).sum()
 }
 
-/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that moves.
-/// `selection` holds 0..1 shares (zero holds); `feature_size_mm` is the detail size removed.
+/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that
+/// moves; non-finite or numerically unchanged targets are omitted.
+/// `selection` holds vertex ids with 0..1 shares (zero holds the vertex);
+/// `feature_size_mm` is the detail size removed. There is no error return: an
+/// empty selection, an out-of-range vertex or neighbor id, a non-finite weight
+/// or a weight outside 0..=1, or a non-positive or non-finite `feature_size_mm`
+/// leaves `out` empty.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
