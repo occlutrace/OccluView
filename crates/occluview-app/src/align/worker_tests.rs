@@ -20,7 +20,7 @@ use super::{MeasureKey, SurfaceKey};
 
 #[test]
 fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
-    let job = line_measure_job(0);
+    let mut job = line_measure_job(0);
     let cancelled = occluview_align::CancelFlag::new();
     cancelled.cancel();
     let mut cache = None;
@@ -30,11 +30,11 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let first = occluview_align::CancelFlag::new();
     let index = super::surface_index(&mut cache, &job, &first).expect("fixed surface");
     assert!(index.query_control().is_none());
-    let retained = index.resident_size_bytes();
     first.cancel();
+    job.fixed_world_positions = std::sync::Arc::new(Vec::new());
+    job.fixed_indices = std::sync::Arc::new(Vec::new());
     let next = occluview_align::CancelFlag::new();
     let reused = super::surface_index(&mut cache, &job, &next).expect("fresh lifetime");
-    assert_eq!(reused.resident_size_bytes(), retained);
     assert!(reused.query_control().is_none());
 }
 
@@ -722,7 +722,7 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     }
     let completions = harvest_quiet(&worker, &repaint_rx);
     assert!(
-        completions.len() <= 2,
+        !completions.is_empty() && completions.len() <= 2,
         "five submissions produced {} results — the queue is not collapsing",
         completions.len()
     );
