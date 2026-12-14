@@ -1,4 +1,5 @@
-use crate::download::parse_version;
+use super::support::{serve_once, sign, test_keypair};
+use crate::download::{agent, check_with, fetch_bytes, parse_version};
 use crate::{Manifest, UpdateError, MANIFEST_SCHEMA, PLATFORM, PUBLISHED_PLATFORMS};
 
 #[test]
@@ -101,4 +102,84 @@ fn unknown_manifest_fields_do_not_break_the_parser() {
     let extended = br#"{"schema": 1, "version": "1.3.0", "platforms": {}, "future": 7}"#;
     let manifest: Manifest = serde_json::from_slice(extended).expect("an unknown field is ignored");
     assert_eq!(manifest.version, "1.3.0");
+}
+
+/// A newer schema is refused because existing fields may have changed meaning.
+#[test]
+fn a_manifest_declaring_a_newer_schema_is_refused() {
+    let (keypair, pubkey) = test_keypair();
+    let manifest = br#"{"schema": 2, "version": "9.9.9", "platforms": {}}"#.to_vec();
+    let signature = sign(&keypair, &manifest).into_bytes();
+    let manifest_url = serve_once(manifest, "/latest.json");
+    let sig_url = serve_once(signature, "/latest.json.minisig");
+
+    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0");
+    assert!(
+        matches!(result, Err(UpdateError::BadManifest(_))),
+        "a newer schema must be refused, got {result:?}"
+    );
+}
+
+#[test]
+fn manifest_fetch_accepts_the_limit_and_rejects_larger_bodies() {
+    let at_limit = serve_once(b"abc".to_vec(), "/at-limit");
+    assert_eq!(
+        fetch_bytes(&agent(), &at_limit, 3).expect("body at limit"),
+        b"abc"
+    );
+
+    let over_limit = serve_once(b"abcd".to_vec(), "/over-limit");
+    assert!(matches!(
+        fetch_bytes(&agent(), &over_limit, 3),
+        Err(UpdateError::Http(_))
+    ));
+}
+
+#[test]
+fn check_refuses_to_offer_the_running_version_or_an_older_one() {
+    let (keypair, pubkey) = test_keypair();
+    for (manifest_version, current) in [("1.2.3", "1.2.3"), ("1.2.3", "1.2.4"), ("1.2.3", "2.0.0")]
+    {
+        let manifest =
+            format!(r#"{{"version": "{manifest_version}", "platforms": {{}}}}"#).into_bytes();
+        let signature = sign(&keypair, &manifest).into_bytes();
+        let manifest_url = serve_once(manifest, "/latest.json");
+        let sig_url = serve_once(signature, "/latest.json.minisig");
+
+        let outcome = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], current)
+            .expect("check succeeds");
+        assert!(
+            outcome.is_none(),
+            "manifest {manifest_version} must not be offered to a {current} install"
+        );
+    }
+}
+
+#[test]
+fn check_still_offers_a_genuinely_newer_version() {
+    let (keypair, pubkey) = test_keypair();
+    let manifest = br#"{"version": "1.2.4", "platforms": {}}"#.to_vec();
+    let signature = sign(&keypair, &manifest).into_bytes();
+    let manifest_url = serve_once(manifest, "/latest.json");
+    let sig_url = serve_once(signature, "/latest.json.minisig");
+
+    let update = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3")
+        .expect("check succeeds")
+        .expect("1.2.4 is newer than 1.2.3");
+    assert_eq!(update.version, semver::Version::new(1, 2, 4));
+}
+
+#[test]
+fn build_metadata_does_not_make_the_running_release_an_update() {
+    let (keypair, pubkey) = test_keypair();
+    let manifest = br#"{"version": "1.2.3+z", "platforms": {}}"#.to_vec();
+    let signature = sign(&keypair, &manifest).into_bytes();
+    let manifest_url = serve_once(manifest, "/latest.json");
+    let sig_url = serve_once(signature, "/latest.json.minisig");
+    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3+a")
+        .expect("signed manifest");
+    assert!(
+        result.is_none(),
+        "build metadata does not change release precedence"
+    );
 }

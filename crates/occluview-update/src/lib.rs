@@ -72,8 +72,11 @@ pub const PLATFORM: &str = "macos-aarch64";
 )))]
 pub const PLATFORM: &str = "unsupported";
 
-/// End-to-end bound for one HTTP call, including reading the response body.
-const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
+/// End-to-end bound for one manifest or signature request, including the body.
+const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// End-to-end bound for one artifact download, including the response body.
+const ARTIFACT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// Largest installer the updater downloads or verifies, in bytes.
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
@@ -87,7 +90,7 @@ const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
 /// Failures raised while checking, downloading, verifying, or launching an update.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
-    /// Transport or HTTP status failure, with its detail message.
+    /// Transport, HTTP status, or response-size limit failure, with its detail message.
     #[error("update check failed: {0}")]
     Http(String),
     /// Manifest or installer signature did not verify against the trusted keys.
@@ -96,7 +99,7 @@ pub enum UpdateError {
     /// Downloaded artifact does not match the SHA-256 in the manifest.
     #[error("update artifact hash mismatch")]
     BadHash,
-    /// Installer on disk exceeds the size limit.
+    /// Installer exceeds the size limit, on disk or during download.
     #[error("update installer exceeds the size limit")]
     ArtifactTooLarge,
     /// Manifest content is invalid or unsupported; holds the reason.
