@@ -50,12 +50,17 @@ pub(super) fn cancellable_path_grid() -> SculptSession {
     SculptSession::new(verts, tris).expect("valid grid fixture")
 }
 
-#[test]
-fn cancellable_path_cancels_between_path_raycasts_without_a_returned_journal() {
+fn stroke_ready_grid() -> SculptSession {
     let mut session = cancellable_path_grid();
     session.start_stroke();
     session.remesh_armed = false;
     session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    session
+}
+
+#[test]
+fn cancellable_path_cancels_between_path_raycasts_without_a_returned_journal() {
+    let mut session = stroke_ready_grid();
     session
         .dab_at_ray_visible_with_cancel(
             DVec3::new(0.0, 0.0, 5.0),
@@ -148,6 +153,16 @@ fn cancellable_ray_call_separates_cancellation_from_a_true_miss() {
 }
 
 #[test]
+fn a_miss_clears_the_cached_hit_face() {
+    let mut session = cancellable_path_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    assert!(session.raycast(origin, -DVec3::Z).is_some());
+    assert!(session.hit_triangle.is_some());
+    assert!(session.raycast(origin, DVec3::Z).is_none());
+    assert_eq!(session.hit_triangle, None);
+}
+
+#[test]
 fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
     let clip_a = [[0.0, 0.0, 1.0, 0.0]];
     let clip_b = [[0.0, 0.0, 2.0, 0.0]];
@@ -163,10 +178,7 @@ fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
     };
     // Row 2, column 2 of the 5x5 fixture grid sits at (0, 0, 0).
     let centre = 12;
-    let mut kept = cancellable_path_grid();
-    kept.start_stroke();
-    kept.remesh_armed = false;
-    kept.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut kept = stroke_ready_grid();
     let centre_before = kept.group_v(centre);
     let _ = kept.dab_at_ray_visible(
         DVec3::new(-1.5, 0.5, 5.0),
@@ -191,10 +203,7 @@ fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
         "unchanged planes must sweep through the centre vertex"
     );
 
-    let mut dropped = cancellable_path_grid();
-    dropped.start_stroke();
-    dropped.remesh_armed = false;
-    dropped.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut dropped = stroke_ready_grid();
     let centre_before = dropped.group_v(centre);
     let _ = dropped.dab_at_ray_visible(
         DVec3::new(-1.5, 0.5, 5.0),
@@ -227,10 +236,7 @@ fn changed_near_with_an_infinite_far_restarts_the_sweep() {
         far: f64::INFINITY,
         clip_planes: &[],
     };
-    let mut session = cancellable_path_grid();
-    session.start_stroke();
-    session.remesh_armed = false;
-    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut session = stroke_ready_grid();
     let centre = 12;
     let centre_before = session.group_v(centre);
     let _ = session.dab_at_ray_visible(
@@ -299,10 +305,7 @@ impl Cancellation for CancelAfterTheDab {
 
 #[test]
 fn a_stop_after_the_dab_reports_err_and_leaves_the_edit_unpublished() {
-    let mut session = cancellable_path_grid();
-    session.start_stroke();
-    session.remesh_armed = false;
-    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut session = stroke_ready_grid();
     let _ = session
         .dab_at_ray_visible_with_cancel(
             DVec3::new(-1.5, 0.5, 5.0),
