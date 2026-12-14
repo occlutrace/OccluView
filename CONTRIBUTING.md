@@ -137,6 +137,12 @@ GPU tests without an available adapter report
 `OCCLUVIEW_REQUIRE_GPU_TESTS=1` makes the shared test helper panic instead, so
 a CI lane that promises GPU coverage cannot pass vacuously.
 
+`scripts/test-linux.sh` runs `cargo test` with the Lavapipe ICD and
+`OCCLUVIEW_REQUIRE_GPU_TESTS=1`; pass cargo arguments after the script name, for
+example `scripts/test-linux.sh -p occluview-render --lib`. `OCCLUVIEW_VK_ICD`
+selects another ICD file and `OCCLUVIEW_HEAVY_WRAPPER` runs the command through
+a local scheduler that must forward Cargo's exit status.
+
 The workspace test list is the baseline. Refresh it before deleting or
 adding a large group of tests:
 

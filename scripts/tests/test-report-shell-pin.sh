@@ -49,6 +49,23 @@ fail() {
   exit 1
 }
 
+test_report_writes_output_file() {
+  write_pin '["occluview-core"]'
+  out="$work/out/report.json"
+  (cd "$fixture" && bash scripts/report-shell-pin.sh "$out") > "$work/stdout"
+  [[ -f "$out" ]] || fail "the report file was not written"
+  python3 - "$out" "$work/stdout" "$revision" <<'PY' || fail "the report file or its stdout lines are wrong"
+import json
+import sys
+
+path, stdout_path, revision = sys.argv[1:4]
+report = json.loads(open(path, encoding="utf-8").read())
+assert report["revision"] == revision, report["revision"]
+lines = open(stdout_path, encoding="utf-8").read().splitlines()
+assert lines == [report["summary"], f"report-shell-pin: {path}"], lines
+PY
+}
+
 test_lightweight_tag_is_reported() {
   write_pin '["occluview-core"]'
   report="$(cd "$fixture" && bash scripts/report-shell-pin.sh)"
@@ -130,6 +147,7 @@ assert report["remote_tag"] == "v-annotated", report["remote_tag"]
 PY
 }
 
+test_report_writes_output_file
 test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
 test_missing_pin_field_is_rejected
