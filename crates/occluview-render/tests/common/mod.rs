@@ -11,7 +11,9 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
+/// Edge length of the test render targets, in pixels.
 pub(crate) const SIZE: u16 = 64;
+/// Dark test background as RGBA components in `0.0..=1.0`.
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
 /// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`

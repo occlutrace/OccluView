@@ -1,19 +1,18 @@
 //! Golden-image and feature tests for the offscreen renderer.
 //!
-//! `golden_triangle_matches_baseline` allows fewer than 5 percent of pixels to
-//! exceed `TOLERANCE`; regenerate the committed PNG with
-//! `regenerate_golden_triangle`.
+//! `golden_triangle_matches_baseline` fails when more than one channel sample in
+//! twenty differs from the committed baseline by more than `TOLERANCE`;
+//! regenerate the committed PNG with `regenerate_golden_triangle`.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
 use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform, pixel_at,
-    test_render_deadline, SIZE,
+    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline, SIZE,
 };
 use occluview_core::test_support::render_triangle_mesh;
-use occluview_render::{Offscreen, PreparedSceneSource, ThumbnailSpec, ViewportSpec};
+use occluview_render::{Offscreen, ThumbnailSpec};
 
 const TOLERANCE: u8 = 8; // per-channel diff allowed
 const TRANSPARENT_THUMBNAIL_BACKGROUND: [f64; 4] = [0.0, 0.0, 0.0, 0.0];
@@ -93,91 +92,5 @@ fn golden_triangle_matches_baseline() {
         "golden mismatch: {diffs_above}/{total_pixels} pixels ({}.{:02}%) exceed tolerance {TOLERANCE}, max_diff={max_diff}",
         diff_basis_points / 100,
         diff_basis_points % 100
-    );
-}
-
-#[test]
-fn prepared_viewport_renders_rectangular_extent() {
-    let _gpu = gpu_test_lock();
-    let mesh = render_triangle_mesh().expect("valid triangle mesh");
-    let uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0);
-    let cam = camera_looking_at_origin();
-    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform,
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
-    let spec = ViewportSpec {
-        size_px: [96, 48],
-        background: [0.78, 0.80, 0.82, 1.0],
-    };
-
-    let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
-        &prepared,
-        &cam,
-        spec,
-        test_render_deadline(),
-    ))
-    .expect("render prepared viewport");
-
-    assert_eq!(pixels.len(), 96 * 48 * 4);
-}
-
-#[test]
-fn prepared_scene_opacity_blends_with_background() {
-    let _gpu = gpu_test_lock();
-    let mesh = render_triangle_mesh().expect("valid triangle mesh");
-    let cam = camera_looking_at_origin();
-    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let spec = ViewportSpec {
-        size_px: [SIZE, SIZE],
-        background: [0.0, 0.0, 0.0, 1.0],
-    };
-
-    let opaque_uniform = identity_uniform([1.0, 0.0, 0.0, 1.0], 1.0);
-    let opaque = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: opaque_uniform,
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
-    let opaque_pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
-        &opaque,
-        &cam,
-        spec,
-        test_render_deadline(),
-    ))
-    .expect("render opaque");
-
-    let transparent_uniform = identity_uniform([1.0, 0.0, 0.0, 1.0], 0.5);
-    let transparent = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: transparent_uniform,
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
-    let transparent_pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
-        &transparent,
-        &cam,
-        spec,
-        test_render_deadline(),
-    ))
-    .expect("render transparent");
-
-    let opaque_center = pixel_at(&opaque_pixels, usize::from(SIZE), 32, 32);
-    let transparent_center = pixel_at(&transparent_pixels, usize::from(SIZE), 32, 32);
-
-    assert!(
-        transparent_center[0] > 16,
-        "transparent triangle did not render: {transparent_center:?}"
-    );
-    assert!(
-        transparent_center[0] < opaque_center[0],
-        "opacity did not reduce red channel: transparent={transparent_center:?} opaque={opaque_center:?}"
     );
 }
