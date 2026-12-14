@@ -15,10 +15,10 @@ pub(super) fn frame(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
 ) -> egui::FullOutput {
-    focused_frame(app, ctx, events, true)
+    frame_with_focus(app, ctx, events, true)
 }
 
-pub(super) fn focused_frame(
+pub(super) fn frame_with_focus(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
     events: Vec<egui::Event>,
@@ -166,7 +166,7 @@ pub(super) fn click_control(
     Ok(())
 }
 
-/// Pump frames until the mesh editor's `label` control stops moving and the
+/// Pump frames until the `label` button stops moving and the first scene's
 /// sculpt worker is idle.
 pub(super) fn rest_editor_control(
     app: &mut OccluViewApp,

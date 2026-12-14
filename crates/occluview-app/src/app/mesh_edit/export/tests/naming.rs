@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use super::*;
 use crate::app::mesh_edit::export::naming::sanitize_filename_stem;
 
@@ -224,4 +226,91 @@ fn export_dialog_collapses_repeated_extension_for_non_utf8_names() {
     let normalized = normalize_layer_export_path(path, MeshWriteFormat::StlBinary);
 
     assert_eq!(normalized.as_os_str().as_bytes(), b"edited\xff.stl");
+}
+
+#[test]
+fn two_layers_with_the_same_file_name_get_two_files() {
+    let layers = vec![
+        ("upper".to_owned(), MeshWriteFormat::StlBinary),
+        ("upper".to_owned(), MeshWriteFormat::StlBinary),
+        ("lower".to_owned(), MeshWriteFormat::StlBinary),
+    ];
+
+    let destinations = unique_layer_export_paths(Path::new("/case"), &layers);
+
+    assert_eq!(destinations.len(), 3);
+    assert_eq!(destinations[0], Path::new("/case/upper.stl"));
+    assert_eq!(destinations[1], Path::new("/case/upper (2).stl"));
+    assert_eq!(destinations[2], Path::new("/case/lower.stl"));
+}
+
+#[test]
+fn every_destination_in_a_batch_is_distinct() {
+    let layers: Vec<(String, MeshWriteFormat)> = (0..6)
+        .map(|_| ("scan".to_owned(), MeshWriteFormat::PlyBinaryLittleEndian))
+        .collect();
+
+    let destinations = unique_layer_export_paths(Path::new("/case"), &layers);
+
+    let mut seen = std::collections::HashSet::new();
+    for path in &destinations {
+        assert!(
+            seen.insert(path.clone()),
+            "batch export produced a duplicate destination: {}",
+            path.display()
+        );
+    }
+    assert_eq!(destinations.len(), layers.len());
+}
+
+#[test]
+fn a_name_that_differs_only_in_case_still_counts_as_taken() {
+    let layers = vec![
+        ("Upper".to_owned(), MeshWriteFormat::StlBinary),
+        ("upper".to_owned(), MeshWriteFormat::StlBinary),
+    ];
+
+    let destinations = unique_layer_export_paths(Path::new("/case"), &layers);
+
+    assert_eq!(destinations[0], Path::new("/case/Upper.stl"));
+    assert_eq!(destinations[1], Path::new("/case/upper (2).stl"));
+}
+
+#[test]
+fn a_file_already_in_the_directory_is_not_overwritten() {
+    let directory =
+        std::env::temp_dir().join(format!("occluview-export-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create the test directory");
+    std::fs::write(directory.join("upper.stl"), b"previous export")
+        .expect("write the previous export");
+
+    let layers = vec![("upper".to_owned(), MeshWriteFormat::StlBinary)];
+    let destinations = unique_layer_export_paths(&directory, &layers);
+
+    assert_eq!(
+        destinations[0],
+        directory.join("upper (2).stl"),
+        "the export already in the folder must survive the next one"
+    );
+
+    std::fs::write(directory.join("Lower.stl"), b"previous export")
+        .expect("write the previous export");
+    let layers = vec![("lower".to_owned(), MeshWriteFormat::StlBinary)];
+    let destinations = unique_layer_export_paths(&directory, &layers);
+    assert_eq!(destinations[0], directory.join("lower (2).stl"));
+
+    std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
+fn the_same_stem_in_two_formats_needs_no_suffix() {
+    let layers = vec![
+        ("scan".to_owned(), MeshWriteFormat::StlBinary),
+        ("scan".to_owned(), MeshWriteFormat::PlyBinaryLittleEndian),
+    ];
+
+    let destinations = unique_layer_export_paths(Path::new("/case"), &layers);
+
+    assert_eq!(destinations[0], Path::new("/case/scan.stl"));
+    assert_eq!(destinations[1], Path::new("/case/scan.ply"));
 }
