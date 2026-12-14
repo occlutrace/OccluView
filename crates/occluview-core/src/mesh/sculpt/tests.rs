@@ -61,7 +61,7 @@ fn an_uncached_sculpt_snapshot_holds_the_same_geometry_without_the_caches() {
         !snapshot.bvh_is_ready(),
         "the undo baseline must not pay for a BVH refit"
     );
-    let box_of_snapshot = snapshot.bbox_cached();
+    let box_of_snapshot = snapshot.bbox();
     assert!((box_of_snapshot.min.z - 5.0).abs() < 1e-5);
     assert!((box_of_snapshot.max.z - 5.0).abs() < 1e-5);
 

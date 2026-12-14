@@ -23,8 +23,6 @@ use crate::error::CoreError;
 
 use bvh::TriangleBvh;
 
-pub use occluview_geometry::accumulate_smooth_normals;
-
 pub use builder::MeshBuilder;
 pub use principal_axis::PrincipalFrame;
 pub use texture::MeshTexture;
@@ -152,7 +150,11 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh with missing normals generated, authored normal fields repaired and compatible normals at coincident positions merged.
+    /// Build an editable triangle mesh. With a non-empty index buffer, missing normals are
+    /// filled from smoothed normals, an all-usable authored field on more than 100 vertices
+    /// is replaced when more than a quarter of normals disagree with the smoothed normal
+    /// (dot below 0.85), and normals at positions with the same coincident-position key are
+    /// merged when their dot product reaches the duplicate-normal threshold.
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`].
     pub fn new(
@@ -203,7 +205,9 @@ impl Mesh {
         })
     }
 
-    /// Build a render-only triangle mesh without a principal frame. Authored normals are kept; smoothed normals are written only when no vertex has a usable normal.
+    /// Build a render-only triangle mesh without a principal frame. With a non-empty index
+    /// buffer, authored normals are kept and smoothed normals are written only when no vertex
+    /// has a usable normal, meaning a finite normal whose squared length is above `f32::EPSILON`.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_for_preview(
@@ -345,12 +349,6 @@ impl Mesh {
     #[must_use]
     pub fn bbox_uncached(&self) -> Aabb {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
-    }
-
-    /// Alias of [`Mesh::bbox`]: computes the box on first use and shares it with clones.
-    #[must_use]
-    pub fn bbox_cached(&self) -> Aabb {
-        self.bbox()
     }
 
     /// Enclosing box of the vertex positions; constructors fill the cache, cold sculpt snapshots compute it on first call, and clones share the cached value.

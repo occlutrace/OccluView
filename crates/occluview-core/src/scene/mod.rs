@@ -119,7 +119,7 @@ impl Scene {
         self.meshes
             .iter()
             .filter(|m| m.visible)
-            .map(|entry| transform_bbox(entry.mesh.bbox_cached(), entry.transform))
+            .map(|entry| transform_bbox(entry.mesh.bbox(), entry.transform))
             .fold(Aabb::EMPTY, Aabb::enclose_box)
     }
 }
