@@ -64,6 +64,7 @@ impl GestureOwner {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GestureStart {
     PrimaryPress,
+    /// Divider drag start; the ratio is stored as bits so `GestureOwner` keeps `Eq`.
     DividerResize { initial_ratio_bits: u32 },
     SafeGesture,
 }

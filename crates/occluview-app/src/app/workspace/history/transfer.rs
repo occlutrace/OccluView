@@ -163,6 +163,7 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
+    /// Re-key the destination timeline and transfer record; fails unless `validate_destination_rekey` passes.
     pub(crate) fn replace_destination_key(
         &mut self,
         id: HistoryCommandId,
@@ -197,6 +198,8 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
+    /// Requires the id on the matching stack and at the head of every participant
+    /// timeline, with no participant in an edit session.
     pub(crate) fn validate_navigation(
         &self,
         id: HistoryCommandId,
@@ -228,6 +231,7 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
+    /// Validates with `validate_navigation` before moving the id between stacks.
     pub(crate) fn commit_navigation(
         &mut self,
         id: HistoryCommandId,
