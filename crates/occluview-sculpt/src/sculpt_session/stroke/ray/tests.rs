@@ -236,6 +236,30 @@ fn raycast_visible_rejects_invalid_planes_and_bounds() {
 }
 
 #[test]
+fn raycast_visible_rejects_non_finite_interval_bounds() {
+    let mut session = flat_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    let direction = -DVec3::Z;
+    for (near, far) in [
+        (f64::NAN, 10.0),
+        (f64::INFINITY, f64::INFINITY),
+        (0.0, f64::NAN),
+    ] {
+        assert!(session
+            .raycast_visible(
+                origin,
+                direction,
+                SculptRayConstraints {
+                    near,
+                    far,
+                    clip_planes: &[],
+                },
+            )
+            .is_none());
+    }
+}
+
+#[test]
 fn raycast_visible_hits_the_surface_at_a_zero_length_interval() {
     let mut session = flat_grid();
     let hit = session

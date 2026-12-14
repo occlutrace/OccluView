@@ -9,8 +9,10 @@ use crate::sculpt_session::{diag, visible_ray};
 
 use super::*;
 
+/// Knife dab spacing as a share of the brush radius.
 const KNIFE_SPACING_SHARE: f64 = 0.10;
 
+/// Ball and cylinder dab spacing as a share of the brush radius.
 const BALL_SPACING_SHARE: f64 = 0.15;
 
 /// Floor for dab spacing and path sampling, in millimeters.
@@ -27,6 +29,7 @@ pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     (radius_mm.abs() * share).max(MIN_SPACING_MM)
 }
 
+/// Path sample spacing as a share of the brush radius, floored at `MIN_SPACING_MM`.
 const PATH_SAMPLE_SHARE: f64 = 0.5;
 
 /// Reach limit in millimeters before the radius floor is applied.
@@ -36,8 +39,10 @@ const MIN_STEP_TRAVEL_SHARE: f64 = 2.0;
 
 const MAX_STEP_TRAVEL_SHARE: f64 = 4.0;
 
+/// Tail-start raycasts attempted after a jump longer than the reach.
 const STRETCH_START_TRIES: usize = 3;
 
+/// Bisection depth for a path segment rejected by `hits_are_continuous`.
 const PATH_REFINE_DEPTH: u32 = 3;
 
 enum PathTrace {
@@ -58,8 +63,9 @@ impl SculptSession {
             .max(radius * MIN_STEP_TRAVEL_SHARE)
     }
 
-    /// Whether the next hit is within `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and has
-    /// normal cosine at least -0.35; a degenerate normal on either side counts as continuous.
+    /// Whether the next hit is at a finite distance at most
+    /// `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and has normal cosine at least -0.35;
+    /// a degenerate normal on either side passes the normal test.
     fn hits_are_continuous(
         previous: (DVec3, DVec3),
         hit: DVec3,

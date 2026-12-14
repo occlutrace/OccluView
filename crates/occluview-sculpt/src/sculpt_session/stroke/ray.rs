@@ -90,10 +90,11 @@ impl SculptSession {
         self.raycast_visible(origin, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to the visible interval `near..=far` and the clip
-    /// halfspaces. An invalid ray, a non-finite or negative `near`, `near > far`, a NaN
-    /// or negative-infinite `far`, a non-finite plane coefficient, or a non-finite or
-    /// zero plane normal returns `None`.
+    /// [`Self::raycast`] restricted to the visible interval `near..=far` and the
+    /// clip halfspaces. An invalid ray, a non-finite or negative `near`,
+    /// `near > far`, a NaN or negative-infinite `far`, a non-finite plane
+    /// coefficient, or a non-finite or zero plane normal returns `None`; a
+    /// `None` result clears the cached hit face.
     pub fn raycast_visible(
         &mut self,
         origin: DVec3,
