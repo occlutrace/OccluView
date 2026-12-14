@@ -92,6 +92,7 @@ fn request(center: Vec3, normal: Vec3) -> BridgeSplitRequest {
 
 fn split_after_bridge_normalization(source: &Mesh) -> CoreBridgeSplitResult {
     let normalized = normalize_bridge_split_input(source).expect("normalizable bridge input");
+    // `None` means the source needs no normalization.
     bridge_split_mesh_in_world(
         normalized.as_ref().unwrap_or(source),
         Affine3A::IDENTITY,
