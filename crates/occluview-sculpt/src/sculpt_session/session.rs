@@ -622,7 +622,8 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face still satisfies the Apply safety predicate.
+    /// True when every live face passes [`Self::triangle_final_is_safe`] against
+    /// its material-pose baseline.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;
