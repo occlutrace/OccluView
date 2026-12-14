@@ -6,14 +6,14 @@ mod descriptor;
 mod evidence;
 pub(crate) mod horn;
 mod matching;
-mod search;
+mod pipeline;
 mod seat;
 mod solve;
 mod starts;
 mod surface;
 
 use crate::{CandidateEvidence, Completion, FitRejection, Rigid, RefinementTermination, SeedOrigin};
-pub(crate) use search::register;
+pub(crate) use pipeline::register;
 
 /// A start after seating, with the evidence read for it.
 pub(crate) struct SeatedPose {

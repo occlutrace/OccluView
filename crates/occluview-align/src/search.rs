@@ -31,8 +31,9 @@ const SIZE_CONFLICT: f64 = 0.01;
 /// `InputCheck::Partial` coverage.
 ///
 /// # Errors
-/// Returns the field and index of a non-finite scalar when the input is within
-/// the size limits.
+/// Returns the field and index of the first non-finite scalar that validation
+/// reaches. Cancellation or the deadline can stop validation before all scalars
+/// are checked; the result then carries `InputCheck::Partial`.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
