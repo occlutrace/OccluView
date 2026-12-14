@@ -48,7 +48,7 @@ pub(crate) fn import_batches(
     batches
 }
 
-/// Read multiple files into a [`Scene`]. Errors carry the failing path.
+/// Read multiple files into a [`Scene`].
 ///
 /// # Errors
 /// Returns the failing path with the [`FormatError`] that stopped the import.
@@ -57,11 +57,10 @@ pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
 }
 
 /// Read files into a scene, reserving `retained_scene_bytes` for layers the caller holds.
-/// Errors carry the failing path and its [`FormatError`].
 ///
 /// # Errors
-/// Returns the failing path with a [`FormatError`] when a file cannot be read
-/// or parsed or the memory budget is exceeded.
+/// Returns the failing path with a [`FormatError`] when a file cannot be read,
+/// parsed, or admitted under the memory budget.
 pub fn read_files_with_memory_budget(
     paths: &[PathBuf],
     retained_scene_bytes: u64,
