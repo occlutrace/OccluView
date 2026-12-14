@@ -110,3 +110,11 @@ fn unit_confirmation_refuses_zero_and_negative_stored_scales() {
         assert_eq!(entry.import_units().confidence, UnitConfidence::Ambiguous);
     }
 }
+
+#[test]
+fn import_bounds_fall_back_to_the_current_mesh_bounds() {
+    let entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let bounds = entry.import_bbox();
+    assert_eq!(bounds.min, Vec3::ZERO);
+    assert_eq!(bounds.max, Vec3::new(1.0, 1.0, 0.0));
+}
