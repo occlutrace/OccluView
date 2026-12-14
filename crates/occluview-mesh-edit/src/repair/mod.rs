@@ -59,7 +59,8 @@ impl Default for RepairOptions {
 impl RepairOptions {
     /// Validate option values.
     /// # Errors
-    /// [`MeshEditError::InvalidOptions`] when a value is out of range.
+    /// [`MeshEditError::InvalidOptions`] when `weld_epsilon` is not finite or not positive,
+    /// `tiny_hole_max_edges` is zero, or a debris fraction is outside `0.0..=1.0`.
     pub fn validate(self) -> Result<Self, MeshEditError> {
         if !self.weld_epsilon.is_finite() || self.weld_epsilon <= 0.0 {
             return Err(MeshEditError::InvalidOptions {
@@ -154,7 +155,8 @@ pub struct RepairResult {
 
 /// Run the full repair pipeline in pass order; an unchanged run returns a clone.
 /// # Errors
-/// Validation, unsupported-topology, and index-overflow errors.
+/// [`MeshEditError::InvalidOptions`], [`MeshEditError::UnsupportedPointCloud`] and
+/// [`MeshEditError::MalformedMesh`] for malformed buffers, non-finite positions or index overflow.
 pub fn repair_mesh(
     mesh: &MeshEditBuffers,
     options: RepairOptions,

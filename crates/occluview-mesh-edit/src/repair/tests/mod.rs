@@ -4,8 +4,10 @@ use super::*;
 use crate::{EditVertex, MeshEditBuffers, MeshTopology};
 
 mod debris;
+mod degenerate;
 mod errors;
 mod holes;
+mod manifold;
 mod orientation;
 mod weld;
 
