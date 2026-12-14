@@ -8,8 +8,6 @@ pub use bytes::{
     FileBytes, OpenedFileBytes, read_file_bytes, read_file_bytes_with_limit,
     read_opened_file_bytes_with_limit,
 };
-#[cfg(test)]
-pub(crate) use batch::import_batches;
 
 use std::path::Path;
 

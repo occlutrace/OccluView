@@ -9,7 +9,7 @@ use crate::error::FormatError;
 use occluview_core::Mesh;
 
 /// Estimated retained bytes per triangle used by the STL memory estimates.
-pub(in crate::stl) const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
+const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
 
 pub mod ascii;
 pub mod binary;
@@ -33,7 +33,9 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
 /// Read an STL, detecting binary or ASCII layout from the bytes.
 ///
 /// # Errors
-/// [`FormatError`] on a bad signature, malformed or truncated data, a memory estimate above the budget, or a mesh build failure.
+/// [`FormatError::Truncated`] or [`FormatError::Malformed`] when the bytes match no
+/// STL layout or break the chosen one, [`FormatError::MemoryBudgetExceeded`] for an
+/// over-budget estimate, and [`FormatError::Core`] when the mesh build fails.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -41,7 +43,9 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
 /// Read an STL with the requested normal handling.
 ///
 /// # Errors
-/// [`FormatError`] on a bad signature, malformed or truncated data, a memory estimate above the budget, or a mesh build failure.
+/// [`FormatError::Truncated`] or [`FormatError::Malformed`] when the bytes match no
+/// STL layout or break the chosen one, [`FormatError::MemoryBudgetExceeded`] for an
+/// over-budget estimate, and [`FormatError::Core`] when the mesh build fails.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)

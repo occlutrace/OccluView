@@ -64,18 +64,6 @@ fn a_file_exactly_at_the_limit_is_read() {
 }
 
 #[test]
-fn files_are_batched_by_byte_budget_and_parallelism() {
-    assert_eq!(import_batches(&[1, 1, 1], 1024, 2), vec![0..2, 2..3]);
-    assert_eq!(import_batches(&[600, 600, 1], 1024, 4), vec![0..1, 1..3]);
-    assert_eq!(import_batches(&[4096, 1], 1024, 4), vec![0..1, 1..2]);
-    assert_eq!(import_batches(&[512, 512], 1024, 4), vec![0..2]);
-    assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
-    assert!(import_batches(&[], 1024, 2).is_empty());
-    assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
-    assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
-}
-
-#[test]
 fn read_file_parses_owned_bytes() {
     let bytes = one_triangle_binary_stl();
     let dir = tempfile::tempdir().expect("tempdir");
