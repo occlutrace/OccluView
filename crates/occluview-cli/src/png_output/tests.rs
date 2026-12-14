@@ -1,7 +1,8 @@
 #![allow(clippy::expect_used)]
 
-use super::{implicit_path, normalize_path, write_atomically};
 use std::path::PathBuf;
+
+use super::{implicit_path, normalize_path, write_atomically};
 
 #[test]
 fn thumbnail_output_is_png_and_does_not_duplicate_its_extension() {
@@ -79,4 +80,34 @@ fn implicit_thumbnail_publication_preserves_a_file_created_during_rendering() {
         1,
         "temporary image must be removed"
     );
+}
+
+#[test]
+fn write_atomically_publishes_a_long_destination_name() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory.path().join(format!("{}.png", "a".repeat(240)));
+    let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
+    write_atomically(&destination, &image, false).expect("long destination name");
+    assert_eq!(
+        image::open(&destination)
+            .expect("decode published thumbnail")
+            .width(),
+        2
+    );
+    assert_eq!(
+        std::fs::read_dir(directory.path())
+            .expect("read directory")
+            .count(),
+        1
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn implicit_thumbnail_naming_steps_aside_a_dangling_symlink() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    std::os::unix::fs::symlink("missing-target.png", directory.path().join("scan.png"))
+        .expect("dangling symlink");
+    let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
+    assert_eq!(destination, directory.path().join("scan-thumb.png"));
 }

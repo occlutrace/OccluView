@@ -1,6 +1,7 @@
-use super::*;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::*;
 
 #[test]
 fn output_extension_maps_to_supported_formats() {

@@ -1,11 +1,12 @@
 //! Atomic PNG publication: write a temporary sibling, sync it, then link or replace it.
 
-use anyhow::{Result, anyhow};
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+use anyhow::{Result, anyhow};
 
 use crate::export;
 
@@ -76,10 +77,12 @@ pub(crate) fn write_atomically(
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
 fn reserve_temp(parent: &Path, file_name: &OsStr) -> Result<(PathBuf, File)> {
+    let file_name = file_name.to_string_lossy();
+    let file_name: String = file_name.chars().take(48).collect();
     for _ in 0..16 {
         let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
         let mut temporary_name = OsString::from(".");
-        temporary_name.push(file_name);
+        temporary_name.push(file_name.as_str());
         temporary_name.push(format!(".occluview-{id}.tmp.png"));
         let temporary = parent.join(temporary_name);
         match OpenOptions::new()
@@ -139,12 +142,16 @@ mod replace_file {
     }
 }
 
+fn path_is_occupied(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
 /// Output name when none was given; an occupied `<scan>.png` is stepped aside.
 pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
     let mut path = file.to_path_buf();
     path.set_extension("png");
     path = export::normalize_output_path(path);
-    if !path.exists() {
+    if !path_is_occupied(&path) {
         return Ok(path);
     }
     let stem = path.file_stem().map_or_else(
@@ -153,12 +160,12 @@ pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
     );
     let mut candidate = path.clone();
     candidate.set_file_name(format!("{stem}-thumb.png"));
-    if !candidate.exists() {
+    if !path_is_occupied(&candidate) {
         return Ok(candidate);
     }
     for index in 2..1000u32 {
         candidate.set_file_name(format!("{stem}-thumb-{index}.png"));
-        if !candidate.exists() {
+        if !path_is_occupied(&candidate) {
             return Ok(candidate);
         }
     }

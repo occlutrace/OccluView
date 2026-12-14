@@ -1,6 +1,10 @@
 #![cfg_attr(test, allow(clippy::expect_used))]
 
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
 use anyhow::{Context, Result, bail};
+
 use occluview_formats::dispatch::read_file;
 use occluview_formats::write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
@@ -8,8 +12,6 @@ use occluview_formats::write::{
 use occluview_mesh_edit::{
     CLOSE_HOLES_EDGE_CEILING, MeshEditOptions, MeshEditReport, fill_holes_in_mesh,
 };
-use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
 
 /// Load `input`, close holes, and write `output`; `limit_mm` caps the rim perimeter.
 pub(crate) fn close_holes_file(

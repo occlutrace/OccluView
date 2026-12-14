@@ -1,11 +1,12 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::{FileArgument, take_file_argument};
+use std::ffi::OsString;
+use std::path::PathBuf;
+
 use crate::commands::close_holes::{cmd_close_holes, parse_limit_mm};
 use crate::commands::convert::cmd_convert;
 use crate::commands::thumbnail::{cmd_thumbnail, validate_thumbnail_size};
-use std::ffi::OsString;
-use std::path::PathBuf;
+use super::{FileArgument, take_file_argument};
 
 #[test]
 fn a_flag_where_the_file_belongs_is_refused_instead_of_opened() {
