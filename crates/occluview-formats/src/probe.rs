@@ -41,15 +41,10 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
 /// Returns [`FormatError::Unsupported`] when neither magic nor extension names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
     // A leading BOM is metadata before either a text signature or a binary STL header.
-    let text_magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
-
+    let magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
     }
-    if text_magic.len() != magic.len() && crate::stl::binary_layout_matches(text_magic) {
-        return Ok(FormatKind::Stl);
-    }
-    let magic = text_magic;
 
     if magic.len() >= 4 {
         if &magic[..4] == b"glTF" {

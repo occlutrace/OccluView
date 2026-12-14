@@ -196,6 +196,16 @@ fn a_header_without_an_end_header_line_reports_the_file_length() {
 }
 
 #[test]
+fn header_with_tab_separated_keywords_parses() {
+    let header = "ply\nformat\tascii 1.0\nelement\tvertex 0\nproperty\tfloat\tx\nend_header\n";
+    let parsed = parse(header.as_bytes()).expect("a tab-separated header");
+    assert_eq!(parsed.format, Format::Ascii);
+    assert_eq!(parsed.elements.len(), 1);
+    assert_eq!(parsed.elements[0].name, "vertex");
+    assert_eq!(parsed.elements[0].properties.len(), 1);
+}
+
+#[test]
 fn bom_prefixed_header_parses() {
     let header = "\u{feff}ply\nformat ascii 1.0\nelement vertex 0\nend_header\n";
     let parsed = parse(header.as_bytes()).expect("a leading BOM is accepted");

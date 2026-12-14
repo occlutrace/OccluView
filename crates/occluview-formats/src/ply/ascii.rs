@@ -122,7 +122,6 @@ where
 }
 
 /// Scratch fields for one vertex row.
-#[derive(Clone, Debug)]
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
