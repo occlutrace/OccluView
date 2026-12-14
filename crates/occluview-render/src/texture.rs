@@ -282,6 +282,7 @@ mod tests {
 
     #[test]
     fn a_zero_sized_mesh_texture_uploads_the_fallback_without_a_gpu_error() {
+        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
         let renderer = pollster::block_on(crate::Renderer::new_headless(
             wgpu::TextureFormat::Rgba8Unorm,
         ))

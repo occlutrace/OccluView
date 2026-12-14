@@ -365,7 +365,8 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
             let table = scale.stop_table();
             let stops = &table.stops[..table.count as usize];
             let mut uniform = GpuMeshUniform::identity();
-            // `ramp[2]` and `ramp[3]` are the two gap edges.
+            // `ramp[2]` is the paint gate far edge and `ramp[3]` the feather width,
+            // both in millimeters.
             let copied =
                 uniform.set_contact_paint(field_width, table.ramp[2], table.ramp[3], stops);
             assert_eq!(
