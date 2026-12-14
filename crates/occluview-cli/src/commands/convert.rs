@@ -22,7 +22,7 @@ pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<(
         }
     }
 
-    let output = export::normalize_output_path(
+    let output = crate::output_path::normalize_output_path(
         output.ok_or_else(|| anyhow!("convert: missing -o <output-path>"))?,
     );
     let (format, report) = export::convert_file(&input, &output)?;

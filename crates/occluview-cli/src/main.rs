@@ -7,6 +7,7 @@
 
 mod commands;
 mod export;
+mod output_path;
 mod png_output;
 
 use std::ffi::OsString;

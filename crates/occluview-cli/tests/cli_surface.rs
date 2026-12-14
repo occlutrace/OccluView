@@ -288,6 +288,28 @@ fn close_holes_writes_the_repaired_mesh_and_prints_the_aligned_report() {
 }
 
 #[test]
+fn close_holes_report_values_start_in_one_column() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(directory.path().join("tetra.obj"), tetrahedron_obj())
+        .expect("write OBJ fixture");
+
+    let output = run(directory.path(), &["close-holes", "tetra.obj", "-o", "repaired.stl"]);
+
+    assert!(
+        output.status.success(),
+        "close-holes should succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let columns: std::collections::BTreeSet<usize> = stdout
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .map(|(label, value)| label.len() + 1 + (value.len() - value.trim_start().len()))
+        .collect();
+    assert_eq!(columns.len(), 1, "{stdout}");
+}
+
+#[test]
 fn info_reports_an_empty_mesh_without_infinite_bounds() {
     let directory = tempfile::tempdir().expect("temporary directory");
     std::fs::write(

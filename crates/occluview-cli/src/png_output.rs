@@ -8,10 +8,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::{Result, anyhow};
 
-use crate::export;
+use crate::output_path;
 
 pub(crate) fn normalize_path(path: PathBuf) -> Result<PathBuf> {
-    let path = export::normalize_output_path(path);
+    let path = output_path::normalize_output_path(path);
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
         return Err(anyhow!("thumbnail output must end in .png"));
     };
@@ -45,6 +45,12 @@ pub(crate) fn write_atomically(
         .unwrap_or_else(|| OsStr::new("thumbnail.png"));
     let (temporary, file) = reserve_temp(parent, file_name)?;
     let result = (|| -> Result<()> {
+        #[cfg(unix)]
+        if overwrite {
+            if let Ok(metadata) = std::fs::metadata(path) {
+                file.set_permissions(metadata.permissions())?;
+            }
+        }
         let mut writer = BufWriter::new(file);
         image.write_to(&mut writer, image::ImageFormat::Png)?;
         writer.flush()?;
@@ -150,21 +156,24 @@ fn path_is_occupied(path: &Path) -> bool {
 pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
     let mut path = file.to_path_buf();
     path.set_extension("png");
-    path = export::normalize_output_path(path);
+    path = output_path::normalize_output_path(path);
     if !path_is_occupied(&path) {
         return Ok(path);
     }
-    let stem = path.file_stem().map_or_else(
-        || "thumbnail".to_string(),
-        |stem| stem.to_string_lossy().into_owned(),
-    );
+    let stem = path
+        .file_stem()
+        .map_or_else(|| OsString::from("thumbnail"), OsStr::to_os_string);
     let mut candidate = path.clone();
-    candidate.set_file_name(format!("{stem}-thumb.png"));
+    let mut name = stem.clone();
+    name.push("-thumb.png");
+    candidate.set_file_name(name);
     if !path_is_occupied(&candidate) {
         return Ok(candidate);
     }
     for index in 2..1000u32 {
-        candidate.set_file_name(format!("{stem}-thumb-{index}.png"));
+        let mut name = stem.clone();
+        name.push(format!("-thumb-{index}.png"));
+        candidate.set_file_name(name);
         if !path_is_occupied(&candidate) {
             return Ok(candidate);
         }

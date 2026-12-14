@@ -141,3 +141,67 @@ fn overwrite_thumbnail_publication_follows_a_symlink_target() {
     );
     assert_eq!(image::open(&target).expect("decode target").width(), 2);
 }
+
+#[cfg(unix)]
+#[test]
+fn overwrite_thumbnail_publication_keeps_the_destination_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory.path().join("scan.png");
+    std::fs::write(&destination, b"previous thumbnail").expect("seed thumbnail");
+    let probe = directory.path().join("probe");
+    std::fs::write(&probe, b"").expect("mode probe");
+    let default_mode = std::fs::metadata(&probe)
+        .expect("probe metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    let original_mode = if default_mode == 0o600 { 0o640 } else { 0o600 };
+    std::fs::set_permissions(
+        &destination,
+        std::fs::Permissions::from_mode(original_mode),
+    )
+    .expect("set destination mode");
+    let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
+
+    write_atomically(&destination, &image, true).expect("publish thumbnail");
+
+    let published_mode = std::fs::metadata(&destination)
+        .expect("published metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(
+        published_mode, original_mode,
+        "overwrite must keep the destination permissions"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn implicit_thumbnail_naming_keeps_a_non_utf8_stem_when_stepping_aside() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+
+    let directory = tempfile::tempdir().expect("temp directory");
+    std::fs::write(
+        directory
+            .path()
+            .join(OsString::from_vec(b"scan\xff.png".to_vec())),
+        b"occupied image",
+    )
+    .expect("seed occupied image");
+    let input = directory
+        .path()
+        .join(OsString::from_vec(b"scan\xff.obj".to_vec()));
+
+    let destination = implicit_path(&input).expect("implicit name");
+
+    assert_eq!(
+        destination,
+        directory
+            .path()
+            .join(OsString::from_vec(b"scan\xff-thumb.png".to_vec()))
+    );
+}
