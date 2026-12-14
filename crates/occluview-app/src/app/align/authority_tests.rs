@@ -11,6 +11,7 @@ use glam::Vec3;
 use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
 
 use crate::align::align_worker::{AlignOutcome, AlignWorker};
+use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
 
 use super::*;
