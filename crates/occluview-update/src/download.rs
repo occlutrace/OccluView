@@ -220,6 +220,21 @@ pub(super) fn stream_and_verify(
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
+/// Read a stored artifact for verification, refusing more than `max_bytes`.
+pub(super) fn read_artifact(path: &Path, max_bytes: u64) -> Result<Vec<u8>, UpdateError> {
+    let file = std::fs::File::open(path)?;
+    if file.metadata()?.len() > max_bytes {
+        return Err(UpdateError::ArtifactTooLarge);
+    }
+    let mut bytes = Vec::new();
+    let mut reader = file.take(max_bytes.saturating_add(1));
+    reader.read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(UpdateError::ArtifactTooLarge);
+    }
+    Ok(bytes)
+}
+
 /// Create the download directory, owner-only (`0o700`) on Unix. There an existing
 /// symlink, non-directory, or group- or other-writable directory is refused.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {

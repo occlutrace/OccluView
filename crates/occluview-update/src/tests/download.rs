@@ -1,6 +1,6 @@
 use super::support::{serve_once, sign, test_keypair};
 use crate::download::{
-    agent, check_with, download_with, fetch_bytes, sha256_hex, stream_and_verify,
+    agent, check_with, download_with, fetch_bytes, read_artifact, sha256_hex, stream_and_verify,
     ArtifactVerification,
 };
 use crate::install::verify_installer_with;
@@ -44,6 +44,26 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
             );
         }
     }
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn an_installer_larger_than_the_artifact_limit_is_refused_before_reading() {
+    let path = std::env::temp_dir().join(format!(
+        "occluview-artifact-cap-{}.bin",
+        std::process::id()
+    ));
+    std::fs::write(&path, [1u8, 2, 3, 4]).expect("write an oversized artifact");
+    assert!(matches!(
+        read_artifact(&path, 3),
+        Err(UpdateError::ArtifactTooLarge)
+    ));
+
+    std::fs::write(&path, [1u8, 2, 3]).expect("write an artifact at the limit");
+    assert_eq!(
+        read_artifact(&path, 3).expect("read the artifact"),
+        vec![1u8, 2, 3]
+    );
     let _ = std::fs::remove_file(path);
 }
 

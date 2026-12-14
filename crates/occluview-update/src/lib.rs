@@ -33,9 +33,11 @@ pub use install::{
 /// Location of the signed `latest.json` release manifest.
 pub const MANIFEST_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json";
+
 /// Detached minisign signature for [`MANIFEST_URL`].
 pub const MANIFEST_SIG_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json.minisig";
+
 /// Minisign public key used to verify release manifests.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
@@ -72,7 +74,8 @@ pub const PLATFORM: &str = "unsupported";
 
 /// End-to-end bound for one HTTP call, including reading the response body.
 const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
-/// Largest installer the updater accepts, in bytes.
+
+/// Largest installer the updater downloads or verifies, in bytes.
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Largest `latest.json` body the updater accepts, in bytes.
@@ -93,6 +96,9 @@ pub enum UpdateError {
     /// Downloaded artifact does not match the SHA-256 in the manifest.
     #[error("update artifact hash mismatch")]
     BadHash,
+    /// Installer on disk exceeds the size limit.
+    #[error("update installer exceeds the size limit")]
+    ArtifactTooLarge,
     /// Manifest content is invalid or unsupported; holds the reason.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
