@@ -3,7 +3,8 @@
 //! keeps the render-side mirror: vertex positions and normals, the color and UV
 //! of minted vertices, and the live triangle rows after appends and rewires.
 
-use crate::sculpt::sculpt_tool::SculptTip;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use glam::DVec3;
 use occluview_core::Vertex;
 use occluview_mesh_edit::{EditVertex, MeshEditBuffers, MeshEditError, MeshTopology};
@@ -11,7 +12,8 @@ use occluview_render::{SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate
 #[cfg(test)]
 use occluview_sculpt::Dab;
 use occluview_sculpt::{BrushMode as KernelMode, SculptRayConstraints, SculptSession, TipStamp};
-use std::sync::atomic::{AtomicBool, Ordering};
+
+use crate::sculpt::sculpt_tool::SculptTip;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum BrushMode {
@@ -25,26 +27,26 @@ pub(crate) enum BrushMode {
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct BrushStroke {
     pub(crate) center: [f32; 3],
-    /// Falloff radius in mesh-local millimetres.
+    /// Falloff radius in mesh-local millimeters.
     pub(crate) radius_mm: f32,
     pub(crate) strength: f32,
     pub(crate) view_dir: [f32; 3],
 }
 
-/// One pointer sample in the sculpt layer's local millimetre space.
+/// One pointer sample in the sculpt layer's local millimeter space.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BrushRayStep {
-    /// Ray origin in the sculpt layer's local millimetres.
+    /// Ray origin in the sculpt layer's local millimeters.
     pub(crate) origin: [f32; 3],
     /// Unit direction in the sculpt layer's local space.
     pub(crate) direction: [f32; 3],
-    /// Visible interval start along `direction`, in local millimetres from `origin`.
+    /// Visible interval start along `direction`, in local millimeters from `origin`.
     pub(crate) near_mm: f32,
-    /// Visible interval end along `direction`, in local millimetres from `origin`.
+    /// Visible interval end along `direction`, in local millimeters from `origin`.
     pub(crate) far_mm: f32,
     /// Active section plane as `n·p + d >= 0`, matching the kernel's test.
     pub(crate) clip_plane: Option<[f64; 4]>,
-    /// Falloff radius in local millimetres, already clamped to the tip range.
+    /// Falloff radius in local millimeters, already clamped to the tip range.
     pub(crate) radius_mm: f32,
     /// Kernel strength in `0.0..=1.0`.
     pub(crate) strength: f32,
@@ -247,6 +249,7 @@ impl BrushSession {
     /// Seal the current stroke, so the next dab opens a new one.
     pub(crate) fn finish_stroke(&mut self) {
         if self.stroke_open {
+            // The app commits from `stroke_start_mesh` and the shadow; the kernel record is unused.
             let _ = self.kernel.end_stroke();
             self.stroke_open = false;
         }
@@ -280,7 +283,7 @@ impl BrushSession {
             f64::from(stroke.center[1]),
             f64::from(stroke.center[2]),
         );
-        // Project the centre onto the surface the kernel floods around.
+        // Project the center onto the surface the kernel floods around.
         if view.length() > 1e-12 {
             let origin = center - view.normalize_or_zero() * (radius * 2.0 + 1.0);
             if let Some((hit, _)) = self.kernel.raycast(origin, view) {
@@ -558,7 +561,7 @@ fn kernel_mode(mode: BrushMode) -> KernelMode {
     }
 }
 
-/// Starting attributes for a split vertex: mid-edge position and UVs, colour 50/50.
+/// Starting attributes for a split vertex: mid-edge position and UVs, color 50/50.
 fn blend_parents(a: Option<&EditVertex>, b: Option<&EditVertex>) -> EditVertex {
     let (Some(a), Some(b)) = (a, b) else {
         return a.or(b).copied().unwrap_or_else(|| EditVertex::at([0.0; 3]));

@@ -12,7 +12,7 @@ const STRENGTH_DETENT_RATIO: f64 = 1.3;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptToolKind {
-    /// Add material; Shift removes, Command+Shift relaxes the surface.
+    /// Add material; Shift removes, and Ctrl+Shift (Command+Shift on macOS) relaxes.
     #[default]
     AddRemove,
     /// Smooth the surface; Shift boosts the selected strength.
@@ -20,7 +20,7 @@ pub(crate) enum SculptToolKind {
 }
 
 impl SculptToolKind {
-    /// Strength range for this mode, in the kernel's 0..1 units.
+    /// Requested dab strength range, in the kernel's intensity units.
     pub(crate) const fn strength_range(self) -> (f32, f32) {
         match self {
             Self::AddRemove => (0.05, 1.0),
@@ -68,7 +68,7 @@ impl SculptToolKind {
         }
     }
 
-    /// Kernel strength for one dab; Shift boosts Smooth strength.
+    /// Kernel strength for one dab, clamped to the valid range; Shift boosts Smooth strength.
     pub(crate) fn dab_strength(self, intensity01: f32, shift: bool) -> f32 {
         let strength = intensity01.clamp(0.0, 1.0);
         match self {
@@ -87,6 +87,9 @@ struct DetentCatalog {
     step: f32,
 }
 
+/// Apply one wheel notch inward or outward and snap to the catalog step.
+/// `direction > 0.0` steps up; any other value steps down. The result stays
+/// within `min..=max` and moves at least one step unless already at the edge.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "The value is clamped to the catalog's f32 bounds before conversion."
@@ -133,6 +136,7 @@ fn snap_detent_by_ratio(value: f32, catalog: DetentCatalog, direction: f32, rati
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptTip {
+    /// Spherical falloff; the default tip.
     #[default]
     Ball,
     /// Narrow, travel-aligned blade with a blended transverse shoulder.
@@ -179,6 +183,7 @@ impl SculptTip {
         )
     }
 
+    /// Tip value decoded by `occluview_sculpt::TipStamp::from_u32`; must match the geometry tip ids.
     pub(crate) fn kernel_stamp(self) -> u32 {
         match self {
             Self::Ball => 0,
