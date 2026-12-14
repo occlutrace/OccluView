@@ -232,7 +232,7 @@ pub(super) fn size_trend<T: Target>(
     solve_symmetric(&matrix, &right).map(|found| found[6] / radius)
 }
 
-/// Largest drift in millimetres and turn in degrees when each eighth of the surface
+/// Largest drift in millimeters and turn in degrees when each eighth of the surface
 /// is left out of seating. Absent when a seating fails.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],

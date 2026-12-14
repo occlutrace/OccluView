@@ -275,4 +275,14 @@ mod tests {
         let all = pairs(Rigid::IDENTITY, 40, 100);
         assert!(consensus(&all, 1., 8, &|| true).is_empty());
     }
+
+    #[test]
+    fn a_stop_request_between_seeds_ends_the_search() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let asked = AtomicUsize::new(0);
+        let all = pairs(Rigid::IDENTITY, 40, 100);
+        let found = consensus(&all, 1., 8, &|| asked.fetch_add(1, Ordering::Relaxed) >= 1);
+        assert!(found.is_empty());
+        assert!(asked.load(Ordering::Relaxed) >= 2);
+    }
 }
