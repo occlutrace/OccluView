@@ -22,7 +22,6 @@ pub fn split_bridge(
     let prepared = clone_with_rebuilt_normals(mesh)?;
     let open = clip_bridge_open(&prepared, request)?;
     let normal = request.normal.as_dvec3().normalize();
-    // Caps face out of each part.
     let (positive_mesh, positive_loop_count) =
         cap_open_part_with_provenance(
             open.part_a,

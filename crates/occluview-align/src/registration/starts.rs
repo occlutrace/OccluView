@@ -156,6 +156,7 @@ impl<'a> Described<'a> {
 }
 
 /// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite ways.
+/// Empty when `stop` fires before consensus.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,
@@ -191,6 +192,7 @@ pub(super) fn look_alike(
 }
 
 /// The operator's landmarks as a motion in the work frame; `None` when no pairs were given.
+/// `Some(Err)` when the fit refuses them.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,

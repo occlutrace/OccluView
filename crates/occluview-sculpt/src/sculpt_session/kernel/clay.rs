@@ -11,7 +11,6 @@ const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
 /// Taubin pass pairs per clay dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
 
-/// Taubin shrink factor for the clay denoise.
 const TAUBIN_LAMBDA: f64 = 0.36;
 const TAUBIN_MU: f64 = -0.38;
 

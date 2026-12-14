@@ -265,7 +265,6 @@ impl SculptSession {
         }
         let mut seen: HashSet<u32> = HashSet::default();
         let mut edges: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::default();
-        // Same draw floor Smooth and Add enforce.
         for &group in groups {
             if self
                 .group_retired

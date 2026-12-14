@@ -86,7 +86,6 @@ pub(crate) fn ear_clip_cap(
     Ok(cap_triangles)
 }
 
-/// Push `global` as a `u32` index.
 pub(crate) fn push_cap_index(
     new_indices: &mut Vec<u32>,
     global: usize,
@@ -99,7 +98,6 @@ pub(crate) fn push_cap_index(
     Ok(())
 }
 
-/// Position of `vertex_index`; `MalformedMesh` when out of range.
 pub(crate) fn vertex_position(
     mesh: &MeshEditBuffers,
     vertex_index: usize,

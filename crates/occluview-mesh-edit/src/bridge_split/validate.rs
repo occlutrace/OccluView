@@ -53,8 +53,8 @@ pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, Bridg
     Ok(components)
 }
 
-/// Validate a closed target mesh and its request; returns the normalized request
-/// and the canonical clipping topology (position-welded unless closed and manifold).
+/// Validate a closed target mesh and its request; returns the normalized request and the
+/// canonical clipping topology (position-welded unless closed and manifold).
 pub(super) fn prepare_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -143,8 +143,8 @@ fn closed_manifold_component_count(
     Ok(components)
 }
 
-/// Faces with at least two identical vertex indices; zero-area faces with distinct
-/// indices are rejected earlier.
+/// Faces with at least two identical vertex indices; zero-area faces with distinct indices
+/// are rejected earlier.
 fn repeated_index_face_count(topology: &CanonicalTopology) -> usize {
     topology
         .indices()
@@ -249,8 +249,8 @@ pub(super) fn validate_output(
         })
 }
 
-/// Check that the gap between the two parts reaches `kerf_mm` within a position tolerance.
-/// Precondition: `request` was accepted by `normalize_request`.
+/// Check that the gap reaches `kerf_mm` within a position tolerance; `request` must have
+/// passed `normalize_request`.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,

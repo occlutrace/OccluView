@@ -201,8 +201,7 @@ fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid
     (pose, followers)
 }
 
-/// Whether `found` already holds a motion this near `pose`, sampled every
-/// `stride`-th pair.
+/// Whether `found` already holds a motion this near `pose`, sampled every `stride`-th pair.
 fn repeats(
     found: &[Hypothesis],
     pairs: &[Pairing],

@@ -210,7 +210,7 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     out
 }
 
-/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`, unit variance.
+/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`, unit variance;
 /// `length` must be positive.
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;

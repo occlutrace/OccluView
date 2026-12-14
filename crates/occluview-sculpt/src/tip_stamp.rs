@@ -17,8 +17,7 @@ const GAUSS_WEIGHTS: [f64; 5] = [
     0.236_926_885_056_189,
 ];
 
-/// Tip share integrated along the travel segment, in millimetres; `offset` runs from the segment
-/// start and `segment` sets the knife bearing.
+/// Tip share integrated along the travel segment, in millimetres; `offset` runs from the segment start and `segment` sets the knife bearing.
 pub fn segment_stamp_weight(tip: TipStamp, offset: DVec3, segment: DVec3, radius_mm: f64) -> f64 {
     let length = segment.length();
     if !(length > 1e-12) || !(radius_mm > 0.0) || !offset.is_finite() || !length.is_finite() {

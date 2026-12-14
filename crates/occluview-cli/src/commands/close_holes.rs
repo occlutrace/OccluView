@@ -13,8 +13,7 @@ pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
     Ok(limit)
 }
 
-/// `close-holes <file> -o out.stl [--limit-mm N]`: close holes and write the repaired mesh
-/// in the output format, replacing an existing output.
+/// `close-holes <file> -o out.stl [--limit-mm N]`: close holes and rewrite the mesh, replacing an existing output.
 pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
     let Some(input) = take_file_or_usage(args, "close-holes")? else {
         return Ok(());
