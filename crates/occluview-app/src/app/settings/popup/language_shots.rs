@@ -1,6 +1,7 @@
 //! Wireframe snapshots of the language selector in every embedded locale.
 
 use super::*;
+use super::language::selected_language_summary;
 
 fn shot_screen() -> egui::Rect {
     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 900.0))

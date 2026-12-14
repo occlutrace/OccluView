@@ -400,10 +400,19 @@ fn merged_layers(visible: &[&SceneMesh]) -> Result<Option<Mesh>, SceneMergeError
 mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
+    use super::{
+        merged_scene_mesh, scene_export_format, unique_layer_export_paths,
+        write_layer_export_new_with_retry, SceneMergeError,
+    };
+    use anyhow::Result;
+    use glam::Vec3;
+    use occluview_core::{Mesh, MeshTexture, Scene, SceneMesh, Vertex};
+    use occluview_formats::write::MeshWriteFormat;
+    use std::path::Path;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
     #[test]
     fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
-        use occluview_formats::write::MeshWriteFormat;
-
         let triangle = Mesh::new(
             Some("arch".to_owned()),
             vec![
@@ -435,17 +444,6 @@ mod tests {
             "a merged scene with colour keeps it in PLY instead of losing it in STL"
         );
     }
-
-    use super::{
-        merged_scene_mesh, scene_export_format, unique_layer_export_paths,
-        write_layer_export_new_with_retry, SceneMergeError,
-    };
-    use anyhow::Result;
-    use glam::Vec3;
-    use occluview_core::{Mesh, MeshTexture, Scene, SceneMesh, Vertex};
-    use occluview_formats::write::MeshWriteFormat;
-    use std::path::Path;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn v(x: f32, y: f32, z: f32) -> Vertex {
         Vertex::at(Vec3::new(x, y, z))

@@ -1,6 +1,7 @@
 use super::*;
 use crate::app::information_dialog::InformationDialog;
 use crate::app::settings::about::ABOUT_DIALOG_ID;
+use crate::ui::modal_surface::show_information_modal;
 
 fn information_modal_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> bool {
     let id = egui::Id::new("information-modal-backdrop-contract");
