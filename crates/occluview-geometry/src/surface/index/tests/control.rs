@@ -6,7 +6,7 @@ use crate::surface::{
     BuildOutcome, CancelFlag, GeometryControl, GeometryLimits, GeometryStop, QueryOutcome,
     SurfaceIndex, SurfaceQueryScratch,
 };
-use super::super::radical_inverse;
+use super::super::samples::radical_inverse;
 use super::support::{awkward_mesh, brute_nearest, plane, soup};
 
 #[test]
