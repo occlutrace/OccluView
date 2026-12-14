@@ -46,7 +46,7 @@ pub(super) struct LiveKinematics {
     pub keep_candidates: u32,
     pub weighted: u32,
     pub proposals: u32,
-    /// `nx/ny/nz` carry the local sheet push direction for Add/Remove.
+    /// `nx/ny/nz` carry the local sheet push direction for Deposit and Erode.
     pub local_normal: bool,
     pub hit_sheet: bool,
     pub nx: f32,

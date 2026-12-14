@@ -115,7 +115,7 @@ impl MarkedRegion {
                 }
             }
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "mean marked edge length narrowed to f32")]
         let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
         let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
         if !(margin.is_finite() && margin > 0.0) {

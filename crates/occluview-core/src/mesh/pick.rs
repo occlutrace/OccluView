@@ -4,7 +4,7 @@ use super::bvh::{DirtyVertexRay, TriangleBvh};
 use super::{LiveRayPick, Mesh, MeshKind, Vertex};
 
 impl Mesh {
-    /// Nearest triangle hit along a ray in mesh-local millimeters; `direction` need not be normalized.
+    /// Nearest triangle hit along a ray in mesh-local millimeters. Returns the triangle index and hit point; only hits in front of the origin are returned and `direction` need not be normalized. `keep` filters candidate hit points, returning `true` to accept one.
     pub fn pick_ray_local<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
@@ -19,7 +19,7 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Nearest hit against live editor geometry; the picking tree must already be warm.
+    /// Nearest hit against live editor geometry; the picking tree must already be warm (`None` when it is not). Returns the triangle index and hit point. Returns `None` when the mesh is not a triangle mesh or has no indices, `query.vertices` is shorter than the mesh, or `query.indices` is not whole triangles; corners past the index buffer or vertex slice are skipped. `keep` filters candidate hit points, returning `true` to accept one.
     pub fn pick_ray_local_with_vertices<K>(
         &self,
         query: LiveRayPick<'_>,
@@ -41,7 +41,7 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Unit normal of `triangle` from live vertices and mesh indices, or `None` if it cannot be formed.
+    /// Unit normal of `triangle` from live vertices and mesh indices, with the contract of [`Mesh::triangle_normal_local_with_geometry`].
     #[must_use]
     pub fn triangle_normal_local_with_vertices(
         &self,
@@ -51,7 +51,7 @@ impl Mesh {
         self.triangle_normal_local_with_geometry(vertices, &self.indices, triangle)
     }
 
-    /// Unit normal of `triangle` from the given vertices and indices.
+    /// Right-hand unit normal `(b - a) x (c - a)` of `triangle` in mesh-local coordinates; `None` when `vertices` is shorter than the mesh vertex count, `indices` is not whole triangles, the triangle ordinal is out of range, or the corners are collinear.
     #[must_use]
     pub fn triangle_normal_local_with_geometry(
         &self,

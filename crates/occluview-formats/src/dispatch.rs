@@ -28,7 +28,7 @@ pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatEr
 pub struct LoadedMesh {
     /// Mesh geometry including any attached texture.
     pub mesh: Mesh,
-    /// Format detected from the extension and bytes.
+    /// Format kind the bytes were dispatched as.
     pub kind: FormatKind,
     /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,
@@ -118,7 +118,8 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
     })
 }
 
-/// Read `bytes` using `extension` to pick the reader, with reconstructed shading.
+/// Read `bytes` with reconstructed shading; lowercase `extension` without a leading
+/// dot picks the reader only when the magic bytes do not decide.
 ///
 /// # Errors
 /// Fails when probing, the memory estimate, or the reader fails.
@@ -126,7 +127,8 @@ pub fn dispatch_by_extension(extension: &str, bytes: &[u8]) -> Result<Mesh, Form
     dispatch_by_extension_shaded(extension, bytes, crate::MeshShading::Reconstructed)
 }
 
-/// Read `bytes` using `extension` to pick the reader and the requested shading.
+/// Read `bytes` with the requested shading; lowercase `extension` without a leading
+/// dot picks the reader only when the magic bytes do not decide.
 ///
 /// # Errors
 /// Fails when probing, the memory estimate, or the reader fails.

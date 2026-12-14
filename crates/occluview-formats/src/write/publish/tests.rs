@@ -125,6 +125,28 @@ fn a_publish_without_link_support_still_never_replaces_a_destination() {
     );
 }
 
+#[cfg(not(windows))]
+#[test]
+fn publishing_a_new_export_keeps_the_destination_and_temporary_on_collision() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let temporary = directory.path().join("staged.tmp");
+    let destination = directory.path().join("scan.obj");
+    std::fs::write(&temporary, b"new export").expect("stage temporary");
+    std::fs::write(&destination, b"existing export").expect("seed destination");
+
+    let error = publish_new_export_file(&temporary, &destination)
+        .expect_err("an existing destination must not be replaced");
+    assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(
+        std::fs::read(&destination).expect("read destination"),
+        b"existing export"
+    );
+    assert_eq!(
+        std::fs::read(&temporary).expect("read temporary"),
+        b"new export"
+    );
+}
+
 // Only AlreadyExists skips the copy fallback.
 #[cfg(not(windows))]
 #[test]
@@ -143,4 +165,22 @@ fn a_link_collision_stays_classified_and_other_failures_fall_back() {
             "{kind:?} means the filesystem could not link, so the fallback applies"
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_missing_path_and_a_dangling_link_resolve_to_the_missing_target() {
+    use std::os::unix::fs::symlink;
+    let directory = tempfile::tempdir().expect("directory");
+    let missing = directory.path().join("missing.obj");
+    assert_eq!(
+        resolve_overwrite_destination(&missing).expect("missing path"),
+        missing
+    );
+    let link = directory.path().join("link.obj");
+    symlink("missing.obj", &link).expect("dangling link");
+    assert_eq!(
+        resolve_overwrite_destination(&link).expect("dangling link"),
+        missing
+    );
 }

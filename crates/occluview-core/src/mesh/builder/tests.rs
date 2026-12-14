@@ -230,6 +230,22 @@ fn corner_uvs_do_not_turn_an_out_of_range_index_into_a_copy() {
 }
 
 #[test]
+fn out_of_range_indices_do_not_declare_a_uv_channel() {
+    let mut builder = MeshBuilder::new().as_point_cloud();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 0, 3);
+    builder.set_corner_uvs(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]);
+    assert!(
+        !builder
+            .build()
+            .expect("point clouds skip index validation")
+            .has_uvs()
+    );
+}
+
+#[test]
 fn a_declared_uv_channel_counts_even_when_every_coordinate_is_zero() {
     let mut marked = corner_mesh();
     marked.mark_texture_coordinates();

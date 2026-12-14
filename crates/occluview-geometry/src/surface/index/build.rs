@@ -27,8 +27,9 @@ fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
 
 impl SurfaceIndex {
     /// Weld triangle corners by exact position bits with signed zero canonicalized, keep
-    /// non-degenerate facets (zero-area facets become edge connectors), group connected
-    /// components, then fill buckets and the coarse gap map. `None` if no kept facet remains.
+    /// facets whose double area exceeds `MIN_DOUBLE_AREA` (at or below become edge connectors),
+    /// group connected kept facets into components, then fill buckets and the coarse gap map.
+    /// `None` if no kept facet remains.
     #[allow(clippy::cast_precision_loss)]
     #[expect(
         clippy::too_many_lines,
@@ -184,7 +185,8 @@ impl SurfaceIndex {
         drop(sizes);
         drop(positions);
         drop(roots);
-        // Scratch is dropped; keep accounting for the arrays that remain resident.
+        // Scratch is dropped; charge resident arrays: 256 bytes per allocated triangle slot for
+        // facet, topology and component arrays, 16 per dense vertex normal, 4096 fixed overhead.
         let resident = corners
             .capacity()
             .saturating_mul(256)

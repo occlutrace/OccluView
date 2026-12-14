@@ -11,12 +11,7 @@ impl Mesh {
     /// Rebuild from new geometry, keeping the name and texture; `None` on invalid indices.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
-        if indices.is_empty()
-            || !indices.len().is_multiple_of(3)
-            || indices
-                .iter()
-                .any(|&index| index as usize >= vertices.len())
-        {
+        if indices.is_empty() {
             return None;
         }
         let mut mesh =

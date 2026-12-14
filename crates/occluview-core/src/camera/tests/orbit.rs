@@ -238,6 +238,25 @@ fn orbit_by_ignores_non_finite_and_zero_deltas() {
 }
 
 #[test]
+fn orbit_by_ignores_a_non_finite_yaw_delta_and_applies_the_pitch_delta() {
+    let mut camera = Camera {
+        distance: 100.0,
+        yaw: 0.4,
+        pitch: 0.2,
+        ..Camera::default()
+    };
+
+    camera.orbit_by(f32::NAN, 0.25);
+
+    assert_eq!(camera.yaw, 0.4);
+    assert!(
+        (camera.pitch - 0.45).abs() < 1e-6,
+        "pitch={}",
+        camera.pitch
+    );
+}
+
+#[test]
 fn orbit_view_and_trackball_ignore_non_finite_input() {
     let mut camera = Camera {
         distance: 100.0,

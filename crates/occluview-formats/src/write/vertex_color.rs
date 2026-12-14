@@ -2,7 +2,7 @@ use occluview_core::{Mesh, MeshKind, MeshTexture};
 
 use super::{MeshWriteOptions, Rgba8};
 
-/// One RGBA per vertex in mesh order, bilinear from the atlas; `None` unless the options request vertex colors and texture, the mesh is a triangle mesh with UVs and at least one face, and the attached texture buffer matches its dimensions.
+/// One RGBA per vertex in mesh order, bilinear from the atlas; `None` unless the options request vertex colors and texture, the mesh is a triangle mesh with UVs and at least one face, and the texture has nonzero width and height with `rgba.len() == width * height * 4`.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<Rgba8>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;

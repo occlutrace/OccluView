@@ -230,6 +230,20 @@ fn surface_split_caps_nested_connector_surfaces_as_a_planar_ring() {
         assert_closed_manifold(part);
         assert!(part.vertices.iter().all(|vertex| vertex.position[0].abs() >= 0.024_999));
     }
+    assert!(
+        result
+            .part_a
+            .vertices
+            .iter()
+            .all(|vertex| vertex.position[0] >= 0.024_999)
+    );
+    assert!(
+        result
+            .part_b
+            .vertices
+            .iter()
+            .all(|vertex| vertex.position[0] <= -0.024_999)
+    );
     assert_eq!(result.report.part_a_cut_loops, 2);
     assert_eq!(result.report.part_b_cut_loops, 2);
 }

@@ -5,59 +5,11 @@ use std::collections::HashSet;
 
 use glam::{DVec3, Vec3};
 
-use super::cap_support::TakenTriangles;
+use super::cap_support::{TakenTriangles, VertexTriangleIncidence};
 use super::MeshEditBuffers;
 
 /// Margin on the normalized segment parameter and barycentrics that still counts as boundary.
 const PIERCE_EPSILON: f64 = 1e-9;
-
-/// Vertex-to-triangle incidence: `offsets[v]..offsets[v + 1]` indexes `data`.
-pub(super) struct VertexTriangleIncidence {
-    offsets: Vec<usize>,
-    data: Vec<usize>,
-}
-
-impl VertexTriangleIncidence {
-    /// Build from whole triangles; a trailing partial triangle and out-of-range indices are ignored.
-    pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
-        let vertex_count = mesh.vertices.len();
-        let mut counts = vec![0_usize; vertex_count + 1];
-        for tri in mesh.indices.as_chunks::<3>().0 {
-            for &index in tri {
-                let vertex = index as usize;
-                if vertex < vertex_count {
-                    counts[vertex + 1] += 1;
-                }
-            }
-        }
-        for slot in 1..counts.len() {
-            counts[slot] += counts[slot - 1];
-        }
-        let mut data = vec![0_usize; *counts.last().unwrap_or(&0)];
-        let mut cursor = counts.clone();
-        for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-            for &index in tri {
-                let vertex = index as usize;
-                if vertex < vertex_count {
-                    data[cursor[vertex]] = triangle;
-                    cursor[vertex] += 1;
-                }
-            }
-        }
-        Self {
-            offsets: counts,
-            data,
-        }
-    }
-
-    /// Triangle slots that use `vertex`, ascending; empty when `vertex` is out of range.
-    pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
-        if vertex >= self.offsets.len().saturating_sub(1) {
-            return &[];
-        }
-        &self.data[self.offsets[vertex]..self.offsets[vertex + 1]]
-    }
-}
 
 /// One candidate cap in local indices: rim positions first, then generated vertices.
 pub(super) struct CapCandidate<'a> {
