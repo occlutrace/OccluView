@@ -435,3 +435,35 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
         "the next frame remains available for one real detent"
     );
 }
+
+#[test]
+fn a_non_finite_wheel_delta_does_not_step_the_brush() {
+    let ctx = egui::Context::default();
+    let ctrl = egui::Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    overlay::set_sculpt_strength(
+        &ctx,
+        SceneKey::INITIAL,
+        SculptToolKind::AddRemove,
+        0.35,
+    );
+    for delta in [f32::NAN, f32::NAN, f32::INFINITY] {
+        let mut claimed = false;
+        ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, delta)), |ui| {
+            claimed = super::wheel::apply_sculpt_wheel_settings(
+                ui.ctx(),
+                SceneKey::INITIAL,
+                Some(SculptToolKind::AddRemove),
+            );
+        })
+        .drop_without_applying_deltas();
+        assert!(claimed, "a non-finite wheel frame stays claimed");
+    }
+    assert_eq!(
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
+        0.35,
+        "a non-finite wheel delta must not step the brush"
+    );
+}

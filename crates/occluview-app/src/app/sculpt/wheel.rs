@@ -103,7 +103,7 @@ fn collect_sculpt_wheel_notches(
             }
             consumed = true;
             let scroll = if delta.y == 0.0 { delta.x } else { delta.y };
-            if scroll == 0.0 {
+            if !scroll.is_finite() || scroll == 0.0 {
                 continue;
             }
             // Positive delta increases the brush parameter; egui-winit keeps native scroll signs.
