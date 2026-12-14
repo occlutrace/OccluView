@@ -3,4 +3,4 @@ mod handler;
 mod theme;
 mod window;
 
-pub(super) use handler::{PreviewHandler, PreviewHandler_Impl};
+pub(super) use handler::PreviewHandler;

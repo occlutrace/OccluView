@@ -189,7 +189,12 @@ struct ProcessContext {
 }
 
 impl Event {
-    const fn without_error(input: EventInput, outcome: Outcome, process: ProcessContext) -> Self {
+    const fn new(
+        input: EventInput,
+        outcome: Outcome,
+        error_class: ErrorClass,
+        process: ProcessContext,
+    ) -> Self {
         Self {
             timestamp_unix_ms: process.timestamp_unix_ms,
             process_id: process.process_id,
@@ -197,22 +202,17 @@ impl Event {
             stage: input.stage,
             outcome,
             adapter: input.adapter,
-            error_class: ErrorClass::None,
+            error_class,
             elapsed_ms: input.elapsed_ms,
         }
     }
 
+    const fn without_error(input: EventInput, outcome: Outcome, process: ProcessContext) -> Self {
+        Self::new(input, outcome, ErrorClass::None, process)
+    }
+
     const fn failure(input: EventInput, error_class: ErrorClass, process: ProcessContext) -> Self {
-        Self {
-            timestamp_unix_ms: process.timestamp_unix_ms,
-            process_id: process.process_id,
-            component: input.component,
-            stage: input.stage,
-            outcome: Outcome::Failed,
-            adapter: input.adapter,
-            error_class,
-            elapsed_ms: input.elapsed_ms,
-        }
+        Self::new(input, Outcome::Failed, error_class, process)
     }
 
     /// One JSON object in a fixed field order, terminated by `\n`; keys and enum
