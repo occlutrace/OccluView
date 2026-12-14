@@ -1,22 +1,32 @@
 //! Cap shape: the surface that carries the scan across a hole.
 //! Does not refine the cap or touch the scan.
 
-use super::cap_refine::RefinedCap;
-use crate::numeric::count_as_f32;
 use glam::Vec3;
 
+use super::cap_refine::RefinedCap;
+use crate::numeric::count_as_f32;
+
+/// Most relaxation sweeps per level.
 const MAX_FAIR_SWEEPS: usize = 160;
+/// Stop when no vertex moves more than this fraction of the cap scale.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
+/// Clamp on a triangle's cotangents; near-degenerate triangles would otherwise
+/// dominate the hinge weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
+/// Scan-side hinge data for one rim edge: the cotangent conormal of the scan
+/// triangle across the edge and that triangle's area.
 #[derive(Copy, Clone, Debug, Default)]
 pub(super) struct RimSupport {
+    /// Cotangent-weighted conormal across the rim edge; not normalized.
     pub(super) conormal: Vec3,
-    pub(super) area: f32,
+    /// Area of the scan triangle in mm²; zero when there is none.
+    area: f32,
 }
 
 impl RimSupport {
-    /// Scan support across the rim edge `from..to`.
+    /// Build from the scan triangle `[from, to, apex]` across the rim edge
+    /// `from..to`; zero for a degenerate or non-finite triangle.
     pub(super) fn across(from: Vec3, to: Vec3, apex: Vec3) -> Self {
         CotangentFrame::at([from, to, apex]).map_or_else(Self::default, |face| Self {
             conormal: face.cotangents[0] * (apex - to) + face.cotangents[1] * (apex - from),
@@ -53,14 +63,16 @@ impl CotangentFrame {
     }
 }
 
+/// Fairing mode at the rim: `Tangent` adds the scan's across-rim conormal to
+/// the bending energy; `Position` uses the rim positions alone.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Continuity {
     Tangent,
     Position,
 }
 
-/// Positions of the generated vertices of `cap`. `rim` is in ring order;
-/// `support[i]` spans the edge to vertex `i + 1`.
+/// Positions of the generated vertices of `cap`, in `cap.generated` order.
+/// `rim` is in ring order; `support[i]` spans the edge to vertex `i + 1`.
 pub(super) fn shape_cap(
     rim: &[Vec3],
     cap: &RefinedCap,
@@ -132,7 +144,8 @@ struct LevelHinges {
     weights: Vec<f32>,
     fixed: Vec<Vec3>,
     offsets: Vec<usize>,
-    corners: Vec<(usize, f32)>,
+    /// Per-vertex `(hinge, coefficient)` pairs in compressed row order.
+    hinge_terms: Vec<(usize, f32)>,
 }
 
 impl LevelHinges {
@@ -228,7 +241,7 @@ impl LevelHinges {
             weights,
             fixed,
             offsets,
-            corners: entries
+            hinge_terms: entries
                 .into_iter()
                 .map(|(_, hinge, coefficient)| (hinge, coefficient))
                 .collect(),
@@ -241,14 +254,14 @@ impl LevelHinges {
         let mut bend = self.fixed.clone();
         for (vertex, &position) in positions.iter().enumerate() {
             for &(hinge, coefficient) in
-                &self.corners[self.offsets[vertex]..self.offsets[vertex + 1]]
+                &self.hinge_terms[self.offsets[vertex]..self.offsets[vertex + 1]]
             {
                 bend[hinge] += coefficient * position;
             }
         }
         let curvature: Vec<f32> = (0..count)
             .map(|vertex| {
-                self.corners[self.offsets[vertex]..self.offsets[vertex + 1]]
+                self.hinge_terms[self.offsets[vertex]..self.offsets[vertex + 1]]
                     .iter()
                     .map(|&(hinge, coefficient)| self.weights[hinge] * coefficient * coefficient)
                     .sum()
@@ -261,9 +274,9 @@ impl LevelHinges {
                 if !(curvature[vertex].is_finite() && curvature[vertex] > 0.0) {
                     continue;
                 }
-                let corners = &self.corners[self.offsets[vertex]..self.offsets[vertex + 1]];
+                let terms = &self.hinge_terms[self.offsets[vertex]..self.offsets[vertex + 1]];
                 let mut slope = Vec3::ZERO;
-                for &(hinge, coefficient) in corners {
+                for &(hinge, coefficient) in terms {
                     slope += self.weights[hinge] * coefficient * bend[hinge];
                 }
                 let step = -slope / curvature[vertex];
@@ -271,7 +284,7 @@ impl LevelHinges {
                     continue;
                 }
                 positions[vertex] += step;
-                for &(hinge, coefficient) in corners {
+                for &(hinge, coefficient) in terms {
                     bend[hinge] += coefficient * step;
                 }
                 max_move = max_move.max(step.length());
