@@ -432,11 +432,14 @@ fn large_content_keys_track_geometry_across_moments_and_copies() {
         morning, evening,
         "a later scan must not share an earlier scan's pixels"
     );
-    let copied = file_content_key_from_path(&path);
+    drop(file);
+    let copy_path = fixtures::write_temp_fixture("stl", b"");
+    fs::copy(&path, &copy_path).expect("copy the large fixture");
+    let copied = file_content_key_from_path(&copy_path);
     assert_eq!(
         copied, evening,
         "identical large copies must share one decode"
     );
-    drop(file);
+    let _ = fs::remove_file(copy_path);
     let _ = fs::remove_file(path);
 }

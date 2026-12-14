@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
+use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
 use crate::placeholder::{placeholder_thumbnail_kind, PlaceholderKind};
 use occluview_formats::FormatKind;
 
@@ -75,6 +76,10 @@ fn finite_nonzero_triangles_load_at_extreme_scales() {
 fn stl_far_outlier_above_gate_thumbnails_solid_through_public_entry_point() {
     let spec = spec_256();
     let bytes = fixtures::dense_binary_stl_sphere_with_far_outlier(44 * 1024 * 1024);
+    assert!(
+        bytes.len() as u64 > THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
+        "the fixture must be above the canonical-reader cutoff"
+    );
     let pixels = render_thumbnail_or_placeholder(Some("stl"), &bytes, spec);
 
     assert_ne!(pixels, placeholder_thumbnail(spec));

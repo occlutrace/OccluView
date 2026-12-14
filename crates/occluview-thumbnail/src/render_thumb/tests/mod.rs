@@ -22,7 +22,7 @@ use super::preflight::{
     prepare_stream_thumbnail_render,
 };
 use super::stream::render_stream_thumbnail_worker;
-use support::wait_for_thumbnail_file_cache;
+use super::test_support::wait_for_thumbnail_file_cache;
 
 mod api;
 mod attempts;
@@ -35,7 +35,6 @@ mod framing;
 mod job_lanes;
 mod placeholder_ladder;
 mod robustness;
-pub(super) mod support;
 
 // Render deadline for the large fixtures; timeout behavior has dedicated tests.
 const LARGE_FIXTURE_RENDER_TIMEOUT: Duration = Duration::from_secs(30);

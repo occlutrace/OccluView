@@ -38,6 +38,9 @@ mod request;
 mod stream;
 
 #[cfg(test)]
+mod test_support;
+
+#[cfg(test)]
 #[allow(clippy::cast_possible_wrap, clippy::cast_precision_loss)]
 mod tests;
 

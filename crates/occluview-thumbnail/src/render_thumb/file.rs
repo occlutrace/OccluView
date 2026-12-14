@@ -21,7 +21,7 @@ use super::preflight::{
     prepare_file_thumbnail_render,
 };
 #[cfg(test)]
-use super::tests::support::notify_thumbnail_file_cache_changed;
+use super::test_support::notify_thumbnail_file_cache_changed;
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
