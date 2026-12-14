@@ -128,21 +128,11 @@ pub(crate) fn camera_looking_at_origin() -> GpuCamera {
     )
 }
 
+/// Identity model with `tint` and `opacity` applied.
 pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
         tint,
         opacity,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
         ..GpuMeshUniform::identity()
     }
 }
