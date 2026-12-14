@@ -2,6 +2,10 @@
 //! re-export the path-based file readers; [`LoadedMesh`] keeps the probed kind and
 //! the unit policy with the mesh.
 
+use std::path::Path;
+
+use occluview_core::Mesh;
+
 use crate::error::FormatError;
 use crate::memory::{check_estimate, estimate_file_peak_bytes};
 use crate::probe::FormatKind;
@@ -12,9 +16,6 @@ pub use crate::read::{
     read_files_with_memory_budget, read_opened_file_bytes_with_limit,
 };
 use crate::units::{UnitInterpretation, policy_for};
-
-use occluview_core::Mesh;
-use std::path::Path;
 
 /// Read `bytes` as `kind` with reconstructed shading.
 ///

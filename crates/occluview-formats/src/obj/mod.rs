@@ -4,9 +4,11 @@
 //! directives are ignored; a file without `f` becomes a point cloud of its `v`
 //! lines.
 
-use crate::error::FormatError;
 use glam::Vec3;
+
 use occluview_core::{Mesh, MeshBuilder};
+
+use crate::error::FormatError;
 
 mod parse;
 

@@ -10,9 +10,11 @@
     reason = "OBJ indices are i64 and color channels parse as i32 or f32"
 )]
 
-use crate::error::FormatError;
 use glam::Vec3;
+
 use occluview_core::MeshBuilder;
+
+use crate::error::FormatError;
 
 /// Parse a `v` line into a position and an optional RGB color. Three extra
 /// tokens are channels: integers `0..=255` or floats `0.0..=1.0`, clamped to
