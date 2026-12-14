@@ -35,6 +35,7 @@ impl ReplayState<'_> {
         true
     }
 
+    /// Simulate one event forward for validation; `None` on any mismatch.
     fn forward(&mut self, journal: &TopoJournal, event: TopoEvent) -> Option<()> {
         match event {
             TopoEvent::AddedVert(index) => {
@@ -74,6 +75,7 @@ impl ReplayState<'_> {
         Some(())
     }
 
+    /// Simulate one event backward for validation; `None` on any mismatch.
     fn inverse(&mut self, journal: &TopoJournal, event: TopoEvent) -> Option<()> {
         match event {
             TopoEvent::AddedVert(index) => {
@@ -115,11 +117,13 @@ impl ReplayState<'_> {
 }
 
 impl SculptSession {
-    /// Check that `journal` replays cleanly in `redo`'s direction; does not mutate the session.
+    /// Check that `journal` replays cleanly in `redo`'s direction from the current session
+    /// state; `false` on any mismatch, without mutating the session.
     pub(crate) fn topology_history_is_valid(&self, journal: &TopoJournal, redo: bool) -> bool {
         self.validate_topology_history(journal, redo).is_some()
     }
 
+    /// Return `Some(())` when `journal` is structurally valid for the session state and direction.
     fn validate_topology_history(&self, journal: &TopoJournal, redo: bool) -> Option<()> {
         let base_vertices = u32::try_from(journal.base_verts).ok()?;
         let base_faces = u32::try_from(journal.base_tris).ok()?;
@@ -176,6 +180,8 @@ impl SculptSession {
 }
 
 impl TopoJournal {
+    /// Whether events visit each record once in record order, added origins match added
+    /// faces, every corner and material vertex lies below `end_vertices`, and stored floats are finite.
     fn journal_records_are_well_formed(&self, end_vertices: u32) -> bool {
         let counts = [
             self.added_verts.len(),
@@ -322,7 +328,6 @@ impl SculptSession {
                 self.ray_test_marks.push(0);
                 true
             }
-            // Both directions write back one of the two recorded corner lists.
             (TopoEvent::Rewire(index), direction) => {
                 let Some(rewire) = journal.rewired.get(index as usize) else {
                     return false;
@@ -353,7 +358,6 @@ impl SculptSession {
                 if slot.removed > slot.last {
                     return false;
                 }
-                // Later events are undone, so the prefix ends where this collapse cut it.
                 if self.tris.len() / 3 != slot.last as usize {
                     return false;
                 }
@@ -396,7 +400,6 @@ impl SculptSession {
                 let Some(slot) = journal.collapsed.get(index as usize) else {
                     return false;
                 };
-                // The paired rewire moved the tail face into the removed slot; check the tail.
                 if self.tris.len() / 3 != slot.last as usize + 1 {
                     return false;
                 }
@@ -426,7 +429,6 @@ impl SculptSession {
                 self.live_tris = slot.last;
                 true
             }
-            // Both directions resolve the same two ids before flipping the bitmap.
             (TopoEvent::Retire(index), direction) => {
                 let Some(&group) = journal.retired.get(index as usize) else {
                     return false;
@@ -555,7 +557,6 @@ impl SculptSession {
             }
         }
         self.live_tris = journal.base_live_tris as u32;
-        // A base face left on an appended vertex means the journal is inconsistent.
         {
             let live_verts = journal.base_verts;
             for face in self.tris[..self.live_tris as usize * 3].as_chunks::<3>().0 {
@@ -611,8 +612,9 @@ impl SculptSession {
         true
     }
 
-    /// Redo one stroke's journal in record order. The caller must have accepted it
-    /// with [`Self::topology_history_is_valid`]; an unaddressable corner can panic.
+    /// Redo one stroke's journal in record order. The caller must have accepted it with
+    /// [`Self::topology_history_is_valid`]; an unaddressable corner can panic and a failure
+    /// part way leaves earlier events applied.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_forward(&mut self, journal: &TopoJournal) -> bool {
         if self.verts.len() / 3 != journal.base_verts
