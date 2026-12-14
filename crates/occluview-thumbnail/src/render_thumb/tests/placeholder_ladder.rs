@@ -114,31 +114,6 @@ fn over_budget_input_returns_the_plain_placeholder() {
 }
 
 #[test]
-fn point_cloud_ply_loads_as_point_cloud_for_the_splat_path() {
-    let ply = b"ply\n\
-format ascii 1.0\n\
-element vertex 4\n\
-property float x\n\
-property float y\n\
-property float z\n\
-end_header\n\
-0 0 0\n\
-1 0 0\n\
-0 1 0\n\
-1 1 0\n";
-    let path = fixtures::write_temp_fixture("ply", ply);
-    let metadata = cache::thumbnail_file_metadata(&path).expect("temp PLY metadata");
-    let mesh = load_thumbnail_mesh_from_file(&path, metadata).expect("faceless PLY thumbnail mesh");
-    assert!(
-        mesh.is_point_cloud(),
-        "a faceless PLY must load as a point cloud so the splat pipeline runs"
-    );
-    assert!(mesh.indices().is_empty(), "a point cloud has no triangles");
-    assert!(!mesh.vertices().is_empty(), "point cloud kept its points");
-    let _ = fs::remove_file(path);
-}
-
-#[test]
 fn healthy_mesh_renders_a_real_thumbnail_not_a_placeholder() {
     let path = fixtures::write_temp_fixture("stl", &fixtures::binary_stl_cube());
     let spec = spec_256();

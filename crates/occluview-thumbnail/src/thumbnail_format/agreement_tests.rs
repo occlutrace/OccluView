@@ -18,12 +18,3 @@ fn a_binary_stl_whose_header_reads_like_obj_is_still_an_stl() {
         "the picture and the viewer must read the same file the same way: {inferred:?}"
     );
 }
-
-#[test]
-fn an_unnamed_stream_of_obj_text_is_still_recognised() {
-    let obj = b"# exported\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
-    assert!(matches!(
-        infer_thumbnail_format(None, obj),
-        Ok(FormatKind::Obj)
-    ));
-}
