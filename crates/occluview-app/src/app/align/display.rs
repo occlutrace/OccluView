@@ -1,19 +1,19 @@
-//! Attach and upload per-vertex alignment colours without replacing scene
-//! geometry. An overlay lives on the live scene entry, never in the mesh's own
-//! vertex colours, so an export does not capture it.
+//! Attach, upload, and fade per-vertex alignment overlays without replacing
+//! scene geometry. An overlay lives on the live scene entry, never in the mesh's
+//! own vertex colors, so an export does not capture it.
 
 use std::sync::Arc;
 
 use occluview_core::SceneMeshId;
 use occluview_render::PreparedSceneTopology;
 
+use super::super::SceneContext;
 use super::layer_of;
 
 /// Opacity of the other scan while the deviation map is up.
 const GHOST_OPACITY: f32 = 0.16;
 
-use super::super::SceneContext;
-
+/// The overlay drawn on the live scene: a measured map, brush marks, or none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignOverlay {
     #[default]
@@ -23,7 +23,8 @@ pub(crate) enum AlignOverlay {
 }
 
 impl SceneContext<'_> {
-    /// Attach the measured colours to the mapped layer. The upload is left to viewport sync.
+    /// Attach the measured colors to the moving layer and fade the fixed one.
+    /// The next renderer sync uploads them.
     pub(in crate::app) fn apply_deviation_colors(&mut self, colors: Vec<[u8; 4]>) -> bool {
         let Some(layer) = self.tools.align.tool.moving_layer() else {
             return false;
@@ -35,7 +36,11 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Put per-vertex colours on one layer, recording what they mean. Returns whether attached.
+    /// Attach one layer's overlay colors as `Map` or `Marks`.
+    ///
+    /// Returns false when the layer is missing from the live scene or `colors`
+    /// does not hold one entry per vertex. A successful attach queues a full
+    /// overlay upload for the next renderer sync.
     pub(in crate::app) fn attach_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -68,7 +73,9 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Rewrite only the vertices the last dab touched, and upload only those.
+    /// Patch the `touched` vertices of one layer's overlay and upload only those.
+    /// `touched` must be strictly increasing, in range, and one entry per color.
+    /// Returns false when the layer, its buffers or the renderer are unavailable.
     pub(in crate::app) fn patch_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -98,7 +105,7 @@ impl SceneContext<'_> {
             return false;
         }
 
-        // One sorted, in-range index per colour; validate before mutating the scratch buffer.
+        // One sorted, in-range index per color; validate before mutating the scratch buffer.
         if touched.len() != patched.len() {
             return false;
         }
@@ -168,7 +175,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Take one layer's overlay off and restore its own vertex colours.
+    /// Take one layer's overlay off and restore its own vertex colors.
     pub(in crate::app) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align
@@ -193,8 +200,10 @@ impl SceneContext<'_> {
         self.render.invalidation.overlay_tools_changed();
     }
 
-    /// Replace every overlaid layer's uploaded vertex colours without touching the CPU meshes.
-    /// Returns false when a layer has no prepared scene; the caller re-pushes.
+    /// Upload the retained overlay colors for every overlaid layer without
+    /// touching the CPU meshes. Returns true when no overlay is retained, and
+    /// false when a layer or the renderer is not ready for the write, so the
+    /// caller keeps the request pending.
     pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
@@ -214,7 +223,7 @@ impl SceneContext<'_> {
                 continue;
             };
             let topology = PreparedSceneTopology::from_mesh(&entry.mesh);
-            // Reuse the existing buffer; only vertex colours changed.
+            // Reuse the existing buffer; only vertex colors changed.
             let Some(painted) = self.tools.align.painted.repaint(&entry.mesh, &colors) else {
                 wrote = false;
                 continue;
@@ -228,7 +237,8 @@ impl SceneContext<'_> {
         wrote
     }
 
-    /// Drop every overlay and restore the meshes' own colours.
+    /// Drop every overlay and its stats, unghost the companion scan, and restore
+    /// the meshes' own colors.
     pub(in crate::app) fn clear_deviation_overlay(&mut self) {
         self.tools.align.overlay = AlignOverlay::Nothing;
         self.unghost_layers();
@@ -259,11 +269,12 @@ impl SceneContext<'_> {
         self.render.invalidation.overlay_tools_changed();
     }
 
+    /// Whether any layer still carries overlay colors a renderer rebuild must re-upload.
     pub(in crate::app) fn align_overlay_is_up(&self) -> bool {
         !self.tools.align.overlay_colors.is_empty()
     }
 
-    /// Put the meshes' own vertex colours back on the GPU for `layers`; no other layer.
+    /// Put the meshes' own vertex colors back on the GPU for `layers`; no other layer.
     fn restore_layer_colors(&mut self, layers: &[SceneMeshId]) {
         if layers.is_empty() {
             return;
