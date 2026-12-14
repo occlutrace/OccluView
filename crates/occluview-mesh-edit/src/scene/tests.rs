@@ -212,7 +212,7 @@ fn intersecting_section_keeps_a_local_offset_beyond_f32_range() {
         .iter()
         .flat_map(|line| &line.points)
     {
-        // One model unit of slack: the fixture coordinates sit near the f32 limit.
+        // One world-space unit of slack: the fixture coordinates sit near the f32 limit.
         assert!((normal.as_dvec3().dot(*point) - f64::from(plane.distance)).abs() < 1.0);
     }
 }
