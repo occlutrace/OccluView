@@ -90,7 +90,7 @@ fn find_void_container(
             "inward shell has no positive volume",
         ));
     }
-    // Fraction of the void volume, not the millimeter tolerance of the disc split.
+    // Tolerance as a fraction of the void volume.
     let tolerance = void_volume * 1.0e-8;
     let mut container = None;
     for (index, solid) in solids.iter().enumerate() {
