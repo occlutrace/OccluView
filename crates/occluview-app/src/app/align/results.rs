@@ -306,7 +306,6 @@ impl SceneContext<'_> {
     pub(in crate::app) fn settle_align_tab_change(&mut self) {
         // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
-        self.abandon_align_drag();
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
