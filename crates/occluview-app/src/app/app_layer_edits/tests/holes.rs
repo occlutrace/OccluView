@@ -1,7 +1,16 @@
 //! Close-Holes tests.
 
-use super::*;
-use occluview_core::CoreError;
+use glam::Vec3;
+
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
+use occluview_mesh_edit::FaceSelection;
+
+use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test;
+use crate::edit_mode::{EditModeController, StructuralHistoryStep};
+use crate::layer_actions::LayerContextAction;
+
+use super::super::whole_mesh::{apply_layer_mesh_edit, close_holes_in_mesh};
+use super::{request, vertex};
 
 fn scene_with_a_funnel() -> Option<Scene> {
     let mut vertices = Vec::new();
@@ -56,7 +65,7 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
     let before = scene.meshes()[0].mesh.triangle_count();
 
     let no_selection =
-        super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None);
+        apply_layer_mesh_edit(&mut scene, request, None);
     assert!(no_selection.is_ok());
     let Ok((no_selection_apply, no_selection_report)) = no_selection else {
         panic!("required test setup or expected result was missing");
@@ -69,7 +78,7 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), before);
 
     let selection = bottom_rim_selection();
-    let selected = super::super::whole_mesh::apply_layer_mesh_edit(
+    let selected = apply_layer_mesh_edit(
         &mut scene,
         request,
         Some(&selection),
@@ -94,7 +103,7 @@ fn close_holes_without_selection_is_a_noop() {
     };
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
     let before = scene.meshes()[0].mesh.indices().to_vec();
-    let result = super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None);
+    let result = apply_layer_mesh_edit(&mut scene, request, None);
     assert!(result.is_ok());
     let Ok((apply, report)) = result else {
         panic!("required test setup or expected result was missing");
@@ -197,7 +206,7 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
         scene.add(SceneMesh::new(mesh));
         let request = request(&scene, 0, LayerContextAction::CloseHoles);
         let selection = FaceSelection::new(vec![true; 5]);
-        let close_result = super::super::whole_mesh::close_holes_in_mesh(
+        let close_result = close_holes_in_mesh(
             &scene.meshes()[0].mesh,
             &selection,
             None,
@@ -221,12 +230,12 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
             );
             assert_eq!(controller.undo_len(), 1);
             let restored = controller.undo_last_scene_edit(&scene, request.layer_id);
-            let crate::edit_mode::StructuralHistoryStep::Restored(restored) = restored else {
+            let StructuralHistoryStep::Restored(restored) = restored else {
                 panic!("a single undo restores the original surface");
             };
             assert_eq!(restored.meshes()[0].mesh.triangle_count(), 5);
         } else {
-            let (apply, _) = super::super::whole_mesh::apply_layer_mesh_edit(
+            let (apply, _) = apply_layer_mesh_edit(
                 &mut scene,
                 request,
                 Some(&selection),
