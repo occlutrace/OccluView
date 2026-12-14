@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use super::super::{egui, SceneContext};
+use super::super::SceneContext;
 use super::input::{
     collect_sculpt_pointer_events, pointer_changed, SculptDispatchResult, SculptEventState,
     SculptFrameState, SculptPointerEvent, SculptPointerInput, SculptRaySample,
@@ -12,6 +12,7 @@ use super::input::{
 };
 use crate::sculpt::sculpt_kernel::BrushRayStep;
 use crate::sculpt::sculpt_tool::{PendingSculptPress, StrokeState, HOLD_DAB_INTERVAL_SEC};
+use eframe::egui;
 
 impl SceneContext<'_> {
     /// Returns `true` while the primary button drives a sculpt this frame.
