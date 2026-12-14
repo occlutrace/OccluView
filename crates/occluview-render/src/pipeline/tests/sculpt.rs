@@ -225,7 +225,7 @@ fn render_sculpt_feedback_ground(
 fn prepare_sculpt_feedback_ground(
     renderer: &crate::Renderer,
     visible: bool,
-) -> (crate::GpuMesh, wgpu::BindGroup) {
+) -> (GpuMesh, wgpu::BindGroup) {
     let device = renderer.device();
     let mesh = Mesh::new(
         None,
