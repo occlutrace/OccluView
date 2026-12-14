@@ -487,7 +487,7 @@ align-commit-done-hint = Ausrichtung behalten und schließen — Scan exportiere
 
 align-map-heatmap = Heatmap
 align-map-heatmap-hint = Einen Scan nach Abstand zum anderen einfärben
-align-map-requires-refine = Zuerst „Best fit matching“ ausführen
+align-map-requires-refine = Zuerst „Best-Fit-Matching“ ausführen
 align-map-max = max
 align-map-min = min
 align-map-not-measured = nicht gemessen
@@ -552,13 +552,13 @@ align-status-pose-refused = Fit fertig, aber der Scan dafür ist nicht mehr verf
 align-status-worker-unavailable = Align-Worker angehalten — Alignment-Tool neu starten
 align-fit-busy = Eine Anpassung läuft bereits — das Fenster wird frei, sobald sie fertig ist
 align-status-measure-dropped = Messung verworfen — Pinsel besitzt die Farben
-align-status-measure-unavailable = Messung nicht angewendet — Scan geändert; Best fit matching erneut ausführen
+align-status-measure-unavailable = Messung nicht angewendet — Scan geändert; Best-Fit-Matching erneut ausführen
 align-status-map-elsewhere = Heatmap entfernt: hier kann sich die Lage ändern — Best-Fit-Matching erneut ausführen, um sie zurückzuholen
 ## Align result status lines.
 
 align-status-measured = Heatmap aktualisiert
 align-status-aligned-points = Auf Punkten ausgerichtet
-align-status-aligned = Nach Punkten ausgerichtet — zuerst „Best fit matching“ ausführen.
+align-status-aligned = Nach Punkten ausgerichtet — zuerst „Best-Fit-Matching“ ausführen.
 align-status-refined = Best fit bereit
 align-status-remeasure = { $reason } — Best-Fit-Matching erneut laufen lassen
 align-status-settings-changed = Matching-Einstellungen geändert
@@ -914,7 +914,7 @@ contact-against = { $subject } gegen { $antagonist }
 contact-unknown-layer = ein Scan, der nicht mehr geöffnet ist
 
 contact-mode-marks = Kontakte
-contact-mode-marks-hint = Wo die Flächen sich berühren, nach Stärke gefärbt — der Rest bleibt frei, wie Artikulationspapier ihn lässt
+contact-mode-marks-hint = Wo die Flächen sich berühren, nach Kontakttiefe gefärbt — der Rest bleibt frei, wie Artikulationspapier ihn lässt
 contact-mode-approach = Annäherung
 contact-mode-approach-hint = Wie nah der Gegenscan überall ist, Belastung eingeschlossen
 
@@ -922,7 +922,7 @@ contact-load-label = belastet ab
 contact-load-suffix = mm
 contact-load-hint = Die Tiefe, ab der diese Skala als voll belastet gilt. Verschieben färbt die bereits gemessene Karte neu — ohne neue Messung.
 contact-flatten = Eine Farbe je Kontakt
-contact-flatten-hint = Jede Kontaktfläche auf ihren tiefsten Punkt reduzieren. Aus behält die Kraftverteilung innerhalb jeder Marke.
+contact-flatten-hint = Jede Kontaktfläche auf ihren tiefsten Punkt reduzieren. Aus behält die Tiefenverteilung innerhalb jeder Marke.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Gemessen gegen
 contact-antagonist-pick-hint = Der nächste Scan wird automatisch gewählt. Wählen Sie eine andere Ebene, um dagegen zu messen.
@@ -947,7 +947,7 @@ contact-status-subject-unusable-hint = Wieder einblenden oder als Dreiecksnetz b
 contact-status-antagonist-unusable = Der Scan, gegen den gemessen wird, lässt sich gerade nicht messen
 contact-status-antagonist-unusable-hint = Wieder einblenden oder als Dreiecksnetz belassen — die Lesung läuft weiter
 contact-status-no-overlap = Die Scans liegen zu weit auseinander
-contact-status-no-overlap-hint = Nichts auf beiden Flächen lag in Reichweite der Lesung. Prüfen, ob die Scans in Okklusion stehen.
+contact-status-no-overlap-hint = Auf keiner der beiden Flächen lag etwas in Reichweite der Lesung. Prüfen, ob die Scans in Okklusion stehen.
 contact-status-no-surface = Einer der beiden Scans hat keine Fläche zum Messen
 contact-status-worker-failed = Die Messung wurde nicht abgeschlossen
 contact-status-failed-hint = Erneut lesen; scheitert es weiter, muss das Paar eventuell zuerst repariert werden.

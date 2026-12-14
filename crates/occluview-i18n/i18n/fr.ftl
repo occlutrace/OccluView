@@ -36,7 +36,7 @@ update-dismiss = Rejeter
 error-open-title = Impossible d’ouvrir le fichier
 error-add-title = Impossible d’ajouter le fichier
 
-## Help surface. Gesture names stay invariant by contract.
+## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Commandes clavier et souris
 help-subtitle = Cette référence correspond aux commandes d’OccluView.

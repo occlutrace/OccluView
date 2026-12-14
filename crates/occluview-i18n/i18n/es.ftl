@@ -36,7 +36,7 @@ update-dismiss = Descartar
 error-open-title = No se puede abrir el archivo
 error-add-title = No se puede añadir el archivo
 
-## Help surface. Gesture names stay invariant by contract.
+## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Controles de teclado y ratón
 help-subtitle = La referencia corresponde a los controles disponibles en OccluView.
@@ -54,9 +54,9 @@ help-section-align-measure = Alineación y medición
 help-section-cut-view = Vista de corte
 help-section-layers-preview = Capas y vista previa del Explorador
 
-help-hintline-navigation = Arrastrar con BRM orbita · MMB desplaza · rueda/pellizco amplía · clic MMB enfoca
-help-hintline-navigation-macos-pan = Arrastrar con BRM orbita · MMB desplaza · scroll del trackpad desplaza · rueda/pellizco amplía · clic MMB enfoca
-help-hintline-navigation-macos-zoom = Arrastrar con BRM orbita · MMB desplaza · scroll del trackpad acerca · rueda/pellizco amplía · clic MMB enfoca
+help-hintline-navigation = Arrastrar con BRM orbita · BCM desplaza · rueda/pellizco amplía · clic BCM enfoca
+help-hintline-navigation-macos-pan = Arrastrar con BRM orbita · BCM desplaza · scroll del trackpad desplaza · rueda/pellizco amplía · clic BCM enfoca
+help-hintline-navigation-macos-zoom = Arrastrar con BRM orbita · BCM desplaza · scroll del trackpad acerca · rueda/pellizco amplía · clic BCM enfoca
 help-hintline-mesh-editing = Clic IZM selecciona · Shift+clic desmarca · rectángulo · Ctrl+Z deshace
 help-hintline-sculpt = IZM esculpe · Shift cambia modo · Shift+rueda tamaño · Ctrl+rueda fuerza
 help-hintline-align = IZM coloca · Ctrl/Command+arrastrar rota · Shift+arrastrar borra · BRM deshace
