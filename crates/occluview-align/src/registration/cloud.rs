@@ -18,6 +18,7 @@ const MIN_DOUBLE_AREA: f64 = 1e-12;
 pub(super) struct Point {
     /// Area-weighted mean position of the patch, in millimeters.
     pub position: DVec3,
+    /// Unit normal of the patch.
     pub normal: DVec3,
     /// Area the patch stands for, in square millimeters.
     pub area: f64,
@@ -257,6 +258,7 @@ impl Cloud {
         cloud
     }
 
+    /// Cloud of the current representatives rebinned at `spacing`, in millimeters.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
         let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {
@@ -373,7 +375,9 @@ impl Cloud {
         }
     }
 
-    /// Distance to the plane of the nearest representative within one spacing beyond `radius`; absent past `radius` or beside the patch.
+    /// Absolute offset along the nearest representative's normal, within
+    /// `radius` plus one spacing; `None` when it exceeds `radius`, the hit is
+    /// more than one and a half spacings beside `position`, or none is found.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
         let point = &self.points[ordinal as usize];
