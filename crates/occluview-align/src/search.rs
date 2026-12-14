@@ -12,12 +12,16 @@ use crate::search_result::{
 };
 use crate::{Rigid, SearchControl};
 
+/// Most triangles per scan accepted for validation and search.
 const MAX_TRIANGLES: usize = 8_000_000;
 
+/// Most vertices per scan accepted for validation and search.
 const MAX_VERTICES: usize = 12_000_000;
 
+/// Most caller seeds accepted for validation and search.
 const MAX_SEEDS: usize = 32;
 
+/// Most landmark pairs accepted for validation and search.
 const MAX_LANDMARKS: usize = 128;
 
 /// Scalars between cancellation checks while positions are validated.
@@ -428,5 +432,38 @@ mod tests {
             InputCheck::Partial { checked: 0, .. }
         ));
         assert_eq!(result.candidates[0].pose, Rigid::IDENTITY);
+    }
+
+    #[test]
+    fn a_non_finite_scalar_in_a_later_seed_reports_its_field_index() {
+        let positions = [0., 0., 0., 1., 0., 0., 0., 1., 0.];
+        let indices = [0, 1, 2];
+        let soup = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: None,
+        };
+        let mesh = MeshInput {
+            soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 0,
+        };
+        let seeds = [
+            Rigid::IDENTITY,
+            Rigid::new(DQuat::IDENTITY, DVec3::new(f64::NAN, 0., 0.)),
+        ];
+        let input = AlignmentInput {
+            moving: mesh,
+            fixed: mesh,
+            landmarks: &[],
+            seeds: &seeds,
+        };
+        assert_eq!(
+            search_alignment(&input, &SearchSettings::default(), &SearchControl::default()),
+            Err(crate::AlignmentInputError::NonFinite {
+                field: crate::InputField::SeedTranslation,
+                index: 3,
+            })
+        );
     }
 }
