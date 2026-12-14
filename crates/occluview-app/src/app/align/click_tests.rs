@@ -2,7 +2,7 @@
 //!
 //! A clicked point and its normal stay in the layer's local frame; the fixed half
 //! reaches the fit in world coordinates, its normal as the inverse transpose.
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
 
 use std::sync::Arc;
 

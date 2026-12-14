@@ -15,7 +15,7 @@ use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 
 use super::*;
-use super::super::test_support::app_with_a_landed_fit;
+use super::super::test_support::{app_with_a_landed_fit, candidate_result};
 
 #[test]
 fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
@@ -305,11 +305,11 @@ fn a_result_the_operator_has_overtaken_is_never_applied() {
     let generation = worker.generation();
     worker.publish_for_tests(
         generation,
-        AlignOutcome::Candidates(fit_tests::candidate_result(first)),
+        AlignOutcome::Candidates(candidate_result(first)),
     );
     worker.publish_for_tests(
         generation,
-        AlignOutcome::Candidates(fit_tests::candidate_result(second)),
+        AlignOutcome::Candidates(candidate_result(second)),
     );
     scene.drain_align_worker(&egui::Context::default());
 

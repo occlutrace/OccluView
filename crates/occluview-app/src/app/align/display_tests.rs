@@ -1,24 +1,9 @@
-#![allow(clippy::expect_used, clippy::panic, clippy::float_cmp)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::*;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::align::test_support::app_with_a_pair;
 use crate::app::OccluViewApp;
 use occluview_core::OverlayKind;
-
-fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
-    let mut app = test_app(name);
-    let mut scene = named_scene("lower", 0.0);
-    let fixed = scene.meshes()[0].id();
-    let moving = push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0]
-        .tools
-        .align
-        .tool
-        .imply_pair(&[moving, fixed]);
-    (app, moving, fixed)
-}
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::SceneMesh {
     app.workspace.scenes[0]
