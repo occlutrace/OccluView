@@ -70,6 +70,7 @@ fn files_are_batched_by_byte_budget_and_parallelism() {
     assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
     assert!(import_batches(&[], 1024, 2).is_empty());
     assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
+    assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
 }
 
 #[test]
@@ -117,10 +118,10 @@ fn read_file_bytes_returns_extension_and_contents() {
 
 #[test]
 fn read_file_bytes_dispatches_with_its_extension() {
-    let bytes = one_triangle_binary_stl();
+    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
     let dir = tempfile::tempdir().expect("tempdir");
-    let path = dir.path().join("tri.stl");
-    std::fs::write(&path, &bytes).expect("write");
+    let path = dir.path().join("tri.obj");
+    std::fs::write(&path, bytes).expect("write");
 
     let file_bytes = read_file_bytes(&path).expect("read file bytes");
     let mesh = file_bytes.dispatch().expect("dispatch file bytes");
