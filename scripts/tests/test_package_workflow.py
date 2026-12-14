@@ -25,6 +25,17 @@ class PackageWorkflowTests(unittest.TestCase):
         )
         self.assertIn("SignMode = $signMode", build)
 
+    def test_checksums_are_written_after_the_sbom(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertLess(
+            workflow.index("Generate SBOM (Windows)"),
+            workflow.index("Write Windows checksums"),
+        )
+        self.assertLess(
+            workflow.index("Generate SBOM (Linux)"),
+            workflow.index("Write Linux checksums"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       run_deep_fuzz:
-        description: Run the four fuzz targets for 300 seconds each instead of 60.
+        description: Also run the four fuzz targets for 300 seconds each; the 60-second smoke jobs still run.
         type: boolean
         required: false
         default: false
@@ -229,8 +229,8 @@ jobs:
         env:
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
         run: cargo test --workspace --all-targets --locked --no-fail-fast
-      - name: cargo test (formats in isolation)
-        # Build the formats crate without features enabled by other workspace members.
+      - name: clippy and test (formats in isolation)
+        # `-p` builds formats alone, so features enabled by other members do not unify into it.
         run: |
           cargo clippy -p occluview-formats \
             --all-features --all-targets --locked -- -D warnings
