@@ -115,6 +115,8 @@ struct VertexStreams<'a> {
     uvs: Option<&'a [[f32; 2]]>,
 }
 
+/// Push each position with its optional normals, colors and UVs, and return
+/// the handle of the first pushed vertex, which is the primitive's index base.
 fn push_vertices(
     streams: VertexStreams<'_>,
     transform: Mat4,

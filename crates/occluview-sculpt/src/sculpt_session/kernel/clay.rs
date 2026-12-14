@@ -4,9 +4,16 @@
 use super::*;
 use crate::hash::FxHashMap;
 
+/// Outer share of the brush radius over which the clay denoise weight fades to zero.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
+
+/// Taubin pass pairs applied after a clay dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
+
+/// Taubin shrink factor for the clay denoise.
 const TAUBIN_LAMBDA: f64 = 0.36;
+
+/// Taubin expand factor for the clay denoise.
 const TAUBIN_MU: f64 = -0.38;
 
 struct LiveGroupSurface<'s> {
@@ -30,6 +37,7 @@ impl crate::KnotSurface for LiveGroupSurface<'_> {
         self.session.topology.neighbors(vertex)
     }
 }
+
 #[derive(Clone, Copy)]
 struct SkirtFrontier {
     order: (u64, u32),
@@ -42,12 +50,15 @@ impl PartialEq for SkirtFrontier {
         self.order == other.order
     }
 }
+
 impl Eq for SkirtFrontier {}
+
 impl PartialOrd for SkirtFrontier {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
+
 impl Ord for SkirtFrontier {
     fn cmp(&self, other: &Self) -> Ordering {
         self.order.cmp(&other.order)
@@ -147,9 +158,16 @@ impl SculptSession {
         }
     }
 
-    /// Add/Remove moves along each group's transported sheet axis; Taubin filters the displacement.
+    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters the
+    /// displacement. `direction` is +1 to deposit and -1 to erode.
     #[allow(clippy::too_many_lines)]
-    pub(super) fn dab_clay(&mut self, dab: &Dab, region: &[SurfacePoint], facing: f64, direction: f64) {
+    pub(super) fn dab_clay(
+        &mut self,
+        dab: &Dab,
+        region: &[SurfacePoint],
+        facing: f64,
+        direction: f64,
+    ) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| self.weight(point, dab));

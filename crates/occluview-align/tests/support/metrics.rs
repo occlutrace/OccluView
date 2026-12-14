@@ -1,6 +1,7 @@
 //! Independent reference metrics, after Gelfand et al. (2003),
 //! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>.
 //! Units are millimetres and degrees; scores and eigenvalues are unitless.
+
 use glam::DVec3;
 use occluview_align::{AlignmentSearchResult, Rigid};
 
@@ -17,6 +18,7 @@ pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
         estimated.translation.distance(truth.translation),
     ]
 }
+
 /// Probe error as `[rms, max]` in millimetres; empty input returns zeros.
 pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2] {
     let mut squared = 0.;
@@ -28,15 +30,18 @@ pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2]
     }
     [(squared / probes.len().max(1) as f64).sqrt(), max]
 }
+
 pub fn top_k_recall(result: &AlignmentSearchResult, truth: Rigid, tolerance: [f64; 2]) -> bool {
     result.candidates.iter().any(|c| {
         let e = pose_error(c.pose, truth);
         e[0] <= tolerance[0] && e[1] <= tolerance[1]
     })
 }
+
 pub fn overlap_error(estimated: f64, truth: f64, smaller_area: f64) -> f64 {
     (estimated - truth).abs() / smaller_area
 }
+
 pub fn symmetry_error(
     estimated: Rigid,
     truth: Rigid,

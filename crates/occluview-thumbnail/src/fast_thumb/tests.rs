@@ -4,6 +4,7 @@ use glam::Vec3;
 use occluview_formats::FormatError;
 
 use super::cluster::{robust_axis_range, RobustBoundsSampler, CLUSTER_GRID_CELLS};
+use super::stl::{STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE};
 use super::*;
 
 #[test]
@@ -39,6 +40,29 @@ fn fast_ascii_ply_refuses_a_truncated_vertex_body() {
         try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, bytes).is_none(),
         "a partial point cloud must not become a successful thumbnail"
     );
+}
+
+#[test]
+fn malformed_obj_lines_report_their_byte_offset() {
+    let vertex_text = b"v 0 0 0\nv x 1 1\n";
+    let vertex_start = std::str::from_utf8(vertex_text)
+        .expect("ascii")
+        .find("v x 1 1")
+        .expect("line");
+    assert!(matches!(
+        fast_obj_thumbnail_mesh(vertex_text),
+        Err(FormatError::Malformed { offset, .. }) if offset == vertex_start
+    ));
+
+    let face_text = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 x\n";
+    let face_start = std::str::from_utf8(face_text)
+        .expect("ascii")
+        .find("f 1 2 x")
+        .expect("line");
+    assert!(matches!(
+        fast_obj_thumbnail_mesh(face_text),
+        Err(FormatError::Malformed { offset, .. }) if offset == face_start
+    ));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-//! World-space bridge-split adapter tests: separator placement, recentring, and
+//! World-space bridge-split adapter tests: separator placement, recentering, and
 //! the import-normalization preflight.
 
 #![expect(

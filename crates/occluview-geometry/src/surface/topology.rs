@@ -21,11 +21,12 @@ use super::{GeometryControl, GeometryStop};
 /// flags, including vertices that appear only in connectors.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
-    /// Dense welded-vertex id at each corner, in corner order; see the builder doc.
+    /// Dense id, in first-use order, of the weld representative at each corner.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
     /// Unit pseudonormal of edge `k` of each slot; zero when the summed normals cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
-    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle.
+    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle, kept or
+    /// connector.
     pub(super) edge_border: Vec<u8>,
     /// Angle-weighted unit pseudonormal of each welded vertex; zero when the sum cancels.
     pub(super) vertex_normals: Vec<Vec3>,
@@ -39,8 +40,8 @@ pub(super) struct Topology {
 
 impl Topology {
     /// Unit pseudonormal at `feature` of `slot` and whether that feature is an open
-    /// border. An unusable stored edge or vertex normal falls back to `face`; a face
-    /// feature is never a border.
+    /// border; an `Edge` or `Corner` id wraps modulo 3. An unusable stored edge or
+    /// vertex normal falls back to `face`, and a face feature is never a border.
     pub(super) fn feature_normal(
         &self,
         slot: usize,
@@ -134,7 +135,7 @@ impl TopologyBuilder {
         })
     }
 
-    /// Dense id of the weld group that contains vertex, assigned on first use.
+    /// Dense id of weld representative `vertex`, assigned on first use.
     fn id(&mut self, vertex: usize) -> u32 {
         let next = u32::try_from(self.vertex_sums.len()).unwrap_or(u32::MAX);
         let id = *self.dense_ids.entry(vertex).or_insert(next);
@@ -394,5 +395,34 @@ mod tests {
         let (normal, border) = topology.feature_normal(0, ClosestTriangleFeature::Corner(0), face);
         assert_eq!(normal, face);
         assert!(border);
+    }
+
+    #[test]
+    fn vertex_and_edge_normals_weight_kept_faces_by_angle() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
+        builder
+            .add_kept(
+                [0, 1, 2],
+                &[DVec3::ZERO, DVec3::X, DVec3::Y],
+                DVec3::Z,
+                &control,
+            )
+            .unwrap();
+        builder
+            .add_kept(
+                [0, 1, 3],
+                &[DVec3::ZERO, DVec3::Y, DVec3::Y + DVec3::Z],
+                DVec3::X,
+                &control,
+            )
+            .unwrap();
+        let topology = builder.finish(&control).unwrap();
+        let first = (DVec3::X + 2.0 * DVec3::Z).normalize();
+        let second = (2.0 * DVec3::X + DVec3::Z).normalize();
+        assert!((topology.vertex_normals[0].as_dvec3() - first).length() < 1e-6);
+        assert!((topology.vertex_normals[1].as_dvec3() - second).length() < 1e-6);
+        let edge = (DVec3::X + DVec3::Z).normalize();
+        assert!((topology.edge_normals[0][0].as_dvec3() - edge).length() < 1e-6);
     }
 }

@@ -1,9 +1,10 @@
 //! Mesh data model: vertices, triangle indices, an optional texture, and the
-//! lazily built bounds, principal frame and picking tree that travel with it.
+//! bounds, principal frame and lazily built picking tree cached with them.
 //!
 //! File parsing, GPU upload and rendering live in other crates. Triangle meshes
-//! built through [`Mesh::new`] get missing or flat normals repaired here in
-//! `normals`; point clouds keep the normals they arrived with.
+//! built through [`Mesh::new`] get absent normals filled and, on large meshes,
+//! flat facet normals smoothed in `normals`; point clouds keep the normals they
+//! arrived with.
 
 mod builder;
 mod bvh;
@@ -96,7 +97,7 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-/// Triangle mesh or point cloud with lazily built bounds, principal frame and BVH.
+/// Triangle mesh or point cloud with cached bounds and principal frame, plus a lazy picking tree.
 #[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
@@ -159,8 +160,10 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh. Normals are repaired for editing: missing
-    /// ones are filled and flat facet normals replaced.
+    /// Build an editable triangle mesh. When the index list is non-empty, normals
+    /// are repaired for editing: absent ones are filled, usable ones normalized and
+    /// coincident ones averaged; on meshes above 100 vertices, a mostly flat facet
+    /// field is smoothed.
     ///
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] when the index count is not a
@@ -218,7 +221,8 @@ impl Mesh {
     }
 
     /// Build a render-only triangle mesh: no principal frame is computed, and
-    /// normals are kept as authored unless no vertex has a usable one.
+    /// normals are kept as authored unless the index list is non-empty and no
+    /// vertex has a usable normal.
     ///
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
@@ -366,7 +370,7 @@ impl Mesh {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Enclosing box read through the shared cache, equal to [`Mesh::bbox`].
+    /// Alias of [`Mesh::bbox`]: computes the box on first use and shares it with clones.
     #[must_use]
     pub fn bbox_cached(&self) -> Aabb {
         self.bbox()

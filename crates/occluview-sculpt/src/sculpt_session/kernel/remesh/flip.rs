@@ -185,7 +185,7 @@ impl SculptSession {
         let old_pair = [f0, f1];
         for candidate in [([c, d, b], [c, a, d]), ([c, b, d], [c, d, a])] {
             let (n0, n1) = candidate;
-            if !replacement_preserves_raw_boundary(&old_pair, &[n0, n1]) {
+            if !replacement_preserves_boundary(&old_pair, &[n0, n1]) {
                 continue;
             }
             let q0 = tri_quality(

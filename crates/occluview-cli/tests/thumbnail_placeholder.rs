@@ -1,32 +1,17 @@
-//! Integration contract for placeholder output from `occluview-cli thumbnail`.
+//! Integration contract for `occluview-cli thumbnail`: placeholder and real renders.
 
 #![allow(clippy::expect_used)]
 
 use std::path::PathBuf;
 use std::process::Command;
 
+use occluview_core::test_support::binary_stl;
+
 fn unique_temp_path(name: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
     std::env::temp_dir().join(format!("occluview-cli-thumb-{nanos}-{name}"))
-}
-
-/// One triangle per entry as a binary STL; corners must be distinct.
-fn binary_stl_bytes(triangles: &[[[f32; 3]; 3]]) -> Vec<u8> {
-    let mut bytes = vec![0u8; 80];
-    let count = u32::try_from(triangles.len()).expect("fixture triangle count");
-    bytes.extend_from_slice(&count.to_le_bytes());
-    for corners in triangles {
-        occluview_core::test_support::append_binary_stl_facet(
-            &mut bytes,
-            [0.0, 0.0, 1.0],
-            corners[0],
-            corners[1],
-            corners[2],
-        );
-    }
-    bytes
 }
 
 fn corrupt_stl_bytes() -> Vec<u8> {
@@ -76,6 +61,25 @@ fn thumbnail_of_corrupt_file_exits_zero_and_writes_placeholder_png() {
     let _ = std::fs::remove_file(output);
 }
 
+// Without `-o` the thumbnail lands beside the input, published by a hard link.
+#[test]
+fn thumbnail_without_output_flag_writes_a_png_beside_the_input() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(directory.path().join("scan.stl"), corrupt_stl_bytes())
+        .expect("write corrupt STL fixture");
+
+    let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
+        .current_dir(directory.path())
+        .args(["thumbnail", "scan.stl", "--size", "64"])
+        .status()
+        .expect("run occluview-cli thumbnail");
+
+    assert!(status.success(), "a decode verdict exits 0: {status:?}");
+    let bytes = std::fs::read(directory.path().join("scan.png"))
+        .expect("the implicit output is written beside the input");
+    assert!(bytes.starts_with(b"\x89PNG"), "the output must be a PNG");
+}
+
 // A corrupt container exits 0 and writes a placeholder; a missing input does not.
 #[test]
 fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
@@ -118,7 +122,9 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
     ));
     std::fs::create_dir_all(&directory).expect("scratch directory");
 
-    let bytes = binary_stl_bytes(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]]);
+    let bytes = binary_stl(&[[
+        0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+    ]]);
     let mesh_path = directory.join("triangle.stl");
     std::fs::write(&mesh_path, &bytes).expect("write fixture");
 
@@ -158,7 +164,9 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
     let unreadable_path = directory.join("coincident.stl");
     std::fs::write(
         &unreadable_path,
-        binary_stl_bytes(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]]),
+        binary_stl(&[[
+            0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+        ]]),
     )
     .expect("write the unreadable fixture");
     let unreadable_png = directory.join("refused.png");

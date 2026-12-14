@@ -24,6 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use occluview_render::AdapterResult;
 use occluview_render::ThumbnailSpec;
 use occluview_thumbnail::render_thumb::placeholder_for_oversize_input;
+use occluview_thumbnail::stream_read::StreamRead;
 
 use crate::com::dib::pixels_to_hbitmap;
 use crate::com::module::own_pinned_dll_module;
@@ -38,10 +39,8 @@ use crate::ShellError;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
     elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
-    ShellDiagnosticAdapter, Component, ShellDiagnosticOutcome, ShellDiagnosticStage,
+    ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticOutcome, ShellDiagnosticStage,
 };
-use crate::stream_read::StreamRead;
-
 #[cfg(test)]
 use super::super::ThumbnailProvider;
 use super::theme::preview_theme;
@@ -134,6 +133,7 @@ impl PreviewHandler {
         drop(retired);
     }
 
+    /// Size of the pane from the last `SetRect`, clamped so a frame can be drawn.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
@@ -150,6 +150,8 @@ impl PreviewHandler {
         ]
     }
 
+    /// Render the current scene at `width` x `height`, each edge clamped to
+    /// `MAX_OFFSCREEN_EDGE`; a render failure returns a placeholder instead.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
         // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
@@ -180,28 +182,30 @@ impl PreviewHandler {
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
                 self.preview_scene.borrow_mut().take();
-                let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
-                let spec = ThumbnailSpec {
-                    size_px: preview_edge_px,
-                    background: [0.0, 0.0, 0.0, 0.0],
-                };
-                let square = if let Some(byte_len) = self.oversize_stream_len.get() {
-                    placeholder_for_oversize_input(spec, byte_len)
+                if let Some(byte_len) = self.oversize_stream_len.get() {
+                    oversize_preview_placeholder(width, height, byte_len, theme.canvas_rgba())
                 } else {
-                    occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
-                };
-                center_square_on_canvas(
-                    &square,
-                    preview_edge_px,
-                    width,
-                    height,
-                    theme.canvas_rgba(),
-                )
+                    let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
+                    let spec = ThumbnailSpec {
+                        size_px: preview_edge_px,
+                        background: [0.0, 0.0, 0.0, 0.0],
+                    };
+                    let square = occluview_thumbnail::placeholder::placeholder_thumbnail(spec);
+                    center_square_on_canvas(
+                        &square,
+                        preview_edge_px,
+                        width,
+                        height,
+                        theme.canvas_rgba(),
+                    )
+                }
             }
         };
         pixels_to_hbitmap(&pixels, width, height)
     }
 
+    /// Pixels of one frame over `background_linear`; an over-cap stream yields
+    /// its placeholder instead of a scene.
     fn render_preview_pixels(
         &self,
         size_px: [u16; 2],
@@ -209,17 +213,10 @@ impl PreviewHandler {
         canvas_rgba: [u8; 4],
     ) -> Result<Vec<u8>, ShellError> {
         if let Some(byte_len) = self.oversize_stream_len.get() {
-            let preview_edge_px = u32::from(size_px[0]).min(u32::from(size_px[1])) as u16;
-            let spec = ThumbnailSpec {
-                size_px: preview_edge_px.max(1),
-                background: [0.0, 0.0, 0.0, 0.0],
-            };
-            let square = placeholder_for_oversize_input(spec, byte_len);
-            return Ok(center_square_on_canvas(
-                &square,
-                spec.size_px,
+            return Ok(oversize_preview_placeholder(
                 u32::from(size_px[0]),
                 u32::from(size_px[1]),
+                byte_len,
                 canvas_rgba,
             ));
         }
@@ -241,7 +238,7 @@ impl PreviewHandler {
                             ShellDiagnosticStage::Adapter,
                         ] {
                             record_event(
-                                Component::Preview,
+                                ShellDiagnosticComponent::Preview,
                                 stage,
                                 ShellDiagnosticOutcome::Completed,
                                 adapter,
@@ -252,7 +249,7 @@ impl PreviewHandler {
                 }
                 Err(error) => record_shell_error(
                     error,
-                    Component::Preview,
+                    ShellDiagnosticComponent::Preview,
                     ShellDiagnosticStage::SceneLoad,
                     ShellDiagnosticAdapter::NotObserved,
                     elapsed_ms_since(started),
@@ -269,7 +266,7 @@ impl PreviewHandler {
         if let Err(error) = &rendered {
             record_shell_error(
                 error,
-                Component::Preview,
+                ShellDiagnosticComponent::Preview,
                 ShellDiagnosticStage::Render,
                 diagnostic_adapter(state.adapter_result()),
                 elapsed_ms_since(started),
@@ -278,6 +275,10 @@ impl PreviewHandler {
         rendered
     }
 
+    /// Load the path or staged stream once and install the scene.
+    ///
+    /// An over-cap stream records its length instead of a scene. A result is
+    /// installed only while its activation token is current.
     pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -341,6 +342,7 @@ impl PreviewHandler {
         Ok(())
     }
 
+    /// Render at the current pane size and repaint the preview window.
     pub(super) fn render_preview_now(&self) -> windows::core::Result<()> {
         let hwnd = self.preview_hwnd.get();
         if hwnd.0.is_null() {
@@ -513,6 +515,7 @@ impl PreviewHandler {
         Ok(())
     }
 
+    /// Blit the cached bitmap into `hwnd`'s paint cycle.
     pub(super) fn paint_preview(&self, hwnd: HWND) {
         let mut paint = PAINTSTRUCT::default();
         // SAFETY: `hwnd` is this object's preview child window and `paint` is valid.
@@ -550,6 +553,21 @@ impl PreviewHandler {
         // SAFETY: completes the paint cycle begun with BeginPaint above.
         let _ = unsafe { EndPaint(hwnd, &paint) };
     }
+}
+
+fn oversize_preview_placeholder(
+    width: u32,
+    height: u32,
+    byte_len: usize,
+    canvas_rgba: [u8; 4],
+) -> Vec<u8> {
+    let edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
+    let spec = ThumbnailSpec {
+        size_px: edge_px,
+        background: [0.0, 0.0, 0.0, 0.0],
+    };
+    let square = placeholder_for_oversize_input(spec, byte_len);
+    center_square_on_canvas(&square, edge_px, width, height, canvas_rgba)
 }
 
 impl Default for PreviewHandler {

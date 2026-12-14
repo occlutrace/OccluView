@@ -26,9 +26,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 pub use download::{check_for_update, check_with, download_update, download_with};
-pub use install::{
-    launch_installer, verify_and_launch_installer, verify_installer, verify_installer_with,
-};
+pub use install::{verify_and_launch_installer, verify_installer, verify_installer_with};
 
 /// Location of the signed `latest.json` release manifest.
 pub const MANIFEST_URL: &str =

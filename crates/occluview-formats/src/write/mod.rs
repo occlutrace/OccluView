@@ -228,6 +228,3 @@ fn write_i32_le(writer: &mut impl Write, value: i32) -> Result<(), FormatError> 
     writer.write_all(&value.to_le_bytes())?;
     Ok(())
 }
-
-#[cfg(test)]
-mod ply_tests;

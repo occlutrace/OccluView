@@ -13,8 +13,8 @@ pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<(
     let mut output: Option<PathBuf> = None;
     while let Some(arg) = args.next() {
         match arg.to_str() {
-            Some("-o" | "--output") => {
-                output = Some(take_path_argument(args, "-o")?);
+            Some(flag @ ("-o" | "--output")) => {
+                output = Some(take_path_argument(args, flag)?);
             }
             Some(other) => return Err(anyhow!("unknown flag: {other}")),
             None => return Err(anyhow!("unknown non-UTF-8 flag")),
@@ -27,9 +27,10 @@ pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<(
     let (format, report) = export::convert_file(&input, &output)?;
     export::print_write_warnings(&report);
     eprintln!(
-        "Converted {} -> {} ({format:?})",
+        "Converted {} -> {} ({})",
         input.display(),
-        output.display()
+        output.display(),
+        format.extension()
     );
     Ok(())
 }

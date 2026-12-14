@@ -1,6 +1,6 @@
 //! COM stream adapter to the bounded byte reader; calls stay on the calling apartment.
 
-use crate::stream_read::{
+use occluview_thumbnail::stream_read::{
     read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
 };
 use occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES;

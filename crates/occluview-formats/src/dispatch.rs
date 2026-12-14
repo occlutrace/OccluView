@@ -175,13 +175,7 @@ fn dispatch_by_extension_loaded_inner(
 }
 
 pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, FormatError> {
-    match crate::probe::probe(Some(extension), bytes) {
-        Ok(kind) => Ok(kind),
-        Err(FormatError::Unsupported { .. }) => Err(FormatError::Unsupported {
-            extension: extension.to_string(),
-        }),
-        Err(error) => Err(error),
-    }
+    crate::probe::probe(Some(extension), bytes)
 }
 
 /// Whether `bytes` starts a JSON object; a leading BOM is skipped.

@@ -38,8 +38,9 @@ pub(super) struct ClipProvenance {
     pub(super) cut_edge_lineages: Vec<[VertexLineage; 2]>,
 }
 
-/// Per-corner and per-edge source lineage, indexed by canonical corner (three per face).
-pub(super) struct SourceLineage {
+/// Canonical indices with per-corner and per-edge source lineage, three entries per face.
+pub(super) struct SourceLineage<'a> {
+    pub(super) canonical: &'a [u32],
     pub(super) corners: Vec<VertexLineage>,
     pub(super) edges: Vec<VertexLineage>,
 }
@@ -47,7 +48,7 @@ pub(super) struct SourceLineage {
 /// Build per-corner and per-edge source lineage from the canonical topology.
 pub(super) fn build_source_lineage(
     topology: &CanonicalTopology,
-) -> Result<SourceLineage, BridgeSplitError> {
+) -> Result<SourceLineage<'_>, BridgeSplitError> {
     let indices = topology.indices();
     let incidence = edge_incidence(indices);
     let duplicate_faces = duplicate_face_flags(indices);
@@ -121,7 +122,11 @@ pub(super) fn build_source_lineage(
         })
         .collect::<Result<Vec<_>, _>>()?;
 
-    Ok(SourceLineage { corners, edges })
+    Ok(SourceLineage {
+        canonical: indices,
+        corners,
+        edges,
+    })
 }
 
 fn duplicate_face_flags(indices: &[u32]) -> Vec<bool> {

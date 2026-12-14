@@ -45,3 +45,29 @@ fn live_geometry_queries_reject_short_vertices_and_malformed_indices() {
         .triangle_normal_local_with_geometry(&flat, &[0, 1, 2], 0)
         .is_none());
 }
+
+#[test]
+fn an_out_of_range_dirty_triangle_index_is_ignored() {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    mesh.warm_bvh();
+    let live = mesh.vertices().to_vec();
+    let hit = mesh.pick_ray_local_with_vertices(
+        LiveRayPick::new(
+            &live,
+            &[usize::MAX / 3],
+            Vec3::new(10.0, 10.0, 10.0),
+            Vec3::X,
+        ),
+        |_| true,
+    );
+    assert!(hit.is_none(), "an out-of-range dirty index must be skipped");
+}

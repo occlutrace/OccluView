@@ -1,13 +1,11 @@
 use super::paths::{path_exists, sibling_path, utf16_to_string};
 use super::registry::{
-    create_key, delete_tree, delete_value, delete_value_if_matches, key_default_matches,
-    open_key_for_value_update, query_string_value, set_dword, set_string, ERROR_FILE_NOT_FOUND,
-    ERROR_SUCCESS,
+    create_key, delete_default_value_if, delete_tree, delete_value, delete_value_if_matches,
+    key_default_matches, set_dword, set_string,
 };
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 use crate::{PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
-use windows::core::{h, HSTRING, PCWSTR};
-use windows::Win32::System::Registry::RegDeleteValueW;
+use windows::core::{h, HSTRING};
 
 /// Legacy ProgID prefix, used only by unregister cleanup.
 pub(super) const LEGACY_OCCLUVIEW_PROGID: &str = "OccluView.Mesh";
@@ -221,33 +219,16 @@ fn format_icon_value(app_path: &HSTRING) -> HSTRING {
 }
 
 fn delete_default_icon_if_occluview(subkey: &HSTRING) -> windows::core::Result<()> {
-    let Some(hkey) = open_key_for_value_update(subkey)? else {
-        return Ok(());
-    };
-    let current = query_string_value(hkey.raw(), None)?;
-    if current
-        .as_ref()
-        .is_some_and(is_occluview_default_icon_value)
-    {
-        // SAFETY: `hkey` is open and a null value name deletes the default value.
-        let r = unsafe { RegDeleteValueW(hkey.raw(), PCWSTR::null()) };
-        if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
-            Ok(())
-        } else {
-            Err(r.into())
-        }
-    } else {
-        Ok(())
-    }
+    delete_default_value_if(subkey, is_occluview_default_icon_value)
 }
 
 fn is_occluview_default_icon_value(value: &HSTRING) -> bool {
     let normalized = utf16_to_string(value)
         .replace('/', "\\")
         .to_ascii_lowercase();
-    let executable = normalized.strip_suffix(",0").unwrap_or(&normalized);
-    normalized.ends_with("\\occluview\\occluview-3d.ico")
-        || executable.ends_with("\\occluview\\occluview.exe")
+    let path_without_index = normalized.strip_suffix(",0").unwrap_or(&normalized);
+    path_without_index.ends_with("\\occluview\\occluview-3d.ico")
+        || path_without_index.ends_with("\\occluview\\occluview.exe")
 }
 
 #[cfg(test)]

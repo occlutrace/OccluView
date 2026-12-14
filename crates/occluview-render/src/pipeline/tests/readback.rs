@@ -42,7 +42,6 @@ pub(super) struct PeerIsolationTarget {
 }
 
 impl PeerIsolationTarget {
-    #[allow(clippy::expect_used)]
     pub(super) fn new(renderer: &crate::Renderer, width: u32, height: u32) -> Self {
         let size = wgpu::Extent3d {
             width,
@@ -139,7 +138,6 @@ impl PeerIsolationTarget {
 
 /// Draw Sculpt's display-only volume into a pass shaped exactly like the live
 /// one: this renderer's depth format and sample count.
-#[allow(clippy::expect_used)]
 pub(super) fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
     use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
     use glam::Mat4;

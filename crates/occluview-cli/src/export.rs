@@ -11,9 +11,9 @@ use occluview_mesh_edit::{
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Load, close holes over the whole mesh, and write the result.
-/// Whole-mesh fills use `max_boundary_loop` alone, so `--limit-mm` also raises
-/// the edge cap to `CLOSE_HOLES_EDGE_CEILING`, which the app's selection path always uses.
+/// Load `input`, close holes over the whole mesh, and write `output`.
+/// When `limit_mm` is set it caps the rim perimeter and raises `max_boundary_loop`
+/// to `CLOSE_HOLES_EDGE_CEILING`; the scan border stays protected.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
@@ -22,20 +22,15 @@ pub(crate) fn close_holes_file(
     let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "close-holes")?;
 
-    let options = match limit_mm {
-        Some(limit_mm) => MeshEditOptions {
-            compact_vertices: true,
-            max_boundary_loop: CLOSE_HOLES_EDGE_CEILING,
-            max_rim_perimeter_mm: Some(limit_mm),
-            heal_boundary_rims: true,
-            ..MeshEditOptions::default()
-        },
-        None => MeshEditOptions {
-            compact_vertices: true,
-            heal_boundary_rims: true,
-            ..MeshEditOptions::default()
-        },
+    let mut options = MeshEditOptions {
+        compact_vertices: true,
+        heal_boundary_rims: true,
+        max_rim_perimeter_mm: limit_mm,
+        ..MeshEditOptions::default()
     };
+    if limit_mm.is_some() {
+        options.max_boundary_loop = CLOSE_HOLES_EDGE_CEILING;
+    }
     let result =
         fill_holes_in_mesh(&mesh, None, options).with_context(|| "closing holes".to_string())?;
 
@@ -78,6 +73,15 @@ impl ExportFormat {
             Self::Obj => MeshWriteFormat::Obj,
             Self::Ply => MeshWriteFormat::PlyBinaryLittleEndian,
             Self::Stl => MeshWriteFormat::StlBinary,
+        }
+    }
+
+    /// Lowercase file extension for this format, without the dot.
+    pub(crate) fn extension(self) -> &'static str {
+        match self {
+            Self::Obj => "obj",
+            Self::Ply => "ply",
+            Self::Stl => "stl",
         }
     }
 }

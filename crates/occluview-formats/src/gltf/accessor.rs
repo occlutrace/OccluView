@@ -95,9 +95,9 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT components are clamped to `0..=1` and
-/// scaled by 255, UBYTE components are copied, a missing alpha is 255, and
-/// `normalized` is ignored.
+/// `COLOR_0` as `Vec<[u8; 4]>`; only FLOAT and UNSIGNED_BYTE components are
+/// accepted. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE
+/// components are copied, a missing alpha is 255, and `normalized` is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -207,7 +207,9 @@ fn u32_at(b: &[u8]) -> u32 {
     u32::from_le_bytes(arr)
 }
 
-/// Copy `acc.count` elements from the BIN chunk, honoring view offset and stride.
+/// Copy `acc.count` elements from the BIN chunk, honoring the view and accessor
+/// byte offsets and the view stride. The result is tightly packed; FLOAT
+/// components must be finite and every range is checked before any read.
 fn read_accessor_elements(
     doc: &schema::Document,
     acc: &schema::Accessor,
@@ -491,6 +493,25 @@ mod tests {
         assert_eq!(
             read_color(&doc, 0, &bin).expect("float colors"),
             vec![[0, 127, 255, 255], [63, 0, 0, 127]]
+        );
+    }
+
+    #[test]
+    fn view_and_accessor_byte_offsets_are_applied() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"byteOffset":4,"count":2,"type":"VEC3","componentType":5126}],
+                "bufferViews":[{"buffer":0,"byteOffset":8,"byteLength":32}],
+                "buffers":[{"byteLength":40}]}"#,
+        )
+        .expect("document");
+        let mut bin = [0_u8; 40];
+        for (index, value) in [1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0].into_iter().enumerate() {
+            let offset = 12 + index * 4;
+            bin[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        assert_eq!(
+            read_f32_vec3(&doc, 0, &bin).expect("offset positions"),
+            vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
         );
     }
 }

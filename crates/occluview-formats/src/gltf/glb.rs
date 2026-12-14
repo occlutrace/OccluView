@@ -254,4 +254,35 @@ mod tests {
         assert_eq!(parsed_json, b"{}  ");
         assert!(bin.is_empty());
     }
+
+    #[test]
+    fn rejects_a_bin_chunk_that_is_not_the_second_chunk() {
+        let json = b"{}";
+        let json_pad = (4 - (json.len() % 4)) % 4;
+        let unknown = [7_u8; 4];
+        let bin = [1_u8, 2, 3, 4];
+        let total = 12 + 8 + json.len() + json_pad + 8 + unknown.len() + 8 + bin.len();
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&2_u32.to_le_bytes());
+        bytes.extend_from_slice(&u32::try_from(total).expect("length").to_le_bytes());
+        bytes.extend_from_slice(&u32::try_from(json.len() + json_pad).expect("json length").to_le_bytes());
+        bytes.extend_from_slice(&JSON_CHUNK_TYPE.to_le_bytes());
+        bytes.extend_from_slice(json);
+        bytes.extend(std::iter::repeat_n(b' ', json_pad));
+        bytes.extend_from_slice(&u32::try_from(unknown.len()).expect("unknown length").to_le_bytes());
+        bytes.extend_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
+        bytes.extend_from_slice(&unknown);
+        bytes.extend_from_slice(&u32::try_from(bin.len()).expect("bin length").to_le_bytes());
+        bytes.extend_from_slice(&BIN_CHUNK_TYPE.to_le_bytes());
+        bytes.extend_from_slice(&bin);
+        assert!(split(&bytes).is_err(), "the BIN chunk must be second");
+
+        let mut duplicated = build_glb(b"{}", &bin);
+        let second_bin = duplicated[24..].to_vec();
+        duplicated.extend_from_slice(&second_bin);
+        let total = u32::try_from(duplicated.len()).expect("length");
+        duplicated[8..12].copy_from_slice(&total.to_le_bytes());
+        assert!(split(&duplicated).is_err(), "a second BIN chunk is invalid");
+    }
 }
