@@ -1,7 +1,11 @@
-//! Session construction, accessors, scratch helpers, the wall-thickness memo and dab safety
-//! checks. Stroke and undo logic live in `history.rs`.
+//! Session construction, accessors, scratch helpers, normal rebuilds, the
+//! wall-thickness memo and dab safety checks.
+//!
+//! Stroke lifecycle and undo records live in `history.rs`; low-level stroke
+//! marking and dirty-batch helpers live here.
 
 use glam::{DVec3, Vec3};
+use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 
 use super::*;
 use crate::TopologyRevision;
@@ -337,8 +341,6 @@ impl SculptSession {
     }
 
     fn refresh_all_display_normals(&mut self) {
-        use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
-
         let vertex_count = self.verts.len() / 3;
         let mut source_normals = accumulate_smooth_normals(vertex_count, &self.tris, |index| {
             let offset = index * 3;

@@ -6,6 +6,9 @@ use glam::DVec3;
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
+/// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
+const EDGE_ON_COS: f64 = 0.15;
+
 /// Packed live dab evidence in wire order.
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
@@ -315,7 +318,7 @@ impl SculptSession {
                     let now_cos = post_cam / double_area;
                     if post_cam < 0.0 {
                         out.camera_back += 1;
-                    } else if now_cos.abs() < guards::EDGE_ON_COS {
+                    } else if now_cos.abs() < EDGE_ON_COS {
                         out.camera_edge += 1;
                     }
                     let pre_a = self.pre_group(corners[0]);
@@ -326,8 +329,8 @@ impl SculptSession {
                     if pre_geom > 1e-18 {
                         let pre_cam = -pre_cross.dot(view);
                         let pre_cos = pre_cam / pre_geom;
-                        let hidden_now = post_cam < 0.0 || now_cos.abs() < guards::EDGE_ON_COS;
-                        if pre_cos > guards::EDGE_ON_COS && hidden_now {
+                        let hidden_now = post_cam < 0.0 || now_cos.abs() < EDGE_ON_COS;
+                        if pre_cos > EDGE_ON_COS && hidden_now {
                             out.camera_hid += 1;
                         }
                     }
@@ -377,5 +380,33 @@ impl Default for FootprintAudit {
             max_edge_ratio: 0.0,
             smallest_area: f64::INFINITY,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_trace_stamps_kernel_version_and_dab_count() {
+        let mut session = SculptSession::new(
+            vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            vec![0, 1, 2],
+        )
+        .expect("valid mesh fixture");
+        session.start_stroke();
+        session.remesh_armed = false;
+        session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+        let result = session.dab_at_ray_visible(
+            DVec3::new(0.2, 0.2, 5.0),
+            -DVec3::Z,
+            1.0,
+            0.5,
+            BrushMode::Deposit,
+            false,
+            SculptRayConstraints::default(),
+        );
+        assert_eq!(result.live.words[1], 1);
+        assert_eq!(result.live.words[39], SCULPT_LIVE_KERNEL);
     }
 }
