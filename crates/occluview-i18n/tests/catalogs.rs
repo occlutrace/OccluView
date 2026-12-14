@@ -52,12 +52,23 @@ fn german_ui_scale_uses_a_decimal_comma() {
 }
 
 #[test]
+fn english_ui_scale_uses_a_decimal_point() {
+    let text = Catalog::build("en")
+        .expect("en catalog builds")
+        .text("settings-scale-hint")
+        .expect("message is present");
+    assert!(text.contains("1.0"), "{text}");
+    assert!(!text.contains("1,0"), "{text}");
+}
+
+#[test]
 fn german_calls_a_layer_ebene() {
     let catalog = german_catalog();
     for id in [
         "layer-units-confirmed",
         "measure-units-unverified",
         "load-units-multiple",
+        "contact-antagonist-pick-hint",
     ] {
         let text = catalog.text(id).expect("message is present");
         assert!(
@@ -379,13 +390,11 @@ fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
     let name = [("name", "Layer")];
     for tag in ["it", "pt-BR"] {
         let catalog = Catalog::build(tag).expect("catalog builds");
-        let mut ids = vec![
+        let ids = [
             "align-brush-both-hint",
             "align-mask-fit-nowhere-report-one",
+            "contact-antagonist-pick-hint",
         ];
-        if tag == "pt-BR" {
-            ids.push("contact-antagonist-pick-hint");
-        }
         for id in ids {
             let text = catalog
                 .format(id, Some(&args(&name)))
