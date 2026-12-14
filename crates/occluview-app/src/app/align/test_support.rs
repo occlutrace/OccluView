@@ -2,9 +2,13 @@
 
 use std::sync::Arc;
 
+use eframe::egui;
+use occluview_core::SceneMeshId;
+
+use crate::align::align_worker::AlignOutcome;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
-use occluview_core::SceneMeshId;
+use crate::app::SceneContext;
 
 /// A live scene with an armed tool, one named pair, and a landed refined match.
 pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
@@ -28,4 +32,22 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
         .expect("live test scene")
         .align_worker_mut();
     (app, moving_id, fixed_id)
+}
+
+impl SceneContext<'_> {
+    pub(in crate::app::align) fn land_fit_for_tests(&mut self, outcome: AlignOutcome) {
+        self.tools.align.pending_fit = self.current_fit_key();
+        let worker = self.align_worker_mut();
+        worker.publish_for_tests(worker.generation(), outcome);
+        self.drain_align_worker(&egui::Context::default());
+    }
+
+    pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
+        self.tools.align.fitted =
+            self.current_fit_key()
+                .map(|key| crate::align::align_state::FittedAlignment {
+                    key,
+                    confidence: occluview_align::Confidence::Weak,
+                });
+    }
 }

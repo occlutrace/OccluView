@@ -2,12 +2,19 @@
 //!
 //! Declared by `results.rs`; it covers outcome application and fit invalidation.
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
+
+use glam::{Affine3A, DAffine3, DQuat, DVec3, Mat3, Vec3};
+use occluview_align::{
+    deviation, deviation_colors, deviation_stats, search_alignment, AlignmentInput,
+    AlignmentInputError, AlignmentSearchResult, CancelFlag, Confidence, DeviationMap,
+    DeviationSettings, FitRejection, InputField, MeshInput, NO_DATA_COLOR, Orientation,
+    RampSettings, Rigid, SearchControl, SearchSettings, Soup, SurfaceIndex, Validity,
+};
+use occluview_core::SceneMeshId;
+
 use crate::align::align_worker::{AlignFailure, AlignOutcome};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
-use glam::{Affine3A, DQuat, DVec3, Vec3};
-use occluview_align::*;
-use occluview_core::SceneMeshId;
 
 /// A search result whose best pose is `pose`.
 pub(in crate::app) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
@@ -18,7 +25,7 @@ pub(in crate::app) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
     };
     let mesh = MeshInput {
         soup,
-        world_from_local: glam::DAffine3::IDENTITY,
+        world_from_local: DAffine3::IDENTITY,
         revision: 1,
     };
     let input = AlignmentInput {
@@ -80,7 +87,7 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
     ] {
         let (mut app, moving, _) = fixture("best-fit-applied-at-once");
         let authored = Affine3A::from_mat3_translation(
-            glam::Mat3::from_cols(Vec3::new(1.2, 0., 0.), Vec3::new(0.1, 0.9, 0.), Vec3::Z),
+            Mat3::from_cols(Vec3::new(1.2, 0., 0.), Vec3::new(0.1, 0.9, 0.), Vec3::Z),
             Vec3::new(4., -2., 1.),
         );
         app.workspace.scenes[0]

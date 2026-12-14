@@ -3,9 +3,12 @@ use occluview_align::Rigid;
 use crate::align::align_state::FitKey;
 use crate::app::SceneContext;
 
+/// Largest accepted deviation of a correction quaternion's squared norm from 1.
+const UNIT_QUATERNION_TOLERANCE: f64 = 2e-12;
+
 impl SceneContext<'_> {
     /// Everything a fit depends on; `None` until both roles name live, distinct layers.
-    pub(in crate::app) fn current_fit_key(&self) -> Option<FitKey> {
+    pub(super) fn current_fit_key(&self) -> Option<FitKey> {
         let scene = self.document.scene.as_ref()?;
         let roles = [
             self.tools.align.tool.moving_layer()?,
@@ -30,12 +33,12 @@ impl SceneContext<'_> {
 
     /// Apply the pending fit's correction as one undo step. False when none is
     /// pending, the key is stale, the rotation is not unit length, or the edit is refused.
-    pub(in crate::app) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
+    pub(super) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;
         };
         let rigid_motion = correction.is_finite()
-            && (correction.rotation.length_squared() - 1.).abs() <= UNIT_ROTATION_TOLERANCE;
+            && (correction.rotation.length_squared() - 1.).abs() <= UNIT_QUATERNION_TOLERANCE;
         let absolute = correction.to_affine() * key.transforms[0];
         let refusal = if self.current_fit_key().as_ref() != Some(&key) {
             Some(crate::i18n::message_id!("align-fit-outdated"))
@@ -54,7 +57,7 @@ impl SceneContext<'_> {
 
     /// True when the landed fit's key still matches the scene, so its measurement
     /// describes this pair.
-    pub(in crate::app) fn alignment_measurement_ready(&self) -> bool {
+    pub(super) fn alignment_measurement_ready(&self) -> bool {
         self.tools
             .align
             .fitted
@@ -62,8 +65,3 @@ impl SceneContext<'_> {
             .is_some_and(|fitted| self.current_fit_key().as_ref() == Some(&fitted.key))
     }
 }
-
-#[cfg(test)]
-mod test_support;
-
-const UNIT_ROTATION_TOLERANCE: f64 = 2e-12;
