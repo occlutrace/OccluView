@@ -1,6 +1,6 @@
 //! Pack the signed contact field into an `Rgba8Unorm` texture as little-endian `f32` bytes, not colors.
 
-/// Sentinel for an unmeasured vertex or unused texel, in millimeters; it never paints.
+/// Sentinel for an unmeasured vertex or unused texel, in millimeters; past every shipped law's paint gate and not a measurement.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 /// Row-major texels holding the packed signed field.
@@ -14,7 +14,8 @@ pub struct FieldTexels {
     pub height: u32,
 }
 
-/// Pack values row-major into rows of at most `max_width` texels; non-finite values and padding hold the sentinel.
+/// Pack values row-major into rows up to `max_width` texels, never wider than the count; width zero means one texel per row.
+/// Empty input yields one sentinel texel; non-finite values and padding hold [`FIELD_FAR_SENTINEL_MM`].
 pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     let count = values.len();
     if count == 0 {

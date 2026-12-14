@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use glam::DVec3;
 
-/// Component label per point; a bad radius or point makes every point its own component.
+/// Component labels `(label per point, component count)`. A non-finite point, or a non-finite or non-positive radius, makes every point its own component.
+/// Empty input gives none. Labels start at zero in first-point order. Distance is 3D Euclidean within `radius_mm`, ignoring mesh topology.
 pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usize>, usize) {
     let count = points.len();
     if count == 0 {
