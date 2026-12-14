@@ -34,6 +34,8 @@ pub(super) enum CircleVerdict {
     Tie,
 }
 
+/// Circumcircle verdict for `query` against `tri_a`, `tri_b`, `tri_c` in
+/// unit-scale 2D coordinates; `Tie` within a relative band around the circle.
 pub(super) fn circumcircle_verdict(
     tri_a: Vec2,
     tri_b: Vec2,
@@ -61,6 +63,8 @@ pub(super) fn circumcircle_verdict(
     }
 }
 
+/// Project the quad ring `u -> apex1 -> v -> apex2` into its tangent plane and
+/// normalize it; returns `[u, v, apex1, apex2]` corners, or `None` if degenerate.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,

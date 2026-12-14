@@ -391,7 +391,6 @@ fn explicit_texture_is_preserved_even_when_every_uv_is_zero() {
 fn bridge_split_normalizes_redundant_degenerate_import_faces_before_cutting() {
     let source = textured_cube();
     let mut indices = source.indices().to_vec();
-    // A zero-area bookkeeping triangle must not break Bridge Split.
     indices.extend([0, 0, 1]);
     let mut degenerate_source = Mesh::new(
         Some("Bridge with import residue".to_string()),

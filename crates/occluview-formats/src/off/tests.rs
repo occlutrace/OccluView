@@ -305,3 +305,42 @@ fn binary_off_with_edge_records_is_rejected_with_a_clear_reason() {
         Err(FormatError::Malformed { reason, .. }) if reason.contains("edge")
     ));
 }
+
+#[test]
+fn negative_binary_index_reports_the_index_byte_offset() {
+    let mut bytes = b"OFF BINARY\n".to_vec();
+    for count in [3_i32, 1, 0] {
+        bytes.extend_from_slice(&count.to_le_bytes());
+    }
+    for value in [0.0_f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    for value in [3_i32, -1, 1, 2] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    let error = read(&bytes).expect_err("negative index");
+    assert!(
+        matches!(error, FormatError::Malformed { offset, .. } if offset == bytes.len() - 12),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn truncated_ascii_off_reports_the_present_byte_count() {
+    for bytes in [b"OFF\n".as_slice(), b"OFF\n3 1 0\n0 0 0\n".as_slice()] {
+        let error = read(bytes).expect_err("truncated ASCII OFF");
+        assert!(
+            matches!(error, FormatError::Truncated { expected, got, .. } if got == bytes.len() && expected == got + 1),
+            "{error:?}"
+        );
+    }
+}
+
+#[test]
+fn malformed_ascii_off_names_the_ascii_reader() {
+    let error = read(b"OFF\nx 1 0\n").expect_err("bad counts line");
+    assert!(
+        matches!(error, FormatError::Malformed { format: "OFF (ascii)", .. }),
+        "{error:?}"
+    );
+}

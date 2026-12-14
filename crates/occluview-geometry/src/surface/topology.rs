@@ -19,16 +19,16 @@ pub(super) struct Topology {
     pub(super) edge_normals: Vec<[Vec3; 3]>,
     /// Bit `k` set when edge `k` of the slot is used by exactly one triangle.
     pub(super) edge_border: Vec<u8>,
-    /// Angle-weighted unit pseudonormal of each welded vertex; zero when the sum cancels.
+    /// Angle-weighted unit pseudonormal of kept faces per welded vertex; zero if none or canceled.
     pub(super) vertex_normals: Vec<Vec3>,
     /// Whether the welded vertex is an endpoint of an edge whose border bit is set.
     pub(super) vertex_border: Vec<bool>,
-    /// Whether every edge is used at most twice with zero net direction when used twice; connector uses add no direction.
+    /// Whether kept-triangle edges have at most two uses and zero net direction when used twice.
     pub(super) orientation_coherent: bool,
 }
 
 impl Topology {
-    /// Unit pseudonormal at `feature` of `slot` and whether it is an open border; an unusable normal falls back to `face`.
+    /// Unit pseudonormal at `feature` of `slot` and open-border flag; unusable normals use `face`.
     pub(super) fn feature_normal(
         &self,
         slot: usize,
@@ -96,7 +96,7 @@ pub(super) struct TopologyBuilder {
 }
 
 impl TopologyBuilder {
-    /// Reserve for `vertices` welded vertices and `triangles` triangles; a refused reservation returns the control's stop reason.
+    /// Reserve for `vertices` welded vertices and `triangles` triangles; a refusal returns a stop.
     pub(super) fn with_capacity(
         vertices: usize,
         triangles: usize,
@@ -184,7 +184,7 @@ impl TopologyBuilder {
         Ok(())
     }
 
-    /// Consume the builder into a [`Topology`]; fails when the control stops or an allocation is refused.
+    /// Consume the builder into a [`Topology`]; fails on a control stop or refused allocation.
     pub(super) fn finish(self, control: &GeometryControl) -> Result<Topology, GeometryStop> {
         let mut vertex_border = allocated_vec(self.vertex_sums.len(), control)?;
         let mut vertex_normals = allocated_vec(self.vertex_sums.len(), control)?;

@@ -245,4 +245,21 @@ mod tests {
         assert!((penetration + 0.3).abs() < 1e-6);
         assert!((gap - 0.5).abs() < 1e-6);
     }
+
+    #[test]
+    fn penetration_starts_only_below_the_penetration_epsilon() {
+        let normal = DVec3::Z;
+        let at_epsilon = classify(
+            DVec3::new(0.0, 0.0, -f64::from(PENETRATION_EPS_MM)),
+            normal,
+            1.0,
+        );
+        let below = classify(
+            DVec3::new(0.0, 0.0, -f64::from(PENETRATION_EPS_MM) * 1.001),
+            normal,
+            1.0,
+        );
+        assert!((f64::from(at_epsilon) - f64::from(PENETRATION_EPS_MM)).abs() < 1e-9);
+        assert!((f64::from(below) + f64::from(PENETRATION_EPS_MM) * 1.001).abs() < 1e-9);
+    }
 }

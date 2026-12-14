@@ -157,4 +157,13 @@ mod tests {
             .expect_err("reserved bytes must count toward the limit");
         assert!(matches!(error, FormatError::MemoryBudgetExceeded { limit: 1024, .. }));
     }
+
+    #[test]
+    fn reserved_bytes_stay_out_of_the_returned_estimate() {
+        let glb = super::glb::build_glb(b"{}", &[]);
+        let unreserved = estimate_peak_bytes_with_limit(&glb, 0, 1024).expect("fits");
+        let reserved =
+            estimate_peak_bytes_with_limit(&glb, 512, 1024).expect("fits with reserved bytes");
+        assert_eq!(reserved, unreserved);
+    }
 }

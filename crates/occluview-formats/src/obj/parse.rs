@@ -1,4 +1,5 @@
-//! OBJ line parsers, one helper per directive; errors carry the offending line's byte offset.
+//! OBJ line parsers, one per directive, used by `super::read`. Malformed syntax carries the line
+//! byte offset; an index past the end of its array returns `CoreError::IndexOutOfRange`.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -56,7 +57,7 @@ where
     Ok(Vec3::new(nx, ny, nz))
 }
 
-/// Parse a `vt` line into `[u, 1 - v]`; a missing V is 0.
+/// Parse a `vt` line into `[u, 1 - v]`; a missing V is 0 before the vertical flip.
 pub(super) fn texcoord_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -82,6 +83,8 @@ pub(super) struct MeshArrays<'a> {
     pub(super) texcoords: &'a [[f32; 2]],
 }
 
+/// Parse an `f` line, fan-triangulating polygons with more than three corners; a malformed
+/// reference or fewer than three corners is `Malformed`, an index past its array is `IndexOutOfRange`.
 pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,
@@ -229,7 +232,7 @@ where
 }
 
 fn parse_color_channel(s: &str, offset: usize, raw: &str) -> Result<u8, FormatError> {
-    // Integer `0..=255`, otherwise a float `0..=1` scaled to `0..=255`.
+    // An integer clamps to `0..=255`; a finite float clamps to `0..=1` and rounds to `0..=255`.
     if let Ok(v) = s.parse::<i32>() {
         return Ok(v.clamp(0, 255) as u8);
     }

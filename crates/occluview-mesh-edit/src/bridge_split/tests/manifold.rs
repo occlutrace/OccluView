@@ -253,7 +253,7 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
         .extend(far_region.indices.into_iter().map(|index| index + far_offset));
 
     // Take an inner-rim segment from the clipper so the fixture follows the
-    // current cut-line subdivision.
+    // emitted cut-line subdivision.
     let baseline = clip_bridge_surface_open(&source, request)
         .expect("baseline surface clip exposes the inner rim");
     let inner_segment = baseline
@@ -471,7 +471,6 @@ fn open_surface_split_preserves_natural_source_borders() {
     );
 }
 
-// Repeated calls on the same input must return equal parts and an equal report.
 #[test]
 fn complete_split_is_deterministic() {
     let mesh = closed_torus(20, 10);

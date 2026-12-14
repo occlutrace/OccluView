@@ -266,6 +266,7 @@ fn read_vertices(
     Ok(())
 }
 
+// One routed value and its four destination arrays.
 #[allow(clippy::too_many_arguments)]
 fn route_value(
     v: ScalarValue,

@@ -1,5 +1,3 @@
-//! Robust-CSG malformed-input tests (feature `robust-csg`).
-
 #![cfg(feature = "robust-csg")]
 
 use occluview_mesh_edit::robust::{prepare_robust_solid, RobustCsgError, RobustMesh};
