@@ -73,7 +73,6 @@ impl RayTest<'_, '_, '_> {
         {
             return;
         }
-        // Equal hit distances resolve to the lower triangle id.
         if (*self.best).is_none_or(|(best_t, best_triangle)| {
             hit_t < best_t || (hit_t == best_t && triangle < best_triangle)
         }) {
@@ -83,14 +82,14 @@ impl RayTest<'_, '_, '_> {
 }
 
 impl SculptSession {
-    /// Raycast the live surface: mesh-local hit point and shading normal. The direction
-    /// is normalized internally; an invalid ray returns `None` and a miss clears the cached face.
+    /// Raycast the live surface: mesh-local hit point and shading normal. The direction is
+    /// normalized internally; an invalid ray returns `None` and a miss clears the cached face.
     pub fn raycast(&mut self, orig: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
         self.raycast_visible(orig, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces; a
-    /// hit exactly on the near or far limit is visible.
+    /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces; a hit exactly
+    /// on the near or far limit is visible.
     pub fn raycast_visible(
         &mut self,
         orig: DVec3,
@@ -130,8 +129,8 @@ impl SculptSession {
         }
     }
 
-    /// Cancellable form of [`Self::raycast_visible`] with welded brush normals; `Ok(None)`
-    /// is a miss or an invalid ray, and `Err` is the stop reported by `cancel`.
+    /// Cancellable form of [`Self::raycast_visible`] with welded brush normals; `Ok(None)` is a
+    /// miss or an invalid ray, and `Err` is the stop reported by `cancel`.
     pub(super) fn raycast_visible_for_brush_with_cancel<C: Cancellation>(
         &mut self,
         orig: DVec3,

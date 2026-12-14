@@ -6,8 +6,7 @@ use super::primitive::emit_primitive;
 use super::schema;
 use crate::error::FormatError;
 
-/// Nodes already entered; a repeated index is malformed, bounding cycles and
-/// shared children.
+/// Nodes already entered; a repeat is malformed, bounding cycles and shared children.
 struct VisitedNodes(Vec<bool>);
 
 /// Nesting limit, root at 0; a node at this depth is rejected before it recurses.
@@ -70,7 +69,6 @@ impl<'a> SceneWalk<'a> {
         self.node_at_depth(node_idx, parent_transform, 0)
     }
 
-    /// Material index shared by every emitted primitive, if the walk saw one.
     pub(super) fn material(&self) -> Option<usize> {
         match self.material {
             SceneMaterial::Assigned(index) => Some(index),

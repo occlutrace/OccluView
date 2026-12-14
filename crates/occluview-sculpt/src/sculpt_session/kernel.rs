@@ -25,10 +25,8 @@ pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
-/// Grid cells across one brush radius.
 const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
 
-/// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
 
 fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
@@ -39,8 +37,8 @@ fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
 }
 
 impl SculptSession {
-    /// Apply one brush dab and return the sorted vertex ids whose position or display
-    /// normal may have changed. A rejected dab returns an empty vector.
+    /// Apply one brush dab and return the sorted vertex ids whose position or display normal
+    /// may have changed. A rejected dab returns an empty vector.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();

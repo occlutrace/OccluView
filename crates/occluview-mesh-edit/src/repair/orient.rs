@@ -46,8 +46,7 @@ pub(super) fn run(
     }
 }
 
-/// BFS from `seed`, flipping each neighbor that would traverse a shared edge the
-/// same way.
+/// BFS from `seed`, flipping neighbors that would traverse a shared edge the same way.
 fn propagate_orientation(
     mesh: &MeshEditBuffers,
     incidence: &[EdgeIncidence],
@@ -91,7 +90,6 @@ fn flip_to_dominant_side(mesh: &MeshEditBuffers, members: &[usize], flip: &mut [
     }
 }
 
-/// A component is closed iff every undirected edge carries exactly two faces.
 fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -> Vec<bool> {
     let mut closed = vec![true; components.members.len()];
     let mut run_start = 0;

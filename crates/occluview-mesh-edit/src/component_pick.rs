@@ -1,10 +1,7 @@
-//! Select the connected component (one object) that owns a picked triangle.
-
 use super::{selected_connected_components, validate_face_edit_buffers, FaceSelection};
 use super::{MeshEditBuffers, MeshEditError};
 
-/// Ascending triangle indices of the component that owns `triangle_index`, or
-/// `Ok(None)` when the index is out of range or the mesh has no triangles.
+/// Ascending triangle indices of the component owning `triangle_index`; `Ok(None)` if absent.
 ///
 /// # Errors
 /// [`MeshEditError::UnsupportedPointCloud`] for point clouds, [`MeshEditError::MalformedMesh`] for inconsistent buffers.

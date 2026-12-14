@@ -55,7 +55,6 @@ impl SculptSession {
         )
     }
 
-    /// Publish the records since `mark` as an ordered slice based at `base`.
     pub(crate) fn publish_topology_slice(
         &self,
         mark: &TopoSliceMark,

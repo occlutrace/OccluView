@@ -35,7 +35,6 @@ impl PreviewSceneState {
         changed
     }
 
-    /// Whether the first mesh draws wireframe; the preview scene holds one mesh.
     pub(crate) fn is_wireframe(&self) -> bool {
         self.scene
             .meshes()
@@ -43,10 +42,8 @@ impl PreviewSceneState {
             .is_some_and(|entry| entry.wireframe)
     }
 
-    /// Render one top-down RGBA8 frame of `size_px` over `background` (sRGB
-    /// components); each edge is at least 1 pixel and callers clamp it to
-    /// `MAX_OFFSCREEN_EDGE`. A failure retires the shared renderer and is returned
-    /// unchanged.
+    /// Renders one top-down RGBA8 frame; each edge is at least 1 pixel. A failure
+    /// retires the shared renderer and is returned unchanged.
     pub(crate) fn render_rgba_with_background(
         &self,
         size_px: [u16; 2],
@@ -78,7 +75,6 @@ impl PreviewSceneState {
             // Retire the shared renderer after any failure; the next load rebuilds it.
             crate::offscreen_factory::discard_shared_shell_offscreen(&self.offscreen);
         })?;
-        // Rows are top-down; no flip is applied.
         Ok(rgba)
     }
 }

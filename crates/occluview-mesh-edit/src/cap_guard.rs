@@ -191,8 +191,7 @@ fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     pierces
 }
 
-/// Visit every piercing pair with a cap member until `visit` returns true; indices
-/// address `cap` then `surround`.
+/// Visit every piercing pair with a cap member until `visit` returns true; indices address `cap` then `surround`.
 fn piercing_pairs(
     cap: &[GuardTriangle],
     surround: &[GuardTriangle],

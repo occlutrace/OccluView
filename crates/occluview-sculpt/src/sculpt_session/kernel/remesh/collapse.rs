@@ -42,7 +42,6 @@ struct CollapseSite {
     retired: u32,
     survivor_raw: u32,
     retired_raw: u32,
-    /// The midpoint, or the survivor's own position when pinned.
     survivor_target: DVec3,
     survivor_material: Option<DVec3>,
 }
@@ -138,7 +137,6 @@ impl SculptSession {
         })
     }
 
-    /// Choose the survivor, its material point and the landing point for `(a, b)`.
     fn plan_collapse_site(&self, a: u32, b: u32) -> Option<CollapseSite> {
         // A midpoint can lengthen the survivor's other edges; check them at the landing point.
         let mid = stored_position((self.group_v(a) + self.group_v(b)) * 0.5);
@@ -232,7 +230,6 @@ impl SculptSession {
             && merged.within(self.group_v(b), tolerance, None)
     }
 
-    /// The two faces across the edge and the opposite corners bounding the collapse patch.
     fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
         let a = site.a;
         let b = site.b;
@@ -302,7 +299,6 @@ impl SculptSession {
         Some(CollapseEdge { t0, t1, c, d, sheet })
     }
 
-    /// Rewire every surviving face that loses the retired corner and reject duplicate triples.
     fn plan_collapse_rewires(
         &self,
         site: &CollapseSite,
@@ -369,7 +365,6 @@ impl SculptSession {
                 rewires.push((face, raw, after));
             }
         }
-        // No substituted triple may already exist live; rewired-away triples vanish.
         let rewired_ids: Vec<u32> = rewires.iter().map(|(face, _, _)| *face).collect();
         let mut live_sets: Vec<[u32; 3]> = Vec::new();
         for &group in &[survivor, c, d] {

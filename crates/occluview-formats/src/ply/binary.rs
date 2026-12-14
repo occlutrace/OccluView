@@ -109,7 +109,6 @@ impl<'a> Cursor<'a> {
         })
     }
 
-    /// Read exactly one byte.
     fn take_byte(&mut self) -> Result<u8, FormatError> {
         Ok(*self
             .take(1)?
@@ -121,7 +120,6 @@ impl<'a> Cursor<'a> {
             })?)
     }
 
-    /// Read exactly N bytes as a fixed-size array.
     fn take_array<const N: usize>(&mut self) -> Result<[u8; N], FormatError> {
         self.take(N)?
             .try_into()
@@ -200,7 +198,6 @@ fn read_endian(
         builder_init.as_point_cloud()
     };
 
-    // Face `texcoord` lists are collected and applied after all elements.
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
     for element in &parsed.elements {
         match element.name.as_str() {
@@ -359,7 +356,6 @@ fn read_faces(
                 Property::List { count_ty, elem_ty, .. } => {
                     let poly_n = read_u32_field(cursor, *count_ty)?;
                     if i == indices_prop_idx {
-                        // Read every corner before fan-triangulating.
                         for _ in 0..poly_n {
                             corners.push(read_u32_field(cursor, *elem_ty)?);
                         }

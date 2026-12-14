@@ -1,7 +1,5 @@
-//! Collapsing penetration patches to one depth. A patch is a connected group
-//! of vertices deeper than the penetration epsilon, chained by Euclidean
-//! distance within [`FLATTEN_CHAIN_RADIUS_MM`]; grouping ignores mesh topology.
-//! Every member takes the value of the deepest vertex in its patch.
+//! Collapsing penetration patches to one depth: vertices deeper than the epsilon are
+//! chained by Euclidean distance within [`FLATTEN_CHAIN_RADIUS_MM`], ignoring topology.
 
 use glam::DVec3;
 
@@ -10,8 +8,8 @@ use crate::components::connected_components;
 /// Chaining radius for per-patch flattening, in millimeters.
 const FLATTEN_CHAIN_RADIUS_MM: f64 = 0.75;
 
-/// Collapse every connected penetration patch to its peak depth. Leaves `signed_mm`
-/// untouched on fewer than two penetrating vertices or invalid input.
+/// Collapses every connected penetration patch to its peak depth; fewer than two penetrating
+/// vertices or invalid input leaves `signed_mm` untouched.
 pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f32]) {
     let mut penetrating: Vec<usize> = Vec::new();
     for (index, value) in signed_mm.iter().enumerate() {

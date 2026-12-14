@@ -143,7 +143,6 @@ fn transform_bbox(bbox: Aabb, t: Affine3A) -> Aabb {
         .fold(Aabb::EMPTY, Aabb::enclose_point)
 }
 
-/// sRGB to linear, for the default scene background.
 fn srgb_to_linear(srgb: [f32; 4]) -> [f32; 4] {
     let f = |c: f32| {
         if c <= 0.04045 {

@@ -56,7 +56,6 @@ pub struct TopoJournal {
     pub(crate) base_groups: u32,
     pub(crate) base_live_tris: usize,
     pub(crate) live_tris: u32,
-    /// Revision at journal start; redo requires it, undo requires `next_revision`.
     pub(crate) base_revision: u32,
     pub(crate) next_revision: u32,
     pub(crate) rewired: Vec<TopoRewire>,

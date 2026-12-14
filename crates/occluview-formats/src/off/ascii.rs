@@ -1,5 +1,5 @@
-//! ASCII OFF reader: `OFF` header, counts, `x y z` vertices, and fan-triangulated
-//! n-gon faces.
+//! ASCII OFF reader: `OFF` header, counts (same or next line), vertices, and
+//! fan-triangulated faces.
 
 use glam::Vec3;
 
@@ -15,7 +15,6 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         reason: "file is not valid UTF-8".to_string(),
     })?;
     let mut lines = text.lines();
-    // Counts may follow the keyword or sit on the next line.
     let first = lines.next().unwrap_or_default();
     let keyword_tail = first
         .trim_start()

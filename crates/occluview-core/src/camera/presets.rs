@@ -6,8 +6,7 @@ use crate::bbox::Aabb;
 
 use super::{framing::fit_orthographic_view, Camera};
 
-/// Named dental viewpoints: occlusal from above, buccal from +Z, lingual from -Z,
-/// mesial from +X, distal from -X.
+/// Named dental viewpoints; occlusal looks down, the others along ±X or ±Z.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
     Occlusal,

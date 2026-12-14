@@ -44,8 +44,8 @@ pub fn placeholder_thumbnail(spec: ThumbnailSpec) -> Vec<u8> {
     placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)
 }
 
-/// RGBA placeholder of `kind`, rows top-to-bottom, `side * side * 4` long with
-/// `side = max(spec.size_px, 1)`; pure and deterministic.
+/// RGBA placeholder of `kind`, rows top-to-bottom, `side * side * 4` long with `side =
+/// max(spec.size_px, 1)`; pure and deterministic.
 #[must_use]
 pub fn placeholder_thumbnail_kind(spec: ThumbnailSpec, kind: PlaceholderKind) -> Vec<u8> {
     let size = usize::from(spec.size_px.max(1));
@@ -155,7 +155,6 @@ fn point_in_quad(quad: &[[f32; 2]; 4], px: f32, py: f32) -> bool {
     true
 }
 
-/// Alpha-composite a small "!" badge at the lower right.
 fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
     let s = size as f32;
     let bcx = s * 0.73;
@@ -193,7 +192,6 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
             if disc_hits == 0.0 {
                 continue;
             }
-            // The disc's coverage is the composite alpha over the existing pixel.
             let glyph_fraction = glyph_hits / disc_hits;
             let color = [
                 blend_channel(BADGE_DISC[0], BADGE_GLYPH[0], glyph_fraction),

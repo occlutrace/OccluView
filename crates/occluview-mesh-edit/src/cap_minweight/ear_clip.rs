@@ -26,8 +26,7 @@ impl EarRing {
         }
     }
 
-    /// The ear `[before, after, point]`, its doubled area vector and fold cosine; `None`
-    /// for a needle.
+    /// The ear `[before, after, point]`, doubled area vector and fold cosine.
     fn ear(&self, points: &[Vec3], point: usize) -> Option<([usize; 3], Vec3, f32)> {
         let (before, after) = (self.prev[point], self.next[point]);
         let chord = points[after] - points[before];
@@ -67,8 +66,7 @@ impl EarRing {
     }
 }
 
-/// Clip ears off `ring` to `target` points, straightest first, skipping folds and
-/// `taken` triangles; stops early when no ear qualifies.
+/// Clip ears to `target` points, straightest first, skipping folds and `taken` triangles.
 pub(super) fn clip_ears(
     points: &[Vec3],
     ring: &mut EarRing,

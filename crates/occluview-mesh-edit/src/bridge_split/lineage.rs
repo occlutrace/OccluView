@@ -22,6 +22,7 @@ pub(super) struct VertexLineage {
     pub(super) ambiguous: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct ClipProvenance {
     pub(super) corner_lineages: Vec<VertexLineage>,
     pub(super) cut_edge_lineages: Vec<[VertexLineage; 2]>,

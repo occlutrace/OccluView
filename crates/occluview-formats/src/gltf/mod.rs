@@ -1,7 +1,6 @@
 //! GLB reader for a glTF 2.0 subset: default scene, node transforms, triangle
-//! primitives, one embedded base-color texture. Only binary GLB is read, with buffers
-//! and images in the BIN chunk; sparse accessors, animation, skinning and morph
-//! targets are rejected.
+//! primitives, one embedded base-color texture. Only binary GLB is read; sparse
+//! accessors, animation, skinning and morph targets are rejected.
 
 #![allow(
     clippy::cast_possible_truncation,

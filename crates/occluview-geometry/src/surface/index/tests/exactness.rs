@@ -143,7 +143,6 @@ fn queries_in_empty_space_agree_with_a_full_scan_too() {
 fn a_tie_one_shell_further_out_still_wins_on_the_lower_index() {
     let mut positions = Vec::new();
     let mut indices = Vec::new();
-    // The far sheet is built first, so it holds the lower triangle indices.
     sheet_3_4_5(30.0, &mut positions, &mut indices);
     let far_triangles = u32::try_from(indices.len() / 3).unwrap();
     sheet_3_4_5(0.0, &mut positions, &mut indices);

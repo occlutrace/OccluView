@@ -27,8 +27,8 @@ impl FaceTexCoords {
         }
     }
 
-    /// Record one polygon's corner coordinates; fails unless each corner has two,
-    /// and a polygon under three corners records nothing.
+    /// Record one polygon's corner coordinates; fails unless each corner has two, and a
+    /// polygon under three corners records nothing.
     pub(crate) fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {

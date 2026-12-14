@@ -52,7 +52,6 @@ pub trait FormatReader {
     /// Decode `bytes` into a mesh.
     ///
     /// # Errors
-    ///
     /// Returns [`FormatError`] when the bytes cannot be decoded as this format.
     fn read(&self, bytes: &[u8]) -> Result<occluview_core::Mesh, FormatError>;
 }
