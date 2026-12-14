@@ -5,12 +5,11 @@
 //! minted vertex; adjacency rows are derived from the faces and never journaled.
 
 use super::*;
+use super::topology_journal::{TopoAddedVert, TopoRewire};
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 /// Minimum quality a split child may have.
 const SPLIT_MIN_CHILD_QUALITY: f64 = crate::SLIVER_QUALITY_FLOOR;
-
-use super::topology_journal::*;
 
 fn midpoint_f32(a: DVec3, b: DVec3) -> Option<DVec3> {
     let mid = (a + b) * 0.5;

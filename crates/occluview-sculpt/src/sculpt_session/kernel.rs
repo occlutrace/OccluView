@@ -22,17 +22,15 @@ pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
-const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
-const CLAY_AUTOSMOOTH_PASSES: usize = 2;
-const TAUBIN_LAMBDA: f64 = 0.36;
-const TAUBIN_MU: f64 = -0.38;
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
-pub(super) const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
+const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
 /// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
 impl SculptSession {
-    /// Apply one dab; returns vertices whose position or display normal changed.
+    /// Apply one brush dab and return the sorted vertex ids whose position or
+    /// display normal changed.
+    /// A rejected dab returns an empty vector; a missing seed or empty footprint is counted in `DabDiagnostics`.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();
@@ -80,13 +78,7 @@ impl SculptSession {
             }
         }
         self.live_kin.remesh_ops = self.dab_topo_ops as u32;
-        let journal = &self.topo_journal;
-        let topology_changed = (
-            journal.rewired.len(),
-            journal.collapsed.len(),
-            journal.added_verts.len(),
-            journal.added_tris.len(),
-        ) != self.dab_topo_mark;
+        let topology_changed = self.topo_mark() != self.dab_topo_mark;
         if topology_changed {
             self.topo_revision = self.topo_revision.next();
         }
@@ -100,6 +92,8 @@ impl SculptSession {
         self.after_dab_maintenance()
     }
 
+    /// Validate `dab`, raycast a fresh seed when the cached hit is stale, and build
+    /// and snapshot the footprint; `false` rejects the dab before any edit.
     pub(super) fn prepare_dab(&mut self, dab: &Dab) -> bool {
         self.wall_facing = None;
         if !dab.center.is_finite()
@@ -140,15 +134,7 @@ impl SculptSession {
             return false;
         }
         // Publish marks even when the topology dab is skipped.
-        {
-            let journal = &self.topo_journal;
-            self.dab_topo_mark = (
-                journal.rewired.len(),
-                journal.collapsed.len(),
-                journal.added_verts.len(),
-                journal.added_tris.len(),
-            );
-        }
+        self.dab_topo_mark = self.topo_mark();
         self.snapshot_region();
         true
     }
@@ -167,7 +153,8 @@ impl SculptSession {
         self.brush_grid_radius = radius;
     }
 
-    /// Connected brush footprint inside `radius`, ordered by a bounded path walk.
+    /// Flood the footprint connected to the seed within `radius` of `center` or the
+    /// swept path; the walk stops where the carried sheet normal flips.
     #[allow(clippy::too_many_lines)]
     pub(super) fn build_region(
         &mut self,
@@ -324,7 +311,7 @@ impl SculptSession {
         }
     }
 
-    /// Weight every region point into `out`, dropping zero weights, in a stable order.
+    /// Weight every region point into `out`, keeping positive weights in region order.
     pub(super) fn weigh_region_into(
         region: &[SurfacePoint],
         out: &mut Vec<(u32, f64)>,
@@ -413,5 +400,15 @@ impl SculptSession {
             return 0.0;
         }
         crate::stamp_weight(tip, offset, distance, axis, radius)
+    }
+
+    /// Journal length tuple used to detect topology edits within one dab.
+    fn topo_mark(&self) -> (usize, usize, usize, usize) {
+        (
+            self.topo_journal.rewired.len(),
+            self.topo_journal.collapsed.len(),
+            self.topo_journal.added_verts.len(),
+            self.topo_journal.added_tris.len(),
+        )
     }
 }
