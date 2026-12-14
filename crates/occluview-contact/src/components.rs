@@ -1,5 +1,4 @@
-//! Connected components over 3D points: penetration patches and contact clusters.
-//! Points join through hops of at most the radius, ignoring mesh topology.
+//! Connected components over 3D points: penetration patches and contact clusters, ignoring mesh topology.
 
 use std::collections::HashMap;
 
@@ -49,7 +48,6 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
     (labels, total)
 }
 
-/// Whether `delta` is within `radius`; the axis bound keeps the squared length finite.
 fn within_radius(delta: DVec3, radius: f64) -> bool {
     delta.abs().max_element() <= radius && (delta / radius).length_squared() <= 1.0
 }
@@ -61,7 +59,6 @@ struct ComponentLinks<'a> {
     parent: &'a mut [usize],
 }
 
-/// Spatial partition whose cells span no more than the chaining radius.
 struct ComponentTree {
     low: DVec3,
     high: DVec3,

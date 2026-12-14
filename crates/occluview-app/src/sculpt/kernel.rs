@@ -256,7 +256,6 @@ impl BrushSession {
         }))
     }
 
-    /// Sync the mirror with one kernel step and report what the renderer must upload.
     fn finish_kernel_step(&mut self, rows: KernelStep) -> BrushStrokeOutcome {
         let KernelStep {
             touched,
@@ -306,7 +305,6 @@ impl BrushSession {
         }
     }
 
-    /// Copy kernel positions and normals into the mirror; added vertices start from a parent blend.
     fn sync_mirror(&mut self, touched: &[u32], added: &[(u32, u32, u32)]) {
         let live = &self.kernel.verts;
         let normals = self.kernel.normals();
@@ -342,7 +340,6 @@ impl BrushSession {
         }
     }
 
-    /// Patch the index mirror against the kernel faces and return the changed triangles.
     fn sync_indices(&mut self, base_index_count: usize, dirty: &[usize]) -> Vec<SculptFaceUpdate> {
         let faces = self.kernel.faces();
         let previous_triangles = base_index_count / 3;

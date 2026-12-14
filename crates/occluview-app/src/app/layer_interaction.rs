@@ -30,7 +30,6 @@ const TRANSLUCENT_LAYER_OPACITY: f32 = 0.35;
 const LAYER_WINDOW_MAX_HEIGHT_PX: f32 = 1200.0;
 
 impl SceneContext<'_> {
-    /// The shared Layers panel footprint, including its collapsed footer.
     pub(super) fn layers_panel_rect(
         &self,
         ctx: &egui::Context,
@@ -414,7 +413,6 @@ impl SceneContext<'_> {
         egui::Id::new(("occluview_viewport_layer_menu_target", self.scene_key))
     }
 
-    /// Scene and surface hit under the viewport pointer; `None` over empty space.
     fn pointer_scene_hit(&self, response: &egui::Response) -> Option<(Arc<Scene>, ScenePickHit)> {
         let camera = self.render.camera?;
         let scene = self.document.scene.clone()?;
@@ -423,7 +421,6 @@ impl SceneContext<'_> {
         Some((scene, hit))
     }
 
-    /// Layer under the pointer for a viewport right-click; `None` over empty space.
     fn pick_viewport_menu_target(
         &self,
         response: &egui::Response,

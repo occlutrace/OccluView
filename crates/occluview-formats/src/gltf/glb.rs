@@ -8,9 +8,6 @@ const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
 const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
 /// Split a GLB into its JSON chunk and the optional BIN chunk, both borrowed from `bytes`.
-///
-/// # Errors
-/// [`FormatError`] on a bad header, chunk layout or length.
 pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
     if bytes.len() < 12 || &bytes[..4] != MAGIC {
         return Err(FormatError::BadSignature {
@@ -103,7 +100,6 @@ pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
     Ok((json, bin_chunk.unwrap_or(&[])))
 }
 
-/// Four little-endian bytes as `u32`; a short slice reads as zero.
 fn u32_from(b: &[u8]) -> u32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     u32::from_le_bytes(arr)

@@ -79,7 +79,6 @@ pub(crate) struct AlignDrag {
 }
 
 impl SceneContext<'_> {
-    /// Drop the open drag and its per-frame state; the layer keeps the drawn pose.
     pub(in crate::app) fn discard_align_drag(&mut self) {
         self.tools.align.drag = None;
         self.tools.align.drag_last_pointer_pos = None;
@@ -162,7 +161,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Apply one pointer segment while keeping the gesture's history boundary intact.
     fn apply_align_drag_motion(
         &mut self,
         response: &egui::Response,
@@ -266,7 +264,6 @@ impl SceneContext<'_> {
         ))
     }
 
-    /// The grabbed point now and the frame a Ctrl-drag turns in, both read through the live pose.
     fn align_turn_frame(
         &self,
         drag: AlignDrag,
@@ -295,7 +292,6 @@ impl SceneContext<'_> {
         ))
     }
 
-    /// Draw the turn ball while a Ctrl-drag has a resolved pivot.
     pub(super) fn paint_align_turn_ball(
         &self,
         painter: &egui::Painter,

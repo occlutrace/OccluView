@@ -83,7 +83,6 @@ pub(in crate::app) fn normalize_layer_export_path(
     collapse_repeated_terminal_extension(path)
 }
 
-/// Collapse a terminal extension appended twice (`scan.stl.stl` -> `scan.stl`); `scan.stl.obj` stays OBJ.
 fn collapse_repeated_terminal_extension(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;
