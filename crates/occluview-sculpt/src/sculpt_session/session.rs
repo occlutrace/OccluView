@@ -1,6 +1,5 @@
-//! Session construction, capacity reservation, accessors, scratch helpers, the
-//! wall-thickness memo, and the dab reach and apply-safety checks. Stroke and undo
-//! logic live in `history.rs`.
+//! Session construction, capacity reservation, accessors, scratch helpers, the wall-thickness
+//! memo, and the dab reach and apply-safety checks. Stroke and undo logic live in `history.rs`.
 
 use super::*;
 use crate::TopologyRevision;
@@ -16,7 +15,6 @@ const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {
     /// Open a session over a welded triangle mesh in millimetres.
-    ///
     /// # Errors
     /// Returns [`crate::SculptInputError`] for malformed mesh buffers.
     #[expect(
@@ -207,12 +205,10 @@ impl SculptSession {
         self.topo_revision.0
     }
 
-    /// Number of live vertices.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
-    /// Tip profile used by subsequent dabs.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
@@ -222,7 +218,6 @@ impl SculptSession {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
-    /// Enable the shape-preserve skirt.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
@@ -461,8 +456,8 @@ impl SculptSession {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at
-    /// most `budget` uncached groups. Returns the number of fresh readings.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at most
+    /// `budget` uncached groups. Returns the number of fresh readings.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -508,8 +503,8 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, in millimeters, memoized at its material
-    /// pose; drift is subtracted and a larger drift re-probes every member.
+    /// Opening thickness for one welded group, in millimeters, memoized at its material pose;
+    /// drift is subtracted and a larger drift re-probes every member.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
@@ -590,7 +585,6 @@ impl SculptSession {
         &self.tris
     }
 
-    /// Topology for adjacency, border and nearest-surface queries.
     pub fn topology(&self) -> &SurfaceTopology {
         &self.topology
     }
@@ -659,7 +653,6 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     component
 }
 
-/// Iterator over group representative positions for the grid build.
 pub(super) struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,

@@ -1,6 +1,5 @@
-//! Corner-weighted contact area, contact clusters, and deepest normal-projected
-//! penetration. The X split is against the subject's finite-vertex mean, not an
-//! anatomical axis.
+//! Corner-weighted contact area, contact clusters, and deepest penetration.
+//! The X split is against the subject's finite-vertex mean, not an anatomical axis.
 
 use glam::DVec3;
 
@@ -8,8 +7,7 @@ use crate::components::connected_components;
 use crate::narrow::to_u32;
 use crate::NO_CONTACT_MM;
 
-/// A finite corner value at or below this counts as touching, in millimeters;
-/// penetration of any depth counts.
+/// A finite corner value at or below this counts as touching, in millimeters.
 const TOUCH_MM: f32 = 0.02;
 
 /// Chaining radius for grouping contact centroids, in mm; not the flatten radius.
@@ -18,24 +16,17 @@ const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 /// What one contact reading counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactStats {
-    /// Corner-weighted contact area on the subject, in mm².
     pub contact_area_mm2: f64,
-    /// Count of clusters of touching-triangle centroids chained at the
-    /// contact-cluster radius. A coarse mesh can split one region.
+    /// Clusters of touching-triangle centroids.
     pub contacts: u32,
-    /// Deepest measured normal-projected penetration, in mm (>= 0); any negative
-    /// value counts, even one shallower than the penetration epsilon.
+    /// Deepest normal-projected penetration, in mm; never negative.
     pub deepest_mm: f64,
-    /// Contact area left of the surface's finite-vertex mean x, in mm².
     pub minus_x_area_mm2: f64,
-    /// Contact area at or right of the surface's finite-vertex mean x, in mm².
     pub plus_x_area_mm2: f64,
 }
 
-/// Contact reading for the subject surface; `values` holds one signed field entry
-/// per vertex. A shape mismatch returns the default, not a partial count.
-/// A triangle with an out-of-range corner index or a non-finite corner position
-/// is skipped.
+/// Contact reading for the subject surface; `values` holds one signed entry per vertex.
+/// A shape mismatch returns the default.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],
@@ -113,7 +104,6 @@ fn corner_sample(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3
     point.is_finite().then_some((point, value))
 }
 
-/// Whether a corner is at or inside the touch tolerance.
 fn is_touching(value: f32) -> bool {
     value != NO_CONTACT_MM && value.is_finite() && value <= TOUCH_MM
 }

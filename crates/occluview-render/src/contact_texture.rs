@@ -1,5 +1,5 @@
-//! Group-2 resources for an occlusal contact field: the packed per-vertex
-//! measurements and the bind group that pairs them with a base color texture.
+//! Group-2 resources for an occlusal contact field: packed per-vertex measurements and
+//! the bind group that pairs them with a base color texture.
 
 use crate::pipeline::Renderer;
 use crate::texture::{linear_clamp_sampler, texture_bind_group, GpuTexture};
@@ -38,8 +38,8 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Pack one millimeter value per vertex into rows at most `max_width` wide; non-finite
-    /// values and unused cells in the last row become the sentinel.
+    /// Pack one value per vertex into rows at most `max_width` wide; non-finite values and
+    /// unused cells in the last row become the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
         if values.is_empty() || max_width == 0 {

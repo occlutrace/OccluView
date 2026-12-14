@@ -8,7 +8,6 @@ use crate::{EditVertex, MeshEditBuffers};
 /// Degenerate if the triangle's height over its longest edge is at most this fraction of it.
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 
-/// Pass 2: drop triangles with repeated indices or relatively zero area.
 pub(super) fn remove_triangles(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let mut kept = Vec::with_capacity(mesh.indices.len());
     let mut removed = 0_usize;

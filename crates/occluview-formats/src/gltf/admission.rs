@@ -118,7 +118,6 @@ pub(super) fn estimate_peak_bytes_with_limit(
     Ok(estimate)
 }
 
-/// Error when `estimated_bytes` exceeds `limit`.
 fn check_estimate_with_limit(estimated_bytes: u64, limit: u64) -> Result<(), FormatError> {
     if estimated_bytes > limit {
         return Err(FormatError::MemoryBudgetExceeded {

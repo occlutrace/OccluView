@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Resolve a symlink chain to its overwrite target; a missing path is returned unchanged.
-///
 /// # Errors
 /// Inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
@@ -180,8 +179,7 @@ fn move_export_file(
     if replace_existing {
         flags |= MOVEFILE_REPLACE_EXISTING;
     }
-    // SAFETY: both paths are NUL-terminated wide strings that outlive the call,
-    // and `MoveFileExW` only reads them.
+    // SAFETY: both paths are NUL-terminated wide strings that outlive the call.
     unsafe {
         MoveFileExW(
             PCWSTR(temporary.as_ptr()),

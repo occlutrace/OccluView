@@ -62,12 +62,8 @@ impl PreparedScene {
         Self { entries }
     }
 
-    /// Update uniforms, visibility, wireframe and contact paint without
-    /// re-uploading mesh buffers.
-    ///
-    /// Returns `false` without writing anything when the entry count or a
-    /// topology identity differs, or when a layer requests wireframe without
-    /// stored wireframe indices; the caller must rebuild the scene.
+    /// Updates uniforms, visibility, wireframe and contact paint without re-uploading mesh buffers.
+    /// Returns `false` when the caller must rebuild the scene.
     pub fn update(&mut self, renderer: &Renderer, updates: &[PreparedSceneUpdate]) -> bool {
         if self.entries.len() != updates.len() {
             return false;

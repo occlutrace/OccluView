@@ -88,7 +88,6 @@ pub(super) fn collect_boundary_loops(
     Ok(loops)
 }
 
-/// Perimeter at or above which a rim counts as the scan border.
 pub(super) fn border_perimeter_threshold(
     mesh: &MeshEditBuffers,
     loops: &[(Vec<usize>, f64)],

@@ -27,32 +27,28 @@ pub const IMPORT_PARALLELISM: usize = 2;
 
 /// Read one file into a mesh using reconstructed shading.
 /// # Errors
-/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory
-/// estimate, or unreadable or rejected bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file(path: &Path) -> Result<Mesh, FormatError> {
     read_file_loaded(path).map(|loaded| loaded.mesh)
 }
 
 /// Read one file into geometry plus its format and unit interpretation, using reconstructed shading.
 /// # Errors
-/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory
-/// estimate, or unreadable or rejected bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_loaded(path: &Path) -> Result<LoadedMesh, FormatError> {
     read_file_loaded_shaded(path, crate::MeshShading::Reconstructed)
 }
 
 /// Read one file into a mesh, applying the chosen shading where supported.
 /// # Errors
-/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory
-/// estimate, or unreadable or rejected bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }
 
 /// Read one file into geometry plus its format and unit interpretation, applying the chosen shading where supported.
 /// # Errors
-/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory
-/// estimate, or unreadable or rejected bytes.
+/// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_loaded_shaded(
     path: &Path,
     shading: crate::MeshShading,
@@ -62,8 +58,7 @@ pub fn read_file_loaded_shaded(
 
 /// As [`read_file_loaded_shaded`], with `limit` bounding the primary file read.
 /// # Errors
-/// [`FormatError`] for an unsupported or deferred format, a file over `limit` or the
-/// memory budget, or unreadable or rejected bytes.
+/// [`FormatError`] for an unsupported or deferred format, a file over `limit` or the memory budget, or unreadable or rejected bytes.
 pub fn read_file_loaded_shaded_with_limit(
     path: &Path,
     shading: crate::MeshShading,

@@ -54,7 +54,6 @@ pub(super) fn linear_to_oklab(linear: [f64; 3]) -> Oklab {
     }
 }
 
-/// Oklab back to linear light, clamped to the displayable gamut.
 pub(super) fn oklab_to_linear(colour: Oklab) -> [f64; 3] {
     let long = colour.lightness
         + 0.396_337_777_4 * colour.green_red

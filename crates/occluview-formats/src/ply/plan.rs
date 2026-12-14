@@ -14,7 +14,6 @@ pub(crate) enum FieldPlan {
 
 impl FieldPlan {
     /// Build a vertex plan, refusing a non-empty element with no scalar property.
-    /// The tuple holds each field's value type; a `List` carries its count type.
     pub(crate) fn checked_vertex_plan(
         element: &Element,
         format: &'static str,

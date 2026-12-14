@@ -117,10 +117,8 @@ fn normalized_source(source: Arc<Mesh>) -> Result<Arc<Mesh>, CoreBridgeSplitErro
 
 /// Prepare one imported mesh for a Bridge Split session: `Ok(None)` for healthy input,
 /// `Ok(Some(mesh))` for repaired input. Closed components are never removed by size.
-///
 /// # Errors
-///
-/// Returns an error when the input fails validation and repair cannot produce valid geometry.
+/// The input fails validation and repair cannot produce valid geometry.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     normalize_bridge_split_input_with_policy(source, false)
 }
@@ -175,10 +173,8 @@ fn normalize_bridge_split_input_with_policy(
 
 /// Apply a circular separator disc to one locally stored mesh; both parts come back in
 /// source-local coordinates.
-///
 /// # Errors
-///
-/// Returns an error when the request is invalid, the split fails, or a coordinate is unrepresentable.
+/// The request is invalid, the split fails, or a coordinate is unrepresentable.
 pub fn bridge_split_mesh_in_world(
     source: &Mesh,
     transform: Affine3A,

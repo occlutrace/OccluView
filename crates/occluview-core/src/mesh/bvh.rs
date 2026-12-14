@@ -11,7 +11,6 @@ use super::{LiveRayPick, Vertex};
 /// Maximum triangles per leaf; changing it can change which of two equidistant hits wins.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
-/// Traversal stack depth in nodes, enough for any median-split path.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(super) struct BvhHit {
@@ -51,7 +50,6 @@ impl TriangleBvh {
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
-    /// Upper bound on bytes held during [`TriangleBvh::build`].
     pub(super) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
@@ -355,7 +353,6 @@ fn finite_inverse(value: f32) -> f32 {
     }
 }
 
-/// Ray-AABB slab test: entry `t` clamped to 0, or `None` on a miss.
 fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
     let t0 = (min - origin) * inv_dir;
     let t1 = (max - origin) * inv_dir;
@@ -366,7 +363,6 @@ fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f3
     (exit >= enter.max(0.0)).then(|| enter.max(0.0))
 }
 
-/// Möller-Trumbore ray-triangle intersection, front and back faces.
 fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, Vec3)> {
     const EPSILON: f32 = 1e-6;
     let edge0 = b - a;

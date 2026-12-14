@@ -5,8 +5,7 @@ use occluview_core::MeshTexture;
 use crate::contact_texture::{inert_field_texture, white_base};
 use crate::pipeline::Renderer;
 
-/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or
-/// `limit` is 0.
+/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or `limit` is 0.
 fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     if limit == 0 || (tex.width <= limit && tex.height <= limit) {
         return None;
@@ -158,9 +157,8 @@ impl GpuTexture {
         )
     }
 
-    /// Upload `tex` with linear filtering and clamp-to-edge on all axes; a texture over
-    /// the device's 2D limit is first boxed down. A zero-sized texture yields the white
-    /// fallback.
+    /// Upload `tex` with linear filtering and clamp-to-edge on all axes; a texture over the
+    /// device's 2D limit is boxed down first. A zero-sized texture yields the white fallback.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,

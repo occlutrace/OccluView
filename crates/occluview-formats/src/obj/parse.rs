@@ -15,8 +15,7 @@ use occluview_core::MeshBuilder;
 
 use crate::error::FormatError;
 
-/// Parse a `v` line into a position and an optional RGB color; one or two extra tokens
-/// are ignored.
+/// Parse a `v` line into a position and an optional RGB color; extra tokens are ignored.
 pub(super) fn vertex_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -87,8 +86,7 @@ pub(super) struct MeshArrays<'a> {
     pub(super) texcoords: &'a [[f32; 2]],
 }
 
-/// Parse an `f` line, fan-triangulating polygons with more than 3 corners; malformed for
-/// a bad, zero or too-negative index, or a face under 3 corners.
+/// Parse an `f` line, fan-triangulating polygons over 3 corners; malformed under 3 corners.
 pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,

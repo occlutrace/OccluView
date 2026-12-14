@@ -91,9 +91,8 @@ fn triangle(mesh: &mut SyntheticMesh, mut t: [u32; 3], region: u16, invert: bool
     mesh.region_ids.push(region);
 }
 
-/// Closed shell around `gum`: reversed intaglio, an outer surface from `outer_spec`
-/// shifted by `thickness_mm`, and rim triangles. Panics if `outer_spec` changes the
-/// vertex or triangle count; the returned `spec` describes `gum`, not the outer surface.
+/// Closed shell around `gum`: reversed intaglio, offset outer surface, and rim triangles.
+/// Panics if `outer_spec` changes the vertex or triangle count.
 pub fn prosthesis_shell(
     gum: &SyntheticMesh,
     thickness_mm: f64,
@@ -183,7 +182,6 @@ fn primitive(kind: u8) -> SyntheticMesh {
     mesh
 }
 
-/// Arch pair with larger semi-axes, a different seed and a different tooth count.
 pub fn negative_arch_pair(seed: u64) -> (SyntheticMesh, SyntheticMesh) {
     let a = ArchSpec {
         asymmetry_seed: seed,

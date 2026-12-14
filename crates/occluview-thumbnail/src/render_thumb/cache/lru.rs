@@ -15,7 +15,6 @@ struct CachedThumbnail {
     pixels: Vec<u8>,
 }
 
-/// LRU cache of bitmaps per key, with per-size entries.
 pub(in crate::render_thumb) struct ThumbnailCache<K> {
     order: VecDeque<K>,
     entries: HashMap<K, Vec<CachedThumbnail>>,

@@ -1,10 +1,9 @@
 //! Occlusal contacts: geometric measurement and visualization of where two
 //! dental surfaces meet, in millimeters.
 //!
-//! Normals come from triangle winding, so the opposing winding decides which side
-//! is penetration. A positive value is the Euclidean gap, a negative value is the
-//! local normal-projected penetration depth; [`NO_CONTACT_MM`] marks a vertex
-//! without a measurement. No physical force is estimated.
+//! Normals come from triangle winding, so the opposing winding decides the side of
+//! penetration: positive is the Euclidean gap, negative the normal-projected depth;
+//! [`NO_CONTACT_MM`] marks an unmeasured vertex. No physical force is estimated.
 #![forbid(unsafe_code)]
 
 mod components;

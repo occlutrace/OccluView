@@ -1,4 +1,4 @@
-//! Shared manifold predicates, footprint edge selection, target sizing, live-group predicates and op budgets.
+//! Manifold predicates, footprint edge selection, target sizing and op budgets.
 
 use super::*;
 use crate::RemeshPolicy;
@@ -43,7 +43,6 @@ fn directed_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     Some(boundary)
 }
 
-/// Whether the local boundary is unchanged by replacing `before` with `after`.
 fn replacement_preserves_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bool {
     matches!(
         (directed_boundary(before), directed_boundary(after)),
@@ -51,7 +50,6 @@ fn replacement_preserves_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bo
     )
 }
 
-/// Edge count up to which link_edges_are_one_fan uses fixed-size stack buffers.
 const LINK_EDGES_INLINE_CAPACITY: usize = 32;
 
 fn union_root(parent: &mut [usize], mut node: usize) -> usize {
@@ -145,8 +143,7 @@ impl SculptSession {
         (0.25 * target).clamp(0.010, 0.100)
     }
 
-    /// Target edge length for a dab: the smaller of the input spacing and the policy target,
-    /// or the policy target alone when no finite positive input spacing is known.
+    /// Target edge length for a dab: the smaller of input spacing and the policy target.
     pub(in crate::sculpt_session::kernel) fn target_edge_mm(
         &self,
         radius: f64,
@@ -168,7 +165,6 @@ impl SculptSession {
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
     }
 
-    /// Whether a group lies on an open mesh boundary: fewer incident faces than neighbors.
     pub(super) fn group_is_boundary(&self, group: u32) -> bool {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
     }
@@ -185,7 +181,6 @@ impl SculptSession {
             .unwrap_or(true)
     }
 
-    /// Whether the live incident faces of `v` form one cycle or path.
     fn link_is_manifold_after(
         &self,
         v: u32,
@@ -228,7 +223,6 @@ impl SculptSession {
         true
     }
 
-    /// Virtual result of collapsing `removed` into `survivor`; affected links must stay one cycle or path.
     fn collapse_result_is_manifold(&self, a: u32, b: u32) -> bool {
         let mut incident = self.topology.edge_triangles(a, b).to_vec();
         incident.extend_from_slice(&self.topology.edge_triangles(b, a));
@@ -263,8 +257,7 @@ impl SculptSession {
         true
     }
 
-    /// The shortest edges incident to the region, up to `cap`, ties by group id.
-    /// Edges from a region group to a group outside the region are included.
+    /// Shortest edges incident to the region, up to `cap`, ties by group id.
     fn footprint_edges(&mut self, region: &[SurfacePoint], cap: usize) -> Vec<(u32, u32)> {
         let inside_stamp = self.mark_region_groups(region);
         let mut edges: Vec<(f64, (u32, u32))> = Vec::new();
@@ -304,8 +297,7 @@ impl SculptSession {
         inside_stamp
     }
 
-    /// Whether another edit fits the per-dab operation budget, the stroke byte cap
-    /// and the per-dab byte growth.
+    /// Whether another edit fits the per-dab op budget and journal byte caps.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,

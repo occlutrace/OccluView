@@ -11,8 +11,8 @@ use occluview_mesh_edit::{
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Load `input`, close holes over the whole mesh, and write `output`. `limit_mm`
-/// caps the rim perimeter and raises `max_boundary_loop`; the scan border stays protected.
+/// Load `input`, close holes over the whole mesh, and write `output`; `limit_mm`
+/// caps the rim perimeter.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
@@ -75,7 +75,6 @@ impl ExportFormat {
         }
     }
 
-    /// Lowercase extension for this format, without the dot.
     pub(crate) fn extension(self) -> &'static str {
         match self {
             Self::Obj => "obj",

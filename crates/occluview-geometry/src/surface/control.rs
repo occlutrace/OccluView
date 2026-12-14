@@ -79,7 +79,7 @@ impl Default for GeometryLimits {
     }
 }
 
-/// Work totals observed so far, shared by every clone of a control.
+/// Work totals, shared by every clone of a control.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GeometryCounters {
     /// Indexed queries started.

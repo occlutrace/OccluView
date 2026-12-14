@@ -19,7 +19,6 @@ pub(super) fn one_triangle_glb() -> Vec<u8> {
     glb::build_glb(json, &bin)
 }
 
-/// BIN chunk of a unit triangle in the XY plane: three positions and u32 indices 0..3.
 pub(super) fn unit_triangle_bin() -> Vec<u8> {
     occluview_core::test_support::minimal_triangle_glb_chunks().1
 }
@@ -87,7 +86,6 @@ pub(super) fn assert_whitelist_rejection(result: Result<Mesh, FormatError>) {
     );
 }
 
-/// A legal chain of `depth` nodes, each the single child of the previous one.
 pub(super) fn chain_glb(depth: usize) -> Vec<u8> {
     let mut nodes = String::new();
     for index in 0..depth {

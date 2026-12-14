@@ -40,7 +40,6 @@ impl LocalSurface {
         &self.faces[..self.len]
     }
 
-    /// Closest point and distance; `None` when no face yields a finite distance.
     pub(in crate::sculpt_session::kernel) fn nearest(&self, point: DVec3) -> Option<(DVec3, f64)> {
         let mut best: Option<(DVec3, f64)> = None;
         for &(_, [a, b, c]) in self.filled() {

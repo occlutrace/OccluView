@@ -16,7 +16,7 @@ pub fn format_contact_value(magnitude_mm: f64) -> String {
 }
 
 /// Format `magnitude_mm` in `unit`: millimeters follow [`format_contact_value`],
-/// inches keep four decimals, and a non-finite value reads the unit's
+/// inches keep four decimals, and a non-finite value reads the unitZ's
 /// placeholder (`-- µm` or `-- in`).
 #[must_use]
 pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {

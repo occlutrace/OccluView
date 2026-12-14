@@ -1,7 +1,6 @@
 //! Source lineage for clipped bridge parts.
 //!
-//! Each emitted triangle corner maps to the canonical corner or edge it came from,
-//! and each cut-edge endpoint carries its source lineage.
+//! Each emitted triangle corner maps to the canonical corner or edge it came from.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,8 +8,7 @@ use crate::topology::CanonicalTopology;
 use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters, EdgeIncidence};
 use crate::{BridgeSplitError, MeshEditError};
 
-/// Provenance key of a source corner or edge; ids are canonical-topology ids.
-/// For an edge, `fan` is 0 when manifold and the face id otherwise.
+/// Provenance key of a source corner or edge; ids are canonical-topology ids, and an edge `fan` is 0 when manifold.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
@@ -24,23 +22,17 @@ pub(super) struct VertexLineage {
     pub(super) ambiguous: bool,
 }
 
-/// Source-fan lineage of a clipped part, in emission order.
-#[derive(Clone, Debug, PartialEq)]
 pub(super) struct ClipProvenance {
-    /// Source-fan lineage of each emitted triangle corner.
     pub(super) corner_lineages: Vec<VertexLineage>,
-    /// Source lineage of both endpoints of each emitted cut edge, in emission order.
     pub(super) cut_edge_lineages: Vec<[VertexLineage; 2]>,
 }
 
-/// Canonical indices with per-corner and per-edge source lineage, three entries per face.
 pub(super) struct SourceLineage<'a> {
     pub(super) canonical: &'a [u32],
     pub(super) corners: Vec<VertexLineage>,
     pub(super) edges: Vec<VertexLineage>,
 }
 
-/// Build per-corner and per-edge source lineage from the canonical topology.
 pub(super) fn build_source_lineage(
     topology: &CanonicalTopology,
 ) -> Result<SourceLineage<'_>, BridgeSplitError> {

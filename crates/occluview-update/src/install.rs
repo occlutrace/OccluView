@@ -8,8 +8,7 @@ use super::{AvailableUpdate, UpdateError, MAX_ARTIFACT_BYTES, UPDATE_PUBKEYS};
 
 /// Verify an installer on disk against the signed manifest.
 /// # Errors
-/// [`UpdateError`] for a missing platform asset, an unreadable or oversized
-/// file, or a hash or signature mismatch.
+/// [`UpdateError`] for a missing platform asset, an unreadable or oversized file, or a hash or signature mismatch.
 pub fn verify_installer(update: &AvailableUpdate, installer: &Path) -> Result<(), UpdateError> {
     verify_installer_with(update, UPDATE_PUBKEYS, installer)
 }

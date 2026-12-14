@@ -1,5 +1,4 @@
-//! Boundary maps and rim walking over validated triangle indices, including
-//! splitting of rims that touch themselves at coincident positions.
+//! Boundary maps and rim walking over validated triangle indices, including coincident-rim splitting.
 
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
@@ -175,7 +174,6 @@ fn first_valid_coincident_pair(
     best
 }
 
-/// Boundary successors, directed-edge owners, and sorted boundary start vertices.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {

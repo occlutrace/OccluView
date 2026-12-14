@@ -14,8 +14,7 @@ const BALL_SPACING_SHARE: f64 = 0.15;
 /// Floor for dab spacing and path sampling, in millimeters.
 const MIN_SPACING_MM: f64 = 0.03;
 
-/// Distance between dabs along the travel path in millimeters: a tip share of
-/// `|radius_mm|`, floored at `MIN_SPACING_MM`.
+/// Distance between dabs along the travel path, in millimeters; the radius sign is ignored.
 #[must_use]
 pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     let share = match tip {
@@ -42,17 +41,15 @@ enum PathTrace {
 }
 
 impl SculptSession {
-    /// One step's sweep reach in millimeters: capped at `STEP_TRAVEL_MM` and at
-    /// `MAX_STEP_TRAVEL_SHARE` radii, then floored at `MIN_STEP_TRAVEL_SHARE` radii.
+    /// One step's sweep reach in millimeters, capped and floored by the radius shares.
     pub(super) fn step_reach_mm(radius: f64) -> f64 {
         STEP_TRAVEL_MM
             .min(radius * MAX_STEP_TRAVEL_SHARE)
             .max(radius * MIN_STEP_TRAVEL_SHARE)
     }
 
-    /// Whether the next hit stays in the continuity window: distance at most
-    /// `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and normal cosine at least
-    /// -0.35; a degenerate normal on either side counts as continuous.
+    /// Whether the next hit is within `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and has
+    /// normal cosine at least -0.35; a degenerate normal on either side counts as continuous.
     fn hits_are_continuous(
         previous: (DVec3, DVec3),
         hit: DVec3,
@@ -265,8 +262,7 @@ impl SculptSession {
         self.dab_axis = None;
     }
 
-    /// Raycast, sweep, deform and remesh; returns dirty vertices, endpoint hit and
-    /// whether a dab ran.
+    /// Raycast, sweep, deform and remesh; returns dirty vertices, endpoint hit and whether a dab ran.
     #[expect(
         clippy::too_many_arguments,
         reason = "the step keeps the brush fields, path scale and constraints in one call"
@@ -413,8 +409,7 @@ impl SculptSession {
         ))
     }
 
-    /// Sample the pointer path into `dab_path` with interpolated rays; a long jump
-    /// starts at a recent tail.
+    /// Sample the pointer path into `dab_path` with interpolated rays; a long jump starts at a recent tail.
     #[expect(
         clippy::too_many_arguments,
         reason = "the sample walk keeps the ray, scale and endpoint in one call"
@@ -537,9 +532,8 @@ impl SculptSession {
         Ok(Some((hit, normal, triangle)))
     }
 
-    /// Append `to` after `from`, bisecting the ray interval while the hits are
-    /// too far apart. Returns false when a gap stays open; samples appended for
-    /// the reachable prefix are kept.
+    /// Append `to` after `from`, bisecting the ray interval while hits are too far apart.
+    /// Returns false when a gap stays open; samples for the reachable prefix are kept.
     #[expect(
         clippy::too_many_arguments,
         reason = "recursion carries the same ray and scale context"

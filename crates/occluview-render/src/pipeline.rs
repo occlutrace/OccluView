@@ -1,5 +1,5 @@
-//! Mesh render pipeline state: shaders, render pipelines, bind-group layouts and
-//! the per-renderer uniforms used by live and offscreen draws.
+//! Mesh render pipeline state: shaders, pipelines, bind-group layouts and the
+//! per-renderer uniforms used by live and offscreen draws.
 //!
 //! Uncaptured wgpu errors are latched and shared with peer renderers.
 

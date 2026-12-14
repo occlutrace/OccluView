@@ -8,13 +8,8 @@ use super::principal_axis;
 use super::{next_mesh_geometry_id, Mesh, Vertex};
 
 impl Mesh {
-    /// Rebuild from new geometry, keeping the name and, when the previous mesh
-    /// or the new vertices carry UVs, its texture.
-    ///
-    /// Normals are repaired as by [`Mesh::new`]; bounds and the principal frame
-    /// describe the new positions and no picking tree is carried over. `None`
-    /// when `indices` is empty, is not a multiple of three, or names a vertex
-    /// past `vertices`.
+    /// Rebuild from new geometry, keeping the name and texture.
+    /// `None` when `indices` is empty, not a multiple of three, or names a vertex past `vertices`.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty()
@@ -36,11 +31,7 @@ impl Mesh {
     }
 
     /// Copy with new positions and normals, keeping [`Mesh::topology_id`].
-    ///
-    /// Bounds and the principal frame are recomputed from `vertices`; a warm
-    /// picking tree is refit and travels with the copy. `geometry_id` changes.
-    /// `None` when `vertices` differs in length from the current one, whose
-    /// order the indices assume.
+    /// Bounds and the principal frame are recomputed; `None` on a vertex-count mismatch.
     #[must_use]
     pub fn with_sculpted_vertices(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {
@@ -75,10 +66,7 @@ impl Mesh {
     }
 
     /// Copy with new positions and normals; bounds and picking caches start cold.
-    ///
-    /// The cached principal frame is copied from `self` unchanged, so it still
-    /// describes the previous positions. `vertices` must match the current length
-    /// and order.
+    /// The cached principal frame is copied unchanged; vertices must match the current order.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

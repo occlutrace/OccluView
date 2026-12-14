@@ -2,7 +2,7 @@
 //! mesh statistics. Each subcommand takes its file first.
 //!
 //! `stdout` carries results and usage; `stderr` carries progress, warnings, and errors.
-//! A thumbnail result is a PNG file. Exit status is 0 on success and 1 on failure.
+//! Exit status is 0 on success and 1 on failure.
 
 // CLI tool: stdout and stderr are its output.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -78,7 +78,6 @@ enum FileArgument {
     Help,
 }
 
-/// Parse the leading file argument without accepting a flag as a path.
 fn take_file_argument(
     args: &mut impl Iterator<Item = OsString>,
     subcommand: &str,

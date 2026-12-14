@@ -2,8 +2,7 @@
 //!
 //! [`search_alignment`] and [`fit_pairs`] return rigid corrections without editing a
 //! scene; [`deviation`] compares moving vertices with the nearest fixed triangle.
-//! Geometry is borrowed in the caller's frame and only the exclusion mask is written.
-//! A [`CancelFlag`] ends long passes early.
+//! Geometry is borrowed and only the exclusion mask is written.
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
 

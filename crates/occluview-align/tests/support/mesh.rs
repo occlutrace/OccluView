@@ -11,8 +11,7 @@ use super::arch;
 pub struct SyntheticMesh {
     pub positions: Vec<f32>,
     pub triangles: Vec<u32>,
-    /// One tag per triangle: 0 band, 1 palate, 2 intaglio, 3 outer, 4 rim,
-    /// 5 outlier patch, 6 outer-extent patch.
+    /// One tag per triangle: 0 band, 1 palate, 2 intaglio, 3 outer, 4 rim, 5 outlier, 6 outer-extent.
     pub region_ids: Vec<u16>,
     pub analytic_surface_id: u64,
     /// Per vertex `[theta, v]` on arches, `[u, v]` in 0..1 on primitives.

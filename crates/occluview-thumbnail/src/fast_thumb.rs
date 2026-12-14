@@ -1,6 +1,5 @@
-//! Decimating thumbnail readers for binary STL, OBJ, and point-cloud PLY. Each
-//! returns a small welded or sampled surrogate rather than the full mesh; surface
-//! PLYs, ASCII STL, and other formats stay with the canonical readers.
+//! Decimating thumbnail readers for binary STL, OBJ, and point-cloud PLY. Each returns a
+//! small welded or sampled surrogate; other formats stay with the canonical readers.
 
 // Scalar decoding casts between integer widths; geometry helpers use x/y/z and a/b/c.
 #![allow(
@@ -38,8 +37,7 @@ pub fn try_read_fast_thumbnail_mesh(extension: Option<&str>, bytes: &[u8]) -> Op
     try_read_fast_thumbnail_mesh_for_kind(kind, bytes)
 }
 
-/// Read a thumbnail mesh for a known format. Returns `None` when the format is not
-/// handled here or no surrogate can be built.
+/// Read a thumbnail mesh for a known format; `None` when the format is not handled here.
 pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> Option<Mesh> {
     match kind {
         FormatKind::Stl => {

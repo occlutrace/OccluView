@@ -1,7 +1,5 @@
-//! Sculpt brush cursor: display-only uniform blocks, the open tool profile mesh,
-//! and CPU counterparts of the shader falloff and strength curve.
-//!
-//! The cursor never enters picking, export, or the sculpt result.
+//! Sculpt brush cursor: display-only uniform blocks, the open tool profile mesh, and CPU
+//! counterparts of the shader falloff and strength curve. Never scene geometry.
 
 use std::f32::consts::TAU;
 
@@ -27,11 +25,8 @@ pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptToolShape {
-    /// Tapered body used for the ball tip.
     Cone = 0,
-    /// Straight-sided body.
     Cylinder = 1,
-    /// Narrow body for the knife tip.
     Knife = 2,
 }
 
@@ -39,9 +34,7 @@ pub enum SculptToolShape {
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptFeedbackStyle {
-    /// Continuous rim line.
     Solid = 0,
-    /// Rim broken into dashes.
     Dashed = 1,
 }
 
@@ -58,7 +51,6 @@ pub struct SculptBrushUniform {
     pub axis: [f32; 3],
     /// Tip stamp: `0` ball, `1` knife, `2` cylinder.
     pub tip: u32,
-    /// Brush RGB tint; alpha is ignored.
     pub color: [f32; 4],
     /// `0` hides the footprint, any other value draws it.
     pub visible: u32,
@@ -125,11 +117,8 @@ pub(crate) fn sculpt_footprint_field(
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptToolUniform {
-    /// Model matrix from the unit tool profile into world space.
     pub model: [f32; 16],
-    /// Body RGB; alpha is ignored.
     pub color: [f32; 4],
-    /// Overall body opacity; zero hides the volume.
     pub opacity: f32,
     /// Profile code: `0` cone, `1` cylinder, `2` knife.
     pub shape: u32,
@@ -236,7 +225,7 @@ fn normalized_strength(strength: f32) -> f32 {
 }
 
 /// Tool length as a multiple of the brush radius. `strength` clamps to `0..=1`;
-/// NaN maps to the low end, positive infinity to the high end.
+/// NaN maps low and positive infinity high.
 #[must_use]
 pub fn sculpt_tool_length(strength: f32) -> f32 {
     const MIN: f32 = 0.65;

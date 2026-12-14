@@ -38,13 +38,9 @@ pub struct ContactDiagnostics {
     pub worker_ms: f64,
     pub subject_verts: usize,
     pub antagonist_verts: usize,
-    /// Vertices with a finite value.
     pub subject_measured: u32,
-    /// Vertices with a finite value.
     pub antagonist_measured: u32,
-    /// Vertices penetrating past `PENETRATION_EPS_MM`.
     pub subject_penetrating: u32,
-    /// Vertices penetrating past `PENETRATION_EPS_MM`.
     pub antagonist_penetrating: u32,
     pub contacts: u32,
     /// A spatial index failed to build, so the reading is incomplete.
@@ -58,18 +54,14 @@ pub struct ContactField {
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
-    /// Aggregate contact statistics for the subject surface.
     pub stats: ContactStats,
-    /// Per-run counters and timing.
     pub diagnostics: ContactDiagnostics,
 }
 
 /// Measure `subject` against `antagonist`, both posed in world space.
+/// Normals come from triangle winding; `Soup::mask` drops triangles from the index only.
 ///
-/// Normals come from triangle winding. `Soup::mask` drops triangles from the index
-/// only, not from probing or statistics.
-///
-/// Cancellation is advisory: a cancelled run returns whatever it measured.
+/// Cancellation is advisory.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,

@@ -36,8 +36,7 @@ impl Scene {
             .min_by(|left, right| left.distance.total_cmp(&right.distance))
     }
 
-    /// Nearest visible triangle on one layer, ignoring nearer layers.
-    /// `None` for an unknown, hidden or point-cloud layer, or a degenerate ray.
+    /// Nearest visible triangle on one layer, ignoring nearer layers; `None` if unavailable.
     #[must_use]
     pub fn pick_layer_ray_hit(
         &self,

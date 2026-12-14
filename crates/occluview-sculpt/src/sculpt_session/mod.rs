@@ -1,7 +1,7 @@
 //! Mutable sculpt session over one welded triangle mesh.
 //!
-//! Owns live vertex positions in millimeters (`f32` storage, `f64` evaluation),
-//! normals, stroke undo and the topology journal. Brush counters are thread-local.
+//! Owns live positions in millimeters (`f32` storage), normals, stroke undo and the
+//! topology journal. Brush counters are thread-local.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -16,7 +16,6 @@ pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 /// Same dose expressed in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
-/// Minimum item count before a loop switches to the parallel path.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
 

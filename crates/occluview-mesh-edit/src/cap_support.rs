@@ -8,7 +8,6 @@ use super::cap_fair::RimSupport;
 use super::cap_guard::VertexTriangleIncidence;
 use super::MeshEditBuffers;
 
-/// Surface triangles whose three corners all lie on the rim, as sorted rim-local triples.
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
 const GUARD_RING_DEPTH: usize = 2;

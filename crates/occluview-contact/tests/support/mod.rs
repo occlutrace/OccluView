@@ -10,12 +10,11 @@ use occluview_geometry::surface::{CancelFlag, Soup};
 pub struct Mesh {
     /// Interleaved xyz positions, in millimeters.
     pub positions: Vec<f32>,
-    /// Triangle vertex indices, three per triangle.
     pub indices: Vec<u32>,
 }
 
 impl Mesh {
-    /// Builds a mesh from `points` in millimeters, narrowed to f32.
+    /// Builds a mesh from `points` in millimeters.
     pub fn new(points: &[[f64; 3]], indices: &[u32]) -> Self {
         let mut positions = Vec::with_capacity(points.len() * 3);
         for point in points {
@@ -29,7 +28,6 @@ impl Mesh {
         }
     }
 
-    /// Triangle soup over every vertex.
     pub fn soup(&self) -> Soup<'_> {
         Soup {
             positions: &self.positions,
@@ -42,7 +40,7 @@ impl Mesh {
         self.positions.len() / 3
     }
 
-    /// Vertex `index` as `[x, y, z]` in millimeters; panics when out of range.
+    /// Vertex `index` in millimeters; panics when out of range.
     pub fn vertex(&self, index: usize) -> [f64; 3] {
         let offset = index * 3;
         [
@@ -54,7 +52,7 @@ impl Mesh {
 }
 
 /// Flat plate at height `z_mm` split into a `cells_x` by `cells_y` quad grid.
-// Six independent geometry parameters; the threshold is five in clippy.toml.
+// Six independent geometry parameters.
 #[allow(clippy::too_many_arguments)]
 pub fn plate(
     half_x: f64,
@@ -93,7 +91,7 @@ pub fn plate(
 }
 
 /// One quad spanning `[x0, x1]` by `[y0, y1]` at `z_mm`; normal is +z unless `flip`.
-// Six independent geometry parameters; the threshold is five in clippy.toml.
+// Six independent geometry parameters.
 #[allow(clippy::too_many_arguments)]
 pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
     let points = [
@@ -110,7 +108,6 @@ pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
     Mesh::new(&points, &indices)
 }
 
-/// Concatenates `meshes` in order, offsetting each mesh's indices.
 pub fn combine(meshes: &[Mesh]) -> Mesh {
     let mut combined = Mesh::default();
     for mesh in meshes {
@@ -128,7 +125,6 @@ pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     field_with(subject, antagonist, ContactSettings::default())
 }
 
-/// Contact field for the pair under `settings`.
 pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) -> ContactField {
     measure(subject, antagonist, settings, &CancelFlag::new())
 }
@@ -140,7 +136,6 @@ pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     measure(subject, antagonist, ContactSettings::default(), &cancel)
 }
 
-/// One measurement with the given settings and cancellation flag.
 fn measure(
     subject: &Mesh,
     antagonist: &Mesh,
@@ -150,7 +145,6 @@ fn measure(
     compute_contact_field(subject.soup(), antagonist.soup(), settings, cancel)
 }
 
-/// Fraction of a run of `count` samples at `index`, in 0..=1.
 fn index_fraction(index: usize, count: usize) -> f64 {
     if count == 0 {
         0.0
@@ -169,7 +163,6 @@ fn to_f64(value: usize) -> f64 {
     value as f64
 }
 
-/// Raw bit patterns of `values`, for exact equality checks.
 pub fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|value| value.to_bits()).collect()
 }

@@ -12,13 +12,9 @@ pub struct StrokeRecord {
     pub before: Vec<f32>,
     /// Positions after the stroke, xyz per `indices` entry, millimetres.
     pub after: Vec<f32>,
-    /// Vertex ids paired with `normal_values`; a copy of `indices`.
     pub normal_indices: Vec<u32>,
-    /// Display normals for `normal_indices`, xyz each.
     pub normal_values: Vec<f32>,
-    /// Reversible topology edits made during the stroke.
     pub journal: TopoJournal,
-    /// Dab counters accumulated over the stroke.
     pub dab: DabDiagnostics,
 }
 
@@ -86,7 +82,6 @@ impl SculptSession {
             normal_values.extend_from_slice(&self.display_normals[offset..offset + 3]);
         }
         normal_indices.extend_from_slice(&indices);
-        // Only the moved vertices' normals are carried here.
         let mut journal = std::mem::take(&mut self.topo_journal);
         journal.next_revision = self.topo_revision.0;
         self.seal_material_edits(&mut journal);
@@ -127,7 +122,7 @@ impl SculptSession {
         if !position_history_is_valid(indices, positions, present) {
             return None;
         }
-        // Undo expects the journal end revision, redo its start; mismatch fails closed.
+        // Undo checks the journal end revision, redo its start; a mismatch fails closed.
         if !journal.is_empty() {
             let expected = if redo {
                 journal.base_revision
@@ -183,7 +178,6 @@ impl SculptSession {
         Some(self.restore_inner(&kept_indices, &kept_positions))
     }
 
-    /// Undo returns to the journal start revision, redo advances to its end.
     fn rewind_revision(&mut self, journal: &TopoJournal, redo: bool) {
         self.topo_revision = TopologyRevision(if redo {
             journal.next_revision
@@ -192,7 +186,6 @@ impl SculptSession {
         });
     }
 
-    /// Write positions back, update indices and normals, return the dirty vertices.
     fn restore_inner(&mut self, indices: &[u32], positions: &[f32]) -> Vec<u32> {
         let generation = self.next_stamp();
         let mut groups: Vec<u32> = Vec::with_capacity(indices.len());

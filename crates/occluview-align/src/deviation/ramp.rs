@@ -34,7 +34,6 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
 }
 
 /// Display sRGB color for one deviation value in millimeters.
-/// A non-finite value maps to a table end; tolerance does not affect the mapping.
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();

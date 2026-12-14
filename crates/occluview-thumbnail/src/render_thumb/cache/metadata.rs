@@ -19,7 +19,6 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata(
     thumbnail_file_metadata_and_regular(path).map(|(metadata, _)| metadata)
 }
 
-/// Like [`thumbnail_file_metadata`], plus whether the entry is a regular file.
 pub(in crate::render_thumb) fn thumbnail_file_metadata_and_regular(
     path: &Path,
 ) -> Result<(ThumbnailFileMetadata, bool), ThumbnailError> {

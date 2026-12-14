@@ -5,7 +5,7 @@
 pub struct TopologyRevision(pub u32);
 
 impl TopologyRevision {
-    /// The next revision, wrapping rather than panicking at the limit.
+    /// The next revision, wrapping at the limit.
     #[must_use]
     pub fn next(self) -> Self {
         Self(self.0.wrapping_add(1))
@@ -17,25 +17,16 @@ impl TopologyRevision {
 pub struct RemeshPolicy {
     /// Target edge length as a fraction of the dab radius.
     pub target_fraction_of_radius: f64,
-    /// Split edges longer than this multiple of the target.
     pub split_hysteresis: f64,
-    /// Collapse below this multiple of the target.
     pub collapse_hysteresis: f64,
-    /// Edges examined for topology edits in one dab.
     pub max_candidates_per_dab: usize,
-    /// Topology edits allowed per dab.
     pub max_operations_per_dab: usize,
-    /// Densify passes per dab.
     pub max_densify_sweeps: usize,
-    /// Undo journal bytes a dab may add.
     pub max_journal_bytes_per_dab: usize,
-    /// Undo journal bytes one stroke may add.
     pub max_journal_bytes_per_stroke: usize,
-    /// New face groups allowed per stroke.
     pub max_added_groups_per_stroke: usize,
-    /// New face groups allowed per session.
     pub max_added_groups_per_session: usize,
-    /// Optional cap on the target edge length in millimetres; `None` is uncapped.
+    /// Cap on the target edge length in millimetres; `None` is uncapped.
     pub max_target_mm: Option<f64>,
 }
 

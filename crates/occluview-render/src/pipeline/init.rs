@@ -35,7 +35,6 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 
 impl Renderer {
     /// Create a renderer on a headless device, forcing the fallback (software or virtual) adapter.
-    ///
     /// # Errors
     /// [`RenderError::NoAdapter`] without a fallback adapter, [`RenderError::Surface`] on device failure.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
@@ -43,7 +42,6 @@ impl Renderer {
     }
 
     /// Create a headless renderer on one explicit adapter kind.
-    ///
     /// # Errors
     /// [`RenderError::NoAdapter`] when no adapter is available or its kind differs.
     pub(crate) async fn new_headless_on_adapter(
@@ -100,9 +98,7 @@ impl Renderer {
     }
 
     /// Create a renderer on an owned device and queue.
-    ///
     /// `target_format` must match the color attachment.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] if the camera uniform size is zero.
     pub fn with_device(
@@ -114,7 +110,6 @@ impl Renderer {
     }
 
     /// Create a renderer on a device and queue shared behind `Arc`.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] if the camera uniform size is zero.
     pub fn with_shared_device(
@@ -126,10 +121,8 @@ impl Renderer {
     }
 
     /// Create a renderer with an explicit render-pass sample count.
-    ///
     /// `sample_count` must match the pass eframe creates; 0 is treated as 1.
     /// A second call on one device replaces the first renderer's fault handlers.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] only if the camera uniform size is zero.
     #[allow(clippy::too_many_lines)]
@@ -379,7 +372,6 @@ impl Renderer {
     }
 
     /// Create a sibling viewport renderer on the same device and queue.
-    ///
     /// # Errors
     /// [`RenderError::Surface`] if the shared device is faulted.
     pub fn new_peer(&self) -> Result<Self, RenderError> {

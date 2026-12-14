@@ -1,6 +1,5 @@
-//! Per-vertex exclusion mask: one byte per vertex, nonzero excludes it from
-//! matching and deviation statistics, 0 includes it. A short mask leaves the
-//! remaining vertices included. Brushes apply in the posed frame.
+//! Per-vertex exclusion mask: one byte per vertex, nonzero excludes it from matching and
+//! statistics. A short mask leaves the remaining vertices included.
 
 use glam::DVec3;
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};

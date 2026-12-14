@@ -131,8 +131,7 @@ fn append_omission_warnings(
 }
 
 /// Write a mesh to any `Write` sink.
-/// Representability is checked before the first byte; a later failure can leave a
-/// partial export in `writer`.
+/// Representability is checked before the first byte; a later failure can leave a partial export in `writer`.
 /// # Errors
 /// Returns [`FormatError::Malformed`] when the mesh cannot be represented in `format`, and [`FormatError::Io`] when the sink fails.
 pub fn write_mesh<W: Write>(
@@ -183,8 +182,7 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex position"));
     }
-    // STL writes only recomputed facet normals and no UVs, so a non-finite normal or UV
-    // cannot invalidate it.
+    // STL writes only recomputed facet normals and no UVs, so a non-finite normal or UV cannot invalidate it.
     if format != MeshWriteFormat::StlBinary
         && options.include_normals
         && mesh

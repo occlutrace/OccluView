@@ -21,9 +21,7 @@ struct PhysicalComponent {
 }
 
 /// Split a prepared solid at one placement without rebuilding its shell union.
-///
 /// `transform` is a column-major 4x3 local-to-world matrix; a negative determinant mirrors.
-/// Part A takes the positive side of `disc.normal`, part B the negative.
 ///
 /// # Errors
 /// Invalid placement, missed or ambiguous cut, or ungroupable components.
@@ -117,9 +115,6 @@ pub fn split_prepared_with_separator_disc(
 }
 
 /// Split one raw mesh with an identity placement; preparation runs every call.
-///
-/// # Errors
-/// Preparation or splitting failure.
 pub fn split_with_separator_disc(
     mesh: &RobustMesh,
     disc: SeparatorDisc,
@@ -128,17 +123,14 @@ pub fn split_with_separator_disc(
     split_prepared_with_separator_disc(&prepared, &identity_transform(), disc)
 }
 
-/// Rebuild a closed mesh after storage-position quantization.
-///
-/// # Errors
-/// The mesh cannot be converted to a kernel manifold.
+/// Rebuild a closed mesh after storage-position quantization; errors if the mesh cannot
+/// be converted to a kernel manifold.
 pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, RobustCsgError> {
     let manifold = manifold_from_mesh(mesh)?;
     part_from_manifold(manifold)
 }
 
 /// Verify that a closed world-space mesh does not enter the separator body.
-///
 /// `tolerance_mm` shrinks the tested cylinder on every side.
 ///
 /// # Errors

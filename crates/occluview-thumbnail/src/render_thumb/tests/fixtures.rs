@@ -117,7 +117,6 @@ pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// Binary STL UV sphere with at least `min_bytes`; its filled-disc silhouette exposes interior gaps.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     let triangle_target = (min_bytes.saturating_sub(84) / 50).max(8);
@@ -173,7 +172,6 @@ pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<
     out
 }
 
-/// Dense sphere with NaN and infinite corners in about 0.2% of triangles.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8> {
     const HEADER: usize = 84;
@@ -527,7 +525,6 @@ end_header
 "
 }
 
-/// Binary little-endian PLY point cloud with at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     const ROW_BYTES: usize = (4 * 3) + 3; // x,y,z f32 + r,g,b uchar
@@ -561,7 +558,6 @@ pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// Binary `little_endian` PLY surface with a real `face` element, at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_ply_surface_grid(min_bytes: usize) -> Vec<u8> {
     const VERTEX_ROW_BYTES: usize = (4 * 3) + 3; // x,y,z f32 + r,g,b uchar

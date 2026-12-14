@@ -1,6 +1,5 @@
 use glam::{DVec3, Vec3};
 
-/// Contact threshold as a fraction of the shorter edge.
 const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
 const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 200_000_000;

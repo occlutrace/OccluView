@@ -50,8 +50,7 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`. Merges bit-identical
-/// positions and retries with even-count edge fan pairing when the raw graph does not close.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`; merges bit-identical positions and retries with edge fans when the raw graph does not close.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh
@@ -89,8 +88,7 @@ fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustC
     Ok(())
 }
 
-/// Group triangles into shells by pairing edge uses. Open edges, inconsistent winding,
-/// odd fans, and fans above MAX_EDGE_FAN_PAIRS per direction are refused.
+/// Pair edge uses into shells; refuses open edges, inconsistent winding, and odd or oversized fans.
 fn recover_from_topology(
     positions: &[[f64; 3]],
     triangles: &[[u64; 3]],

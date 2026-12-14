@@ -7,7 +7,6 @@ use super::{EditVertex, MeshEditBuffers, MeshEditError};
 /// Weld key: exact position bits and sRGBA color; normals and UVs are excluded.
 type SoupWeldKey = ([u32; 3], [u8; 4]);
 
-/// Which vertex payload fields decide that two vertices share a weld key.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TopologyWeldPolicy {
     FullPayload,
@@ -20,7 +19,6 @@ enum TopologyWeldKey {
     PositionOnly([u32; 3]),
 }
 
-/// Rewritten index buffer and the number of vertices merged into an earlier representative.
 #[derive(Clone, Debug)]
 pub(crate) struct CanonicalTopology {
     indices: Vec<u32>,

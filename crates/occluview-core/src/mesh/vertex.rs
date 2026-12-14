@@ -5,16 +5,18 @@ use glam::Vec3;
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default, Pod, Zeroable, PartialEq)]
 pub struct Vertex {
+    /// Position in millimeters.
     pub position: [f32; 3],
-    /// Zero when the file supplied none; triangle meshes are repaired by `Mesh::new`.
+    /// Zero when the file supplied none.
     pub normal: [f32; 3],
     /// RGBA bytes; opaque white when the file supplied none.
     pub color: [u8; 4],
-    /// Zero when the file supplied none.
+    /// Texture coordinates; zero when the file supplied none.
     pub uv: [f32; 2],
 }
 
 impl Vertex {
+    /// Vertex at `position` with a zero normal, white color and zero UV.
     #[inline]
     #[must_use]
     pub fn at(position: Vec3) -> Self {
@@ -26,6 +28,7 @@ impl Vertex {
         }
     }
 
+    /// Replace the normal.
     #[inline]
     #[must_use]
     pub fn with_normal(mut self, normal: Vec3) -> Self {
@@ -33,6 +36,7 @@ impl Vertex {
         self
     }
 
+    /// Replace the color.
     #[inline]
     #[must_use]
     pub fn with_color(mut self, rgba: [u8; 4]) -> Self {
@@ -40,6 +44,7 @@ impl Vertex {
         self
     }
 
+    /// Replace the UV coordinates.
     #[inline]
     #[must_use]
     pub fn with_uv(mut self, uv: [f32; 2]) -> Self {

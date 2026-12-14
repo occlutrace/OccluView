@@ -3,18 +3,16 @@
 //! Shared Fluent catalogs and locale resolution for the viewer and the shell.
 //!
 //! `en.ftl` is canonical; [`EMBEDDED_TAGS`] and [`EMBEDDED_SOURCES`] must agree.
-//! [`Catalog`] parses one catalog, [`LocalizedCatalog`] adds a per-message English
-//! fallback, and [`NumberFormat`] gives separators, English for unlisted tags.
+//! [`Catalog`] parses one catalog, [`LocalizedCatalog`] adds an English fallback per
+//! message, and [`NumberFormat`] gives separators.
 
 pub mod tags;
 
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use unic_langid::LanguageIdentifier;
 
-/// Language tags with an embedded Fluent catalog.
 pub const EMBEDDED_TAGS: &[&str] = &["en", "ru", "de", "es", "fr", "it", "pt-BR"];
 
-/// Embedded catalog sources paired with their language tags.
 pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("en", include_str!("../i18n/en.ftl")),
     ("ru", include_str!("../i18n/ru.ftl")),
@@ -41,7 +39,6 @@ pub struct NumberFormat {
 }
 
 impl NumberFormat {
-    /// Return the decimal and grouping separators for `tag`.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         match tag {
@@ -79,7 +76,6 @@ impl NumberFormat {
         out
     }
 
-    /// Render a whole number with this format's grouping separator.
     #[must_use]
     pub fn grouped(&self, value: usize) -> String {
         self.group_digits(&value.to_string())
@@ -141,13 +137,11 @@ impl Catalog {
         }
     }
 
-    /// Return the language tag the catalog was built for.
     #[must_use]
     pub const fn tag(&self) -> &'static str {
         self.tag
     }
 
-    /// Return the separators for this catalog's tag.
     #[must_use]
     pub fn number_format(&self) -> NumberFormat {
         NumberFormat::for_tag(self.tag)
@@ -192,8 +186,8 @@ impl LocalizedCatalog {
         Self::for_tag(tags::resolve(&preferred))
     }
 
-    /// Build a catalog for a requested language tag, falling back to English for
-    /// unlisted tags and for missing messages.
+    /// Build a catalog for a requested language tag, falling back to English for unlisted
+    /// tags and for missing messages.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);
