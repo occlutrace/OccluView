@@ -58,10 +58,8 @@ fn confirm_source_units(
     interpretation: SourceUnit,
 ) -> bool {
     // One import interpretation per split: plan every piece before taking history.
-    let desired_scale: f32 = match interpretation {
-        SourceUnit::Meters => 1000.0,
-        SourceUnit::Millimeters => 1.0,
-        SourceUnit::Unitless => return false,
+    let Some(desired_scale) = interpretation.millimeters_per_unit() else {
+        return false;
     };
     let mut updates = Vec::new();
     for (index, entry) in scene.meshes().iter().enumerate() {

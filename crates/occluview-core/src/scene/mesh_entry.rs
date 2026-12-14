@@ -125,10 +125,8 @@ impl SceneMesh {
         {
             return false;
         }
-        let scale_to_mm: f32 = match interpreted {
-            SourceUnit::Meters => 1000.0,
-            SourceUnit::Millimeters => 1.0,
-            SourceUnit::Unitless => return false,
+        let Some(scale_to_mm) = interpreted.millimeters_per_unit() else {
+            return false;
         };
         let previous = self.import_units.scale_to_mm;
         if self.import_units.confidence == UnitConfidence::ConfirmedByOperator
