@@ -29,11 +29,15 @@ fn windows_handoff_runs_the_system_msiexec_and_not_a_path_lookup() {
         crate::install::windows_installer_command(std::path::Path::new(r"C:\Temp\occluview.msi"))
             .expect("SystemRoot names the system directory");
     let program = std::path::Path::new(command.get_program());
-    assert!(
-        program.is_absolute(),
-        "msiexec must come from the system directory, not the search path"
+    let system_root = std::env::var_os("SystemRoot").expect("SystemRoot is set on Windows");
+    let expected = std::path::Path::new(&system_root)
+        .join("System32")
+        .join("msiexec.exe");
+    assert_eq!(
+        program,
+        expected.as_path(),
+        "msiexec must come from %SystemRoot%\\System32"
     );
-    assert_eq!(program.file_name(), Some(OsStr::new("msiexec.exe")));
     assert_eq!(command.get_args().next(), Some(OsStr::new("/i")));
 }
 

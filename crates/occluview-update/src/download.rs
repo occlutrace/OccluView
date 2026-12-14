@@ -31,6 +31,8 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
 /// Fetch and verify a manifest from explicit URLs and keys; `Ok(None)` when
 /// `current_version` is current or newer.
 /// A signature is accepted when any key in `pubkeys` verifies it.
+/// A manifest whose `schema` is not one this build reads is refused as
+/// [`UpdateError::BadManifest`].
 ///
 /// # Errors
 ///
@@ -138,7 +140,8 @@ pub fn download_with(
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));
 
-    // A failure past this point must not leave a `.partial` behind.
+    // Remove a failed `.partial`; a cleanup error is ignored because the next
+    // attempt truncates the same name.
     match stream_and_verify(
         response,
         &temp_path,
@@ -207,8 +210,8 @@ pub(super) fn stream_and_verify(
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Sync to storage before the hash is trusted: a write that only reached the
-    // page cache must fail here, not after the file has been accepted.
+    // Flush and sync so a delayed write error surfaces before the file is read
+    // back for signature verification.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);

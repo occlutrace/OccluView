@@ -38,7 +38,7 @@ pub const MANIFEST_URL: &str =
 pub const MANIFEST_SIG_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json.minisig";
 
-/// Minisign public key used to verify release manifests.
+/// Minisign public key for release manifests and installer artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
 /// Every key an installed copy accepts; the list permits staged key rotation.
@@ -108,7 +108,7 @@ pub enum UpdateError {
     /// Release publishes no artifact for [`PLATFORM`].
     #[error("no update artifact published for {PLATFORM}")]
     NoPlatformAsset,
-    /// File access or process spawn failed.
+    /// File access, artifact body read, or process spawn failed.
     #[error("update download I/O error: {0}")]
     Io(#[from] std::io::Error),
     /// Download directory was refused; holds the reason.
