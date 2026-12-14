@@ -11,7 +11,7 @@ pub(super) fn canonical_bits(value: f64) -> u64 {
     }
 }
 
-/// Read one triangle's three vertices; `None` unless `ids` has three in-range indices with finite positions.
+/// Read one triangle's corners; `None` if `ids` is not three in-range indices with finite points.
 pub(super) fn read_triangle(
     positions: &[f32],
     vertex_count: usize,

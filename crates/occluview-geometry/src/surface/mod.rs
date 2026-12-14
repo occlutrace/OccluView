@@ -1,4 +1,4 @@
-//! Borrowed mesh view, nearest-surface index and cancellation flag for geometry kernels.
+//! Borrowed mesh view, nearest-surface index and resource-control types for geometry kernels.
 
 mod control;
 mod grid;

@@ -56,7 +56,7 @@ pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
 }
 
 impl SurfaceIndex {
-    /// Deterministic area samples in feature voxels, at most 4096; empty below 10,000 triangles or on failure.
+    /// Area-weighted feature-voxel samples, at most 4096; empty below 10,000 triangles or failure.
     #[allow(clippy::cast_precision_loss)]
     #[doc(hidden)]
     pub fn feature_cloud(&self) -> Vec<FeaturePoint> {

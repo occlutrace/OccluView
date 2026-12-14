@@ -331,9 +331,11 @@ fn run_then_cancel<R>(
     work: impl FnOnce() -> R,
 ) -> (R, Duration) {
     let (sent, received) = std::sync::mpsc::channel();
+    let (ready, ready_rx) = std::sync::mpsc::channel();
     std::thread::scope(|scope| {
         let echo = control.clone();
         scope.spawn(move || {
+            ready.send(()).unwrap();
             let started = Instant::now();
             while !due(&echo) && started.elapsed() < Duration::from_secs(2) {
                 std::thread::yield_now();
@@ -342,6 +344,7 @@ fn run_then_cancel<R>(
             flag.cancel();
             sent.send(at).unwrap();
         });
+        ready_rx.recv().unwrap();
         let result = work();
         let terminal = Instant::now();
         let cancelled = received.recv().unwrap();
