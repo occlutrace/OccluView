@@ -24,6 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use occluview_render::AdapterResult;
 use occluview_render::ThumbnailSpec;
 use occluview_thumbnail::render_thumb::placeholder_for_oversize_input;
+use occluview_thumbnail::stream_read::StreamRead;
 
 use crate::com::dib::pixels_to_hbitmap;
 use crate::com::module::own_pinned_dll_module;
@@ -40,8 +41,6 @@ use crate::shell_diagnostics::{
     elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
     ShellDiagnosticAdapter, Component, ShellDiagnosticOutcome, ShellDiagnosticStage,
 };
-use crate::stream_read::StreamRead;
-
 #[cfg(test)]
 use super::super::ThumbnailProvider;
 use super::theme::preview_theme;

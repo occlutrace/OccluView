@@ -1,30 +1,45 @@
 //! The `IThumbnailProvider` COM class: the provider's state machine from
 //! `Initialize` through `GetThumbnail`. Shared COM plumbing lives in the parent module.
 
-use super::{
-    ACTIVE_COM_OBJECTS, Arc, AssertUnwindSafe, BOOL, CLASS_E_NOAGGREGATION, CoTaskMemFree,
-    DEFAULT_THUMBNAIL_TIMEOUT, DeferredSource, GUID, HBITMAP, IClassFactory, IClassFactory_Impl,
-    IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithItem, IInitializeWithItem_Impl,
-    IInitializeWithStream, IInitializeWithStream_Impl, IShellItem, IStream, IThumbnailProvider,
-    IThumbnailProvider_Impl, IUnknown, Interface, MAX_OFFSCREEN_EDGE, Ordering, PCWSTR, PathBuf,
-    Ref, SIGDN_FILESYSPATH, StreamRead, ThumbnailAttempt, ThumbnailRenderRequest, ThumbnailSpec,
-    WTS_ALPHATYPE, WTSAT_ARGB, com_entry, e_fail, e_pointer, implement, path_extension,
-    reserve_thumbnail_stream_job_for_request,
-    try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
+use std::os::windows::ffi::OsStringExt;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+#[cfg(feature = "diagnostic-logs")]
+use std::time::Instant;
+use windows::core::{implement, Interface, Ref, BOOL, GUID, IUnknown, PCWSTR};
+use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
+use windows::Win32::Graphics::Gdi::HBITMAP;
+use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
+use windows::Win32::UI::Shell::PropertiesSystem::{
+    IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithStream,
+    IInitializeWithStream_Impl,
 };
+use windows::Win32::UI::Shell::{
+    IInitializeWithItem, IInitializeWithItem_Impl, IShellItem, IThumbnailProvider,
+    IThumbnailProvider_Impl, SIGDN_FILESYSPATH, WTSAT_ARGB, WTS_ALPHATYPE,
+};
+
+use occluview_render::ThumbnailSpec;
+use occluview_thumbnail::render_thumb::{
+    placeholder_for_oversize_input, reserve_thumbnail_stream_job_for_request,
+    try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
+    ThumbnailAttempt, ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT,
+};
+use occluview_thumbnail::stream_read::StreamRead;
+
 use super::dib::pixels_to_hbitmap;
-use super::{placeholder_for_oversize_input, stream};
-use crate::deferred_source::SourceToken;
+use super::{
+    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, com_entry, e_fail, e_pointer, path_extension, stream,
+};
+use crate::deferred_source::{DeferredSource, SourceToken};
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
     ShellDiagnosticAdapter, Component, ShellDiagnosticErrorClass,
     ShellDiagnosticOutcome, ShellDiagnosticStage, elapsed_ms_since, prepare_shell_diagnostics,
     record_event, record_shell_failure,
 };
-use std::os::windows::ffi::OsStringExt;
-use std::panic::catch_unwind;
-#[cfg(feature = "diagnostic-logs")]
-use std::time::Instant;
 
 // Not agile: the fields are RefCell/Cell, so the type is !Sync.
 #[implement(

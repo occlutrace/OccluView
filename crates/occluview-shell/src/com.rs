@@ -21,32 +21,15 @@
     missing_docs
 )]
 
-use crate::deferred_source::DeferredSource;
-use crate::stream_read::StreamRead;
-use occluview_render::ThumbnailSpec;
-use occluview_thumbnail::render_thumb::{
-    placeholder_for_oversize_input, reserve_thumbnail_stream_job_for_request,
-    try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
-    ThumbnailAttempt, ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT,
-};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
-use windows::core::{implement, w, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR};
+use std::sync::OnceLock;
+use windows::core::{w, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
-use windows::Win32::Graphics::Gdi::HBITMAP;
-use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
-use windows::Win32::UI::Shell::PropertiesSystem::{
-    IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithStream,
-    IInitializeWithStream_Impl,
-};
-use windows::Win32::UI::Shell::{
-    IInitializeWithItem, IInitializeWithItem_Impl, IShellItem, IThumbnailProvider,
-    IThumbnailProvider_Impl, SIGDN_FILESYSPATH, WTSAT_ARGB, WTS_ALPHATYPE,
-};
+use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl};
 
 mod app_launch;
 mod dib;
