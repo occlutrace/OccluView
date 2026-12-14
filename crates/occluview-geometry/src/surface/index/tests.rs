@@ -97,6 +97,32 @@ fn build_ignores_out_of_range_and_non_finite_triangles() {
 }
 
 #[test]
+fn bounds_and_triangles_report_the_indexed_geometry_in_query_frame() {
+    let (positions, indices) = plane(4, 1.0);
+    let frame = DAffine3 {
+        matrix3: DMat3::from_diagonal(DVec3::splat(2.0)),
+        translation: DVec3::new(1.0, 0.0, 0.0),
+    };
+    let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
+        soup(&positions, &indices),
+        frame,
+        &GeometryControl::unlimited(),
+    ) else {
+        panic!("a finite frame over a plane must build");
+    };
+    assert_eq!(
+        index.bounds(),
+        (DVec3::new(1.0, 0.0, 0.0), DVec3::new(9.0, 8.0, 0.0))
+    );
+    let triangles: Vec<_> = index.triangles().collect();
+    assert_eq!(triangles.len(), index.triangle_count());
+    assert_eq!(triangles.len(), 32);
+    assert_eq!(triangles[0].0, 0);
+    assert_eq!(triangles[0].1[0], DVec3::new(1.0, 0.0, 0.0));
+    assert!(triangles.iter().all(|(_, _, normal)| normal.dot(DVec3::Z) > 0.99));
+}
+
+#[test]
 fn non_finite_build_frame_is_a_partial_numerical_stop() {
     let (positions, indices) = plane(4, 1.0);
     let control = GeometryControl::unlimited();

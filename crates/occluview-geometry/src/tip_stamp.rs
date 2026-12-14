@@ -1,9 +1,10 @@
 //! Sculpt tip kinds and their falloff weights. Weights are dimensionless in
-//! `[0, 1]` and zero at or beyond the tip radius. `shaders/sculpt_field.wgsl` mirrors them.
+//! `[0, 1]` and zero at or beyond the tip radius. The render shader
+//! `sculpt_field.wgsl` evaluates the same profiles with these constants as uniform inputs.
 
 use glam::DVec3;
 
-/// Falloff profile of a sculpt tip; the `u32` discriminants are serialized.
+/// Falloff profile of a sculpt tip; the `u32` discriminants are shader tip codes.
 #[repr(u32)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TipStamp {
@@ -16,7 +17,7 @@ pub enum TipStamp {
 }
 
 impl TipStamp {
-    /// Decode a serialized tip value; `None` when it is not a known tip.
+    /// Decode a `u32` tip code; `None` when no tip uses that code.
     #[must_use]
     pub const fn from_u32(value: u32) -> Option<Self> {
         match value {
@@ -37,7 +38,8 @@ pub const KNIFE_CROSS_RADIUS_SHARE: f64 = 0.55;
 /// Axis length at or below which the knife falls back to a ball.
 pub const KNIFE_AXIS_MIN_LENGTH: f64 = 1e-12;
 
-/// Spherical falloff `t^2`; zero at or beyond the radius or for a non-finite radius.
+/// Ball falloff `(1 - distance_mm / radius_mm)^2` clamped to `[0, 1]`; zero at or
+/// beyond the radius, or for a non-finite distance or radius.
 #[must_use]
 pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
