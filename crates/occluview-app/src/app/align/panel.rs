@@ -303,11 +303,14 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{action_for_tab, worker_needs_poll, heatmap_is_authorized};
+    use std::sync::mpsc;
+
+    use eframe::egui;
+
     use crate::align::panel::{AlignPanelAction, AlignTab};
     use crate::align::worker::{AlignFailure, AlignOutcome, AlignWorker};
-    use eframe::egui;
-    use std::sync::mpsc;
+
+    use super::{action_for_tab, heatmap_is_authorized, worker_needs_poll};
 
     #[test]
     fn manual_tab_never_authorizes_a_heatmap_from_stale_readiness() {

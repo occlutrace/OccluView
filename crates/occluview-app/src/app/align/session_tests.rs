@@ -1,11 +1,13 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
+use std::sync::Arc;
+
+use glam::Vec3;
+use occluview_core::SceneMeshId;
+
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 use crate::edit_mode::EditModeCommand;
-use glam::Vec3;
-use occluview_core::SceneMeshId;
-use std::sync::Arc;
 
 fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> glam::Affine3A {
     app.workspace
