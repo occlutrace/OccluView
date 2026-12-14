@@ -16,7 +16,8 @@ const BALL_SPACING_SHARE: f64 = 0.15;
 /// Floor for dab spacing and path sampling, in millimeters.
 const MIN_SPACING_MM: f64 = 0.03;
 
-/// Distance between dabs along the travel path, in millimeters; the radius sign is ignored.
+/// Distance between dabs along the travel path in millimeters: a tip-dependent
+/// share of `|radius_mm|`, floored at `MIN_SPACING_MM`; the radius sign is ignored.
 #[must_use]
 pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     let share = match tip {

@@ -413,3 +413,17 @@ fn non_positive_or_non_finite_brush_arguments_leave_the_surface_unchanged() {
         assert_eq!(session.verts, before);
     }
 }
+
+#[test]
+fn a_back_facing_face_is_hit_with_its_winding_normal() {
+    let mut session = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh fixture");
+    let (hit, normal) = session
+        .raycast(DVec3::new(0.2, 0.2, 1.0), -DVec3::Z)
+        .expect("a back-facing triangle is visible to raycast");
+    assert!((hit - DVec3::new(0.2, 0.2, 0.0)).length() < 1e-9);
+    assert!(normal.z < -0.99, "the winding normal must face -Z: {normal:?}");
+}
