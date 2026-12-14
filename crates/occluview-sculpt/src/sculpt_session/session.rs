@@ -682,6 +682,7 @@ pub(super) struct GroupPositionIter<'a> {
     next: u32,
 }
 
+/// Restarts at the first group; `GroupGrid::build` clones before consuming.
 impl Clone for GroupPositionIter<'_> {
     fn clone(&self) -> Self {
         GroupPositionIter {

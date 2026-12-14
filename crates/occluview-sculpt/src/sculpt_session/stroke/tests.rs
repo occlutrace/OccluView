@@ -1,5 +1,6 @@
-use super::*;
 use std::cell::Cell;
+
+use super::*;
 
 struct CancelAfterPathRaycasts {
     seen: Cell<usize>,
@@ -310,6 +311,76 @@ fn raycast_visible_rejects_invalid_constraints() {
 }
 
 #[test]
+fn raycast_visible_rejects_invalid_planes_and_bounds() {
+    let mut session = cancellable_path_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    let direction = -DVec3::Z;
+
+    let zero_normal = [[0.0, 0.0, 0.0, 1.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &zero_normal,
+            },
+        )
+        .is_none());
+
+    let non_finite_plane = [[f64::NAN, 0.0, 0.0, 0.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &non_finite_plane,
+            },
+        )
+        .is_none());
+
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: -1.0,
+                far: 10.0,
+                clip_planes: &[],
+            },
+        )
+        .is_none());
+
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::NEG_INFINITY,
+                clip_planes: &[],
+            },
+        )
+        .is_none());
+
+    let excluding_plane = [[0.0, 0.0, 1.0, -1.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &excluding_plane,
+            },
+        )
+        .is_none());
+}
+
+#[test]
 fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
     let clip_a = [[0.0, 0.0, 1.0, 0.0]];
     let clip_b = [[0.0, 0.0, 2.0, 0.0]];
@@ -379,6 +450,47 @@ fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
     assert!(
         dropped.group_v(centre) == centre_before,
         "changed planes must restart as a press at the endpoint"
+    );
+}
+
+#[test]
+fn changed_near_with_an_infinite_far_restarts_the_sweep() {
+    let planes = SculptRayConstraints {
+        near: 0.0,
+        far: f64::INFINITY,
+        clip_planes: &[],
+    };
+    let mut session = cancellable_path_grid();
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let centre = 12;
+    let centre_before = session.group_v(centre);
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(-1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        planes,
+    );
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints {
+            near: 1.0,
+            far: f64::INFINITY,
+            clip_planes: &[],
+        },
+    );
+    assert!(
+        session.group_v(centre) == centre_before,
+        "a near change with an infinite far must restart as a press"
     );
 }
 
