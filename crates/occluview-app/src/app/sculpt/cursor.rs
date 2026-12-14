@@ -1,4 +1,4 @@
-//! Painting the sculpt cursor: pose, colour, orientation and tool uniform.
+//! Painting the sculpt cursor: pose, color, orientation and tool uniform.
 //! The pose follows the pointer hit and clears on a miss.
 
 use super::super::{live_viewport, mesh_editor_overlay, SceneContext};
@@ -155,7 +155,7 @@ impl SceneContext<'_> {
             return None;
         }
         let scene = self.document.scene.as_ref()?;
-        let pose_id = egui::Id::new(("sculpt-cursor-surface", self.scene_key));
+        let pose_id = surface_pose_id(self.scene_key);
         match self.sculpt_surface_query(viewport_rect, pointer) {
             Ok(Some((hit, local_normal))) => {
                 let normal = sculpt_face_normal(scene, &hit, camera, local_normal)?;
@@ -202,11 +202,8 @@ impl SceneContext<'_> {
     ) {
         if cursor.is_none() {
             self.ui.repaint_ctx.data_mut(|data| {
-                data.remove::<CursorSurface>(egui::Id::new((
-                    "sculpt-cursor-surface",
-                    self.scene_key,
-                )));
-                data.remove::<CursorAxis>(egui::Id::new(("sculpt-cursor-axis", self.scene_key)));
+                data.remove::<CursorSurface>(surface_pose_id(self.scene_key));
+                data.remove::<CursorAxis>(axis_pose_id(self.scene_key));
             });
         }
         let Some(viewport) = self.render.live_viewport.as_ref() else {
@@ -220,10 +217,19 @@ impl SceneContext<'_> {
 
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
 
-/// Source opacity of the tool body; the shader adds the Fresnel rim.
+/// Alpha of the tool body before the tool shader applies its Fresnel and end fades.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
-/// Blend the washed body colour toward the full mode colour by strength.
+fn surface_pose_id(scene_key: SceneKey) -> egui::Id {
+    egui::Id::new(("sculpt-cursor-surface", scene_key))
+}
+
+fn axis_pose_id(scene_key: SceneKey) -> egui::Id {
+    egui::Id::new(("sculpt-cursor-axis", scene_key))
+}
+
+/// Blend the washed body color toward the full mode color by the square root of
+/// `strength`, clamped to `0.0..=1.0`.
 fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
     let low = sculpt_cursor_linear_rgba(color);
     let high = egui::Rgba::from(color).to_array();
@@ -243,7 +249,7 @@ fn animate_axis(
     layer: SceneMeshId,
     target: Vec3,
 ) -> Vec3 {
-    let id = egui::Id::new(("sculpt-cursor-axis", scene_key));
+    let id = axis_pose_id(scene_key);
     let now = context.input(|input| input.time);
     let previous = context.data(|data| data.get_temp::<CursorAxis>(id));
     let direction = previous

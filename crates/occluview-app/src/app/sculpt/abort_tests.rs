@@ -1,10 +1,4 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
 use crate::app::OccluViewApp;
 use crate::app::app_test_support::test_app;
@@ -139,6 +133,7 @@ fn start_stroke(app: &mut OccluViewApp, base: &Mesh) {
         release_pending: false,
         retained_samples: VecDeque::new(),
     });
+    app.workspace.scenes[0].document.unsaved_sculpt_stroke = true;
 }
 
 fn lay_dab_mid_stroke(app: &mut OccluViewApp, stroke: BrushStroke, mode: BrushMode) {
@@ -216,6 +211,7 @@ fn aborting_a_densified_stroke_leaves_no_partial_geometry_in_the_document() {
         committed_topology,
         "the committed document keeps its topology until the stroke finishes"
     );
+    assert!(app.workspace.scenes[0].document.has_unsaved_mesh_edits());
 
     app.active_context()
         .expect("live test scene")
