@@ -281,16 +281,7 @@ impl Renderer {
             &device, &cap_shader, &cap_pipeline_layout, target_format, depth_format, multisample,
         );
 
-        let camera_size = size_of::<GpuCamera>() as u64;
-        if camera_size == 0 {
-            return Err(RenderError::Surface("zero-sized camera".into()));
-        }
-        let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview camera uniform"),
-            size: camera_size,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let camera_buffer = camera_uniform_buffer(&device, "occluview camera uniform")?;
 
         let disabled_clip_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview clip plane (disabled)"),
@@ -352,6 +343,8 @@ impl Renderer {
             }],
         });
 
+        // Every tool shape draws this unit-cylinder profile; the tool shader
+        // derives the visible shape from `tool.shape`.
         let (tool_vertices, tool_indices) = cylinder_geometry();
         let (sculpt_tool_cone_buffer, sculpt_tool_cone_vertex_bytes) = upload_sculpt_tool_buffer(
             &device,
@@ -427,12 +420,12 @@ impl Renderer {
         })
     }
 
-    /// Create an independent viewport renderer on the same device and queue.
-    /// Pipelines and layouts are shared; camera and uniform state are new.
+    /// Create a sibling viewport renderer on the same device and queue.
+    /// Pipelines, layouts, the disabled-clip bind group and the GPU fault latch
+    /// are shared; the camera and Sculpt uniforms and the viewport size are new.
     ///
     /// # Errors
     /// [`RenderError::Surface`] if the shared device is faulted.
-    #[allow(clippy::too_many_lines)]
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(
@@ -440,17 +433,7 @@ impl Renderer {
             ));
         }
 
-        let camera_size = size_of::<GpuCamera>() as u64;
-        if camera_size == 0 {
-            return Err(RenderError::Surface("zero-sized camera".into()));
-        }
-
-        let camera_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview peer camera uniform"),
-            size: camera_size,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let camera_buffer = camera_uniform_buffer(&self.device, "occluview peer camera uniform")?;
         let sculpt_brush_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview peer sculpt brush uniform"),
             size: size_of::<SculptBrushUniform>() as u64,
@@ -541,6 +524,20 @@ impl Renderer {
             gpu_faulted: Arc::clone(&self.gpu_faulted),
         })
     }
+}
+
+/// Camera uniform buffer sized for one `GpuCamera`; `label` distinguishes peer buffers.
+fn camera_uniform_buffer(device: &wgpu::Device, label: &str) -> Result<wgpu::Buffer, RenderError> {
+    let size = size_of::<GpuCamera>() as u64;
+    if size == 0 {
+        return Err(RenderError::Surface("zero-sized camera".into()));
+    }
+    Ok(device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    }))
 }
 
 /// Upload vertices followed by indices into one buffer; returns the vertex byte length.
