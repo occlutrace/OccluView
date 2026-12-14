@@ -1,5 +1,5 @@
 //! Outcome application and fit invalidation, using synthetic meshes.
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used)]
 
 use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 use occluview_align::{
