@@ -35,7 +35,10 @@ impl OccluViewApp {
     }
 
     /// Draws the pane layout, routes this frame's pointer input, and repaints each visible scene.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one frame combines drop handling, layout reconciliation, input routing, and painting"
+    )]
     pub(in crate::app) fn show_workspace(&mut self, root_ui: &mut egui::Ui) {
         let ctx = root_ui.ctx().clone();
         self.ui.workspace_modal_open = self.workspace.pending_drop_dialog();

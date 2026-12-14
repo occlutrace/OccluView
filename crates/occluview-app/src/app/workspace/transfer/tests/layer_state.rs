@@ -1,10 +1,10 @@
 #![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 
 use super::*;
 
 #[test]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one transfer and its undo and redo share a fixture")]
 fn save_after_transfer_keeps_layer_state_through_undo_redo() {
     let (mut app, source, layer_id, mesh) = app_with_layer();
     let (reserved_key, pane) = reserved_destination(&mut app);

@@ -1,5 +1,4 @@
-#![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 
 use super::*;
 

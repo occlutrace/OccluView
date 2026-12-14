@@ -1,5 +1,4 @@
-#![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 
 use super::*;
 
@@ -181,8 +180,7 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 }
 
 #[test]
-// Full transfer/edit/undo/redo sequence; keep the steps in one test.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one transfer, edit, undo and redo sequence")]
 fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     let (mut app, source, layer_id, original_mesh) = app_with_layer();
     let (destination, _) = move_to_new_scene(&mut app, source, layer_id);

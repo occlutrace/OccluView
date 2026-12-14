@@ -33,7 +33,10 @@ enum GestureCancelReason {
 }
 
 impl OccluViewApp {
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "press, release, wheel, and focus routing share one input snapshot"
+    )]
     pub(super) fn route_pointer_input(
         &mut self,
         ctx: &egui::Context,

@@ -84,7 +84,11 @@ impl OccluViewApp {
 
         self.navigate_transfer_history(step.command_id, direction)
     }
-    #[allow(clippy::too_many_lines)]
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "undo and redo share one staged rollback path"
+    )]
     fn navigate_transfer_history(
         &mut self,
         history_id: u64,
@@ -323,6 +327,7 @@ impl OccluViewApp {
         );
         Ok(())
     }
+
     fn rollback_history_navigation(&mut self, rollback: HistoryNavigationRollback<'_>) {
         let _ = self.apply_transfer_transaction(rollback.working, opposite(rollback.applied));
         if rollback.rekeyed {
@@ -346,6 +351,7 @@ impl OccluViewApp {
                 *stored = rollback.before.clone();
             });
     }
+
     pub(super) fn resync_scenes_after_transfer(
         &mut self,
         source: SceneKey,

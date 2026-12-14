@@ -110,6 +110,7 @@ fn two_sessions_mut(
         (&mut right[0], &mut left[destination_index])
     }
 }
+
 fn move_forward(
     source: &mut DocumentDraft,
     destination: &mut DocumentDraft,
@@ -193,6 +194,7 @@ fn move_forward(
     }
     Ok(())
 }
+
 fn move_backward(
     source: &mut DocumentDraft,
     destination: &mut DocumentDraft,
@@ -276,14 +278,40 @@ fn move_backward(
     }
     Ok(())
 }
+
 fn available_focus(requested: Option<SceneMeshId>, scene: &Scene) -> Option<SceneMeshId> {
     requested
         .filter(|id| scene.meshes().iter().any(|layer| layer.id() == *id))
         .or_else(|| scene.meshes().first().map(SceneMesh::id))
 }
+
 pub(super) fn opposite(direction: MoveDirection) -> MoveDirection {
     match direction {
         MoveDirection::Apply | MoveDirection::Redo => MoveDirection::Undo,
         MoveDirection::Undo => MoveDirection::Redo,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+    use super::{two_sessions_mut, SceneSession, WorkspaceState};
+
+    #[test]
+    fn two_sessions_mut_returns_source_then_destination_for_both_index_orders() {
+        let mut workspace = WorkspaceState::new(None, "first".to_owned());
+        let key = workspace.ids.allocate_scene().expect("second scene key");
+        let pane = workspace.ids.allocate_pane_id().expect("second pane id");
+        let session = SceneSession::new(key, pane, "second".to_owned(), None, &workspace.history);
+        workspace.scenes.push(session);
+
+        let (source, destination) = two_sessions_mut(&mut workspace, 0, 1);
+        assert_eq!(source.name, "first");
+        assert_eq!(destination.name, "second");
+
+        let (source, destination) = two_sessions_mut(&mut workspace, 1, 0);
+        assert_eq!(source.name, "second");
+        assert_eq!(destination.name, "first");
     }
 }
