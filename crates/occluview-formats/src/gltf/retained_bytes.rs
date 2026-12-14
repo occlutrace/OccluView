@@ -574,4 +574,12 @@ mod tests {
             0
         );
     }
+
+    #[test]
+    fn a_retained_value_map_is_charged() {
+        let json = format!(r#"{{"materials":[{{"note":"{}"}}]}}"#, "g".repeat(4096));
+        let error = estimate_heap_bytes(json.as_bytes(), 4096)
+            .expect_err("a retained materials value must be charged");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
+    }
 }
