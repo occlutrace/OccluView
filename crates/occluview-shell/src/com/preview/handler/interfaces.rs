@@ -1,10 +1,16 @@
+//! COM interface implementations for `PreviewHandler`: the preview lifecycle,
+//! window parenting, site, the three `IInitializeWith*` sources, and the
+//! class factory.
+//!
+//! The handler state and rendering live in the parent module.
+
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use windows::core::{Interface, Ref, BOOL, GUID, PCWSTR, IUnknown};
-use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::System::Com::{CoTaskMemFree, IStream};
+use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, HWND, RECT};
+use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory_Impl, IStream};
 use windows::Win32::System::Ole::{IObjectWithSite_Impl, IOleWindow_Impl};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus as GetKeyboardFocus, SetFocus as SetKeyboardFocus,
@@ -18,8 +24,8 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{MSG, SetParent};
 
-use super::PreviewHandler_Impl;
-use crate::com::{com_entry, e_fail, e_notimpl, e_pointer, s_false};
+use super::{PreviewHandler, PreviewHandler_Impl};
+use crate::com::{com_entry, e_fail, e_notimpl, e_pointer, lock_server, s_false};
 
 impl IPreviewHandler_Impl for PreviewHandler_Impl {
     fn SetWindow(&self, hwnd: HWND, prc: *const RECT) -> windows::core::Result<()> {
@@ -248,5 +254,41 @@ impl IInitializeWithItem_Impl for PreviewHandler_Impl {
                 Ok(())
             },
         )
+    }
+}
+
+impl IClassFactory_Impl for PreviewHandler_Impl {
+    fn CreateInstance(
+        &self,
+        punkouter: Ref<'_, IUnknown>,
+        riid: *const GUID,
+        ppvobject: *mut *mut std::ffi::c_void,
+    ) -> windows::core::Result<()> {
+        com_entry(
+            "preview IClassFactory::CreateInstance",
+            || Err(e_fail()),
+            || {
+                if ppvobject.is_null() {
+                    return Err(e_pointer());
+                }
+                if !punkouter.is_null() {
+                    return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
+                }
+                let provider = PreviewHandler::new();
+                let unknown: IUnknown = provider.into();
+                // SAFETY: `riid` and `ppvobject` are COM-supplied; `query` follows the ABI.
+                let hr = unsafe { unknown.query(riid, ppvobject) };
+                if hr.is_ok() {
+                    Ok(())
+                } else {
+                    Err(windows::core::Error::from_hresult(hr))
+                }
+            },
+        )
+    }
+
+    fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
+        lock_server(flock.as_bool());
+        Ok(())
     }
 }
