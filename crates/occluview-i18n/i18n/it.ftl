@@ -802,7 +802,7 @@ settings-theme = Tema
 settings-theme-light = Chiaro
 settings-theme-dark = Scuro
 settings-scale = Scala dell’interfaccia
-settings-scale-hint = Scala tutto; 1.0 tiene il sistema
+settings-scale-hint = Scala tutto; 1,0 tiene il sistema
 settings-section-mesh = Editing delle mesh
 settings-remember-brush = Ricorda il pennello
 settings-remember-brush-hint = Tieni misura e forza tra le sessioni
@@ -907,7 +907,7 @@ contact-against = { $subject } contro { $antagonist }
 contact-unknown-layer = una scansione non più aperta
 
 contact-mode-marks = Contatti
-contact-mode-marks-hint = Dove le superfici si incontrano, colorato per intensità — il resto resta pulito, come lo lascia la carta di articolazione
+contact-mode-marks-hint = Dove le superfici si incontrano, colorato per profondità del contatto — il resto resta pulito, come lo lascia la carta di articolazione
 contact-mode-approach = Avvicinamento
 contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, carico compreso
 
@@ -915,7 +915,7 @@ contact-load-label = carico a
 contact-load-suffix = mm
 contact-load-hint = La profondità a cui questa scala si legge come carico pieno. Spostarla ricolora la mappa già misurata, senza rimisurare.
 contact-flatten = Un colore per contatto
-contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della forza dentro ogni segno.
+contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della profondità dentro ogni segno.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Misurato contro
 contact-antagonist-pick-hint = La scansione più vicina viene scelta automaticamente. Scegli un altro livello per misurarlo invece.
