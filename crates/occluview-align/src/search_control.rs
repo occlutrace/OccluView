@@ -32,8 +32,7 @@ impl SearchControl {
         self.cancel.cancel();
     }
 
-    /// Cancellation first, then the lesser wall allowance; `None` means the search
-    /// may continue.
+    /// Cancellation first, then the lesser wall allowance; `None` means continue.
     pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)

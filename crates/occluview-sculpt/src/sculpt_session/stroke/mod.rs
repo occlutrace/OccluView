@@ -15,8 +15,7 @@ enum CancelCheckpoint {
     Finish,
 }
 
-/// Stop signal polled at the named checkpoints of a stroke call.
-/// `Error` is the caller's stop type; `Infallible` marks a run that cannot stop.
+/// Stop signal polled at named checkpoints; `Error` is the caller's stop type.
 trait Cancellation {
     type Error;
 

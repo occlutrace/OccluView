@@ -45,6 +45,7 @@ pub struct Camera {
     pub pitch: f32,
     /// Free-orbit orientation; absent means derive from `yaw`/`pitch`.
     pub orientation: Option<Quat>,
+    /// Projection used to render the view.
     pub projection: CameraProjection,
     /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,

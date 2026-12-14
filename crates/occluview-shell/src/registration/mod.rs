@@ -142,6 +142,7 @@ fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>) {
     let _ = unregister_progid(ext);
 }
 
+/// Notify Explorer that file associations changed.
 pub fn notify_shell_associations_changed() {
     // SAFETY: SHChangeNotify accepts null item pointers for SHCNE_ASSOCCHANGED.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };

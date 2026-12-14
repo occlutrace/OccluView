@@ -8,6 +8,7 @@ use super::*;
 /// A feasible position in millimeters and the directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
+    /// Feasible position in millimeters.
     pub position: DVec3,
     normals: [DVec3; 3],
     normal_count: usize,
@@ -52,9 +53,13 @@ impl FairingContact {
 /// Counters and last projected step of a contact-aware solve.
 #[derive(Default, Debug)]
 pub struct FairingContactStats {
+    /// Outer active-set iterations started.
     pub outer_steps: usize,
+    /// Linear solver steps across all outer iterations.
     pub linear_steps: usize,
+    /// Half-step retries rejected by the line search.
     pub backtracks: usize,
+    /// Largest projected position change in the last outer iteration, in millimeters.
     pub projected_residual_mm: f64,
 }
 

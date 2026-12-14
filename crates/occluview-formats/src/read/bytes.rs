@@ -55,8 +55,7 @@ impl FileBytes {
     /// Decode the bytes, preferring magic bytes over the stored extension.
     ///
     /// # Errors
-    /// Fails when no format matches, the memory estimate exceeds the budget, or the
-    /// reader rejects the bytes.
+    /// Fails when no format matches, the memory estimate exceeds the budget, or the reader rejects the bytes.
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }

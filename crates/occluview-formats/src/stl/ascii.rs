@@ -28,8 +28,7 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
 /// Read an ASCII STL from `bytes`.
 ///
 /// # Errors
-/// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget estimate,
-/// or a mesh build failure.
+/// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget estimate, or a mesh failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }

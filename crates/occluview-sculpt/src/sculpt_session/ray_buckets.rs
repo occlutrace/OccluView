@@ -45,7 +45,8 @@ fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
 
 /// Triangle bucket grid for raycasts; broad or unrepresentable spans spill to exact tests.
 pub(super) struct TriBuckets {
-    /// Cell edge length in millimetres; must be positive, else every span spills.    pub(super) cell_size_mm: f64,
+    /// Cell edge length in millimetres; must be positive, else every span spills.
+    pub(super) cell_size_mm: f64,
     pub(super) origin_mm: DVec3,
     pub(super) min_cell: GridCell,
     pub(super) max_cell: GridCell,
