@@ -10,14 +10,13 @@
 
 mod common;
 
-use common::{extruded_u_bridge, world_gap};
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, mesh_edit_buffers_from_mesh, normalize_bridge_split_input,
-    CoreBridgeSplitError, CoreBridgeSplitResult,
+    BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult,
 };
-use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest};
 
 fn textured_cube() -> Mesh {
     let positions = [
@@ -553,31 +552,6 @@ fn bridge_split_normalization_never_deletes_a_valid_closed_component() {
     ));
 }
 
-#[cfg(feature = "robust-csg")]
-#[test]
-fn robust_repair_keeps_a_valid_tiny_shell_while_removing_a_degenerate_face() {
-    let source = dense_octahedron_with_tetrahedron_debris();
-    let mut indices = source.indices().to_vec();
-    indices.extend([0, 0, 1]);
-    let defective = Mesh::new(
-        Some("Bridge with a degenerate import face".to_string()),
-        source.vertices().to_vec(),
-        indices,
-    )
-    .expect("mesh storage accepts importer residue");
-
-    let result =
-        bridge_split_mesh_in_world(&defective, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
-            .expect("safe repair preserves every closed shell");
-
-    let tiny_shell_vertices = [&result.part_a, &result.part_b]
-        .into_iter()
-        .flat_map(Mesh::vertices)
-        .filter(|vertex| vertex.position[0] >= 50.0)
-        .count();
-    assert_eq!(tiny_shell_vertices, 4);
-}
-
 #[test]
 fn bridge_split_normalization_refuses_structural_nonmanifold_surgery() {
     let source = textured_cube();
@@ -639,61 +613,4 @@ fn bridge_split_normalization_refuses_near_coincident_cracks() {
             BridgeSplitError::OpenOrNonManifold { .. }
         ))
     ));
-}
-
-fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
-    let mut vertices = vec![
-        Vertex::at([0.0, 0.0, 10.0].into()),
-        Vertex::at([0.0, 0.0, -10.0].into()),
-        Vertex::at([10.0, 0.0, 0.0].into()),
-        Vertex::at([0.0, 10.0, 0.0].into()),
-        Vertex::at([-10.0, 0.0, 0.0].into()),
-        Vertex::at([0.0, -10.0, 0.0].into()),
-    ];
-    let mut indices = vec![
-        0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 2, 1, 3, 2, 1, 4, 3, 1, 5, 4, 1, 2, 5,
-    ];
-    for _ in 0..3 {
-        let mut next = Vec::with_capacity(indices.len() * 4);
-        for face in indices.as_chunks::<3>().0 {
-            let a = face[0];
-            let b = face[1];
-            let c = face[2];
-            let midpoint = |first: u32, second: u32, vertices: &mut Vec<Vertex>| {
-                let first = Vec3::from_array(vertices[first as usize].position);
-                let second = Vec3::from_array(vertices[second as usize].position);
-                let index = u32::try_from(vertices.len()).expect("small fixture");
-                vertices.push(Vertex::at((first + second) * 0.5));
-                index
-            };
-            let ab = midpoint(a, b, &mut vertices);
-            let bc = midpoint(b, c, &mut vertices);
-            let ca = midpoint(c, a, &mut vertices);
-            next.extend([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca]);
-        }
-        indices = next;
-    }
-
-    let debris = u32::try_from(vertices.len()).expect("small fixture");
-    vertices.extend([
-        Vertex::at([50.0, 0.0, 0.0].into()),
-        Vertex::at([50.01, 0.0, 0.0].into()),
-        Vertex::at([50.0, 0.01, 0.0].into()),
-        Vertex::at([50.0, 0.0, 0.01].into()),
-    ]);
-    indices.extend([
-        debris,
-        debris + 2,
-        debris + 1,
-        debris,
-        debris + 1,
-        debris + 3,
-        debris,
-        debris + 3,
-        debris + 2,
-        debris + 1,
-        debris + 2,
-        debris + 3,
-    ]);
-    Mesh::new(Some("Bridge with debris".to_string()), vertices, indices).expect("closed fixture")
 }
