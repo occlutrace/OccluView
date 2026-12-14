@@ -266,6 +266,18 @@ fn zoom_at_screen_point_reports_no_change_at_the_zoom_limit() {
     assert_eq!(camera.target, target_before);
 }
 
+#[test]
+fn zoom_at_screen_point_reports_a_change_when_the_height_moves() {
+    let mut camera = Camera::default();
+    let height_before = camera.orthographic_height;
+
+    let changed =
+        camera.zoom_at_screen_point(0.5, Vec2::new(400.0, 300.0), Vec2::new(800.0, 600.0));
+
+    assert!(changed);
+    assert!(camera.orthographic_height < height_before);
+}
+
 fn view_plane_ndc(camera: &Camera, point: Vec3, viewport: Vec2) -> Vec2 {
     let forward = camera.view_direction();
     let up = camera.view_up();

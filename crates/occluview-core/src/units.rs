@@ -72,7 +72,7 @@ pub enum SourceUnit {
     Millimeters,
     /// Coordinates measured in meters.
     Meters,
-    /// No declared unit (STL, OBJ, PLY, OFF).
+    /// No declared unit; readers without a unit declaration report this variant.
     Unitless,
 }
 

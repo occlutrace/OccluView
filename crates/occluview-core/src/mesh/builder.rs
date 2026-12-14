@@ -93,7 +93,7 @@ impl MeshBuilder {
         idx
     }
 
-    /// Assign per-corner UVs, splitting vertices that need several; a length mismatch does nothing.
+    /// Assign per-corner UVs, splitting vertices that need several; a length mismatch or an out-of-range index leaves the builder unchanged.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;
@@ -103,13 +103,13 @@ impl MeshBuilder {
         if uvs.len() != self.indices.len() {
             return;
         }
-        self.uvs_declared |= !uvs.is_empty();
         let vertex_count = self.vertices.len();
         if self.indices.iter().any(|&index| {
             usize::try_from(index).ok().is_none_or(|at| at >= vertex_count)
         }) {
             return;
         }
+        self.uvs_declared |= !uvs.is_empty();
         let mut first: Vec<Option<[u32; 2]>> = vec![None; vertex_count];
         let mut copies: HashMap<(u32, [u32; 2]), u32> = HashMap::new();
         for (corner, uv) in uvs.iter().enumerate() {

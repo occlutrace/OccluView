@@ -2,7 +2,7 @@ use super::*;
 
 use std::sync::Arc;
 
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 
 use crate::test_support::simple_triangle_mesh;
 

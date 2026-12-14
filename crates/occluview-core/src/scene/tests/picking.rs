@@ -1,6 +1,6 @@
 use super::*;
 
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 
 use crate::test_support::{simple_triangle_mesh, two_triangle_mesh};
 
@@ -59,6 +59,21 @@ fn pick_ray_hit_reports_layer_identity_and_triangle_index() {
         (hit.point - Vec3::new(2.25, 0.25, 5.0)).length() < 1e-5,
         "hit={hit:?}"
     );
+}
+
+#[test]
+fn pick_ray_hit_reports_distance_along_the_normalized_ray() {
+    let mut scene = Scene::new();
+    scene.add(
+        SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+            .with_transform(Affine3A::from_translation(Vec3::Z * 5.0)),
+    );
+
+    let hit = scene
+        .pick_ray_hit(Vec3::new(0.25, 0.25, 10.0), Vec3::NEG_Z)
+        .expect("expected surface hit");
+
+    assert!((hit.distance - 5.0).abs() < 1e-5, "hit={hit:?}");
 }
 
 #[test]
