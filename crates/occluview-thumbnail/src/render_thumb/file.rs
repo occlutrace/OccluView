@@ -249,39 +249,47 @@ fn render_file_thumbnail_worker(
         }
     }
 
-    let metadata = plan.metadata;
-    let Some(content_key) = content_key else {
-        let attempt = render_file_thumbnail_mesh_job(
-            ThumbnailFileSource { path, source, kind, metadata },
+    let cache_keys = match content_key {
+        Some(content_key) => FileThumbnailCacheKeys {
+            path: Some(plan.cache_key),
+            content: Some(content_key),
+        },
+        None => FileThumbnailCacheKeys { path: None, content: None },
+    };
+    let attempt = render_or_join_file_thumbnail(
+        ThumbnailFileSource { path, source, kind, metadata: plan.metadata },
+        cache_keys,
+        spec,
+        request,
+        progress.clone(),
+    );
+    finish(&progress, attempt);
+}
+
+fn render_or_join_file_thumbnail(
+    file: ThumbnailFileSource,
+    cache_keys: FileThumbnailCacheKeys,
+    spec: ThumbnailSpec,
+    request: ThumbnailRenderRequest,
+    progress: std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
+) -> ThumbnailAttempt {
+    let Some(content_key) = cache_keys.content.clone() else {
+        return render_file_thumbnail_mesh_job(
+            file,
             FileThumbnailCacheKeys { path: None, content: None },
             spec,
             request,
-            Some(progress.clone()),
+            Some(progress),
         );
-        finish(&progress, attempt);
-        return;
-    };
-    let cache_keys = FileThumbnailCacheKeys {
-        path: Some(plan.cache_key.clone()),
-        content: Some(content_key.clone()),
     };
     let inflight_key = ThumbnailRequestKey::FileContent {
         cache_key: content_key,
         size_px: spec.size_px,
         background: thumbnail_background_key(spec.background),
     };
-    let progress_for_render = progress.clone();
-    let attempt =
-        render_coalesced_thumbnail_by(inflight_key, request.response_deadline(), move || {
-            render_file_thumbnail_mesh_job(
-                ThumbnailFileSource { path, source, kind, metadata },
-                cache_keys,
-                spec,
-                request,
-                Some(progress_for_render),
-            )
-        });
-    finish(&progress, attempt);
+    render_coalesced_thumbnail_by(inflight_key, request.response_deadline(), move || {
+        render_file_thumbnail_mesh_job(file, cache_keys, spec, request, Some(progress))
+    })
 }
 
 /// Whether the primary bytes alone identify the render, so the path and content

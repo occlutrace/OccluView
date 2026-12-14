@@ -17,6 +17,10 @@ class AssetPathTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             publish_release.asset_path(Path("assets"), "/etc/passwd")
 
+    def test_backslash_asset_name_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            publish_release.asset_path(Path("assets"), "..\\latest.json")
+
     def test_release_asset_name_is_accepted(self):
         self.assertEqual(
             publish_release.asset_path(Path("assets"), "latest.json"),

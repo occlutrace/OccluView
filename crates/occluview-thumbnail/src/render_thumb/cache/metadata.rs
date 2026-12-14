@@ -3,14 +3,15 @@ use std::time::UNIX_EPOCH;
 
 use occluview_formats::FormatError;
 
-use super::super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError};
+use super::super::ThumbnailError;
 
 /// Size and modification time of one file version.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileMetadata {
     /// File length in bytes.
     pub(in crate::render_thumb) byte_len: u64,
-    /// Modification time since the Unix epoch in nanoseconds, or 0 when the platform has none or it predates the epoch.
+    /// Modification time since the Unix epoch in nanoseconds; 0 when the platform
+    /// has none or the time is before the epoch.
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
@@ -21,7 +22,8 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata(
     thumbnail_file_metadata_and_regular(path).map(|(metadata, _)| metadata)
 }
 
-/// Like [`thumbnail_file_metadata`], plus whether the entry is a regular file. Callers reject directories and pipes because opening them can block.
+/// Like [`thumbnail_file_metadata`], plus whether the entry is a regular file.
+/// Callers reject directories and pipes because opening them can block.
 pub(in crate::render_thumb) fn thumbnail_file_metadata_and_regular(
     path: &Path,
 ) -> Result<(ThumbnailFileMetadata, bool), ThumbnailError> {
@@ -30,7 +32,7 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata_and_regular(
     Ok((thumbnail_file_metadata_from_std(&metadata), is_regular_file))
 }
 
-/// Convert `std::fs::Metadata`. `modified_nanos` is 0 when the mtime is missing or before the Unix epoch.
+/// Convert `std::fs::Metadata`.
 pub(in crate::render_thumb) fn thumbnail_file_metadata_from_std(
     metadata: &std::fs::Metadata,
 ) -> ThumbnailFileMetadata {
@@ -45,7 +47,8 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata_from_std(
     }
 }
 
-/// Whether the current size or mtime differs from `measured`. An unreadable path counts as unchanged, so a transient stat error does not abort a render.
+/// Whether the current size or mtime differs from `measured`. An unreadable path
+/// counts as unchanged, so a transient stat error does not abort a render.
 pub(in crate::render_thumb) fn thumbnail_file_changed_since(
     path: &Path,
     measured: &ThumbnailFileMetadata,
@@ -57,42 +60,4 @@ pub(in crate::render_thumb) fn thumbnail_file_changed_since(
 
 fn format_io_error(error: std::io::Error) -> ThumbnailError {
     ThumbnailError::Format(FormatError::Io(error))
-}
-
-/// Error for a shell stream above [`MAX_THUMBNAIL_INPUT_BYTES`].
-pub(in crate::render_thumb) fn input_too_large_error(byte_len: usize) -> ThumbnailError {
-    ThumbnailError::Format(FormatError::TooLarge {
-        bytes: u64::try_from(byte_len).unwrap_or(u64::MAX),
-        limit: MAX_THUMBNAIL_INPUT_BYTES as u64,
-    })
-}
-
-/// Error for a file above [`MAX_THUMBNAIL_FILE_BYTES`].
-pub(in crate::render_thumb) fn file_too_large_error(byte_len: usize) -> ThumbnailError {
-    ThumbnailError::Format(FormatError::TooLarge {
-        bytes: u64::try_from(byte_len).unwrap_or(u64::MAX),
-        limit: MAX_THUMBNAIL_FILE_BYTES as u64,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn oversize_errors_report_bytes_and_limit_without_a_record_offset() {
-        let cases = [
-            (input_too_large_error(MAX_THUMBNAIL_INPUT_BYTES + 1), MAX_THUMBNAIL_INPUT_BYTES as u64),
-            (file_too_large_error(MAX_THUMBNAIL_FILE_BYTES + 1), MAX_THUMBNAIL_FILE_BYTES as u64),
-        ];
-        for (error, limit) in cases {
-            match error {
-                ThumbnailError::Format(FormatError::TooLarge { bytes, limit: reported }) => {
-                    assert_eq!(bytes, limit + 1);
-                    assert_eq!(reported, limit);
-                }
-                other => panic!("unexpected error: {other:?}"),
-            }
-        }
-    }
 }

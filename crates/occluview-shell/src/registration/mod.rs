@@ -38,7 +38,7 @@ use clsid::{
 use paths::app_exe_path;
 use registry::delete_tree;
 
-use crate::com::{own_module_handle, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
+use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID, own_unpinned_dll_module};
 use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
 use windows::Win32::Foundation::{E_FAIL, S_OK};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
@@ -152,7 +152,7 @@ pub fn notify_shell_associations_changed() {
 }
 
 fn own_dll_path() -> windows::core::Result<HSTRING> {
-    let module = own_module_handle()?;
+    let module = own_unpinned_dll_module()?;
     let mut buf = [0u16; 1024];
     // SAFETY: writes at most `buf.len()` wide chars; `module` is this DLL.
     let n = unsafe { GetModuleFileNameW(Some(module), buf.as_mut_slice()) };

@@ -1,4 +1,6 @@
-//! Bridge Split worker: per-worker mailboxes, a prepared-source LRU cache, and a bounded scheduler.
+//! Bridge Split worker: one mailbox per worker, a prepared-source LRU cache, and
+//! one scheduler shared by the whole process. Each worker keeps only its newest
+//! pending request; results are fenced by session id, generation, and target.
 use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard};
 #[cfg(test)]
 use super::state::BridgeSplitTarget;
@@ -15,7 +17,10 @@ use std::sync::{Arc, Mutex, Weak};
 use std::sync::OnceLock;
 use std::thread;
 
+/// Prepared sources kept per worker, keyed by geometry id.
 const SOURCE_CACHE_CAPACITY: usize = 8;
+
+/// Preview and warm-up jobs allowed to run at once across the process.
 const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
 #[derive(Debug)]
@@ -29,7 +34,7 @@ pub(crate) struct BridgeSplitJobInput {
 #[derive(Debug)]
 pub(crate) struct BridgeSplitJobOutput {
     pub(crate) guard: BridgeSplitGuard,
-    pub(crate) result: Result<CoreBridgeSplitResult, BridgeSplitToolError>,
+    pub(crate) result: BridgeSplitJobResult,
 }
 
 #[derive(Default)]
@@ -49,7 +54,8 @@ impl BridgeSplitSourceCache {
             occluview_mesh_edit::CoreBridgeSplitError,
         >,
     ) -> Result<Arc<PreparedBridgeSplitSource>, BridgeSplitToolError> {
-        // Keyed by geometry_id: sculpt moves vertices without changing topology_id.
+        // Keyed by geometry id rather than topology id: sculpting moves vertices
+        // without changing the topology, so a cached source must not be reused.
         let geometry_id = source.geometry_id();
         {
             let mut cache = cache
@@ -89,9 +95,8 @@ impl BridgeSplitSourceCache {
     }
 }
 
-type BridgeSplitComputeFn = dyn Fn(BridgeSplitJobInput) -> Result<CoreBridgeSplitResult, BridgeSplitToolError>
-    + Send
-    + Sync;
+type BridgeSplitJobResult = Result<CoreBridgeSplitResult, BridgeSplitToolError>;
+type BridgeSplitComputeFn = dyn Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync;
 type BridgeSplitWarmFn = dyn Fn(Arc<Mesh>) -> Result<(), BridgeSplitToolError> + Send + Sync;
 
 pub(super) struct BridgeSplitWarmFailure {
@@ -137,7 +142,7 @@ enum ActiveWork {
 }
 
 enum WorkCompletion {
-    Preview(Result<CoreBridgeSplitResult, BridgeSplitToolError>),
+    Preview(BridgeSplitJobResult),
     Warm(Result<(), BridgeSplitToolError>),
 }
 
@@ -212,7 +217,8 @@ struct SchedulerState {
 
 #[derive(Default)]
 struct BridgeSplitScheduler {
-    // Mutating paths lock the scheduler first, then a mailbox; mailbox-only reads lock nothing else.
+    // Mutating paths lock the scheduler first, then a mailbox; mailbox-only
+    // reads lock nothing else.
     state: Mutex<SchedulerState>,
 }
 
@@ -269,10 +275,7 @@ impl BridgeSplitWorker {
 
     pub(super) fn spawn_with_compute<F>(compute: F) -> Self
     where
-        F: Fn(BridgeSplitJobInput) -> Result<CoreBridgeSplitResult, BridgeSplitToolError>
-            + Send
-            + Sync
-            + 'static,
+        F: Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync + 'static,
     {
         Self::with_parts(
             Arc::new(compute),

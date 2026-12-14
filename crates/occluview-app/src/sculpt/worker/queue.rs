@@ -1,16 +1,19 @@
-use super::{
-    record_failure, same_brush_and_clip, same_ray, SculptCommand, SculptFailure,
-    MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE,
-};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+
+use glam::DVec3;
+
 use crate::sculpt::sculpt_kernel::BrushRayStep;
 #[cfg(test)]
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
 use crate::sculpt::sculpt_tool::SculptTip;
-use glam::DVec3;
-use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+
+use super::{
+    record_failure, same_brush_and_clip, same_ray, SculptCommand, SculptFailure,
+    MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE,
+};
 
 pub(super) struct QueueState {
     pub(super) commands: VecDeque<SculptCommand>,
@@ -54,12 +57,22 @@ impl SculptCommandQueue {
         record_failure(&self.error, SculptFailure::WorkerStatePoisoned);
     }
 
-    /// Submit one pointer sample. The first sample of a stroke is never replaced.
-    /// Later samples replace the newest queued sample when the brush settings
-    /// match, plus the ray for held samples; otherwise they keep FIFO order.
+    /// Lock the queue state; a poisoned lock reports a worker failure.
+    fn lock_state(&self) -> Option<MutexGuard<'_, QueueState>> {
+        match self.state.lock() {
+            Ok(state) => Some(state),
+            Err(_) => {
+                self.report_failure();
+                None
+            }
+        }
+    }
+
+    /// Submit one pointer sample. The first sample of a stroke is never replaced; a later
+    /// sample replaces the newest queued one when the brush and clip settings match and
+    /// both travel, or both are held on the same ray. Other samples append in order.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
-        let Ok(mut state) = self.state.lock() else {
-            self.report_failure();
+        let Some(mut state) = self.lock_state() else {
             return false;
         };
         if state.shutdown {
@@ -100,21 +113,10 @@ impl SculptCommandQueue {
                 ..
             }) = state.commands.get_mut(position)
             {
-                if !*first
-                    && same_brush_and_clip(previous, &step)
-                    && !previous.hold
-                    && !step.hold
-                {
-                    *previous = step;
-                    self.wake.notify_one();
-                    return true;
-                }
-                if !*first
-                    && same_brush_and_clip(previous, &step)
-                    && same_ray(previous, &step)
-                    && previous.hold
-                    && step.hold
-                {
+                let same_settings = same_brush_and_clip(previous, &step);
+                let both_travel = !previous.hold && !step.hold;
+                let same_held_ray = previous.hold && step.hold && same_ray(previous, &step);
+                if !*first && same_settings && (both_travel || same_held_ray) {
                     *previous = step;
                     self.wake.notify_one();
                     return true;
@@ -142,10 +144,10 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue a path break for the open stroke; `true` when no stroke is open, `false` when full or shut down.
+    /// Queue a path break for the open stroke; `true` when the break is queued, already last,
+    /// or no stroke is open.
     pub(super) fn push_break_path(&self) -> bool {
-        let Ok(mut state) = self.state.lock() else {
-            self.report_failure();
+        let Some(mut state) = self.lock_state() else {
             return false;
         };
         if state.shutdown {
@@ -170,10 +172,9 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open or the queue is full.
+    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, the queue is full or shut down.
     pub(super) fn push_prime_wall_region(&self, center: DVec3, radius_mm: f64, budget: usize) -> bool {
-        let Ok(mut state) = self.state.lock() else {
-            self.report_failure();
+        let Some(mut state) = self.lock_state() else {
             return false;
         };
         if state.shutdown || state.open_stroke.is_some() {
@@ -215,8 +216,7 @@ impl SculptCommandQueue {
         axis: Option<[f32; 3]>,
         dose: DabDose,
     ) -> bool {
-        let Ok(mut state) = self.state.lock() else {
-            self.report_failure();
+        let Some(mut state) = self.lock_state() else {
             return false;
         };
         if state.shutdown {
@@ -263,10 +263,9 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Close the open stroke with a Finish marker in the last queue slot; `true` when no stroke is open.
+    /// Queue a Finish marker for the open stroke; `true` when no stroke is open or the marker is queued.
     pub(super) fn push_finish(&self) -> bool {
-        let Ok(mut state) = self.state.lock() else {
-            self.report_failure();
+        let Some(mut state) = self.lock_state() else {
             return false;
         };
         if state.shutdown {
@@ -278,7 +277,7 @@ impl SculptCommandQueue {
         if state.commands.len() >= MAX_QUEUED_COMMANDS {
             return false;
         }
-        let _stroke_id = state.open_stroke.take();
+        state.open_stroke = None;
         state.commands.push_back(SculptCommand::Finish);
         self.wake.notify_one();
         true
@@ -286,8 +285,7 @@ impl SculptCommandQueue {
 
     /// Block until one command is available; `None` after shutdown or a poisoned lock.
     pub(super) fn next_command(&self) -> Option<SculptCommand> {
-        let Ok(mut state) = self.state.lock() else {
-            self.report_failure();
+        let Some(mut state) = self.lock_state() else {
             return None;
         };
         loop {
@@ -321,14 +319,12 @@ impl SculptCommandQueue {
 
     /// Drop queued commands and wake the worker.
     pub(super) fn shutdown(&self) {
-        match self.state.lock() {
-            Ok(mut state) => {
-                state.shutdown = true;
-                state.commands.clear();
-                self.wake.notify_one();
-            }
-            Err(_) => self.report_failure(),
-        }
+        let Some(mut state) = self.lock_state() else {
+            return;
+        };
+        state.shutdown = true;
+        state.commands.clear();
+        self.wake.notify_one();
     }
 
     /// Clear the in-flight flag after a command completes.
@@ -346,8 +342,8 @@ impl SculptCommandQueue {
         self.wake.notify_all();
     }
 
+    /// Whether no command is queued or running; lock contention reports busy.
     pub(super) fn is_idle(&self) -> bool {
-        // On lock contention report busy so the caller retries next frame.
         self.state
             .try_lock()
             .is_ok_and(|state| state.commands.is_empty() && !self.active.load(Ordering::Acquire))

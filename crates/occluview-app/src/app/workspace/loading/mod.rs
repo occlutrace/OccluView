@@ -21,6 +21,7 @@ pub(crate) enum DecoderPoll {
     Decoded(DecodedSceneLoad),
 }
 
+/// Metadata of a decoded result parked for its scene.
 #[derive(Clone, Copy)]
 pub(crate) struct ParkedLoadMeta {
     pub(crate) mode: SceneLoadMode,
@@ -60,6 +61,7 @@ impl LoadCoordinator {
         }
     }
 
+    /// Drop requests for the old scene lifetime and move its later Appends to `new_key`.
     pub(crate) fn advance_scene_lifetime_after_replace(
         &mut self,
         old_key: SceneKey,
@@ -78,10 +80,12 @@ impl LoadCoordinator {
         });
     }
 
+    /// Put `request` at the head, ahead of `requested_at` order, so it resumes first.
     pub(crate) fn requeue_front(&mut self, request: SceneLoadRequest) {
         self.queued.push_front(request);
     }
 
+    /// Retire queued, parked, and active work for `scene_key`.
     pub(crate) fn supersede_scene(&mut self, scene_key: SceneKey) {
         if let Some(active) = self.active.as_mut() {
             if active.scene_key == scene_key {
@@ -202,6 +206,7 @@ impl LoadCoordinator {
             .flatten()
     }
 
+    /// Drop work for scenes no longer in `live_keys`; an active load keeps its slot until it returns.
     pub(crate) fn reap_retired(&mut self, live_keys: &[SceneKey]) {
         self.queued
             .retain(|request| live_keys.contains(&request.scene_key));

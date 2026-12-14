@@ -1,7 +1,7 @@
 // Flat fill for the cut cap, drawn in the clip plane over the mesh bounds.
 // Stencil test NotEqual(0) lets only fragments inside the solid cross-section
 // pass, after the back/front face passes have counted them. Vertex format:
-// position only; the colour comes from a uniform.
+// position only; the color comes from a uniform.
 
 // Shared camera layout; light_dir and camera_pos are unused here but keep the
 // offsets identical to the other shaders.

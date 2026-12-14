@@ -167,3 +167,89 @@ pub(crate) fn set_sculpt_strength(
         data.insert_temp(sculpt_strength_id(scene_key, kind), strength);
     });
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::float_cmp)]
+
+    use super::{sculpt_radius_mm, set_sculpt_radius_mm};
+    use crate::app::workspace::id::SceneKey;
+    use crate::sculpt::sculpt_tool::SculptTip;
+    use eframe::egui;
+
+    #[test]
+    fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
+        let ctx = egui::Context::default();
+        assert_eq!(
+            sculpt_radius_mm(
+                &ctx,
+                SceneKey::INITIAL,
+                SculptTip::Ball
+            ),
+            0.75
+        );
+        assert_eq!(
+            sculpt_radius_mm(
+                &ctx,
+                SceneKey::INITIAL,
+                SculptTip::Knife
+            ),
+            0.55,
+            "the initial Ball radius's normalized share transfers to Knife"
+        );
+        assert_eq!(
+            sculpt_radius_mm(
+                &ctx,
+                SceneKey::INITIAL,
+                SculptTip::Cylinder
+            ),
+            0.5
+        );
+
+        set_sculpt_radius_mm(
+            &ctx,
+            SceneKey::INITIAL,
+            SculptTip::Ball,
+            1.25,
+        );
+        assert_eq!(
+            sculpt_radius_mm(
+                &ctx,
+                SceneKey::INITIAL,
+                SculptTip::Knife
+            ),
+            0.85
+        );
+        assert_eq!(
+            sculpt_radius_mm(
+                &ctx,
+                SceneKey::INITIAL,
+                SculptTip::Cylinder
+            ),
+            0.7
+        );
+
+        set_sculpt_radius_mm(
+            &ctx,
+            SceneKey::INITIAL,
+            SculptTip::Knife,
+            1.0,
+        );
+        assert_eq!(
+            sculpt_radius_mm(
+                &ctx,
+                SceneKey::INITIAL,
+                SculptTip::Ball
+            ),
+            1.5
+        );
+        assert_eq!(
+            sculpt_radius_mm(
+                &ctx,
+                SceneKey::INITIAL,
+                SculptTip::Cylinder
+            ),
+            0.85
+        );
+    }
+}

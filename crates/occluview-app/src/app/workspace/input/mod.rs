@@ -240,6 +240,8 @@ impl InputArbiter {
         self.request_activation(target)
     }
 
+    /// Route to the capture, else the hovered pane, else the active pane.
+    /// Suppressed while the window is unfocused or a button fence is held.
     #[must_use]
     pub(crate) fn route_pointer(&self, hovered: Option<PaneTarget>) -> PointerRoute {
         if !self.focused || self.pointer_is_suppressed() {
@@ -289,6 +291,7 @@ impl InputArbiter {
         owner
     }
 
+    /// Fence held buttons when focus returns, so a press from before the loss starts nothing.
     pub(crate) fn focus_gained(&mut self, buttons: PointerButtons) {
         let regained_focus = !self.focused;
         self.focused = true;

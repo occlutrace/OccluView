@@ -5,7 +5,8 @@
 mod common;
 
 use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline,
+    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform,
+    test_render_deadline,
 };
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
@@ -59,20 +60,8 @@ fn textured_triangle_renders_checkerboard() {
     let gpu_tex = GpuTexture::upload(offscreen.renderer(), device, queue, &checkerboard_texture());
 
     let uniform = GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint: [1.0, 1.0, 1.0, 1.0],
-        opacity: 1.0,
         has_texture: 1,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
-        ..GpuMeshUniform::identity()
+        ..identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0)
     };
 
     let entries = [occluview_render::SceneDrawEntry {

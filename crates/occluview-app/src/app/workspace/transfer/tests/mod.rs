@@ -1,5 +1,4 @@
-#![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
@@ -37,7 +36,7 @@ fn move_to_new_scene(
     app: &mut OccluViewApp,
     source: SceneKey,
     layer: SceneMeshId,
-) -> (SceneKey, PaneId) {
+) -> SceneKey {
     let (destination, pane) = reserved_destination(app);
     app.transfer_layers(
         source,
@@ -49,7 +48,7 @@ fn move_to_new_scene(
         LayerIds::one(layer),
     )
     .unwrap();
-    (destination, pane)
+    destination
 }
 
 mod history;

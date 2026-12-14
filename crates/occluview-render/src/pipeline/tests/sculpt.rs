@@ -28,7 +28,6 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
     );
 }
 
-#[allow(clippy::expect_used)]
 fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> Vec<[u8; 4]> {
     use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
     use glam::{Mat4, Vec3};
@@ -155,7 +154,6 @@ fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
     assert_eq!(renderer.take_gpu_error(), None);
 }
 
-#[allow(clippy::expect_used)]
 fn render_sculpt_feedback_ground(
     renderer: &crate::Renderer,
     light_ground: bool,

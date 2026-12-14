@@ -16,7 +16,6 @@ pub(super) use lru::{
     thumbnail_file_content_cache, thumbnail_stream_cache,
 };
 pub(super) use metadata::{
-    ThumbnailFileMetadata, input_too_large_error, file_too_large_error,
-    thumbnail_file_changed_since, thumbnail_file_metadata, thumbnail_file_metadata_and_regular,
-    thumbnail_file_metadata_from_std,
+    ThumbnailFileMetadata, thumbnail_file_changed_since, thumbnail_file_metadata,
+    thumbnail_file_metadata_and_regular, thumbnail_file_metadata_from_std,
 };

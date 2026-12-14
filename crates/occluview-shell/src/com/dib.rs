@@ -1,9 +1,11 @@
-use super::e_fail;
 use std::mem::size_of;
+
 use windows::Win32::Graphics::Gdi::{
     CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
     HGDIOBJ,
 };
+
+use super::e_fail;
 
 /// Byte length of a `width` x `height` 32bpp image; `None` for a zero
 /// dimension or a product that overflows `u32`.
@@ -94,5 +96,11 @@ mod tests {
     fn pixel_counts_that_overflow_are_rejected() {
         assert!(pixels_to_hbitmap(&[], u32::MAX, u32::MAX).is_err());
         assert!(create_top_down_bgra_dib(u32::MAX, u32::MAX, &[]).is_err());
+    }
+
+    #[test]
+    fn pixel_buffer_that_does_not_match_the_dimensions_is_rejected() {
+        assert!(pixels_to_hbitmap(&[0_u8; 15], 2, 2).is_err());
+        assert!(create_top_down_bgra_dib(2, 2, &[0_u8; 15]).is_err());
     }
 }

@@ -6,16 +6,7 @@ mod renderer_pool;
 #[cfg(test)]
 mod recovery_tests;
 
-#[cfg(test)]
-use std::panic::{self, AssertUnwindSafe};
-#[cfg(test)]
-use std::sync::{Arc, mpsc};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-#[cfg(test)]
-use std::time::{Duration, Instant};
-
-#[cfg(test)]
-use super::ThumbnailError;
 
 #[cfg(test)]
 pub(super) use inflight::render_coalesced_thumbnail;

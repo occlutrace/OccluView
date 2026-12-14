@@ -1,10 +1,10 @@
-//! Ghost cut view: the kept side is pixel-identical with and without the ghost
-//! pass; the cut-away side is faint in the ghost render and absent in the clip.
+//! Ghost cut view: with the clip enabled the kept side stays within 6 luma of
+//! the hard clip and the cut-away side is faint; with the plane disabled the
+//! ghost path renders bit-identically to the plain viewport.
 
-// Test-only casts and short vertex names.
+// Test-only casts, expect calls, short vertex names and six-argument probes.
 #![allow(
     clippy::expect_used,
-    clippy::cast_lossless,
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -83,7 +83,7 @@ fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
     b.build().expect("valid sphere mesh")
 }
 
-/// A UV sphere with white vertex colour, so only the texture colours it.
+/// A UV sphere with white vertex color, so only the texture colors it.
 fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
     let mut b = MeshBuilder::new();
     let white = [255, 255, 255, 255];
@@ -152,7 +152,8 @@ fn prepared_textured(offscreen: &Offscreen, mesh: &Mesh) -> PreparedScene {
     }])
 }
 
-/// Mean per-channel colour (0..255) of a normalized rectangular patch.
+/// Mean per-channel color (0..255) of a normalized rectangular patch.
+/// Panics when the normalized patch is empty.
 fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32) -> [f32; 3] {
     let size = usize::from(size);
     let (xa, xb) = ((x0 * size as f32) as usize, (x1 * size as f32) as usize);
@@ -168,9 +169,7 @@ fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32)
             count += 1;
         }
     }
-    if count == 0 {
-        return [0.0; 3];
-    }
+    assert!(count > 0, "empty pixel patch: x {xa}..{xb}, y {ya}..{yb}");
     [
         sum[0] as f32 / count as f32,
         sum[1] as f32 / count as f32,
@@ -179,6 +178,7 @@ fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32)
 }
 
 /// Mean luma (0..765) of a normalized rectangular patch of an RGBA8 image.
+/// Panics when the normalized patch is empty.
 fn region_mean_luma(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32) -> f32 {
     let size = usize::from(size);
     let (xa, xb) = ((x0 * size as f32) as usize, (x1 * size as f32) as usize);
@@ -192,11 +192,8 @@ fn region_mean_luma(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32
             count += 1;
         }
     }
-    if count == 0 {
-        0.0
-    } else {
-        sum as f32 / count as f32
-    }
+    assert!(count > 0, "empty pixel patch: x {xa}..{xb}, y {ya}..{yb}");
+    sum as f32 / count as f32
 }
 
 #[test]
@@ -461,4 +458,18 @@ fn disabled_clip_on_textured_matches_plain() {
         ghost_path, plain,
         "disabled clip on a textured mesh must render identically with the ghost path"
     );
+}
+
+#[test]
+#[should_panic(expected = "empty pixel patch")]
+fn region_mean_luma_rejects_an_empty_patch() {
+    let pixels = vec![0u8; 4 * 8 * 8];
+    let _ = region_mean_luma(&pixels, 8, 0.5, 0.5, 0.0, 1.0);
+}
+
+#[test]
+#[should_panic(expected = "empty pixel patch")]
+fn region_mean_rgb_rejects_an_empty_patch() {
+    let pixels = vec![0u8; 4 * 8 * 8];
+    let _ = region_mean_rgb(&pixels, 8, 0.0, 1.0, 0.5, 0.5);
 }

@@ -1,6 +1,7 @@
 //! The record a two-scene transfer commits, and the drafts it is built from.
 
 use std::collections::{BTreeSet, HashMap};
+use std::mem::size_of;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -11,6 +12,7 @@ use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
 use occluview_core::{Scene, SceneMeshId};
 
+/// Direction a transfer record is replayed in; `Apply` and `Redo` both move layers forward.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MoveDirection {
     Apply,
@@ -83,6 +85,8 @@ impl DocumentDraft {
 }
 
 impl OccluViewApp {
+    /// Builds the record for `intent` from the live documents.
+    /// Fails when a scene is gone or a selected layer is missing, listed twice, or already in the destination.
     pub(super) fn make_transfer_record(
         &self,
         intent: TransferIntent<'_>,
@@ -185,4 +189,26 @@ impl OccluViewApp {
             active_scene_after: destination,
         })
     }
+}
+
+/// Estimated resident bytes of `record` for the history budget; paths and the created scene
+/// name are counted in full, allocator overhead is not.
+pub(super) fn transfer_payload_bytes(record: &TransferRecord) -> usize {
+    let layers = record.layers.iter().fold(0usize, |bytes, item| {
+        bytes
+            .saturating_add(size_of::<TransferredLayer>())
+            .saturating_add(
+                item.source_path
+                    .as_ref()
+                    .map_or(0, |path| path.as_os_str().len()),
+            )
+    });
+    size_of::<TransferRecord>()
+        .saturating_add(layers)
+        .saturating_add(
+            record
+                .auto_created_destination
+                .as_ref()
+                .map_or(0, |destination| destination.name.len()),
+        )
 }

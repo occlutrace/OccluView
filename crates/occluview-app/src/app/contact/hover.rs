@@ -12,7 +12,9 @@ use crate::ui::ui_theme;
 const READOUT_OFFSET: f32 = 14.0;
 
 impl SceneContext<'_> {
-    /// Show the measured contact value under the pointer.
+    /// Paints the field value under the pointer, blended from the hit triangle's
+    /// corner readings, with the ramp color at that value. Draws nothing when the
+    /// pointer is busy, outside the viewport, or over an unmeasured triangle.
     pub(in crate::app) fn show_contact_hover(
         &mut self,
         ui: &mut egui::Ui,
@@ -79,10 +81,7 @@ impl SceneContext<'_> {
                 locale: &self.ui.locale,
                 reading,
                 accent,
-                unit: match self.persistence.settings.unit_display {
-                    crate::app_settings::UnitDisplay::Millimeters => ContactLengthUnit::Millimeters,
-                    crate::app_settings::UnitDisplay::Inches => ContactLengthUnit::Inches,
-                },
+                unit: super::contact_length_unit(self.persistence.settings.unit_display),
             },
         );
     }
@@ -93,7 +92,7 @@ struct Readout<'a> {
     viewport: egui::Rect,
     locale: &'a crate::i18n::LocaleManager,
     reading: ContactReading,
-    /// Exact surface colour at this reading; `None` outside the painted band.
+    /// Ramp color at this reading; `None` outside the painted band.
     accent: Option<egui::Color32>,
     unit: ContactLengthUnit,
 }
@@ -107,6 +106,7 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         accent,
         unit,
     } = readout;
+    // Displayed sign marks depth into the opposing surface; the field stores gaps as positive.
     let sign = match reading.kind {
         ContactReadingKind::Penetration => "+",
         ContactReadingKind::Gap => "−",
@@ -124,7 +124,9 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
     );
 
     let font = egui::FontId::proportional(11.0);
-    let galley = ui.painter().layout_no_wrap(value, font, ui_theme::ThemeTokens::from_ui(ui).text());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(value, font, ui_theme::ThemeTokens::from_ui(ui).text());
     let padding = egui::vec2(8.0, 5.0);
     let swatch_width = 3.0;
     let swatch_gap = 6.0;
@@ -143,7 +145,11 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
     let chip = egui::Rect::from_min_size(origin, size);
 
     let painter = ui.painter();
-    painter.rect_filled(chip, 4.0, ui_theme::ThemeTokens::from_ui(ui).panel_fill().gamma_multiply(0.94));
+    painter.rect_filled(
+        chip,
+        4.0,
+        ui_theme::ThemeTokens::from_ui(ui).panel_fill().gamma_multiply(0.94),
+    );
     painter.rect_stroke(
         chip,
         4.0,
