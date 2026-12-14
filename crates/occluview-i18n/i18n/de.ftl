@@ -162,6 +162,7 @@ load-file-too-large = Die Datei ist { $size } GiB groß — mehr als die { $limi
 load-memory-budget-exceeded = Die aktuelle Szene und diese Dateien benötigen etwa { $size } GiB; das Importlimit beträgt { $limit } GiB. Schließen Sie Ebenen oder laden Sie weniger Dateien.
 load-action-failed-open = Öffnen fehlgeschlagen: { $detail }
 load-action-failed-add = Hinzufügen fehlgeschlagen: { $detail }
+load-superseded-parked-open = Eine neuere Datei wartet: beantworten Sie zuerst deren Abfrage
 
 export-nothing-visible = Nichts Sichtbares zu speichern
 export-unsupported-format = Nicht unterstütztes Format
@@ -204,6 +205,7 @@ mesh-exported-unmoved-warnings = { $name } exportiert (Scan wurde nicht bewegt) 
 mesh-warning-vertex-colors = Vertexfarben nicht geschrieben
 mesh-warning-uvs = UVs nicht geschrieben
 mesh-warning-texture-image = Texturbild nicht geschrieben
+mesh-warning-vertex-alpha = Vertex-Alpha wurde nicht geschrieben
 mesh-export-warnings = Exportwarnungen: { $warnings }
 mesh-export-failed-title = Ebene konnte nicht exportiert werden
 mesh-export-failed-summary = Ebene konnte nicht exportiert werden: { $detail }
@@ -276,7 +278,6 @@ repair-copy-pinholes = Pinholes geschlossen
 repair-copy-unused = Ungenutzte Vertices entfernt
 repair-copy-open-rims = Offene Ränder übrig (Scangrenze)
 repair-copy-skipped-rims = Ränder übersprungen (nicht simpel)
-measure-open-no-opposite-wall = offen: keine gegenüberliegende Wand
 repair-toast-welded = { $count ->
     [one] { $count } Vertex verschweißt
    *[other] { $count } Vertices verschweißt
@@ -548,6 +549,7 @@ align-fit-busy = Eine Anpassung läuft bereits — das Fenster wird frei, sobald
 align-status-measure-dropped = Messung verworfen — Pinsel besitzt die Farben
 align-status-measure-unavailable = Messung nicht angewendet — Scan geändert; Best-Fit-Matching erneut ausführen
 align-status-map-elsewhere = Heatmap entfernt: hier kann sich die Lage ändern — Best-Fit-Matching erneut ausführen, um sie zurückzuholen
+
 ## Align result status lines.
 
 align-status-measured = Heatmap aktualisiert
@@ -722,6 +724,7 @@ measure-line-angle-hint = Wie ein Lineal auf die Messlinie eines anderen Lineals
 measure-line-angle-shift = wechselt, solange gedrückt
 measure-thickness = Wandstärke: { $len }
 measure-open-wall = Offene Oberfläche: keine Gegenwand entlang der Innennormale
+measure-open-no-opposite-wall = offen: keine gegenüberliegende Wand
 measure-cannot-probe = Hier nicht messbar: degenerierte Geometrie
 measure-cleared = Messungen gelöscht
 
@@ -818,6 +821,7 @@ settings-update-failed = Konnte nicht prüfen
 settings-save-error = Einstellungen konnten nicht gespeichert werden. Neuer Versuch…
 settings-save-error-hint = Einstellungsdatei derzeit nicht verfügbar
 settings-shortcuts = Tastenkürzel
+settings-shortcuts-hint = Tastatur- und Mausreferenz (F1)
 settings-about = Über OccluView
 
 bridge-busy = Brückentrennung erst beenden oder abbrechen
@@ -894,8 +898,8 @@ align-reject-nonfinite = Ausgewählter Punkt oder Oberfläche ist ungültig
 align-status-stepped = Durch Historie gegangen
 align-status-moving-hand = Von Hand bewegt
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Okklusalkontakte: Rechtsklick auf einen Scan zeigt, wo er auf seinen Antagonisten trifft.
+## Marken malen nur das Kontaktband; Annäherung malt das weitere Abstands- und Tiefenfeld.
 layer-menu-contacts = Kontakte anzeigen
 layer-menu-hide-contacts = Kontakte ausblenden
 
@@ -907,11 +911,11 @@ contact-unknown-layer = ein Scan, der nicht mehr geöffnet ist
 contact-mode-marks = Kontakte
 contact-mode-marks-hint = Wo die Flächen sich berühren, nach Kontakttiefe gefärbt — der Rest bleibt frei, wie Artikulationspapier ihn lässt
 contact-mode-approach = Annäherung
-contact-mode-approach-hint = Wie nah der Gegenscan überall ist, Belastung eingeschlossen
+contact-mode-approach-hint = Wie nah der Gegenscan überall ist, einschließlich Kontakttiefe
 
-contact-load-label = belastet ab
+contact-load-label = rot bei
 contact-load-suffix = mm
-contact-load-hint = Die Tiefe, ab der diese Skala als voll belastet gilt. Verschieben färbt die bereits gemessene Karte neu — ohne neue Messung.
+contact-load-hint = Die Tiefe, bei der diese Skala Rot erreicht. Verschieben färbt die bereits gemessene Karte neu ein, ohne neue Messung.
 contact-flatten = Eine Farbe je Kontakt
 contact-flatten-hint = Jede Kontaktfläche auf ihren tiefsten Punkt reduzieren. Aus behält die Tiefenverteilung innerhalb jeder Marke.
 # Label above the list of layers a contact reading can be measured against.
@@ -925,7 +929,7 @@ contact-stats-contacts = Kontakte
 contact-stats-deepest = Am tiefsten
 
 contact-readout-gap = Abstand
-contact-readout-load = Belastung
+contact-readout-load = Tiefe
 
 contact-status-measuring = Messung…
 contact-status-measuring-hint = Die beiden Flächen werden gegeneinander gelesen
@@ -947,28 +951,25 @@ contact-retry = Erneut lesen
 contact-opened = Kontakte auf { $label } werden gelesen
 contact-closed = Kontaktlesung geschlossen
 help-section-contacts = Okklusalkontakte
-help-hintline-contacts = Rechtsklick auf eine Ebene · Kontakte anzeigen · Regler „belastet ab“ färbt neu · Esc schließt
+help-hintline-contacts = Rechtsklick auf eine Ebene · Kontakte anzeigen · Regler „rot bei“ färbt neu · Esc schließt
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Die Okklusalkontakte gegen den Gegenscan lesen
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Die Kontakttiefe unter dem Zeiger lesen, auf beiden Zahnbögen
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Die Tiefe verschieben, ab der die Skala voll belastet heißt
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Die Tiefe verschieben, bei der die Skala Rot erreicht
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Zwischen nur Marken und der ganzen Annäherung wechseln
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Die Lesung schließen und die Marken von beiden Scans nehmen
 contact-legend-gap = Abstand bis { $mm } mm
 contact-stats-balance = Fläche je Seite
+contact-stats-balance-hover = Kontaktfläche geteilt an der Mittellinie: vor / hinter der Linie
 layer-menu-contacts-unavailable = Eine Kontaktlesung braucht zwei sichtbare Dreiecksnetze — zuerst den Gegenscan einblenden oder öffnen
 
 contact-details = Details
 contact-details-hint = Die Zahlen und die Regel „eine Farbe pro Kontakt“
 contact-details-close = Details ausblenden
-settings-shortcuts-hint = Tastatur- und Mausreferenz (F1)
 
 load-units-ambiguous = Einheiten nicht bestätigt: Das Format deklariert Meter, Scanner exportieren aber meist Millimeter — { $suggestion }
 load-units-suggest-meters = die Größe deutet auf Meter hin, das Modell ist also etwa 1000x zu klein
 load-units-suggest-millimeters = die Größe deutet auf Millimetrzahlen hin, so wurde es gelesen
 load-units-unclear = die Größe entscheidet es nicht; prüfen Sie mit einem bekannten Maß
-contact-stats-balance-hover = Kontaktfläche geteilt an der Mittellinie: vor / hinter der Linie
-mesh-warning-vertex-alpha = Vertex-Alpha wurde nicht geschrieben
-load-superseded-parked-open = Eine neuere Datei wartet: beantworten Sie zuerst deren Abfrage
 
 shell-preview-open = In OccluView öffnen
 shell-preview-fit-view = Ansicht einpassen

@@ -314,7 +314,7 @@ const CONTACTS: &[HintRow] = &[
         key: crate::i18n::message_id!("help-hint-contacts-read-the-contact-depth-under-the-cursor"),
     },
     HintRow {
-        gesture: "Heavy at",
+        gesture: "Red at",
         key: crate::i18n::message_id!(
             "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded"
         ),
@@ -391,7 +391,7 @@ pub(crate) const fn contextual_line_english(
         }
         HintContext::Measure => "LMB measure · RMB clears · Wheel zooms · Esc closes",
         HintContext::Contacts => {
-            "Right-click a layer · Show contacts · drag Heavy at to repaint · Esc closes"
+            "Right-click a layer · Show contacts · drag Red at to repaint · Esc closes"
         }
     }
 }
