@@ -168,6 +168,7 @@ fn giant_and_tiny_coordinates_stay_on_plane() {
     }
 }
 
+/// Keeps the match exhaustive.
 fn variant_name(error: SectionError) -> &'static str {
     match error {
         SectionError::NonFinite => "NonFinite",
