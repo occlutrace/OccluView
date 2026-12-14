@@ -1,6 +1,7 @@
-use super::super::SceneContext;
-use crate::align::align_state::FitKey;
 use occluview_align::Rigid;
+
+use crate::align::align_state::FitKey;
+use crate::app::SceneContext;
 
 impl SceneContext<'_> {
     /// Everything a fit depends on; `None` until both roles name live, distinct layers.
@@ -27,7 +28,8 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Apply a fit's correction as one undo step; false when no pending key matches the scene.
+    /// Apply the pending fit's correction as one undo step. False when none is
+    /// pending, the key is stale, the rotation is not unit length, or the edit is refused.
     pub(in crate::app) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;
@@ -50,6 +52,8 @@ impl SceneContext<'_> {
         refusal.is_none()
     }
 
+    /// True when the landed fit's key still matches the scene, so its measurement
+    /// describes this pair.
     pub(in crate::app) fn alignment_measurement_ready(&self) -> bool {
         self.tools
             .align
