@@ -2,7 +2,7 @@
 
 # OccluView
 
-**A fast native Windows workspace for opening, comparing, and editing dental 3D scans.**
+**A native desktop workspace for opening, comparing, and editing dental 3D scans.**
 
 [Download for Windows](https://github.com/occlutrace/OccluView/releases/latest) · [All releases](https://github.com/occlutrace/OccluView/releases)
 
@@ -12,12 +12,12 @@
 
 ## Work with scans
 
-- **Align** — position two scans and inspect their deviation on a color map with a millimeter scale.
-- **Sculpt** — add, remove, or smooth local surface detail with adjustable brushes.
-- **Bridge Split** — position a separator disc, preview the split, and apply it to a bridge.
-- **Scenes** — keep two independent workspaces open and move scan layers between them.
-- **Mesh Editing and Repair** — select, cut, crop, separate, and repair scan geometry; close safe pinholes.
-- **Windows Explorer** — the installer adds scan thumbnails and an interactive Preview Pane.
+- **Align**: position two scans and inspect their deviation on a color map with a millimeter scale.
+- **Sculpt**: add, remove, or smooth local surface detail with adjustable brushes.
+- **Bridge Split**: position a separator disc, preview the split, and apply it to a bridge.
+- **Scenes**: keep two independent workspaces open and move scan layers between them.
+- **Mesh Editing and Repair**: select, cut, crop, separate, and repair scan geometry; close pinholes below the size limit.
+- **Windows Explorer**: the installer adds scan thumbnails and an interactive Preview Pane.
 
 <details>
 <summary>Sculpt demo</summary>
@@ -46,20 +46,43 @@
 
 ## Download
 
-- [Windows Installer (.msi)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Windows-Setup.msi) — recommended; installs OccluView and Windows Explorer integration.
-- [Windows Portable (.zip)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Windows-Portable.zip) — run without installing; does not add Explorer integration.
+| Platform | Package | Notes |
+| --- | --- | --- |
+| Windows x86_64 | [Installer (.msi)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Windows-Setup.msi) | Installs OccluView and Windows Explorer integration. |
+| Windows x86_64 | [Portable (.zip)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Windows-Portable.zip) | Runs without installing; no Explorer integration. |
+| Linux x86_64 | [Debian package (.deb)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Linux.deb) | Debian and Ubuntu package. |
+| macOS Apple Silicon | [Installer (.pkg)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-macOS-AppleSilicon.pkg) | Present only when the release includes a signed, notarized package. |
+| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-macOS-AppleSilicon.dmg) | Present only when the release includes a signed, notarized package. |
 
 ## File formats
 
-Open STL, PLY, OBJ, GLB, and OFF files. Export meshes as STL, PLY, or OBJ. Textured PLY and OBJ files can use image textures stored alongside the model.
+| Format | Open | Export | Notes |
+| --- | --- | --- | --- |
+| STL | Yes | Yes | Binary STL export. |
+| PLY | Yes | Yes | Textured files can reference a companion image. |
+| OBJ | Yes | Yes | Textured files can reference a companion image through their material library. |
+| GLB | Yes | No | `.gltf` JSON is not read. |
+| OFF | Yes | No | |
 
+## Build
 
-See [measurement definitions and unit decisions](docs/measurements.md) before
-comparing readings from differently sampled meshes or ambiguous GLB exports.
+The pinned toolchain in `rust-toolchain.toml` is Rust 1.98.0. Build the viewer with the shipped profile:
+
+```bash
+cargo build --locked --profile release-unwind -p occluview-app
+```
+
+The binary is `target/release-unwind/occluview` (`occluview.exe` on Windows). Packaging scripts live in `install/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workspace layout and verification commands.
+
+## Documentation
+
+- [Measurement definitions and units](docs/measurements.md)
+- [Architecture](ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
 
 ## Project
 
 - [Releases and downloads](https://github.com/occlutrace/OccluView/releases)
 - [Report a problem](https://github.com/occlutrace/OccluView/issues)
-- [Contributing](CONTRIBUTING.md)
-- [License](LICENSE) — Apache-2.0
+- [License](LICENSE): Apache-2.0
