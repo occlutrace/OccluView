@@ -1,5 +1,6 @@
 ## OccluView Russian catalog.
-## Keys, attributes and variables must match en.ftl exactly, including plural categories.
+## Keys, attributes and variables must match en.ftl.
+## Plural selects use the Russian categories: one, few, many, other.
 
 app-window-title = OccluView 3D Viewer
 align-panel-title = Сопоставление сканов
@@ -36,7 +37,7 @@ update-dismiss = Скрыть
 error-open-title = Не удаётся открыть файл
 error-add-title = Не удаётся добавить файл
 
-## Help surface. Gesture names stay invariant by contract.
+## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Управление с клавиатуры и мыши
 help-subtitle = Справка соответствует элементам управления, доступным в OccluView.
