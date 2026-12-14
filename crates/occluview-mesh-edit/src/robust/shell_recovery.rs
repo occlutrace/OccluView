@@ -50,8 +50,9 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`. Returned shells
-/// are ordered by `shell_ordering`.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`. If the raw index
+/// graph does not close, merges bit-identical positions and retries with
+/// even-count edge fan pairing. Returned shells are ordered by `shell_ordering`.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh
@@ -122,9 +123,7 @@ fn recover_from_topology(
         match uses.as_slice() {
             [_, _] => {}
             _ if allow_edge_fans && uses.len() >= 4 && uses.len() % 2 == 0 => {
-                for (left, right) in pair_edge_fan(*edge, uses, positions, &mut components)? {
-                    components.union(left.triangle, right.triangle);
-                }
+                pair_edge_fan(*edge, uses, positions, &mut components)?;
             }
             _ => return Err(invalid_input("recovered shell is open or non-manifold")),
         }
@@ -345,5 +344,31 @@ fn canonical_zero(value: f64) -> f64 {
         0.0
     } else {
         value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signed_zero_positions_share_one_canonical_vertex() {
+        let mesh = RobustMesh {
+            positions: vec![
+                [-0.0, 1.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0],
+            ],
+            indices: vec![0, 2, 3, 1, 3, 2],
+        };
+
+        let (positions, triangles) = canonicalize_mesh(&mesh).expect("canonical mesh");
+
+        assert_eq!(positions.len(), 3);
+        assert!(positions
+            .iter()
+            .all(|position| position.iter().all(|coordinate| !coordinate.is_sign_negative())));
+        assert_eq!(triangles, vec![[0, 1, 2], [0, 2, 1]]);
     }
 }

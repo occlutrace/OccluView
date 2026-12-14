@@ -520,22 +520,8 @@ fn clearance_validation_allows_exact_cap_contact_and_remote_plane_crossings() {
 
 #[test]
 fn finite_discs_produce_two_closed_components_for_axis_and_oblique_normals() {
-    let mesh = RobustMesh {
-        positions: vec![
-            [-1.0, -1.0, -1.0],
-            [1.0, -1.0, -1.0],
-            [1.0, 1.0, -1.0],
-            [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0],
-            [1.0, -1.0, 1.0],
-            [1.0, 1.0, 1.0],
-            [-1.0, 1.0, 1.0],
-        ],
-        indices: vec![
-            0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7,
-            3, 1, 2, 6, 1, 6, 5,
-        ],
-    };
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
     for normal in [[1.0, 0.0, 0.0], [1.0, 1.0, 0.5]] {
         let result = split_with_separator_disc(
             &mesh,
@@ -575,6 +561,7 @@ fn operator_kerf_and_disc_bounds_remain_valid_and_precise() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
     let prepared = prepare_robust_solid(&mesh).expect("prepared box");
+    // Mirrors the app slider bounds: kerf 0.01 to 1.0 mm, disc radius up to 60 mm.
     for (kerf_mm, radius_mm) in [(0.01, 4.0), (1.0, 60.0)] {
         let disc = SeparatorDisc {
             center: [0.0; 3],
