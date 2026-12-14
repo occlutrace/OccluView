@@ -8,6 +8,9 @@ const WHEEL_NOTCH_POINTS: f32 = 40.0;
 /// Idle time that discards partial wheel travel, in seconds.
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
+/// Claim the frame's modified wheel input for the sculpt tool; `true` when any is
+/// present. The notches are dropped, and a later pass in the frame reports the claim
+/// without applying them.
 pub(super) fn has_modified_sculpt_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
     collect_sculpt_wheel_notches(ctx, scene_key).0
 }
@@ -20,6 +23,9 @@ struct SculptWheelAccumulator {
     frame_owned: bool,
 }
 
+/// Apply the frame's modified wheel notches to the brush settings; `true` when the
+/// frame's modified wheel input is claimed, also when an earlier pass claimed it, and
+/// when the travel stayed below one notch.
 pub(super) fn apply_sculpt_wheel_settings(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -55,7 +61,8 @@ struct WheelNotch {
     direction: f32,
 }
 
-/// Claim and translate modified wheel input once per egui frame.
+/// Claim and translate modified wheel input once per egui frame. A repeated pass in
+/// the same frame reports the earlier claim and yields no notches.
 #[allow(
     clippy::float_cmp,
     reason = "Wheel zero is a protocol sentinel; any nonzero sub-notch travel accumulates."

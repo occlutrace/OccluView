@@ -1,6 +1,6 @@
-//! Bridge from the frame thread to the persistent sculpt worker.
-//!
-//! Valid output is applied before a terminal failure is reported.
+//! Bridge from the frame thread to the persistent sculpt worker: polling, flushing
+//! topology and vertex updates into the render targets, committing finished strokes,
+//! and reporting terminal failures.
 
 use std::sync::Arc;
 
@@ -154,7 +154,8 @@ impl SceneContext<'_> {
         self.complete_pending_history_navigation(ctx);
     }
 
-    /// Clear the unsaved-stroke marker once the worker has no queued or running work.
+    /// Clear the unsaved-stroke marker once the sculpt tool is idle: no open stroke,
+    /// pending presses, preparation, worker output, pending finish or pending history step.
     pub(in crate::app) fn settle_sculpt_work_marker(&mut self) {
         if !self.document.unsaved_sculpt_stroke {
             return;
@@ -323,7 +324,8 @@ impl SceneContext<'_> {
     }
 
     /// Push uncommitted geometry into the prepared live viewport; `None` when a worker,
-    /// geometry, target or lock is unavailable, `Some(false)` when the GPU rejects the write.
+    /// geometry, target or lock is unavailable, `Some(false)` when the GPU rejects the
+    /// write, and `Some(true)` when there is nothing uncommitted to push.
     pub(in crate::app) fn push_sculpt_shadow_live(&self) -> Option<bool> {
         let worker = self.tools.sculpt.worker.as_ref()?;
         let live_viewport = self.render.live_viewport.as_ref()?;
