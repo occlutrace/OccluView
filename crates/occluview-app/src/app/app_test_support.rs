@@ -67,8 +67,39 @@ pub(super) fn scene_names(app: &OccluViewApp) -> Vec<String> {
         .unwrap_or_default()
 }
 
+pub(super) fn scene_names_for_context(context: &SceneContext<'_>) -> Vec<String> {
+    context
+        .document
+        .scene
+        .as_ref()
+        .map(|scene| {
+            scene
+                .meshes()
+                .iter()
+                .map(|entry| entry.mesh.name().unwrap_or_default().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(super) fn delivered_load(
     app: &OccluViewApp,
+    scene: Scene,
+    mode: SceneLoadMode,
+    path: &str,
+) -> PendingSceneLoad {
+    delivered_load_for(
+        app.workspace.scenes[0].key,
+        app.workspace.scenes[0].document.content_revision,
+        scene,
+        mode,
+        path,
+    )
+}
+
+pub(super) fn delivered_load_for(
+    scene_key: super::workspace::id::SceneKey,
+    content_revision_at_request: u64,
     scene: Scene,
     mode: SceneLoadMode,
     path: &str,
@@ -89,8 +120,8 @@ pub(super) fn delivered_load(
         receiver,
         requested_at: Instant::now(),
         superseded: false,
-        scene_key: app.workspace.scenes[0].key,
-        content_revision_at_request: app.workspace.scenes[0].document.content_revision,
+        scene_key,
+        content_revision_at_request,
         dirty_at_request: false,
     }
 }

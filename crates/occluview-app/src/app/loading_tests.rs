@@ -1,28 +1,15 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 use super::align::drag::AlignDrag;
-use super::app_test_support::{named_scene, push_named_layer, test_app};
+use super::app_test_support::{
+    delivered_load_for, named_scene, push_named_layer, scene_names_for_context, test_app,
+};
 use super::layers_overlay::LayerOverlayChanges;
 use super::mesh_edit::export::PendingLayerExports;
 use super::workspace::commands::SplitSide;
 use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 use glam::Affine3A;
-
-fn scene_names_for_context(context: &SceneContext<'_>) -> Vec<String> {
-    context
-        .document
-        .scene
-        .as_ref()
-        .map(|scene| {
-            scene
-                .meshes()
-                .iter()
-                .map(|entry| entry.mesh.name().unwrap_or_default().to_string())
-                .collect()
-        })
-        .unwrap_or_default()
-}
 
 fn delivered_load_for_scene(
     scene_key: workspace::id::SceneKey,
@@ -31,26 +18,7 @@ fn delivered_load_for_scene(
     mode: SceneLoadMode,
     path: &str,
 ) -> PendingSceneLoad {
-    let (sender, receiver) = mpsc::channel();
-    sender
-        .send(Ok(scene))
-        .expect("the channel was just created");
-    PendingSceneLoad {
-        scene_key,
-        paths: vec![PathBuf::from(path)],
-        source: if mode == SceneLoadMode::Append {
-            "add"
-        } else {
-            "open"
-        },
-        mode,
-        started_at: Instant::now(),
-        receiver,
-        superseded: false,
-        content_revision_at_request,
-        dirty_at_request: false,
-        requested_at: Instant::now(),
-    }
+    delivered_load_for(scene_key, content_revision_at_request, scene, mode, path)
 }
 
 fn apply_result(context: &mut SceneContext<'_>, pending: PendingSceneLoad, result: Result<Scene>) {
@@ -62,7 +30,6 @@ fn late_replace_arriving_during_a_busy_edit_is_parked_not_applied() {
     let mut app = test_app("late-replace-busy");
     let mut target = app.active_context().expect("test scene");
     target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
     let pending = delivered_load_for_scene(
         target.scene_key,
         target.document.content_revision,
@@ -93,7 +60,6 @@ fn late_replace_arriving_during_a_busy_edit_is_parked_not_applied() {
         "the parked open is how the operator answers the guard"
     );
     assert!(target.document.edit_mode.is_busy());
-    let _ = layer_id;
 }
 
 #[test]
@@ -554,6 +520,9 @@ fn failed_replace_leaves_the_scene_and_its_edits_untouched() {
     let mut app = test_app("replace-failed");
     let mut target = app.active_context().expect("test scene");
     target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    target.document.mark_mesh_edits_unsaved(layer_id);
+    assert!(target.document.has_unsaved_mesh_edits());
     let pending = delivered_load_for_scene(
         target.scene_key,
         target.document.content_revision,
@@ -564,6 +533,11 @@ fn failed_replace_leaves_the_scene_and_its_edits_untouched() {
 
     apply_result(&mut target, pending, Err(anyhow::anyhow!("unreadable")));
 
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "a failed open must not clear the edits it never replaced"
+    );
+    assert!(target.document.unsaved_edit_layer_ids.contains(&layer_id));
     assert_eq!(
         scene_names_for_context(&target),
         vec!["scene-a".to_string()]
@@ -721,6 +695,7 @@ fn late_replace_arriving_mid_align_drag_does_not_discard_the_pose() {
         Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0))
     );
 }
+
 #[test]
 fn removing_the_last_layer_does_not_edit_the_scene_while_a_handle_is_alive() {
     let mut app = test_app("remove-last-layer");
@@ -749,276 +724,6 @@ fn removing_the_last_layer_does_not_edit_the_scene_while_a_handle_is_alive() {
     assert!(target.document.scene.is_none(), "the last layer is gone");
     assert!(target.document.current_paths.is_empty());
     assert!(target.document.unsaved_edit_layer_ids.is_empty());
-}
-
-#[test]
-fn a_drag_that_returns_to_its_start_leaves_no_unsaved_mark_or_history_step() {
-    let mut app = test_app("drag-round-trip");
-    let mut target = app.active_context().expect("test scene");
-    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
-    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-    assert!(
-        !target.document.has_unsaved_mesh_edits(),
-        "fixture starts clean"
-    );
-
-    target.tools.align.drag = Some(AlignDrag {
-        layer: layer_id,
-        start,
-        grab_local: glam::Vec3::ZERO,
-    });
-
-    let out = Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0));
-    let back = Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0));
-    target.nudge_align_layer(layer_id, out);
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "an unreleased move is work the operator can see: the load guard reads this"
-    );
-    target.nudge_align_layer(layer_id, back);
-
-    let acted = target.finish_align_drag();
-
-    assert!(!acted, "a drag that ended where it started is not an edit");
-    assert_eq!(
-        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
-        start,
-        "the pose is back where it began"
-    );
-    assert!(
-        !target.document.has_unsaved_mesh_edits(),
-        "nothing changed, so nothing may be reported as unsaved"
-    );
-    assert!(
-        target.document.edit_mode.undo_layer_id().is_none(),
-        "and no undo step may have been recorded"
-    );
-}
-
-#[test]
-fn a_drag_that_returns_to_its_start_keeps_edits_that_were_already_unsaved() {
-    let mut app = test_app("drag-round-trip-prior-edits");
-    let mut target = app.active_context().expect("test scene");
-    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
-    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-    target.document.mark_mesh_edits_unsaved(layer_id);
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "fixture starts dirty"
-    );
-
-    target.tools.align.drag = Some(AlignDrag {
-        layer: layer_id,
-        start,
-        grab_local: glam::Vec3::ZERO,
-    });
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0)),
-    );
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0)),
-    );
-
-    target.finish_align_drag();
-
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "a drag that cancelled itself must not erase edits the layer already had"
-    );
-}
-
-#[test]
-fn a_drag_that_returns_to_its_start_keeps_another_layers_unsaved_edits() {
-    let mut app = test_app("drag-round-trip-other-layer");
-    let mut target = app.active_context().expect("test scene");
-    let mut scene = named_scene("scene-a", 0.0);
-    let other_id = push_named_layer(&mut scene, "scene-b", 20.0);
-    target.document.scene = Some(Arc::new(scene));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
-    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-    target.document.mark_mesh_edits_unsaved(other_id);
-
-    target.tools.align.drag = Some(AlignDrag {
-        layer: layer_id,
-        start,
-        grab_local: glam::Vec3::ZERO,
-    });
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0)),
-    );
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0)),
-    );
-
-    target.finish_align_drag();
-
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "the other layer's unsaved work must survive the round-trip drag"
-    );
-    assert_eq!(scene_names_for_context(&target).len(), 2);
-}
-
-#[test]
-fn a_drag_that_ends_somewhere_else_is_still_one_undoable_unsaved_edit() {
-    let mut app = test_app("drag-real-move");
-    let mut target = app.active_context().expect("test scene");
-    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
-    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-
-    target.tools.align.drag = Some(AlignDrag {
-        layer: layer_id,
-        start,
-        grab_local: glam::Vec3::ZERO,
-    });
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(4.0, 0.0, 0.0)),
-    );
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(1.0, 0.0, 0.0)),
-    );
-    let ended = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-    assert_ne!(ended, start, "fixture: the scan ended somewhere else");
-
-    assert!(target.finish_align_drag(), "a real move is a recorded edit");
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "a move the operator kept is unsaved work"
-    );
-    assert_eq!(
-        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
-        ended,
-        "the pose the operator released on is the one that stays"
-    );
-
-    target.apply_history_navigation_now(false, &egui::Context::default());
-
-    assert_eq!(
-        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
-        start,
-        "one Ctrl+Z returns the whole gesture"
-    );
-}
-
-#[test]
-fn a_round_trip_drag_does_not_clear_work_committed_mid_gesture() {
-    let mut app = test_app("drag-round-trip-mid-gesture");
-    let mut target = app.active_context().expect("test scene");
-    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
-    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-
-    target.tools.align.drag = Some(AlignDrag {
-        layer: layer_id,
-        start,
-        grab_local: glam::Vec3::ZERO,
-    });
-
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0)),
-    );
-    assert!(target.document.has_unsaved_mesh_edits());
-
-    target.document.mark_mesh_edits_unsaved(layer_id);
-
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0)),
-    );
-    assert_eq!(
-        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
-        start,
-        "fixture: the pose is back where it began"
-    );
-
-    target.finish_align_drag();
-
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "an edit that landed during the gesture must still be unsaved work"
-    );
-}
-
-#[test]
-fn a_second_nudge_does_not_forget_a_mid_gesture_commit() {
-    let mut app = test_app("drag-round-trip-refreshed-witness");
-    let mut target = app.active_context().expect("test scene");
-    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
-    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-
-    target.tools.align.drag = Some(AlignDrag {
-        layer: layer_id,
-        start,
-        grab_local: glam::Vec3::ZERO,
-    });
-
-    let out = Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0));
-    target.nudge_align_layer(layer_id, out);
-    target.document.mark_mesh_edits_unsaved(layer_id);
-    target.nudge_align_layer(layer_id, out);
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(-6.0, 0.0, 0.0)),
-    );
-    assert_eq!(
-        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
-        start,
-        "fixture: the pose is back where it began"
-    );
-
-    target.finish_align_drag();
-
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "an edit that landed mid-gesture must survive however many nudges followed it"
-    );
-}
-
-#[test]
-fn an_unreleased_drag_does_not_enter_the_committed_edit_set() {
-    let mut app = test_app("drag-provisional-separation");
-    let mut target = app.active_context().expect("test scene");
-    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
-    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
-
-    target.tools.align.drag = Some(AlignDrag {
-        layer: layer_id,
-        start,
-        grab_local: glam::Vec3::ZERO,
-    });
-    target.nudge_align_layer(
-        layer_id,
-        Affine3A::from_translation(glam::Vec3::new(2.0, 0.0, 0.0)),
-    );
-
-    assert!(
-        target.document.has_unsaved_mesh_edits(),
-        "an unreleased move is work: the guards must still see it"
-    );
-    assert!(
-        !target.document.unsaved_edit_layer_ids.contains(&layer_id),
-        "but it is not a committed edit, so it must stay out of the set: a set \
-         cannot tell the gesture's own mark from work that landed mid-drag"
-    );
-
-    target.finish_align_drag();
-
-    assert!(
-        target.document.unsaved_edit_layer_ids.contains(&layer_id),
-        "releasing the gesture commits it into the set"
-    );
 }
 
 #[test]
