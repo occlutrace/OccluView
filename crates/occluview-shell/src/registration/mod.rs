@@ -120,20 +120,20 @@ fn unregister_all() -> windows::core::Result<()> {
     let _ = unregister_approved_shell_extension();
     let _ = unregister_preview_handlers_list();
     for &ext in SUPPORTED_EXTENSIONS {
-        unregister_extension_entries(ext, app_path.as_ref());
+        unregister_extension_entries(ext, app_path.as_ref(), &dll_path);
     }
     let _ = delete_tree(&HSTRING::from(LEGACY_OCCLUVIEW_PROGID));
     notify_shell_associations_changed();
     Ok(())
 }
 
-fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>) {
+fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>, dll_path: &HSTRING) {
     let _ = unregister_extension(ext);
     let _ = unregister_preview_extension(ext);
     let _ = unregister_system_extension(ext);
     let _ = unregister_system_preview_extension(ext);
     let _ = unregister_open_with(ext);
-    let _ = unregister_extension_fallback(ext, app_path);
+    let _ = unregister_extension_fallback(ext, app_path, dll_path);
     let _ = unregister_progid(ext);
 }
 

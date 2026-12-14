@@ -6,10 +6,11 @@ use std::time::Instant;
 
 use glam::Vec2;
 use windows::core::{implement, w, HRESULT, IUnknown};
-use windows::Win32::Foundation::{HINSTANCE, HWND, POINT, RECT};
+use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, CreateCompatibleDC, DeleteDC, DeleteObject, EndPaint, HGDIOBJ, HBITMAP,
-    PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow, SRCCOPY, SelectObject,
+    BeginPaint, BitBlt, CreateCompatibleDC, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
+    FillRect, HDC, HGDIOBJ, HBITMAP, PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
+    SRCCOPY, SelectObject,
 };
 use windows::Win32::System::Com::{IClassFactory, IStream};
 use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
@@ -509,6 +510,8 @@ impl PreviewHandler {
         let mut paint = PAINTSTRUCT::default();
         // SAFETY: `hwnd` is this object's preview child window and `paint` is valid.
         let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
+        let (width, height) = self.preview_size();
+        let mut covered = (0_u32, 0_u32);
         if let Some(bitmap) = *self.preview_bitmap.borrow() {
             // SAFETY: `hdc` is valid for the active paint cycle.
             let memory_dc = unsafe { CreateCompatibleDC(Some(hdc)) };
@@ -516,7 +519,6 @@ impl PreviewHandler {
                 // SAFETY: the bitmap handle is owned by this module.
                 let previous = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
                 // Frames are capped at MAX_OFFSCREEN_EDGE, so a larger pane loses an edge.
-                let (width, height) = self.preview_size();
                 let blit_width = width.min(MAX_OFFSCREEN_EDGE);
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);
                 // SAFETY: both DCs are valid for this paint cycle.
@@ -533,15 +535,68 @@ impl PreviewHandler {
                         SRCCOPY,
                     )
                 };
+                covered = (blit_width, blit_height);
                 // SAFETY: restore the previous selected object before deleting the DC.
                 let _ = unsafe { SelectObject(memory_dc, previous) };
                 // SAFETY: the temporary memory DC was created above.
                 let _ = unsafe { DeleteDC(memory_dc) };
             }
         }
+        paint_uncovered_preview(hdc, width, height, covered);
         // SAFETY: completes the paint cycle begun with BeginPaint above.
         let _ = unsafe { EndPaint(hwnd, &paint) };
     }
+}
+
+/// Fill the client area a `covered` frame did not reach with the preview canvas color.
+fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32)) {
+    let rects = uncovered_preview_rects(width, height, covered.0, covered.1);
+    if rects.is_empty() {
+        return;
+    }
+    let [red, green, blue, _] = preview_theme().canvas_rgba();
+    let color = COLORREF(
+        u32::from(red) | (u32::from(green) << 8) | (u32::from(blue) << 16),
+    );
+    // SAFETY: creates a brush owned by this function, deleted below.
+    let brush = unsafe { CreateSolidBrush(color) };
+    if brush.0.is_null() {
+        return;
+    }
+    for rect in rects {
+        // SAFETY: `hdc` is valid and `rect` is a client-relative rectangle.
+        let _ = unsafe { FillRect(hdc, &rect, brush) };
+    }
+    // SAFETY: `brush` is the handle created by `CreateSolidBrush` above,
+    // and the fill loop has finished with it.
+    let _ = unsafe { DeleteObject(HGDIOBJ(brush.0)) };
+}
+
+/// Client rectangles left unpainted by a `covered_width` x `covered_height` frame.
+fn uncovered_preview_rects(
+    width: u32,
+    height: u32,
+    covered_width: u32,
+    covered_height: u32,
+) -> Vec<RECT> {
+    let mut rects = Vec::new();
+    if covered_width < width {
+        rects.push(RECT {
+            left: covered_width as i32,
+            top: 0,
+            right: width as i32,
+            bottom: height as i32,
+        });
+    }
+    if covered_height < height {
+        rects.push(RECT {
+            left: 0,
+            top: covered_height as i32,
+            right: covered_width.min(width) as i32,
+            bottom: height as i32,
+        });
+    }
+    rects
 }
 
 fn oversize_preview_placeholder(
