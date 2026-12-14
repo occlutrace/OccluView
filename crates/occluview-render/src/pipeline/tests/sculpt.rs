@@ -1,3 +1,5 @@
+use crate::pipeline::SculptSurfaceFeedbackBindings;
+
 use super::readback::{
     different_pixels, read_sculpt_profile_pixels, SculptProfileTarget,
     SCULPT_PROFILE_BYTES_PER_ROW, SCULPT_PROFILE_HEIGHT, SCULPT_PROFILE_WIDTH,
@@ -6,6 +8,7 @@ use super::readback::{
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_actions_render_distinct_body_profiles() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -33,7 +36,6 @@ fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> V
     use glam::{Mat4, Vec3};
     let target = SculptProfileTarget::new(renderer);
 
-    let device = renderer.device();
     let eye = Vec3::new(3.0, 0.0, 0.4);
     let camera = GpuCamera::new(
         glam::camera::rh::view::look_at_mat4(eye, Vec3::new(0.0, 0.0, 0.4), Vec3::Y),
@@ -50,18 +52,46 @@ fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> V
         action,
     });
 
+    render_profile_target(
+        renderer,
+        &target,
+        (
+            "sculpt profile readback encoder",
+            "sculpt profile readback pass",
+        ),
+        wgpu::Color::BLACK,
+        |pass| {
+            renderer.draw_sculpt_tool(
+                pass,
+                &renderer.camera_bind_group(),
+                renderer.disabled_clip_bind_group(),
+            );
+        },
+    )
+}
+
+/// Draw into `target` and return its stored color pixels.
+fn render_profile_target(
+    renderer: &crate::Renderer,
+    target: &SculptProfileTarget,
+    labels: (&'static str, &'static str),
+    clear: wgpu::Color,
+    draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
+) -> Vec<[u8; 4]> {
+    let device = renderer.device();
+    let (encoder_label, pass_label) = labels;
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("sculpt profile readback encoder"),
+        label: Some(encoder_label),
     });
     {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("sculpt profile readback pass"),
+            label: Some(pass_label),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &target.color_view,
                 resolve_target: None,
                 depth_slice: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    load: wgpu::LoadOp::Clear(clear),
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -80,11 +110,7 @@ fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> V
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        renderer.draw_sculpt_tool(
-            &mut pass,
-            &renderer.camera_bind_group(),
-            renderer.disabled_clip_bind_group(),
-        );
+        draw(&mut pass);
     }
     encoder.copy_texture_to_buffer(
         wgpu::TexelCopyTextureInfo {
@@ -114,6 +140,7 @@ fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> V
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -160,78 +187,34 @@ fn render_sculpt_feedback_ground(
     visible: bool,
 ) -> Vec<[u8; 4]> {
     let target = SculptProfileTarget::new(renderer);
-    let device = renderer.device();
     let (gpu_mesh, mesh_bg) = prepare_sculpt_feedback_ground(renderer, visible);
     let camera_bg = renderer.camera_bind_group();
     let ground = if light_ground { 1.0 } else { 0.0 };
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("sculpt feedback ground readback"),
-    });
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("sculpt feedback on a rendered ground"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &target.color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: ground,
-                        g: ground,
-                        b: ground,
-                        a: 0.4,
-                    }),
-                    store: wgpu::StoreOp::Store,
+    render_profile_target(
+        renderer,
+        &target,
+        (
+            "sculpt feedback ground readback",
+            "sculpt feedback on a rendered ground",
+        ),
+        wgpu::Color {
+            r: ground,
+            g: ground,
+            b: ground,
+            a: 0.4,
+        },
+        |pass| {
+            renderer.draw_sculpt_surface_feedback(
+                pass,
+                SculptSurfaceFeedbackBindings {
+                    camera_bg: &camera_bg,
+                    mesh_bg: &mesh_bg,
+                    clip_bg: renderer.disabled_clip_bind_group(),
+                    mesh: &gpu_mesh,
                 },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &target.depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        renderer.draw_sculpt_surface_feedback(
-            &mut pass,
-            super::SculptSurfaceFeedbackBindings {
-                camera_bg: &camera_bg,
-                mesh_bg: &mesh_bg,
-                clip_bg: renderer.disabled_clip_bind_group(),
-                mesh: &gpu_mesh,
-            },
-        );
-    }
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture: &target.color,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
+            );
         },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &target.readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(SCULPT_PROFILE_BYTES_PER_ROW),
-                rows_per_image: Some(SCULPT_PROFILE_HEIGHT),
-            },
-        },
-        wgpu::Extent3d {
-            width: SCULPT_PROFILE_WIDTH,
-            height: SCULPT_PROFILE_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-    );
-    renderer.queue().submit(std::iter::once(encoder.finish()));
-    read_sculpt_profile_pixels(device, &target.readback)
+    )
 }
 
 #[allow(clippy::expect_used)]

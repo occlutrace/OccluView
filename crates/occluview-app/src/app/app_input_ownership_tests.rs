@@ -1,18 +1,13 @@
 //! Input-ownership tests for the sculpt brush and align tool: which gestures
 //! reach a tool and what happens to a stroke when another tool takes over.
-#![allow(
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::app_test_support::{push_named_layer, test_app};
 use super::*;
 use crate::mesh_editor::overlay::EditorTab;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushSession};
-use crate::sculpt::sculpt_tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
-use crate::sculpt::sculpt_worker::{SculptWorker, SculptWorkerInput};
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession};
+use crate::sculpt::tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
+use crate::sculpt::worker::{SculptWorker, SculptWorkerInput};
 use glam::{Affine3A, Quat, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
@@ -258,7 +253,7 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
         .worker
         .as_ref()
         .is_some_and(|worker| {
-            worker.has_pending_sparse_update() || worker.has_pending_topology_delta()
+            worker.has_pending_vertex_update() || worker.has_pending_topology_delta()
         });
     assert!(
         !worker_pending,
@@ -300,6 +295,226 @@ fn a_press_on_the_layers_overlay_does_not_start_sculpting() {
         .pending_presses
         .is_empty());
     assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
+}
+
+fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    for row in 0..17_u32 {
+        for column in 0..17_u32 {
+            let x = f32::from(u16::try_from(column).expect("small column")) * 0.25 - 2.0;
+            let y = f32::from(u16::try_from(row).expect("small row")) * 0.25 - 2.0;
+            vertices.push(Vertex::at(Vec3::new(x, y, 0.0)));
+            if row < 16 && column < 16 {
+                let corner = row * 17 + column;
+                indices.extend_from_slice(&[
+                    corner,
+                    corner + 1,
+                    corner + 18,
+                    corner,
+                    corner + 18,
+                    corner + 17,
+                ]);
+            }
+        }
+    }
+    let mesh = Mesh::new(Some("sheet".into()), vertices, indices).expect("grid mesh");
+    mesh.warm_bvh();
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let scene = Arc::new(scene);
+    let entry = &scene.meshes()[0];
+    let layer_id = entry.id();
+    let base = Arc::clone(&entry.mesh);
+    let session = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&base)).expect("prepare");
+    let mut app = test_app("sculpt-overlay-gap-replay");
+    assert!(app.workspace.scenes[0]
+        .document
+        .edit_mode
+        .begin_face_selection(entry, &scene));
+    app.workspace.scenes[0].document.scene = Some(Arc::clone(&scene));
+    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
+    app.workspace.scenes[0].render.camera = Some(occluview_core::Camera {
+        target: Vec3::ZERO,
+        distance: 100.0,
+        orientation: Some(Quat::IDENTITY),
+        orthographic_height: 8.0,
+        near: 0.1,
+        far: 200.0,
+        ..Default::default()
+    });
+    app.workspace.scenes[0].tools.sculpt.worker = Some(SculptWorker::spawn(SculptSession {
+        layer_id,
+        topology_id: base.topology_id(),
+        session,
+        base_mesh: Arc::clone(&base),
+        shadow: Arc::new(RwLock::new(base.vertices().to_vec())),
+        topology: PreparedSceneTopology::from_mesh(&base),
+        world_to_local: Affine3A::IDENTITY,
+        local_per_world: 1.0,
+        dirty_stroke: false,
+        topology_dirty_stroke: false,
+        stroke_start_mesh: None,
+    }));
+    (app, base)
+}
+
+fn drain_sculpt_worker(app: &mut OccluViewApp, ctx: &egui::Context) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        app.active_context()
+            .expect("live test scene")
+            .poll_sculpt_worker(ctx);
+        if app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .worker
+            .as_ref()
+            .is_some_and(SculptWorker::is_quiescent)
+        {
+            app.active_context()
+                .expect("live test scene")
+                .poll_sculpt_worker(ctx);
+            break;
+        }
+        let worker = app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .worker
+            .as_ref()
+            .expect("sculpt worker");
+        assert!(
+            worker.wait_until_idle(deadline.saturating_duration_since(Instant::now())),
+            "worker finishes the ray path"
+        );
+    }
+}
+
+fn show_occluding_panel(ctx: &egui::Context) {
+    egui::Area::new(egui::Id::new("occluding-test-panel"))
+        .order(egui::Order::Middle)
+        .fixed_pos(egui::pos2(780.0, 480.0))
+        .show(ctx, |panel| {
+            panel.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::click());
+        });
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Keep the complete gesture and its state assertions in one regression scenario."
+)]
+fn sculpt_reentry_after_an_overlay_leaves_the_hidden_surface_untouched() {
+    let (mut app, base) = flat_sculpt_fixture();
+    let ctx = egui::Context::default();
+    crate::mesh_editor::overlay::set_sculpt_radius_mm(
+        &ctx,
+        super::workspace::id::SceneKey::INITIAL,
+        SculptTip::Ball,
+        0.5,
+    );
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+    let left = egui::pos2(700.0, 500.0);
+    let hidden = egui::pos2(800.0, 500.0);
+    let right = egui::pos2(900.0, 500.0);
+    let button = |point, pressed| egui::Event::PointerButton {
+        pos: point,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    // Panels need a sizing frame before they hit-test.
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(viewport),
+            ..Default::default()
+        },
+        |ui| {
+            ui.allocate_rect(viewport, egui::Sense::click_and_drag());
+            show_occluding_panel(&ctx);
+        },
+    )
+    .drop_without_applying_deltas();
+    for events in [
+        vec![egui::Event::PointerMoved(left), button(left, true)],
+        vec![
+            egui::Event::PointerMoved(hidden),
+            egui::Event::PointerMoved(right),
+        ],
+        vec![button(right, false)],
+    ] {
+        ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
+                show_occluding_panel(&ctx);
+                assert!(!app
+                    .active_context()
+                    .expect("live test scene")
+                    .viewport_press_owned(&ctx, &response, hidden));
+                let _ = app
+                    .active_context()
+                    .expect("live test scene")
+                    .handle_sculpt_drag(&ctx, &response, false);
+            },
+        )
+        .drop_without_applying_deltas();
+        drain_sculpt_worker(&mut app, &ctx);
+    }
+    assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
+    let committed = Arc::clone(
+        &app.workspace.scenes[0]
+            .document
+            .scene
+            .as_ref()
+            .expect("scene")
+            .meshes()[0]
+            .mesh,
+    );
+    assert!(committed
+        .vertices()
+        .iter()
+        .any(|vertex| vertex.position[2] > 1.0e-4));
+    let middle: Vec<_> = committed
+        .vertices()
+        .iter()
+        .filter(|vertex| vertex.position[0].abs() < 0.1 && vertex.position[1].abs() < 0.1)
+        .collect();
+    assert!(!middle.is_empty(), "the hidden centre remains in the mesh");
+    assert!(
+        middle
+            .iter()
+            .all(|vertex| vertex.position[2].abs() < 1.0e-6),
+        "re-entry starts a new path instead of carving across the panel"
+    );
+    app.active_context()
+        .expect("live test scene")
+        .apply_history_navigation_now(false, &ctx);
+    let undone = &app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("undo scene")
+        .meshes()[0]
+        .mesh;
+    assert_eq!(undone.vertices(), base.vertices());
+    assert_eq!(undone.indices(), base.indices());
+    app.active_context()
+        .expect("live test scene")
+        .apply_history_navigation_now(true, &ctx);
+    let redone = &app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("redo scene")
+        .meshes()[0]
+        .mesh;
+    assert_eq!(redone.vertices(), committed.vertices());
+    assert_eq!(redone.indices(), committed.indices());
 }
 
 #[test]
@@ -1024,21 +1239,4 @@ fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
         ),
         "the operator is told the brush is still preparing rather than getting a dead press"
     );
-}
-
-#[test]
-fn a_stroke_takes_its_direction_from_the_toggle_and_shift_together() {
-    use crate::align::align_brush::AlignBrush;
-
-    for inverse in [false, true] {
-        for shift in [false, true] {
-            let mut brush = AlignBrush::default();
-            brush.set_inverse(inverse);
-            assert_eq!(
-                brush.erases(shift),
-                inverse != shift,
-                "inverse={inverse} shift={shift}: the direction is the toggle XOR shift"
-            );
-        }
-    }
 }

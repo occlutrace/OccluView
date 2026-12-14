@@ -25,7 +25,7 @@ const SAMPLE_BUDGET: usize = 40_000;
 /// Fewest measured samples that yield a sensitivity.
 const MIN_SAMPLES: usize = 32;
 
-/// Smallest accepted Cholesky pivot; a diagonal at or below it counts as singular.
+/// Cholesky pivot at or below this value counts as singular.
 const MIN_PIVOT: f64 = 1e-12;
 
 /// Worst-mode sensitivity at or below which the hidden displacement is infinite.
@@ -229,7 +229,10 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
 }
 
 /// Form `L⁻¹ C L⁻ᵀ` for the Cholesky factor `lower` of the motion metric.
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "fixed 6x6 triangular solve indices preserve bit-repeatability"
+)]
 fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     let mut work = *matrix;
     for col in 0..6 {

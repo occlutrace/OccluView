@@ -9,9 +9,9 @@ use crate::app::mesh_edit::export::PendingLayerExports;
 use crate::app::OccluViewApp;
 use crate::mesh_editor::overlay;
 use crate::scene_loading::SceneLoadMode;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep};
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushRayStep};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptWorker;
 use eframe::egui;
 use glam::Vec3;
 use occluview_core::Camera;
@@ -176,7 +176,7 @@ fn wait_for_topology_delta_and_sparse_update(app: &OccluViewApp) {
             .worker
             .as_ref()
             .expect("worker");
-        if worker.has_pending_topology_delta() && worker.has_pending_sparse_update() {
+        if worker.has_pending_topology_delta() && worker.has_pending_vertex_update() {
             return;
         }
         assert!(
@@ -261,7 +261,7 @@ fn topology_deltas_flush_before_sparse_writes_and_commit_at_finish() {
             .worker
             .as_ref()
             .expect("worker")
-            .has_pending_sparse_update()
+            .has_pending_vertex_update()
     {
         app.active_context()
             .expect("live test scene")
@@ -316,7 +316,7 @@ fn topology_deltas_flush_before_sparse_writes_and_commit_at_finish() {
         "the document and worker share the committed topology identity"
     );
     assert!(
-        !worker.has_pending_sparse_update(),
+        !worker.has_pending_vertex_update(),
         "the frame must also have drained the sparse update"
     );
     assert!(

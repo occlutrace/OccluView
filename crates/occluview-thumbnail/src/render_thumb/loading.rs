@@ -83,12 +83,9 @@ pub(super) fn thumbnail_format_kind_from_file_bytes(
     infer_thumbnail_format(Some(file_bytes.extension()), file_bytes.as_slice()).map_err(Into::into)
 }
 
-// At or below the cutoff the canonical reader is preferred, above it the
-// decimating `fast_thumb` reader; each falls back when its mesh is not
-// renderable. `crate::fidelity` owns the cutoff table (memory, not time).
-/// Pick the mesh to render: try the preferred reader first, fall back to the other
-/// source when it yields drawable geometry, and return the canonical reader's error
-/// when neither does.
+/// Pick the mesh to render. At or below the [`crate::fidelity`] cutoff the canonical
+/// reader runs first, above it the decimating `fast_thumb` reader; each falls back to
+/// the other when its mesh is not renderable, else the canonical reader's error wins.
 fn select_thumbnail_mesh(
     prefer_full: bool,
     full: impl FnOnce() -> Result<LoadedMesh, FormatError>,

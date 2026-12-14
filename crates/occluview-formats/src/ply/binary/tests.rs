@@ -45,8 +45,11 @@ fn binary_list_counts_reject_negative_values() {
         .replace("list uchar int", "list char int");
     let mut bytes = header.into_bytes();
     bytes.extend_from_slice(&original[header_end..]);
-    let prefix = bytes.len() - 13;
-    bytes[prefix] = 255;
+    // The face row is the last 13 bytes: one count byte plus three u32 indices.
+    const FACE_ROW_BYTES: usize = 1 + 3 * 4;
+    let face_count_at = bytes.len() - FACE_ROW_BYTES;
+    assert_eq!(bytes[face_count_at], 3, "the patched byte is the face count");
+    bytes[face_count_at] = 255;
     assert!(read_le(&header::parse(&bytes).expect("header")).is_err());
 }
 
@@ -98,19 +101,56 @@ fn reads_binary_le_colored_triangle() {
 }
 
 #[test]
+fn a_float_declared_color_is_ignored() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 1\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      property float red\nproperty float green\nproperty float blue\n\
+                      end_header\n"
+        .to_vec();
+    for value in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("valid");
+    assert!(!mesh.has_vertex_colors());
+    assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
+}
+
+#[test]
 fn reads_binary_be_colored_triangle() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ply\nformat binary_big_endian 1.0\n");
-    bytes.extend_from_slice(b"element vertex 1\n");
+    bytes.extend_from_slice(b"element vertex 3\n");
     bytes.extend_from_slice(b"property float x\nproperty float y\nproperty float z\n");
+    bytes.extend_from_slice(b"property uchar red\nproperty uchar green\nproperty uchar blue\n");
+    bytes.extend_from_slice(b"element face 1\n");
+    bytes.extend_from_slice(b"property list uchar int vertex_indices\n");
     bytes.extend_from_slice(b"end_header\n");
-    bytes.extend_from_slice(&1.0_f32.to_be_bytes());
-    bytes.extend_from_slice(&2.0_f32.to_be_bytes());
-    bytes.extend_from_slice(&3.0_f32.to_be_bytes());
+    for (position, color) in [
+        ([0.0_f32, 0.0, 0.0], [255_u8, 0, 0]),
+        ([1.0, 0.0, 0.0], [0, 255, 0]),
+        ([0.0, 1.0, 0.0], [0, 0, 255]),
+    ] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_be_bytes());
+        }
+        bytes.extend_from_slice(&color);
+    }
+    bytes.push(3);
+    for index in [0_u32, 1, 2] {
+        bytes.extend_from_slice(&index.to_be_bytes());
+    }
+
     let parsed = header::parse(&bytes).expect("header");
     assert_eq!(parsed.format, Format::BinaryBigEndian);
     let mesh = read_be(&parsed).expect("valid");
-    assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
+
+    assert_eq!(mesh.triangle_count(), 1);
+    assert!(mesh.has_vertex_colors());
+    assert_eq!(mesh.vertices()[0].color, [255, 0, 0, 255]);
+    assert_eq!(mesh.vertices()[1].color, [0, 255, 0, 255]);
+    assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -309,4 +349,35 @@ fn binary_face_index_past_the_vertex_count_is_refused() {
             vertex_count: 3
         })
     ));
+}
+
+#[test]
+fn binary_data_after_the_declared_elements_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n".to_vec();
+    bytes.extend_from_slice(&[0_u8; 12]);
+    bytes.push(1);
+
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a byte after the declared rows");
+
+    assert!(
+        error
+            .to_string()
+            .contains("data remains after the declared elements"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn a_binary_unknown_element_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement edge 1\nproperty float weight\nend_header\n".to_vec();
+    bytes.extend_from_slice(&[0_u8; 12]);
+
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("an unknown binary element is refused");
+
+    assert!(
+        error.to_string().contains("unknown binary element"),
+        "unexpected refusal: {error}"
+    );
 }

@@ -8,8 +8,6 @@ pub use bytes::{
     FileBytes, OpenedFileBytes, read_file_bytes, read_file_bytes_with_limit,
     read_opened_file_bytes_with_limit,
 };
-#[cfg(test)]
-pub(crate) use batch::import_batches;
 
 use std::path::Path;
 
@@ -28,6 +26,9 @@ pub const IMPORT_BATCH_BUDGET_BYTES: u64 = 512 << 20;
 pub const IMPORT_PARALLELISM: usize = 2;
 
 /// Read one file into a mesh using reconstructed shading.
+///
+/// A companion image beside the file is attached when the mesh has texture
+/// coordinates. A missing image is not an error.
 ///
 /// # Errors
 ///
@@ -74,7 +75,7 @@ pub fn read_file_loaded_shaded(
     read_file_loaded_shaded_with_limit(path, shading, MAX_IMPORT_BYTES)
 }
 
-/// Read one file under the chosen shading where supported, plus companion textures, bounding the primary file read.
+/// As [`read_file_loaded_shaded`], with `limit` bounding the primary file read.
 ///
 /// # Errors
 ///

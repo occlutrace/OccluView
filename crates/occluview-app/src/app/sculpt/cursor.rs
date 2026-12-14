@@ -1,22 +1,24 @@
 //! Painting the sculpt cursor: pose, color, orientation and tool uniform.
 //! The pose follows the pointer hit and clears on a miss.
 
-use super::super::{egui, live_viewport, overlay, SceneContext};
+use super::super::{live_viewport, overlay, SceneContext};
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
 };
 use super::geometry::{orient_tool_axis, sculpt_face_normal};
 use super::input::modifier_flags;
 use crate::app::workspace::id::SceneKey;
-use crate::sculpt::sculpt_kernel::BrushMode;
-use crate::sculpt::sculpt_tool::SculptTip;
-use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
+use crate::sculpt::kernel::BrushMode;
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptSurfaceQueryError;
+use eframe::egui;
 use glam::{DVec3, Mat4, Quat, Vec3};
+use occluview_core::{SceneMeshId, ScenePickHit};
 use occluview_render::{PreparedSceneTopology, SculptToolShape, SculptToolUniform};
 
 #[derive(Clone, Copy)]
 struct CursorSurface {
-    hit: occluview_core::ScenePickHit,
+    hit: ScenePickHit,
     normal: Vec3,
     topology: u64,
 }
@@ -24,13 +26,12 @@ struct CursorSurface {
 #[derive(Clone, Copy)]
 struct CursorAxis {
     direction: Vec3,
-    layer: occluview_core::SceneMeshId,
+    layer: SceneMeshId,
     at: f64,
 }
 
 impl SceneContext<'_> {
     /// Paint one live-surface pose; a miss clears it, a busy publication keeps the last.
-    #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn paint_sculpt_cursor_impl(
         &self,
         ui: &egui::Ui,
@@ -117,6 +118,21 @@ impl SceneContext<'_> {
                 return;
             }
         };
+        self.publish_cursor_tool(ui, kind, hit, normal);
+    }
+
+    /// Build and publish the tool uniform for one resolved cursor pose.
+    fn publish_cursor_tool(
+        &self,
+        ui: &egui::Ui,
+        kind: SculptToolKind,
+        hit: ScenePickHit,
+        normal: Vec3,
+    ) {
+        let Some(scene) = self.document.scene.as_ref() else {
+            self.publish_sculpt_cursor(None);
+            return;
+        };
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
             self.publish_sculpt_cursor(None);
             return;
@@ -125,6 +141,10 @@ impl SceneContext<'_> {
             self.publish_sculpt_cursor(None);
             return;
         }
+        let Some(camera) = self.render.camera.as_ref() else {
+            self.publish_sculpt_cursor(None);
+            return;
+        };
         let (shift, command) = ui.ctx().input(|input| modifier_flags(input.modifiers));
         let tip = overlay::sculpt_tip(ui.ctx(), self.scene_key);
         let radius_world = overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
@@ -247,7 +267,7 @@ fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
 fn animate_axis(
     context: &egui::Context,
     scene_key: SceneKey,
-    layer: occluview_core::SceneMeshId,
+    layer: SceneMeshId,
     target: Vec3,
 ) -> Vec3 {
     let id = axis_pose_id(scene_key);

@@ -6,7 +6,9 @@
 )]
 
 use super::{display_map, display_map_cancellable};
-use crate::{CancelFlag, DeviationMap, Soup, Validity};
+use crate::{
+    deviation_colors, CancelFlag, DeviationMap, RampSettings, Soup, Validity, NO_DATA_COLOR,
+};
 
 const SIDE: usize = 24;
 
@@ -159,6 +161,21 @@ fn a_map_out_of_step_with_its_mesh_is_returned_as_it_is() {
     let (positions, indices) = grid();
     let raw = measured(vec![0.5; 3]);
     assert_eq!(display_map(&raw, soup(&positions, &indices)), raw);
+}
+
+#[test]
+fn a_non_finite_measured_value_neither_spreads_nor_colors_its_neighbors() {
+    let (positions, indices) = grid();
+    let mut raw = measured(vec![f32::MIN_POSITIVE; SIDE * SIDE]);
+    let center = (SIDE / 2) * SIDE + SIDE / 2;
+    raw.signed_mm[center] = f32::NAN;
+    let shown = display_map(&raw, soup(&positions, &indices));
+    assert!(shown.signed_mm[center].is_nan());
+    for vertex in (0..SIDE * SIDE).filter(|vertex| *vertex != center) {
+        assert_eq!(shown.signed_mm[vertex], raw.signed_mm[vertex]);
+    }
+    let colors = deviation_colors(&shown, &RampSettings::default());
+    assert_eq!(colors[center], NO_DATA_COLOR);
 }
 
 #[test]

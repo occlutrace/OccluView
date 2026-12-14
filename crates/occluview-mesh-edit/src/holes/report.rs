@@ -106,14 +106,32 @@ pub(super) fn surviving_vertex_indices(
 ) -> Result<Vec<usize>, MeshEditError> {
     let mut seen = vec![false; vertex_count];
     let mut surviving = Vec::new();
-    for (triangle_index, &raw_index) in indices.iter().enumerate() {
-        let index = vertex_index(raw_index, triangle_index)?;
-        if seen.get(index).is_none_or(|seen| !*seen) {
-            if let Some(seen) = seen.get_mut(index) {
-                *seen = true;
-            }
+    for (position, &raw_index) in indices.iter().enumerate() {
+        let index = vertex_index(raw_index, position)?;
+        let seen = seen.get_mut(index).ok_or_else(|| MeshEditError::MalformedMesh {
+            reason: format!(
+                "index {raw_index} at position {position} is out of range for vertex_count \
+                 {vertex_count}"
+            ),
+        })?;
+        if !*seen {
+            *seen = true;
             surviving.push(index);
         }
     }
     Ok(surviving)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::surviving_vertex_indices;
+    use crate::MeshEditError;
+
+    #[test]
+    fn surviving_vertex_indices_rejects_an_index_past_vertex_count() {
+        assert!(matches!(
+            surviving_vertex_indices(&[0, 1], 1),
+            Err(MeshEditError::MalformedMesh { .. })
+        ));
+    }
 }

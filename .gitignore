@@ -5,6 +5,10 @@ Cargo.lock.bak
 *.rs.bk
 /dist/
 
+# Python
+__pycache__/
+*.pyc
+
 # IDE / editor
 /.idea/
 /.vscode/

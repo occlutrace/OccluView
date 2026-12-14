@@ -1,29 +1,28 @@
 //! Mesh render pipeline state: shader modules, render pipelines, bind-group
 //! layouts and the per-renderer uniforms used by live and offscreen draws.
 //!
-//! The mesh, transparent, point-splat, wireframe and ghost pipelines share one
-//! four-group layout: 0 camera, 1 mesh uniform, 2 texture and contact field,
-//! 3 clip plane. The Sculpt feedback, Sculpt tool and cap pipelines use their
-//! own layouts. Each [`Renderer`] owns its camera and Sculpt uniforms;
-//! [`Renderer::new_peer`] clones the immutable handles to make a sibling on the
-//! same device. Uncaptured wgpu errors are latched; [`Renderer::new_peer`]
-//! siblings share the latch and the fault flag.
+//! The mesh, transparent, point-splat, wireframe, ghost and stencil-face
+//! pipelines share one four-group layout: 0 camera, 1 mesh uniform, 2 texture
+//! and contact field, 3 clip plane. The Sculpt feedback, Sculpt tool and cap
+//! pipelines use their own layouts. Each [`Renderer`] owns its camera and
+//! Sculpt uniforms; [`Renderer::new_peer`] clones the immutable handles to make
+//! a sibling on the same device. Uncaptured wgpu errors are latched;
+//! [`Renderer::new_peer`] siblings share the latch and the fault flag.
+
+use std::sync::{
+    atomic::{AtomicBool, AtomicU32, Ordering},
+    Arc, Mutex,
+};
+
+use occluview_core::{MeshKind, Vertex};
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::gpu::GpuMesh;
 use crate::mesh_uniform::GpuMeshUniform;
-use crate::sculpt_cursor::{
-    SculptBrushUniform, SculptToolShape, SculptToolUniform, SCULPT_FEEDBACK_SHADER_SRC,
-};
-use occluview_core::Vertex;
-use std::sync::{
-    atomic::{AtomicU32, Ordering},
-    Arc, Mutex,
-};
+use crate::sculpt_cursor::{SculptBrushUniform, SculptToolShape, SculptToolUniform};
 
 mod builders;
-mod ghost;
 mod init;
 mod layouts;
 
@@ -44,7 +43,7 @@ pub(crate) fn record_gpu_error(latch: &GpuErrorLatch, message: String) {
 
 pub(crate) fn record_gpu_fault(
     latch: &GpuErrorLatch,
-    faulted: &std::sync::atomic::AtomicBool,
+    faulted: &AtomicBool,
     message: String,
 ) {
     faulted.store(true, Ordering::Release);
@@ -55,6 +54,8 @@ pub(crate) fn drain_gpu_error(latch: &GpuErrorLatch) -> Option<String> {
     latch.lock().ok().and_then(|mut slot| slot.take())
 }
 
+/// Bind groups for the Sculpt surface feedback pass: 0 camera, 1 mesh,
+/// 2 clip plane, 3 brush uniform.
 pub(crate) struct SculptSurfaceFeedbackBindings<'a> {
     pub(crate) camera_bg: &'a wgpu::BindGroup,
     pub(crate) mesh_bg: &'a wgpu::BindGroup,
@@ -70,6 +71,7 @@ const POINT_SPLAT_VERTEX_COUNT: u32 = 6;
 /// Point-splat viewport in pixels used until `set_point_splat_viewport` runs.
 const DEFAULT_POINT_SPLAT_VIEWPORT: [f32; 2] = [1024.0, 768.0];
 
+/// Cap quad vertex layout: one `Float32x3` position per vertex, 12-byte stride.
 fn cap_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
         array_stride: 12,
@@ -82,6 +84,8 @@ fn cap_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
+/// Instance layout for one `Vertex`: position at 0, normal at 12, packed
+/// RGBA8 color at 24 and uv at 28; stride is `size_of::<Vertex>()`.
 fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
         array_stride: size_of::<Vertex>() as u64,
@@ -117,7 +121,7 @@ fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
 pub struct Renderer {
     pub(crate) device: Arc<wgpu::Device>,
     pub(crate) queue: Arc<wgpu::Queue>,
-    pub(crate) pipeline: wgpu::RenderPipeline,
+    pub(crate) triangle_pipeline: wgpu::RenderPipeline,
     pub(crate) point_pipeline: wgpu::RenderPipeline,
     pub(crate) transparent_pipeline: wgpu::RenderPipeline,
     pub(crate) transparent_point_pipeline: wgpu::RenderPipeline,
@@ -169,14 +173,13 @@ pub struct Renderer {
     sample_count: u32,
     pub(crate) gpu_error: GpuErrorLatch,
     /// Set by the error handler; cleared by [`Renderer::clear_gpu_fault`].
-    pub(crate) gpu_faulted: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) gpu_faulted: Arc<AtomicBool>,
 }
 
 impl Renderer {
-    /// Upload the camera uniform, with the point-splat viewport written into its padding.
-    ///
-    /// Call `set_point_splat_viewport` first; the padding carries the size recorded at
-    /// this call.
+    /// Upload the camera uniform with the point-splat viewport size written into
+    /// `pad0` and `pad1`. Call `set_point_splat_viewport` first; this call reads
+    /// the size it recorded.
     pub fn set_camera(&self, camera: &GpuCamera) {
         let mut camera = *camera;
         camera.pad0 = f32::from_bits(self.point_splat_viewport_width_bits.load(Ordering::Relaxed));
@@ -233,13 +236,8 @@ impl Renderer {
     }
 
     /// Group 2 layout: texture, sampler, contact field; bind groups must supply all three.
-    pub(crate) fn texture_layout(&self) -> &wgpu::BindGroupLayout {
+    pub(crate) fn texture_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
         &self.texture_layout
-    }
-
-    /// Group 1 layout for the mesh uniform.
-    pub(crate) fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
-        &self.mesh_layout
     }
 
     /// Create a buffer sized for one clip plane.
@@ -297,7 +295,7 @@ impl Renderer {
         texture_bg: &wgpu::BindGroup,
         clip_bg: &wgpu::BindGroup,
         mesh: &GpuMesh,
-        kind: occluview_core::MeshKind,
+        kind: MeshKind,
     ) {
         self.draw_inner(
             rpass, camera_bg, mesh_bg, texture_bg, clip_bg, mesh, kind, false,
@@ -314,7 +312,7 @@ impl Renderer {
         texture_bg: &wgpu::BindGroup,
         clip_bg: &wgpu::BindGroup,
         mesh: &GpuMesh,
-        kind: occluview_core::MeshKind,
+        kind: MeshKind,
     ) {
         self.draw_inner(
             rpass, camera_bg, mesh_bg, texture_bg, clip_bg, mesh, kind, true,
@@ -340,7 +338,8 @@ impl Renderer {
         mesh.draw_wireframe(rpass);
     }
 
-    /// Draw the cut-away side as a translucent ghost, after the opaque pass.
+    /// Draw the cut-away side of a triangle mesh as a translucent ghost, after
+    /// the opaque pass.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_ghost(
         &self,
@@ -356,9 +355,11 @@ impl Renderer {
         rpass.set_bind_group(1, mesh_bg, &[]);
         rpass.set_bind_group(2, texture_bg, &[]);
         rpass.set_bind_group(3, clip_bg, &[]);
-        mesh.draw(rpass, occluview_core::MeshKind::TriangleMesh);
+        mesh.draw(rpass, MeshKind::TriangleMesh);
     }
 
+    /// Draw the display-only brush footprint over `bindings.mesh`. Group 2 is the
+    /// clip plane and group 3 the brush uniform, not the group 2 texture layout.
     pub(crate) fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -371,7 +372,7 @@ impl Renderer {
         rpass.set_bind_group(3, self.sculpt_brush_bind_group(), &[]);
         bindings
             .mesh
-            .draw(rpass, occluview_core::MeshKind::TriangleMesh);
+            .draw(rpass, MeshKind::TriangleMesh);
     }
 
     /// Draw the translucent Sculpt tool volume; depth-tested, never writes depth.
@@ -423,14 +424,14 @@ impl Renderer {
         texture_bg: &wgpu::BindGroup,
         clip_bg: &wgpu::BindGroup,
         mesh: &GpuMesh,
-        kind: occluview_core::MeshKind,
+        kind: MeshKind,
         transparent: bool,
     ) {
         let pipe = match (kind, transparent) {
-            (occluview_core::MeshKind::TriangleMesh, false) => &self.pipeline,
-            (occluview_core::MeshKind::PointCloud, false) => &self.point_pipeline,
-            (occluview_core::MeshKind::TriangleMesh, true) => &self.transparent_pipeline,
-            (occluview_core::MeshKind::PointCloud, true) => &self.transparent_point_pipeline,
+            (MeshKind::TriangleMesh, false) => &self.triangle_pipeline,
+            (MeshKind::PointCloud, false) => &self.point_pipeline,
+            (MeshKind::TriangleMesh, true) => &self.transparent_pipeline,
+            (MeshKind::PointCloud, true) => &self.transparent_point_pipeline,
         };
         rpass.set_pipeline(pipe);
         rpass.set_bind_group(0, camera_bg, &[]);
@@ -438,8 +439,8 @@ impl Renderer {
         rpass.set_bind_group(2, texture_bg, &[]);
         rpass.set_bind_group(3, clip_bg, &[]);
         match kind {
-            occluview_core::MeshKind::TriangleMesh => mesh.draw(rpass, kind),
-            occluview_core::MeshKind::PointCloud => {
+            MeshKind::TriangleMesh => mesh.draw(rpass, kind),
+            MeshKind::PointCloud => {
                 rpass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
                 rpass.draw(0..POINT_SPLAT_VERTEX_COUNT, 0..mesh.vertex_count);
             }
@@ -506,6 +507,7 @@ impl Renderer {
 
     /// Multisample count used by this renderer.
     #[must_use]
+    #[cfg(test)]
     pub(crate) fn sample_count(&self) -> u32 {
         self.sample_count
     }

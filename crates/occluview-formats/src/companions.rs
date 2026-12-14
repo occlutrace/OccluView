@@ -2,11 +2,13 @@
 //! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment.
 //! A missing image leaves the mesh usable.
 
+use std::path::{Path, PathBuf};
+
+use occluview_core::{Mesh, MeshTexture};
+
 use crate::error::FormatError;
 use crate::read::read_file_bytes_with_limit;
 use crate::texture_decode::decode_embedded_raster;
-use occluview_core::{Mesh, MeshTexture};
-use std::path::{Path, PathBuf};
 
 /// Largest material library read, in bytes.
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;
@@ -56,7 +58,8 @@ pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
 /// material is set (OBJ) or no `TextureFile` is named (PLY).
 fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    // A relative path from a command line has an empty parent; its files are in the working directory.
+    // A relative path from a command line has an empty parent; its files are in the
+    // working directory.
     let directory = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
@@ -263,7 +266,7 @@ fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
     directive_values(bytes, keyword).collect()
 }
 
-/// Remove the leading `-` options and their arguments from a `map_Kd` file name.
+/// Remove leading `-` options and their arguments from a directive value.
 fn strip_options(tokens: &mut Vec<&str>) {
     loop {
         let Some(option) = tokens.first().copied() else {
@@ -384,7 +387,7 @@ fn same_stem_image(path: &Path, directory: &Path) -> Option<PathBuf> {
     confined_path(directory, directory, candidate.file_name()?.to_str()?)
 }
 
-/// A hash inside an unquoted whitespace-separated token starts a comment.
+/// Cut an unquoted `#` at the start of a token; a `#` inside a filename is kept.
 fn without_inline_comment(line: &str) -> &str {
     let mut quoted = false;
     let mut previous_space = true;

@@ -29,7 +29,8 @@ pub struct GpuMeshUniform {
     pub contact_map: u32,
     /// Texels per field-texture row; >= 1 when `contact_map != 0`.
     pub contact_field_width: f32,
-    /// `(paint gate far edge mm, feather width mm, 0, 0)` for the signed field.
+    /// `(paint gate far edge mm, feather width mm, 0, 0)`; the paint weight falls
+    /// from 1 at `far - feather` to 0 at the far edge.
     pub contact_gap: [f32; 4],
     /// `(mm, L, a, b)` per stop in Oklab, descending in mm.
     pub contact_stops: [[f32; 4]; CONTACT_STOP_CAPACITY],

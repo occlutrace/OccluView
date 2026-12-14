@@ -14,6 +14,8 @@ pub(crate) enum FieldPlan {
 
 impl FieldPlan {
     /// Build a vertex plan, refusing a non-empty element with no scalar property.
+    /// The second tuple member is a scalar's value type or a list's element type;
+    /// a `List` field carries its count type.
     pub(crate) fn checked_vertex_plan(
         element: &Element,
         format: &'static str,
@@ -46,6 +48,15 @@ impl FieldPlan {
     }
 }
 
+/// Texture-coordinate axis selected by a vertex property name, if any.
+pub(crate) fn uv_axis(name: &str) -> Option<usize> {
+    match name {
+        "s" | "texture_u" | "tu" => Some(0),
+        "t" | "texture_v" | "tv" => Some(1),
+        _ => None,
+    }
+}
+
 fn route(name: &str) -> FieldPlan {
     match name {
         "x" => FieldPlan::Position(0),
@@ -59,8 +70,6 @@ fn route(name: &str) -> FieldPlan {
         "blue" | "b" => FieldPlan::Color(2),
         "alpha" | "a" => FieldPlan::Color(3),
         // `u`/`v` are not mapped: they clash with vertex letter names in some files.
-        "s" | "texture_u" | "tu" => FieldPlan::Uv(0),
-        "t" | "texture_v" | "tv" => FieldPlan::Uv(1),
-        _ => FieldPlan::Skip,
+        _ => uv_axis(name).map_or(FieldPlan::Skip, FieldPlan::Uv),
     }
 }

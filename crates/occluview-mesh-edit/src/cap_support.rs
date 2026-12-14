@@ -38,6 +38,7 @@ pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> 
     adjacency
 }
 
+/// Rim vertices and the vertices within `GUARD_RING_DEPTH` rings of them.
 pub(super) fn rim_neighbourhood(
     boundary_loop: &[usize],
     adjacency: &[Vec<usize>],
@@ -61,7 +62,8 @@ pub(super) fn rim_neighbourhood(
     seen
 }
 
-/// For each rim edge, the fixed hinge side the scan triangle across it adds.
+/// For each rim edge, the scan-side hinge data the triangle across it adds; default
+/// when that triangle is missing or a corner position is out of range.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

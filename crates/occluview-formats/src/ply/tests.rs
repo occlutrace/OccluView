@@ -407,3 +407,10 @@ fn a_legacy_embedded_ply_header_still_decodes_to_its_image() {
     assert_eq!((texture.width, texture.height), (1, 1));
     assert_eq!(texture.rgba, vec![255, 0, 0, 255]);
 }
+
+#[test]
+fn the_header_encoded_ceiling_fits_the_companion_cap() {
+    let cap = crate::companions::MAX_COMPANION_IMAGE_BYTES;
+    let ceiling = u64::try_from(crate::ply::max_encoded_bytes()).unwrap_or(u64::MAX);
+    assert!(ceiling >= cap.div_ceil(3) * 4, "{ceiling} < a full-scale payload");
+}

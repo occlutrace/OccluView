@@ -1,6 +1,9 @@
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene, SceneMesh};
-use occluview_render::{GpuCamera, GpuMeshUniform, PreparedSceneSource, ViewportSpec};
+use occluview_render::{
+    camera_ortho_proj_matrix, camera_view_matrix, GpuCamera, GpuMeshUniform, PreparedSceneSource,
+    ViewportSpec,
+};
 
 use crate::ShellError;
 
@@ -58,8 +61,8 @@ impl PreviewSceneState {
         let mut camera = self.camera;
         camera.fit_clip_planes_to_bbox(self.scene.bbox());
         let gpu_camera = GpuCamera::new(
-            build_view_matrix(&camera),
-            build_proj_matrix(&camera, aspect),
+            camera_view_matrix(&camera),
+            camera_ortho_proj_matrix(&camera, aspect),
             camera_studio_light_dir(&camera),
             camera.eye(),
         );
@@ -107,14 +110,6 @@ pub(super) fn prepared_scene_sources(scene: &Scene) -> Vec<PreparedSceneSource<'
             contact: None,
         })
         .collect()
-}
-
-fn build_view_matrix(camera: &Camera) -> Mat4 {
-    occluview_render::camera_view_matrix(camera)
-}
-
-fn build_proj_matrix(camera: &Camera, aspect: f32) -> Mat4 {
-    occluview_render::camera_ortho_proj_matrix(camera, aspect)
 }
 
 fn camera_studio_light_dir(camera: &Camera) -> Vec3 {

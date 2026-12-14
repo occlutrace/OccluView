@@ -1,8 +1,10 @@
 //! Explorer preview context menu: commands, ids, labels, icons and layout.
 
 mod icons;
+
 #[cfg(test)]
 mod dib;
+
 pub(crate) use icons::PreviewMenuIcon;
 
 /// One action the preview context menu can run.

@@ -125,3 +125,21 @@ pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayou
         ],
     })
 }
+
+/// Cap color uniform layout; group 1 of the cap fill pass. Its one binding is the
+/// `vec4<f32>` cap color declared as `CapUniform` in `cap.wgsl`.
+pub(super) fn cap_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("occluview cap color layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: wgpu::BufferSize::new(16),
+            },
+            count: None,
+        }],
+    })
+}

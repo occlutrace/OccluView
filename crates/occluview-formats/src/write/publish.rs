@@ -47,7 +47,16 @@ pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
 
 static NEXT_EXPORT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
-pub(super) fn create_export_temp(path: &Path) -> Result<(PathBuf, File), FormatError> {
+/// Create a sibling temporary for `destination`. On Unix it takes `mode` at
+/// creation so staged data is never more accessible than the file it replaces.
+pub(super) fn create_export_temp(
+    path: &Path,
+    mode: Option<std::fs::Permissions>,
+) -> Result<(PathBuf, File), FormatError> {
+    #[cfg(unix)]
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    #[cfg(not(unix))]
+    let _ = mode;
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -61,12 +70,24 @@ pub(super) fn create_export_temp(path: &Path) -> Result<(PathBuf, File), FormatE
         temporary_name.push(file_name);
         temporary_name.push(format!(".occluview-{id}.tmp"));
         let temporary = parent.join(temporary_name);
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-        {
-            Ok(file) => return Ok((temporary, file)),
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        if let Some(requested) = mode.as_ref() {
+            options.mode(requested.mode());
+        }
+        match options.open(&temporary) {
+            Ok(file) => {
+                #[cfg(unix)]
+                if let Some(requested) = mode {
+                    if let Err(error) = file.set_permissions(requested) {
+                        drop(file);
+                        let _ = std::fs::remove_file(&temporary);
+                        return Err(error.into());
+                    }
+                }
+                return Ok((temporary, file));
+            }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error.into()),
         }
@@ -87,7 +108,7 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
             Ok(())
         }
         Err(error) if !should_publish_by_copy(&error) => Err(error),
-        // No `link(2)` on this mount: create-new semantics need an exclusive copy.
+        // The filesystem will not link here: keep create-new semantics with an exclusive copy.
         Err(_) => publish_by_exclusive_copy(temporary, destination),
     }
 }
@@ -95,13 +116,13 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
 /// Whether a failed hard link falls back to a copy: every error except an existing
 /// destination, which the caller must report as a collision.
 #[cfg(not(windows))]
-pub(super) fn should_publish_by_copy(error: &std::io::Error) -> bool {
+fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists
 }
 
 /// Publish by copy into a reserved name: create-new holds, atomicity does not.
 #[cfg(not(windows))]
-pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::Result<()> {
+fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     let mut source = File::open(temporary)?;
     let mut target = OpenOptions::new()
         .write(true)
@@ -137,7 +158,10 @@ pub(super) fn replace_export_file(temporary: &Path, destination: &Path) -> std::
 }
 
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[expect(
+    unsafe_code,
+    reason = "MoveFileExW gives a write-through replace that std::fs::rename cannot"
+)]
 fn move_export_file(
     temporary: &Path,
     destination: &Path,
@@ -182,3 +206,6 @@ fn move_export_file(
         }
     })
 }
+
+#[cfg(test)]
+mod tests;

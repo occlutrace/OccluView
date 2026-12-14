@@ -13,7 +13,7 @@ use occluview_render::{SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate
 use occluview_sculpt::Dab;
 use occluview_sculpt::{BrushMode as KernelMode, SculptRayConstraints, SculptSession, TipStamp};
 
-use crate::sculpt::sculpt_tool::SculptTip;
+use crate::sculpt::tool::SculptTip;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum BrushMode {
@@ -591,3 +591,7 @@ fn blend_parents(a: Option<&EditVertex>, b: Option<&EditVertex>) -> EditVertex {
 fn blend_channel(a: u8, b: u8) -> u8 {
     u16::midpoint(u16::from(a), u16::from(b)) as u8
 }
+
+#[cfg(test)]
+#[path = "kernel_tests.rs"]
+mod kernel_tests;

@@ -242,8 +242,3 @@ fn auto_radius(
         brush.set_auto_radius_mm(radius);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::expect_used)]
-}

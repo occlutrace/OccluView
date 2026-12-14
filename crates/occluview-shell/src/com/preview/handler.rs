@@ -29,8 +29,7 @@ use occluview_thumbnail::stream_read::StreamRead;
 use crate::com::dib::pixels_to_hbitmap;
 use crate::com::module::own_pinned_dll_module;
 use crate::com::{
-    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, PREVIEW_WINDOW_CLASS_NAME, e_fail, path_extension,
-    stream,
+    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, e_fail, path_extension, stream,
 };
 use crate::deferred_source::DeferredSource;
 use crate::preview_canvas::center_square_on_canvas;
@@ -42,7 +41,7 @@ use crate::shell_diagnostics::{
     Stage,
 };
 use super::theme::preview_theme;
-use super::window::ensure_preview_window_class;
+use super::window::{ensure_preview_window_class, PREVIEW_WINDOW_CLASS_NAME};
 
 mod interfaces;
 
@@ -144,11 +143,12 @@ impl PreviewHandler {
         )
     }
 
+    /// Pane size for camera input, capped to the rendered frame size.
     fn preview_size_u16(&self) -> [u16; 2] {
         let (width, height) = self.preview_size();
         [
-            width.clamp(1, u32::from(u16::MAX)) as u16,
-            height.clamp(1, u32::from(u16::MAX)) as u16,
+            width.min(MAX_OFFSCREEN_EDGE) as u16,
+            height.min(MAX_OFFSCREEN_EDGE) as u16,
         ]
     }
 
@@ -526,7 +526,8 @@ impl PreviewHandler {
             if !memory_dc.0.is_null() {
                 // SAFETY: the bitmap handle is owned by this module.
                 let previous = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
-                // Blit only the bitmap extent; a larger pane would read past it.
+                // A frame is rendered at the pane size capped by MAX_OFFSCREEN_EDGE;
+                // a pane larger than the cap keeps its right or bottom edge unpainted.
                 let (width, height) = self.preview_size();
                 let blit_width = width.min(MAX_OFFSCREEN_EDGE);
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);

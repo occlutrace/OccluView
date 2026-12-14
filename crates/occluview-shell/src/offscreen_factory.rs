@@ -3,9 +3,11 @@
 //! The first preview creates the renderer and later previews reuse it; a failed
 //! render discards it so the next load builds a fresh device.
 
-use crate::ShellError;
-use occluview_render::Offscreen;
 use std::sync::{Arc, Mutex, OnceLock};
+
+use occluview_render::Offscreen;
+
+use crate::ShellError;
 
 /// Whether this build should try a hardware adapter first; unit tests use the software rasterizer so they do not need a GPU.
 const fn should_prefer_hardware_offscreen() -> bool {

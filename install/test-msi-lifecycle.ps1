@@ -9,9 +9,10 @@
     Optional paths add a pinned legacy migration, a major upgrade with a live
     preview holder, and a downgrade that Windows Installer must block.
 
-    The run removes any OccluView product registered on this machine, including
-    one installed before it started, and the failure path uninstalls whatever
-    OccluView product is registered.
+    An install over a product with the same UpgradeCode and an equal or lower
+    version performs a major upgrade, including one present before the run; a
+    newer version blocks the install. The failure path uninstalls the first
+    registered OccluView product.
 
 .PARAMETER MsiPath
     MSI to install. Defaults to the newest *.msi in dist/.
@@ -60,7 +61,8 @@ $ownedExtensions = @("stl", "ply", "obj", "glb", "off")
 # Empty while every supported extension is owned; the branch below keeps the
 # check for offered-only extensions when one returns.
 $offeredOnlyExtensions = @()
-# Extensions checked to stay unregistered: no ShellEx, preview or OpenWith entry.
+# Extensions checked to stay unregistered: no thumbnail or preview ShellEx
+# entry and no OpenWith ProgID for a shipped format.
 $deferredExtensions = @("gltf", "3mf")
 $formatProgIds = @{
     stl = "MeshFile.STL"
@@ -124,18 +126,31 @@ function Resolve-MsiPath {
     return $candidate.FullName
 }
 
+function Get-MsiExecExitCode {
+    param([Parameter(Mandatory = $true)][string]$Arguments, [Parameter(Mandatory = $true)][string]$LogPath)
+
+    $process = Start-Process -FilePath "msiexec.exe" -ArgumentList "$Arguments /l*v `"$LogPath`"" -Wait -PassThru
+    return $process.ExitCode
+}
+
+function Write-MsiLogTail {
+    param([Parameter(Mandatory = $true)][string]$LogPath)
+
+    if (Test-Path $LogPath) {
+        Get-Content $LogPath -Tail 120 | Write-Host
+    }
+}
+
 function Invoke-MsiExec {
     param(
         [Parameter(Mandatory = $true)][string]$Arguments,
         [Parameter(Mandatory = $true)][string]$LogPath
     )
 
-    $process = Start-Process -FilePath "msiexec.exe" -ArgumentList "$Arguments /l*v `"$LogPath`"" -Wait -PassThru
-    if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) {
-        if (Test-Path $LogPath) {
-            Get-Content $LogPath -Tail 120 | Write-Host
-        }
-        throw "msiexec failed with exit code $($process.ExitCode). Log: $LogPath"
+    $exitCode = Get-MsiExecExitCode -Arguments $Arguments -LogPath $LogPath
+    if ($exitCode -ne 0 -and $exitCode -ne 3010) {
+        Write-MsiLogTail -LogPath $LogPath
+        throw "msiexec failed with exit code $exitCode. Log: $LogPath"
     }
 }
 
@@ -145,12 +160,10 @@ function Invoke-MsiExecExpectFailure {
         [Parameter(Mandatory = $true)][string]$LogPath
     )
 
-    $process = Start-Process -FilePath "msiexec.exe" -ArgumentList "$Arguments /l*v `"$LogPath`"" -Wait -PassThru
-    if ($process.ExitCode -ne 1603) {
-        if (Test-Path $LogPath) {
-            Get-Content $LogPath -Tail 120 | Write-Host
-        }
-        throw "Expected Windows Installer downgrade block 1603, got $($process.ExitCode). Log: $LogPath"
+    $exitCode = Get-MsiExecExitCode -Arguments $Arguments -LogPath $LogPath
+    if ($exitCode -ne 1603) {
+        Write-MsiLogTail -LogPath $LogPath
+        throw "Expected Windows Installer downgrade block 1603, got $exitCode. Log: $LogPath"
     }
     Write-Host "Blocked downgrade exited as expected with 1603."
 }
@@ -478,6 +491,59 @@ function Assert-DiagnosticCollectionLeavesNoProfileDirectories {
     }
 }
 
+function Assert-CollectorDoesNotReusePreexistingStagingDirectory {
+    Write-Host "collector_does_not_reuse_preexisting_staging_directory"
+    $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
+    $productDirectory = Join-Path $localLow "OccluView"
+    $logDirectory = Join-Path $productDirectory "diagnostics"
+    $eventLog = Join-Path $logDirectory "shell-events.jsonl"
+    $logDirectoryExisted = Test-Path -LiteralPath $logDirectory
+    $productDirectoryExisted = Test-Path -LiteralPath $productDirectory
+    $createdLog = $false
+    if (-not (Test-Path -LiteralPath $eventLog -PathType Leaf)) {
+        New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+        [System.IO.File]::WriteAllText($eventLog, "")
+        $createdLog = $true
+    }
+    $stagingRoot = [IO.Path]::GetTempPath()
+    $now = Get-Date
+    $markers = @(
+        foreach ($stamp in @($now.ToString("yyyyMMdd-HHmmss"), $now.AddSeconds(1).ToString("yyyyMMdd-HHmmss"))) {
+            $directory = Join-Path $stagingRoot "occluview-shell-diagnostics-$stamp"
+            $marker = Join-Path $directory "keep-$stamp.txt"
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            [System.IO.File]::WriteAllText($marker, "keep")
+            $marker
+        }
+    )
+    $destination = Join-Path $env:TEMP ("occluview-shell-staging-check-" + [guid]::NewGuid().ToString("N"))
+    try {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "diagnostics\Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
+        if ($LASTEXITCODE -ne 0) {
+            throw "Diagnostics collection exited with code $LASTEXITCODE."
+        }
+        foreach ($marker in $markers) {
+            if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) {
+                throw "Diagnostics collection removed the pre-existing staging path $marker."
+            }
+        }
+    } finally {
+        Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue
+        foreach ($marker in $markers) {
+            Remove-Item -LiteralPath (Split-Path -Parent $marker) -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if ($createdLog) {
+            Remove-Item -LiteralPath $eventLog -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $logDirectoryExisted) {
+            Remove-Item -LiteralPath $logDirectory -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $productDirectoryExisted) {
+            Remove-Item -LiteralPath $productDirectory -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Find-InstalledProductCode {
     $codes = @(Find-InstalledProductCodes)
     if ($codes.Count -eq 0) {
@@ -553,7 +619,7 @@ function Assert-InstalledRegistry {
     Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES.md")
     Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES-NATIVE.md")
     Assert-PathExists (Join-Path $startMenuDir "$productName.lnk")
-    Assert-Equals (Get-RegistryNamedValue "HKCU:\Software\OccluTrace\OccluView" "StartMenuShortcut") "1" "StartMenuShortcut"
+    Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\OccluTrace\OccluView" "StartMenuShortcut") "1" "StartMenuShortcut"
 
     Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\CLSID\$shellClsid") "OccluView Thumbnail Provider" "CLSID friendly name"
     Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\CLSID\$shellClsid\InprocServer32") $shellDll "CLSID InprocServer32"
@@ -658,6 +724,25 @@ function Assert-PreviewSmokeCleansTemporarySample {
     }
 }
 
+# An invalid dimension must fail without leaving a temporary sample behind.
+function Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample {
+    $before = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $threw = $false
+    try {
+        & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -Width 10
+    } catch {
+        $threw = $true
+    }
+    if (-not $threw) {
+        throw "Preview smoke accepted a width below 64 px."
+    }
+    $after = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $left = @($after | Where-Object { $before -notcontains $_ })
+    if ($left.Count -ne 0) {
+        throw "Rejected preview smoke left temporary entries under `$env:TEMP`: $($left -join ', ')"
+    }
+}
+
 # A second thumbnail smoke in the same session must reuse the compiled type.
 function Assert-ThumbnailSmokeReentry {
     $output = & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1") 6>&1 | Out-String
@@ -685,7 +770,6 @@ function Assert-UninstalledRegistry {
     Assert-RegistryNamedValueAbsent $previewHandlersPath $previewClsid "PreviewHandlers entry"
     Assert-RegistryNamedValueAbsent "HKLM:\Software\RegisteredApplications" "OccluView" "RegisteredApplications entry"
     Assert-PathAbsent "HKLM:\Software\OccluTrace\OccluView"
-    Assert-RegistryNamedValueAbsent "HKCU:\Software\OccluTrace\OccluView" "StartMenuShortcut" "StartMenuShortcut"
 
     foreach ($ext in $supportedExtensions) {
         $progid = $formatProgIds[$ext]
@@ -736,6 +820,7 @@ $diagnosticSwitchBefore = if ($Diagnostic) { Get-DiagnosticSwitchState } else { 
 $msiLogMarker = New-MsiLogPathMarker
 $legacyProductCode = $null
 try {
+    Assert-CollectorDoesNotReusePreexistingStagingDirectory
     if (-not [string]::IsNullOrWhiteSpace($resolvedLegacyUpgradeMsi)) {
         Write-Host "Installing pinned legacy MSI: $resolvedLegacyUpgradeMsi"
         Invoke-MsiExec -Arguments "/i `"$resolvedLegacyUpgradeMsi`" /qn /norestart" -LogPath $legacyInstallLog
@@ -758,6 +843,7 @@ try {
     }
     & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
     Assert-PreviewSmokeCleansTemporarySample
+    Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample
     Assert-PreviewSmokeReentry
     $productCode = Assert-OneInstalledProduct
     Assert-InstalledArpMetadata $productCode

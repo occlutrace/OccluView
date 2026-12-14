@@ -1,4 +1,4 @@
-use crate::sculpt::sculpt_kernel::BrushMode;
+use crate::sculpt::kernel::BrushMode;
 
 /// Exponent of the Shift boost curve applied to Smooth strength.
 const SHIFT_STRENGTH_CURVE_POWER: i32 = 3;

@@ -192,6 +192,8 @@ if [[ -z "$release_epoch" ]]; then
 fi
 # Debian expects RFC 2822 in the trailer.
 release_date_rfc="$(date -u -d "@$release_epoch" '+%a, %d %b %Y %H:%M:%S +0000')"
+# dpkg-deb stamps the ar header and clamps tar mtimes to this epoch.
+export SOURCE_DATE_EPOCH="$release_epoch"
 
 cat <<CHANGELOG | gzip -9 -n > "$pkg_root/usr/share/doc/occluview/changelog.gz"
 occluview ($version) stable; urgency=medium
@@ -239,7 +241,7 @@ chmod 0755 "$pkg_root/DEBIAN/postinst" "$pkg_root/DEBIAN/postrm"
 
 out_dir="target/deb"
 mkdir -p "$out_dir"
-# Use xz so the package installs on older dpkg-deb versions.
+# xz compresses smaller than gzip and dpkg-deb has read it since 1.15.6.
 dpkg-deb --build --root-owner-group -Zxz \
   "$pkg_root" "$out_dir/occluview_${version}_${arch}.deb"
 # Last stdout line is the path of the built package.

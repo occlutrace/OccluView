@@ -14,22 +14,11 @@ pub(crate) fn own_pinned_dll_module() -> windows::core::Result<HMODULE> {
 }
 
 /// This DLL's handle without incrementing its reference count.
-pub(super) fn own_unpinned_dll_module() -> windows::core::Result<HMODULE> {
+pub(crate) fn own_unpinned_dll_module() -> windows::core::Result<HMODULE> {
     static ANCHOR: u16 = 0;
     let flags =
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
     module_from_address(PCWSTR(core::ptr::addr_of!(ANCHOR)), flags)
-}
-
-/// This DLL's handle, located from the `DllRegisterServer` export address.
-pub(crate) fn own_module_handle() -> windows::core::Result<HMODULE> {
-    let flags =
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    // SAFETY: With FROM_ADDRESS the pointer must lie in this DLL; `DllRegisterServer` is exported here.
-    module_from_address(
-        PCWSTR(crate::registration::DllRegisterServer as *const () as *const u16),
-        flags,
-    )
 }
 
 /// Handle of the DLL that contains `address`, resolved with `flags`.

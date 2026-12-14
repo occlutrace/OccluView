@@ -1,6 +1,7 @@
 //! Application integration for contact readings and their viewport display.
 
 pub(super) mod bar;
+pub(super) mod details;
 mod hover;
 #[cfg(test)]
 mod tests;
@@ -235,14 +236,14 @@ impl SceneContext<'_> {
                 flatten_patches: flatten,
             },
         });
-        let Some(id) = submitted else {
+        let Some(request_id) = submitted else {
             tracing::warn!("contact reading could not be submitted to its worker");
             self.tools.contacts.mark_unavailable(keys);
             return;
         };
         self.tools
             .contacts
-            .mark_submitted(ContactRequest { id, keys, pair }, status);
+            .mark_submitted(ContactRequest { request_id, keys, pair }, status);
     }
 
     fn completion_still_describes_the_scene(&self, request: &ContactRequest) -> bool {
@@ -288,7 +289,7 @@ impl SceneContext<'_> {
         if !self.completion_still_describes_the_scene(&request) {
             self.tools
                 .contacts
-                .mark_answer_dropped(request.id, request.keys);
+                .mark_answer_dropped(request.request_id, request.keys);
             return true;
         }
         match completion.outcome {
@@ -317,7 +318,7 @@ impl SceneContext<'_> {
                     texture_limit,
                 ) else {
                     self.tools.contacts.mark_failed(
-                        request.id,
+                        request.request_id,
                         request.keys,
                         ContactFailure::WorkerFailed,
                     );
@@ -333,7 +334,7 @@ impl SceneContext<'_> {
                     // answer or its request stays in flight.
                     self.tools
                         .contacts
-                        .mark_answer_dropped(request.id, request.keys);
+                        .mark_answer_dropped(request.request_id, request.keys);
                     return true;
                 }
                 if diagnostics.subject_measured == 0 && diagnostics.antagonist_measured == 0 {
@@ -346,7 +347,7 @@ impl SceneContext<'_> {
             ContactOutcome::Failed(failure) => {
                 self.tools
                     .contacts
-                    .mark_failed(request.id, request.keys, failure)
+                    .mark_failed(request.request_id, request.keys, failure)
             }
         }
     }

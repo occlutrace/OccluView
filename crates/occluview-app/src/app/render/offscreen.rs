@@ -1,9 +1,13 @@
-use std::time::{Duration, Instant};
-
-use anyhow::{Context, Error, Result};
-use eframe::egui;
-
-use occluview_core::{Aabb, Scene};
+use super::super::selection_overlay::selection_overlay_for_scene;
+use super::super::{
+    build_proj_matrix, build_view_matrix, camera_studio_light_dir, egui, AppErrorAction,
+    AppErrorDialog, Context, CutTool, GpuCamera, Instant, Offscreen, RenderedFrame, Result, Scene,
+    SceneContext, ThumbnailSpec, ViewportSpec,
+};
+use super::bounds::transformed_bbox;
+use anyhow::Error;
+use crate::sculpt::worker::SculptWorker;
+use occluview_core::Aabb;
 pub(in crate::app) use occluview_render::RenderError;
 use occluview_render::{
     AdapterPolicy, GpuCamera, Offscreen, PreparedScene, PreparedSceneClipRequest,

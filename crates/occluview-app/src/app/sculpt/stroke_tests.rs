@@ -1,8 +1,16 @@
 // Tests use exact binary values on purpose.
 #![allow(clippy::expect_used, clippy::float_cmp)]
-use super::*;
-use glam::Quat;
-use occluview_core::{Mesh, Vertex};
+use eframe::egui;
+use glam::{Affine3A, Quat, Vec3};
+use occluview_core::{Camera, Mesh, Vertex};
+use occluview_render::ClipPlane;
+
+use crate::app::sculpt::stroke::{
+    local_brush_ray_step, local_clip_plane, local_ray_hit_is_visible, BrushSettings,
+    LocalBrushRayInput,
+};
+use crate::sculpt::kernel::BrushMode;
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 fn transformed_camera() -> Camera {
     Camera {
@@ -135,6 +143,6 @@ fn ctrl_preserves_skirt_except_when_add_remove_resolves_to_relax() {
     };
     assert!(step(false, true).preserve_skirt);
     let relax = step(true, true);
-    assert_eq!(relax.mode, crate::sculpt::sculpt_kernel::BrushMode::Relax);
+    assert_eq!(relax.mode, BrushMode::Relax);
     assert!(!relax.preserve_skirt);
 }

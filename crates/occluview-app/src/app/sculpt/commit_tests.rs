@@ -5,19 +5,23 @@
     clippy::expect_used
 )]
 
-use super::test_support::{densifying_stroke, layer_mesh};
-use crate::app::align::display::AlignOverlay;
-use crate::app::app_test_support::test_app;
-use crate::app::OccluViewApp;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
-use crate::sculpt::sculpt_tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
+use eframe::egui;
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+
+use crate::app::align::display::AlignOverlay;
+use crate::app::app_test_support::test_app;
+use crate::app::OccluViewApp;
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
+use crate::sculpt::tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptWorker;
+
+use super::test_support::{densifying_stroke, layer_mesh};
 
 /// A small folded lattice the brush can deform.
 fn coarse_ridge_mesh() -> Mesh {

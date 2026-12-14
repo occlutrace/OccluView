@@ -300,7 +300,10 @@ mod tests {
         let mut matrix = [[0f64; 6]; 6];
         for (i, row) in matrix.iter_mut().enumerate() {
             for (k, value) in row.iter_mut().enumerate() {
-                #[allow(clippy::cast_precision_loss)]
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "test matrix indices are small integers"
+                )]
                 let (a, b) = (i as f64, k as f64);
                 *value = 1. / (1. + a + b) + if i == k { a } else { 0. };
             }

@@ -6,8 +6,8 @@ use super::input::{
     pointer_changed, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
 };
 use super::stroke::{local_brush_ray_step, BrushSettings, LocalBrushRayInput};
-use crate::sculpt::sculpt_kernel::BrushRayStep;
-use crate::sculpt::sculpt_tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
+use crate::sculpt::kernel::BrushRayStep;
+use crate::sculpt::tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
 
 impl SceneContext<'_> {
     /// Retries retained samples in order and stops at the first refused path break or step.

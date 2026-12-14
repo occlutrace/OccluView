@@ -104,7 +104,10 @@ impl MarkedRegion {
     /// selection has one entry per source triangle. Corners that are not finite do
     /// not grow the box; when no marked edge has a finite length the box is
     /// unbounded. Region vertices keep their source order.
-    pub(super) fn from_selection(mesh: &MeshEditBuffers, selection: &FaceSelection) -> (Self, MarkedFaces) {
+    pub(super) fn from_selection(
+        mesh: &MeshEditBuffers,
+        selection: &FaceSelection,
+    ) -> (Self, MarkedFaces) {
         let corners = mesh.indices.as_chunks::<3>().0;
         let marked = selection.as_slice();
         let position = |vertex: u32| {

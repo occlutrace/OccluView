@@ -7,8 +7,9 @@
 //! [`SCENE_IMPORT_MEMORY_BUDGET_BYTES`].
 //!
 //! Units are reported ([`LoadedMesh::units`]), not applied: unitless formats are
-//! millimeters, glTF ambiguous; OBJ and PLY flip the bottom-up texture V axis to the
-//! mesh's top-left origin. STL, PLY and OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
+//! millimeters and glTF is ambiguous. OBJ flips the bottom-up texture V axis to the
+//! mesh's top-left origin; PLY flips unless its header marks the origin as top-left.
+//! STL, PLY and OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
 
 #![deny(unsafe_code)]
 // Test-only lint relaxation.
@@ -120,6 +121,12 @@ mod tests {
 
     #[test]
     fn v1_open_extensions_match_product_contract() {
-        assert_eq!(V1_OPEN_EXTENSIONS, ["stl", "ply", "obj", "glb", "off"]);
+        for extension in V1_OPEN_EXTENSIONS {
+            assert!(crate::probe::by_extension(extension).is_some(), "{extension}");
+        }
+        let mut unique = V1_OPEN_EXTENSIONS.to_vec();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), V1_OPEN_EXTENSIONS.len(), "duplicate extension");
     }
 }

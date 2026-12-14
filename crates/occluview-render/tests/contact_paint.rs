@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, MutexGuard};
 
 use glam::Vec3;
 use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
@@ -22,8 +22,10 @@ const QUAD_HALF: f32 = 0.9;
 /// Signed field at the quad's left and right edge, mm.
 const FIELD_LEFT_MM: f32 = -0.30;
 const FIELD_RIGHT_MM: f32 = 0.10;
-/// Far gap edge, widened from the paper law so the fade spans several pixels.
+/// Far gap edge in millimeters, wider than the tightness law so the fade
+/// spans several columns.
 const PAINT_FAR_MM: f32 = 0.04;
+/// Width of that fade, in millimeters.
 const FAR_FADE_MM: f32 = 0.04;
 
 const PAINTED_PX: usize = 4;
@@ -46,11 +48,7 @@ const LOAD_STOP_SRGB: [u8; 3] = [239, 62, 54];
 const TIGHTENED_LOAD_STOP_OKLAB: [f32; 4] = [-0.10, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("contact-paint GPU test lock is not poisoned")
+    common::gpu_test_lock_for("contact-paint GPU test lock is not poisoned")
 }
 
 fn viewport_spec() -> ViewportSpec {

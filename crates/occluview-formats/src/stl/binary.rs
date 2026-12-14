@@ -30,7 +30,8 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
-pub(crate) fn read_admitted(
+/// Read a binary STL whose memory estimate the caller has already checked.
+pub(super) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
@@ -170,7 +171,7 @@ fn check_geometry_memory(count: usize, source_bytes: usize) -> Result<(), Format
 
 /// Source bytes plus the declared count's per-triangle estimate; a file shorter
 /// than the 84-byte prefix counts only its bytes.
-pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
+pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     if bytes.len() < FIRST_TRIANGLE_OFFSET {
         return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
     }

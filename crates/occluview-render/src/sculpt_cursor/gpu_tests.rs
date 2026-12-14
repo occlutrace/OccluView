@@ -17,6 +17,7 @@ struct FieldProbe {
 #[test]
 #[allow(clippy::expect_used)]
 fn gpu_sculpt_feedback_field_matches_the_kernel_field() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let probes = field_probes(SculptBrushUniform::hidden());
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,

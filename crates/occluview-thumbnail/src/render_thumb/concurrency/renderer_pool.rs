@@ -153,6 +153,7 @@ impl ThumbnailRendererPool {
 impl Drop for ThumbnailRendererPool {
     fn drop(&mut self) {
         if let Ok(mut state) = self.state.lock() {
+            // Idle devices are deliberately not destroyed; the process exit reclaims them.
             for offscreen in state.idle.drain(..) {
                 std::mem::forget(offscreen);
             }

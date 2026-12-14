@@ -220,6 +220,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn cap_quad_lands_on_a_plane_offset_along_its_normal() {
+        let plane = ClipPlane::new([0.0, 0.0, 1.0], 5.0);
+        let (verts, _indices) = cap_quad(&plane, [0.0; 3], 1.0);
+
+        for v in &verts {
+            assert!((v[2] - 5.0).abs() < 1e-5, "vert not on the z = 5 plane: {v:?}");
+        }
+    }
+
     fn dot3(a: &[f32; 3], b: &[f32; 3]) -> f32 {
         a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
     }

@@ -68,7 +68,9 @@ fn write_via_temp(
             Err(error) => return Err(error.into()),
         }
     };
-    let (temporary, file) = create_export_temp(&destination)?;
+    #[cfg(not(unix))]
+    let destination_permissions: Option<std::fs::Permissions> = None;
+    let (temporary, file) = create_export_temp(&destination, destination_permissions.clone())?;
     let report = match write_mesh_to_sink(file, mesh, format, options) {
         Ok(report) => report,
         Err(error) => {

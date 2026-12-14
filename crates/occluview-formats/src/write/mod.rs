@@ -2,8 +2,9 @@
 //! Coordinates are written as stored, in mesh units, with no unit conversion.
 //! PLY and OBJ bake an attached atlas into per-vertex color when the options allow it;
 //! STL writes geometry only. Preflight rejects meshes a writer cannot represent, and
-//! writers append warnings for payloads they drop. The file helpers stage the export
-//! next to the destination and publish it after a complete write.
+//! writers warn about dropped vertex colors, texture coordinates, and image data.
+//! The file helpers stage the export next to the destination and publish it after a
+//! complete write.
 
 mod file;
 mod obj;
@@ -83,7 +84,8 @@ pub enum MeshWriteWarning {
 pub struct MeshWriteReport {
     /// Format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices in the written mesh.
+    /// Number of vertices in the source mesh. The binary STL writer emits only the
+    /// positions its triangles reference, so the file can hold fewer.
     pub vertices: usize,
     /// Number of triangles written; zero for point clouds.
     pub triangles: usize,
@@ -113,7 +115,7 @@ impl MeshWriteReport {
 /// One RGBA pixel, as stored in a baked atlas.
 type Rgba8 = [u8; 4];
 
-pub(super) fn append_omission_warnings(
+fn append_omission_warnings(
     mesh: &Mesh,
     options: &MeshWriteOptions,
     baked: Option<&[Rgba8]>,
@@ -132,6 +134,10 @@ pub(super) fn append_omission_warnings(
 }
 
 /// Write a mesh to any `Write` sink.
+///
+/// Representability is checked before the first byte, so a rejected mesh leaves
+/// `writer` untouched. A writer or sink failure after that point can leave a
+/// partial export in `writer`; the file helpers stage a temporary instead.
 ///
 /// # Errors
 ///

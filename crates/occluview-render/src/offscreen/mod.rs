@@ -12,6 +12,7 @@ use glam::Vec3;
 use occluview_core::{MeshBuilder, Vertex};
 
 use crate::camera::GpuCamera;
+use crate::contact_texture::{inert_field_texture, white_base};
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::pipeline::Renderer;
@@ -34,8 +35,6 @@ pub use scene_types::{
     PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry,
     SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
 };
-
-use targets::make_fallback_texture_bind_group;
 
 /// Render-to-texture context with a renderer and cached bind groups.
 pub struct Offscreen {
@@ -134,7 +133,8 @@ impl Offscreen {
             bytemuck::bytes_of(&GpuMeshUniform::identity()),
         );
         let mesh_bind_group = renderer.mesh_bind_group(&mesh_uniform_buffer);
-        let texture_bind_group = make_fallback_texture_bind_group(device, queue, &renderer);
+        let texture_bind_group =
+            make_fallback_texture_bind_group(device, queue, renderer.texture_bind_group_layout());
 
         Self {
             renderer,
@@ -194,9 +194,34 @@ impl Offscreen {
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
         PreparedScene::prepare(&self.renderer, sources)
     }
+}
 
-    /// Bind group layout expected by per-mesh uniforms.
-    pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
-        self.renderer.mesh_bind_group_layout()
-    }
+/// Group-2 bind group: white base, sampler, and inert contact-field texel.
+/// The layout declares all three bindings, so binding 2 is always present.
+fn make_fallback_texture_bind_group(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+) -> wgpu::BindGroup {
+    // The views keep their textures alive.
+    let (_base_texture, tex_view, sampler) = white_base(device, queue);
+    let (_field_texture, field_view) = inert_field_texture(device, queue);
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("occluview fallback texture bind group"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&tex_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(&field_view),
+            },
+        ],
+    })
 }

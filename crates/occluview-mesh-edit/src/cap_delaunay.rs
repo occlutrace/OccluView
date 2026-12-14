@@ -1,4 +1,5 @@
-//! Planar Delaunay predicates for hole caps.
+//! Delaunay predicates and quad parameterization for cap triangulations: the in-circle
+//! verdict with a relative tie band, and the 3D quad projection shared by the Lawson paths.
 
 use glam::{Vec2, Vec3};
 
@@ -8,6 +9,7 @@ pub(super) fn apex_of(triangle: [usize; 3], u: usize, v: usize) -> Option<usize>
         .find(|&vertex| vertex != u && vertex != v)
 }
 
+/// Replace the corner of `triangle` equal to `edge.1` with `new_apex`; unchanged when it is absent.
 pub(super) fn replace_edge_apex(
     triangle: [usize; 3],
     edge: (usize, usize),
@@ -29,6 +31,8 @@ pub(super) fn double_signed_area(uv: &[Vec2], triangle: [usize; 3]) -> f32 {
     (b - a).perp_dot(c - a)
 }
 
+/// Position of a fourth point against a triangle's circumcircle; `Tie` covers the band
+/// where the determinant is within floating-point noise.
 pub(super) enum CircleVerdict {
     Inside,
     Outside,
@@ -65,7 +69,7 @@ pub(super) fn circumcircle_verdict(
 }
 
 /// Project the quad `u -> apex1 -> v -> apex2` into its own tangent plane.
-/// `None` when an edge, the normal, or the basis is degenerate.
+/// `None` when the `u`-`v` diagonal, the normal, or the basis is degenerate.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,

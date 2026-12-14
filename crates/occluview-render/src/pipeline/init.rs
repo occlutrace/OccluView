@@ -15,13 +15,14 @@ use crate::sculpt_cursor::{
 
 use super::{
     builders::{
-        build_cap_pipeline, build_sculpt_feedback_pipeline, build_sculpt_tool_pipeline,
-        build_stencil_back_faces_pipeline, build_stencil_front_faces_pipeline, live_pipelines,
-        LivePipelines,
+        build_cap_pipeline, build_ghost_pipeline, build_live_pipelines,
+        build_sculpt_feedback_pipeline, build_sculpt_tool_pipeline,
+        build_stencil_back_faces_pipeline, build_stencil_front_faces_pipeline, LivePipelines,
     },
     layouts::{
-        camera_bind_layout, clip_plane_bind_layout, mesh_uniform_bind_layout,
-        sculpt_brush_bind_layout, sculpt_tool_bind_layout, texture_bind_layout,
+        camera_bind_layout, cap_uniform_bind_layout, clip_plane_bind_layout,
+        mesh_uniform_bind_layout, sculpt_brush_bind_layout, sculpt_tool_bind_layout,
+        texture_bind_layout,
     },
     multisample_state, Renderer, CAP_SHADER_SRC, DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
 };
@@ -34,11 +35,13 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a renderer against a headless device. `target_format` must match
-    /// the color attachment of every pass drawn with it.
+    /// Create a renderer on a headless device, forcing the fallback (software or
+    /// virtual) adapter. `target_format` must match the color attachment of every
+    /// pass drawn with it.
     ///
     /// # Errors
-    /// [`RenderError::NoAdapter`] or [`RenderError::Surface`].
+    /// [`RenderError::NoAdapter`] when no fallback adapter is available;
+    /// [`RenderError::Surface`] when the device cannot be created.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
@@ -46,7 +49,7 @@ impl Renderer {
     /// Create a headless renderer on one explicit adapter kind.
     ///
     /// # Errors
-    /// [`RenderError::NoAdapter`] when the adapter kind differs;
+    /// [`RenderError::NoAdapter`] when no adapter is available or its kind differs;
     /// [`RenderError::Surface`] when the device cannot be created.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
@@ -78,7 +81,7 @@ impl Renderer {
         // Refuse a mismatched adapter before any device or pipeline exists.
         let adapter_result =
             crate::offscreen::adapter_result_for_device_type(adapter.get_info().device_type);
-        if expected.is_some_and(|expected| expected != adapter_result) {
+        if expected.is_some_and(|required| required != adapter_result) {
             return Err(RenderError::NoAdapter);
         }
 
@@ -102,7 +105,7 @@ impl Renderer {
         Self::with_device(device, queue, target_format)
     }
 
-    /// Build the pipeline on an owned device and queue. `target_format` must
+    /// Create a renderer on an owned device and queue. `target_format` must
     /// match the color attachment; the depth format is [`live_depth_format`].
     ///
     /// # Errors
@@ -115,7 +118,7 @@ impl Renderer {
         Self::with_shared_device(Arc::new(device), Arc::new(queue), target_format)
     }
 
-    /// Build the pipeline on a device and queue shared behind `Arc`.
+    /// Create a renderer on a device and queue shared behind `Arc`.
     /// `target_format` must match the color attachment; the depth format is
     /// [`live_depth_format`].
     ///
@@ -129,9 +132,14 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Build the pipeline with an explicit render-pass sample count.
+    /// Create a renderer with an explicit render-pass sample count.
     /// `target_format` and `sample_count` must match the pass eframe creates;
     /// 0 is treated as 1.
+    ///
+    /// Installs the device-wide GPU error and device-lost handlers. A second
+    /// renderer for one device must come from [`Renderer::new_peer`]; calling
+    /// this function again on the same device replaces the first renderer's
+    /// handlers, so its fault latch stops receiving messages.
     ///
     /// # Errors
     /// [`RenderError::Surface`] only if the camera uniform size is zero.
@@ -146,32 +154,7 @@ impl Renderer {
         let sample_count = sample_count.max(1);
         let multisample = multisample_state(sample_count);
 
-        // Record uncaptured wgpu errors instead of letting the default handler
-        // panic, which aborts under the release profile.
-        let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
-        let gpu_faulted = Arc::new(AtomicBool::new(false));
-        {
-            let sink = Arc::clone(&gpu_error);
-            let faulted = Arc::clone(&gpu_faulted);
-            device.on_uncaptured_error(Arc::new(move |error| {
-                super::record_gpu_fault(&sink, &faulted, error.to_string());
-            }));
-        }
-        {
-            // Device-lost is a fault; `Destroyed` is normal teardown.
-            let sink = Arc::clone(&gpu_error);
-            let faulted = Arc::clone(&gpu_faulted);
-            device.set_device_lost_callback(move |reason, message| {
-                if matches!(reason, wgpu::DeviceLostReason::Destroyed) {
-                    return;
-                }
-                super::record_gpu_fault(
-                    &sink,
-                    &faulted,
-                    format!("graphics device lost ({reason:?}): {message}"),
-                );
-            });
-        }
+        let (gpu_error, gpu_faulted) = install_fault_handlers(&device);
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("occluview mesh shader"),
@@ -193,7 +176,7 @@ impl Renderer {
             ],
             immediate_size: 0,
         });
-        let sculpt_feedback_layout =
+        let sculpt_feedback_pipeline_layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("occluview sculpt feedback pipeline layout"),
                 bind_group_layouts: &[
@@ -217,12 +200,12 @@ impl Renderer {
             });
 
         let LivePipelines {
-            triangle: pipeline,
+            triangle: triangle_pipeline,
             point: point_pipeline,
             transparent_triangle: transparent_pipeline,
             transparent_point: transparent_point_pipeline,
             wireframe: wireframe_pipeline,
-        } = live_pipelines(
+        } = build_live_pipelines(
             &device,
             &pipeline_layout,
             &shader,
@@ -231,7 +214,7 @@ impl Renderer {
             multisample,
         );
 
-        let ghost_pipeline = super::ghost::build_ghost_pipeline(
+        let ghost_pipeline = build_ghost_pipeline(
             &device,
             &pipeline_layout,
             &shader,
@@ -241,7 +224,7 @@ impl Renderer {
         );
 
         let sculpt_feedback_pipeline = build_sculpt_feedback_pipeline(
-            &device, &sculpt_feedback_layout, target_format, depth_format, multisample,
+            &device, &sculpt_feedback_pipeline_layout, target_format, depth_format, multisample,
         );
         let sculpt_tool_pipeline = build_sculpt_tool_pipeline(
             &device, &sculpt_tool_pipeline_layout, target_format, depth_format, multisample,
@@ -251,20 +234,7 @@ impl Renderer {
             label: Some("occluview cap shader"),
             source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(CAP_SHADER_SRC)),
         });
-        let cap_uniform_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("occluview cap color layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: wgpu::BufferSize::new(16),
-                    },
-                    count: None,
-                }],
-            });
+        let cap_uniform_layout = cap_uniform_bind_layout(&device);
         let cap_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("occluview cap pipeline layout"),
             bind_group_layouts: &[Some(&camera_layout), Some(&cap_uniform_layout)],
@@ -372,7 +342,7 @@ impl Renderer {
         Ok(Self {
             device,
             queue,
-            pipeline,
+            triangle_pipeline,
             point_pipeline,
             transparent_pipeline,
             transparent_point_pipeline,
@@ -477,7 +447,7 @@ impl Renderer {
         Ok(Self {
             device: Arc::clone(&self.device),
             queue: Arc::clone(&self.queue),
-            pipeline: self.pipeline.clone(),
+            triangle_pipeline: self.triangle_pipeline.clone(),
             point_pipeline: self.point_pipeline.clone(),
             transparent_pipeline: self.transparent_pipeline.clone(),
             transparent_point_pipeline: self.transparent_point_pipeline.clone(),
@@ -524,6 +494,37 @@ impl Renderer {
             gpu_faulted: Arc::clone(&self.gpu_faulted),
         })
     }
+}
+
+/// Install the uncaptured-error and device-lost handlers. The returned latch and
+/// fault flag receive every fault; the default handler panics, which aborts under
+/// the release profile.
+fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<AtomicBool>) {
+    let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
+    let gpu_faulted = Arc::new(AtomicBool::new(false));
+    {
+        let sink = Arc::clone(&gpu_error);
+        let faulted = Arc::clone(&gpu_faulted);
+        device.on_uncaptured_error(Arc::new(move |error| {
+            super::record_gpu_fault(&sink, &faulted, error.to_string());
+        }));
+    }
+    {
+        // Device-lost is a fault; `Destroyed` is normal teardown.
+        let sink = Arc::clone(&gpu_error);
+        let faulted = Arc::clone(&gpu_faulted);
+        device.set_device_lost_callback(move |reason, message| {
+            if matches!(reason, wgpu::DeviceLostReason::Destroyed) {
+                return;
+            }
+            super::record_gpu_fault(
+                &sink,
+                &faulted,
+                format!("graphics device lost ({reason:?}): {message}"),
+            );
+        });
+    }
+    (gpu_error, gpu_faulted)
 }
 
 /// Camera uniform buffer sized for one `GpuCamera`; `label` distinguishes peer buffers.
