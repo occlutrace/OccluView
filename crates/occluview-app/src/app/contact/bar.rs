@@ -5,6 +5,7 @@ use occluview_contact::{ContactScale, LOAD_MAX_MM, LOAD_MIN_MM};
 
 use super::super::SceneContext;
 use super::details::DetailsContent;
+use super::status_hint_key;
 use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
@@ -71,7 +72,6 @@ impl SceneContext<'_> {
         let mut load_mm = self.tools.contacts.load_mm();
         let mode = self.tools.contacts.mode();
         let scale = self.tools.contacts.scale();
-        let flatten = self.tools.contacts.flatten_patches();
         let busy = self.tools.contacts.is_busy();
         let status = self.tools.contacts.status();
         let numbers = self.tools.contacts.stats();
@@ -116,7 +116,7 @@ impl SceneContext<'_> {
             );
         });
 
-        self.apply_contact_bar_request(ctx, request, flatten);
+        self.apply_contact_bar_request(ctx, request);
 
         let hovered = response.hovered();
 
@@ -145,12 +145,7 @@ impl SceneContext<'_> {
         )
     }
 
-    fn apply_contact_bar_request(
-        &mut self,
-        ctx: &egui::Context,
-        request: ContactBarRequest,
-        flatten: bool,
-    ) {
+    fn apply_contact_bar_request(&mut self, ctx: &egui::Context, request: ContactBarRequest) {
         if request.close {
             self.close_contacts(ctx);
             return;
@@ -168,11 +163,7 @@ impl SceneContext<'_> {
         }
         // Changing the patch rule requires a new measurement.
         if let Some(next) = request.flatten {
-            if next != flatten && self.tools.contacts.set_flatten_patches(next) {
-                self.tools.contacts.drop_fields();
-                self.mark_scene_materials_changed();
-                self.submit_contacts_job();
-            }
+            self.set_contacts_flatten_patches(next);
         }
         if request.retry {
             self.tools.contacts.forget_failure();
@@ -545,25 +536,4 @@ pub(in crate::app) fn occupied_contact_bar_rect(
     scene_key: super::super::workspace::id::SceneKey,
 ) -> Option<egui::Rect> {
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_bar_occupied_rect", scene_key))))
-}
-
-pub(super) fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
-    match status {
-        ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
-        // A held drag defers measurement until the pose is stable.
-        ContactStatus::Remeasuring => {
-            crate::i18n::message_id!("contact-status-remeasuring-hint")
-        }
-        ContactStatus::NeedsAntagonist => {
-            crate::i18n::message_id!("contact-status-needs-second-hint")
-        }
-        ContactStatus::SubjectUnusable => {
-            crate::i18n::message_id!("contact-status-subject-unusable-hint")
-        }
-        ContactStatus::AntagonistUnusable => {
-            crate::i18n::message_id!("contact-status-antagonist-unusable-hint")
-        }
-        ContactStatus::NoOverlap => crate::i18n::message_id!("contact-status-no-overlap-hint"),
-        ContactStatus::Failed(_) => crate::i18n::message_id!("contact-status-failed-hint"),
-    }
 }

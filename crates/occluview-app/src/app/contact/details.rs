@@ -4,7 +4,7 @@ use eframe::egui;
 use occluview_contact::{format_contact_value_in, ContactStats};
 
 use super::super::SceneContext;
-use super::bar::status_hint_key;
+use super::status_hint_key;
 use super::contact_length_unit;
 use crate::app_settings::UnitDisplay;
 use crate::contact::state::{antagonist_candidates, ContactStatus};
@@ -128,11 +128,7 @@ impl SceneContext<'_> {
         });
 
         if let Some(next) = toggle {
-            if self.tools.contacts.set_flatten_patches(next) {
-                self.tools.contacts.drop_fields();
-                self.mark_scene_materials_changed();
-                self.submit_contacts_job();
-            }
+            self.set_contacts_flatten_patches(next);
         }
         if let Some(antagonist) = pick {
             if self.tools.contacts.set_antagonist(antagonist) {
