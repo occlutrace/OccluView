@@ -282,3 +282,16 @@ fn fit_clip_planes_keeps_planes_finite_when_the_bbox_radius_overflows() {
     );
     assert_eq!((camera.near, camera.far), planes);
 }
+
+#[test]
+fn fit_clip_planes_ignores_a_degenerate_view() {
+    let mut camera = Camera {
+        distance: 0.0,
+        ..Camera::default()
+    };
+    let planes = (camera.near, camera.far);
+
+    camera.fit_clip_planes_to_bbox(cube_bbox());
+
+    assert_eq!((camera.near, camera.far), planes);
+}

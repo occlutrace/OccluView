@@ -244,6 +244,8 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
             LOAD_MAX_MM,
         ] {
             let scale = ContactScale::new(law, load);
+            // Scaled penetration stops cap at -SEARCH_RADIUS_MM; a larger
+            // search radius setting does not move the cap.
             for index in 0..law.stops.len() {
                 let stop = scale.stop_mm(index);
                 assert!(
@@ -255,6 +257,7 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
     }
 }
 
+/// An index past the last stop clamps to the deepest stop position.
 #[test]
 fn an_out_of_range_stop_reads_zero() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);

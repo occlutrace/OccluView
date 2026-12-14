@@ -1,5 +1,7 @@
-use super::*;
+use glam::DVec3;
+
 use crate::{EditVertex, MeshTopology};
+use super::*;
 
 mod debris;
 mod errors;
@@ -68,7 +70,7 @@ fn grid(n: usize) -> MeshEditBuffers {
     mesh(vertices, indices)
 }
 
-/// Closed cup with a one-triangle pinhole in the apex fan and an open bottom.
+/// Cup with a flat fan top missing one apex triangle and an open bottom.
 fn cup_with_pinhole(sides: usize) -> MeshEditBuffers {
     let mut vertices = vec![v([0.0, 0.0, 1.0])];
     for ring_z in [1.0_f32, 0.0] {

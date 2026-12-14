@@ -34,7 +34,8 @@ fn union_pairs(components: &mut DisjointSet, pairs: &[(EdgeUse, EdgeUse)]) {
     }
 }
 
-/// Pairs a non-manifold edge fan; a cost tie is an error.
+/// Pair an edge fan into shell links, reusing unique matches between existing shell components
+/// and otherwise minimizing summed `1 - dot` of projected face radials; ties are an error.
 pub(super) fn pair_edge_fan(
     edge: (u64, u64),
     uses: &[EdgeUse],
@@ -196,5 +197,47 @@ impl<'a> FanPairSearch<'a> {
             self.selection.pop();
             self.used[reverse] = false;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn use_along_edge(triangle: usize, from: u64, to: u64, opposite: u64) -> EdgeUse {
+        EdgeUse {
+            triangle,
+            from,
+            to,
+            opposite,
+        }
+    }
+
+    #[test]
+    fn symmetric_edge_fan_pairing_is_refused_as_ambiguous() {
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, 1.0, 0.0],
+        ];
+        let uses = [
+            use_along_edge(0, 0, 1, 2),
+            use_along_edge(1, 0, 1, 3),
+            use_along_edge(2, 1, 0, 4),
+            use_along_edge(3, 1, 0, 5),
+        ];
+        let mut components = DisjointSet::new(4);
+
+        let error = pair_edge_fan((0, 1), &uses, &positions, &mut components)
+            .expect_err("two equal-cost pairings must be refused");
+
+        assert!(matches!(
+            error,
+            RobustCsgError::InvalidInput { reason }
+                if reason == "non-manifold edge fan pairing is ambiguous"
+        ));
     }
 }

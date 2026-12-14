@@ -6,7 +6,7 @@
 use glam::DVec3;
 
 use super::holes::fill_holes_with_outcome;
-pub(super) use super::topology_analysis::{
+use super::topology_analysis::{
     connected_components, edge_faces, edge_incidence, Components, EdgeIncidence,
 };
 use super::{
@@ -103,7 +103,8 @@ pub struct RepairReport {
     pub split_nonmanifold_edges: usize,
     /// Vertices split into separate edge-connected fans.
     pub split_bowtie_vertices: usize,
-    /// Triangles the orientation pass flagged for reversal, excluding whole flipped components.
+    /// Triangles flagged for reversal by propagation and majority-area flip,
+    /// counted before the outward volume check.
     pub reoriented_triangles: usize,
     /// Closed components flipped as a whole to face outward.
     pub flipped_components: usize,

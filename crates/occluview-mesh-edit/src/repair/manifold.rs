@@ -4,7 +4,7 @@ use super::{edge_incidence, triangle_area_f64, RepairReport};
 use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Split each edge with more than two faces, keeping the two largest by area.
+/// Split each edge with more than two faces, keeping the two largest by area on the original edge.
 pub(super) fn split_edges(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
@@ -56,7 +56,8 @@ pub(super) fn split_edges(
     Ok(())
 }
 
-/// Split each vertex's faces into edge-connected fans, keeping the lowest index.
+/// Split each vertex's faces into edge-connected fans, keeping the original vertex
+/// on the fan that contains the lowest-indexed face.
 pub(super) fn split_bowties(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,

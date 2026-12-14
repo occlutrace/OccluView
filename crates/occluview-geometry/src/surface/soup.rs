@@ -66,4 +66,19 @@ mod tests {
         assert!(masked.is_excluded(0));
         assert!(!masked.is_excluded(2));
     }
+
+    #[test]
+    fn any_nonzero_mask_value_excludes_the_vertex() {
+        let positions = [0.0; 9];
+        let indices = [0, 1, 2];
+        let nonzero = [2u8, 0];
+        let soup = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: Some(&nonzero),
+        };
+        assert!(soup.is_excluded(0));
+        assert!(!soup.is_excluded(1));
+        assert!(!soup.is_excluded(2));
+    }
 }

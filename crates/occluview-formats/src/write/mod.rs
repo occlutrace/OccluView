@@ -14,9 +14,11 @@ mod vertex_color;
 pub use file::{write_mesh_overwrite, write_mesh_to_new_file};
 pub use publish::resolve_overwrite_destination;
 
-use crate::error::FormatError;
-use occluview_core::{Mesh, MeshKind};
 use std::io::Write;
+
+use occluview_core::{Mesh, MeshKind};
+
+use crate::error::FormatError;
 
 /// Export container and encoding selected by the caller.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -40,7 +42,8 @@ impl MeshWriteFormat {
 }
 
 /// Optional payloads to include in the export.
-#[allow(clippy::struct_excessive_bools)]
+// Each flag is an independent payload choice, not a state machine.
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
     /// Write vertex normals.

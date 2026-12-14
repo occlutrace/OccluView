@@ -108,14 +108,14 @@ impl Aabb {
         self.min.x > self.max.x
     }
 
-    /// Midpoint between `min` and `max`, in millimeters.
+    /// Midpoint between `min` and `max`, in millimeters; non-finite for [`Aabb::EMPTY`].
     #[inline]
     #[must_use]
     pub fn center(self) -> Vec3 {
         (self.min + self.max) * 0.5
     }
 
-    /// Extent along each axis, in millimeters.
+    /// Extent along each axis, in millimeters; non-finite for [`Aabb::EMPTY`].
     #[inline]
     #[must_use]
     pub fn size(self) -> Vec3 {
@@ -130,7 +130,7 @@ impl Aabb {
         [Millimeters(s.x), Millimeters(s.y), Millimeters(s.z)]
     }
 
-    /// Radius of the tightest sphere around the box.
+    /// Radius of the tightest sphere around the box; non-finite for [`Aabb::EMPTY`].
     #[inline]
     #[must_use]
     pub fn half_diagonal(self) -> f32 {

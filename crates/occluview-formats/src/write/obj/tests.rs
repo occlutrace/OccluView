@@ -1,9 +1,11 @@
-use super::*;
-use crate::MeshWriteFormat;
-use crate::write::MeshWriteWarning;
+use std::str;
+
 use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{MeshTexture, Vertex};
-use std::str;
+
+use crate::MeshWriteFormat;
+use crate::write::MeshWriteWarning;
+use super::*;
 
 fn sample_triangle_mesh() -> Mesh {
     let mut mesh = Mesh::new(

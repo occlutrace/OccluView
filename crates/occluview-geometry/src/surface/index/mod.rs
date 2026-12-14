@@ -74,7 +74,7 @@ pub struct SurfaceQueryScratch {
 impl SurfaceQueryScratch {
     /// Reserve the scratch once and release it on drop.
     /// # Errors
-    /// Fails when the control is halted or the memory limit would be exceeded.
+    /// Fails when the control is stopped or its memory ceiling rejects the scratch bytes.
     pub fn new(control: &GeometryControl) -> Result<Self, GeometryStop> {
         let memory = control.reserve(size_of::<Self>())?;
         Ok(Self {
@@ -227,7 +227,8 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether kept edges are used at most twice with zero net direction and all facet normals map.
+    /// Whether every edge of a kept triangle has at most two total uses (connectors
+    /// included), zero net kept direction when used twice, and every kept facet normal maps.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -256,7 +257,7 @@ impl SurfaceIndex {
         (self.min, self.max)
     }
 
-    /// Bounds of each component after welding identical vertex positions.
+    /// Query-frame bounds of each component of kept facets after welding identical positions.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
@@ -573,7 +574,7 @@ impl SurfaceIndex {
         Ok(())
     }
 
-    /// Grid cell coordinate of `point`, clamped to `[0, dims - 1]` on each axis.
+    /// Grid cell coordinate of `point`; finite lanes clamp to `[0, dims - 1]`, non-finite is 0.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     fn cell_of(&self, point: DVec3) -> [i64; 3] {
         let local = (point - self.min) / self.cell;

@@ -1,4 +1,4 @@
-//! Display color table and per-value color lookup; no statistics.
+//! Display color table, per-value color lookup and suggested scale; no statistics.
 
 use rayon::prelude::*;
 
@@ -17,7 +17,8 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
     (1.0, [222, 77, 57]),
 ];
 
-/// One sRGB RGBA color per entry of `map.signed_mm`; unmeasured entries use `NO_DATA_COLOR`.
+/// One sRGB RGBA color per entry of `map.signed_mm`; entries that are not
+/// [`Validity::Measured`] or not finite use `NO_DATA_COLOR`.
 #[must_use]
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
@@ -33,7 +34,8 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
         .collect()
 }
 
-/// Display sRGB color for one deviation value in millimeters.
+/// Display sRGB color for one deviation value in millimeters. `ramp.tolerance_mm`
+/// is ignored; a non-finite value clamps to a ramp end.
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();
@@ -87,7 +89,9 @@ fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     out
 }
 
-/// Display scale from the summary p95, rounded up to a listed step and floored at 0.01 mm.
+/// Display scale from the summary p95, rounded up to a listed step, or to a whole
+/// millimeter above the last step, and floored at 0.01 mm. Returns 0.01 mm without
+/// a summary or a finite p95.
 #[must_use]
 pub fn suggested_scale_mm(stats: &DeviationStats) -> f64 {
     const FLOOR_MM: f64 = 0.01;

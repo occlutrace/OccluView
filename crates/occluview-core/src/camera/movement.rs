@@ -13,7 +13,8 @@ impl Camera {
         }
     }
 
-    /// Scale the orthographic height, clamped to the limits; invalid factors are ignored.
+    /// Scale the orthographic height, clamped to the limits; invalid factors are
+    /// ignored and a non-finite result becomes the ceiling.
     pub fn zoom_by(&mut self, scale: f32) {
         if !scale.is_finite() || scale <= 0.0 {
             return;
@@ -26,7 +27,8 @@ impl Camera {
         };
     }
 
-    /// Zoom around a screen point, keeping it fixed; returns whether the height changed.
+    /// Zoom around `pointer_px` in `viewport_px`, keeping that screen point fixed;
+    /// returns whether the height changed. Moves `target` only; invalid input returns `false`.
     #[expect(
         clippy::float_cmp,
         reason = "exact stored orthographic_height identity, not a tolerance check"

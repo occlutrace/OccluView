@@ -253,6 +253,16 @@ mod tests {
     }
 
     #[test]
+    fn certain_millimeters_display_without_a_scale() {
+        let policy = UnitInterpretation {
+            declared: SourceUnit::Millimeters,
+            scale_to_mm: 1.0,
+            confidence: UnitConfidence::Certain,
+        };
+        assert_eq!(format!("{policy}"), "millimeters");
+    }
+
+    #[test]
     fn source_unit_scale_table() {
         assert_eq!(SourceUnit::Millimeters.millimeters_per_unit(), Some(1.0));
         assert_eq!(SourceUnit::Meters.millimeters_per_unit(), Some(1000.0));

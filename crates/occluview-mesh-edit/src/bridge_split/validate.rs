@@ -10,7 +10,7 @@ use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshE
 #[derive(Copy, Clone, Debug)]
 pub(super) struct NormalizedBridgeSplitRequest {
     pub(super) center: DVec3,
-    pub(super) normal: glam::DVec3,
+    pub(super) normal: DVec3,
     pub(super) kerf_mm: f64,
     pub(super) disc_radius_mm: f64,
     pub(super) max_disc_radius_mm: f64,
@@ -266,7 +266,7 @@ pub(super) fn validate_separation(
     Ok(())
 }
 
-/// Gap-comparison tolerance in millimeters for `f32` vertex positions.
+/// Gap-comparison tolerance in millimeters: `8 * f32::EPSILON` times the larger of the bounding diagonal and 1 mm, plus `1.0e-7` mm.
 fn local_resolution_tolerance(part_a: &MeshEditBuffers, part_b: &MeshEditBuffers) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
