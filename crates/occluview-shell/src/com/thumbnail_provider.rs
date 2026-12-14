@@ -344,6 +344,11 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                     );
                     return Err(e_pointer());
                 }
+                // SAFETY: both pointers were checked non-null and are caller-owned out-slots.
+                unsafe {
+                    *phbmp = HBITMAP::default();
+                    *pdwalpha = WTS_ALPHATYPE::default();
+                }
                 let result = self.this.render_to_hbitmap(
                     cx,
                     #[cfg(feature = "diagnostic-logs")]
@@ -412,7 +417,7 @@ impl IInitializeWithFile_Impl for ThumbnailProvider_Impl {
                 if pszfilepath.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: an OS string keeps the path where `to_string()` would return E_FAIL.
+                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide path.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())
@@ -498,6 +503,19 @@ mod tests {
         // SAFETY: null is the rejected input under test.
         assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
         assert!(provider.source.borrow().path().is_none());
+    }
+
+    #[test]
+    fn thumbnail_get_thumbnail_failure_clears_out_parameters() {
+        let provider = ComObject::new(ThumbnailProvider::new());
+        let thumbnail: IThumbnailProvider = provider.to_interface();
+        let mut hbmp = HBITMAP(std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr());
+        let mut alpha = WTSAT_ARGB;
+        // SAFETY: the interface stays live and both slots are writable out-parameters.
+        let result = unsafe { thumbnail.GetThumbnail(64, &mut hbmp, &mut alpha) };
+        assert!(result.is_err());
+        assert!(hbmp.0.is_null());
+        assert_eq!(alpha, WTS_ALPHATYPE::default());
     }
 
     #[test]
