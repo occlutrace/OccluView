@@ -230,7 +230,7 @@ impl GeometryControl {
     /// charge of at least 128 operations, and when a charge reaches or crosses a 128-tick multiple.
     ///
     /// # Errors
-    /// Cancelled, past the deadline, or a work ceiling or allowance is exhausted.
+    /// Cancelled, past the deadline, a recorded stop, or a work ceiling or allowance is exhausted.
     pub fn charge_operations(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(local) = &self.2 {
             if self
@@ -298,7 +298,7 @@ impl GeometryControl {
     /// total, innermost first; a refused charge returns `WorkLimit`.
     ///
     /// # Errors
-    /// Cancelled, past the deadline, or a work ceiling or allowance is exhausted.
+    /// Cancelled, past the deadline, a recorded stop, or a work ceiling or allowance is exhausted.
     pub fn charge_point_pairs(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
