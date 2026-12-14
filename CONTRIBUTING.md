@@ -89,8 +89,9 @@ case identifier, whether as an event field or inside the message. A file path is
 never a log field: record the shape of the session instead — a file count, a
 format extension, a `path_count` — never the location. An error logged with
 `%error` must already be scrubbed of paths by its constructor. `CrashLogLayer`
-masks a field whose name is a known path field or whose rendered value contains
-a path separator, but that mask is a backstop, not permission to log the value.
+redacts event fields whose name is a known path field or whose rendered value
+contains a path separator; it does not scan the message text, so a message must
+never contain a path. The mask is a backstop, not permission to log the value.
 
 Subscribers live in the binaries. A library crate that does not already depend
 on `tracing` must not add it to emit a breadcrumb; return a value or an error
@@ -105,10 +106,10 @@ downcasts to the typed enum at the UI boundary, where the operator-facing
 sentence is produced. Every `Display` message is such a sentence: it names what
 failed and what the operator can do, never an internal crate, module, or
 variant identifier, and never a path, file name, or case identifier. A file
-path belongs in the caller's `anyhow` context, not in the enum. Each public
-error enum has a test that constructs every variant and asserts its rendered
-message is non-empty and free of internal crate names, so a variant cannot be
-added without a case there.
+path belongs in the caller's `anyhow` context, not in the enum. Where a
+public error enum has a message test, it constructs every variant and asserts
+its rendered message is non-empty and free of internal crate names; keep those
+lists complete when a variant is added.
 
 ## Tests
 
