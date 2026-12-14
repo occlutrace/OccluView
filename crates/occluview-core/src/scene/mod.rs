@@ -66,7 +66,7 @@ impl Scene {
         index
     }
 
-    /// Move every mesh from `other` to the end of this scene.
+    /// Move every mesh from `other` to the end of this scene; `other`'s background is dropped.
     #[inline]
     pub fn append_scene(&mut self, other: Scene) {
         self.meshes.extend(other.meshes);
