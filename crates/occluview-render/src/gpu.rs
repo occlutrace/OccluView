@@ -203,6 +203,13 @@ mod tests {
     }
 
     #[test]
+    fn a_trailing_index_run_that_cannot_form_a_triangle_is_ignored() {
+        let indices = wireframe_indices_for_triangle_mesh(&[0, 1, 2, 3]);
+
+        assert_eq!(indices, vec![0, 1, 1, 2, 2, 0]);
+    }
+
+    #[test]
     fn vertex_layout_matches_the_cpu_vertex() {
         let layout = GpuMesh::vertex_layout();
         assert_eq!(layout.array_stride, size_of::<Vertex>() as u64);
