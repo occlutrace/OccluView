@@ -291,6 +291,24 @@ fn io_error_mid_decode_is_transient_not_a_cacheable_placeholder() {
 }
 
 #[test]
+fn an_unsupported_package_is_transient() {
+    let spec = ThumbnailSpec {
+        size_px: 32,
+        ..Default::default()
+    };
+    let outcome =
+        ThumbnailJobOutcome::Finished(Err(ThumbnailError::Format(FormatError::Deferred {
+            format: "3MF",
+            reason: "This container is not supported.".to_string(),
+        })));
+    let attempt = thumbnail_attempt_for_job_outcome(outcome, spec, Duration::from_secs(6), "file");
+    assert!(
+        matches!(attempt, ThumbnailAttempt::TransientFailure),
+        "unsupported format support follows the deferred thumbnail contract"
+    );
+}
+
+#[test]
 fn contended_deadline_is_transient_for_the_shell_but_placeholder_for_the_cli() {
     let spec = spec_64();
     let shell_bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
@@ -523,22 +541,4 @@ fn assert_burst_verdict(
             assert_eq!(&pixels, expected, "{label} verdict drifted");
         }
     }
-}
-
-#[test]
-fn an_unsupported_package_is_transient() {
-    let spec = ThumbnailSpec {
-        size_px: 32,
-        ..Default::default()
-    };
-    let outcome =
-        ThumbnailJobOutcome::Finished(Err(ThumbnailError::Format(FormatError::Deferred {
-            format: "3MF",
-            reason: "This container is not supported.".to_string(),
-        })));
-    let attempt = thumbnail_attempt_for_job_outcome(outcome, spec, Duration::from_secs(6), "file");
-    assert!(
-        matches!(attempt, ThumbnailAttempt::TransientFailure),
-        "unsupported format support follows the deferred thumbnail contract"
-    );
 }

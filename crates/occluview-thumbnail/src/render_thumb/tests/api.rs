@@ -64,6 +64,12 @@ fn supersampled_thumbnail_downsample_preserves_transparent_edge_color() {
 }
 
 #[test]
+fn downsampling_a_large_uniform_source_keeps_every_channel_at_max() {
+    let out = rendering::downsample_rgba_premultiplied(&vec![255u8; 512 * 512 * 4], 512, 1);
+    assert_eq!(out, vec![255u8; 4]);
+}
+
+#[test]
 fn valid_colored_ply_stream_renders_mesh_thumbnail_not_placeholder() {
     let spec = ThumbnailSpec {
         size_px: 64,
@@ -107,15 +113,7 @@ fn shell_cache_sizes_render_real_thumbnails_not_placeholders() {
 
 #[test]
 fn repeated_file_backed_thumbnail_requests_stay_real_across_shell_sizes() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    let path = std::env::temp_dir().join(format!("occluview-shell-repeat-{unique}.stl"));
-    let write_result = fs::write(&path, fixtures::binary_stl_cube());
-    assert!(write_result.is_ok(), "failed to write temp STL fixture");
-    let Ok(()) = write_result else {
-        panic!("required test setup or expected result was missing");
-    };
+    let path = fixtures::write_temp_fixture("stl", &fixtures::binary_stl_cube());
 
     for size_px in [16, 32, 96, 256, 32, 16] {
         let spec = ThumbnailSpec {
@@ -528,8 +526,8 @@ fn a_thumbnail_of_no_pixels_is_answered_not_divided_by() {
     };
     let pixels = render_thumbnail_or_placeholder(Some("stl"), &bytes, empty);
     assert_eq!(
-        pixels.len() % 4,
-        0,
-        "whatever comes back is whole pixels, and the call returns at all"
+        pixels.len(),
+        4,
+        "a zero-size request answers with the one-pixel RGBA minimum"
     );
 }

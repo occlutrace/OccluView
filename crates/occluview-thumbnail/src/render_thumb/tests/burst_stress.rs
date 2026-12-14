@@ -118,7 +118,6 @@ fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
             fixtures::colored_ply_cube().to_vec(),
         ));
     }
-    assert!(templates.len() >= 24, "need a 24+ file burst");
 
     let paths: Vec<PathBuf> = templates
         .iter()

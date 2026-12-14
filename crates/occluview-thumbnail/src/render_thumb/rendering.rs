@@ -144,22 +144,22 @@ pub(super) fn downsample_rgba_premultiplied(
     let samples = u32::try_from(scale * scale).unwrap_or(u32::MAX);
     for y in 0..target_size {
         for x in 0..target_size {
-            let mut alpha_sum = 0u32;
-            let mut red_sum = 0u32;
-            let mut green_sum = 0u32;
-            let mut blue_sum = 0u32;
+            let mut alpha_sum = 0u64;
+            let mut red_sum = 0u64;
+            let mut green_sum = 0u64;
+            let mut blue_sum = 0u64;
             for sy in 0..scale {
                 for sx in 0..scale {
                     let src = (((y * scale + sy) * source_size) + (x * scale + sx)) * 4;
-                    let alpha = u32::from(pixels[src + 3]);
+                    let alpha = u64::from(pixels[src + 3]);
                     alpha_sum += alpha;
-                    red_sum += u32::from(pixels[src]) * alpha;
-                    green_sum += u32::from(pixels[src + 1]) * alpha;
-                    blue_sum += u32::from(pixels[src + 2]) * alpha;
+                    red_sum += u64::from(pixels[src]) * alpha;
+                    green_sum += u64::from(pixels[src + 1]) * alpha;
+                    blue_sum += u64::from(pixels[src + 2]) * alpha;
                 }
             }
             let dst = ((y * target_size) + x) * 4;
-            let alpha = alpha_sum / samples;
+            let alpha = alpha_sum / u64::from(samples);
             #[expect(
                 clippy::manual_checked_ops,
                 reason = "nonzero accumulated-alpha guard precedes pixel division"
