@@ -63,7 +63,6 @@ impl SculptSession {
         }
     }
 
-    /// Taper the rollback field through welded neighbors, one step per edge.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
 
@@ -102,7 +101,6 @@ impl SculptSession {
         }
     }
 
-    /// Whether the dab left `triangle` unsafe for `mode`.
     fn layer_triangle_is_unsafe(&self, triangle: u32, mode: BrushMode) -> bool {
         let Some(corners) = self.topology.triangle(triangle) else {
             return false;
@@ -123,12 +121,10 @@ impl SculptSession {
         let tolerance = area_roundoff_mm2(pre, now);
         match mode {
             BrushMode::Smooth | BrushMode::Relax => {
-                // Smooth may not fold, tear or hide a face.
                 !Self::triangle_editable_after_move_measured(pre, now)
             }
             BrushMode::Deposit => {
-                // Growth may elongate triangles until the remesh; keep winding and
-                // paintable area.
+                // Growth may elongate triangles until the remesh; keep winding and paintable area.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if now.double_area + tolerance
@@ -140,8 +136,6 @@ impl SculptSession {
                     && now.double_area + 1e-18 < pre.double_area
             }
             BrushMode::Erode => {
-                // Removal keeps the non-worsening rule and the shape floor while
-                // the pre-dab face passes it.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if !Self::triangle_editable_after_move_measured(pre, now)
@@ -162,8 +156,7 @@ impl SculptSession {
         }
     }
 
-    /// Commit a brush field: `proposals` are full-dose `(group, target)` pairs and
-    /// unsafe corners back off through an edge-continuous taper.
+    /// Apply `proposals` at full dose, backing unsafe corners off through an edge-continuous taper.
     pub(in super::super) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],
@@ -235,7 +228,6 @@ impl SculptSession {
                 }
             }
             if affected.is_empty() {
-                // Nothing is still moving, so another wave would repeat this one.
                 break;
             }
             self.taper_layer_factors(&affected);
@@ -243,7 +235,6 @@ impl SculptSession {
             self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
         }
         if !unsafe_triangles.is_empty() {
-            // Zero every proposal so rejecting faces return to exact identity.
             for &(group, _) in proposals {
                 self.rollback_factor[group as usize] = 0.0;
             }

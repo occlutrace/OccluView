@@ -1,6 +1,4 @@
-//! The registration pipeline: read both scans, propose starts from seeds,
-//! landmarks and surface shape, seat every start, and rank the seated poses by
-//! read evidence.
+//! Registration pipeline: propose starts, seat each, and rank the poses by evidence.
 
 use std::time::Instant;
 
@@ -20,73 +18,53 @@ use crate::{
 /// Fine spacing floor in millimeters; a larger surface gets a wider one.
 const FINE_MM: f64 = 0.3;
 
-/// Sampled points the fine spacing aims at.
 const FINE_POINTS: f64 = 300_000.;
 
-/// Sampled points the coarse spacing aims at.
 const COARSE_POINTS: f64 = 3_000.;
 
 /// Clamp for the smaller surface's coarse spacing, in millimeters.
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
 
-/// Upper bound on the larger surface's coarse point count.
 const COARSE_MAX_POINTS: f64 = 9_000.;
 
-/// Points per cell in the density estimate.
 const POINTS_PER_CELL: f64 = 1.5;
 
-/// Coarse starts kept after the first shortlist.
 const COARSE_KEPT: usize = 8;
 
-/// Starts kept from the coarse stage for fine seating.
 const FINE_KEPT: usize = 5;
 
 /// Seating reaches for the coarse stage, in coarse spacings.
 const COARSE_REACH: [f64; 3] = [3., 2., 1.5];
 
-/// Seating reaches for the fine stage, in millimeters, each floored at two fine
-/// spacings.
+/// Fine-stage reaches in millimeters, each floored at two fine spacings.
 const FINE_REACH: [f64; 2] = [1.2, 0.6];
 
 /// Reaches for exact seating and the exact drift measure, in millimeters.
 const EXACT_REACH: [f64; 2] = [0.4, 0.25];
 
-/// Rounds per reach in the fine and exact stages.
 const ROUNDS: u32 = 12;
 
-/// Rounds per reach in the coarse stage.
 const COARSE_ROUNDS: u32 = 8;
 
-/// Least cosine between normals during coarse seating.
 const ROUGH_FACING: f64 = 0.3;
 
-/// Probes per coarse cloud.
 const COARSE_PROBES: usize = 4_000;
 
-/// Probes from the moving fine cloud when seating.
 const SEAT_PROBES: usize = 6_000;
 
-/// Probes per fine cloud when reading evidence.
 const READ_PROBES: usize = 20_000;
 
-/// A rival is kept when its support reaches this share of the best; landmark
-/// starts are kept regardless.
 const RIVAL_SHARE: f64 = 0.25;
 
-/// Coarse poses closer than this, rms in coarse spacings, are one answer.
 const SAME_COARSE: f64 = 1.;
 
-/// Seated poses closer than this, rms in millimeters, are one answer.
 const SAME_MM: f64 = 0.25;
 
-/// A pose closer than this to a better one without a small final step lies in
-/// its basin.
+/// A pose this close to a better one without a small final step lies in its basin.
 const SAME_BASIN_MM: f64 = 1.;
 
-/// Reach of the size-trend fit, in millimeters.
 const SIZE_REACH: f64 = 2.;
 
-/// Rounds of each leave-out seating in the drift measure.
 const LEFT_OUT_ROUNDS: u32 = 3;
 
 #[cfg(feature = "search-probe")]
@@ -118,9 +96,7 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    /// Polled before feature starts, in every seating round, and before ranking;
-    /// support sums never poll it, and evidence reads poll it only through their
-    /// leave-out seating.
+    /// Polled before feature starts, each seating round and ranking.
     fn ended(&self) -> Option<Completion> {
         self.control.checkpoint(self.settings.wall_limit)
     }
@@ -135,7 +111,6 @@ impl Search<'_> {
         })
     }
 
-    /// Move a world pose into the work frame centered at the layout origin.
     fn to_work(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -144,7 +119,6 @@ impl Search<'_> {
         )
     }
 
-    /// Move a work-frame pose back into world coordinates.
     fn to_world(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -153,8 +127,7 @@ impl Search<'_> {
         )
     }
 
-    /// Every motion to try: seeds and landmarks, then unless local the ones
-    /// the surfaces suggest.
+    /// Every motion to try: seeds, landmarks, and unless local the surface suggestions.
     fn starts(&self, input: &AlignmentInput<'_>, out: &mut SearchResult) -> Vec<Start> {
         let signs: &[f64] = match self.settings.normal_policy {
             NormalPolicy::Match => &[1.],
@@ -243,8 +216,7 @@ impl Search<'_> {
         )
     }
 
-    /// Seat `start` with a plan of reaches, rounds per reach, and least facing
-    /// cosine.
+    /// Seat `start` with reaches, rounds per reach and least facing cosine.
     fn seat_on<T: Target>(
         &self,
         start: &mut Start,
@@ -272,7 +244,6 @@ impl Search<'_> {
         u64::from(seated.rounds)
     }
 
-    /// Seat and shortlist starts on the coarse clouds.
     fn seat_coarse(&self, starts: &mut Vec<Start>) -> u64 {
         let same = SAME_COARSE * self.layout.coarse_mm;
         for start in starts.iter_mut() {
@@ -297,8 +268,7 @@ impl Search<'_> {
         rounds
     }
 
-    /// Fine clouds: seat, shortlist, and drop rivals far behind the best. Returns
-    /// the rounds taken and the support of the best dropped rival.
+    /// Seat and shortlist on fine clouds; returns rounds taken and the best dropped support.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
         let reaches = self.fine_reaches();
         let mut rounds = 0;
@@ -381,8 +351,7 @@ impl Search<'_> {
         self.fine_reaches()[1]
     }
 
-    /// Read one pose in both directions within the common-distance cutoff and
-    /// measure leave-out drift at `tightest` when the common region determines it.
+    /// Read one pose in both directions and measure leave-out drift at `tightest`.
     fn read<M: Target, F: Target>(
         &self,
         start: &Start,
@@ -440,9 +409,7 @@ impl Search<'_> {
         found
     }
 
-    /// Order the poses by score, drop a pose without a small final step that lies
-    /// in the basin of a better pose with the same facing sign, and record each
-    /// pose's lead over its best rival.
+    /// Order by score, drop basin duplicates, and record each pose's lead over its rival.
     fn rank(&self, starts: &[Start], found: Vec<SeatedPose>, behind: f64) -> Vec<SeatedPose> {
         let stopped = self.ended().is_some();
         let scores: Vec<f64> = found

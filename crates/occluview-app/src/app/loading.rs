@@ -1,18 +1,31 @@
-//! Workspace-scoped scene loading: one coordinator serializes every decode, and requests carry the scene lifetime they were accepted for.
+//! Workspace-scoped scene loading.
+//!
+//! The one `LoadCoordinator` holds the active decode, the parked result and the
+//! request queue. Every request carries its scene key plus the content revision
+//! and dirty flag seen at acceptance, so a Replace is authorized twice. Decoding
+//! runs on a `scene-load` thread; a result is parked while a modal dialog is open
+//! or while an Edit session blocks an Append, and the workspace memory budget is
+//! rechecked before a scene is installed.
 
-use super::workspace::loading::DecoderPoll;
-use super::{
-    AppErrorAction, AppErrorDialog, FOREGROUND_PULSE_DURATION, LoadQueueCameraReset, PathBuf,
-    PendingReplaceOpen, Scene, SceneContext, SceneLoadMode, combine_loaded_scene, egui,
-    load_error_dialog, load_failure_summary, load_status_message,
-};
-use super::app_load_errors::redact_paths_from_failure;
-use crate::desktop::single_instance;
-use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
-use anyhow::Result;
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;
 
+use anyhow::Result;
+use eframe::egui;
+use occluview_core::Scene;
+
+use super::workspace::loading::DecoderPoll;
+use super::{
+    AppErrorAction, AppErrorDialog, FOREGROUND_PULSE_DURATION, LoadQueueCameraReset,
+    PendingReplaceOpen, SceneContext, SceneLoadMode, combine_loaded_scene, load_error_dialog,
+    load_failure_summary, load_status_message,
+};
+use super::load_errors::{LoadAction, redact_paths_from_failure};
+use crate::desktop::single_instance;
+use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
+
+/// Facts frozen when the user asks for a load, before the request reaches the queue.
 #[derive(Clone, Copy)]
 struct LoadAuthorization {
     mode: SceneLoadMode,
@@ -28,6 +41,8 @@ fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     )
 }
 
+/// Projected retained bytes after `mode` commits: a Replace subtracts the scene it
+/// replaces, an Append keeps the workspace. Returns the budget error above the limit.
 fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,
@@ -66,14 +81,7 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(|pending| pending.scene_key == self.scene_key)
         {
-            self.loader.supersede_scene(self.scene_key);
-            self.ui.pending_replace_open = Some(PendingReplaceOpen {
-                scene_key: self.scene_key,
-                paths: paths.to_vec(),
-                source,
-                requested_at,
-            });
-            self.scene_ui.status_message = None;
+            self.park_pending_replace(paths, source, requested_at);
             return;
         }
 
@@ -82,14 +90,7 @@ impl SceneContext<'_> {
             && !self.ui.modal_dialog_open()
             && self.document.replacement_needs_guard()
         {
-            self.loader.supersede_scene(self.scene_key);
-            self.ui.pending_replace_open = Some(PendingReplaceOpen {
-                scene_key: self.scene_key,
-                paths: paths.to_vec(),
-                source,
-                requested_at,
-            });
-            self.scene_ui.status_message = None;
+            self.park_pending_replace(paths, source, requested_at);
             return;
         }
 
@@ -105,6 +106,23 @@ impl SceneContext<'_> {
                 dirty_at_request: !defer_guard && self.document.replacement_needs_guard(),
             },
         );
+    }
+
+    /// Park a Replace behind the unsaved-work guard; the confirmation starts it.
+    fn park_pending_replace(
+        &mut self,
+        paths: &[PathBuf],
+        source: &'static str,
+        requested_at: Instant,
+    ) {
+        self.loader.supersede_scene(self.scene_key);
+        self.ui.pending_replace_open = Some(PendingReplaceOpen {
+            scene_key: self.scene_key,
+            paths: paths.to_vec(),
+            source,
+            requested_at,
+        });
+        self.scene_ui.status_message = None;
     }
 
     /// Start the Replace the scene-keyed guard authorized, or park it while an Edit session is busy.
@@ -332,12 +350,11 @@ impl SceneContext<'_> {
         else {
             return;
         };
-        if request.mode == SceneLoadMode::Replace
-            && self.document.replace_request_requires_guard(
-                request.content_revision_at_request,
-                request.dirty_at_request,
-            )
-        {
+        if self.replace_load_requires_guard(
+            request.mode,
+            request.content_revision_at_request,
+            request.dirty_at_request,
+        ) {
             self.ui.pending_replace_open = Some(PendingReplaceOpen {
                 scene_key: self.scene_key,
                 paths: request.paths,
@@ -348,6 +365,23 @@ impl SceneContext<'_> {
             return;
         }
         self.start_scene_load(request);
+    }
+
+    /// Error dialog for a loader failure that carries no format error.
+    fn loader_error_dialog(&self, append: bool, details: String) -> AppErrorDialog {
+        AppErrorDialog {
+            title: self.ui.locale.tr(if append {
+                crate::i18n::message_id!("error-add-title")
+            } else {
+                crate::i18n::message_id!("error-open-title")
+            }),
+            summary: self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("load-loader-failed-summary")),
+            details,
+            action: AppErrorAction::None,
+        }
     }
 
     fn start_scene_load(&mut self, request: SceneLoadRequest) {
@@ -379,19 +413,10 @@ impl SceneContext<'_> {
             } else {
                 crate::i18n::message_id!("load-open-failed-start")
             }));
-            self.ui.app_error = Some(AppErrorDialog {
-                title: self.ui.locale.tr(if append {
-                    crate::i18n::message_id!("error-add-title")
-                } else {
-                    crate::i18n::message_id!("error-open-title")
-                }),
-                summary: self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("load-loader-failed-summary")),
-                details: format!("Loader thread start failed\n\n{error:#}"),
-                action: AppErrorAction::None,
-            });
+            self.ui.app_error = Some(self.loader_error_dialog(
+                append,
+                format!("Loader thread start failed\n\n{error:#}"),
+            ));
             tracing::error!(?error, source, "scene loader thread spawn failed");
             return;
         }
@@ -532,18 +557,7 @@ impl SceneContext<'_> {
             match self.ids.allocate_scene_epoch() {
                 Ok(epoch) => Some(epoch),
                 Err(error) => {
-                    self.ui.app_error = Some(AppErrorDialog {
-                        title: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("error-open-title")),
-                        summary: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("load-loader-failed-summary")),
-                        details: error.to_string(),
-                        action: AppErrorAction::None,
-                    });
+                    self.ui.app_error = Some(self.loader_error_dialog(append, error.to_string()));
                     return;
                 }
             }
@@ -624,7 +638,7 @@ impl SceneContext<'_> {
 
     fn report_scene_load_failure(&mut self, pending: &PendingSceneLoad, error: anyhow::Error) {
         let append = pending.mode == SceneLoadMode::Append;
-        let action = if append { "Add" } else { "Open" };
+        let action = if append { LoadAction::Add } else { LoadAction::Open };
         if !append {
             self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
         } else if self.document.load_queue_camera_reset == LoadQueueCameraReset::WhenQueueDrains

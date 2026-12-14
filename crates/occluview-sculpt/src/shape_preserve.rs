@@ -1,5 +1,3 @@
-//! Shape-preserving influence band outside a brush selection.
-
 /// Falloff rings in the shape-preserve skirt outside a brush selection.
 pub const DEFAULT_PRESERVE_RINGS: usize = 3;
 

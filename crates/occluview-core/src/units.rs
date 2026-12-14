@@ -1,14 +1,6 @@
 //! Units of measure.
 //!
-//! OccluView geometry is in millimeters. Most APIs take plain `f32` values whose
-//! unit is stated in the parameter doc or constant name; [`Millimeters`] carries
-//! the unit for reported sizes.
-//!
-//! The import records a [`UnitInterpretation`]: the declared unit, the scale
-//! applied to reach millimeters, and how firmly the unit is known.
-//! `occluview-formats` chooses the initial policy from the format kind with the
-//! scale at `1.0`; for an ambiguous glTF import the operator can confirm meters
-//! or millimeters, which rescales every piece of that source in the scene.
+//! Geometry is in millimeters; [`Millimeters`] carries the unit for reported sizes.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -19,31 +11,31 @@ use core::ops::{Add, Sub};
 pub struct Millimeters(pub(crate) f32);
 
 impl Millimeters {
-    /// Zero length, the identity for addition.
+    /// Zero millimeters; adding it leaves a length unchanged.
     pub const ZERO: Self = Self(0.0);
 
-    /// Construct from a value already in millimeters.
+    /// Wrap a length already in millimeters.
     #[inline]
     #[must_use]
     pub const fn new(mm: f32) -> Self {
         Self(mm)
     }
 
-    /// Convert a length in meters to millimeters.
+    /// Convert meters to millimeters.
     #[inline]
     #[must_use]
     pub fn from_meters(m: f32) -> Self {
         Self(m * 1000.0)
     }
 
-    /// Convert a length in inches to millimeters.
+    /// Convert inches to millimeters.
     #[inline]
     #[must_use]
     pub fn from_inches(inch: f32) -> Self {
         Self(inch * 25.4)
     }
 
-    /// Return the stored length in millimeters.
+    /// The stored length in millimeters.
     #[inline]
     #[must_use]
     pub const fn as_mm(self) -> f32 {
@@ -76,11 +68,11 @@ impl fmt::Display for Millimeters {
 /// The unit a source format declares, or fails to declare.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
-    /// The format declares millimeters.
+    /// Coordinates measured in millimeters.
     Millimeters,
-    /// The format declares meters.
+    /// Coordinates measured in meters.
     Meters,
-    /// The format declares no unit (STL, OBJ, PLY, OFF).
+    /// No declared unit (STL, OBJ, PLY, OFF).
     Unitless,
 }
 
@@ -95,7 +87,6 @@ impl SourceUnit {
         }
     }
 
-    /// Lowercase English name for operator-facing text.
     const fn name(self) -> &'static str {
         match self {
             SourceUnit::Millimeters => "millimeters",
@@ -108,28 +99,24 @@ impl SourceUnit {
 /// How firmly the source unit is established.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
-    /// The source declares a unit the reader trusts; no format reader reports
-    /// this state.
+    /// Source declares a trusted unit; no reader reports it.
     Certain,
-    /// Unitless format; coordinates are treated as millimeters.
+    /// Unitless coordinates treated as millimeters without scaling.
     AssumedMillimeters,
-    /// glTF declares meters but a file may already use millimeters; nothing is
-    /// scaled.
+    /// glTF declares meters but may already be millimeters; nothing is scaled.
     Ambiguous,
-    /// Operator-selected interpretation: provenance, not verification.
+    /// Operator-selected: provenance, not verification.
     ConfirmedByOperator,
 }
 
-/// Per-layer import units: the declared unit, the applied factor, and how it was established.
+/// Per-layer import units.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
-    /// Unit the file states, or `Unitless` when it states none.
+    /// Unit the file declares, or [`SourceUnit::Unitless`] when absent.
     pub declared: SourceUnit,
-    /// Scale applied to file coordinates to reach millimeters; `1.0` means no
-    /// conversion. The constructors set `1.0`; operator confirmation sets `1.0`
-    /// for millimeters or `1000.0` for meters.
+    /// File coordinates to millimeters; `1.0` means no conversion.
     pub scale_to_mm: f32,
-    /// How the declared unit was established.
+    /// Evidence behind the declared unit and scale.
     pub confidence: UnitConfidence,
 }
 
@@ -145,7 +132,7 @@ impl UnitInterpretation {
         }
     }
 
-    /// glTF coordinates are kept as-is and flagged ambiguous.
+    /// glTF coordinates kept as-is, flagged ambiguous.
     #[inline]
     #[must_use]
     pub const fn ambiguous_gltf() -> Self {

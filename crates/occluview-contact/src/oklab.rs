@@ -1,10 +1,5 @@
-//! Oklab conversion and mixing for the color laws.
-//!
-//! Color stops are display sRGB bytes; conversion goes through linear light,
-//! and the return path clamps to the displayable gamut. The matrices are
-//! Björn Ottosson's Oklab.
+//! Oklab conversion and mixing for the color laws; stops are sRGB bytes.
 
-/// A color in Oklab, the space the stops are interpolated through.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Oklab {
     pub(super) lightness: f64,
@@ -22,7 +17,6 @@ impl Oklab {
     }
 }
 
-/// Display sRGB bytes to linear light (IEC 61966-2-1 transfer function).
 pub(super) fn srgb_to_linear(srgb: [u8; 3]) -> [f64; 3] {
     srgb.map(|channel| {
         let value = f64::from(channel) / 255.0;
@@ -47,7 +41,6 @@ pub(super) fn linear_to_srgb(linear: [f64; 3]) -> [u8; 3] {
     })
 }
 
-/// Linear-light sRGB to Oklab.
 pub(super) fn linear_to_oklab(linear: [f64; 3]) -> Oklab {
     let [red, green, blue] = linear;
     let long = 0.412_221_470_8 * red + 0.536_332_536_3 * green + 0.051_445_992_9 * blue;
@@ -61,7 +54,6 @@ pub(super) fn linear_to_oklab(linear: [f64; 3]) -> Oklab {
     }
 }
 
-/// Oklab back to linear light, clamped to the displayable gamut.
 pub(super) fn oklab_to_linear(colour: Oklab) -> [f64; 3] {
     let long = colour.lightness
         + 0.396_337_777_4 * colour.green_red

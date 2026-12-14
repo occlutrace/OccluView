@@ -1,4 +1,4 @@
-//! Registration of one scan onto another: point pairs, mark-out brush, drag
+//! Registration of one scan onto another: point pairs, exclusion brush, drag
 //! constraints, background fit, deviation overlay, and per-scene state.
 
 pub(crate) mod brush;

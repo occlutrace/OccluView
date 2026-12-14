@@ -144,7 +144,7 @@ pub(super) fn default_layer_export_name(
     format!("{stem}-edited.{}", mesh_write_extension(format))
 }
 
-pub(in crate::app) fn sanitize_filename_stem(raw: &str) -> String {
+pub(super) fn sanitize_filename_stem(raw: &str) -> String {
     let cleaned = raw
         .trim()
         .chars()

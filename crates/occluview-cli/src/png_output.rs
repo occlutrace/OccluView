@@ -1,5 +1,4 @@
-//! Atomic PNG publication for the thumbnail command: write a temporary
-//! sibling, sync it, then link or replace the destination.
+//! Atomic PNG publication: write a temporary sibling, sync it, then link or replace it.
 
 use anyhow::{Result, anyhow};
 use std::ffi::{OsStr, OsString};
@@ -30,7 +29,6 @@ pub(crate) fn write_atomically(
     image: &image::RgbaImage,
     overwrite: bool,
 ) -> Result<()> {
-    // Follow symlinks so the linked file receives the image.
     let destination = if overwrite {
         occluview_formats::resolve_overwrite_destination(path)?
     } else {
@@ -106,8 +104,7 @@ mod replace_file {
     }
 }
 
-// Windows `rename` replaces a file but cannot request a write-through move;
-// the FFI below sets `MOVEFILE_WRITE_THROUGH`.
+// Windows `rename` cannot request a write-through move; the FFI below sets it.
 #[cfg(windows)]
 mod replace_file {
     #![allow(unsafe_code)]
@@ -130,8 +127,7 @@ mod replace_file {
             .encode_wide()
             .chain(std::iter::once(0))
             .collect();
-        // SAFETY: both paths are NUL-terminated wide strings that outlive the
-        // call, and `MoveFileExW` only reads them.
+        // SAFETY: both paths are NUL-terminated wide strings that outlive the call.
         unsafe {
             MoveFileExW(
                 PCWSTR(temporary.as_ptr()),
@@ -143,8 +139,7 @@ mod replace_file {
     }
 }
 
-/// Output name when none was given. An occupied `<scan>.png` is stepped aside;
-/// only an explicit `-o` replaces a file.
+/// Output name when none was given; an occupied `<scan>.png` is stepped aside.
 pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
     let mut path = file.to_path_buf();
     path.set_extension("png");

@@ -5,9 +5,7 @@ use glam::{Quat, Vec2, Vec3};
 use super::{orientation::wrap_angle_rad, Camera};
 
 impl Camera {
-    /// Orbit around `orbit_pivot` by yaw/pitch deltas in radians; a non-finite
-    /// component leaves that angle unchanged, and a call that changes neither
-    /// angle leaves the camera unchanged.
+    /// Orbit by yaw and pitch deltas in radians; non-finite components are ignored.
     pub fn orbit_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         let yaw_changes = yaw_delta.is_finite() && yaw_delta.abs() > 0.0;
         let pitch_changes = pitch_delta.is_finite() && pitch_delta.abs() > 0.0;
@@ -27,10 +25,7 @@ impl Camera {
         self.rotate_view_center_by_orientation_change(orientation_before);
     }
 
-    /// Orbit around `orbit_pivot` using the current viewport axes instead of
-    /// fixed world axes; the deltas are in radians, a positive `pitch_delta`
-    /// moves the eye toward the current up direction, and non-finite deltas are
-    /// ignored.
+    /// Orbit about the viewport axes; a positive `pitch_delta` moves the eye toward current up.
     pub fn orbit_view_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
             return;
@@ -58,9 +53,7 @@ impl Camera {
         self.sync_yaw_pitch_from_orientation();
     }
 
-    /// Arcball orbit between two points in normalized device coordinates (+Y up);
-    /// input points outside the unit disc map to the rim, the view center rotates
-    /// around `orbit_pivot`, and there is no pole clamp.
+    /// Arcball orbit between two NDC points (+Y up); points outside the unit disc map to the rim.
     pub fn orbit_trackball(&mut self, from_ndc: Vec2, to_ndc: Vec2) {
         if !from_ndc.is_finite() || !to_ndc.is_finite() {
             return;
@@ -88,8 +81,7 @@ impl Camera {
         self.sync_yaw_pitch_from_orientation();
     }
 
-    /// Rotate `target` around `orbit_pivot` by the orientation change since
-    /// `before`.
+    /// Rotate `target` around `orbit_pivot` by the orientation change since `before`.
     pub(super) fn rotate_view_center_by_orientation_change(&mut self, before: Quat) {
         let rotation = self.resolved_orientation() * before.inverse();
         self.rotate_view_center_around_pivot(rotation);
@@ -106,7 +98,6 @@ impl Camera {
     }
 }
 
-/// Project an NDC point onto the trackball sphere; points off the sphere map to its rim.
 fn trackball_project(point: Vec2) -> Vec3 {
     let clamped = point.clamp(Vec2::splat(-1.35), Vec2::splat(1.35));
     let len_sq = clamped.length_squared();

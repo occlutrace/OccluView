@@ -1,10 +1,5 @@
 //! Golden-image and feature tests for the offscreen renderer.
-//!
-//! `golden_triangle_matches_baseline` fails when the number of channel samples
-//! that differ from the committed baseline by more than `TOLERANCE` exceeds one
-//! twentieth of the pixel count. `regenerate_golden_triangle` is `#[ignore]`d;
-//! run `cargo test -p occluview-render --test golden_image -- --ignored
-//! regenerate_golden_triangle` after an intentional shader change.
+//! Regenerate the baseline with `cargo test -p occluview-render --test golden_image -- --ignored regenerate_golden_triangle`.
 
 #![allow(clippy::expect_used)]
 
@@ -19,7 +14,6 @@ use occluview_render::{Offscreen, ThumbnailSpec};
 const TOLERANCE: u8 = 8; // per-channel diff allowed
 const TRANSPARENT_THUMBNAIL_BACKGROUND: [f64; 4] = [0.0, 0.0, 0.0, 0.0];
 
-/// Committed triangle baseline.
 const TRIANGLE_BASELINE: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/baselines/triangle.png");
 
@@ -49,7 +43,6 @@ fn default_thumbnail_background_is_transparent() {
     }
 }
 
-/// Writes the committed triangle baseline.
 #[test]
 #[ignore = "regenerates the committed golden baseline; run only after an intentional shader change"]
 fn regenerate_golden_triangle() {
@@ -74,8 +67,7 @@ fn golden_triangle_matches_baseline() {
         "rendered size differs from baseline"
     );
     let mut max_diff = 0u8;
-    // Count differing channel samples, not pixels: fewer than one sample per
-    // twenty pixels may exceed `TOLERANCE`.
+    // Count differing channel samples, not pixels.
     let mut diffs_above = 0usize;
     for (a, b) in pixels.iter().zip(baseline.iter()) {
         let d = a.abs_diff(*b);
@@ -86,7 +78,6 @@ fn golden_triangle_matches_baseline() {
             max_diff = d;
         }
     }
-    // Vendor rasterization and interpolation differ at triangle edges.
     let total_pixels = usize::from(SIZE) * usize::from(SIZE);
     let diff_basis_points = diffs_above * 10_000 / total_pixels;
     assert!(

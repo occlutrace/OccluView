@@ -1,22 +1,16 @@
 //! Format inference for thumbnail and preview input.
 //!
-//! The format probe is narrowed to the formats this build reads: 3MF packages and
-//! glTF JSON are rejected, while bytes that start with the GLB magic are kept. Text
-//! the probe does not recognize is accepted as OBJ when its first non-comment line
-//! starts with an OBJ statement keyword.
+//! 3MF and JSON glTF are rejected, GLB is kept, and text that starts like OBJ
+//! is accepted as OBJ.
 
 use occluview_formats::{FormatError, FormatKind, probe};
 
 /// Infer the format of a thumbnail render from an optional extension and bytes.
 ///
-/// `extension` may be uppercase and may start with a dot; it is normalized before the
-/// probe. `bytes` is the whole file, because binary STL is recognized by exact size.
-///
-/// A [`FormatKind::Gltf`] result means the bytes start with the GLB magic.
+/// `extension` may be uppercase and start with a dot; `bytes` is the whole file; [`FormatKind::Gltf`] means GLB.
 ///
 /// # Errors
-/// [`FormatError::Unsupported`] when the probe finds no format and the text does not
-/// look like OBJ, and for 3MF and JSON glTF, which no thumbnail reader accepts.
+/// [`FormatError::Unsupported`] when nothing matches, and for 3MF and JSON glTF.
 pub fn infer_thumbnail_format(
     extension: Option<&str>,
     bytes: &[u8],
@@ -47,8 +41,6 @@ fn unsupported(extension: &str) -> Result<FormatKind, FormatError> {
     })
 }
 
-/// Whether the first non-comment line starts with an OBJ statement keyword;
-/// only the first 64 KiB of input and 4096 bytes of that line are decoded.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
     const MAX_RECORD_BYTES: usize = 4096;
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;

@@ -2,7 +2,7 @@
 //! and which edits revoke a landed fit.
 //!
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(clippy::expect_used)]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,11 +11,11 @@ use glam::Vec3;
 use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
 
 use crate::align::worker::{AlignOutcome, AlignWorker};
-use crate::app::app_test_support::test_app;
+use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 
 use super::*;
-use super::super::test_support::app_with_a_landed_fit;
+use super::super::test_support::{app_with_a_landed_fit, candidate_result};
 
 #[test]
 fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
@@ -305,11 +305,11 @@ fn a_result_the_operator_has_overtaken_is_never_applied() {
     let generation = worker.generation();
     worker.publish_for_tests(
         generation,
-        AlignOutcome::Candidates(fit_tests::candidate_result(first)),
+        AlignOutcome::Candidates(candidate_result(first)),
     );
     worker.publish_for_tests(
         generation,
-        AlignOutcome::Candidates(fit_tests::candidate_result(second)),
+        AlignOutcome::Candidates(candidate_result(second)),
     );
     scene.drain_align_worker(&egui::Context::default());
 
@@ -724,4 +724,60 @@ fn returning_to_automatic_does_not_measure_implicitly() {
             .is_busy(),
         "and nothing is left running as if a measurement had been asked for"
     );
+}
+
+#[test]
+fn removing_a_named_layer_revokes_refined_authority() {
+    let mut app = test_app("align-remove-named-layer");
+    let mut scene = named_scene("lower", 0.0);
+    let fixed_id = scene.meshes()[0].id();
+    let moving_id = push_named_layer(&mut scene, "upper", 5.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    app.workspace.scenes[0].tools.align.tool.arm();
+    app.workspace.scenes[0]
+        .tools
+        .align
+        .tool
+        .imply_pair(&[moving_id, fixed_id]);
+    app.active_context()
+        .expect("live test scene")
+        .mark_fitted_for_tests();
+    app.workspace.scenes[0].tools.align.settings.show_deviation = true;
+    app.workspace.scenes[0].tools.align.rejected = vec![0];
+
+    let mut scene = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("scene")
+        .as_ref()
+        .clone();
+    let remove_index = scene
+        .meshes()
+        .iter()
+        .position(|entry| entry.id() == moving_id)
+        .expect("the moving layer");
+    scene.remove(remove_index);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+    let ctx = egui::Context::default();
+    ctx.run_ui(egui::RawInput::default(), |ui| {
+        let response = ui.allocate_response(egui::vec2(400.0, 400.0), egui::Sense::click());
+        let ctx = ui.ctx().clone();
+        let _ = app
+            .active_context()
+            .expect("live test scene")
+            .show_align_tool_overlay(ui, &response, false, &ctx);
+    })
+    .drop_without_applying_deltas();
+
+    assert!(
+        app.workspace.scenes[0].tools.align.fitted.is_none(),
+        "a named layer that left the scene cannot still hold a refined match"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.align.rejected.is_empty(),
+        "outlier marks indexing the departed pair must go"
+    );
+    assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
 }

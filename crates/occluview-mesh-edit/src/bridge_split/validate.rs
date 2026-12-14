@@ -23,10 +23,8 @@ pub(super) struct PreparedBridgeSplit {
 }
 
 /// Validate that one separator-disc request targets a single closed, oriented, manifold mesh.
-///
 /// # Errors
-/// Returns [`BridgeSplitError`] for an invalid request, unsupported, empty, malformed,
-/// degenerate, open, non-manifold or disconnected input.
+/// Returns [`BridgeSplitError`] for any invalid, open, non-manifold or disconnected input.
 pub fn validate_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -34,21 +32,17 @@ pub fn validate_bridge_split(
     prepare_bridge_split(mesh, request).map(|_| ())
 }
 
-/// Validate separator geometry without a source mesh. Backend adapters must call
-/// this before choosing a clipping or CSG path; the CSG disc carries no radius ceiling.
-///
+/// Validate separator geometry without a source mesh; backend adapters must call this before
+/// choosing a clipping or CSG path. The CSG disc carries no radius ceiling.
 /// # Errors
 /// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero or out-of-range geometry.
 pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), BridgeSplitError> {
     normalize_request(request).map(|_| ())
 }
 
-/// Validate one Bridge Split output part: closed, oriented and manifold per component.
-/// Returns the edge-connected component count.
-///
+/// Validate one Bridge Split output part and return its edge-connected component count.
 /// # Errors
-/// Returns [`BridgeSplitError`] for unsupported, malformed, empty, degenerate, open,
-/// non-manifold or misoriented geometry.
+/// Returns [`BridgeSplitError`] for malformed, empty, open, non-manifold or misoriented geometry.
 pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, BridgeSplitError> {
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if mesh.indices.is_empty() {
@@ -59,9 +53,8 @@ pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, Bridg
     Ok(components)
 }
 
-/// Validate a closed target mesh and its request; returns the normalized request
-/// and the canonical topology for clipping (indexed when closed and manifold,
-/// position-welded otherwise).
+/// Validate a closed target mesh and its request; returns the normalized request and the
+/// canonical clipping topology (position-welded unless closed and manifold).
 pub(super) fn prepare_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -70,7 +63,7 @@ pub(super) fn prepare_bridge_split(
     if mesh.indices.is_empty() {
         return Err(BridgeSplitError::EmptyInput);
     }
-    // Normals are derived; the split repairs them on its working copy, so a stale source normal is not fatal.
+    // Normals are derived; a stale source normal is not fatal.
     validate_vertex_positions_and_uvs(mesh)?;
     let request = normalize_request(request)?;
     let (topology, components) = validate_closed_topology(mesh)?;
@@ -150,8 +143,8 @@ fn closed_manifold_component_count(
     Ok(components)
 }
 
-/// Faces with at least two identical vertex indices; zero-area faces with
-/// distinct indices are rejected by `validate_closed_topology` before this check.
+/// Faces with at least two identical vertex indices; zero-area faces with distinct indices
+/// are rejected earlier.
 fn repeated_index_face_count(topology: &CanonicalTopology) -> usize {
     topology
         .indices()
@@ -256,8 +249,8 @@ pub(super) fn validate_output(
         })
 }
 
-/// Check that the gap between the two parts reaches `kerf_mm` within a position
-/// tolerance. Precondition: `request` was accepted by `normalize_request`.
+/// Check that the gap reaches `kerf_mm` within a position tolerance; `request` must have
+/// passed `normalize_request`.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,
@@ -278,9 +271,7 @@ pub(super) fn validate_separation(
     Ok(())
 }
 
-/// Gap-comparison tolerance in millimeters for `f32` vertex positions:
-/// `8 * f32::EPSILON` times the larger of the combined bounding diagonal and
-/// 1 mm, plus `1.0e-7` mm.
+/// Gap-comparison tolerance in millimeters for `f32` vertex positions.
 fn local_resolution_tolerance(part_a: &MeshEditBuffers, part_b: &MeshEditBuffers) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);

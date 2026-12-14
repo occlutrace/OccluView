@@ -172,8 +172,23 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Toggle lasso selection. Arming it aborts a sculpt stroke, disarms the sculpt
-    /// tool, and drops any in-progress selection drag.
+    /// Shared side effects of changing a selection mode: abort the sculpt stroke,
+    /// disarm the sculpt tool, drop the drag, and report the new state.
+    fn apply_selection_mode_change(
+        &mut self,
+        ctx: &egui::Context,
+        armed: bool,
+        on: crate::i18n::MessageId,
+        off: crate::i18n::MessageId,
+    ) {
+        self.abort_sculpt_stroke();
+        self.tools.sculpt.disarm();
+        self.document.mesh_selection_drag = None;
+        self.render.invalidation.overlay_tools_changed();
+        self.scene_ui.status_message = Some(self.ui.locale.tr(if armed { on } else { off }));
+        ctx.request_repaint();
+    }
+
     fn toggle_lasso_mode(&mut self, ctx: &egui::Context) {
         if !self
             .document
@@ -182,24 +197,15 @@ impl SceneContext<'_> {
         {
             return;
         }
-        self.abort_sculpt_stroke();
-        self.tools.sculpt.disarm();
-        self.document.mesh_selection_drag = None;
-        self.render.invalidation.overlay_tools_changed();
-        self.scene_ui.status_message = Some(if self.document.edit_mode.lasso_armed() {
-            self.ui
-                .locale
-                .tr(crate::i18n::message_id!("sculpt-lasso-armed"))
-        } else {
-            self.ui
-                .locale
-                .tr(crate::i18n::message_id!("sculpt-lasso-off"))
-        });
-        ctx.request_repaint();
+        let armed = self.document.edit_mode.lasso_armed();
+        self.apply_selection_mode_change(
+            ctx,
+            armed,
+            crate::i18n::message_id!("sculpt-lasso-armed"),
+            crate::i18n::message_id!("sculpt-lasso-off"),
+        );
     }
 
-    /// Toggle object selection. Arming it aborts a sculpt stroke, disarms the sculpt
-    /// tool, and drops any in-progress selection drag.
     fn toggle_object_select_mode(&mut self, ctx: &egui::Context) {
         if !self
             .document
@@ -208,20 +214,13 @@ impl SceneContext<'_> {
         {
             return;
         }
-        self.abort_sculpt_stroke();
-        self.tools.sculpt.disarm();
-        self.document.mesh_selection_drag = None;
-        self.render.invalidation.overlay_tools_changed();
-        self.scene_ui.status_message = Some(if self.document.edit_mode.object_mode() {
-            self.ui
-                .locale
-                .tr(crate::i18n::message_id!("sculpt-object-on"))
-        } else {
-            self.ui
-                .locale
-                .tr(crate::i18n::message_id!("sculpt-object-off"))
-        });
-        ctx.request_repaint();
+        let armed = self.document.edit_mode.object_mode();
+        self.apply_selection_mode_change(
+            ctx,
+            armed,
+            crate::i18n::message_id!("sculpt-object-on"),
+            crate::i18n::message_id!("sculpt-object-off"),
+        );
     }
 
     fn handle_mesh_editor_ui_action(
@@ -413,7 +412,7 @@ impl SceneContext<'_> {
 
     /// Undo (`redo == false`) or redo the last mesh edit and commit the draft.
     /// Shared by the panel buttons and the Ctrl+Z / Ctrl+Y shortcuts.
-    pub(in crate::app) fn apply_history_navigation(&mut self, redo: bool, ctx: &egui::Context) {
+    pub(super) fn apply_history_navigation(&mut self, redo: bool, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
             if self.tools.sculpt.stroke.is_some() {
                 self.tools.sculpt.pending_history = Some(redo);
@@ -488,4 +487,4 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod editor_tests;
+mod tests;

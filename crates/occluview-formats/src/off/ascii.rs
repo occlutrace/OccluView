@@ -1,6 +1,4 @@
-//! ASCII OFF reader: `OFF` header, counts, `x y z` vertices, and n-gon faces.
-//! Faces with fewer than three corners are skipped; larger faces are
-//! fan-triangulated.
+//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces.
 
 use glam::Vec3;
 
@@ -16,9 +14,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         reason: "file is not valid UTF-8".to_string(),
     })?;
     let mut lines = text.lines();
-    // Counts may follow the keyword or sit on the next line.
     let first = lines.next().unwrap_or_default();
-    // A `ST` marker between `OFF` and the counts is skipped.
     let keyword_tail = first
         .trim_start()
         .strip_prefix("OFF")
@@ -142,8 +138,6 @@ impl<'a> Lexer<'a> {
             if let Some(t) = self.tokens.next() {
                 return Ok(t);
             }
-            // End of input. The token stream tracks no byte position, so both
-            // counts stay 0 here and at the counts line.
             let line = self.lines.next().ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
                 expected: 0,

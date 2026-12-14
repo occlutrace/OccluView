@@ -13,12 +13,8 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 /// Write a mesh to a newly created file; an existing path is an error.
-///
 /// # Errors
-///
-/// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created,
-/// written, or published. An existing `path` reports [`FormatError::Io`] with
-/// [`std::io::ErrorKind::AlreadyExists`].
+/// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created, written, or published; an existing `path` reports [`FormatError::Io`] with [`std::io::ErrorKind::AlreadyExists`].
 pub fn write_mesh_to_new_file(
     path: &Path,
     mesh: &Mesh,
@@ -28,11 +24,8 @@ pub fn write_mesh_to_new_file(
     write_via_temp(path, mesh, format, options, true)
 }
 
-/// Write a mesh over the file at `path`, creating it when absent. The export is staged
-/// beside the resolved target and moved into place; a symlink is followed to its target.
-///
+/// Write a mesh over the file at `path`, creating it when absent; a symlink is followed to its target.
 /// # Errors
-///
 /// Returns [`FormatError`] when the format cannot represent the mesh or the destination cannot be resolved, written, or replaced.
 pub fn write_mesh_overwrite(
     path: &Path,
@@ -43,8 +36,7 @@ pub fn write_mesh_overwrite(
     write_via_temp(path, mesh, format, options, false)
 }
 
-/// Stage the export in a sibling temporary, sync it, and publish it to `path`;
-/// any failure removes the temporary before returning.
+/// Stage the export in a sibling temporary, sync it, publish it to `path`, removing it on failure.
 fn write_via_temp(
     path: &Path,
     mesh: &Mesh,
@@ -97,7 +89,6 @@ fn write_via_temp(
     Ok(report)
 }
 
-/// Write to `file`, flush the buffer, and sync the file before returning.
 fn write_mesh_to_sink(
     file: File,
     mesh: &Mesh,

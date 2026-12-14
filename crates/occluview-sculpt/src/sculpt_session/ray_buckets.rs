@@ -1,7 +1,6 @@
 use super::DVec3;
 
 type GridCell = (i32, i32, i32);
-/// Inclusive `(low, high)` grid-cell range covered by a triangle's AABB.
 pub(super) type CellSpan = (GridCell, GridCell);
 
 /// Maximum triangle-to-cell references in the ray index; excess spans spill.
@@ -14,7 +13,6 @@ fn cells_in_span(span: CellSpan) -> impl Iterator<Item = GridCell> {
     })
 }
 
-/// Count an inclusive span without visiting it; `None` if it overflows or is out of range.
 fn span_cell_count(span: CellSpan) -> Option<usize> {
     let extent = |low: i32, high: i32| {
         u64::try_from(
@@ -31,7 +29,6 @@ fn span_cell_count(span: CellSpan) -> Option<usize> {
     usize::try_from(cells).ok()
 }
 
-/// Grid coordinate of a point, or `None` when non-finite or outside `i32`.
 fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
     let coordinate = ((value - origin) / cell).floor();
     if !coordinate.is_finite()
@@ -43,21 +40,19 @@ fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
     Some(coordinate as i32)
 }
 
-/// Triangle bucket grid for raycasts; broad or unrepresentable spans spill to exact tests.
 pub(super) struct TriBuckets {
     /// Cell edge length in millimetres; must be positive, else every span spills.
     pub(super) cell_size_mm: f64,
     pub(super) origin_mm: DVec3,
     pub(super) min_cell: GridCell,
     pub(super) max_cell: GridCell,
-    /// Per-axis count of occupied cells at each coordinate.
+    /// Per-axis count of occupied cells.
     pub(super) occupied_axes: [std::collections::BTreeMap<i32, usize>; 3],
     pub(super) cell_triangles: crate::hash::FxHashMap<GridCell, Vec<u32>>,
     /// Per triangle, its regular cell span; `None` means it is scanned from `spilled_triangles`.
     pub(super) triangle_cells: Vec<Option<CellSpan>>,
     /// Ascending live triangle ids not represented in `cell_triangles`.
     pub(super) spilled_triangles: Vec<u32>,
-    /// Total triangle-to-cell references in `cell_triangles`.
     bucket_references: usize,
     /// Test-only: buckets scanned by the last batch removal.
     #[cfg(test)]
@@ -65,7 +60,6 @@ pub(super) struct TriBuckets {
 }
 
 impl TriBuckets {
-    /// Build the index over one mesh; `cell` is the edge length in millimetres.
     pub(super) fn build(verts: &[f32], tris: &[u32], cell: f64) -> TriBuckets {
         let mut lo = DVec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let v = |i: u32| {
@@ -101,7 +95,6 @@ impl TriBuckets {
         grid
     }
 
-    /// Room for `triangles` appended faces, including the worst-case spill ids.
     pub(super) fn reserve_growth(&mut self, triangles: usize) {
         self.triangle_cells.reserve(triangles);
         self.spilled_triangles.reserve(triangles);
@@ -152,7 +145,6 @@ impl TriBuckets {
         )
     }
 
-    /// Count a cell becoming occupied or empty on the axis bounds.
     fn note_occupancy(&mut self, cell: GridCell, occupied: bool) {
         for (axis, coordinate) in [cell.0, cell.1, cell.2].into_iter().enumerate() {
             if occupied {
@@ -185,7 +177,6 @@ impl TriBuckets {
         debug_assert!(self.bucket_references <= MAX_BUCKET_REFERENCES);
     }
 
-    /// Remove selected ids from `cells`, compacting each affected bucket once.
     fn remove_triangles_from_cells(
         &mut self,
         cells: &[GridCell],
@@ -238,7 +229,6 @@ impl TriBuckets {
         }
     }
 
-    /// Index a triangle only if its span fits the remaining reference budget; else spill it.
     fn try_index_triangle(
         &mut self,
         triangle: u32,
@@ -259,7 +249,6 @@ impl TriBuckets {
         Some(span)
     }
 
-    /// Re-stamp changed triangles, releasing the old batch before reassigning.
     pub(super) fn update_triangles(&mut self, verts: &[f32], tris: &[u32], triangles: &[u32]) {
         let mut touched = triangles.to_vec();
         touched.sort_unstable();
@@ -320,7 +309,6 @@ impl TriBuckets {
         self.refresh_occupied_bounds();
     }
 
-    /// Index appended triangles in `first_new..live_tris`; the allocated tail may hold stale triples.
     pub(super) fn insert_triangles(
         &mut self,
         verts: &[f32],
@@ -340,7 +328,6 @@ impl TriBuckets {
         self.refresh_occupied_bounds();
     }
 
-    /// Forget every triangle at or past `from_id`; the caller truncates its index buffer.
     pub(super) fn drop_triangles(&mut self, from_id: u32) {
         let from = (from_id as usize).min(self.triangle_cells.len());
         #[cfg(test)]
@@ -372,7 +359,6 @@ impl TriBuckets {
         self.refresh_occupied_bounds();
     }
 
-    /// Reconcile the dense grid after topology history replay.
     pub(super) fn reconcile_history(
         &mut self,
         verts: &[f32],

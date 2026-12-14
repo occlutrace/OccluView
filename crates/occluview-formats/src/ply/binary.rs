@@ -1,10 +1,6 @@
 //! PLY binary data reader for little- and big-endian files. Vertex and face
-//! properties are routed as in [`super::ascii`]; an unknown element is refused
-//! even when its row width is known, while the ASCII reader skips one with only
-//! scalar properties.
-// Scalars narrow into the mesh's f32 fields; list counts and indices are range-checked and
-// color channels declared as integers are clamped to 0..=255. A color property declared as
-// float is ignored.
+//! properties are routed as in [`super::ascii`]; an unknown element is refused.
+// Scalars narrow into f32 fields; list counts and indices are range-checked.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -19,7 +15,6 @@ use super::plan::FieldPlan;
 use super::FaceTexCoords;
 use crate::error::FormatError;
 
-/// Read a little-endian binary PLY, choosing how vertex normals are produced.
 pub(super) fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -27,7 +22,6 @@ pub(super) fn read_le_shaded(
     read_endian(parsed, Endian::Little, shading)
 }
 
-/// Read a big-endian binary PLY, choosing how vertex normals are produced.
 pub(super) fn read_be_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -113,7 +107,6 @@ impl<'a> Cursor<'a> {
         })
     }
 
-    /// Read exactly one byte.
     fn take_byte(&mut self) -> Result<u8, FormatError> {
         Ok(*self
             .take(1)?
@@ -125,7 +118,6 @@ impl<'a> Cursor<'a> {
             })?)
     }
 
-    /// Read exactly N bytes as a fixed-size array.
     fn take_array<const N: usize>(&mut self) -> Result<[u8; N], FormatError> {
         self.take(N)?
             .try_into()
@@ -204,7 +196,6 @@ fn read_endian(
         builder_init.as_point_cloud()
     };
 
-    // Face `texcoord` lists are collected and applied after all elements.
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
     for element in &parsed.elements {
         match element.name.as_str() {
@@ -309,8 +300,7 @@ fn read_faces(
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
 ) -> Result<(), FormatError> {
-    // Locate the `vertex_indices` list by name. Every list is consumed so the
-    // next row's bytes line up.
+    // Every list is consumed so the next row's bytes line up.
     let indices_prop_idx = element
         .properties
         .iter()
@@ -330,8 +320,7 @@ fn read_faces(
         });
     }
 
-    // A row must consume at least one byte, so a nonzero count with no property
-    // is refused.
+    // A row must consume at least one byte, so a nonzero count with no property is refused.
     if element.properties.is_empty() {
         if element.count == 0 {
             return Ok(());
@@ -346,7 +335,6 @@ fn read_faces(
         });
     }
 
-    // Scratch space reused per row.
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
     let texcoord_prop_idx = element
@@ -355,8 +343,7 @@ fn read_faces(
         .position(|p| matches!(p, Property::List { name, .. } if name == "texcoord"));
 
     for _ in 0..element.count {
-        // Consume every declared property in order; only indices and texcoords
-        // are kept.
+        // Consume every declared property in order; only indices and texcoords are kept.
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
@@ -367,7 +354,6 @@ fn read_faces(
                 Property::List { count_ty, elem_ty, .. } => {
                     let poly_n = read_u32_field(cursor, *count_ty)?;
                     if i == indices_prop_idx {
-                        // Read every corner before fan-triangulating.
                         for _ in 0..poly_n {
                             corners.push(read_u32_field(cursor, *elem_ty)?);
                         }
@@ -385,7 +371,6 @@ fn read_faces(
                             });
                         }
                     } else {
-                        // Discard non-geometry lists.
                         for _ in 0..poly_n {
                             let _ = cursor.read_scalar(*elem_ty)?;
                         }

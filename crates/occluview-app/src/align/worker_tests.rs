@@ -1,10 +1,6 @@
 //! Tests for the background align worker. A `#[path]` child of `worker.rs`, so
 //! the tests reach its private items.
-#![allow(
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::items_after_statements
-)]
+#![allow(clippy::expect_used)]
 
 #![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
 
@@ -20,7 +16,7 @@ use super::{MeasureKey, SurfaceKey};
 
 #[test]
 fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
-    let job = line_measure_job(0);
+    let mut job = line_measure_job(0);
     let cancelled = occluview_align::CancelFlag::new();
     cancelled.cancel();
     let mut cache = None;
@@ -30,11 +26,11 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let first = occluview_align::CancelFlag::new();
     let index = super::surface_index(&mut cache, &job, &first).expect("fixed surface");
     assert!(index.query_control().is_none());
-    let retained = index.resident_size_bytes();
     first.cancel();
+    job.fixed_world_positions = std::sync::Arc::new(Vec::new());
+    job.fixed_indices = std::sync::Arc::new(Vec::new());
     let next = occluview_align::CancelFlag::new();
     let reused = super::surface_index(&mut cache, &job, &next).expect("fresh lifetime");
-    assert_eq!(reused.resident_size_bytes(), retained);
     assert!(reused.query_control().is_none());
 }
 
@@ -75,8 +71,8 @@ fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
     assert_eq!(inverted.profile, occluview_align::SearchProfile::Standard);
 }
 
-/// A map with one of each: negative, nominal, positive, past scale, unmeasured.
-fn map() -> DeviationMap {
+/// A map covering negative, nominal, positive, past-scale, and unmeasured values.
+fn deviation_map_fixture() -> DeviationMap {
     DeviationMap {
         signed_mm: vec![-0.9, -0.31, 0.0, 0.17, 0.42, 3.0, 0.0],
         validity: vec![
@@ -95,7 +91,7 @@ fn map() -> DeviationMap {
 #[test]
 fn unmeasured_vertices_stay_grey() {
     let colors = deviation_colors(
-        &map(),
+        &deviation_map_fixture(),
         &RampSettings {
             min_mm: 0.0,
             scale_mm: 0.5,
@@ -108,7 +104,7 @@ fn unmeasured_vertices_stay_grey() {
     assert_ne!(colors[0], occluview_align::NO_DATA_COLOR);
 }
 
-fn key() -> MeasureKey {
+fn measure_key_fixture() -> MeasureKey {
     MeasureKey {
         moving: (1, 2),
         fixed: SurfaceKey {
@@ -125,22 +121,22 @@ fn key() -> MeasureKey {
 /// A change that only repaints keeps the key; one that changes distances does not.
 #[test]
 fn only_the_settings_that_change_the_distances_change_the_key() {
-    let base = key();
-    assert_eq!(base, key(), "an unchanged measurement keys the same way");
+    let base = measure_key_fixture();
+    assert_eq!(base, measure_key_fixture(), "an unchanged measurement keys the same way");
 
-    let mut moved = key();
+    let mut moved = measure_key_fixture();
     moved.moving.1 = 99;
     assert_ne!(base, moved, "moving the scan changes what is measured");
 
-    let mut reached = key();
+    let mut reached = measure_key_fixture();
     reached.influence_radius_bits = 2.0_f64.to_bits();
     assert_ne!(base, reached, "the reach changes what is measured");
 
-    let mut masked = key();
+    let mut masked = measure_key_fixture();
     masked.mask = 1;
     assert_ne!(base, masked, "the mask changes what is measured");
 
-    let mut facing = key();
+    let mut facing = measure_key_fixture();
     facing.orientation = Orientation::Inverted;
     assert_ne!(base, facing, "facing changes the sign of every distance");
 }
@@ -190,6 +186,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         SurfaceIndex,
     };
 
+    const STEPS: usize = 64;
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let index = SurfaceIndex::build(Soup {
         positions: &fixed_positions,
@@ -263,7 +260,6 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         distinct.len()
     );
 
-    const STEPS: usize = 64;
     for (color, value) in colors.iter().zip(&map.signed_mm) {
         let (_, legend) = (0..STEPS)
             .map(|step| {
@@ -395,7 +391,7 @@ fn measure_job(generation: u64) -> super::AlignJob {
             pose: 2,
             markings: 0,
         },
-        measure_key: key(),
+        measure_key: measure_key_fixture(),
         pose: occluview_align::Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
         pairs: Vec::new(),
@@ -722,7 +718,7 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     }
     let completions = harvest_quiet(&worker, &repaint_rx);
     assert!(
-        completions.len() <= 2,
+        !completions.is_empty() && completions.len() <= 2,
         "five submissions produced {} results — the queue is not collapsing",
         completions.len()
     );

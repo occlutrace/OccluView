@@ -25,7 +25,6 @@ pub(super) fn split_edges(
                 .iter()
                 .map(|&(_, triangle)| (triangle_area_f64(mesh, triangle), triangle))
                 .collect();
-            // Largest area first; ties break on the lower triangle index.
             faces.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
             for &(_, triangle) in &faces[2..] {
                 detach.push((triangle, a));

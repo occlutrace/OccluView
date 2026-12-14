@@ -1,8 +1,13 @@
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::sync::Arc;
 
 use eframe::egui;
+use glam::DAffine3;
+use occluview_align::{
+    search_alignment, AlignmentInput, AlignmentSearchResult, MeshInput, Rigid, SearchControl,
+    SearchSettings, Soup,
+};
 use occluview_core::SceneMeshId;
 
 use crate::align::worker::AlignOutcome;
@@ -10,8 +15,8 @@ use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 use crate::app::SceneContext;
 
-/// A live scene with an armed tool, one named pair, and a landed refined match.
-pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
+/// A live scene with an armed tool and one implied moving/fixed pair.
+pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);
     let mut scene = named_scene("lower", 0.0);
     let fixed_id = scene.meshes()[0].id();
@@ -23,6 +28,12 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
         .align
         .tool
         .imply_pair(&[moving_id, fixed_id]);
+    (app, moving_id, fixed_id)
+}
+
+/// A live scene with an armed tool, one named pair, and a landed refined match.
+pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
+    let (mut app, moving_id, fixed_id) = app_with_a_pair(name);
     app.active_context()
         .expect("live test scene")
         .mark_fitted_for_tests();
@@ -32,6 +43,34 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
         .expect("live test scene")
         .align_worker_mut();
     (app, moving_id, fixed_id)
+}
+
+/// A search result whose best pose is `pose`.
+pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
+    let soup = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    let mesh = MeshInput {
+        soup,
+        world_from_local: DAffine3::IDENTITY,
+        revision: 1,
+    };
+    let input = AlignmentInput {
+        moving: mesh,
+        fixed: mesh,
+        landmarks: &[],
+        seeds: &[],
+    };
+    let mut result = search_alignment(
+        &input,
+        &SearchSettings::default(),
+        &SearchControl::default(),
+    )
+    .unwrap();
+    result.candidates[0].pose = pose;
+    result
 }
 
 impl SceneContext<'_> {

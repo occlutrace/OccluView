@@ -4,7 +4,6 @@ use super::super::{
     egui, EditModeCommand, LayerContextAction, LayerContextApply, LayerContextRequest, Scene,
 };
 use super::apply_visible_selected_face_mesh_edit_action_for_test;
-use super::repair::{apply_layer_repair_action, LayerRepairOutcome};
 use super::selection_ops::apply_selection_action;
 use super::undo_redo::apply_layer_undo;
 use super::whole_mesh::apply_layer_mesh_edit_action;
@@ -173,6 +172,55 @@ fn apply_batch(
     let result = apply_visible_selected_face_mesh_edit_action_for_test(scene, edit_mode, action);
     assert!(result.is_ok(), "visible batch edit failed: {result:?}");
     result.ok().map(|outcome| outcome.apply)
+}
+
+/// Triangulated `cols`x`rows` quad grid on a gentle paraboloid.
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::expect_used
+)]
+fn grid_mesh(cols: usize, rows: usize) -> Mesh {
+    let mut vertices = Vec::with_capacity((cols + 1) * (rows + 1));
+    for y in 0..=rows {
+        for x in 0..=cols {
+            let fx = x as f32;
+            let fy = y as f32;
+            let fz = 0.01 * (fx * fx + fy * fy);
+            vertices.push(Vertex::at(Vec3::new(fx, fy, fz)));
+        }
+    }
+    let stride = cols + 1;
+    let mut indices = Vec::with_capacity(2 * cols * rows * 3);
+    for y in 0..rows {
+        for x in 0..cols {
+            let a = (y * stride + x) as u32;
+            let b = a + 1;
+            let c = a + stride as u32;
+            let d = c + 1;
+            indices.extend_from_slice(&[a, b, c, b, d, c]);
+        }
+    }
+    Mesh::new(Some("grid".into()), vertices, indices).expect("valid grid mesh")
+}
+
+fn scene_with_mesh(mesh: Mesh) -> Scene {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    scene
+}
+
+/// Expand a mesh into STL-style soup: three fresh vertices per triangle.
+/// Separate must weld it back to the true island count before splitting.
+#[expect(clippy::cast_possible_truncation, clippy::expect_used)]
+fn explode_mesh_to_soup(mesh: &Mesh) -> Mesh {
+    let mut vertices = Vec::with_capacity(mesh.indices().len());
+    let mut indices = Vec::with_capacity(mesh.indices().len());
+    for &vi in mesh.indices() {
+        indices.push(vertices.len() as u32);
+        vertices.push(mesh.vertices()[vi as usize]);
+    }
+    Mesh::new(Some("soup".into()), vertices, indices).expect("valid soup mesh")
 }
 
 #[test]
@@ -459,9 +507,8 @@ fn visible_selection_batch_cut_and_separate_keep_deterministic_source_order() {
 
 mod commit;
 mod context;
-
 mod holes;
 mod operations;
+mod repair;
 mod structural;
-#[path = "tests/repair_tests.rs"]
-mod repair_tests;
+mod structural_perf;

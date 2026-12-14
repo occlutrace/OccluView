@@ -1,5 +1,6 @@
-//! Cached flat vertex arrays keyed by geometry and pose, and painted vertex buffers
-//! keyed by geometry, for fit, contact and overlay work.
+//! Geometry caches for fit, contact and overlay work: flat vertex arrays and triangle indices
+//! keyed by geometry (world positions also by pose), and painted vertex buffers keyed by
+//! geometry.
 
 use std::sync::Arc;
 
@@ -21,13 +22,13 @@ pub(crate) fn transform_key(transform: Affine3A) -> u64 {
     key
 }
 
-type Slot<K, T> = Vec<(K, Arc<T>)>;
+type Entries<K, T> = Vec<(K, Arc<T>)>;
 
 #[derive(Default)]
 pub(crate) struct AlignGeometry {
-    local: Slot<u64, Vec<f32>>,
-    world: Slot<(u64, u64), Vec<f32>>,
-    indices: Slot<u64, Vec<u32>>,
+    local: Entries<u64, Vec<f32>>,
+    world: Entries<(u64, u64), Vec<f32>>,
+    indices: Entries<u64, Vec<u32>>,
 }
 
 impl AlignGeometry {
@@ -79,19 +80,19 @@ impl AlignGeometry {
 /// Return the array cached under `key`, or build it; keeps at most `SLOTS`
 /// entries and drops the least recently used.
 fn remember_keyed<K: PartialEq + Copy, T, F: FnOnce() -> T>(
-    slots: &mut Slot<K, T>,
+    entries: &mut Entries<K, T>,
     key: K,
     make: F,
 ) -> Arc<T> {
-    if let Some(at) = slots.iter().position(|(cached, _)| *cached == key) {
-        let hit = slots.remove(at);
+    if let Some(at) = entries.iter().position(|(cached, _)| *cached == key) {
+        let hit = entries.remove(at);
         let shared = Arc::clone(&hit.1);
-        slots.insert(0, hit);
+        entries.insert(0, hit);
         return shared;
     }
     let fresh = Arc::new(make());
-    slots.insert(0, (key, Arc::clone(&fresh)));
-    slots.truncate(SLOTS);
+    entries.insert(0, (key, Arc::clone(&fresh)));
+    entries.truncate(SLOTS);
     fresh
 }
 
@@ -101,6 +102,7 @@ struct PaintedSlot {
     vertices: Vec<Vertex>,
 }
 
+/// Painted copies of up to two meshes, so both scans of a pair can hold a mark overlay at once.
 #[derive(Default)]
 pub(crate) struct PaintedVertexCache {
     slots: [PaintedSlot; 2],
@@ -187,4 +189,3 @@ impl PaintedVertexCache {
 #[cfg(test)]
 #[path = "geometry_cache_tests.rs"]
 mod tests;
-

@@ -1,6 +1,4 @@
-//! Confidence classes from independent geometric support and information (Gelfand
-//! et al., Geometrically Stable Sampling for the ICP Algorithm, 3DIM 2003). Cutoffs
-//! are engineering criteria, not probabilities or clinical certification.
+//! Confidence classes from geometric support and information; cutoffs are engineering criteria.
 
 use crate::{
     AlignmentCandidate, CandidateEvidence, Completion, Confidence, EvidenceReason, InputCheck,
@@ -34,8 +32,6 @@ fn push_reason(candidate: &mut AlignmentCandidate, evidence_reason: EvidenceReas
     }
 }
 
-/// Support metrics of one candidate: overlap fraction, common area, cell count and
-/// residual; `from_evidence` returns `None` when one is missing or out of range.
 pub(crate) struct Support {
     overlap: f64,
     area: f64,
@@ -56,7 +52,6 @@ impl Support {
         })
     }
 
-    /// True when every support cutoff is met; below it a candidate cannot reach `Verified`.
     pub(crate) fn sufficient(&self) -> bool {
         self.overlap >= 0.20
             && self.area >= 25.

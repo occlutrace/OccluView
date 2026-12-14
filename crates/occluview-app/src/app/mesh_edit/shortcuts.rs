@@ -6,7 +6,8 @@ use crate::layer_actions::LayerContextAction;
 use crate::mesh_editor::overlay::EditorTab;
 
 impl SceneContext<'_> {
-    /// Skips the dialog check; the guarded entry handles it.
+    /// Runs the edit hotkeys without the guards in `handle_edit_shortcuts`:
+    /// input ownership, modal dialogs, keyboard focus and the bridge tool.
     pub(in crate::app) fn handle_edit_shortcuts_unguarded(&mut self, ctx: &egui::Context) {
         // Sculpt hotkeys first so they claim the digit keys.
         if self.handle_sculpt_hotkeys(ctx) {

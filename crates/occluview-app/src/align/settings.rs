@@ -2,6 +2,7 @@ use occluview_align::{DeviationSettings, Orientation, RampMode, RampSettings};
 
 pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
 const DISPLAY_MIN_MM: f64 = 0.0;
+/// Lowest display range the panel accepts, in millimeters.
 pub(crate) const WORKING_SCALE_MIN_MM: f64 = 0.0;
 pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 
@@ -11,9 +12,9 @@ pub(crate) struct AlignSettings {
     pub(crate) orientation: Orientation,
     pub(crate) scale_mm: f64,
     pub(crate) min_display_mm: f64,
-    /// Tolerance band the statistics report, in millimetres.
+    /// Tolerance band the statistics report, in millimeters.
     pub(crate) tolerance_mm: f64,
-    /// Steps per side for a banded ramp; `None` is continuous.
+    /// Band count of the align ramp; the heatmap conversion passes `None`.
     pub(crate) bands: Option<u32>,
     pub(crate) ramp_mode: RampMode,
     pub(crate) show_deviation: bool,
@@ -54,7 +55,7 @@ impl AlignSettings {
         }
     }
 
-    /// Display range in millimetres, clamped to the working maximum; NaN falls back to the default.
+    /// Display range in millimeters, clamped to the working maximum; NaN falls back to the default.
     pub(in crate::align) fn display_limits(self) -> (f64, f64) {
         let scale_mm = if self.scale_mm.is_nan() {
             DISPLAY_MAX_MM
@@ -83,7 +84,7 @@ impl AlignSettings {
     }
 }
 
-/// Whether a settings edit makes a landed fit's map stale.
+/// Whether an optimizer input changed, so a landed fit and its map no longer apply.
 pub(crate) fn fit_inputs_changed(before: AlignSettings, after: AlignSettings) -> bool {
     before.influence_radius_mm.to_bits() != after.influence_radius_mm.to_bits()
         || before.orientation != after.orientation

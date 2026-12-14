@@ -1,9 +1,10 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
 
 use super::region_color;
 use crate::align::brush::{AlignBrush, BrushTarget};
 use crate::align::markings::MARKED_OUT_COLOR;
 use crate::app::align::display::AlignOverlay;
+use crate::app::align::test_support::candidate_result;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
@@ -53,7 +54,7 @@ fn closing_an_unmarked_brush_requests_the_authorized_map_again() {
     assert!(scene.apply_deviation_colors(vec![[40, 90, 160, 255]; 3]));
     scene.tools.align.brush.set_armed(true);
     scene.refresh_marks_overlay();
-    assert!(!scene.tools.align.markings.any());
+    assert!(!scene.tools.align.markings.has_any_mask());
     assert_eq!(scene.tools.align.overlay, AlignOverlay::Nothing);
     assert!(scene.tools.align.fitted.is_some());
     assert!(scene.tools.align.settings.show_deviation);
@@ -135,12 +136,12 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
     let mut scene = app.active_context().expect("live scene");
     assert!(ctx.input(|input| input.pointer.primary_down()));
     assert!(
-        scene.tools.align.markings.any(),
+        scene.tools.align.markings.has_any_mask(),
         "the held brush must paint a region"
     );
     scene.align_worker_mut().publish_for_tests(
         generation,
-        AlignOutcome::Candidates(crate::app::align::results::fit_tests::candidate_result(
+        AlignOutcome::Candidates(candidate_result(
             Rigid::new(DQuat::IDENTITY, DVec3::X),
         )),
     );
@@ -151,7 +152,7 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
         "the fit with the old mask cannot move the scan while painting"
     );
     assert_eq!(scene.document.edit_mode.undo_len(), 0);
-    assert!(scene.tools.align.markings.any());
+    assert!(scene.tools.align.markings.has_any_mask());
 }
 
 #[test]
@@ -223,7 +224,7 @@ fn a_coalesced_brush_tap_paints_without_placing_a_landmark() {
     let scene = app.active_context().expect("live scene");
     assert!(!ctx.input(|input| input.pointer.primary_down()));
     assert!(
-        scene.tools.align.markings.any(),
+        scene.tools.align.markings.has_any_mask(),
         "a complete brush tap must paint a region"
     );
     assert!(
@@ -409,7 +410,7 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
         "the fit the map described is revoked with it"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.markings.any(),
+        app.workspace.scenes[0].tools.align.markings.has_any_mask(),
         "the operator's markings survive the map's removal"
     );
     assert!(

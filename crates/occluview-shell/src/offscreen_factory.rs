@@ -1,7 +1,4 @@
-//! Process-wide offscreen renderer for the preview pane.
-//!
-//! The first preview creates the renderer and later previews reuse it; a failed
-//! render discards it so the next load builds a fresh device.
+//! Process-wide offscreen renderer for the preview pane; a failed render discards it.
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -9,7 +6,7 @@ use occluview_render::Offscreen;
 
 use crate::ShellError;
 
-/// Whether this build should try a hardware adapter first; unit tests use the software rasterizer so they do not need a GPU.
+/// Whether to try a hardware adapter first; unit tests use the software rasterizer.
 const fn should_prefer_hardware_offscreen() -> bool {
     !cfg!(test)
 }
@@ -22,7 +19,6 @@ fn create_shell_offscreen() -> Result<Offscreen, ShellError> {
     pollster::block_on(Offscreen::new()).map_err(Into::into)
 }
 
-/// Try a hardware renderer and keep it only if a test draw lands.
 fn hardware_offscreen_that_draws() -> Option<Offscreen> {
     if !should_prefer_hardware_offscreen() {
         return None;
@@ -42,8 +38,6 @@ fn shared_shell_offscreen_slot() -> &'static Mutex<Option<Arc<Offscreen>>> {
 }
 
 /// The process-wide renderer, created on first use.
-///
-/// A poisoned lock is recovered because the slot holds only an optional handle.
 pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
     let mut slot = shared_shell_offscreen_slot()
         .lock()
@@ -57,7 +51,6 @@ pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-/// Create the shared renderer now; a failure is ignored because the first real load retries.
 pub(crate) fn prewarm_shared_shell_offscreen() {
     let _ = shared_shell_offscreen();
 }

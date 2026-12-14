@@ -1,17 +1,14 @@
 //! Per-dab upkeep of ray buckets, step budgets, normal caches and the dirty list.
-//! Also holds the group-area pass used at open and the position-based normal refresh run before respace.
 
 use super::*;
 
 use glam::Vec3;
 use occluview_geometry::{average_duplicate_normal_group, facet_contributes_normal};
 
-/// Empty slot in the per-triangle normal-face table.
 const NO_FACE_SLOT: u32 = u32::MAX;
 
 impl SculptSession {
-    /// Post-dab upkeep bounded to the dab footprint; returns the sorted vertex ids
-    /// in and around the footprint whose normals were refreshed.
+    /// Post-dab upkeep bounded to the dab footprint; returns the sorted dirty vertices.
     pub(super) fn after_dab_maintenance(&mut self) -> Vec<u32> {
         let mut changed = std::mem::take(&mut self.region_candidates);
         changed.clear();
@@ -52,7 +49,6 @@ impl SculptSession {
                     .update_triangles(&self.verts, &self.tris, &topo_triangles);
             }
         }
-        // Every incident face of a moved or rewired group, for callers' pick trees.
         let dirty_generation = self.next_tri_stamp();
         let mut dirty = std::mem::take(&mut self.dab_dirty_triangles);
         dirty.clear();
@@ -83,7 +79,6 @@ impl SculptSession {
         dirty_vertices
     }
 
-    /// Re-stamp the incidents of changed whose grid span moved; returns them sorted, using normal_scope as the buffer.
     fn respan_changed_triangles(&mut self, changed: &[u32]) -> Vec<u32> {
         let tri_generation = self.next_tri_stamp();
         let mut respan_triangles = std::mem::take(&mut self.normal_scope);
@@ -120,7 +115,6 @@ impl SculptSession {
         respan_triangles
     }
 
-    /// The given groups plus their welded one-ring, deduped with a group stamp.
     pub(in crate::sculpt_session) fn collect_normal_scope(&mut self, groups: &[u32]) -> Vec<u32> {
         let generation = self.next_stamp();
         let mut scope = std::mem::take(&mut self.normal_scope);
@@ -141,7 +135,6 @@ impl SculptSession {
         scope
     }
 
-    /// Recompute brush and display normals for `scope` and the faces incident to it.
     pub(in crate::sculpt_session) fn refresh_scope_normals(&mut self, scope: &[u32]) {
         if scope.is_empty() {
             return;
@@ -246,8 +239,7 @@ impl SculptSession {
         (area as f32, (normal.length() > 1e-12).then_some(normal))
     }
 
-    /// Area-weighted brush normal of `group` from its live incident faces; None
-    /// when they cancel.
+    /// Area-weighted brush normal of `group`; `None` when its faces cancel.
     fn brush_normal_from_positions(&self, group: u32) -> (f32, Option<DVec3>) {
         let mut sum = DVec3::ZERO;
         let mut area = 0.0f64;
@@ -281,7 +273,6 @@ impl SculptSession {
         }
     }
 
-    /// Resolve display normals for `scope` from cached face normals, then average welded duplicates.
     fn refresh_cached_display_scope_normals(&mut self, scope: &[u32]) {
         self.display_normals.resize(self.verts.len(), 0.0);
         for &group in scope {
@@ -373,7 +364,6 @@ impl SculptSession {
         }
     }
 
-    /// Refresh kernel normals before respace; display split normals wait for post-dab upkeep.
     pub(super) fn refresh_brush_normals_from_positions(&mut self, scope: &[u32]) {
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
@@ -405,7 +395,6 @@ impl SculptSession {
         }
     }
 
-    /// Area of every group: one third of each incident triangle per corner. Called once at open.
     pub(in crate::sculpt_session) fn compute_all_group_areas(&self) -> Vec<f32> {
         let mut areas = vec![0.0f32; self.topology.group_count()];
         for t in self.tris.as_chunks::<3>().0 {
@@ -420,8 +409,7 @@ impl SculptSession {
     }
 }
 
-/// Edge cross products of one triangle: at welded representative positions for the kernel
-/// normal, at raw corners for the display normal; the display product is zero for a sliver.
+/// Edge cross products of one triangle at welded and raw corner positions; the display product is zero for a sliver.
 fn normal_face_data(
     topology: &SurfaceTopology,
     positions: &[f32],

@@ -1,12 +1,7 @@
 //! Mutable sculpt session over one welded triangle mesh.
 //!
-//! A session owns live vertex positions in millimeters (`f32` storage, `f64`
-//! evaluation), brush and display normals, the brush and ray indices, and the
-//! stroke undo record with its topology journal. One stroke is
-//! [`SculptSession::start_stroke`], any number of dabs, then
-//! [`SculptSession::end_stroke`]; [`SculptSession::restore_topo`] replays or
-//! inverts the returned record. Brush counters are thread-local and shared by
-//! every session on a thread; `&self` readers see only that thread's values.
+//! Owns live positions in millimeters (`f32` storage), normals, stroke undo and the
+//! topology journal. Brush counters are thread-local.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -21,7 +16,6 @@ pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 /// Same dose expressed in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
-/// Minimum item count before a loop switches to the parallel path.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
 
@@ -38,7 +32,6 @@ mod sheet;
 use ray_buckets::TriBuckets;
 use wall::WallProbe;
 use sheet::SpineSample;
-/// Thread-local dab counters, so `SculptSession` stays `Sync` under `&self`.
 mod diag {
     use super::DabDiagnostics;
     use std::cell::Cell;
@@ -85,7 +78,7 @@ pub struct DabDiagnostics {
     pub clamp_truncated: u32,
     /// RESERVED. Always zero; kept so the wire order does not shift.
     pub gain_scaled_dabs: u32,
-    /// RESERVED. Never written; `new` sets 1000, derived `Default` sets 0.
+    /// RESERVED. `new` sets 1000, derived `Default` sets 0.
     pub gain_min_permille: u32,
     /// Steps that triggered rollback of unsafe corners.
     pub rollback_resets: u32,
@@ -237,8 +230,7 @@ impl Ord for RegionQueueEntry {
 
 /// Outcome of one pointer step along a stroke.
 pub struct StrokePathResult {
-    /// Endpoint position and surface normal in mesh-local millimeters; `None` on
-    /// a miss, a broken sweep or a missing hit face.
+    /// Endpoint position and surface normal in mesh-local millimeters; `None` on a miss or break.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,
@@ -279,16 +271,13 @@ fn stored_position(position: DVec3) -> DVec3 {
 
 /// Kernel state for sculpting one welded mesh, including undo and topology.
 pub struct SculptSession {
-    /// Live vertex positions, interleaved xyz in millimeters. Direct writes bypass
-    /// undo and the brush grid; use the session methods.
+    /// Live vertex positions, interleaved xyz in millimeters; direct writes bypass undo and the brush grid.
     pub verts: Vec<f32>,
     /// Material coordinate each vertex stands for; safety is measured from it.
     reference_verts: Vec<f32>,
-    /// Session-opening shell, frozen for opposing-wall probes.
     opening_verts: Vec<f32>,
     opening_tris: Vec<u32>,
     wall_probe: Option<WallProbe>,
-    /// Memoized opposing-wall thickness per group; NaN means unprobed.
     reference_wall_mm: Vec<f32>,
     reference_wall_at: Vec<[f32; 3]>,
     wall_facing: Option<f64>,
@@ -318,10 +307,8 @@ pub struct SculptSession {
     dab_groups: Vec<u32>,
     pre_pos: Vec<[f32; 3]>,
     snapshot_generation: u32,
-    /// Anti-inversion step budget per group, refreshed for the touched region.
     step_budget: Vec<f32>,
     smooth_stroke_travel: Vec<f32>,
-    /// Current stroke's undo record, stamp-deduped per vertex in first-touched order.
     stroke_mark: Vec<u32>,
     stroke_epoch: u32,
     stroke_indices: Vec<u32>,
@@ -369,7 +356,6 @@ pub struct SculptSession {
     retired_groups: u32,
     stroke_retired_base: u32,
     brush_tip: TipStamp,
-    /// Stroke direction in the stable view plane for the current dab.
     dab_axis: Option<DVec3>,
     dab_axis_memory: Option<DVec3>,
     preserve_skirt: bool,
@@ -387,7 +373,6 @@ pub struct SculptSession {
     face_origin: Vec<u32>,
     /// Path-connected sheet identity per welded group; topology ops never cross components.
     sheet_component: Vec<u32>,
-    /// Welded groups retired by collapse; their member slots persist until Apply.
     group_retired: Vec<bool>,
     topo_revision: TopologyRevision,
     stroke_topo_bytes: u64,

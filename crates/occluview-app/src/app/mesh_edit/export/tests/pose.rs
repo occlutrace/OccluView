@@ -45,3 +45,30 @@ fn an_identity_transform_leaves_the_mesh_byte_identical() -> Result<()> {
     assert_eq!(posed.indices(), scene.meshes()[0].mesh.indices());
     Ok(())
 }
+
+#[test]
+fn a_non_uniform_scale_transforms_normals_by_the_inverse_transpose() -> Result<()> {
+    let mut scene = exportable_scene()?;
+    let tilted = Mesh::new(
+        Some("scan".into()),
+        vec![
+            Vertex::at(Vec3::ZERO).with_normal(Vec3::new(1.0, 1.0, 0.0)),
+            Vertex::at(Vec3::X).with_normal(Vec3::new(1.0, 1.0, 0.0)),
+            Vertex::at(Vec3::Y).with_normal(Vec3::new(1.0, 1.0, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )?;
+    scene.meshes_mut()[0].mesh = std::sync::Arc::new(tilted);
+    scene.meshes_mut()[0].transform = Affine3A::from_scale(Vec3::new(2.0, 1.0, 1.0));
+
+    let normal = posed_mesh(&scene.meshes()[0]).vertices()[0].normal;
+
+    let expected = [0.447_213_6, 0.894_427_2, 0.0];
+    for (axis, (got, want)) in normal.iter().zip(expected).enumerate() {
+        assert!(
+            (got - want).abs() < 1e-4,
+            "axis {axis}: a scaled placement must keep the authored normal direction, got {got}, want {want}"
+        );
+    }
+    Ok(())
+}

@@ -1,5 +1,4 @@
-//! Dab-displacement clamping that cannot tear topology: tangential travel is
-//! capped at half the shortest ring edge, normal travel passes at the weight.
+//! Dab clamping that cannot tear topology.
 
 use glam::DVec3;
 
@@ -29,7 +28,6 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     if !raw.is_finite() {
         return DVec3::ZERO;
     }
-    // Cap weight so a caller bug cannot amplify the stroke.
     let w = weight.min(1.0);
     let here = surface.knot_position(vertex);
     let normal = surface.knot_normal(vertex);

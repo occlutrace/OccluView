@@ -1,4 +1,5 @@
-//! Selection-scoped layer actions: visible-batch entry point, selection guards, and status text.
+//! Selection-scoped layer actions: the visible-batch entry point, whole-mesh
+//! and component guards, and the status text for an outcome or refusal.
 
 use super::super::{
     AppErrorAction, AppErrorDialog, EditModeController, LayerContextAction, LayerContextApply,
@@ -29,7 +30,8 @@ pub(crate) struct SelectionActionOptions {
     pub(crate) close_holes_limit_mm: Option<f32>,
 }
 
-/// Status line for a batch outcome: the refusal, the Close Holes reports, or the change count.
+/// Status line for a batch outcome: the refusal, the per-layer Close Holes
+/// reports, or the count of changed and removed layers.
 pub(crate) fn selection_batch_status(
     outcome: &SelectionBatchOutcome,
     scene: &Scene,
@@ -236,6 +238,10 @@ pub(super) fn apply_visible_selection_batch_with_status(
         .map(occluview_core::SceneMesh::id)
         .collect();
     let action = request.action;
+    let options = SelectionActionOptions {
+        action,
+        close_holes_limit_mm: None,
+    };
     match apply_visible_selected_face_mesh_edit_action_with_limit(
         scene,
         &mut app.document.edit_mode,
@@ -259,10 +265,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
                 &outcome,
                 scene,
                 paths,
-                SelectionActionOptions {
-                    action,
-                    close_holes_limit_mm: None,
-                },
+                options,
                 &app.ui.locale,
             ));
             apply
@@ -272,10 +275,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
                 &outcome,
                 scene,
                 paths,
-                SelectionActionOptions {
-                    action,
-                    close_holes_limit_mm: None,
-                },
+                options,
                 &app.ui.locale,
             ));
             LayerContextApply::default()

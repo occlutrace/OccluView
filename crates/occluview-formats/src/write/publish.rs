@@ -4,14 +4,9 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Resolve a symlink chain to its overwrite target. A missing path is returned unchanged
-/// so the caller can create it.
-///
+/// Resolve a symlink chain to its overwrite target; a missing path is returned unchanged.
 /// # Errors
-///
-/// Returns the inspection error when the destination cannot be inspected for a reason
-/// other than absence, [`std::io::ErrorKind::InvalidInput`] when the chain contains more
-/// than eight links, or the I/O error from reading a link.
+/// Inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
@@ -47,8 +42,6 @@ pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
 
 static NEXT_EXPORT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
-/// Create a sibling temporary for `destination`. On Unix it takes `mode` at
-/// creation so staged data is never more accessible than the file it replaces.
 pub(super) fn create_export_temp(
     path: &Path,
     mode: Option<std::fs::Permissions>,
@@ -113,8 +106,6 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
     }
 }
 
-/// Whether a failed hard link falls back to a copy: every error except an existing
-/// destination, which the caller must report as a collision.
 #[cfg(not(windows))]
 fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists
@@ -188,8 +179,7 @@ fn move_export_file(
     if replace_existing {
         flags |= MOVEFILE_REPLACE_EXISTING;
     }
-    // SAFETY: both paths are NUL-terminated wide strings that outlive the call,
-    // and `MoveFileExW` only reads them.
+    // SAFETY: both paths are NUL-terminated wide strings that outlive the call.
     unsafe {
         MoveFileExW(
             PCWSTR(temporary.as_ptr()),

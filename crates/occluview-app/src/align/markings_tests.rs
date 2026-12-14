@@ -361,7 +361,7 @@ fn clearing_drops_the_markings_on_both_scans_together() {
         .mask_for(AlignSide::Moving, handle.identity())
         .is_none());
     assert!(markings.mask_for(AlignSide::Fixed, on(16 * 16)).is_none());
-    assert!(!markings.any());
+    assert!(!markings.has_any_mask());
 }
 
 #[test]

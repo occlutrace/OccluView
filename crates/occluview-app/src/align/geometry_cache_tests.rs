@@ -124,3 +124,16 @@ fn a_sparse_patch_with_an_invalid_vertex_id_is_refused() {
         "a patch must not report success after silently skipping an invalid id"
     );
 }
+
+#[test]
+fn a_patch_rewrites_only_the_vertices_it_lists() {
+    let mesh = simple_triangle_mesh(None).expect("valid mesh");
+    let mut painted = PaintedVertexCache::default();
+    let base = vec![[10u8, 20, 30, 255]; 3];
+    painted.repaint(&mesh, &base).expect("a repaint");
+    let patched = vec![[1u8, 2, 3, 255], [4, 5, 6, 255], [7, 8, 9, 255]];
+    let vertices = painted.patch(&mesh, &patched, &[1]).expect("a patch");
+    assert_eq!(vertices[0].color, base[0], "an unlisted vertex was repainted");
+    assert_eq!(vertices[1].color, patched[1], "the listed vertex kept its old color");
+    assert_eq!(vertices[2].color, base[2], "an unlisted vertex was repainted");
+}

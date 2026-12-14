@@ -1,10 +1,5 @@
-//! PLY ASCII data reader.
-//!
-//! Reads the data section of an ASCII header into a [`Mesh`]. Face `texcoord`
-//! lists become [`FaceTexCoords`]; an unknown element with only scalar
-//! properties is skipped, an unknown element declaring a list is refused.
-//! Color channels declared as integers are clamped to 0..=255; a color property
-//! declared as float is ignored.
+//! PLY ASCII data reader: reads the data section into a [`Mesh`]; face `texcoord`
+//! lists become [`FaceTexCoords`].
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;
@@ -28,7 +23,6 @@ pub(super) fn read_shaded(
 
     let mut tokens = data_text.split_ascii_whitespace();
 
-    // No face element: build a point cloud.
     let has_face = parsed.elements.iter().any(|e| e.name == "face");
     let builder_init = MeshBuilder::new()
         .with_name("PLY")
@@ -48,7 +42,6 @@ pub(super) fn read_shaded(
                 read_vertices(&mut tokens, element, &mut builder, parsed.flip_uv_v, data_len)?;
             }
             "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs, data_len)?,
-            // Unknown elements: scalar-only rows are skipped, a list is refused.
             other => skip_element(&mut tokens, element, other, data_len)?,
         }
     }
@@ -121,7 +114,6 @@ where
     Ok(())
 }
 
-/// Scratch fields for one vertex row.
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
@@ -181,7 +173,6 @@ where
         return skip_element(tokens, element, "face", data_len);
     };
 
-    // Reused per row: corner indices and, when declared, their texcoords.
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
     let texcoord_prop_idx = element
@@ -190,7 +181,6 @@ where
         .position(|p| matches!(p, Property::List { name, .. } if name == "texcoord"));
 
     for _ in 0..element.count {
-        // Consume every declared property in order; only vertex_indices and texcoord are kept.
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
@@ -218,7 +208,6 @@ where
                     coords.push(read_texcoord_token(tokens, *elem_ty, data_len)?);
                 }
             } else {
-                // Other lists (confidence, ...): discard n values.
                 let _ = elem_ty;
                 for _ in 0..n {
                     if tokens.next().is_none() {
@@ -227,7 +216,6 @@ where
                 }
             }
         }
-        // `u v` per corner, in corner order; declared before or after the indices.
         if texcoord_prop_idx.is_some() {
             uvs.face(&corners, &coords)?;
         }
@@ -235,7 +223,6 @@ where
     Ok(())
 }
 
-/// Read one texture-coordinate token.
 fn read_texcoord_token<'a, I>(
     tokens: &mut I,
     ty: ScalarType,
@@ -261,7 +248,6 @@ where
         .and_then(|value| crate::finite_coordinate(value, "PLY (ascii)", 0))
 }
 
-/// Read one vertex-index token.
 fn read_u32_token<'a, I>(tokens: &mut I, data_len: usize) -> Result<u32, FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -307,7 +293,6 @@ where
     Ok(())
 }
 
-/// Route one parsed property value into `fields`.
 fn apply_scalar(
     tok: &str,
     ty: ScalarType,

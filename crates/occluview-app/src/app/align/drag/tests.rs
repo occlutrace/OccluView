@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use crate::app::OccluViewApp;
 
@@ -17,7 +17,13 @@ fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
         .expect("scene")
         .meshes()[0]
         .id();
-    let camera = Camera::default().frame_occlusal(
+    let camera = frame_camera(&app);
+    app.workspace.scenes[0].render.camera = Some(camera);
+    (app, id, camera)
+}
+
+fn frame_camera(app: &OccluViewApp) -> Camera {
+    Camera::default().frame_occlusal(
         app.workspace.scenes[0]
             .document
             .scene
@@ -25,9 +31,7 @@ fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
             .expect("scene")
             .bbox(),
         45.0_f32.to_radians(),
-    );
-    app.workspace.scenes[0].render.camera = Some(camera);
-    (app, id, camera)
+    )
 }
 
 fn drag_frame(rotating: bool) -> DragFrame {
@@ -69,15 +73,7 @@ fn drag_fixture(name: &str) -> DragFixture {
     let id = scene.meshes()[0].id();
     let mut app = test_app(name);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let camera = Camera::default().frame_occlusal(
-        app.workspace.scenes[0]
-            .document
-            .scene
-            .as_ref()
-            .expect("scene")
-            .bbox(),
-        45.0_f32.to_radians(),
-    );
+    let camera = frame_camera(&app);
     app.workspace.scenes[0].render.camera = Some(camera);
     app.workspace.scenes[0].tools.align.tool.arm();
     app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
@@ -182,15 +178,7 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
             .expect("layer")
             .transform = pose;
         app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
-        let mut camera = Camera::default().frame_occlusal(
-            app.workspace.scenes[0]
-                .document
-                .scene
-                .as_ref()
-                .expect("scene")
-                .bbox(),
-            45.0_f32.to_radians(),
-        );
+        let mut camera = frame_camera(&app);
         camera.orbit_view_by(0.35, -0.2);
         app.workspace.scenes[0].render.camera = Some(camera);
 
@@ -316,6 +304,25 @@ fn an_absurd_grab_still_produces_a_usable_step() {
 #[test]
 fn a_step_for_a_missing_layer_produces_nothing() {
     let (mut app, id, camera) = rig("missing-layer");
+    app.workspace.scenes[0].document.scene =
+        Some(std::sync::Arc::new(occluview_core::Scene::new()));
+    let drag = AlignDrag {
+        layer: id,
+        start: Affine3A::IDENTITY,
+        grab_local: Vec3::ZERO,
+    };
+    assert!(
+        app.active_context()
+            .expect("live test scene")
+            .align_drag_step(drag, &camera, drag_frame(true))
+            .is_none(),
+        "a step for a missing layer must refuse rather than guess"
+    );
+}
+
+#[test]
+fn a_step_without_a_scene_produces_nothing() {
+    let (mut app, id, camera) = rig("missing-scene");
     app.workspace.scenes[0].document.scene = None;
     let drag = AlignDrag {
         layer: id,

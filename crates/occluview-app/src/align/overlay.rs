@@ -155,10 +155,12 @@ fn marker(
 /// Swatches drawn across the legend bar.
 const LEGEND_STEPS: usize = 64;
 
-/// Value at `step` of `steps` along the legend bar, in mm; `steps` below 2 are read as 2.
-/// Magnitude runs from zero to `scale_mm`, signed from `-scale_mm` to `+scale_mm`. The
-/// painted magnitude bar starts at `min_mm` instead.
-pub(in crate::align) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_mm: f64) -> f64 {
+/// Value at `step` of `steps` along the legend bar, in millimeters; `steps` below 2 are
+/// read as 2. Magnitude runs from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`.
+/// `legend_color_at` stretches the magnitude values over `min_mm..scale_mm`.
+pub(in crate::align) fn legend_value_mm(
+    step: usize, steps: usize, mode: RampMode, scale_mm: f64,
+) -> f64 {
     #[allow(clippy::cast_precision_loss)]
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
     match mode {
@@ -185,8 +187,8 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
-/// Color of one legend step. With a scale at or below zero there is no gradation: each
-/// step takes the exact-zero color or an infinite end.
+/// Color of one legend step. A scale at or below zero has no gradation: each step takes the
+/// exact-zero color or, on the signed bar, the stop of an unbounded deviation on that side.
 fn legend_color_at(
     step: usize,
     steps: usize,
@@ -261,6 +263,7 @@ pub(in crate::align) fn paint_legend(
         };
         let number_format = locale.number_format();
         let (mut low, high) = legend_bounds(ramp.mode, ramp.scale_mm, number_format);
+        // The painted bar starts at the lower display bound, not at zero.
         if ramp.mode == RampMode::Magnitude {
             low = format!("≤ {} mm", number_format.decimal(ramp.min_mm, 3));
         }

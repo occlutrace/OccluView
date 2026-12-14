@@ -1,15 +1,4 @@
-//! Hole filling for triangle meshes: walk the boundary rims, admit the ones that pass
-//! the gates, cap them, and report what was skipped.
-//!
-//! Vocabulary: a rim is one closed chain of boundary edges; a cap is the triangles that
-//! close it; a mark is a face selection. A mark holds a rim when at least half the rim
-//! edges are marked and every owning face is inside the marked region. The scan border
-//! is the outermost rim of a scan, left open by default. A dangling triangle has three
-//! boundary edges, or two and a needle shape, and is removed when `heal_boundary_rims`
-//! is set. A tooth is a face owning two consecutive rim edges with surface behind it; a
-//! rag is a loose unmarked piece inside a hole. Teeth go when their rim closes; rags
-//! are removed with the marked-region cleanup. `holes_gate` admits rims, `holes_cleanup`
-//! pre-cleans them, and `cap_emit` builds caps.
+//! Hole filling: walk boundary rims, cap the admitted ones, and report skips.
 
 mod cap_emit;
 mod report;
@@ -36,10 +25,7 @@ use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
 use self::report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
 use self::trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 
-/// Edge-count floor for face-selection fills: the limit is
-/// `max(MeshEditOptions::max_boundary_loop, CLOSE_HOLES_EDGE_CEILING)`. Whole-mesh
-/// fills use `max_boundary_loop` alone. Also the rim-edge ceiling of the
-/// hierarchical min-weight cap.
+/// Edge ceiling for face-selection fills and the hierarchical min-weight cap.
 pub const CLOSE_HOLES_EDGE_CEILING: usize = 20_000;
 
 #[derive(Copy, Clone)]
@@ -48,26 +34,19 @@ struct FillInputCounts {
     triangles: usize,
 }
 
-/// Per-run tallies: rims closed and skipped by reason.
 #[derive(Copy, Clone, Default)]
 pub(crate) struct FillLoopStats {
     pub(crate) filled: usize,
     pub(crate) skipped_border: usize,
     pub(crate) skipped_oversize: usize,
-    /// Rims under three edges, open chains that start at the mark, refused caps, and
-    /// rims left on a refused loose piece; reported as `MeshEditReport::skipped_damaged_rims`.
+    /// Damaged rims, reported as `MeshEditReport::skipped_damaged_rims`.
     pub(crate) skipped_degenerate: usize,
     pub(crate) skipped_partial: usize,
 }
 
-/// Close boundary loops except the scan border; a `selection` limits this to rims the
-/// selection holds. The border guard applies only to whole-mesh fills with
-/// `protect_scan_border` set.
-///
+/// Close boundary loops except the scan border; `selection` limits this to rims it holds.
 /// # Errors
-///
-/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, an
-/// out-of-range selection or invalid options.
+/// Returns [`MeshEditError`] for a point cloud, malformed buffers, a bad selection or invalid options.
 pub fn fill_holes(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -76,11 +55,9 @@ pub fn fill_holes(
     fill_holes_with_outcome(mesh, selection, options).map(|(result, _)| result)
 }
 
-/// Close only holes whose rim `selection` holds; fails like [`fill_holes`].
-///
+/// Close only holes whose rim `selection` holds.
 /// # Errors
-///
-/// Returns [`MeshEditError`] under the same conditions as [`fill_holes`].
+/// Same conditions as [`fill_holes`].
 pub fn fill_selected_holes(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
@@ -108,7 +85,6 @@ fn validate_fill_inputs(
     ))
 }
 
-/// [`fill_holes`] plus the per-loop skip breakdown; fails like [`fill_holes`].
 pub(crate) fn fill_holes_with_outcome(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -147,8 +123,6 @@ pub(crate) fn fill_holes_with_outcome(
     Ok((result, stats))
 }
 
-/// Recompute the normals of vertices referenced by `indices`; other vertices keep
-/// theirs.
 fn recompute_used_normals(
     vertices: &mut [EditVertex],
     indices: &[u32],
@@ -163,21 +137,16 @@ fn recompute_used_normals(
     Ok(())
 }
 
-/// A mesh after capping, with a mask of the triangles it was built from.
 pub(super) struct CappedSurface {
     pub(super) vertices: Vec<EditVertex>,
     pub(super) indices: Vec<u32>,
-    /// One flag per triangle of the mesh this surface was built from, in that order;
-    /// `false` marks triangles removed by healing or trimming. `None` when neither ran.
+    /// One flag per source triangle; `false` marks a removed triangle. `None` when no faces were removed.
     pub(super) kept: Option<Vec<bool>>,
 }
 
-/// One fill run: the capped surface, the loop tallies, and the repair count.
 struct FillRun {
     surface: CappedSurface,
     stats: FillLoopStats,
-    /// Dangling triangles removed, boundary vertices welded and loose pieces dropped;
-    /// reported as `MeshEditReport::healed_rims`.
     healed_rims: usize,
 }
 
@@ -193,7 +162,6 @@ fn cap_rims(
     let mesh: &MeshEditBuffers = welded.as_ref().unwrap_or(mesh);
     ensure_weldable_soup(mesh)?;
 
-    // Pre-clean so a jagged cut yields closable rims: drop dangling faces, weld boundary vertices.
     let marked = mark.as_ref().map(MarkedFaces::marked);
     let healing = if options.heal_boundary_rims {
         accept_rim_healing(
@@ -261,8 +229,7 @@ fn cap_rims(
         teeth: tooth_faces,
         closed,
     } = cap_trimmed_rims(&trimmed, options, &mut stats)?;
-    // A rim left out for lying on a loose piece in another rim's hole goes with
-    // that hole's cap. When the cap is refused, the piece and its rim stay open.
+    // A rim on a loose piece inside another rim's hole goes with that hole's cap.
     stats.skipped_degenerate += trimmed
         .dropped
         .iter()
@@ -293,7 +260,6 @@ fn cap_rims(
 }
 
 struct RimWalk {
-    /// The mesh the rims were walked on when boundary junctions were split.
     split: Option<MeshEditBuffers>,
     owner_by_edge: DirectedEdgeOwners,
     loops: Vec<(Vec<usize>, f64)>,
@@ -394,7 +360,6 @@ fn cap_trimmed_rims(
     options: MeshEditOptions,
     stats: &mut FillLoopStats,
 ) -> Result<CappedRun, MeshEditError> {
-    // Adjacency and incidence are built once and shared by every rim.
     let adjacency = build_vertex_adjacency(&trimmed.mesh);
     let incidence = VertexTriangleIncidence::build(&trimmed.mesh);
     let context = LoopFillContext {

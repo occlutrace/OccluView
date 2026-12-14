@@ -1,14 +1,7 @@
-//! Platform-neutral thumbnail pipeline: load through `occluview-formats`, frame with the
-//! occlusal preset (switching to a side preset when the mesh projects nearly edge-on), and
-//! render offscreen RGBA8 through `occluview-render`.
+//! Platform-neutral thumbnail pipeline: load, frame occlusally, render offscreen RGBA8.
 //!
-//! [`render_thumbnail`], [`render_thumbnail_bytes`], and [`render_thumbnail_file`] block on
-//! the calling thread. The worker entry points (`try_render_thumbnail_file`, the
-//! `_or_placeholder` functions, and the shared-stream functions) take a job lane from the
-//! shared gate and a renderer from the shared pool; their request carries a response deadline
-//! and a longer cache-warm deadline. A decode failure that repeats on retry becomes placeholder
-//! pixels, while render failures, I/O errors during decode, and missed deadlines stay
-//! [`ThumbnailAttempt::TransientFailure`] and are not cached.
+//! Worker entry points take a job lane and a pooled renderer; failures come back as
+//! [`ThumbnailAttempt`] rather than being cached.
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -73,10 +66,7 @@ static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<cache::ThumbnailStreamCache>> = On
 static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new();
 static THUMBNAIL_JOB_GATE: OnceLock<concurrency::ThumbnailJobGate> = OnceLock::new();
 
-/// Render `bytes` with format hint `extension` (case-insensitive, optional leading dot) to a
-/// `spec`-sized RGBA8 image on the calling thread. Parsing is bounded only by the input cap;
-/// the GPU render stops at [`DEFAULT_THUMBNAIL_TIMEOUT`].
-///
+/// Render `bytes` as format `extension` to a `spec`-sized RGBA8 image.
 /// # Errors
 /// See [`ThumbnailError`].
 pub fn render_thumbnail(
@@ -87,12 +77,9 @@ pub fn render_thumbnail(
     render_thumbnail_bytes(Some(extension), bytes, spec)
 }
 
-/// Render `bytes` with an optional format hint; without one the format is inferred from
-/// the bytes.
-///
+/// Render `bytes` with an optional format hint, inferred from the bytes when absent.
 /// # Errors
-/// [`ThumbnailError::Format`] on inference or parse failure,
-/// [`ThumbnailError::Render`] on render failure.
+/// [`ThumbnailError::Format`] on parse failure, [`ThumbnailError::Render`] on render failure.
 pub fn render_thumbnail_bytes(
     extension: Option<&str>,
     bytes: &[u8],

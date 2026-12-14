@@ -1,11 +1,9 @@
 use super::adjacency::vertex_index;
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Copy surviving vertices into a dense buffer without welding; errors on an out-of-range index.
-///
+/// Copy surviving vertices into a dense buffer; `remap` maps old indices to new.
 /// # Errors
-///
-/// Returns [`MeshEditError::MalformedMesh`] when a surviving index is out of range or the remapped count exceeds `u32::MAX`.
+/// [`MeshEditError::MalformedMesh`] when an index is out of range or the count exceeds `u32::MAX`.
 pub fn copy_surviving_vertices(
     vertices: &[EditVertex],
     surviving_vertex_indices: &[usize],
@@ -32,11 +30,9 @@ pub fn copy_surviving_vertices(
     Ok((copied_vertices, remap))
 }
 
-/// Remap triangle indices; errors when an index points to a removed or out-of-range vertex.
-///
+/// Remap triangle indices through `vertex_remap`.
 /// # Errors
-///
-/// Returns [`MeshEditError::MalformedMesh`] when an index is out of range or names a removed vertex.
+/// [`MeshEditError::MalformedMesh`] when an index is out of range or names a removed vertex.
 pub fn remap_triangle_indices(
     indices: &[u32],
     vertex_remap: &[Option<u32>],
@@ -57,8 +53,7 @@ pub fn remap_triangle_indices(
     Ok(remapped)
 }
 
-/// Drop vertices that no triangle references and return the number removed.
-/// Errors when a surviving index or the remap is out of range.
+/// Drop vertices no triangle references and return the number removed.
 pub(crate) fn remove_unreferenced_vertices(
     mesh: &mut MeshEditBuffers,
 ) -> Result<usize, MeshEditError> {

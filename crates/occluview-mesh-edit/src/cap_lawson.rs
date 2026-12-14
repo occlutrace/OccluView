@@ -1,5 +1,4 @@
-//! Incremental Lawson repair for cap refinement: live edge→owner map, sorted
-//! suspect worklist, 2:4 bisection.
+//! Incremental Lawson repair for cap refinement.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -11,10 +10,8 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
-/// Flip budget per triangle present when the repair starts.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
-/// Flip budget floor, so a small cap still has flips to settle.
 const MIN_FLIP_BUDGET: usize = 1024;
 
 #[inline]
@@ -25,7 +22,6 @@ fn edge_key(u: usize, v: usize) -> (usize, usize) {
 pub(super) struct CapMesh {
     triangles: Vec<[usize; 3]>,
     owners: HashMap<(usize, usize), Vec<usize>>,
-    /// Triangles a flip may not produce: the ones the surface already has.
     taken: TakenTriangles,
 }
 
@@ -64,8 +60,7 @@ impl CapMesh {
         edges
     }
 
-    /// The two triangle slots sharing `edge`; `None` when the edge is absent, on
-    /// the boundary, or not owned by exactly two triangles.
+    /// The two triangle slots sharing `edge`, or `None` unless exactly two own it.
     pub(super) fn owner_pair(&self, edge: (usize, usize)) -> Option<[usize; 2]> {
         match self.owners.get(&edge).map(Vec::as_slice) {
             Some(&[t1, t2]) => Some([t1, t2]),
@@ -113,8 +108,7 @@ impl CapMesh {
         }
     }
 
-    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`, a fresh
-    /// vertex, with `owners` its two triangle slots. New edges join `suspects`.
+    /// 2:4 bisection of interior edge `(u, v)` at fresh vertex `midpoint_index`; new edges join `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -157,7 +151,6 @@ impl CapMesh {
         });
     }
 
-    /// Lawson repair in each quad's own tangent frame.
     pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)
@@ -187,12 +180,10 @@ impl CapMesh {
             else {
                 continue;
             };
-            // A duplicate diagonal would make the cap non-manifold.
             let diagonal = edge_key(apex1, apex2);
             if self.owners.contains_key(&diagonal) {
                 continue;
             }
-            // Unit-size quad, since the predicates use absolute tolerances.
             let Some(quad) = quad_of(u, v, apex1, apex2) else {
                 continue;
             };
@@ -209,7 +200,6 @@ impl CapMesh {
                     }
                 })
             };
-            // Convex-quad test: both candidates must keep the winding sign.
             let sign = double_signed_area(&quad, local(self.triangles[t1])).signum();
             let candidate1 = replace_edge_apex(self.triangles[t1], (u, v), apex2);
             let candidate2 = replace_edge_apex(self.triangles[t2], (v, u), apex1);
@@ -225,8 +215,7 @@ impl CapMesh {
             let flip = match verdict {
                 CircleVerdict::Inside => true,
                 CircleVerdict::Tie => {
-                    // A tie flips only when the other diagonal is clearly shorter, so equal
-                    // lengths do not flip back and forth.
+                    // A tie flips only when the other diagonal is clearly shorter.
                     let old_len = quad[0].distance_squared(quad[1]);
                     let new_len = quad[2].distance_squared(quad[3]);
                     new_len < old_len * 0.999

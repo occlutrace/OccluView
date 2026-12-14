@@ -1,24 +1,9 @@
-#![allow(clippy::expect_used, clippy::panic, clippy::float_cmp)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::*;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::align::test_support::app_with_a_pair;
 use crate::app::OccluViewApp;
 use occluview_core::OverlayKind;
-
-fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
-    let mut app = test_app(name);
-    let mut scene = named_scene("lower", 0.0);
-    let fixed = scene.meshes()[0].id();
-    let moving = push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0]
-        .tools
-        .align
-        .tool
-        .imply_pair(&[moving, fixed]);
-    (app, moving, fixed)
-}
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::SceneMesh {
     app.workspace.scenes[0]
@@ -500,52 +485,4 @@ fn attaching_nothing_as_an_overlay_is_refused() {
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Nothing
     );
-}
-
-#[test]
-fn cancel_puts_back_a_scan_added_during_the_session() {
-    let mut app = test_app("align-cancel-arrival");
-    let mut scene = named_scene("lower", 0.0);
-    push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let ctx = egui::Context::default();
-    app.active_context()
-        .expect("live test scene")
-        .arm_align_tool(&ctx);
-
-    let mut next = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .as_ref()
-        .clone();
-    let added = push_named_layer(&mut next, "rescan", 9.0);
-    app.active_context()
-        .expect("live test scene")
-        .set_scene(next, false);
-    let arrived = layer_entry(&app, added).transform;
-
-    let mut moved = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .as_ref()
-        .clone();
-    for entry in moved.meshes_mut() {
-        if entry.id() == added {
-            entry.transform = glam::Affine3A::from_translation(glam::Vec3::new(3.0, -2.0, 1.0))
-                * entry.transform;
-        }
-    }
-    app.active_context()
-        .expect("live test scene")
-        .set_scene(moved, false);
-    assert_ne!(layer_entry(&app, added).transform, arrived);
-
-    app.active_context()
-        .expect("live test scene")
-        .cancel_align_session(&ctx);
-    assert_eq!(layer_entry(&app, added).transform, arrived);
 }

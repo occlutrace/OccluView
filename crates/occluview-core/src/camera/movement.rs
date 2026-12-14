@@ -13,8 +13,7 @@ impl Camera {
         }
     }
 
-    /// Scale the orthographic view height, clamped to the height limits; invalid
-    /// factors are ignored and a non-finite result becomes the ceiling.
+    /// Scale the orthographic height, clamped to the limits; invalid factors are ignored.
     pub fn zoom_by(&mut self, scale: f32) {
         if !scale.is_finite() || scale <= 0.0 {
             return;
@@ -27,11 +26,7 @@ impl Camera {
         };
     }
 
-    /// Zoom around a screen point in pixels, keeping the point under the cursor
-    /// fixed on screen; returns whether the height changed. Moves `target` only
-    /// and leaves `orbit_pivot` in place. Non-positive or non-finite factors,
-    /// non-finite points and viewport sizes at or below `f32::EPSILON` return
-    /// `false`.
+    /// Zoom around a screen point, keeping it fixed; returns whether the height changed.
     #[expect(
         clippy::float_cmp,
         reason = "exact stored orthographic_height identity, not a tolerance check"
@@ -88,18 +83,13 @@ impl Camera {
         new_height != old_height
     }
 
-    /// Pan the view by a screen-space delta in pixels, with Y down; one pixel maps
-    /// to `orthographic_height` divided by the viewport height, where a height
-    /// below one pixel counts as one. Moves `target` and leaves `orbit_pivot`.
-    /// Non-finite input, a non-positive viewport height, a non-finite
-    /// `orthographic_height` or a degenerate view basis are ignored.
+    /// Pan by a pixel delta with Y down; moves `target`, not `orbit_pivot`.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
         if !delta_px.is_finite() || !viewport_px.is_finite() || viewport_px.y <= 0.0 {
             return;
         }
 
         let viewport_height = viewport_px.y.max(1.0);
-        // A non-finite height would spread into the target.
         if !self.orthographic_height.is_finite() {
             return;
         }

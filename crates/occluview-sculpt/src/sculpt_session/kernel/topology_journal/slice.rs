@@ -1,6 +1,5 @@
 use super::*;
 
-/// Record counts in the stroke journal where a slice begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TopoSliceMark {
     pub rewired: usize,
@@ -8,11 +7,9 @@ pub(crate) struct TopoSliceMark {
     pub added_tris: usize,
     pub collapsed: usize,
     pub retired: usize,
-    /// Journal event offset where the slice starts.
     pub event_offset: usize,
 }
 
-/// Session counts and topology revision where a slice begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TopoSliceBase {
     pub vertex_count: u32,
@@ -22,21 +19,16 @@ pub(crate) struct TopoSliceBase {
 }
 
 /// Journal records past a mark, packed into integer and float streams.
-/// Material edits are not part of a slice; only the full journal carries them.
 #[derive(Clone, Debug, Default)]
 pub struct TopoSlice {
-    /// Integer stream: journal header, rewired-triangle records, appended-triangle corners,
-    /// appended origins, collapse slots, retired group ids and event records.
+    /// Integer stream: header, rewires, added corners and origins, collapses, retires, events.
     pub words: Vec<u32>,
-    /// Fifteen floats per appended vertex: position, brush and opening normals, opening
-    /// point, step budget, area weight and sheet component; positions in millimeters.
+    /// Fifteen floats per appended vertex: position, normals, opening point, budget, area, component.
     pub floats: Vec<f32>,
 }
 
 impl TopoSlice {
-    /// Both streams are empty: the step published no topology record and no
-    /// appended-vertex payload, so the topology revision did not change during the
-    /// step.
+    /// Both streams empty, so no record lies past the mark and the revision did not change.
     pub fn is_empty(&self) -> bool {
         self.words.is_empty() && self.floats.is_empty()
     }
@@ -63,9 +55,6 @@ impl SculptSession {
         )
     }
 
-    /// Publish the records since `mark` as an ordered slice based at `base`; `decode`
-    /// accepts the streams as a standalone journal. Both streams are empty only when no
-    /// record lies past the mark and the revision is unchanged.
     pub(crate) fn publish_topology_slice(
         &self,
         mark: &TopoSliceMark,

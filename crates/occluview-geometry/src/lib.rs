@@ -1,16 +1,8 @@
 //! Shared leaf crate for geometry constants, vector and triangle math, and
 //! nearest-surface queries over triangle soups.
 //!
-//! Values are in the caller's coordinate and length units; names with an `_mm`
-//! suffix assume millimeters. Nothing here performs I/O, and the crate forbids
-//! `unsafe`.
-//!
-//! [`surface::Soup`] is a borrowed mesh view. [`surface::SurfaceIndex`] builds an
-//! exact nearest-triangle index in `f64` and answers queries in its build frame
-//! with a source-id tie-break. [`surface::GeometryControl`] carries cancellation, a
-//! wall-clock deadline, work ceilings and resident-byte admission.
-//! [`surface::BuildOutcome`] and [`surface::QueryOutcome`] report stops.
-//! [`TipStamp`] and its weight functions define the sculpt tip falloffs.
+//! Values are in the caller's coordinate and length units; `_mm` names assume
+//! millimeters. No I/O; no `unsafe`.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -29,22 +21,15 @@ pub mod surface;
 /// Above this many coincident vertices, normal agreement uses clustering.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// Cap on direction clusters for one coincident group; a group that needs more
-/// leaves every slot in that group untouched.
+/// Cluster cap per coincident group; a group that needs more is left untouched.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
-/// Inclusive minimum dot product for a normal to join a group in the pairwise path,
-/// or the running cluster direction in the clustered path.
+/// Inclusive dot-product floor for joining a normal group.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Average a coincident-position normal run into `out`, which must have at least
-/// `member_count` slots; only those slots are written. A slot the average cannot
-/// improve keeps its existing value, so a caller that prefills with `Vec3::ZERO`
-/// keeps that member's source normal.
-///
-/// `source_normal` must return unit-length vectors or `Vec3::ZERO`. Above
-/// [`MAX_PAIRWISE_DUPLICATE_GROUP`] members, a group that needs more than
-/// [`MAX_DUPLICATE_CLUSTERS`] directions is left untouched.
+/// Average a coincident-position normal run into the first `member_count` slots of `out`.
+/// Slots the average cannot improve keep their value. `source_normal` must return unit
+/// vectors or `Vec3::ZERO`; a group needing more than [`MAX_DUPLICATE_CLUSTERS`] directions is untouched.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -114,22 +99,18 @@ fn average_duplicate_normal_clusters(
     }
 }
 
-/// Squared facet-shape floor used by [`facet_contributes_normal`]: a finite facet
-/// counts when `(2 * area / longest_edge^2)^2` exceeds this value.
+/// Squared facet-shape floor used by [`facet_contributes_normal`].
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
-/// Whether the face normal is long enough to count, given the squared longest
-/// edge and squared normal length. For finite inputs this is
-/// `(2 * area / longest_edge^2)^2 > DEGENERATE_AREA_SIN`.
+/// Whether a facet counts, given its squared longest edge and squared normal length.
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
     face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
 }
 
-/// Closest parameter on segment `a -> b` to `point`, and squared distance.
-/// `t` is clamped to `[0, 1]`; a segment whose squared length is at most
-/// `f32::EPSILON` reports `t = 0` and the distance to `a`.
+/// Closest parameter on segment `a -> b` to `point`, and squared distance. `t` is
+/// clamped to `[0, 1]`; a zero-length segment reports `t = 0` and the distance to `a`.
 #[must_use]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
@@ -142,13 +123,10 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
     (t, point.distance_squared(a + along * t))
 }
 
-/// Lattice step for deciding two positions are the same point. Keys round to the
-/// nearest step, so points closer than the step can land in different cells; a
-/// non-finite lane maps to 0.
+/// Lattice step for deciding two positions are the same point, in millimeters.
 pub const COINCIDENT_POSITION_EPS_MM: f32 = 0.002;
 
-/// Quantize a position in millimeters onto the [`COINCIDENT_POSITION_EPS_MM`]
-/// lattice; a non-finite lane maps to 0.
+/// Quantize a position onto the [`COINCIDENT_POSITION_EPS_MM`] lattice; non-finite lanes map to 0.
 #[must_use]
 pub fn coincident_position_key(position: [f32; 3]) -> [i32; 3] {
     [
@@ -174,14 +152,9 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Summed area-weighted face normals. Each triangle adds `(b - a) x (c - a)` to
-/// its three corners, so the result is not normalized; callers that need unit
-/// normals normalize the nonzero entries.
-///
-/// Triangles with an out-of-range index or a missing position from `position`
-/// are skipped, as is a trailing partial index triple. Degenerate facets add
-/// nothing, so a vertex with no contributing facet stays `Vec3::ZERO`. The
-/// result has `vertex_count` entries.
+/// Summed area-weighted face normals, not normalized. Triangles with an out-of-range
+/// index or a missing position are skipped, as is a trailing partial index triple; a
+/// vertex with no contributing facet stays `Vec3::ZERO`.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -226,12 +199,9 @@ pub enum ClosestTriangleFeature {
     Corner(u8),
 }
 
-/// Closest point on triangle `a b c` and the feature that holds it.
-///
-/// Inputs and output share one frame. The region tests assume a nonzero-area
-/// triangle; a finite degenerate triangle falls back to a corner or edge point
-/// that is not necessarily the closest point of its hull. No branch divides by
-/// zero.
+/// Closest point on triangle `a b c` and the feature that holds it. Inputs and output
+/// share one frame. A degenerate triangle falls back to a corner or edge point that is
+/// not necessarily closest; no branch divides by zero.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -292,8 +262,7 @@ pub fn closest_feature_on_triangle(
     (a + ab * (vb / total) + ac * (vc / total), Face)
 }
 
-/// Closest point on triangle `a b c`; see [`closest_feature_on_triangle`] for
-/// degenerate input.
+/// Closest point on triangle `a b c`; see [`closest_feature_on_triangle`] for degenerate input.
 #[must_use]
 pub fn closest_point_on_triangle(point: DVec3, a: DVec3, b: DVec3, c: DVec3) -> DVec3 {
     closest_feature_on_triangle(point, a, b, c).0

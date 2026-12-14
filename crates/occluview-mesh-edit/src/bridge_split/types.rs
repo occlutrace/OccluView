@@ -7,12 +7,11 @@ use crate::MeshEditBuffers;
 pub struct BridgeSplitRequest {
     /// Point on the separation plane, in mesh coordinates; must be finite.
     pub center: Vec3,
-    /// Normalized before use; must be finite and longer than about 1.5e-8.
+    /// Normalized before use; must be finite and non-zero.
     pub normal: Vec3,
     /// Width of the removed gap in millimeters; must be finite and positive.
     pub kerf_mm: f32,
-    /// Requested separator-disc radius in millimeters; must be finite, positive
-    /// and at most `max_disc_radius_mm`.
+    /// Requested disc radius in millimeters; at most `max_disc_radius_mm`.
     pub disc_radius_mm: f32,
     /// Largest accepted disc radius in millimeters; must be finite and positive.
     pub max_disc_radius_mm: f32,
@@ -31,8 +30,7 @@ pub struct BridgeSplitReport {
     pub kerf_mm: f32,
     /// Disc radius used for the cut, in millimeters.
     pub disc_radius_mm: f32,
-    /// Smallest disc radius that would span the cut, in millimeters; the robust
-    /// CSG fallback reports the selected radius instead.
+    /// Smallest radius that would span the cut; the CSG fallback reports the selected radius.
     pub required_disc_radius_mm: f32,
     /// Cut rims capped on part A.
     pub part_a_cut_loops: usize,

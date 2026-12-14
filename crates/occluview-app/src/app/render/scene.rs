@@ -186,7 +186,7 @@ impl SceneContext<'_> {
             })
         });
         self.scene_ui.log_skipped_tool_input(
-            super::super::state_ui::ToolGateState {
+            crate::app::state_ui::ToolGateState {
                 scene_key: self.scene_key,
                 active_scene_key: self.active_scene_key,
                 is_active: self.is_active,
@@ -246,19 +246,34 @@ impl SceneContext<'_> {
             if self.render.live_viewport.is_some() {
                 self.sync_live_viewport();
             } else if !self.offscreen_available() {
-                self.render.invalidation.consume_redraw();
-                // The deferred retry has no other wake-up.
-                if let Some(deadline) = self.render.offscreen_retry_after {
-                    let remaining = deadline.saturating_duration_since(Instant::now());
-                    ctx.request_repaint_after(remaining);
-                }
+                self.defer_offscreen_retry(ctx);
             } else {
                 self.render_now(ctx);
+                self.defer_offscreen_retry(ctx);
             }
             if self.render.live_viewport.is_some() || self.offscreen_available() {
                 ctx.request_repaint();
             }
         }
+    }
+
+    /// Keep a frame pending across an offscreen retry delay and wake the UI at
+    /// its deadline; a latched path drops the frame instead.
+    fn defer_offscreen_retry(&mut self, ctx: &egui::Context) {
+        if self.render.offscreen_failed {
+            self.render.invalidation.consume_redraw();
+            return;
+        }
+        let Some(deadline) = self.render.offscreen_retry_after else {
+            return;
+        };
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            self.render.offscreen_retry_after = None;
+            return;
+        }
+        self.render.invalidation.request_redraw();
+        ctx.request_repaint_after(remaining);
     }
 }
 
@@ -275,4 +290,4 @@ mod input_diagnostics_tests;
 mod pane_camera_tests;
 
 #[cfg(test)]
-mod tests;
+mod pane_paint_tests;

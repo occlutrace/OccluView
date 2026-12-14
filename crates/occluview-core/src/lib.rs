@@ -1,16 +1,6 @@
-//! `occluview-core`: pure units, math, mesh, scene and camera logic used across the workspace.
+//! `occluview-core`: units, math, mesh, scene and camera logic shared across the workspace.
 //!
-//! All lengths are in millimeters. The world frame is right-handed with +Y up.
-//!
-//! - [`units`]: [`Millimeters`] and source-unit interpretation.
-//! - [`bbox`]: axis-aligned bounds and ray entry.
-//! - [`mesh`]: vertices, triangles, textures, normals, picking and the BVH.
-//! - [`scene`]: placed meshes, materials and scene-wide display state.
-//! - [`camera`]: orbit camera, framing presets and pointer/scroll mapping.
-//! - [`error`]: [`CoreError`] for mesh construction and geometry operations.
-//!
-//! Production code performs no I/O and contains no `unsafe`. The optional
-//! `test-support` feature adds fixtures that may touch the filesystem.
+//! All lengths are in millimeters; the world frame is right-handed with +Y up.
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]
