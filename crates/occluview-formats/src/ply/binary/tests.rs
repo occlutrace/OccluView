@@ -381,3 +381,33 @@ fn a_binary_unknown_element_is_refused() {
         "unexpected refusal: {error}"
     );
 }
+
+#[test]
+fn face_unknown_list_properties_are_consumed() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      element face 2\n\
+                      property list uchar int vertex_indices\n\
+                      property list uchar float weights\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    for weights in [[0.5_f32, 0.25], [0.75, 0.5]] {
+        bytes.push(3);
+        for index in [0_i32, 1, 2] {
+            bytes.extend_from_slice(&index.to_le_bytes());
+        }
+        bytes.push(2);
+        for weight in weights {
+            bytes.extend_from_slice(&weight.to_le_bytes());
+        }
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("valid");
+    assert_eq!(mesh.triangle_count(), 2);
+}
