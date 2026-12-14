@@ -1,6 +1,11 @@
-use super::super::{
-    egui, live_viewport, paint_axis_gizmo, paint_scale_bar, AxisGizmoInput, Instant, SceneContext,
-};
+use std::time::Instant;
+
+use eframe::egui;
+
+use crate::app::app_scale_bar::paint_scale_bar;
+use crate::app::SceneContext;
+use crate::live_viewport;
+use crate::viewer::{paint_axis_gizmo, AxisGizmoInput};
 
 impl SceneContext<'_> {
     /// Draw one scene into its assigned canvas; the workspace root owns the `CentralPanel`.
@@ -140,7 +145,7 @@ impl SceneContext<'_> {
             return;
         }
         self.show_mesh_editor_overlay(response.rect, ctx);
-        self.paint_mesh_selection_drag_overlay_impl(ui);
+        self.paint_mesh_selection_drag_overlay(ui);
         // Contact strip first, so scene tools see its consumed presses.
         self.drain_contacts_worker(ctx);
         self.sync_contacts_with_scene(ctx);
@@ -201,7 +206,7 @@ impl SceneContext<'_> {
         viewport: egui::Rect,
         ctx: &egui::Context,
     ) {
-        self.paint_mesh_selection_drag_overlay_impl(ui);
+        self.paint_mesh_selection_drag_overlay(ui);
         if let Some(camera) = self.render.camera {
             crate::measure::measure_overlay::paint_measurements(
                 ui.painter(),

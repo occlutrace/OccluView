@@ -1,11 +1,14 @@
-use super::super::selection_overlay::selection_overlay_for_scene;
-use super::super::{
-    build_proj_matrix, build_view_matrix, camera_studio_light_dir, egui, AppErrorAction,
-    AppErrorDialog, GpuCamera, SceneContext,
-};
+use eframe::egui;
+
+use occluview_render::GpuCamera;
+
+use crate::app::selection_overlay::selection_overlay_for_scene;
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
+use crate::viewer::{build_proj_matrix, build_view_matrix, camera_studio_light_dir};
 
 impl SceneContext<'_> {
-    pub(in crate::app) fn sync_live_viewport(&mut self) {
+    pub(super) fn sync_live_viewport(&mut self) {
         // A rebuild re-uploads scan colors, so the deviation map must be pushed again.
         let restore_deviation = self.align_overlay_is_up();
         let Some(live_viewport) = self.render.live_viewport.clone() else {
