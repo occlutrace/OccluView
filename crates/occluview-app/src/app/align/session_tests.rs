@@ -175,3 +175,51 @@ fn cancel_puts_back_a_scan_added_during_the_session() {
         .cancel_align_session(&ctx);
     assert_eq!(layer_pose(&app, added), arrived);
 }
+
+#[test]
+fn done_keeps_the_moved_pose_as_one_undo_step() {
+    let mut app = test_app("align-done-keeps-pose");
+    let mut scene = named_scene("fixed", 0.0);
+    let moving = push_named_layer(&mut scene, "moving", 5.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut scene = app.active_context().expect("live test scene");
+    scene.arm_align_tool(&ctx);
+    scene.tools.align.drag = Some(crate::app::align::drag::AlignDrag {
+        layer: moving,
+        start: glam::Affine3A::IDENTITY,
+        grab_local: Vec3::ZERO,
+    });
+    scene.nudge_align_layer(moving, glam::Affine3A::from_translation(Vec3::X));
+    let moved = glam::Affine3A::from_translation(Vec3::X);
+    scene.finish_align_session(&ctx);
+
+    assert!(!scene.tools.align.tool.is_armed());
+    assert_eq!(scene.document.edit_mode.undo_len(), 1, "Done records the open drag once");
+    assert_eq!(
+        scene.scene_ui.status_message.as_deref(),
+        Some(scene.ui.locale.tr(crate::i18n::message_id!("align-session-kept")).as_str()),
+        "a moved session closes with the kept-poses message"
+    );
+    drop(scene);
+    assert_eq!(layer_pose(&app, moving), moved, "Done leaves the moved scan where it is");
+}
+
+#[test]
+fn cancel_without_movement_closes_the_session_without_history() {
+    let mut app = test_app("align-cancel-still");
+    let scene = named_scene("fixed", 0.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut scene = app.active_context().expect("live test scene");
+    scene.arm_align_tool(&ctx);
+    scene.cancel_align_session(&ctx);
+
+    assert!(!scene.tools.align.tool.is_armed());
+    assert_eq!(scene.document.edit_mode.undo_len(), 0, "an unchanged session records no history");
+    assert_eq!(
+        scene.scene_ui.status_message.as_deref(),
+        Some(scene.ui.locale.tr(crate::i18n::message_id!("align-session-closed")).as_str()),
+        "Cancel on an unchanged session reports a plain close"
+    );
+}

@@ -1,5 +1,6 @@
-//! The Align Scans and Brush windows, and the viewport actions they dispatch:
-//! undo click, role swap, fit, measure, history steps, Cancel, and Done.
+//! The Align Scans panel frame: draw the Align Scans and Brush windows, apply the
+//! settings and mask commands they return, and run the fit, measure, role-swap,
+//! history, Cancel, and Done actions, plus the viewport right-click undo.
 
 use eframe::egui;
 
@@ -38,7 +39,7 @@ impl SceneContext<'_> {
                 input.pointer.motion().unwrap_or(input.pointer.delta()),
             )
         });
-        // Tracked here too: this frame never reaches the camera path.
+        // Track the gesture here too: a consumed click never reaches the camera path.
         if pressed {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }

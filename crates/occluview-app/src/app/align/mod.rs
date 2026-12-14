@@ -5,7 +5,7 @@ mod brush;
 pub(crate) mod display;
 pub(crate) mod drag;
 mod fit;
-mod mutation;
+mod pose_mutation;
 mod panel;
 mod results;
 mod session;
