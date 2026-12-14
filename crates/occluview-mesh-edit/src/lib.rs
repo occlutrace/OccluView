@@ -35,7 +35,6 @@ mod edit;
 mod error;
 mod holes;
 mod holes_cleanup;
-mod holes_walk;
 mod normals;
 mod numeric;
 mod orientation;

@@ -4,7 +4,7 @@
 use glam::Vec3;
 
 use super::region::{vertex_position_or_nan, MarkedFaces};
-use crate::holes_walk::DirectedEdgeOwners;
+use super::walk::DirectedEdgeOwners;
 use crate::MeshEditBuffers;
 
 /// `mesh` without the `gone` faces (ascending); `mark` follows.

@@ -2,12 +2,15 @@
 //! including the split of loops that touch themselves at bit-identical positions.
 //! Ear-clip capping lives in `holes::earclip` and `holes::cap_emit`; orchestration in `holes.rs`.
 
-use super::adjacency::vertex_index;
-use super::{MeshEditBuffers, MeshEditError};
 use std::collections::{HashMap, HashSet};
 
+use crate::adjacency::vertex_index;
+use crate::{MeshEditBuffers, MeshEditError};
+
+/// Successor along the boundary of a vertex with one boundary edge in and one out.
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
+/// Directed edges packed into one `u64` key, each with the highest triangle index that uses it.
 pub(crate) struct DirectedEdgeOwners {
     edges: Vec<(u64, u32)>,
 }
@@ -87,13 +90,16 @@ impl DirectedEdgeOwners {
     }
 }
 
+/// A boundary walk: a closed `Rim` of vertices in walk order, or the `path` reached before
+/// stopping at `stopped_at`, a junction or a vertex already in `visited`.
 pub(crate) enum BoundaryWalk {
     Rim(Vec<usize>),
     Open { path: Vec<usize>, stopped_at: usize },
 }
 
-/// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`.
-/// An `Open` walk stops at a junction, at a vertex already in `visited`, or when the path outgrows the mesh.
+/// Follow the boundary chain from `start` until it closes; every vertex of a returned path
+/// enters `visited`. `Open` stops at a junction or at a vertex already in `visited`; the
+/// length bound below is defensive, because those pushes already keep `path` duplicate-free.
 pub(crate) fn walk_boundary_loop(
     start: usize,
     next_boundary_vertex: &BoundaryNextMap,
@@ -133,14 +139,15 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a rim at two bit-identical positions, so overlapping rims cap separately.
+/// Split a rim at two bit-identical positions, so overlapping rims cap separately; parts are
+/// returned sorted by their first vertex.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
 ) -> Vec<Vec<usize>> {
     let mut pending = vec![boundary_loop];
     let mut finished = Vec::new();
-    // Both parts are strictly shorter; past 10,000 splits the remaining loop is kept unsplit.
+    // Both parts are strictly shorter; after 10,000 iterations remaining loops stay unsplit.
     let mut rounds = 0_usize;
     while let Some(current) = pending.pop() {
         rounds += 1;
@@ -165,6 +172,7 @@ pub(crate) fn split_loop_at_coincident_positions(
 
 /// Smallest pair of slots whose positions have equal `f32` bits, adjacent within a run of
 /// equal positions and at least three edges apart on both sides.
+/// A slot naming a vertex outside the mesh also yields `None`.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

@@ -1,11 +1,13 @@
 //! Tests for a marked fill: which rims it closes, what it leaves alone, and the
 //! cap shape where the scan was cut.
 
+use std::collections::{HashMap, HashSet};
+
+use glam::Vec3;
+
 use crate::{
     fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology,
 };
-use glam::Vec3;
-use std::collections::{HashMap, HashSet};
 
 /// Close Holes options: healed cut line, compacted vertices.
 fn close_holes_options() -> MeshEditOptions {

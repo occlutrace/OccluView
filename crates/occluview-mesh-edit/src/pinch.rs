@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::holes_walk::DirectedEdgeOwners;
+use crate::holes::walk::DirectedEdgeOwners;
 use crate::topology_analysis::{vertex_fan_clusters, vertex_incidence};
 use crate::{MeshEditBuffers, MeshEditError};
 

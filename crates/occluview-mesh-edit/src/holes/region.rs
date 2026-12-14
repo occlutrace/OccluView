@@ -5,7 +5,7 @@
 use glam::Vec3;
 
 use super::CappedSurface;
-use crate::holes_walk::DirectedEdgeOwners;
+use super::walk::DirectedEdgeOwners;
 use crate::topology::canonical_position_key;
 use crate::{EditVertex, FaceSelection, MeshEditBuffers};
 

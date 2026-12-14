@@ -7,7 +7,7 @@ use glam::Vec3;
 
 use super::region::MarkedFaces;
 use super::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
-use crate::holes_walk::{
+use super::walk::{
     split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, DirectedEdgeOwners,
     BoundaryWalk,
 };

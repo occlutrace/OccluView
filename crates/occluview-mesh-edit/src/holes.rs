@@ -17,12 +17,13 @@ mod gate;
 mod region;
 mod report;
 mod trim;
+pub(crate) mod walk;
 
 use glam::Vec3;
 
 use super::cap_support::{build_vertex_adjacency, VertexTriangleIncidence};
 use super::holes_cleanup::RimHealOutcome;
-use super::holes_walk::{build_boundary_maps, DirectedEdgeOwners};
+use self::walk::{build_boundary_maps, DirectedEdgeOwners};
 use super::{
     copy_surviving_vertices, recompute_all_normals, remap_triangle_indices,
     validate_face_edit_buffers, validate_mesh_edit_options,
