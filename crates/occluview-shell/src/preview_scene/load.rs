@@ -30,7 +30,6 @@ const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
 impl PreviewSceneState {
     /// Load `path` into a scene; the file length chooses the reader. Returns
     /// `ShellError::Platform` when the metadata cannot be read.
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
             ShellError::Platform(format!(
@@ -126,7 +125,7 @@ fn preview_prefers_full_fidelity_kind(kind: FormatKind, byte_len: u64) -> bool {
 mod tests {
     use super::*;
     use crate::preview_scene::test_support::{
-        noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
+        binary_stl_triangle, noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
     };
 
     #[test]
@@ -205,6 +204,42 @@ f 1 2 3
         assert!(
             state.is_ok(),
             "Explorer preview streams should recover noisy OBJ geometry without relying on a file extension hint"
+        );
+    }
+
+    #[test]
+    fn preview_scene_loads_a_mesh_from_a_file_path() {
+        let dir =
+            std::env::temp_dir().join(format!("occluview-preview-file-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("preview temp dir should be created");
+        let path = dir.join("triangle.stl");
+        std::fs::write(&path, binary_stl_triangle()).expect("STL fixture should be written");
+
+        let state = PreviewSceneState::from_file(&path).expect("preview should load the STL file");
+
+        assert_eq!(
+            state.scene.meshes()[0].mesh.triangle_count(),
+            1,
+            "a file load should keep the single STL triangle"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn from_file_reports_a_missing_path_as_a_platform_error() {
+        let path = std::env::temp_dir().join(format!(
+            "occluview-preview-missing-{}.stl",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+
+        let error = PreviewSceneState::from_file(&path)
+            .err()
+            .expect("a missing preview file must fail");
+
+        assert!(
+            matches!(error, ShellError::Platform(_)),
+            "metadata failure should be a platform error: {error:?}"
         );
     }
 }
