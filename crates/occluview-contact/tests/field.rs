@@ -294,6 +294,40 @@ fn a_job_cancelled_before_start_measures_nothing() {
 }
 
 #[test]
+fn a_subject_mask_removes_triangles_from_the_opposing_index_only() {
+    let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
+    let antagonist = plate(5.0, 5.0, 10, 10, -0.01, false);
+    let mask = vec![1_u8; subject.vertex_count()];
+    let masked = occluview_geometry::surface::Soup {
+        positions: &subject.positions,
+        indices: &subject.indices,
+        mask: Some(&mask),
+    };
+    let measured = compute_contact_field(
+        masked,
+        antagonist.soup(),
+        ContactSettings::default(),
+        &occluview_geometry::surface::CancelFlag::new(),
+    );
+
+    assert_eq!(
+        measured.diagnostics.subject_measured,
+        u32::try_from(subject.vertex_count()).unwrap(),
+        "the subject mask does not remove subject vertices from probing"
+    );
+    assert_eq!(measured.diagnostics.antagonist_measured, 0);
+    assert!(measured
+        .antagonist_signed_mm
+        .iter()
+        .all(|value| *value == NO_CONTACT_MM));
+    assert!(measured.diagnostics.index_failed);
+    assert!(
+        measured.stats.contact_area_mm2 > 0.0,
+        "the subject statistics ignore the mask"
+    );
+}
+
+#[test]
 fn the_flatten_toggle_does_not_move_a_measured_gap() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
     let antagonist = plate(5.0, 5.0, 10, 10, -0.1, false);

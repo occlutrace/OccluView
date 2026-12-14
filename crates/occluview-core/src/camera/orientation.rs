@@ -18,6 +18,7 @@ impl Camera {
             .map_or(Vec3::Y, |(_right, up, _forward)| up)
     }
 
+    /// View basis `(right, up, forward)` as unit axes; `None` when non-finite or degenerate.
     pub(super) fn view_basis(self) -> Option<(Vec3, Vec3, Vec3)> {
         let rotation = self.resolved_orientation();
         if !rotation.is_finite() || rotation.length_squared() <= f32::EPSILON {
@@ -65,6 +66,7 @@ impl Camera {
     }
 }
 
+/// Wrap an angle in radians into `[-π, π)`.
 pub(super) fn wrap_angle_rad(angle: f32) -> f32 {
     (angle + core::f32::consts::PI).rem_euclid(core::f32::consts::TAU) - core::f32::consts::PI
 }
@@ -73,6 +75,7 @@ fn orientation_from_yaw_pitch(yaw: f32, pitch: f32) -> Quat {
     Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-pitch)
 }
 
+/// Split a direction into yaw and pitch, choosing the pitch branch nearest `reference_pitch`.
 fn yaw_pitch_from_direction_near(dir: Vec3, reference_pitch: f32) -> (f32, f32) {
     let yaw = wrap_angle_rad(dir.x.atan2(dir.z));
     let pitch = dir.y.clamp(-1.0, 1.0).asin();

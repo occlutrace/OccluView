@@ -98,7 +98,7 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
             let raw = read_i32(bytes, &mut cur)?;
             let idx = u32::try_from(raw).map_err(|_| FormatError::Malformed {
                 format: "OFF (binary)",
-                offset: cur,
+                offset: cur - 4,
                 reason: format!("negative vertex index {raw} in face"),
             })?;
             if idx as usize >= v_count {

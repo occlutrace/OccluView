@@ -38,7 +38,8 @@ struct ProjectionBasis {
     tolerance: f64,
 }
 
-/// Cap every region; a refused rim fails the whole cap.
+/// Cap every region; a refused rim fails the whole cap. Cap triangles are wound so their
+/// normal points along `expected_normal`.
 pub(super) fn triangulate_regions(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -47,7 +48,10 @@ pub(super) fn triangulate_regions(
     triangulate_regions_with_policy(mesh, loops, None, expected_normal, false)
 }
 
-/// Cap each region independently; a refused rim or region is skipped, and an empty accepted set is an error.
+/// Cap each region independently; projection-rejected rims and untriangulable regions are
+/// skipped, containment failures still fail the cap, and an empty accepted set is an error.
+/// Flagged rims are not capped but block regions whose bounds overlap theirs; cap triangles
+/// are wound so their normal points along `expected_normal`.
 pub(super) fn triangulate_regions_best_effort(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -102,7 +106,7 @@ fn triangulate_regions_with_policy(
             .iter()
             .any(|rejected| bounds_overlap(outer_bounds, *rejected))
         {
-            // Never fill across a rejected rim.
+            // Do not cap a region whose bounds overlap a rejected rim.
             continue;
         }
         let holes: Vec<usize> = parents
