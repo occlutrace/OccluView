@@ -33,6 +33,9 @@ pub(crate) use admission::estimate_peak_bytes;
 
 /// Read a GLB into a [`Mesh`]; fails on bad signature, malformed JSON, truncation or invalid data.
 ///
+/// The memory estimate covers the source, metadata and the largest decoded
+/// primitive; a decoded base-color texture is bounded separately by the texture decoder.
+///
 /// # Errors
 /// Returns [`FormatError`] when the GLB is rejected or its memory estimate exceeds the import budget.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {

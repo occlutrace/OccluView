@@ -96,7 +96,8 @@ pub(super) fn read_texcoord(
 }
 
 /// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT components are clamped to `0..=1` and
-/// scaled by 255, and `normalized` is ignored.
+/// scaled by 255, UBYTE components are copied, a missing alpha is 255, and
+/// `normalized` is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
