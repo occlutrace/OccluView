@@ -483,7 +483,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             arm_previous_tool(&mut app, &ctx, previous, &model)?;
             // A retained Sculpt tab must not determine the new session's owner.
             app.workspace.scenes[0].tools.editor_tab =
-                crate::mesh_editor::mesh_editor_overlay::EditorTab::Sculpt;
+                crate::mesh_editor::overlay::EditorTab::Sculpt;
             match route {
                 "toolbar" => click_control(&mut app, &ctx, "Edit")?,
                 "key" => {
@@ -518,7 +518,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             );
             assert_eq!(
                 scene.tools.editor_tab,
-                crate::mesh_editor::mesh_editor_overlay::EditorTab::EditMesh
+                crate::mesh_editor::overlay::EditorTab::EditMesh
             );
             rest_editor_control(&mut app, &ctx, "Lasso")?;
             click_control(&mut app, &ctx, "Lasso")?;

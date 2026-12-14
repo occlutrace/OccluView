@@ -1,5 +1,5 @@
 use super::super::{egui, SceneContext};
-use crate::mesh_editor::mesh_editor_overlay::EditorTab;
+use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::sculpt_tool::SculptToolKind;
 
 impl SceneContext<'_> {

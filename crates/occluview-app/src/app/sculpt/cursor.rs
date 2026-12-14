@@ -1,7 +1,7 @@
 //! Painting the sculpt cursor: pose, colour, orientation and tool uniform.
 //! The pose follows the pointer hit and clears on a miss.
 
-use super::super::{egui, live_viewport, mesh_editor_overlay, SceneContext};
+use super::super::{egui, live_viewport, overlay, SceneContext};
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
 };
@@ -126,9 +126,9 @@ impl SceneContext<'_> {
             return;
         }
         let (shift, command) = ui.ctx().input(|input| modifier_flags(input.modifiers));
-        let tip = mesh_editor_overlay::sculpt_tip(ui.ctx(), self.scene_key);
-        let radius_world = mesh_editor_overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
-        let strength_setting = mesh_editor_overlay::sculpt_strength(ui.ctx(), self.scene_key, kind);
+        let tip = overlay::sculpt_tip(ui.ctx(), self.scene_key);
+        let radius_world = overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
+        let strength_setting = overlay::sculpt_strength(ui.ctx(), self.scene_key, kind);
         let mode = kind.brush_mode(shift, command);
         let color =
             animate_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));

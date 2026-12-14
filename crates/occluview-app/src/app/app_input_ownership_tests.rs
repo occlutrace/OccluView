@@ -9,7 +9,7 @@
 
 use super::app_test_support::{push_named_layer, test_app};
 use super::*;
-use crate::mesh_editor::mesh_editor_overlay::EditorTab;
+use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushSession};
 use crate::sculpt::sculpt_tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
 use crate::sculpt::sculpt_worker::{SculptWorker, SculptWorkerInput};
@@ -918,7 +918,7 @@ fn modified_wheel_does_not_change_brush_settings_during_a_stroke() {
         "the setting wheel is only active while Sculpt is idle"
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             workspace::id::SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -926,7 +926,7 @@ fn modified_wheel_does_not_change_brush_settings_during_a_stroke() {
         SculptToolKind::AddRemove.default_strength()
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             workspace::id::SceneKey::INITIAL,
             SculptTip::Ball

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use crate::align::align_geometry::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
 
-pub(crate) use super::packing::{contact_field_width, world_soup, CONTACT_FIELD_TEXTURE_WIDTH};
+pub(crate) use super::packing::{contact_field_width, CONTACT_FIELD_TEXTURE_WIDTH};
 pub(crate) use super::readout::{field_value_at, reading_of};
 pub(crate) use super::selection::{
     antagonist_candidates, antagonist_for, can_read_contacts, contact_job_keys,
