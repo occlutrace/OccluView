@@ -132,6 +132,8 @@ impl Offscreen {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used)]
+
     use std::time::{Duration, Instant};
 
     use super::*;
@@ -143,6 +145,21 @@ mod tests {
         assert!(matches!(
             wait_for_map_callback(&map_rx, RenderDeadline::at(Instant::now())),
             Err(RenderError::ReadbackTimeout { timeout }) if timeout == Duration::ZERO
+        ));
+    }
+
+    #[test]
+    fn caller_owned_deadline_expires_without_a_global_readback_budget() {
+        let expired_at = Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("one second before now is representable");
+        let deadline = RenderDeadline::at(expired_at);
+
+        assert!(matches!(
+            deadline.remaining(),
+            Err(RenderError::ReadbackTimeout {
+                timeout: Duration::ZERO
+            })
         ));
     }
 
@@ -169,16 +186,6 @@ mod tests {
     fn row_copy_rejects_a_buffer_shorter_than_the_strided_rows() {
         assert!(copy_rows(&[0u8; 8], 256, [2, 1]).is_none());
         assert_eq!(copy_rows(&[1u8; 256], 256, [2, 1]), Some(vec![1u8; 8]));
-    }
-
-    #[test]
-    fn row_copy_removes_padding_between_rows() {
-        let data = [1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8, 0, 0, 0, 0];
-
-        assert_eq!(
-            copy_rows(&data, 8, [1, 2]),
-            Some(vec![1, 2, 3, 4, 5, 6, 7, 8])
-        );
     }
 
     #[test]

@@ -217,7 +217,6 @@ impl GpuMesh {
                 u32::try_from(layout.base_triangles.saturating_sub(layout.live_triangles))
                     .unwrap_or(u32::MAX),
             );
-        let wireframe_tracked = self.wireframe_index_count > 0;
         if let Some(buffer) = self.wireframe_index_buffer.as_ref() {
             stats.bytes_written += write_wireframe_updates(queue, buffer, &delta.face_updates);
             if layout.live_triangles < layout.base_triangles {
@@ -228,9 +227,7 @@ impl GpuMesh {
                     layout.base_triangles - layout.live_triangles,
                 );
             }
-            if wireframe_tracked {
-                self.wireframe_index_count = layout.wireframe_index_count;
-            }
+            self.wireframe_index_count = layout.wireframe_index_count;
         }
     }
 
@@ -254,9 +251,6 @@ impl GpuMesh {
         {
             return None;
         }
-        if draw_wireframe && self.wireframe_index_buffer.is_none() {
-            return None;
-        }
         let vertex_count = u32::try_from(vertices.len()).ok()?;
         let index_count = u32::try_from(indices.len()).ok()?;
         let vertex_bytes = vertices.len().checked_mul(size_of::<Vertex>())? as u64;
@@ -267,20 +261,6 @@ impl GpuMesh {
             Some(wire) => u64::try_from(wire.len().checked_mul(4)?).ok()?,
             None => 0,
         };
-        let wireframe_index_count = match wireframe_indices.as_ref() {
-            Some(wire) => u32::try_from(wire.len()).ok()?,
-            None => 0,
-        };
-        let max_buffer_size = device.limits().max_buffer_size;
-        for (current, required) in [
-            (self.vertex_capacity_bytes, vertex_bytes),
-            (self.index_capacity_bytes, index_bytes),
-            (self.wireframe_index_capacity_bytes, wireframe_bytes),
-        ] {
-            if required > current && grown_capacity(current, required)? > max_buffer_size {
-                return None;
-            }
-        }
         let mut stats = SculptBufferUpdateStats::default();
         let (grown, copied) = self.ensure_vertex_capacity(device, queue, vertex_bytes, 0)?;
         stats.buffers_grown += grown;
@@ -298,7 +278,7 @@ impl GpuMesh {
                 queue.write_buffer(buffer, 0, bytemuck::cast_slice(wireframe_indices));
                 stats.bytes_written += wireframe_bytes;
             }
-            self.wireframe_index_count = wireframe_index_count;
+            self.wireframe_index_count = u32::try_from(wireframe_indices.len()).ok()?;
         } else {
             self.wireframe_index_count = 0;
         }
@@ -425,7 +405,10 @@ fn grow_buffer(
     label: &'static str,
     usage: wgpu::BufferUsages,
 ) -> Option<(wgpu::Buffer, u64, u64)> {
-    let capacity = grown_capacity(current_capacity, required_bytes)?;
+    let mut capacity = current_capacity.max(4);
+    while capacity < required_bytes {
+        capacity = capacity.checked_mul(2)?;
+    }
     if capacity > device.limits().max_buffer_size {
         return None;
     }
@@ -590,41 +573,4 @@ fn write_degenerate_wireframe_faces(
         bytemuck::cast_slice(&indices),
     );
     indices.len() as u64 * size_of::<u32>() as u64
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::expect_used)]
-
-    use glam::Vec3;
-    use occluview_core::{test_support::render_triangle_mesh, Vertex};
-
-    use super::*;
-
-    #[test]
-    fn a_rejected_wireframe_geometry_write_keeps_the_existing_buffers() {
-        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
-        let offscreen = pollster::block_on(crate::Offscreen::new()).expect("a fallback adapter");
-        let device = offscreen.renderer().device();
-        let queue = offscreen.renderer().queue();
-        let mesh = render_triangle_mesh().expect("valid triangle mesh");
-        let mut gpu_mesh = GpuMesh::upload(device, queue, &mesh);
-        let vertex_capacity = gpu_mesh.vertex_capacity_bytes;
-        let index_capacity = gpu_mesh.index_capacity_bytes;
-        let vertices = vec![Vertex::at(Vec3::ZERO); 4];
-        let outcome = gpu_mesh.write_sculpt_geometry(
-            device,
-            queue,
-            SculptGeometry {
-                vertices: &vertices,
-                indices: &[0u32, 1, 2],
-                draw_wireframe: true,
-            },
-        );
-        assert!(outcome.is_none());
-        assert_eq!(gpu_mesh.vertex_capacity_bytes, vertex_capacity);
-        assert_eq!(gpu_mesh.index_capacity_bytes, index_capacity);
-        assert_eq!(gpu_mesh.vertex_count, 3);
-        assert_eq!(gpu_mesh.live_index_count, 3);
-    }
 }

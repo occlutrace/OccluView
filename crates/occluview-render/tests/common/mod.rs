@@ -154,9 +154,8 @@ pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8]
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use std::os::unix::fs::PermissionsExt;
-
     use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn a_symlinked_test_runtime_dir_is_refused_without_touching_the_target() {

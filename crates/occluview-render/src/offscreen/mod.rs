@@ -26,12 +26,11 @@ pub use adapter::{AdapterPolicy, AdapterResult};
 pub(crate) use adapter::adapter_result_for_device_type;
 pub use deadline::RenderDeadline;
 pub use scene_types::{
-    ContactPaintSource, PreparedScene,
+    ClippedMeshRequest, ContactPaintSource, CutMeshRequest, PreparedScene,
     PreparedSceneClipRequest, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate,
     PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry,
     SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
 };
-pub use single_mesh::{ClippedMeshRequest, CutMeshRequest};
 
 /// Render-to-texture context with cached bind groups.
 pub struct Offscreen {

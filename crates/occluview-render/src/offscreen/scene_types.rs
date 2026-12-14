@@ -3,7 +3,7 @@ use std::sync::Arc;
 use occluview_core::{Mesh, MeshKind};
 
 use crate::camera::GpuCamera;
-use crate::clipping::ClipPlane;
+use crate::clipping::{ClipPlane, CutViewSpec};
 use crate::contact_texture::{ContactFieldTexels, GpuContactMaterial};
 use crate::gpu::GpuMesh;
 use crate::mesh_uniform::GpuMeshUniform;

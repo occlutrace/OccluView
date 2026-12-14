@@ -18,22 +18,16 @@ use common::{test_render_deadline, DARK_TEST_BACKGROUND, SIZE};
 
 const WIDTH: usize = 64;
 const HEIGHT: usize = 64;
-
 const QUAD_HALF: f32 = 0.9;
 const FIELD_LEFT_MM: f32 = -0.30;
-
 const FIELD_RIGHT_MM: f32 = 0.10;
 const PAINT_FAR_MM: f32 = 0.04;
 const FAR_FADE_MM: f32 = 0.04;
 
 const PAINTED_PX: usize = 4;
-
 const MID_RAMP_PX: usize = 26;
-
 const FEATHER_PX: usize = 49;
-
 const BARE_PX: usize = 59;
-
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
 // The render crate does not depend on `occluview-contact`; this test copies the stop table.
@@ -44,7 +38,6 @@ const TOUCH_STOP_SRGB: [u8; 3] = [29, 78, 216];
 
 const LOAD_STOP_OKLAB: [f32; 4] = [-0.22, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 const LOAD_STOP_SRGB: [u8; 3] = [239, 62, 54];
-
 const TIGHTENED_LOAD_STOP_OKLAB: [f32; 4] = [-0.10, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
@@ -361,8 +354,7 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
             let table = scale.stop_table();
             let stops = &table.stops[..table.count as usize];
             let mut uniform = GpuMeshUniform::identity();
-            // `ramp[2]` is the paint gate far edge and `ramp[3]` the feather width,
-            // both in millimeters.
+            // `ramp[2]` and `ramp[3]` are the two gap edges.
             let copied =
                 uniform.set_contact_paint(field_width, table.ramp[2], table.ramp[3], stops);
             assert_eq!(

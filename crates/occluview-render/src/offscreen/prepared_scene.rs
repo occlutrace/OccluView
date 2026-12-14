@@ -1,5 +1,3 @@
-use occluview_core::MeshKind;
-
 use super::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
 use super::{PreparedScene, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate};
 use crate::contact_texture::GpuContactMaterial;
@@ -81,11 +79,7 @@ impl PreparedScene {
             .entries
             .iter()
             .zip(updates)
-            .any(|(entry, update)| {
-                entry.kind == MeshKind::TriangleMesh
-                    && update.wireframe
-                    && !entry.mesh.has_wireframe_indices()
-            })
+            .any(|(entry, update)| update.wireframe && !entry.mesh.has_wireframe_indices())
         {
             return false;
         }
@@ -133,7 +127,5 @@ fn sync_entry_contact(
     entry.contact = update
         .contact
         .as_ref()
-        .map(|source| {
-            EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref())
-        });
+        .map(|source| EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref()));
 }
