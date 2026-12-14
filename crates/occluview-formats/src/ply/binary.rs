@@ -226,9 +226,7 @@ fn read_vertices(
     flip_v: bool,
 ) -> Result<(), FormatError> {
     let plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
-    let has_uvs = plan
-        .iter()
-        .any(|(field, _)| matches!(field, FieldPlan::Uv(_)));
+    let has_uvs = super::plan::has_texture_coordinates(&plan);
     for _ in 0..element.count {
         let mut position = [0.0_f32; 3];
         let mut normal = [0.0_f32; 3];

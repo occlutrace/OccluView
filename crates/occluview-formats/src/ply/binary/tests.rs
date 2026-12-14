@@ -101,6 +101,33 @@ fn reads_binary_le_colored_triangle() {
 }
 
 #[test]
+fn binary_zero_authored_normals_are_reconstructed() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      property float nx\nproperty float ny\nproperty float nz\n\
+                      element face 1\n\
+                      property list uchar int vertex_indices\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+        for component in [0.0_f32; 3] {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    bytes.push(3);
+    for index in [0_i32, 1, 2] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("valid");
+    assert_eq!(mesh.vertices()[0].normal, [0.0, 0.0, 1.0]);
+}
+
+#[test]
 fn a_float_declared_color_is_ignored() {
     let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
                       element vertex 1\n\
@@ -166,6 +193,24 @@ fn detects_truncation_in_vertex_data() {
     let parsed = header::parse(&bytes).expect("header");
     let err = read_le(&parsed).unwrap_err();
     assert!(matches!(err, FormatError::Truncated { .. }));
+}
+
+#[test]
+fn binary_double_coordinate_beyond_f32_range_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 1\n\
+                      property double x\nproperty double y\nproperty double z\n\
+                      end_header\n"
+        .to_vec();
+    bytes.extend_from_slice(&(f64::from(f32::MAX) * 2.0).to_le_bytes());
+    bytes.extend_from_slice(&0.0_f64.to_le_bytes());
+    bytes.extend_from_slice(&0.0_f64.to_le_bytes());
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a double beyond f32 range");
+    assert!(
+        error.to_string().contains("not finite"),
+        "unexpected refusal: {error}"
+    );
 }
 
 #[test]

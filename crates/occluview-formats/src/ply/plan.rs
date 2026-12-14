@@ -54,6 +54,12 @@ pub(crate) fn uv_axis(name: &str) -> Option<usize> {
     }
 }
 
+/// Whether a vertex plan routes any property to texture coordinates.
+pub(super) fn has_texture_coordinates(plan: &[(FieldPlan, ScalarType)]) -> bool {
+    plan.iter()
+        .any(|(field, _)| matches!(field, FieldPlan::Uv(_)))
+}
+
 fn route(name: &str) -> FieldPlan {
     match name {
         "x" => FieldPlan::Position(0),

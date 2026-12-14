@@ -77,9 +77,7 @@ where
     I: Iterator<Item = &'a str>,
 {
     let plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
-    let has_uvs = plan
-        .iter()
-        .any(|(field, _)| matches!(field, FieldPlan::Uv(_)));
+    let has_uvs = super::plan::has_texture_coordinates(&plan);
     for _ in 0..element.count {
         let mut fields = VertexFields::default();
         for (route, ty) in &plan {
