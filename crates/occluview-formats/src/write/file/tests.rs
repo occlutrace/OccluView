@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::write::write_mesh;
 use occluview_core::test_support::colored_uv_triangle_mesh;
