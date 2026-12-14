@@ -2,6 +2,7 @@ use glam::DVec3;
 
 use super::*;
 use crate::{EditVertex, MeshEditBuffers, MeshTopology};
+use crate::topology_analysis::{connected_components, edge_incidence};
 
 mod debris;
 mod degenerate;
@@ -113,6 +114,7 @@ fn max_edge_face_count(buffers: &MeshEditBuffers) -> usize {
     edge_runs(buffers).into_iter().max().unwrap_or(0)
 }
 
+/// Face count for each undirected edge, in edge order.
 fn edge_runs(buffers: &MeshEditBuffers) -> Vec<usize> {
     let incidence = edge_incidence(&buffers.indices);
     let mut runs = Vec::new();
@@ -162,7 +164,7 @@ fn component_count(buffers: &MeshEditBuffers) -> usize {
         .len()
 }
 
-/// Winding- and index-agnostic triangle set, quantized to 1e-6.
+/// Winding- and index-agnostic sorted triangle list, quantized to 1e-6.
 fn triangle_position_set(buffers: &MeshEditBuffers) -> Vec<[[i64; 3]; 3]> {
     let quantize = |index: u32| {
         let p = buffers.vertices[index as usize].position;
