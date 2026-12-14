@@ -1,4 +1,5 @@
-//! Fill gating: loop collection with pinch splitting, the scan-border guard, size caps, rim ownership.
+//! Fill gating: loop collection with pinch splitting, the scan-border guard, size caps,
+//! and rim ownership.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,6 +22,7 @@ const BORDER_BBOX_FRACTION: f64 = 0.5;
 /// With one rim, the diagonal test alone decides.
 const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 
+/// Per-vertex flags for the marked faces and for faces at the region edge.
 pub(super) struct MarkedCorners {
     pub(super) marked_corners: Vec<bool>,
     pub(super) edge_corners: Vec<bool>,
@@ -135,6 +137,8 @@ fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     }
 }
 
+/// Whether a rim is over the edge cap or the optional perimeter cap. With a selection
+/// the edge cap is at least `CLOSE_HOLES_EDGE_CEILING`.
 pub(super) fn rim_exceeds_size_cap(
     boundary_loop: &[usize],
     perimeter_mm: f64,

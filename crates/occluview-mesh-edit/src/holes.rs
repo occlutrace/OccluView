@@ -15,6 +15,8 @@ mod cap_emit;
 mod holes_report;
 mod holes_trim;
 
+use glam::Vec3;
+
 use super::cap_guard::VertexTriangleIncidence;
 use super::cap_support::build_vertex_adjacency;
 use super::holes_cleanup::RimHealOutcome;
@@ -33,7 +35,6 @@ use super::{
 use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
 use self::holes_report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
 use self::holes_trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
-use glam::Vec3;
 
 /// Edge-count floor for face-selection fills: the limit is
 /// `max(MeshEditOptions::max_boundary_loop, CLOSE_HOLES_EDGE_CEILING)`. Whole-mesh
