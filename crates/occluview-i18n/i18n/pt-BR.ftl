@@ -40,7 +40,6 @@ error-add-title = Não dá para adicionar o arquivo
 ## Help surface. Gesture names stay invariant by contract.
 
 help-title = Controles de teclado e mouse
-help-subtitle = A referência corresponde aos controles do OccluView.
 help-close = Fechar
 
 help-basic-tools = Editar / Alinhar / Vista de corte
@@ -214,8 +213,6 @@ mesh-export-failed-summary = Não deu para exportar a camada: { $detail }
 
 repair-title = Reparo de malhas
 repair-clean-headline = Nada para reparar — malha limpa
-repair-copy-details = Copiar detalhes
-repair-copy-tooltip = Copiar o relatório completo
 repair-line-welded = { $count ->
     [one] Soldado { $grouped } vértice duplicado
    *[other] Soldados { $grouped } vértices duplicados
@@ -373,7 +370,6 @@ scene-menu-fit = Enquadrar vista
 meshedit-tab-edit = Edição de malhas
 meshedit-tab-sculpt = Escultura
 meshedit-cancel-session = Cancelar a sessão (reverte as edições)
-meshedit-header-edit = Edição de malhas
 meshedit-section-selection = Seleção
 meshedit-section-edit-selection = Editar seleção
 meshedit-section-close-holes = Fechar buracos
@@ -439,7 +435,6 @@ meshedit-session-done-hint = Aplicar e fechar o editor
 
 ## Align Scans window.
 
-align-title = Alinhar escaneamentos
 align-tab-auto = Alinhar
 align-tab-manual = Ajustar posição
 align-constraint-free = Mover/girar em todas as direções
@@ -504,7 +499,6 @@ align-pair-swap = Trocar
 align-pair-swap-hint = Ajustar ao contrário — as setas acompanham
 
 align-brush-title = Pincel
-align-brush-close-hint = Fechar o pincel — marcas mantidas
 align-brush-mesh-selection = Seleção de malha
 align-brush-moving = Móvel
 align-brush-fixed = Fixa
@@ -592,7 +586,6 @@ guard-cancel = Cancelar
 
 error-retry-graphics = Tentar de novo
 error-close = Fechar
-error-copy-details = Copiar detalhes
 error-details = Detalhes do erro
 
 about-website = Site
@@ -600,8 +593,6 @@ about-source = Código
 about-licenses = Licenças de terceiros
 about-license-kind = Licença Apache 2.0
 about-graphics = Gráficos: { $adapter }
-about-copy-details = Copiar detalhes do sistema
-about-details-copied = Copiado
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -983,13 +974,8 @@ mesh-warning-vertex-alpha = o alfa dos vértices não foi gravado
 load-superseded-parked-open = Há uma abertura mais recente aguardando: responda primeiro ao aviso dela
 
 shell-preview-open = Abrir no OccluView
-shell-preview-front = Frontal
-shell-preview-top = Superior
-shell-preview-side = Lateral
-shell-preview-isometric = Isométrica
 shell-preview-fit-view = Ajustar visualização
 shell-preview-wireframe = Estrutura de arame
-shell-preview-copy-image = Copiar imagem
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Cena { $number }
