@@ -5,7 +5,6 @@ use occluview_formats::FormatError;
 
 use super::super::ThumbnailError;
 
-/// Size and modification time of one file version.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileMetadata {
     pub(in crate::render_thumb) byte_len: u64,

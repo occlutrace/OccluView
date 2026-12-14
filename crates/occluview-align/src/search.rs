@@ -27,8 +27,8 @@ const CHECK_BLOCK: usize = 4_096;
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
-/// `settings.top_k` is clamped to one through five. Inputs over the resource limits
-/// skip the search and keep the first seed pose, with `Completion::ResourceLimit`.
+/// `settings.top_k` is clamped to one through five; inputs over the resource limits
+/// skip the search and keep the first seed pose with `Completion::ResourceLimit`.
 /// # Errors
 /// Returns the field and index of the first non-finite scalar. A cancelled or expired
 /// validation leaves partial coverage and does not run the search.
@@ -325,8 +325,8 @@ fn validate(
     Ok(None)
 }
 
-/// Normalize a seed rotation to unit length, made positive at the first nonzero of
-/// `w`, `z`, `y`, `x`. Translation is unchanged; a non-finite rotation is returned as is.
+/// Normalize a seed rotation to unit length with a positive first nonzero component.
+/// Translation is unchanged; a non-finite rotation is returned as is.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {

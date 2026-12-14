@@ -17,20 +17,16 @@ use occluview_align::{
 
 use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
-/// Safety wall for one test search, far above the production limit.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
-/// One acceptance case: the truth pose and the limits a result must meet.
 struct Accuracy<'a> {
     id: &'a str,
     truth: Rigid,
     /// Inclusive pose tolerance, `[degrees, millimeters]`.
     tolerance: [f64; 2],
-    /// Compare against the first candidate only.
     top1: bool,
 }
 
-/// One search result with its pose and probe errors against the truth.
 struct Observation {
     result: AlignmentSearchResult,
     /// Pose error, `[degrees, millimeters]`.
@@ -135,7 +131,6 @@ fn small_truth() -> Rigid {
     )
 }
 
-/// A far truth: one twentieth of a turn about a seeded axis, with a wide translation.
 fn far_truth(index: u32) -> Rigid {
     let axis = DVec3::new(
         (f64::from(index) * 1.17 + 0.3).sin(),
@@ -153,7 +148,6 @@ fn far_truth(index: u32) -> Rigid {
     )
 }
 
-/// One crop acceptance case: its window and the limits a result must meet.
 struct CropCase<'a> {
     id: &'a str,
     fraction: f64,
@@ -165,7 +159,6 @@ struct CropCase<'a> {
 
 const WIDE_CROP_PROBE_RMS_MM: f64 = 0.12;
 
-/// Crop cases in diagnostic order.
 const CROP_CASES: &[CropCase<'static>] = &[
     CropCase { id: "ID04", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::Centered },
     CropCase { id: "ID05", fraction: 0.5, tolerance: [0.3, 0.07], probe_rms: 0.08, top1: true, window: operators::CropWindow::Centered },
@@ -174,7 +167,6 @@ const CROP_CASES: &[CropCase<'static>] = &[
     CropCase { id: "ID09", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: 0.10, top1: false, window: operators::CropWindow::TwoIslands },
 ];
 
-/// Search the identity and a far truth against a crop; both must pass.
 fn crop_case(id: &str) {
     let case = CROP_CASES
         .iter()

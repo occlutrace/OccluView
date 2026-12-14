@@ -2,8 +2,6 @@ use super::{selected_connected_components, validate_face_edit_buffers, FaceSelec
 use super::{MeshEditBuffers, MeshEditError};
 
 /// Ascending triangle indices of the component owning `triangle_index`; `Ok(None)` if absent.
-///
-/// # Errors
 /// [`MeshEditError::UnsupportedPointCloud`] for point clouds, [`MeshEditError::MalformedMesh`] for inconsistent buffers.
 pub fn component_at_triangle(
     mesh: &MeshEditBuffers,

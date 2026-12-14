@@ -13,7 +13,6 @@ use occluview_core::{Mesh, MeshKind};
 impl Offscreen {
     /// Render `mesh` with the given camera into an RGBA8 buffer. The mesh draws with
     /// the identity model matrix, so the camera must frame it.
-    ///
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
@@ -89,7 +88,6 @@ impl Offscreen {
     }
 
     /// Render `mesh` with an active clip plane.
-    ///
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
@@ -200,7 +198,6 @@ impl Offscreen {
     }
 
     /// Render a cut view with an auto-framed orthographic camera.
-    ///
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     pub async fn render_cut_view_with_deadline(
@@ -227,7 +224,6 @@ impl Offscreen {
 
     /// Render `mesh` with the cut plane applied; the cross-section is capped unless
     /// `cut.show_hollow` is set.
-    ///
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(

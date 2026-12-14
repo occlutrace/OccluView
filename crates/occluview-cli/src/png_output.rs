@@ -29,7 +29,6 @@ pub(crate) fn write_atomically(
     image: &image::RgbaImage,
     overwrite: bool,
 ) -> Result<()> {
-    // Follow symlinks so the linked file receives the image.
     let destination = if overwrite {
         occluview_formats::resolve_overwrite_destination(path)?
     } else {
@@ -128,8 +127,7 @@ mod replace_file {
             .encode_wide()
             .chain(std::iter::once(0))
             .collect();
-        // SAFETY: both paths are NUL-terminated wide strings that outlive the call,
-        // and `MoveFileExW` only reads them.
+        // SAFETY: both paths are NUL-terminated wide strings that outlive the call.
         unsafe {
             MoveFileExW(
                 PCWSTR(temporary.as_ptr()),

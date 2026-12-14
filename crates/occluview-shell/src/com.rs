@@ -1,7 +1,5 @@
-//! COM server root for the shell DLL.
-//!
-//! Exports the class-object and unload entry points, starts renderer warmup, and
-//! holds the HRESULT helpers and the panic boundary shared by the COM modules.
+//! COM server root for the shell DLL: class-object and unload entry points,
+//! renderer warmup, and the HRESULT helpers and panic boundary shared by the COM modules.
 
 // FFI/COM glue: raw pointers, ABI casts, and generated vtable code.
 #![allow(
@@ -81,7 +79,6 @@ fn spawn_renderer_warmup(class: &GUID) {
     }
 }
 
-/// Lowercase file extension without the leading dot, or `None` when absent.
 fn path_extension(path: &Path) -> Option<String> {
     path.extension()
         .and_then(|ext| ext.to_str())
