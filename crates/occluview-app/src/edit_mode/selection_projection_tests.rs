@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use occluview_core::{Mesh, Vertex};
 
@@ -179,13 +179,14 @@ fn surface_selects_dome_front_but_not_back() {
     assert_eq!(front_sel, front_total, "front dome must fully select");
     assert!(front_total > 0, "front dome must have faces");
 
-    let (back_sel, _) = polygon_selected(
+    let (back_sel, back_total) = polygon_selected(
         spherical_band(16, 24, 30.0, false),
         &ortho_camera(),
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
     );
     assert_eq!(back_sel, 0, "back-facing dome must select nothing");
+    assert!(back_total > 0, "back dome must have faces");
 }
 
 #[test]

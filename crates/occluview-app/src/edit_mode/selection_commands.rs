@@ -7,6 +7,9 @@ use super::face_selection::ScreenPolygonSelectionRequest;
 use super::EditModeController;
 
 impl EditModeController {
+    /// Select the face under `hit`, or clear it when `unmark` is set. Returns true when the
+    /// hit resolved to a selectable layer, even when the mark was already in that state;
+    /// false while an edit is busy.
     pub(crate) fn select_face_hit_with_mode(
         &mut self,
         scene: &Scene,
@@ -16,13 +19,16 @@ impl EditModeController {
         if self.is_busy() {
             return false;
         }
-        let changed = self.selections.select_face_hit(scene, hit, unmark);
-        if changed {
+        let applied = self.selections.select_face_hit(scene, hit, unmark);
+        if applied {
             self.active_layer_id = Some(hit.layer_id);
         }
-        changed
+        applied
     }
 
+    /// Select the connected component under `hit`, or clear it when `unmark` is set.
+    /// Returns true when the hit resolved to a layer and a component, even when the marks
+    /// did not change; false while an edit is busy.
     pub(crate) fn select_component_hit(
         &mut self,
         scene: &Scene,
@@ -32,13 +38,15 @@ impl EditModeController {
         if self.is_busy() {
             return false;
         }
-        let changed = self.selections.select_component_hit(scene, hit, unmark);
-        if changed {
+        let applied = self.selections.select_component_hit(scene, hit, unmark);
+        if applied {
             self.active_layer_id = Some(hit.layer_id);
         }
-        changed
+        applied
     }
 
+    /// Layer most recently entered for editing or clicked; lasso and the All, Invert and
+    /// Clear commands leave it unchanged.
     pub(crate) fn selected_layer_id(&self) -> Option<SceneMeshId> {
         self.active_layer_id
     }
@@ -86,7 +94,7 @@ impl EditModeController {
         self.selections.visible_selection_plan(scene)
     }
 
-    /// Apply one lasso/marquee polygon to every visible, editable mesh layer.
+    /// Apply one lasso or marquee outline to every visible, selectable mesh layer.
     /// Returns whether any face changed; false while an edit is busy.
     pub(crate) fn select_faces_in_screen_polygon(
         &mut self,

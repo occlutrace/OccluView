@@ -1,7 +1,5 @@
-//! Per-layer face marks keyed by layer id, mesh topology id and triangle count.
-//!
-//! Hidden, point-cloud and empty layers are not selectable. Marks outlive a hidden
-//! layer but only visible layers appear in the visible plan.
+//! Per-layer face marks keyed by layer id, mesh topology id and triangle count;
+//! hidden, point-cloud and empty layers are not selectable, though marks outlive hiding.
 
 use std::collections::HashMap;
 
@@ -53,6 +51,7 @@ impl FaceSelectionSet {
         self.ensure_for_entry(entry)
     }
 
+    /// True when the hit belongs to a selectable layer, whether or not a mark changed.
     pub(super) fn select_face_hit(
         &mut self,
         scene: &Scene,
@@ -65,6 +64,7 @@ impl FaceSelectionSet {
         selection.select_scene_hit(scene, hit, unmark).is_some()
     }
 
+    /// True when the component was resolved, whether or not a mark changed.
     pub(super) fn select_component_hit(
         &mut self,
         scene: &Scene,
@@ -79,6 +79,7 @@ impl FaceSelectionSet {
             .is_some()
     }
 
+    /// True when at least one mark changed.
     pub(super) fn select_screen_polygon(
         &mut self,
         scene: &Scene,
@@ -100,6 +101,7 @@ impl FaceSelectionSet {
         changed
     }
 
+    /// True when at least one mark was cleared.
     pub(super) fn clear_visible(&mut self, scene: &Scene) -> bool {
         let mut changed = false;
         for entry in scene.meshes().iter().filter(|entry| is_selectable(entry)) {
@@ -128,6 +130,7 @@ impl FaceSelectionSet {
             .is_some_and(|selection| selection.invert_selection())
     }
 
+    /// True when at least one mark changed.
     pub(super) fn select_all_visible(&mut self, scene: &Scene) -> bool {
         let mut changed = false;
         for entry in scene.meshes().iter().filter(|entry| is_selectable(entry)) {
@@ -139,6 +142,7 @@ impl FaceSelectionSet {
         changed
     }
 
+    /// True when at least one mark changed.
     pub(super) fn invert_visible(&mut self, scene: &Scene) -> bool {
         let mut changed = false;
         for entry in scene.meshes().iter().filter(|entry| is_selectable(entry)) {
@@ -192,8 +196,7 @@ impl FaceSelectionSet {
     }
 
     /// One owned selection per visible selectable layer with marks, in scene order.
-    /// Callers treat the first entry as the focus layer; an entry whose cached
-    /// triangle count no longer matches the layer is skipped.
+    /// Callers treat the first entry as the focus layer; stale triangle counts are skipped.
     pub(super) fn visible_selection_plan(&self, scene: &Scene) -> Vec<VisibleFaceSelection> {
         scene
             .meshes()
@@ -228,8 +231,7 @@ impl FaceSelectionSet {
     }
 
     /// Cached selection for `entry`, created on first use. `None` for hidden,
-    /// point-cloud and empty layers; marks cached for another topology of the
-    /// same layer are dropped.
+    /// point-cloud and empty layers; marks for another topology are dropped.
     pub(super) fn ensure_for_entry(
         &mut self,
         entry: &SceneMesh,
@@ -253,7 +255,6 @@ impl FaceSelectionSet {
         }
     }
 
-    /// Cached selection for `layer_id`, whatever its topology.
     #[cfg(test)]
     fn layer_entry_mut(
         &mut self,
@@ -275,7 +276,6 @@ impl FaceSelectionSet {
     }
 }
 
-/// Whether the scene still holds this cached selection identity.
 fn matches_selection(entry: &SceneMesh, key: &SelectionKey, triangle_count: usize) -> bool {
     entry.id() == key.layer_id
         && entry.mesh.topology_id() == key.topology_id

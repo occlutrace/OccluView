@@ -1,9 +1,7 @@
-#![allow(clippy::expect_used, clippy::panic)]
-
 use occluview_core::{Mesh, Vertex};
 
 use super::super::screen_polygon::{
-    point_in_polygon_pts, triangle_intersects_polygon, ScreenPoint,
+    polygon_contains, triangle_intersects_polygon, ScreenPoint,
 };
 use super::super::test_fixtures::{
     box_polygon, dense_lasso_fixture, grid_mesh, lasso_over_dense_mesh, ortho_camera,
@@ -13,7 +11,7 @@ use super::*;
 
 fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
     let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
-    point_in_polygon_pts(ScreenPoint::new(point), &polygon)
+    polygon_contains(ScreenPoint::new(point), &polygon)
 }
 
 #[test]

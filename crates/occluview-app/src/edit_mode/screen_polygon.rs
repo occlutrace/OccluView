@@ -32,9 +32,9 @@ pub(super) fn triangle_intersects_polygon(
     if polygon.is_empty() {
         return false;
     }
-    if point_in_polygon_pts(a, polygon)
-        || point_in_polygon_pts(b, polygon)
-        || point_in_polygon_pts(c, polygon)
+    if polygon_contains(a, polygon)
+        || polygon_contains(b, polygon)
+        || polygon_contains(c, polygon)
     {
         return true;
     }
@@ -59,7 +59,8 @@ pub(super) fn triangle_intersects_polygon(
     false
 }
 
-/// Whether `point` lies inside triangle (a, b, c), edges inclusive.
+/// Whether `point` lies inside triangle (a, b, c), edges inclusive; false when
+/// `orient(a, b, c)` is within one f64 epsilon of zero.
 #[inline]
 fn point_in_triangle(point: ScreenPoint, a: ScreenPoint, b: ScreenPoint, c: ScreenPoint) -> bool {
     if orient(a, b, c).abs() <= f64::EPSILON {
@@ -73,7 +74,8 @@ fn point_in_triangle(point: ScreenPoint, a: ScreenPoint, b: ScreenPoint, c: Scre
     !(has_negative && has_positive)
 }
 
-/// Whether the closed segments intersect, including collinear touching.
+/// Whether the closed segments intersect; a collinear touch counts only when the
+/// relevant orientation is exactly zero.
 #[inline]
 fn segments_intersect(p1: ScreenPoint, p2: ScreenPoint, p3: ScreenPoint, p4: ScreenPoint) -> bool {
     let d1 = orient(p3, p4, p1);
@@ -100,9 +102,9 @@ fn on_segment(a: ScreenPoint, b: ScreenPoint, point: ScreenPoint) -> bool {
         && point.y <= a.y.max(b.y)
 }
 
-/// Even-odd point-in-polygon; orientation-agnostic.
+/// Whether `polygon` contains `point`; even-odd, orientation-agnostic.
 #[inline]
-pub(super) fn point_in_polygon_pts(point: ScreenPoint, polygon: &[ScreenPoint]) -> bool {
+pub(super) fn polygon_contains(point: ScreenPoint, polygon: &[ScreenPoint]) -> bool {
     let vertex_count = polygon.len();
     if vertex_count < 3 {
         return false;
