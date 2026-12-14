@@ -1,6 +1,7 @@
+use glam::DVec3;
+
 use crate::bridge_split::planar_cap::triangulate_regions;
 use crate::{BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology};
-use glam::DVec3;
 
 #[test]
 fn many_disjoint_cut_loops_are_refused_by_the_containment_budget() {

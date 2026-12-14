@@ -4,15 +4,16 @@ use glam::Vec3;
 /// Separator-disc placement for one bridge split.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BridgeSplitRequest {
-    /// Point on the separation plane, in mesh coordinates.
+    /// Point on the separation plane, in mesh coordinates; must be finite.
     pub center: Vec3,
     /// Normalized before use; must be finite and longer than about 1.5e-8.
     pub normal: Vec3,
-    /// Width of the removed gap in millimeters; must be positive.
+    /// Width of the removed gap in millimeters; must be finite and positive.
     pub kerf_mm: f32,
-    /// Requested separator-disc radius in millimeters.
+    /// Requested separator-disc radius in millimeters; must be finite, positive
+    /// and at most `max_disc_radius_mm`.
     pub disc_radius_mm: f32,
-    /// Largest disc radius the caller accepts, in millimeters.
+    /// Largest accepted disc radius in millimeters; must be finite and positive.
     pub max_disc_radius_mm: f32,
 }
 
@@ -36,27 +37,27 @@ pub struct BridgeSplitReport {
     pub part_a_cut_loops: usize,
     /// Cut rims capped on part B.
     pub part_b_cut_loops: usize,
-    /// Whether both parts are closed after capping.
+    /// True when the split guarantees closed parts; `split_bridge_surface` always reports false.
     pub parts_closed: bool,
 }
 
 /// Two closed parts and their split report.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BridgeSplitResult {
-    /// Part on the positive side of the disc normal.
+    /// Part on the positive side of the separation-plane normal.
     pub part_a: MeshEditBuffers,
-    /// Part on the negative side of the disc normal.
+    /// Part on the negative side of the separation-plane normal.
     pub part_b: MeshEditBuffers,
     /// Measurements for this split.
     pub report: BridgeSplitReport,
 }
 
-/// Two pieces from an open surface; borders kept, so parts are never closed.
+/// Two pieces from an open surface; capping is best effort, so closure is not guaranteed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfaceSplitResult {
-    /// Part on the positive side of the disc normal.
+    /// Part on the positive side of the separation-plane normal.
     pub part_a: MeshEditBuffers,
-    /// Part on the negative side of the disc normal.
+    /// Part on the negative side of the separation-plane normal.
     pub part_b: MeshEditBuffers,
     /// Measurements for this split.
     pub report: BridgeSplitReport,
