@@ -57,7 +57,7 @@ pub(crate) fn version_tuple(version: &str) -> (u16, u16, u16) {
     (major, minor, patch)
 }
 
-pub(crate) fn parse_version_part(part: Option<&str>) -> u16 {
+fn parse_version_part(part: Option<&str>) -> u16 {
     part.and_then(|value| value.parse::<u16>().ok())
         .unwrap_or(0)
 }

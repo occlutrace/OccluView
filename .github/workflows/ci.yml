@@ -220,7 +220,6 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          # Shell-pin checks require complete Git history and tags.
           fetch-depth: 0
           fetch-tags: true
       - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
@@ -415,6 +414,12 @@ jobs:
         run: ./scripts/run-fuzz.sh ply 60 65536
       - name: Fuzz GLB 60s
         run: ./scripts/run-fuzz.sh glb 60 65536
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: fuzz-smoke-artifacts
+          path: fuzz/artifacts/
+          retention-days: 14
 
   fuzz-deep:
     name: fuzz deep (manual opt-in)
