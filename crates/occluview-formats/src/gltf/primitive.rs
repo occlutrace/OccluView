@@ -336,4 +336,21 @@ mod tests {
         let actual = normal_transform_for(transform).transform_vector3(Vec3::X.as_dvec3());
         assert_eq!(actual, Vec3::X.as_dvec3());
     }
+
+    #[test]
+    fn a_primitive_without_positions_is_refused() {
+        let doc: schema::Document =
+            serde_json::from_value(serde_json::json!({})).expect("empty document");
+        let primitive = schema::Primitive {
+            targets: Vec::new(),
+            attributes: schema::VertexAttributes::default(),
+            indices: None,
+            mode: None,
+            material: None,
+        };
+        let mut builder = MeshBuilder::new();
+        let error = emit_primitive(&doc, &primitive, Mat4::IDENTITY, &[], &mut builder)
+            .expect_err("a primitive without POSITION is malformed");
+        assert!(error.to_string().contains("no POSITION"), "{error}");
+    }
 }
