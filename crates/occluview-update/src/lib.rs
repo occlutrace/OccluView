@@ -15,16 +15,12 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(
     test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::panic,
-        clippy::format_collect
-    )
+    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
 mod download;
 mod install;
+mod signature;
 
 use std::collections::BTreeMap;
 use std::time::Duration;

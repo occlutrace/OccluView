@@ -1,5 +1,6 @@
 use super::support::{sign, test_keypair};
-use crate::download::{parse_version, verify_signature};
+use crate::download::parse_version;
+use crate::signature::verify_signature;
 use crate::{Manifest, UpdateError, MANIFEST_SCHEMA, PUBLISHED_PLATFORMS};
 
 #[test]
