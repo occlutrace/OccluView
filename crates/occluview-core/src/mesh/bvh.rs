@@ -121,7 +121,7 @@ impl TriangleBvh {
         }
     }
 
-    /// Nearest hit against `vertices` and `indices`, testing every triangle in the tree.
+    /// Nearest hit against `vertices` and `indices` accepted by `keep`; nodes whose entry distance exceeds the best accepted hit are skipped.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn pick<K>(
         &self,
@@ -209,7 +209,7 @@ impl TriangleBvh {
         best
     }
 
-    /// Nearest kept hit against live vertices: unchanged triangles come from the tree with `ray.query.dirty_triangles` skipped, and dirty triangles are tested against `ray.indices`.
+    /// Nearest hit accepted by `keep`: triangle ordinals from the tree skip `ray.query.dirty_triangles` by binary search, dirty ordinals are tested directly, and every tested triangle reads positions from `ray.query.vertices` and corners from `ray.indices`.
     pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
