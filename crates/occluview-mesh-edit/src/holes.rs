@@ -155,7 +155,7 @@ struct FillRun {
     healed_rims: usize,
 }
 
-/// Heal the cut line of `mesh`, walk its rims and cap the qualifying ones.
+/// Weld and heal under `heal_boundary_rims`, clean selected leftovers, then walk, trim and cap.
 fn cap_rims(
     mesh: &MeshEditBuffers,
     mut mark: Option<MarkedFaces>,
@@ -272,7 +272,7 @@ struct RimWalk {
     stats: FillLoopStats,
 }
 
-/// Walk the rims of `mesh`; with `mark` the mark decides, otherwise the scan border does.
+/// Walk the rims of `mesh`; `mark` decides, else the scan-border guard when `protect_scan_border`.
 fn walk_rims(
     mesh: &MeshEditBuffers,
     mark: Option<&MarkedFaces>,

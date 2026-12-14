@@ -33,7 +33,7 @@ pub(super) fn unchanged_fill_result(
     }
 }
 
-/// One [`MeshEditWarning::DegenerateGeometry`] per loop skipped as border, oversize or damaged.
+/// One [`MeshEditWarning::DegenerateGeometry`] per border, oversize or damaged skip.
 fn skipped_loop_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     vec![
         MeshEditWarning::DegenerateGeometry;

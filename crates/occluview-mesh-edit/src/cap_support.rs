@@ -14,7 +14,7 @@ pub(super) struct VertexTriangleIncidence {
 }
 
 impl VertexTriangleIncidence {
-    /// Build from the whole triangles of `mesh`; a trailing partial triangle and out-of-range vertex indices are ignored.
+    /// Build from `mesh` triangles; a trailing partial triangle and out-of-range indices are ignored.
     pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
         let vertex_count = mesh.vertices.len();
         let mut counts = vec![0_usize; vertex_count + 1];
@@ -57,6 +57,7 @@ impl VertexTriangleIncidence {
 
 const GUARD_RING_DEPTH: usize = 2;
 
+/// Vertex neighbors per slot from complete triangles; bad endpoints and duplicates are skipped.
 pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); mesh.vertices.len()];
     for triangle in mesh.indices.as_chunks::<3>().0 {
@@ -79,6 +80,7 @@ pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> 
     adjacency
 }
 
+/// Vertices in `boundary_loop` plus every vertex within `GUARD_RING_DEPTH` adjacency rings.
 pub(super) fn rim_neighbourhood(
     boundary_loop: &[usize],
     adjacency: &[Vec<usize>],
@@ -102,6 +104,7 @@ pub(super) fn rim_neighbourhood(
     seen
 }
 
+/// One `RimSupport` per rim edge from its first owning triangle, else default.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -132,6 +135,7 @@ pub(super) fn rim_outside_support(
         .collect()
 }
 
+/// Sorted rim-local triples of all surface triangles whose three corners lie on `boundary_loop`.
 pub(super) fn rim_taken_triangles(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
