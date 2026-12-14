@@ -62,7 +62,9 @@ impl Traversal<'_> {
     }
 }
 
-/// Facet slot and corners used to seed the next query.
+/// Facet slot and corners recorded by the last query, used to seed the next one.
+///
+/// A hint is an optimization: a stale or mismatched hint cannot change the hit.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceQueryHint {
     facet_slot_and_corners: (usize, [DVec3; 3]),
@@ -249,7 +251,9 @@ impl SurfaceIndex {
         }
     }
 
-    /// Build in a private f64 query frame; overflow and interruption are partial.
+    /// Build in the query frame `local_to_query`; a stop, a non-finite frame or a
+    /// non-finite transformed corner is partial, and `Empty` means no usable triangle
+    /// survived.
     pub fn build_controlled(
         soup: Soup<'_>,
         local_to_query: DAffine3,

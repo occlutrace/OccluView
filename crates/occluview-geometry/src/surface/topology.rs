@@ -3,8 +3,9 @@
 //!
 //! Kept triangles occupy slots; zero-area connectors contribute edge incidence only.
 //! Normals are in the build frame and unit unless their summed contributions cancel:
-//! an edge normal averages the face normals of the triangles that use the edge, and a
-//! vertex normal is angle-weighted.
+//! an edge normal is the normalized sum of the unit face normals of the kept triangles
+//! that use it, and a vertex normal is the normalized angle-weighted sum of the kept
+//! unit face normals at that vertex.
 
 use std::collections::HashMap;
 
@@ -17,7 +18,7 @@ use super::{GeometryControl, GeometryStop};
 /// Per-slot and per-welded-vertex data for the triangles an index kept.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
-    /// Welded vertex ids of each kept slot.
+    /// Dense welded-vertex id at each corner, in corner order; see the builder doc.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
     /// Unit pseudonormal of edge `k` of each slot; zero when the summed normals cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
@@ -25,11 +26,11 @@ pub(super) struct Topology {
     pub(super) edge_border: Vec<u8>,
     /// Angle-weighted unit pseudonormal of each welded vertex; zero when the sum cancels.
     pub(super) vertex_normals: Vec<Vec3>,
-    /// Whether the welded vertex ends an edge used by exactly one triangle.
+    /// Whether the welded vertex is an endpoint of an edge whose border bit is set.
     pub(super) vertex_border: Vec<bool>,
-    /// Whether no edge is used more than twice and no twice-used edge has a net
-    /// traversal direction; connector uses carry no direction, so an edge shared by a
-    /// kept triangle and a connector has a net direction and makes this false.
+    /// Whether every edge of a kept slot is used at most twice and every twice-used
+    /// edge has zero net traversal direction; connector uses add no direction, so an
+    /// edge shared by one kept triangle and one connector has a net direction.
     pub(super) orientation_coherent: bool,
 }
 
@@ -92,7 +93,7 @@ struct EdgeUse {
     count: u32,
     /// Sum of the unit face normals of the kept uses.
     normal_sum: DVec3,
-    /// Kept uses from the lower to the higher welded id minus the reverse uses.
+    /// Kept uses from the lower to the higher dense id minus the reverse uses.
     direction_sum: i32,
 }
 
