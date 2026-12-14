@@ -29,7 +29,7 @@ pub struct GpuMeshUniform {
     pub contact_map: u32,
     /// Texels per field-texture row; >= 1 when `contact_map != 0`.
     pub contact_field_width: f32,
-    /// `(widest gap mm, far-edge feather mm, 0, 0)` over a signed field.
+    /// `(paint gate far edge mm, feather width mm, 0, 0)` for the signed field.
     pub contact_gap: [f32; 4],
     /// `(mm, L, a, b)` per stop in Oklab, descending in mm.
     pub contact_stops: [[f32; 4]; CONTACT_STOP_CAPACITY],
@@ -72,7 +72,8 @@ impl GpuMeshUniform {
     }
 
     /// Enable contact painting; returns stops copied. An empty table or `field_width == 0`
-    /// clears the paint and returns 0.
+    /// clears the paint and returns 0. `paint_far_mm` is the far edge of the painted band
+    /// and `far_fade_mm` its feather width, in millimeters.
     pub fn set_contact_paint(
         &mut self,
         field_width: u32,
