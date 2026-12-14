@@ -107,7 +107,7 @@ pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<Brus
     })
 }
 
-/// Enabled section plane as `n·p + d >= 0` in mesh-local coordinates; `None` when disabled.
+/// Enabled section plane in mesh-local coordinates; `None` when disabled.
 /// The world normal is transformed as a covector.
 pub(super) fn local_clip_plane(
     world_to_local: Affine3A,

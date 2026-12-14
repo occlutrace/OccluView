@@ -236,36 +236,7 @@ fn an_empty_stroke_does_not_leave_the_guards_latched() {
         .active_context()
         .expect("live test scene")
         .commit_sculpt_stroke(&ctx));
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        app.active_context()
-            .expect("live test scene")
-            .poll_sculpt_worker(&ctx);
-        app.active_context()
-            .expect("live test scene")
-            .settle_sculpt_work_marker();
-        if !app
-            .active_context()
-            .expect("live test scene")
-            .sculpt_has_live_work()
-        {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "an empty stroke must not hold the guards forever"
-        );
-        let worker = app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .expect("worker");
-        assert!(
-            wait_for_worker_idle(worker, deadline),
-            "an empty stroke must not hold the guards forever"
-        );
-    }
+    pump_sculpt_worker_until_idle(&mut app);
 
     assert!(
         !app.workspace.scenes[0].document.has_unsaved_mesh_edits(),

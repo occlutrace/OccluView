@@ -123,25 +123,12 @@ pub(super) fn sculpt_face_normal(
     if entry.id() != hit.layer_id {
         return None;
     }
-    let local = worker_local_normal.unwrap_or_else(|| {
-        let base = hit.triangle_index.saturating_mul(3);
-        let Some(indices) = entry.mesh.indices().get(base..base.saturating_add(3)) else {
-            return Vec3::ZERO;
-        };
-        let vertex = |index: u32| {
-            entry
-                .mesh
-                .vertices()
-                .get(usize::try_from(index).ok()?)
-                .map(|vertex| Vec3::from_array(vertex.position))
-        };
-        let (Some(a), Some(b), Some(c)) =
-            (vertex(indices[0]), vertex(indices[1]), vertex(indices[2]))
-        else {
-            return Vec3::ZERO;
-        };
-        (b - a).cross(c - a).normalize_or_zero()
-    });
+    let local = match worker_local_normal {
+        Some(normal) => normal,
+        None => entry
+            .mesh
+            .triangle_normal_local_with_vertices(entry.mesh.vertices(), hit.triangle_index)?,
+    };
     if !local.is_finite() || local.length_squared() <= f32::EPSILON {
         return None;
     }
