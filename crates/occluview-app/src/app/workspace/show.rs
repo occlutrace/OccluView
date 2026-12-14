@@ -2,11 +2,11 @@
 
 use eframe::egui::{self, pos2, Rect};
 
+use super::drop::dropped_paths;
 use super::id::SceneKey;
 use super::layout::{EffectiveLayout, LayoutConstraints, PaneRect};
 use super::pane_geometry::{divider_rect, pane_header_rect, pane_is_visible, PANE_HEADER_HEIGHT};
 use super::pointer::{VisiblePane, WorkspaceInputFrame};
-use crate::app::app_loading::native_drop_paths;
 use crate::app::OccluViewApp;
 
 const DIVIDER_WIDTH: f32 = 8.0;
@@ -43,12 +43,7 @@ impl OccluViewApp {
         let ctx = root_ui.ctx().clone();
         self.ui.workspace_modal_open = self.workspace.pending_drop_dialog();
         if self.ui.modal_dialog_open() {
-            let dropped_file = ctx.input(|input| {
-                native_drop_paths(&input.raw.dropped_files)
-                    .iter()
-                    .any(|path| !path.as_os_str().is_empty())
-            });
-            if dropped_file {
+            if !dropped_paths(&ctx).is_empty() {
                 let key = self.workspace.input.active().scene;
                 let message = self
                     .ui

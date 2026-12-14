@@ -52,7 +52,7 @@ impl SceneContext<'_> {
             return false;
         }
         // Format follows the scan's source when writable, else its payload; an
-        // unknown layer opens on PLY, which never drops a payload.
+        // unknown layer opens on PLY, which keeps color and bakes an atlas into it.
         let default_format = match scene.meshes().get(request.index) {
             Some(entry) if entry.id() == request.layer_id => representable_export_format(
                 automatic_export_format(paths, request.index, &entry.mesh),
@@ -264,7 +264,8 @@ fn write_layer_export_to_path(
     .with_context(|| format!("writing {}", path.display()))
 }
 
-/// The layer's mesh with its scene transform baked into positions and normals in `f64`.
+/// The layer's mesh with its scene transform applied to its positions and normals;
+/// the transform is evaluated in `f64` before the result is narrowed to `f32`.
 pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.transform == Affine3A::IDENTITY {
         return (*entry.mesh).clone();
@@ -433,7 +434,7 @@ fn carries_colour_payload(mesh: &Mesh) -> bool {
     mesh.texture().is_some() || mesh.has_vertex_colors() || mesh.has_uvs()
 }
 
-/// PLY when the scan has colour or is not a triangle mesh, STL for plain geometry.
+/// PLY when the scan has color or is not a triangle mesh, STL for plain geometry.
 /// The writer refuses a point cloud as STL.
 pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
     if mesh.kind() != MeshKind::TriangleMesh || carries_colour_payload(mesh) {
@@ -443,8 +444,9 @@ pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
     }
 }
 
-/// Keep the source format unless it cannot carry what the scan holds: STL drops
-/// colour and a texture atlas, OBJ drops the atlas image. PLY carries all three.
+/// Keep the source format unless it cannot carry what the scan holds: STL keeps
+/// geometry only, OBJ drops the atlas image, and PLY bakes the atlas into vertex
+/// color.
 fn source_format_that_carries(
     source: MeshWriteFormat,
     mesh: &Mesh,
@@ -494,7 +496,7 @@ fn export_directory_candidates(
     candidates
 }
 
-/// The first candidate still on disk, falling through a folder that has gone away.
+/// The first candidate that is still a directory, skipping ones that are gone.
 fn first_existing_directory(candidates: Vec<PathBuf>) -> Option<PathBuf> {
     candidates.into_iter().find(|dir| dir.is_dir())
 }

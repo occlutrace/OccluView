@@ -7,7 +7,7 @@ use super::{
 };
 
 impl WorkspaceHistory {
-    pub(crate) fn prepare_transfer(
+    pub(in crate::app::workspace) fn prepare_transfer(
         &mut self,
         record: TransferRecord,
         bytes: usize,
@@ -42,7 +42,7 @@ impl WorkspaceHistory {
     }
 
     /// Call after the caller has changed both documents; rechecks the edit guard.
-    pub(crate) fn commit_transfer(
+    pub(in crate::app::workspace) fn commit_transfer(
         &mut self,
         id: HistoryCommandId,
     ) -> Result<(), HistoryRecordError> {
@@ -101,14 +101,17 @@ impl WorkspaceHistory {
         }
     }
 
-    pub(crate) fn transfer_payload(&self, id: HistoryCommandId) -> Option<&TransferRecord> {
+    pub(in crate::app::workspace) fn transfer_payload(
+        &self,
+        id: HistoryCommandId,
+    ) -> Option<&TransferRecord> {
         let entry = self.entries.get(&id)?;
         (entry.kind == HistoryStepKind::Transfer)
             .then(|| entry.payload.downcast_ref::<TransferRecord>())
             .flatten()
     }
 
-    pub(crate) fn update_transfer_record(
+    pub(in crate::app::workspace) fn update_transfer_record(
         &mut self,
         id: HistoryCommandId,
         update: impl FnOnce(&mut TransferRecord),
@@ -127,7 +130,7 @@ impl WorkspaceHistory {
     }
 
     /// Check the auto-created-pane Redo case before the caller mutates its workspace.
-    pub(crate) fn validate_destination_rekey(
+    pub(in crate::app::workspace) fn validate_destination_rekey(
         &self,
         id: HistoryCommandId,
         old_key: SceneKey,
@@ -169,7 +172,7 @@ impl WorkspaceHistory {
     }
 
     /// Re-key the destination timeline and transfer record; fails unless `validate_destination_rekey` passes.
-    pub(crate) fn replace_destination_key(
+    pub(in crate::app::workspace) fn replace_destination_key(
         &mut self,
         id: HistoryCommandId,
         old_key: SceneKey,
@@ -206,7 +209,7 @@ impl WorkspaceHistory {
 
     /// Requires the id on the matching stack and at the head of every participant
     /// timeline, with no participant in an edit session.
-    pub(crate) fn validate_navigation(
+    pub(in crate::app::workspace) fn validate_navigation(
         &self,
         id: HistoryCommandId,
         direction: HistoryDirection,
@@ -239,7 +242,7 @@ impl WorkspaceHistory {
     }
 
     /// Validates with `validate_navigation` before moving the id between stacks.
-    pub(crate) fn commit_navigation(
+    pub(in crate::app::workspace) fn commit_navigation(
         &mut self,
         id: HistoryCommandId,
         direction: HistoryDirection,

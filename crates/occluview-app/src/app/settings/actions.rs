@@ -1,9 +1,10 @@
 //! Applies the action chosen in the settings popup, including the dialogs it opens.
 
-use super::super::information_dialog::InformationDialog;
-use super::super::SceneContext;
-use super::popup::{settings_popup, settings_popup_id, SettingsAction};
 use eframe::egui;
+
+use crate::app::information_dialog::InformationDialog;
+use crate::app::SceneContext;
+use super::popup::{settings_popup, settings_popup_id, SettingsAction};
 
 impl SceneContext<'_> {
     pub(in crate::app) fn show_settings_popup(&mut self, trigger: &egui::Response) {
@@ -113,7 +114,6 @@ impl SceneContext<'_> {
         // Send the localized native title on the next frame.
         self.ui.native_title_sent = false;
     }
-
 }
 
 #[cfg(test)]

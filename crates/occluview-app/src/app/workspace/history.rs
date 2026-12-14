@@ -115,7 +115,7 @@ pub(crate) struct HistorySnapshot<T> {
     pub(crate) bytes: usize,
 }
 
-/// One command store with a timeline view per scene; a `None` scope is local.
+/// One command store with a timeline view per scene; a `None` scope is standalone.
 pub(crate) struct WorkspaceHistory {
     timelines: HashMap<Option<SceneKey>, SceneTimeline>,
     entries: HashMap<HistoryCommandId, HistoryEntry>,

@@ -1,7 +1,7 @@
 //! Wireframe snapshots of the language selector in every embedded locale.
 
 use super::*;
-use super::language::selected_language_summary;
+use super::language::language_header;
 
 fn shot_screen() -> egui::Rect {
     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 900.0))
@@ -119,11 +119,7 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
         );
 
         let (visible, _) = settings_frame(&ctx, &manager, Vec::new())?;
-        let header = format!(
-            "{} · {}",
-            manager.text(crate::i18n::message_id!("settings-language-label")),
-            selected_language_summary(&manager)
-        );
+        let header = language_header(&manager);
         let open = click(&ctx, &manager, text_center(&visible, &header)?)?;
         assert!(egui::Popup::is_id_open(&ctx, settings_popup_id()));
         crate::i18n::shots::save_shot_with_texts(
