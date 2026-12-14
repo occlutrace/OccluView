@@ -80,6 +80,11 @@ mod tests {
             None,
             "a non-canonical tail: the bits the byte does not use must be zero"
         );
+        assert_eq!(
+            decode("Zm9="),
+            None,
+            "a non-canonical three-sextet tail"
+        );
         assert_eq!(decode("Zm9vYmF"), None, "an incomplete group");
         assert_eq!(decode("Zg==Zg=="), None, "data after padding");
         assert_eq!(decode("Zg="), None, "too little padding");
