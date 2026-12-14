@@ -259,6 +259,5 @@ impl LocaleManager {
     }
 }
 
-
 #[cfg(test)]
 mod tests;

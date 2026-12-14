@@ -5,22 +5,24 @@ mod menu;
 mod row;
 mod scene_menu;
 
+use std::path::PathBuf;
+
+use eframe::egui;
+use occluview_core::{Scene, SceneMeshId};
+
 use crate::layer_actions::LayerContextRequest;
 use crate::ui::ui_theme;
+
 pub(crate) use color::color32_from_tint;
-use eframe::egui;
+use label::layer_hover_text;
+pub(crate) use label::{ascii_layer_stem, layer_label};
+use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
 pub(crate) use layout::{
     layer_overlay_desired_height, layer_overlay_rect, LAYER_OVERLAY_BOTTOM_RESERVE_PX,
     LAYER_OVERLAY_TOP_OFFSET_PX,
 };
-use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
-use occluview_core::{Scene, SceneMeshId};
-use row::{show_layer_row, LayerRowIds, LayerRowView};
-use std::path::PathBuf;
-
-use label::layer_hover_text;
-pub(crate) use label::{ascii_layer_stem, layer_label};
 pub(crate) use menu::{show_layer_context_menu, LayerMenuTarget};
+use row::{show_layer_row, LayerRowIds, LayerRowView};
 pub(crate) use row::LayerRowChange;
 pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 

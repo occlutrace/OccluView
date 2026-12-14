@@ -135,7 +135,7 @@ fn run_startup() -> Result<()> {
             append_startup_stage("window-ready");
             let raise_target = single_instance::RaiseTarget::from_handles(cc, cc);
             if let Some(state) = cc.wgpu_render_state.as_ref() {
-                crate::desktop::system_info::note_graphics(&state.adapter.get_info());
+                crate::desktop::graphics_info::note_graphics(&state.adapter.get_info());
             }
             let live_viewport = cc.wgpu_render_state.as_ref().and_then(|state| {
                 match live_viewport::LiveViewport::from_render_state(state, live_sample_count) {

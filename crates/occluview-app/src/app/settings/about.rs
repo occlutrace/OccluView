@@ -2,7 +2,7 @@ use eframe::egui;
 
 use crate::app::information_dialog::InformationDialog;
 use crate::app::SceneContext;
-use crate::desktop::system_info;
+use crate::desktop::graphics_info;
 use crate::i18n::message_id;
 use crate::i18n::LocaleManager;
 use crate::ui::icons::AppIcon;
@@ -22,7 +22,7 @@ impl SceneContext<'_> {
         let mut open_third_party = false;
         let mut open_url = None;
         let logo = self.app_logo_texture(ctx).cloned();
-        let graphics = system_info::graphics();
+        let graphics = graphics_info::graphics();
 
         let modal_response = show_information_modal(
             ctx,
