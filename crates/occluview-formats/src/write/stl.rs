@@ -93,6 +93,7 @@ fn triangle_normal(a: glam::Vec3, b: glam::Vec3, c: glam::Vec3) -> glam::Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use occluview_core::{Mesh, Vertex};
 
     #[test]
     fn writes_unit_normals_at_small_and_large_coordinate_scales() {
@@ -121,7 +122,6 @@ mod tests {
             assert_eq!(normal, [1.0, 0.0, 0.0], "scale {scale}");
         }
     }
-    use occluview_core::{Mesh, Vertex};
 
     #[test]
     fn rejects_point_clouds() {
