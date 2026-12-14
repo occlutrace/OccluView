@@ -1,5 +1,10 @@
-use super::super::*;
 use std::fmt::Write as _;
+
+use occluview_core::Mesh;
+
+use crate::error::FormatError;
+
+use super::super::glb;
 
 pub(super) fn assert_vec3_close(actual: [f32; 3], expected: [f32; 3]) {
     for (a, e) in actual.into_iter().zip(expected) {

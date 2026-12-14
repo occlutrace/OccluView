@@ -134,6 +134,24 @@ mod tests {
     }
 
     #[test]
+    fn external_image_references_are_refused() {
+        let (mut doc, png) = image_document();
+        doc.images[0].buffer_view = None;
+        doc.images[0].uri = Some("atlas.png".to_string());
+        let Err(error) = resolve_material_texture(&doc, 0, &png) else {
+            panic!("an image with only a uri must be refused");
+        };
+        assert!(format!("{error}").contains("external URI"));
+
+        let (mut doc, png) = image_document();
+        doc.buffers[0].uri = Some("scan.bin".to_string());
+        let Err(error) = resolve_material_texture(&doc, 0, &png) else {
+            panic!("a buffer with a uri must be refused");
+        };
+        assert!(format!("{error}").contains("GLB only"));
+    }
+
+    #[test]
     fn image_view_reads_a_valid_embedded_image() {
         let (doc, png) = image_document();
         let texture = resolve_material_texture(&doc, 0, &png)
