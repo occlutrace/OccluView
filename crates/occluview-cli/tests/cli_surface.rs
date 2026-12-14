@@ -60,6 +60,21 @@ fn info_reports_the_detected_format_for_mislabeled_files() {
 }
 
 #[test]
+fn help_prints_output_placeholders_with_single_braces() {
+    let directory = scratch("help-braces");
+    let output = run(&directory, &["--help"]);
+
+    assert!(output.status.success(), "--help should succeed");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("-o output.{stl|ply|obj}"),
+        "the output placeholder must be literal text: {stdout:?}"
+    );
+    assert!(!stdout.contains("{{"), "no doubled braces: {stdout:?}");
+    std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
 fn help_is_answered_on_stdout_and_writes_nothing() {
     let directory = scratch("help");
     for args in [

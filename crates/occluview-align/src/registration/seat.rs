@@ -149,6 +149,11 @@ pub(super) struct Seated {
 /// Probe under a pose: position, surface normal, offset along it, weight.
 type Pair = (DVec3, DVec3, f64, f64);
 
+/// Tukey biweight of `area` at `ratio` of the reach from the surface.
+fn tukey_weight(area: f64, ratio: f64) -> f64 {
+    area * (1. - ratio * ratio).max(0.).powi(2)
+}
+
 /// Pair every probe with the target under `pose`, in probe order.
 /// Weight is area, falling to nothing at `reach` (Tukey's biweight).
 pub(super) fn pairs<T: Target>(
@@ -170,7 +175,7 @@ pub(super) fn pairs<T: Target>(
                 }
                 let offset = (at - point).dot(normal);
                 let ratio = offset / reach;
-                let weight = probe.area * (1. - ratio * ratio).max(0.).powi(2);
+                let weight = tukey_weight(probe.area, ratio);
                 (weight > 0.).then_some((at, normal, offset, weight))
             },
         )
@@ -233,7 +238,7 @@ pub(super) fn support<T: Target>(
                     return 0.;
                 }
                 let ratio = distance / reach;
-                probe.area * (1. - ratio * ratio).max(0.).powi(2)
+                tukey_weight(probe.area, ratio)
             },
         )
         .collect();

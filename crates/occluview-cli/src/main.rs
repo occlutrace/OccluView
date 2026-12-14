@@ -91,6 +91,20 @@ fn take_file_argument(
     }
 }
 
+/// Take the leading file argument; `-h` or `--help` prints the usage and returns `None`.
+fn take_file_or_usage(
+    args: &mut impl Iterator<Item = OsString>,
+    subcommand: &str,
+) -> Result<Option<PathBuf>> {
+    match take_file_argument(args, subcommand)? {
+        FileArgument::Help => {
+            print_usage();
+            Ok(None)
+        }
+        FileArgument::Path(path) => Ok(Some(path)),
+    }
+}
+
 fn take_path_argument(args: &mut impl Iterator<Item = OsString>, option: &str) -> Result<PathBuf> {
     args.next()
         .map(PathBuf::from)
@@ -121,7 +135,7 @@ const USAGE_TEXT: &'static str = "occluview-cli - headless OccluView\n\
          \n\
          SUBCOMMANDS:\n    \
          thumbnail <file> [-o out.png] [--size N]   Render a thumbnail (same path as the Explorer extension)\n    \
-         convert   <file> -o output.{{stl|ply|obj}}   Convert a mesh into STL / PLY / OBJ\n    \
+         convert   <file> -o output.{stl|ply|obj}   Convert a mesh into STL / PLY / OBJ\n    \
          close-holes <file> -o out.stl [--limit-mm N] Close holes (whole-mesh) and write the result\n    \
          info      <file> [file...]                 Print format / counts / bbox\n    \
          help                                       Show this message\n    \
