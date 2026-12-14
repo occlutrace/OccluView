@@ -56,7 +56,8 @@ pub struct SceneMesh {
 }
 
 impl SceneMesh {
-    /// Creates a layer with a new id and default display settings.
+    /// Create a layer with a new id and default display settings; tint follows the
+    /// mesh color data and texture display starts on when the mesh carries a texture.
     #[inline]
     #[must_use]
     pub fn new(mesh: impl Into<Arc<Mesh>>) -> Self {
@@ -111,7 +112,8 @@ impl SceneMesh {
         self
     }
 
-    /// Confirm an explicit source unit and rescale the placement; `false` leaves the layer untouched.
+    /// Confirm an explicit source unit for an `Ambiguous` or operator-confirmed layer,
+    /// rescale the placement and record the new scale; `false` leaves the layer untouched.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(
@@ -155,7 +157,8 @@ impl SceneMesh {
         true
     }
 
-    /// Replace the overlay colors, or clear them when `colors` is `None`.
+    /// Replace the overlay colors and semantics, or clear both when `colors` is `None`.
+    /// A present buffer is indexed by mesh vertex; its length is not checked here.
     #[inline]
     pub fn set_overlay(&mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) {
         self.overlay = colors.map(|colors| MeshOverlay { kind, colors });
