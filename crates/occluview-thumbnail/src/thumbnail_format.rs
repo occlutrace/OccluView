@@ -1,7 +1,7 @@
 //! Format inference for thumbnail and preview input.
 //!
-//! 3MF and JSON glTF are rejected, GLB is kept, and unrecognized text that starts
-//! like OBJ is accepted as OBJ.
+//! 3MF and JSON glTF are rejected, GLB is kept, and text that starts like OBJ
+//! is accepted as OBJ.
 
 use occluview_formats::{FormatError, FormatKind, probe};
 
