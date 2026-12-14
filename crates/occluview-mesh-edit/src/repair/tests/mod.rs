@@ -2,8 +2,10 @@ use super::*;
 use crate::{EditVertex, MeshTopology};
 
 mod debris;
+mod degenerate;
 mod errors;
 mod holes;
+mod manifold;
 mod orientation;
 mod weld;
 
@@ -68,7 +70,7 @@ fn grid(n: usize) -> MeshEditBuffers {
     mesh(vertices, indices)
 }
 
-/// Closed cup with a one-triangle pinhole in the apex fan and an open bottom.
+/// Cup shell with a one-triangle pinhole in the apex fan and an open bottom rim.
 fn cup_with_pinhole(sides: usize) -> MeshEditBuffers {
     let mut vertices = vec![v([0.0, 0.0, 1.0])];
     for ring_z in [1.0_f32, 0.0] {
@@ -98,7 +100,8 @@ fn repair(buffers: &MeshEditBuffers) -> RepairResult {
     repair_mesh(buffers, RepairOptions::default()).expect("repair succeeds")
 }
 
-fn boundary_edge_count(buffers: &MeshEditBuffers) -> usize {
+/// Undirected edges with exactly one incident face.
+fn one_face_edge_count(buffers: &MeshEditBuffers) -> usize {
     edge_runs(buffers)
         .into_iter()
         .filter(|&count| count == 1)

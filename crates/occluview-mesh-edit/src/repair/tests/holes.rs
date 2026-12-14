@@ -8,5 +8,5 @@ fn pinhole_is_filled_and_natural_boundary_stays_open() {
     assert_eq!(result.report.open_rims_left, 1);
     assert!(result.report.warnings.is_empty());
     assert_eq!(result.mesh.triangle_count(), cup.triangle_count() + 1);
-    assert_eq!(boundary_edge_count(&result.mesh), 40);
+    assert_eq!(one_face_edge_count(&result.mesh), 40);
 }

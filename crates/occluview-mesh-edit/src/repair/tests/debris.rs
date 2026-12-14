@@ -24,6 +24,7 @@ fn debris_extent_threshold_is_scale_independent() {
                 },
             )
             .unwrap();
+            // The speck spans about 1% of the whole-mesh diagonal, so only larger fractions drop it.
             let should_remove = diameter_fraction > 0.01;
             assert_eq!(
                 result.report.removed_debris_components,
