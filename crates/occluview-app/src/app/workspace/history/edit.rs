@@ -36,6 +36,7 @@ impl WorkspaceHistory {
         Some(id)
     }
 
+    /// Update the pending payload of type `T`; `false` if the id is absent or holds another type.
     pub(crate) fn update_pending<T: Any>(
         &mut self,
         id: HistoryCommandId,
@@ -118,6 +119,7 @@ impl WorkspaceHistory {
         })
     }
 
+    /// Stored payload of type `T`; `None` for an unknown id, a pending id, or another type.
     pub(crate) fn payload<T: Any>(&self, id: HistoryCommandId) -> Option<&T> {
         self.entries.get(&id)?.payload.downcast_ref::<T>()
     }
