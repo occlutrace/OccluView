@@ -19,7 +19,7 @@ enum InflightThumbnailState {
     Finished(InflightThumbnailResult),
 }
 
-/// Clonable leader verdict handed to coalesced followers.
+/// Leader verdict handed to coalesced followers.
 #[derive(Clone)]
 enum InflightThumbnailResult {
     Bitmap(Vec<u8>),
@@ -151,6 +151,14 @@ pub(in crate::render_thumb) fn render_coalesced_thumbnail_by(
     render_coalesced_thumbnail_by_inner(key, deadline, render, || {})
 }
 
+fn attempt_before(deadline: Instant, result: InflightThumbnailResult) -> ThumbnailAttempt {
+    if Instant::now() < deadline {
+        result.into()
+    } else {
+        ThumbnailAttempt::TransientFailure
+    }
+}
+
 fn render_coalesced_thumbnail_by_inner(
     key: ThumbnailRequestKey,
     deadline: Instant,
@@ -168,22 +176,14 @@ fn render_coalesced_thumbnail_by_inner(
             });
             let result = InflightThumbnailResult::from(attempt);
             finish_inflight_thumbnail(&key, &entry, result.clone());
-            if Instant::now() < deadline {
-                result.into()
-            } else {
-                ThumbnailAttempt::TransientFailure
-            }
+            attempt_before(deadline, result)
         }
         InflightThumbnailLease::Follower(entry) => {
             // Drop this call's producer closure, which owns its copy of the input, while waiting.
             drop(render);
             on_follower_wait();
             if let Some(result) = wait_for_inflight_thumbnail_by(&entry, deadline) {
-                if Instant::now() < deadline {
-                    result.into()
-                } else {
-                    ThumbnailAttempt::TransientFailure
-                }
+                attempt_before(deadline, result)
             } else {
                 tracing::warn!(
                     ?deadline,

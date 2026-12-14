@@ -20,8 +20,10 @@ pub(super) use job::{
     run_thumbnail_job_by_deadline,
 };
 pub(super) use job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
+#[cfg(test)]
 use job_gate::default_thumbnail_job_capacity;
 pub(super) use renderer_pool::ThumbnailRendererPool;
+#[cfg(test)]
 use renderer_pool::{ThumbnailRendererLease, default_thumbnail_renderer_pool_size};
 
 /// Lock a thumbnail mutex, recovering a poisoned guard.
