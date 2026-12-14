@@ -137,9 +137,9 @@ fn the_sensitivities_are_ordered_and_bounded() {
 #[test]
 fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() {
     const APPLIED_MM: f64 = 0.10;
-    /// First-order estimate: within a few percent at this offset.
-    const LOW: f64 = 0.9;
-    const HIGH: f64 = 1.25;
+    /// First-order band: a tenth below to a quarter above the applied offset.
+    const BOUND_LOW: f64 = 0.9;
+    const BOUND_HIGH: f64 = 1.25;
 
     let (positions, indices) = sphere(5.0, 120, 60, 0.6);
     let mesh = soup(&positions, &indices);
@@ -176,11 +176,11 @@ fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() 
 
     let bound = seen.hidden_displacement_mm(reported);
     assert!(
-        bound >= truth * LOW,
+        bound >= truth * BOUND_LOW,
         "the estimate understated a real displacement: {bound} against {truth}"
     );
     assert!(
-        bound <= truth * HIGH,
+        bound <= truth * BOUND_HIGH,
         "the estimate is looser than stated: {bound} against {truth}"
     );
 }

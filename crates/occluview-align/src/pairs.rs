@@ -19,7 +19,8 @@ const MIN_PAIRS: usize = 2;
 /// Resource cap on manual-fit pairs, not a geometric test.
 pub const MAX_PAIRS: usize = 128;
 
-/// Perpendicular spread share at or below which clicks count as collinear.
+/// Perpendicular spread share; one of the two conditions a click set must clear
+/// to count as non-collinear, the other being [`MIN_OFF_LINE_SPREAD_MM`].
 const COLLINEAR_FRACTION: f64 = 1e-6;
 
 /// Smallest off-line RMS spread, in millimeters, for a non-collinear click set.
@@ -107,7 +108,8 @@ pub enum FitRejection {
     },
     /// Input or computed pose is not finite.
     NonFinite,
-    /// Clicked normals contradict the rotation fitted from the points.
+    /// A clicked normal in a two-pair fit ends up at or beyond perpendicular to
+    /// its fitted image; the two roll estimates are averaged below that angle.
     Inconsistent {
         /// Implied lateral displacement, in mm.
         error_mm: f64,
@@ -287,6 +289,9 @@ fn horn_fit(
     ))
 }
 
+/// `None` when the click set clears both the perpendicular spread share and the
+/// minimum off-line RMS; otherwise rotation about the click line is
+/// undetermined and the refusal reports the weak axes.
 fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<FitRejection> {
     let mut spread = DMat3::ZERO;
     let mut total = 0.0f64;
