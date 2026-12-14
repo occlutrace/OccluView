@@ -51,11 +51,10 @@ impl SceneContext<'_> {
         &self,
         ctx: &egui::Context,
         viewport_rect: egui::Rect,
-        scene: &Scene,
         slice_visible: bool,
     ) -> ViewportPointer {
         let pointer = ctx.input(|input| input.pointer.hover_pos());
-        self.viewport_pointer_at(ctx, viewport_rect, scene, slice_visible, pointer)
+        self.viewport_pointer_at(ctx, viewport_rect, slice_visible, pointer)
     }
 
     /// True when a press at `point` lands on the bare viewport rather than egui chrome; false when there is no document scene.
@@ -65,9 +64,9 @@ impl SceneContext<'_> {
         response: &egui::Response,
         point: egui::Pos2,
     ) -> bool {
-        let Some(scene) = self.document.scene.as_ref() else {
+        if self.document.scene.is_none() {
             return false;
-        };
+        }
         if ctx
             .layer_id_at(point)
             .is_some_and(|layer| layer != response.layer_id)
@@ -77,22 +76,16 @@ impl SceneContext<'_> {
         self.viewport_pointer_at(
             ctx,
             response.rect,
-            scene,
             self.active_section_panel_rect(response.rect).is_some(),
             Some(point),
         )
         .over_viewport
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "Event ownership needs the explicit viewport, scene, panel state and event position."
-    )]
     fn viewport_pointer_at(
         &self,
         ctx: &egui::Context,
         viewport_rect: egui::Rect,
-        _scene: &Scene,
         slice_visible: bool,
         pointer: Option<egui::Pos2>,
     ) -> ViewportPointer {
@@ -139,7 +132,6 @@ impl SceneContext<'_> {
 
 impl SceneContext<'_> {
     /// Draw the Cut View overlay and return true when it consumed this frame's pointer input.
-    #[allow(clippy::too_many_lines)]
     pub(super) fn show_cut_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -221,27 +213,7 @@ impl SceneContext<'_> {
         let section = self.cut_section(&scene);
         // One tint per layer, shared by the 3D overlay and the panel's Lines mode.
         let color_for = contour_tint(&scene);
-        {
-            let painter = ui.painter();
-            if let Some(section) = section.as_deref() {
-                cut_overlay::paint_section_contour(
-                    painter,
-                    &camera,
-                    viewport_rect,
-                    section,
-                    &color_for,
-                );
-            }
-            if let Some(pose) = self.tools.cut_view.pose() {
-                cut_overlay::paint_disc(
-                    painter,
-                    &camera,
-                    viewport_rect,
-                    pose,
-                    self.tools.cut_view.is_planted(),
-                );
-            }
-        }
+        self.paint_cut_overlay(ui, &camera, viewport_rect, section.as_deref(), &color_for);
 
         self.maybe_render_cut_view(ctx);
         let panel = self.tools.cut_view.show_section_panel(
@@ -254,6 +226,36 @@ impl SceneContext<'_> {
         let panel_consumed = panel.consumed_pointer;
         self.apply_cut_section_outcome(panel, ctx);
         update.consumed_pointer || panel_consumed
+    }
+
+    /// Paint the section contour and the disc for the current pose.
+    fn paint_cut_overlay(
+        &self,
+        ui: &mut egui::Ui,
+        camera: &occluview_core::Camera,
+        viewport_rect: egui::Rect,
+        section: Option<&SceneSection>,
+        color_for: impl Fn(occluview_core::SceneMeshId) -> egui::Color32,
+    ) {
+        let painter = ui.painter();
+        if let Some(section) = section {
+            cut_overlay::paint_section_contour(
+                painter,
+                camera,
+                viewport_rect,
+                section,
+                &color_for,
+            );
+        }
+        if let Some(pose) = self.tools.cut_view.pose() {
+            cut_overlay::paint_disc(
+                painter,
+                camera,
+                viewport_rect,
+                pose,
+                self.tools.cut_view.is_planted(),
+            );
+        }
     }
 
     fn apply_cut_section_outcome(
@@ -341,7 +343,6 @@ impl SceneContext<'_> {
         } = self.viewport_pointer(
             ctx,
             viewport_rect,
-            scene,
             self.tools.cut_view.slice_visible(),
         );
 
