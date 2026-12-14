@@ -1,7 +1,12 @@
 #![allow(clippy::float_cmp)]
-#![allow(clippy::unwrap_used)]
 
-use super::*;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
+use crate::app::workspace::history::HistoryDirection;
+
+use super::{app_with_layer, reserved_destination};
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "one transfer and its undo and redo share a fixture")]
