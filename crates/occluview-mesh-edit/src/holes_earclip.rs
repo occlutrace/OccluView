@@ -102,39 +102,7 @@ fn ear_clip_cap_linked_ring(
     boundary_loop: &[usize],
 ) -> Result<Vec<[usize; 3]>, MeshEditError> {
     let loop_len = boundary_loop.len();
-    let Ok(loop_len_u16) = u16::try_from(loop_len) else { return Ok(Vec::new()); };
-
-    // f64 centroid: f32 sums over the loop would drift.
-    let mut centroid_sum = glam::DVec3::ZERO;
-    for &vertex_index in boundary_loop {
-        centroid_sum += mesh.vertex_position(vertex_index)?.as_dvec3();
-    }
-    let centroid = (centroid_sum / f64::from(loop_len_u16)).as_vec3();
-
-    // Newell normal about the centroid avoids f32 cancellation far from the origin.
-    let mut normal = Vec3::ZERO;
-    for index in 0..loop_len {
-        let current = mesh.vertex_position(boundary_loop[index])? - centroid;
-        let next = mesh.vertex_position(boundary_loop[(index + 1) % loop_len])? - centroid;
-        normal.x += (current.y - next.y) * (current.z + next.z);
-        normal.y += (current.z - next.z) * (current.x + next.x);
-        normal.z += (current.x - next.x) * (current.y + next.y);
-    }
-    if !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
-        return Ok(Vec::new());
-    }
-    let normal = normal.normalize();
-    let (u, v) = basis_from_normal(normal);
-
-    let projected: Vec<[f32; 2]> = boundary_loop
-        .iter()
-        .map(|&vertex_index| {
-            let relative = mesh
-                .vertex_position(vertex_index)
-                .map(|position| position - centroid);
-            relative.map(|relative| [relative.dot(u), relative.dot(v)])
-        })
-        .collect::<Result<_, _>>()?;
+    let Some(projected) = project_rim(mesh, boundary_loop)? else { return Ok(Vec::new()); };
 
     let mut ring = LinkedRing::new(loop_len);
     let mut reflex_list: Vec<usize> = Vec::new();
@@ -205,6 +173,49 @@ fn ear_clip_cap_linked_ring(
         return Ok(Vec::new());
     }
     Ok(cap_triangles)
+}
+
+/// Project the rim onto its Newell plane, about the f64 centroid; `None` when the
+/// normal is degenerate.
+fn project_rim(
+    mesh: &MeshEditBuffers,
+    boundary_loop: &[usize],
+) -> Result<Option<Vec<[f32; 2]>>, MeshEditError> {
+    let loop_len = boundary_loop.len();
+    let Ok(loop_len_u16) = u16::try_from(loop_len) else { return Ok(None); };
+
+    // f64 centroid: f32 sums over the loop would drift.
+    let mut centroid_sum = glam::DVec3::ZERO;
+    for &vertex_index in boundary_loop {
+        centroid_sum += mesh.vertex_position(vertex_index)?.as_dvec3();
+    }
+    let centroid = (centroid_sum / f64::from(loop_len_u16)).as_vec3();
+
+    // Newell normal about the centroid avoids f32 cancellation far from the origin.
+    let mut normal = Vec3::ZERO;
+    for index in 0..loop_len {
+        let current = mesh.vertex_position(boundary_loop[index])? - centroid;
+        let next = mesh.vertex_position(boundary_loop[(index + 1) % loop_len])? - centroid;
+        normal.x += (current.y - next.y) * (current.z + next.z);
+        normal.y += (current.z - next.z) * (current.x + next.x);
+        normal.z += (current.x - next.x) * (current.y + next.y);
+    }
+    if !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
+        return Ok(None);
+    }
+    let normal = normal.normalize();
+    let (u, v) = basis_from_normal(normal);
+
+    let projected = boundary_loop
+        .iter()
+        .map(|&vertex_index| {
+            let relative = mesh
+                .vertex_position(vertex_index)
+                .map(|position| position - centroid);
+            relative.map(|relative| [relative.dot(u), relative.dot(v)])
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(Some(projected))
 }
 
 /// Doubly linked ring over the live rim vertices; unlinked vertices keep stale links.

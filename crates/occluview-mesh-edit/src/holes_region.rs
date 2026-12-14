@@ -10,7 +10,7 @@ use super::topology::canonical_position_key;
 use super::holes::CappedSurface;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
-/// Rim reach past the marked faces' bounding box, in mean marked edge lengths.
+/// Region margin past the marked faces' bounding box, in mean marked edge lengths.
 /// `from_selection` adds [`EDGE_RINGS`] to it so a cap has ring support.
 const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
@@ -98,12 +98,10 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut out the region a selection can cap: every marked face and every face with
-    /// a corner inside the marked faces' bounding box grown by
-    /// [`MARK_REACH_MEAN_EDGES`] plus [`EDGE_RINGS`] mean marked edge lengths. The
-    /// selection has one entry per source triangle. Corners that are not finite do
-    /// not grow the box; when no marked edge has a finite length the box is
-    /// unbounded. Region vertices keep their source order.
+    /// Cut out the region a selection can cap: every marked face and every face with a
+    /// corner inside the marked faces' bounding box grown by [`MARK_REACH_MEAN_EDGES`]
+    /// plus [`EDGE_RINGS`] mean marked edge lengths. The selection has one entry per
+    /// source triangle; region vertices keep their source order.
     pub(super) fn from_selection(mesh: &MeshEditBuffers, selection: &FaceSelection) -> (Self, MarkedFaces) {
         let corners = mesh.indices.as_chunks::<3>().0;
         let marked = selection.as_slice();
@@ -118,6 +116,7 @@ impl MarkedRegion {
         for (triangle, _) in corners.iter().zip(marked).filter(|(_, &marked)| marked) {
             let points = triangle.map(position);
             for (corner, point) in points.iter().enumerate() {
+                // `f32::min`/`f32::max` ignore a NaN corner, so it does not grow the box.
                 lo = lo.min(*point);
                 hi = hi.max(*point);
                 let length = point.distance(points[(corner + 1) % 3]);
@@ -127,9 +126,11 @@ impl MarkedRegion {
                 }
             }
         }
+        // The mean edge length only scales the box margin, so f32 is enough here.
         #[allow(clippy::cast_possible_truncation)]
         let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
         let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
+        // No finite marked edge length: an unbounded margin makes every face qualify.
         if !(margin.is_finite() && margin > 0.0) {
             margin = f32::INFINITY;
         }
