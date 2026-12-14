@@ -6,15 +6,17 @@
 //! reduced to an error class. Key names and values are the log schema, so keep
 //! them compatible with existing readers.
 //!
-//! A registry DWORD of 1 under `Software\OccluTrace\OccluView\Diagnostics`
+//! A registry DWORD of 1 under `HKEY_CURRENT_USER\Software\OccluTrace\OccluView\Diagnostics`
 //! (`ShellEventLogEnabled`, or the legacy `PreviewFailureLogEnabled`) enables
 //! the writer when a host next starts a preview or thumbnail request. The switch
 //! is rechecked for every queued event, so switching it off discards pending
 //! events. Delivery is best effort: events are dropped when the queue is full or
 //! the host exits before the writer drains it.
-// The Win32 registry and known-folder calls are the FFI boundary; every unsafe block below carries a SAFETY comment.
+// The Win32 registry and known-folder calls are the only FFI here; every unsafe
+// block carries a SAFETY comment.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
-// Test builds compile this module on every host, but the shell hosts that construct these events are Windows-only.
+// Test builds compile this module on every host, but the shell hosts that
+// construct these events are Windows-only.
 #![cfg_attr(test, allow(dead_code))]
 
 use std::fs::OpenOptions;
@@ -41,8 +43,9 @@ use windows::Win32::UI::Shell::{FOLDERID_LocalAppDataLow, SHGetKnownFolderPath, 
 
 use crate::ShellError;
 
-/// Ceiling for the log file, in bytes. Each host checks it before a write, so
-/// two hosts appending to the same file can overshoot by one line each.
+/// Ceiling for the log file, in bytes. Host processes do not coordinate their
+/// appends, so racing writers can overshoot it by up to one line each. A file at
+/// the ceiling accepts no further lines until it is deleted.
 const MAX_DIAGNOSTIC_LOG_BYTES: u64 = 64 * 1024;
 /// Events buffered for the writer thread; new events are dropped while it is full.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
@@ -56,8 +59,6 @@ const DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("ShellEventLogEnabled");
 const LEGACY_DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("PreviewFailureLogEnabled");
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const ERROR_SUCCESS: u32 = 0;
-#[cfg(all(windows, feature = "diagnostic-logs"))]
-const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ShellDiagnosticComponent {
@@ -222,7 +223,8 @@ impl ShellDiagnosticEvent {
         }
     }
 
-    /// One JSON line of fixed fields; keys and enum strings are the log schema.
+    /// One JSON object in a fixed field order, terminated by `\n`; keys and enum
+    /// strings are the log schema.
     pub(crate) fn json_line(self) -> String {
         format!(
             concat!(
@@ -260,7 +262,8 @@ pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Append one line unless the file is at its ceiling; a full file is a no-op.
+/// Append one line while file length plus line length stays at or under the
+/// ceiling; a full file and an over-cap line are both no-ops.
 fn append_diagnostic_line(path: &Path, line: &str) -> std::io::Result<()> {
     let line_len = u64::try_from(line.len()).unwrap_or(MAX_DIAGNOSTIC_LOG_BYTES);
     if line_len > MAX_DIAGNOSTIC_LOG_BYTES {
@@ -476,9 +479,6 @@ fn query_registry_dword(key: HKEY, name: PCWSTR) -> Option<u32> {
             Some(&raw mut byte_len),
         )
     };
-    if query.0 == ERROR_FILE_NOT_FOUND {
-        return None;
-    }
     if query.0 == ERROR_SUCCESS && value_type == REG_DWORD && byte_len >= 4 {
         Some(u32::from_le_bytes(bytes))
     } else {
