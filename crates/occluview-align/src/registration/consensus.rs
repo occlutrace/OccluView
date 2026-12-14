@@ -1,5 +1,5 @@
-//! Motions on which many look-alike pairs agree. Shared-partner counts rank the
-//! seeds; nothing is drawn at random.
+//! Motions on which many look-alike pairs agree. Seeds rank by partner count;
+//! the leading seeds are then reordered by the support of their agreeing triples.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -48,6 +48,9 @@ pub(super) struct Hypothesis {
     pub support: u32,
 }
 
+/// Whether two pairs could come from one rigid motion: both separations clear
+/// [`MIN_APART`], the length between the pairs changes by at most
+/// [`LENGTH_TOLERANCE`], and the normals keep their angles on both sides.
 fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
     let (moving, fixed) = (b.moving - a.moving, b.fixed - a.fixed);
     let (from, to) = (moving.length(), fixed.length());

@@ -4,21 +4,17 @@
 
 mod common;
 
-use common::{gpu_test_lock, identity_uniform, pixel_at, point_cloud_mesh, test_render_deadline};
+use common::{
+    camera_at, camera_looking_at_origin, gpu_test_lock, identity_uniform, pixel_at,
+    point_cloud_mesh, test_render_deadline, SIZE,
+};
 use glam::Vec3;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{
-    GpuCamera, GpuMeshUniform, GpuTexture, Offscreen, PreparedScene, PreparedSceneSource,
-    PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, Renderer, ViewportSpec,
+    GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneSource,
+    PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, ViewportSpec,
 };
-use std::sync::{mpsc, Arc};
-
-const SHARED_WIDTH: u32 = 32;
-const SHARED_HEIGHT: u32 = 24;
-const RGBA_BYTES_PER_PIXEL: usize = 4;
-/// `bytes_per_row` in a texture-to-buffer copy must be a multiple of 256.
-const SHARED_PADDED_BYTES_PER_ROW: u32 = 256;
 
 fn opposite_normal_triangles() -> Mesh {
     let mut builder = MeshBuilder::new();
@@ -49,19 +45,6 @@ fn reversed_winding_triangle() -> Mesh {
     builder.build().expect("valid reversed-winding mesh")
 }
 
-/// Perspective camera on the z axis, aspect matching the 96x64 test viewport.
-fn camera_at(eye_z: f32) -> GpuCamera {
-    let eye = Vec3::new(0.0, 0.0, eye_z);
-    let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
-    let proj = glam::camera::rh::proj::directx::perspective(
-        45.0_f32.to_radians(),
-        96.0 / 64.0,
-        0.1,
-        100.0,
-    );
-    GpuCamera::new(view, proj, Vec3::new(0.0, 0.0, eye_z.signum()), eye)
-}
-
 fn pixel_luma(pixel: &[u8]) -> i32 {
     i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
 }
@@ -90,6 +73,17 @@ fn pixel_delta_sum(left: &[u8], right: &[u8]) -> u64 {
         .sum()
 }
 
+/// Source for `mesh` with the studio tint used by most prepared-scene tests.
+fn studio_source(mesh: &Mesh) -> PreparedSceneSource<'_> {
+    PreparedSceneSource {
+        mesh,
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }
+}
+
 #[test]
 fn prepared_scene_camera_projection_matches_its_viewport_shape() {
     let camera = camera_at(2.0);
@@ -112,13 +106,7 @@ fn prepared_scene_rejects_same_length_different_mesh_topology() {
     assert_eq!(original.indices().len(), replacement.indices().len());
 
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &original,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let mut prepared = offscreen.prepare_scene(&[studio_source(&original)]);
 
     let updated = prepared.update(
         offscreen.renderer(),
@@ -142,13 +130,7 @@ fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let topology = PreparedSceneTopology::from_mesh(&mesh);
     let vertices = mesh.vertices().to_vec();
 
@@ -162,7 +144,7 @@ fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
         "a sparse upload must fail closed when any touched id is outside the vertex array"
     );
     assert!(
-        !prepared.write_entry_vertices_sparse(offscreen.renderer(), &topology, &vertices, &[2, 0],),
+        !prepared.write_entry_vertices_sparse(offscreen.renderer(), &topology, &vertices, &[2, 0]),
         "a sparse upload must reject unsorted ids instead of relying on a debug-only assertion"
     );
 }
@@ -172,13 +154,7 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let topology = PreparedSceneTopology::from_mesh(&mesh);
     for count in [2, 4] {
         let vertices = vec![mesh.vertices()[0]; count];
@@ -200,264 +176,34 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
     assert!(!offscreen.renderer().is_gpu_faulted());
 }
 
-/// Draw `prepared` into a test-owned pass and return the readback buffer.
-fn draw_prepared_scene_into_readback(
-    renderer: &Renderer,
-    prepared: &PreparedScene,
-    camera: &GpuCamera,
-) -> wgpu::Buffer {
-    let device = renderer.device();
-    let queue = renderer.queue();
-    let (color, color_view) = shared_color_target(device);
-    let (_depth, depth_view) = shared_depth_target(renderer);
-    let readback = shared_readback_buffer(device);
-    let fallback = GpuTexture::fallback(renderer, device, queue);
-
-    renderer.set_camera(camera);
-    let camera_bg = renderer.camera_bind_group();
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("shared-device prepared scene encoder"),
-    });
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("shared-device prepared scene pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        prepared.draw(renderer, &mut pass, &camera_bg, &fallback.bind_group);
-    }
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture: &color,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(SHARED_PADDED_BYTES_PER_ROW),
-                rows_per_image: Some(SHARED_HEIGHT),
-            },
-        },
-        wgpu::Extent3d {
-            width: SHARED_WIDTH,
-            height: SHARED_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-    );
-    queue.submit(std::iter::once(encoder.finish()));
-    readback
-}
-
 #[test]
-fn prepared_scene_draws_into_existing_render_pass() {
+fn prepared_scene_refuses_wireframe_without_stored_wireframe_indices() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
-    let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+    let uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+        uniform,
         visible: true,
         wireframe: false,
         contact: None,
     }]);
-    let renderer = offscreen.renderer();
 
-    let readback = draw_prepared_scene_into_readback(renderer, &prepared, &cam);
-    let lit_pixels = count_lit_shared_pixels(renderer, &readback);
-
-    assert!(
-        lit_pixels > 16,
-        "a prepared scene drawn into a caller-owned pass must light pixels, got {lit_pixels}"
-    );
-    assert!(
-        renderer.take_gpu_error().is_none(),
-        "drawing into a caller-owned pass must not raise a wgpu error"
-    );
-}
-
-fn renderer_from_shared_handles(owner: &Renderer) -> Renderer {
-    let device = Arc::new(owner.device().clone());
-    let queue = Arc::new(owner.queue().clone());
-    Renderer::with_shared_device_sample_count(
-        Arc::clone(&device),
-        Arc::clone(&queue),
-        wgpu::TextureFormat::Rgba8Unorm,
-        1,
-    )
-    .expect("renderer from shared device and queue")
-}
-
-/// Parse `WGPU_BACKEND` the way wgpu does: a comma-separated backend list.
-fn backends_from_env_value(value: &str) -> Option<wgpu::Backends> {
-    let backends = wgpu::Backends::from_comma_list(value);
-    (!backends.is_empty()).then_some(backends)
-}
-
-fn assert_adapter_matches_test_environment(device: &wgpu::Device) {
-    let info = device.adapter_info();
-    if let Ok(expected) = std::env::var("WGPU_BACKEND") {
-        if !expected.trim().is_empty() {
-            let expected_backends = backends_from_env_value(&expected);
-            assert!(
-                expected_backends.is_some(),
-                "WGPU_BACKEND={expected:?} selects no known backend; use wgpu's comma-separated backend names"
-            );
-            let expected_backends =
-                expected_backends.expect("the backend expectation was checked above");
-            assert!(
-                expected_backends.contains(wgpu::Backends::from(info.backend)),
-                "WGPU_BACKEND={expected:?} is a test expectation, but the production renderer selected backend {:?} on adapter {:?}",
-                info.backend, info.name
-            );
-        }
-    }
-    if let Ok(expected) = std::env::var("WGPU_ADAPTER_NAME") {
-        if !expected.trim().is_empty() {
-            assert!(
-                info.name
-                    .to_ascii_lowercase()
-                    .contains(&expected.trim().to_ascii_lowercase()),
-                "WGPU_ADAPTER_NAME={expected:?} is a test expectation, but the production renderer selected adapter {:?} on backend {:?}",
-                info.name,
-                info.backend
-            );
-        }
-    }
-}
-
-fn shared_color_target(device: &wgpu::Device) -> (wgpu::Texture, wgpu::TextureView) {
-    let color = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("shared-device prepared scene color"),
-        size: wgpu::Extent3d {
-            width: SHARED_WIDTH,
-            height: SHARED_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
-    (color, color_view)
-}
-
-fn shared_depth_target(renderer: &Renderer) -> (wgpu::Texture, wgpu::TextureView) {
-    let depth = renderer.device().create_texture(&wgpu::TextureDescriptor {
-        label: Some("shared-device prepared scene depth"),
-        size: wgpu::Extent3d {
-            width: SHARED_WIDTH,
-            height: SHARED_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: renderer.depth_format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
-    (depth, depth_view)
-}
-
-fn shared_readback_buffer(device: &wgpu::Device) -> wgpu::Buffer {
-    device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("shared-device prepared scene readback"),
-        size: u64::from(SHARED_PADDED_BYTES_PER_ROW) * u64::from(SHARED_HEIGHT),
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    })
-}
-
-fn count_lit_shared_pixels(renderer: &Renderer, readback: &wgpu::Buffer) -> usize {
-    let slice = readback.slice(..);
-    let (map_tx, map_rx) = mpsc::sync_channel(1);
-    slice.map_async(wgpu::MapMode::Read, move |result| {
-        let _ = map_tx.send(result);
-    });
-    renderer
-        .device()
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("wait for shared-device readback");
-    map_rx
-        .recv()
-        .expect("shared-device map callback")
-        .expect("shared-device map succeeds");
-    let mapped = slice
-        .get_mapped_range()
-        .expect("shared-device mapped range");
-    let row_bytes = SHARED_WIDTH as usize * RGBA_BYTES_PER_PIXEL;
-    let lit_pixels = (0..SHARED_HEIGHT as usize)
-        .flat_map(|row| {
-            let start = row * SHARED_PADDED_BYTES_PER_ROW as usize;
-            mapped[start..start + row_bytes]
-                .as_chunks::<RGBA_BYTES_PER_PIXEL>()
-                .0
-                .iter()
-        })
-        .filter(|pixel| pixel[0] != 0 || pixel[1] != 0 || pixel[2] != 0)
-        .count();
-    drop(mapped);
-    readback.unmap();
-    lit_pixels
-}
-
-#[test]
-fn shared_device_renderer_submits_and_reads_back_a_prepared_scene() {
-    let _gpu = gpu_test_lock();
-    let mesh = render_triangle_mesh().expect("valid triangle mesh");
-    let owner = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
-        .expect("headless renderer init");
-    assert_adapter_matches_test_environment(owner.device());
-    let renderer = renderer_from_shared_handles(&owner);
-    let prepared = PreparedScene::prepare(
-        &renderer,
-        &[PreparedSceneSource {
-            mesh: &mesh,
-            uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+    let updated = prepared.update(
+        offscreen.renderer(),
+        &[PreparedSceneUpdate {
+            topology: PreparedSceneTopology::from_mesh(&mesh),
+            uniform,
             visible: true,
-            wireframe: false,
+            wireframe: true,
             contact: None,
         }],
     );
-    let readback = draw_prepared_scene_into_readback(&renderer, &prepared, &camera_at(2.0));
-    let lit_pixels = count_lit_shared_pixels(&renderer, &readback);
 
     assert!(
-        lit_pixels > 16,
-        "shared-device prepared scene should produce readable pixels, got {lit_pixels}"
-    );
-    assert!(
-        renderer.take_gpu_error().is_none(),
-        "shared device and queue must not trigger a wgpu validation mismatch"
+        !updated,
+        "enabling wireframe on an entry prepared without line indices must rebuild the scene"
     );
 }
 
@@ -468,13 +214,7 @@ fn prepared_viewport_can_draw_selection_overlay_after_base_scene() {
     let overlay = render_triangle_mesh().expect("valid triangle mesh");
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let base = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let base = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let overlay_scene = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &overlay,
         uniform: GpuMeshUniform {
@@ -521,13 +261,7 @@ fn studio_material_lights_opposite_normals_evenly() {
     let mesh = opposite_normal_triangles();
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &prepared,
         &cam,
@@ -557,13 +291,7 @@ fn studio_material_keeps_both_sides_readable_while_orbiting() {
     let _gpu = gpu_test_lock();
     let mesh = opposite_normal_triangles();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
 
     for (view, pixels) in [
         (
@@ -591,13 +319,7 @@ fn studio_material_draws_reversed_winding_meshes() {
     let mesh = reversed_winding_triangle();
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &prepared,
         &cam,
@@ -622,13 +344,7 @@ fn prepared_scene_point_cloud_uses_readable_splats() {
     let mesh = point_cloud_mesh();
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &prepared,
         &cam,
@@ -657,9 +373,96 @@ fn prepared_scene_point_cloud_uses_readable_splats() {
 }
 
 #[test]
-fn backend_expectation_accepts_a_comma_separated_list() {
-    let both = backends_from_env_value("vulkan,gl").expect("a comma-separated list is valid");
-    assert!(both.contains(wgpu::Backends::from(wgpu::Backend::Vulkan)));
-    assert!(both.contains(wgpu::Backends::from(wgpu::Backend::Gl)));
-    assert!(backends_from_env_value("not-a-backend").is_none());
+fn prepared_viewport_renders_rectangular_extent() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0);
+    let cam = camera_looking_at_origin();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }]);
+    let spec = ViewportSpec {
+        size_px: [96, 48],
+        background: [0.78, 0.80, 0.82, 1.0],
+    };
+
+    let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &prepared,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render prepared viewport");
+
+    assert_eq!(pixels.len(), 96 * 48 * 4);
+    let background = [pixels[0], pixels[1], pixels[2]];
+    assert!(
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| [pixel[0], pixel[1], pixel[2]] != background),
+        "a prepared viewport must draw the mesh, not only clear the background"
+    );
+}
+
+#[test]
+fn prepared_scene_opacity_blends_with_background() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let cam = camera_looking_at_origin();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let spec = ViewportSpec {
+        size_px: [SIZE, SIZE],
+        background: [0.0, 0.0, 0.0, 1.0],
+    };
+
+    let opaque_uniform = identity_uniform([1.0, 0.0, 0.0, 1.0], 1.0);
+    let opaque = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform: opaque_uniform,
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }]);
+    let opaque_pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &opaque,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render opaque");
+
+    let transparent_uniform = identity_uniform([1.0, 0.0, 0.0, 1.0], 0.5);
+    let transparent = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform: transparent_uniform,
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }]);
+    let transparent_pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &transparent,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render transparent");
+
+    let opaque_center = pixel_at(&opaque_pixels, usize::from(SIZE), 32, 32);
+    let transparent_center = pixel_at(&transparent_pixels, usize::from(SIZE), 32, 32);
+
+    assert!(
+        transparent_center[0] > 16,
+        "transparent triangle did not render: {transparent_center:?}"
+    );
+    assert!(
+        transparent_center[0] < opaque_center[0],
+        "opacity did not reduce red channel: transparent={transparent_center:?} opaque={opaque_center:?}"
+    );
 }

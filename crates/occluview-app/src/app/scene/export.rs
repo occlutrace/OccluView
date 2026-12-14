@@ -1,20 +1,23 @@
 //! Whole-scene export with each visible layer's pose baked into its geometry.
 
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
+use occluview_formats::write::{
+    write_mesh_overwrite, write_mesh_to_new_file, MeshWriteFormat, MeshWriteOptions,
+    MeshWriteReport,
+};
+
 use super::super::mesh_edit::export::{
     append_mesh_export_warnings, automatic_export_format, default_layer_export_directory,
     default_layer_export_stem, format_for_mesh_payload, layer_export_file_dialog,
     mesh_export_format_from_path, mesh_export_warning_summary, mesh_write_extension,
     normalize_layer_export_path, posed_mesh, representable_export_format, unique_layer_export_paths,
 };
-use super::super::{AppErrorAction, AppErrorDialog, Scene, SceneContext};
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
 use crate::i18n::message_id;
-use occluview_core::{Mesh, MeshKind, SceneMesh, SceneMeshId, Vertex};
-use occluview_formats::write::{
-    write_mesh_overwrite, write_mesh_to_new_file, MeshWriteFormat, MeshWriteOptions,
-    MeshWriteReport,
-};
-use std::fmt;
-use std::path::{Path, PathBuf};
 
 /// PLY when the payload needs colour, a texture or a mapping, and for any point
 /// cloud; STL only for a triangle mesh with nothing to lose.

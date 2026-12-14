@@ -15,7 +15,7 @@ mod session;
 mod session_multi_layer_tests;
 #[cfg(test)]
 mod session_tests;
-pub(crate) mod state;
+mod state;
 #[cfg(test)]
 mod state_tests;
 mod undo;
@@ -28,11 +28,11 @@ use crate::app::workspace::id::SceneKey;
 use occluview_core::SceneMeshId;
 pub(crate) use selection::ScreenPolygonSelectionRequest;
 use selection_set::FaceSelectionSet;
-pub(crate) use gesture::SelectGesture;
-pub(crate) use state::{EditModeCommand, EditModeState, EditSessionToken};
-// History/session enums are consumed by tests across modules only.
+use gesture::SelectGesture;
+use state::EditModeState;
+pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 #[cfg(test)]
-pub(crate) use state::{BusyFinish, LayerKey};
+pub(crate) use state::LayerKey;
 pub(in crate::edit_mode) use undo::checkpoint_bytes;
 pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
 
@@ -118,7 +118,8 @@ impl EditModeController {
         matches!(self.gesture, SelectGesture::Object)
     }
 
-    /// Arm or disarm lasso capture. Returns true when the gesture changed.
+    /// Arm or disarm lasso capture; disarming returns to marquee.
+    /// Returns true when the gesture changed.
     pub(crate) fn set_lasso_armed(&mut self, armed: bool) -> bool {
         self.set_gesture(if armed {
             SelectGesture::Lasso
@@ -127,6 +128,8 @@ impl EditModeController {
         })
     }
 
+    /// Arm or disarm object mode; disarming returns to marquee.
+    /// Returns true when the gesture changed.
     pub(crate) fn set_object_mode(&mut self, active: bool) -> bool {
         self.set_gesture(if active {
             SelectGesture::Object

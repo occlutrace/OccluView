@@ -2,7 +2,7 @@
 //! measurements and the bind group that pairs them with a base color texture.
 
 use crate::pipeline::Renderer;
-use crate::texture::GpuTexture;
+use crate::texture::{linear_clamp_sampler, texture_bind_group, GpuTexture};
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
@@ -42,7 +42,7 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Pack one millimetre value per vertex into rows at most `max_width` wide;
+    /// Pack one millimeter value per vertex into rows at most `max_width` wide;
     /// non-finite values become the sentinel. Unused cells in the last row also hold the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
@@ -156,24 +156,13 @@ fn build_bind_group(
     sampler: &wgpu::Sampler,
 ) -> (wgpu::Texture, wgpu::TextureView, wgpu::BindGroup) {
     let (field_texture, field_view) = upload_field_texture(device, queue, field);
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("occluview contact field bind group"),
-        layout: renderer.texture_layout(),
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(base_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(&field_view),
-            },
-        ],
-    });
+    let bind_group = texture_bind_group(
+        renderer,
+        "occluview contact field bind group",
+        base_view,
+        sampler,
+        &field_view,
+    );
     (field_texture, field_view, bind_group)
 }
 
@@ -215,16 +204,7 @@ pub(crate) fn white_base(
         },
     );
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("occluview contact sampler"),
-        address_mode_u: wgpu::AddressMode::ClampToEdge,
-        address_mode_v: wgpu::AddressMode::ClampToEdge,
-        address_mode_w: wgpu::AddressMode::ClampToEdge,
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-        ..Default::default()
-    });
+    let sampler = linear_clamp_sampler(device, "occluview contact sampler");
     (texture, view, sampler)
 }
 
@@ -351,6 +331,11 @@ mod tests {
         assert!(ContactFieldTexels::new(vec![0; 8], 2, 1).is_some());
         assert!(ContactFieldTexels::new(Vec::new(), 0, 1).is_none());
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
+    }
+
+    #[test]
+    fn a_field_whose_byte_count_overflows_is_refused() {
+        assert!(ContactFieldTexels::new(Vec::new(), u32::MAX, u32::MAX).is_none());
     }
 
     #[test]

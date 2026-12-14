@@ -40,15 +40,7 @@ codesign --force --timestamp --options runtime \
   --sign "$OCCLUVIEW_MACOS_APP_IDENTITY" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
-bash install/macos/build-dmg.sh --no-build
-codesign --force --timestamp --sign "$OCCLUVIEW_MACOS_APP_IDENTITY" "$dmg"
-
-bash install/macos/build-pkg.sh --no-build
-productsign --timestamp --sign "$OCCLUVIEW_MACOS_INSTALLER_IDENTITY" "$pkg" "$pkg.signed"
-mv -f "$pkg.signed" "$pkg"
-pkgutil --check-signature "$pkg"
-
-notarize() {
+submit_for_notarization() {
   local artifact="$1" result status id
   result="$(xcrun notarytool submit "$artifact" \
     --key "$OCCLUVIEW_NOTARY_KEY_PATH" \
@@ -65,9 +57,35 @@ notarize() {
       --issuer "$OCCLUVIEW_NOTARY_ISSUER" >&2 || true
     exit 1
   fi
-  xcrun stapler staple "$artifact"
-  xcrun stapler validate "$artifact"
 }
+
+staple_artifact() {
+  xcrun stapler staple "$1"
+  xcrun stapler validate "$1"
+}
+
+notarize() {
+  submit_for_notarization "$1"
+  staple_artifact "$1"
+}
+
+# The app is notarized as a zip and stapled in place, so a copy or an installed
+# app carries its own ticket instead of relying on the container's.
+app_zip="$output_dir/OccluView-$version-aarch64-app.zip"
+ditto -c -k --keepParent "$app" "$app_zip"
+submit_for_notarization "$app_zip"
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+rm -f "$app_zip"
+
+bash install/macos/build-dmg.sh --no-build
+codesign --force --timestamp --sign "$OCCLUVIEW_MACOS_APP_IDENTITY" "$dmg"
+
+bash install/macos/build-pkg.sh --no-build
+productsign --timestamp --sign "$OCCLUVIEW_MACOS_INSTALLER_IDENTITY" "$pkg" "$pkg.signed"
+mv -f "$pkg.signed" "$pkg"
+pkgutil --check-signature "$pkg"
+
 notarize "$dmg"
 notarize "$pkg"
 

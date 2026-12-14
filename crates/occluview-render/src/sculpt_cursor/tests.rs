@@ -1,4 +1,4 @@
-//! Tests for the Sculpt cursor field and tool geometry.
+//! Tests for the Sculpt cursor field, strength curve and tool geometry.
 
 use std::mem::size_of;
 
@@ -14,7 +14,7 @@ fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {
     assert_eq!(size_of::<SculptToolUniform>(), 96);
 }
 
-/// Brightest at the centre, zero at and beyond 1 r.
+/// Brightest at the center, zero at and beyond 1 r.
 #[test]
 fn ball_footprint_fades_from_the_centre_to_the_rim() {
     let field = |radius_share: f32| {

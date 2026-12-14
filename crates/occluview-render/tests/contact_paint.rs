@@ -22,8 +22,10 @@ const QUAD_HALF: f32 = 0.9;
 /// Signed field at the quad's left and right edge, mm.
 const FIELD_LEFT_MM: f32 = -0.30;
 const FIELD_RIGHT_MM: f32 = 0.10;
-/// Far gap edge, widened from the paper law so the fade spans several pixels.
+/// Far gap edge in millimeters, wider than the tightness law so the fade
+/// spans several columns.
 const PAINT_FAR_MM: f32 = 0.04;
+/// Width of that fade, in millimeters.
 const FAR_FADE_MM: f32 = 0.04;
 
 const PAINTED_PX: usize = 4;
@@ -32,8 +34,8 @@ const FEATHER_PX: usize = 49;
 const BARE_PX: usize = 59;
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
-// Stop colors are copied into the uniform table by hand: the render crate
-// itself has no contact dependency, and only this test reads that crate.
+// The render crate has no runtime dependency on `occluview-contact`, so this
+// test copies the stop table in by hand.
 
 /// A stop is `(position mm, Oklab L, a, b)`; index 0 is the signed field position.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];

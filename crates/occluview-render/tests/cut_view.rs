@@ -82,6 +82,15 @@ fn green_cap_pixels(pixels: &[u8]) -> usize {
         .count()
 }
 
+fn count_lit_pixels(pixels: &[u8]) -> usize {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count()
+}
+
 /// Clips a triangle with plane normal `+Y` at distance 0.
 #[test]
 fn cut_triangle_discard_removes_pixels() {
@@ -98,12 +107,7 @@ fn cut_triangle_discard_removes_pixels() {
         test_render_deadline(),
     ))
     .expect("full render");
-    let full_visible = full_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let full_visible = count_lit_pixels(&full_pixels);
 
     // Fragments below the plane (world Y < 0) are discarded.
     let clip = ClipPlane::new([0.0, 1.0, 0.0], 0.0);
@@ -116,12 +120,7 @@ fn cut_triangle_discard_removes_pixels() {
             deadline: test_render_deadline(),
         }))
         .expect("cut render");
-    let cut_visible = cut_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let cut_visible = count_lit_pixels(&cut_pixels);
 
     assert!(
         cut_visible < full_visible * 3 / 4,
@@ -142,18 +141,15 @@ fn cut_triangle_discard_removes_pixels() {
             deadline: test_render_deadline(),
         }))
         .expect("identity");
-    let identity_visible = identity_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let identity_visible = count_lit_pixels(&identity_pixels);
     assert_eq!(
         identity_visible, full_visible,
         "disabled clip plane did not match unclipped render"
     );
 }
 
+/// An open triangle cut by `+Y`: only visible pixels are checked here, because
+/// the cap fill itself is pinned by the closed-mesh tests below.
 #[test]
 fn cut_triangle_capped_renders() {
     let _gpu = gpu_test_lock();
@@ -173,12 +169,7 @@ fn cut_triangle_capped_renders() {
     }))
     .expect("cut render");
 
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(non_bg > 0, "capped cut rendered nothing visible");
 }
 
@@ -205,6 +196,39 @@ fn solid_cut_paints_the_cap_of_a_closed_mesh() {
         cap_pixels > 100,
         "solid cut did not paint a visible cap: green_pixels={cap_pixels}"
     );
+}
+
+#[test]
+fn hollow_cut_omits_the_cap() {
+    let _gpu = gpu_test_lock();
+    let mesh = closed_cube_mesh();
+    let cam = camera_looking_from_negative_z();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let cut = CutViewSpec {
+        show_hollow: true,
+        ..green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0))
+    };
+    let pixels = pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
+        mesh: &mesh,
+        camera: &cam,
+        cut: &cut,
+        half_extent: 1.0,
+        spec: dark_thumbnail_spec(),
+        deadline: test_render_deadline(),
+    }))
+    .expect("hollow cut render");
+    assert_eq!(
+        green_cap_pixels(&pixels),
+        0,
+        "a hollow cut must not paint the cap color"
+    );
+    let lit = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count();
+    assert!(lit > 0, "a hollow cut must still draw the mesh");
 }
 
 #[test]
@@ -324,7 +348,7 @@ fn render_cut_view_end_to_end() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let cut = occluview_render::CutViewSpec {
+    let cut = CutViewSpec {
         plane: ClipPlane::new([0.0, 0.0, 1.0], 0.0),
         cap_color: [1.0, 0.0, 0.0, 1.0],
         show_hollow: false,
@@ -337,11 +361,6 @@ fn render_cut_view_end_to_end() {
         test_render_deadline(),
     ))
     .expect("render_cut_view");
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(non_bg > 0, "render_cut_view produced nothing visible");
 }

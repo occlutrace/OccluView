@@ -111,7 +111,7 @@ fn a_forced_stl_falls_back_to_ply_so_colour_is_not_thrown_away() {
         ],
         vec![0, 1, 2],
     );
-    let Ok(coloured) = coloured else { return };
+    let Ok(coloured) = coloured else { panic!("the colored fixture is a valid mesh") };
     assert!(coloured.has_vertex_colors());
     assert_eq!(
         representable_export_format(MeshWriteFormat::StlBinary, &coloured),
@@ -128,7 +128,7 @@ fn a_forced_stl_falls_back_to_ply_so_colour_is_not_thrown_away() {
         ],
         vec![0, 1, 2],
     );
-    let Ok(mapped) = mapped else { return };
+    let Ok(mapped) = mapped else { panic!("the UV-mapped fixture is a valid mesh") };
     assert!(mapped.has_uvs());
     assert_eq!(
         representable_export_format(MeshWriteFormat::StlBinary, &mapped),
@@ -175,7 +175,7 @@ fn a_read_only_input_is_offered_the_format_that_carries_what_it_holds() {
         ],
         vec![0, 1, 2],
     );
-    let Ok(coloured) = coloured else { return };
+    let Ok(coloured) = coloured else { panic!("the colored fixture is a valid mesh") };
     assert_eq!(
         automatic_export_format(&paths, 0, &coloured),
         MeshWriteFormat::PlyBinaryLittleEndian
@@ -190,7 +190,7 @@ fn a_read_only_input_is_offered_the_format_that_carries_what_it_holds() {
         ],
         vec![0, 1, 2],
     );
-    let Ok(mapped) = mapped else { return };
+    let Ok(mapped) = mapped else { panic!("the UV-mapped fixture is a valid mesh") };
     assert_eq!(
         automatic_export_format(&paths, 0, &mapped),
         MeshWriteFormat::PlyBinaryLittleEndian
@@ -243,7 +243,7 @@ fn a_source_format_that_cannot_carry_the_payload_yields_to_ply() {
         ],
         vec![0, 1, 2],
     );
-    let Ok(coloured) = coloured else { return };
+    let Ok(coloured) = coloured else { panic!("the colored fixture is a valid mesh") };
     assert_eq!(
         automatic_export_format(&[PathBuf::from("upper.stl")], 0, &coloured),
         MeshWriteFormat::PlyBinaryLittleEndian

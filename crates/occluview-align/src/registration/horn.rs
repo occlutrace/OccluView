@@ -9,7 +9,10 @@ const HORN_SWEEPS: usize = 24;
 /// Rotation carrying the moving points onto the fixed ones.
 /// `covariance` is `sum(moving_offset * fixed_offset^T)` over the pairs, both
 /// offsets taken from their own centroid.
-#[allow(clippy::similar_names)]
+#[expect(
+    clippy::similar_names,
+    reason = "matrix entry names follow the sxx, syy, szz convention"
+)]
 pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     let entries = covariance.to_cols_array_2d();
     let (sxx, sxy, sxz) = (entries[0][0], entries[1][0], entries[2][0]);
@@ -31,7 +34,10 @@ pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
 }
 
 /// Eigenvector of the largest eigenvalue of a symmetric 4x4, by cyclic Jacobi.
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "Jacobi sweeps index rows and columns by position"
+)]
 fn dominant_eigenvector(mut matrix: [[f64; 4]; 4]) -> [f64; 4] {
     let mut basis = [[0.0f64; 4]; 4];
     for (index, row) in basis.iter_mut().enumerate() {

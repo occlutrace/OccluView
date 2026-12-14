@@ -112,6 +112,23 @@ fn a_short_mask_leaves_the_rest_of_the_mesh_alone() {
 }
 
 #[test]
+fn vertices_without_a_position_are_skipped() {
+    let positions = line(3);
+    let mut mask = vec![INCLUDED; 10];
+    let mut touched = Vec::new();
+    let changed = apply_brush(
+        &mut mask,
+        &positions,
+        Rigid::IDENTITY,
+        &dab(0.0, 100.0, false),
+        &mut touched,
+    );
+    assert_eq!(changed, 3);
+    assert_eq!(touched, vec![0, 1, 2]);
+    assert!(mask[3..].iter().all(|slot| *slot == INCLUDED));
+}
+
+#[test]
 fn a_non_finite_or_empty_brush_is_ignored() {
     let positions = line(10);
     let mut mask = vec![INCLUDED; 10];

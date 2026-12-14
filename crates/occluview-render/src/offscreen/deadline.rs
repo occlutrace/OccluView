@@ -41,12 +41,10 @@ impl RenderDeadline {
         }
     }
 
-    /// Remaining budget, or `ReadbackTimeout` when no time is left.
-    /// A zero remainder counts as elapsed; unbounded deadlines return
-    /// `Duration::MAX` and never fail.
+    /// Remaining budget; unbounded deadlines return `Duration::MAX`.
     ///
     /// # Errors
-    /// Returns `ReadbackTimeout` when the deadline has passed or a zero remainder remains.
+    /// Returns `ReadbackTimeout` when no time is left, including a zero remainder.
     pub fn remaining(self) -> Result<Duration, RenderError> {
         if self.unbounded {
             Ok(Duration::MAX)

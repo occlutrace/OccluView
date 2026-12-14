@@ -1,4 +1,7 @@
-//! Edit-session lifecycle: begin/Done/Cancel, dirty/busy state, full reset.
+//! Edit-session lifecycle: entry, finish, cancel, dirty and busy state, full reset.
+//!
+//! The first face selection of a session stores the Cancel baseline in the shared
+//! history. Finish keeps the edit steps for undo; Cancel restores the baseline.
 
 use occluview_core::{Scene, SceneMesh};
 
@@ -8,6 +11,9 @@ use super::checkpoint_bytes;
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {
+    /// Enter face selection on `layer`, storing the Cancel baseline on the first entry.
+    /// Returns false for a hidden, point-cloud or empty layer, while an edit is busy,
+    /// or when the shared history cannot hold the baseline.
     pub(crate) fn begin_face_selection(&mut self, layer: &SceneMesh, scene: &Scene) -> bool {
         self.session_start_failure = None;
         if matches!(self.state, EditModeState::Busy { .. })
@@ -64,7 +70,8 @@ impl EditModeController {
         self.state.reset_inactive();
     }
 
-    /// Revert the whole edit session (Cancel) and return the scene baseline.
+    /// Revert the whole session (Cancel) and return its baseline scene, or `None` when
+    /// no session is open.
     pub(crate) fn cancel_edit_session(&mut self) -> Option<Scene> {
         let checkpoint_id = self.edit_checkpoint.take()?;
         let baseline = self
@@ -85,21 +92,14 @@ impl EditModeController {
     }
 
     pub(crate) fn is_dirty(&self) -> bool {
-        self.session_dirty
-            || matches!(
-                self.state,
-                EditModeState::ActiveDirty { .. }
-                    | EditModeState::Busy {
-                        was_dirty: true,
-                        ..
-                    }
-            )
+        self.session_dirty || self.state.is_dirty()
     }
 
     pub(crate) fn is_busy(&self) -> bool {
         matches!(self.state, EditModeState::Busy { .. })
     }
 
+    /// End the session without reverting the scene and drop its history scope.
     pub(crate) fn clear(&mut self) {
         self.state.reset_inactive();
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       run_deep_fuzz:
-        description: Run the four fuzz targets for 300 seconds each instead of 60.
+        description: Also run the four fuzz targets for 300 seconds each; the 60-second smoke jobs still run.
         type: boolean
         required: false
         default: false
@@ -153,6 +153,10 @@ jobs:
           version="$(sed -n '/^\[workspace\.package\]/,/^\[/p' Cargo.toml \
             | sed -n 's/^version *= *"\(.*\)"/\1/p' | head -n1)"
           test -n "$version"
+          ! grep -qiE 'ad-hoc|are unsigned|not notarized|build-app\.sh' \
+            target/macos/OccluView.app/Contents/Resources/README.txt
+          grep -q 'Contents/Helpers/occluview-cli' \
+            target/macos/OccluView.app/Contents/Resources/README.txt
           target/macos/OccluView.app/Contents/MacOS/occluview --version | grep -F "$version"
           target/macos/OccluView.app/Contents/Helpers/occluview-cli --version | grep -F "$version"
       - name: Install package and open a mesh through LaunchServices
@@ -225,8 +229,8 @@ jobs:
         env:
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
         run: cargo test --workspace --all-targets --locked --no-fail-fast
-      - name: cargo test (formats in isolation)
-        # Build the formats crate without features enabled by other workspace members.
+      - name: clippy and test (formats in isolation)
+        # `-p` builds formats alone, so features enabled by other members do not unify into it.
         run: |
           cargo clippy -p occluview-formats \
             --all-features --all-targets --locked -- -D warnings

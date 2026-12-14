@@ -122,7 +122,6 @@ where
 }
 
 /// Scratch fields for one vertex row.
-#[derive(Clone, Debug)]
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
@@ -141,7 +140,7 @@ impl Default for VertexFields {
     }
 }
 
-/// All-zero means the row declared no usable normal, so shading fills one in.
+/// All-zero is the missing-normal sentinel; the vertex keeps its default normal.
 fn has_nonzero_normal(normal: &[f32; 3]) -> bool {
     normal.iter().any(|&n| n != 0.0)
 }
@@ -341,7 +340,7 @@ fn apply_scalar(
                     fields.color[i] = v.clamp(0, 255) as u8;
                 }
             } else {
-                // Validate as an integer, then widen to f32.
+                // An integer property must parse as an integer; the token is then parsed as f32.
                 let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
                     format: "PLY (ascii)",
                     offset: 0,

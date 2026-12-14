@@ -93,8 +93,6 @@ pub(crate) fn read_admitted(
     shading: crate::MeshShading,
     atlas_beside: bool,
 ) -> Result<Mesh, FormatError> {
-    // A leading UTF-8 BOM is metadata, not content: strip it before the signature check.
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let mut parsed = header::parse(bytes)?;
     let embedded = embedded_texture(&parsed.texture);
     parsed.keep_corner_uvs = atlas_beside || embedded.is_some();
@@ -114,7 +112,6 @@ pub(crate) fn read_admitted(
 /// Estimated retained bytes for the declared vertex and face rows; zero when a
 /// vertex element declares rows but no scalar property.
 pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let parsed = header::parse(bytes)?;
     let empty_vertex_rows = parsed.elements.iter().any(|element| {
         element.name == "vertex"
@@ -130,9 +127,9 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
     Ok(declared_memory_bytes(&parsed))
 }
 
-/// Whether the header declares vertex texture coordinates or a face `texcoord` list.
+/// Whether the header declares vertex texture coordinates or a face `texcoord`
+/// list; a header that does not parse reports `false`.
 pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let Ok(parsed) = header::parse(bytes) else {
         return false;
     };
@@ -141,7 +138,7 @@ pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
             matches!(
                 property,
                 header::Property::Scalar { name, .. }
-                    if matches!(name.as_str(), "s" | "t" | "texture_u" | "texture_v" | "tu" | "tv")
+                    if plan::uv_axis(name).is_some()
             )
         }) || element.name == "face"
             && element.properties.iter().any(|property| {
@@ -183,11 +180,11 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
     })
 }
 
-/// Most base64 text a header may carry: the companion-image cap converted to
-/// base64 characters.
+/// Maximum base64 text, including padding, a header may carry: the companion-image
+/// cap converted to base64 characters.
 pub(crate) fn max_encoded_bytes() -> usize {
     let bytes = usize::try_from(crate::companions::MAX_COMPANION_IMAGE_BYTES).unwrap_or(0);
-    bytes / 3 * 4
+    bytes.div_ceil(3).saturating_mul(4)
 }
 
 /// Decode the texture an export carried in its own header.

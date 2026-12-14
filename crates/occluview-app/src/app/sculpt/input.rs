@@ -3,7 +3,7 @@
 
 use eframe::egui;
 
-use crate::sculpt::sculpt_tool::SculptToolKind;
+use crate::sculpt::tool::SculptToolKind;
 use glam::Affine3A;
 
 #[derive(Clone, Copy)]

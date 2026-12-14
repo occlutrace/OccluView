@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
 
 pub(crate) fn one_triangle_binary_stl() -> Vec<u8> {
     one_triangle_binary_stl_with_x_offset(0.0)
@@ -60,18 +61,6 @@ fn a_file_exactly_at_the_limit_is_read() {
 
     assert_eq!(bytes.as_slice().len(), 4096);
     assert_eq!(bytes.extension(), "stl");
-}
-
-#[test]
-fn files_are_batched_by_byte_budget_and_parallelism() {
-    assert_eq!(import_batches(&[1, 1, 1], 1024, 2), vec![0..2, 2..3]);
-    assert_eq!(import_batches(&[600, 600, 1], 1024, 4), vec![0..1, 1..3]);
-    assert_eq!(import_batches(&[4096, 1], 1024, 4), vec![0..1, 1..2]);
-    assert_eq!(import_batches(&[512, 512], 1024, 4), vec![0..2]);
-    assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
-    assert!(import_batches(&[], 1024, 2).is_empty());
-    assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
-    assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
 }
 
 #[test]
@@ -193,4 +182,19 @@ fn read_files_reports_the_path_whose_bytes_fail_to_parse() {
 
     assert_eq!(path, bad);
     assert!(matches!(error, FormatError::Truncated { got: 10, .. }));
+}
+
+#[test]
+fn scene_admission_includes_memory_retained_by_existing_layers() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let path = directory.path().join("tri.stl");
+    std::fs::write(&path, one_triangle_binary_stl()).expect("write STL");
+
+    let error = read_files_with_memory_budget(
+        std::slice::from_ref(&path),
+        SCENE_IMPORT_MEMORY_BUDGET_BYTES - 1,
+    )
+    .expect_err("the existing scene and source buffer exceed the budget");
+
+    assert!(matches!(error.1, FormatError::MemoryBudgetExceeded { .. }));
 }

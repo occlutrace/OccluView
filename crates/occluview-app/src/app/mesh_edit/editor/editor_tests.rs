@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::OccluViewApp;
+use crate::mesh_editor::overlay;
 use glam::Vec3;
 use occluview_core::{Mesh, Scene, SceneMesh, ScenePickHit, Vertex};
 use std::collections::BTreeSet;
@@ -118,6 +119,7 @@ fn mesh_editor_session_actions_apply_and_restore_every_layer() {
         assert_eq!(context.document.unsaved_edit_layer_ids, edited_ids);
     }
 }
+
 /// Object pick marks the whole layer, and Delete removes it in one history step.
 #[test]
 fn deleting_a_whole_object_removes_its_layer() {
@@ -254,8 +256,8 @@ fn whole_selection_refusal_is_visible_from_panel_and_menu() {
 #[test]
 fn delete_shortcut_does_not_remove_faces_from_the_sculpt_tab() {
     for (tab, expected_triangles, expected_undo) in [
-        (mesh_editor::EditorTab::Sculpt, 2, 0),
-        (mesh_editor::EditorTab::EditMesh, 1, 1),
+        (overlay::EditorTab::Sculpt, 2, 0),
+        (overlay::EditorTab::EditMesh, 1, 1),
     ] {
         let ctx = egui::Context::default();
         let (mut app, _) = scene_with_marked_faces(&ctx);

@@ -2,6 +2,7 @@ use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
 use glam::DVec3;
 
+/// Squared minimum crossing-segment length, in mesh units.
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
 /// One connected contour where the plane crosses the mesh.
@@ -20,7 +21,10 @@ pub struct SectionResult {
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`; invalid vertices skip their triangle.
+/// Intersect a triangle mesh with `plane`.
+///
+/// Triangles with a missing, non-finite or out-of-range vertex are skipped;
+/// trailing indices beyond the last complete triangle are ignored.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -58,7 +62,7 @@ pub(super) struct Segment {
 }
 
 /// Segment where one triangle straddles the plane; `proj >= offset` is the kept side.
-pub(super) fn triangle_segment(
+fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
     normal: DVec3,
@@ -88,7 +92,7 @@ pub(super) fn triangle_segment(
     })
 }
 
-pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
+fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     let index = usize::try_from(index).ok()?;
     let v = positions.get(index)?;
     let point = DVec3::new(f64::from(v[0]), f64::from(v[1]), f64::from(v[2]));

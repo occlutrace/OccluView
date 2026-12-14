@@ -12,7 +12,7 @@ use crate::bridge_split_overlay::{
 };
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::section_view::{SectionMainView, SectionViewFrame};
-use crate::edit_mode::state::{BusyFinish, EditModeCommand};
+use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::viewer::viewport_ray;
 use occluview_core::{Camera, SceneMesh, SceneMeshId};
 
@@ -65,7 +65,7 @@ impl SceneContext<'_> {
 
         let object_radius = {
             let world_diagonal = entry.mesh.bbox_cached().size().length()
-                * crate::sculpt::sculpt_tool::mean_uniform_scale(&entry.transform);
+                * crate::sculpt::tool::mean_uniform_scale(&entry.transform);
             (0.22 * world_diagonal).max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
         };
 

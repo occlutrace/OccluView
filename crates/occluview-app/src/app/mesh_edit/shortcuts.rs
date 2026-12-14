@@ -1,6 +1,9 @@
-use super::super::overlay::EditorTab;
-use super::super::workspace::history::HistoryDirection;
-use super::super::{egui, LayerContextAction, SceneContext};
+use eframe::egui;
+
+use crate::app::workspace::history::HistoryDirection;
+use crate::app::SceneContext;
+use crate::layer_actions::LayerContextAction;
+use crate::mesh_editor::overlay::EditorTab;
 
 impl SceneContext<'_> {
     /// Skips the dialog check; the guarded entry handles it.

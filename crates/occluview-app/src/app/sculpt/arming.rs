@@ -1,8 +1,13 @@
-use super::super::{egui, SceneContext};
+use eframe::egui;
+use super::super::SceneContext;
 use crate::mesh_editor::overlay::EditorTab;
-use crate::sculpt::sculpt_tool::SculptToolKind;
+use crate::sculpt::tool::SculptToolKind;
 
 impl SceneContext<'_> {
+    /// Toggle `kind` for the viewport: commit any live stroke first, arm or disarm the brush,
+    /// remember the armed tool as the last one, and keep the Sculpt tab, the mesh selection, the
+    /// status line, and the prepared session in step.
+    /// A commit that cannot finish cancels the toggle and leaves the arming untouched.
     pub(in crate::app) fn toggle_sculpt_tool(&mut self, kind: SculptToolKind, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
             return;
@@ -42,6 +47,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
+    /// Switch the editor tab. Leaving Sculpt aborts the live stroke and disarms; entering Sculpt
+    /// arms the last tool when none is armed.
     pub(in crate::app) fn switch_editor_tab(
         &mut self,
         tab: EditorTab,
@@ -70,18 +77,11 @@ impl SceneContext<'_> {
         if !self.document.edit_mode.has_active_session() || ctx.egui_wants_keyboard_input() {
             return false;
         }
-        if ctx.input_mut(|input| {
-            input.consume_key(egui::Modifiers::NONE, egui::Key::Num1)
-                // Shift must not change the mode.
-                || input.consume_key(egui::Modifiers::SHIFT, egui::Key::Num1)
-        }) {
+        if consume_plain_or_shift_key(ctx, egui::Key::Num1) {
             self.arm_sculpt_tool(SculptToolKind::AddRemove, ctx);
             return true;
         }
-        if ctx.input_mut(|input| {
-            input.consume_key(egui::Modifiers::NONE, egui::Key::Num2)
-                || input.consume_key(egui::Modifiers::SHIFT, egui::Key::Num2)
-        }) {
+        if consume_plain_or_shift_key(ctx, egui::Key::Num2) {
             self.arm_sculpt_tool(SculptToolKind::Smooth, ctx);
             return true;
         }
@@ -94,4 +94,12 @@ impl SceneContext<'_> {
             self.toggle_sculpt_tool(kind, ctx);
         }
     }
+}
+
+/// Consume `key` with no modifier or with Shift; Shift does not change the mode.
+fn consume_plain_or_shift_key(ctx: &egui::Context, key: egui::Key) -> bool {
+    ctx.input_mut(|input| {
+        input.consume_key(egui::Modifiers::NONE, key)
+            || input.consume_key(egui::Modifiers::SHIFT, key)
+    })
 }

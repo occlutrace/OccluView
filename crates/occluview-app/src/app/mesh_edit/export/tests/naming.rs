@@ -61,7 +61,7 @@ fn a_read_only_source_format_falls_to_what_the_scan_holds() -> Result<()> {
     assert_eq!(format, MeshWriteFormat::StlBinary);
     assert_eq!(
         default_layer_export_name(&paths, &scene, 0, format),
-        "encrypted-scan-edited.stl"
+        "source-scan-edited.stl"
     );
 
     let mut coloured = plain;
@@ -70,7 +70,7 @@ fn a_read_only_source_format_falls_to_what_the_scan_holds() -> Result<()> {
     assert_eq!(format, MeshWriteFormat::PlyBinaryLittleEndian);
     assert_eq!(
         default_layer_export_name(&paths, &scene, 0, format),
-        "encrypted-scan-edited.ply"
+        "source-scan-edited.ply"
     );
     Ok(())
 }

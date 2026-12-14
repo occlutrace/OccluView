@@ -2,11 +2,12 @@
 //! benchmark. The correctness case requires the true pose with `Verified`
 //! confidence; elapsed time is not asserted. The benchmark is ignored by
 //! default and fails closed without a declared context.
-#![allow(
+#![expect(
     clippy::expect_used,
     clippy::unwrap_used,
     clippy::cast_possible_truncation,
-    clippy::print_stdout
+    clippy::print_stdout,
+    reason = "fixtures unwrap results, coordinates narrow to f32, and the benchmark prints"
 )]
 mod support;
 
@@ -301,6 +302,11 @@ fn large_scan_search_benchmark() {
             let started = Instant::now();
             let result = search_alignment(&input, &safety_settings(), &safety_control()).unwrap();
             let wall = started.elapsed();
+            assert_eq!(
+                result.completion,
+                Completion::Complete,
+                "benchmark search did not complete"
+            );
             let best = &result.candidates[0];
             let error = metrics::probe_error(best.pose, truth, &probes);
             let settings = &result.provenance.settings;

@@ -1,4 +1,7 @@
-//! End-to-end GPU colour fidelity tests for the deviation heatmap.
+//! End-to-end GPU color fidelity tests for the measured deviation map.
+//!
+//! The ramp colors are fixtures copied from `occluview-align`; the deviation-to-color
+//! mapping itself is covered in that crate, not here.
 
 #![allow(clippy::expect_used)]
 
@@ -62,59 +65,57 @@ fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     }
 }
 
-/// A shallow dome in one uniform colour; the curvature makes the shading vary.
-fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
-    const RING: usize = 12;
+fn dome_mesh(ring: usize, color_at: impl Fn(usize) -> [u8; 4]) -> Mesh {
     let mut builder = MeshBuilder::new();
     let apex = builder.push_vertex(
         Vertex::at(Vec3::new(0.0, 0.0, 0.45))
             .with_normal(Vec3::Z)
-            .with_color(color),
+            .with_color(color_at(ring / 2)),
     );
-    let rim: Vec<u32> = (0..RING)
+    let rim: Vec<u32> = (0..ring)
         .map(|step| {
             #[allow(clippy::cast_precision_loss)]
-            let angle = std::f32::consts::TAU * step as f32 / RING as f32;
+            let angle = std::f32::consts::TAU * step as f32 / ring as f32;
             let position = Vec3::new(0.6 * angle.cos(), 0.6 * angle.sin(), 0.0);
             builder.push_vertex(
                 Vertex::at(position)
                     .with_normal((position + Vec3::Z * 0.35).normalize())
-                    .with_color(color),
+                    .with_color(color_at(step)),
             )
         })
         .collect();
-    for step in 0..RING {
-        builder.push_triangle(apex, rim[step], rim[(step + 1) % RING]);
+    for step in 0..ring {
+        builder.push_triangle(apex, rim[step], rim[(step + 1) % ring]);
     }
     builder.build().expect("valid dome mesh")
 }
 
-/// A dome whose rim sweeps a colour ramp.
+/// A shallow dome in one uniform color; the curvature makes the shading vary.
+fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
+    dome_mesh(12, |_| color)
+}
+
+/// A dome whose rim sweeps a color ramp.
 fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
     const RING: usize = 24;
+    dome_mesh(RING, |slot| stops[slot * stops.len() / RING.max(1)])
+}
+
+/// A full-frame quad on the XY plane with a `+Z` normal.
+fn full_frame_quad_mesh(color: [u8; 4]) -> Mesh {
     let mut builder = MeshBuilder::new();
-    let colour_at_slot = |slot: usize| -> [u8; 4] { stops[slot * stops.len() / RING.max(1)] };
-    let apex = builder.push_vertex(
-        Vertex::at(Vec3::new(0.0, 0.0, 0.45))
-            .with_normal(Vec3::Z)
-            .with_color(colour_at_slot(RING / 2)),
-    );
-    let rim: Vec<u32> = (0..RING)
-        .map(|step| {
-            #[allow(clippy::cast_precision_loss)]
-            let angle = std::f32::consts::TAU * step as f32 / RING as f32;
-            let position = Vec3::new(0.6 * angle.cos(), 0.6 * angle.sin(), 0.0);
-            builder.push_vertex(
-                Vertex::at(position)
-                    .with_normal((position + Vec3::Z * 0.35).normalize())
-                    .with_color(colour_at_slot(step)),
-            )
-        })
-        .collect();
-    for step in 0..RING {
-        builder.push_triangle(apex, rim[step], rim[(step + 1) % RING]);
-    }
-    builder.build().expect("valid ramped dome mesh")
+    let corners = [
+        Vec3::new(-2.0, -2.0, 0.0),
+        Vec3::new(2.0, -2.0, 0.0),
+        Vec3::new(2.0, 2.0, 0.0),
+        Vec3::new(-2.0, 2.0, 0.0),
+    ]
+    .map(|position| {
+        builder.push_vertex(Vertex::at(position).with_normal(Vec3::Z).with_color(color))
+    });
+    builder.push_triangle(corners[0], corners[1], corners[2]);
+    builder.push_triangle(corners[0], corners[2], corners[3]);
+    builder.build().expect("valid quad mesh")
 }
 
 fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
@@ -150,20 +151,20 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     for uploaded in [DEVIATION_ZERO, DEVIATION_MAX, [24, 200, 64, 255]] {
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
+        // One shade factor must explain all three channels.
+        let (slot, brightest) = (0..3)
+            .map(|slot| (slot, uploaded[slot]))
+            .max_by_key(|(_, value)| *value)
+            .expect("a brightest channel");
+        // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
+        let step = 1.0 / f64::from(brightest);
         for px in pixels.as_chunks::<4>().0 {
             // A single-sample target leaves background at the clear colour.
             if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
                 continue;
             }
             covered += 1;
-            // One shade factor must explain all three channels.
-            let (slot, brightest) = (0..3)
-                .map(|slot| (slot, uploaded[slot]))
-                .max_by_key(|(_, value)| *value)
-                .expect("a brightest channel");
             let shade = f64::from(px[slot]) / f64::from(brightest);
-            // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
-            let step = 1.0 / f64::from(brightest);
             assert!(
                 (0.96 - step..=1.06 + step).contains(&shade),
                 "pixel {px:?} is not {uploaded:?} under any legal shading (factor {shade:.3})"
@@ -274,5 +275,53 @@ fn render_scene_with_deadline_blends_a_translucent_entry() {
         translucent_center[3],
         u8::MAX,
         "blending over an opaque background must leave alpha opaque"
+    );
+}
+
+#[test]
+fn blended_entry_listed_first_composites_over_an_opaque_entry() {
+    let _gpu = gpu_test_lock();
+    let cam = camera_looking_at_origin();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let opaque_mesh = full_frame_quad_mesh([0, 255, 0, 255]);
+    let blended_mesh = full_frame_quad_mesh([255, 0, 0, 255]);
+    let opaque_uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0);
+    let mut blended_uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 0.5);
+    // Column-major model matrix: lift the blended quad 0.2 toward the camera.
+    blended_uniform.model[14] = 0.2;
+    let render = |entries: &[occluview_render::SceneDrawEntry<'_>]| {
+        pollster::block_on(offscreen.render_scene_with_deadline(
+            entries,
+            &cam,
+            dark_thumbnail_spec(),
+            test_render_deadline(),
+        ))
+        .expect("render scene")
+    };
+    let opaque_only = render(&[occluview_render::SceneDrawEntry {
+        mesh: &opaque_mesh,
+        uniform: &opaque_uniform,
+        texture: None,
+    }]);
+    let combined = render(&[
+        occluview_render::SceneDrawEntry {
+            mesh: &blended_mesh,
+            uniform: &blended_uniform,
+            texture: None,
+        },
+        occluview_render::SceneDrawEntry {
+            mesh: &opaque_mesh,
+            uniform: &opaque_uniform,
+            texture: None,
+        },
+    ]);
+    let center = (usize::from(SIZE / 2) * usize::from(SIZE) + usize::from(SIZE / 2)) * 4;
+    let opaque_red = i32::from(opaque_only[center]);
+    let combined_red = i32::from(combined[center]);
+    assert!(
+        combined_red - opaque_red >= 40,
+        "the blended entry listed first added {} over the opaque {} red channel",
+        combined_red - opaque_red,
+        opaque_red
     );
 }

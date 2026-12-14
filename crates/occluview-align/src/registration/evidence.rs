@@ -11,19 +11,27 @@ use crate::{
     CandidateEvidence, Metric, MissingReason, RefinementTermination, ResidualSummary, Rigid,
 };
 
-/// Surface closer than this to the other scan is common.
+/// Common surface cutoff in millimeters; a probe at or within it is common.
 pub(super) const COMMON_MM: f64 = 0.5;
+
 /// Common surface at or within this distance is seated, in mm.
 const SEATED_MM: f64 = 0.2;
+
 /// Least cosine between normals that face the same way.
 pub(super) const FACING: f64 = 0.5;
+
 /// Fewer pairs than this do not determine a size.
 const SIZE_PAIRS: usize = 200;
+
 /// Common regions this narrow hold no rotation.
 const MIN_RADIUS_MM: f64 = 0.5;
-/// Directions below this share of the strongest are weak.
+
+/// Directions at or below this share of the strongest are weak.
 const WEAK_SHARE: f64 = 1e-6;
 
+/// One probe's hit on the target: its work-frame position and the target's unit
+/// normal there, the surface distance in millimeters, the probe's area in square
+/// millimeters, and whether the probe seated the pose.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
     at: DVec3,
@@ -33,6 +41,9 @@ pub(super) struct Shared {
     trained: bool,
 }
 
+/// Areas in square millimeters read from one direction: queried, near, common
+/// and seated, the falloff-weighted score, occupied 1 mm cells, and the hits
+/// behind them.
 #[derive(Default)]
 pub(super) struct Reading {
     queried: f64,
@@ -124,16 +135,20 @@ fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<Resi
     })
 }
 
-/// Motions the common region holds about its centroid, as eigenvalues and
-/// vectors; `None` when the region has no area, its RMS radius is at most
-/// [`MIN_RADIUS_MM`], or the information matrix is not finite.
+/// Twist-space information of the common region: eigenvalues ascending, the
+/// matching eigenvectors, the weak directions, and the area-weighted centroid in
+/// work-frame millimeters.
 pub(super) struct Hold {
     values: [f64; 6],
     vectors: [[f64; 6]; 6],
     weak_twists: Vec<[f64; 6]>,
+    /// Area-weighted centroid of the common region, in work-frame millimeters.
     pub centre: DVec3,
 }
 
+/// Information matrix of `shared` about its centroid, or `None` when the region
+/// has no area, its RMS radius is at most [`MIN_RADIUS_MM`], or the matrix is
+/// not finite.
 pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     let (mut centre, mut total) = (DVec3::ZERO, 0.);
     for s in shared {
@@ -280,7 +295,18 @@ pub(super) fn left_out_drift<T: Target>(
 
 /// Join both directions into the evidence of one pose; `areas` are the eligible
 /// areas in square mm, moving then fixed.
-pub(super) fn combine_readings(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> CandidateEvidence {
+/// Ratios stay unmeasured when either area is not positive.
+pub(super) fn combine_readings(
+    forward: &Reading,
+    backward: &Reading,
+    areas: [f64; 2],
+) -> CandidateEvidence {
+    if !(positive(areas[0]) && positive(areas[1])) {
+        return CandidateEvidence {
+            eligible_area_mm2: Metric::Measured(areas),
+            ..CandidateEvidence::default()
+        };
+    }
     let mut evidence = CandidateEvidence {
         eligible_area_mm2: Metric::Measured(areas),
         coverage_02: Metric::Measured([forward.seated / areas[0], backward.seated / areas[1]]),
@@ -293,7 +319,12 @@ pub(super) fn combine_readings(forward: &Reading, backward: &Reading, areas: [f6
     evidence.common_area_mm2 = Metric::Measured(common);
     evidence.overlap_smaller = Metric::Measured((common / smaller).min(1.));
     evidence.effective_cells = Metric::Measured(forward.cells.min(backward.cells));
-    let both = || forward.correspondences.iter().chain(&backward.correspondences);
+    let both = || {
+        forward
+            .correspondences
+            .iter()
+            .chain(&backward.correspondences)
+    };
     let missing = Metric::Missing(MissingReason::NoSupport);
     evidence.euclidean_mm = residual_summary(both()).map_or(missing, Metric::Measured);
     let (near, shared) = (
@@ -308,7 +339,8 @@ pub(super) fn combine_readings(forward: &Reading, backward: &Reading, areas: [f6
         evidence.reciprocal_fraction =
             Metric::Measured(common / forward.common.max(backward.common));
     }
-    let rms = |trained: bool| residual_summary(both().filter(|s| s.trained == trained)).map(|s| s.rms);
+    let rms =
+        |trained: bool| residual_summary(both().filter(|s| s.trained == trained)).map(|s| s.rms);
     if let (Some(training), Some(holdout)) = (rms(true), rms(false)) {
         evidence.holdout_ratio = Metric::Measured(holdout / training.max(0.02));
         evidence.holdout_complete = true;
@@ -418,5 +450,20 @@ mod tests {
         let seated = Rigid::new(glam::DQuat::IDENTITY, DVec3::new(0., 0., 0.1));
         let reading = read_pose(&probes(&flat), &|_| true, &flat, seated, SAME);
         assert!(reading.seated > 0.9 * reading.queried);
+    }
+
+    #[test]
+    fn a_zero_eligible_area_leaves_coverage_unmeasured() {
+        let empty = Reading::default();
+        let evidence = combine_readings(&empty, &empty, [0., 10.]);
+
+        assert_eq!(
+            evidence.coverage_02,
+            Metric::Missing(MissingReason::NotEvaluated)
+        );
+        assert_eq!(
+            evidence.overlap_smaller,
+            Metric::Missing(MissingReason::NotEvaluated)
+        );
     }
 }

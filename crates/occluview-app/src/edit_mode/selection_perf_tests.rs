@@ -1,5 +1,3 @@
-#![allow(clippy::panic)]
-
 use super::*;
 
 use super::polygon_tests::{dense_lasso_fixture, lasso_over_dense_mesh};

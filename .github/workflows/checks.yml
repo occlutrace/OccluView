@@ -35,7 +35,13 @@ jobs:
       - name: Shell script tests
         run: |
           for test in scripts/tests/test-*.sh; do
-            bash "$test"
+            status=0
+            bash "$test" || status=$?
+            if [[ $status -eq 77 ]]; then
+              echo "::notice file=$test::$test skipped: prerequisites are missing"
+            elif [[ $status -ne 0 ]]; then
+              exit "$status"
+            fi
           done
 
   doc:

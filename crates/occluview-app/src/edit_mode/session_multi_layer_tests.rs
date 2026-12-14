@@ -1,4 +1,4 @@
-//! Multi-layer edit-session selection, suspension, and baseline tests.
+//! Multi-layer edit-session tests: cached marks per layer, retargeting, and the Cancel baseline.
 
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex};
 
@@ -289,4 +289,84 @@ fn cancel_restores_dirty_session_after_its_active_layer_is_removed_then_switched
             original_entry.mesh.topology_id()
         );
     }
+}
+
+#[test]
+fn append_preserves_active_session_and_undo_on_original_layer() {
+    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let index_a = scene.add(SceneMesh::new(mesh_a));
+    let layer_a = scene.meshes()[index_a].clone();
+    let id_a = layer_a.id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(controller.begin_face_selection(&layer_a, &scene));
+    assert!(controller.select_all_faces());
+
+    let Some(token) = controller.begin_layer_edit(&layer_a, EditModeCommand::InvertNormals) else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+
+    let Some(mesh_b) = simple_triangle_mesh(Some("B")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    scene.add(SceneMesh::new(mesh_b));
+    controller.sync_to_scene(&scene);
+
+    assert_eq!(controller.selected_layer_id(), Some(id_a));
+    assert!(controller.is_dirty());
+    assert_eq!(controller.undo_layer_id(), Some(id_a));
+
+    let current_a = scene.meshes()[index_a].clone();
+    assert_eq!(
+        controller.undo_last_layer_edit(&current_a).map(|l| l.id()),
+        Some(id_a)
+    );
+}
+
+#[test]
+fn edit_on_other_layer_during_session_keeps_session_on_original() {
+    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let Some(mesh_b) = two_triangle_mesh(Some("B")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let index_a = scene.add(SceneMesh::new(mesh_a));
+    let index_b = scene.add(SceneMesh::new(mesh_b));
+    let layer_a = scene.meshes()[index_a].clone();
+    let layer_b = scene.meshes()[index_b].clone();
+    let id_a = layer_a.id();
+    let id_b = layer_b.id();
+    let mut controller = EditModeController::new(8, 10_000_000);
+
+    assert!(controller.begin_face_selection(&layer_a, &scene));
+    assert!(controller.select_all_faces());
+
+    let Some(token) = controller.begin_layer_edit(&layer_b, EditModeCommand::InvertNormals) else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    controller.sync_to_scene(&scene);
+
+    assert_eq!(controller.selected_layer_id(), Some(id_a));
+    assert_eq!(controller.undo_layer_id(), Some(id_b));
+    assert!(controller.is_dirty());
+
+    let Some(baseline) = controller.cancel_edit_session() else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert_eq!(baseline.meshes().len(), 2);
+    assert_eq!(baseline.meshes()[0].id(), id_a);
+    assert_eq!(baseline.meshes()[1].id(), id_b);
 }

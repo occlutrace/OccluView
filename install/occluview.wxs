@@ -8,8 +8,8 @@
 <?define ShellClsid = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}" ?>
 <?define PreviewClsid = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}" ?>
 <?define PrevhostAppId = "{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}" ?>
-<!-- Downgrade over a private candidate build is accepted only for these exact
-     ProductCodes, the candidates built ahead of the public release. -->
+<!-- A downgrade is accepted over these two private candidate ProductCodes
+     only; every other downgrade stays blocked. -->
 <?define PrivateCandidate22 = "{B72A1528-296D-48B1-86C5-CC53C4092BC9}" ?>
 <?define PrivateCandidate23 = "{35DAB6DB-DB83-4A9B-9B43-E3C77FB7A804}" ?>
 <?define IsPrivateCandidate = '(WIX_DOWNGRADE_DETECTED = "$(var.PrivateCandidate22)" OR WIX_DOWNGRADE_DETECTED = "$(var.PrivateCandidate23)")' ?>
@@ -495,7 +495,7 @@
             </Shortcut>
             <RemoveFolder Id="rmProgramMenuDir" On="uninstall" />
             <RegistryValue
-              Root="HKCU"
+              Root="HKLM"
               Key="Software\OccluTrace\OccluView"
               Name="StartMenuShortcut"
               Type="integer"

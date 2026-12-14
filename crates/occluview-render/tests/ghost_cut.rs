@@ -18,44 +18,13 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{
     ClipPlane, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneClipRequest,
-    PreparedSceneSource, PreparedViewportClipRequest, RenderDeadline, ThumbnailSpec, ViewportSpec,
+    PreparedSceneSource, PreparedViewportClipRequest, ThumbnailSpec, ViewportSpec,
 };
-use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+
+use common::{gpu_test_lock, identity_uniform, test_render_deadline};
 
 const SIZE: u16 = 128;
 const DARK_BG: [f64; 4] = [0.04, 0.04, 0.04, 1.0];
-
-fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("ghost-cut GPU test lock is not poisoned")
-}
-
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
-
-fn identity_uniform() -> GpuMeshUniform {
-    GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint: [1.0, 1.0, 1.0, 1.0],
-        opacity: 1.0,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
-        ..GpuMeshUniform::identity()
-    }
-}
 
 /// A warm off-white UV sphere, so the ghost's desaturation is visible.
 fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
@@ -121,7 +90,7 @@ fn solid_texture(rgba: [u8; 4]) -> MeshTexture {
 fn textured_uniform() -> GpuMeshUniform {
     GpuMeshUniform {
         has_texture: 1,
-        ..identity_uniform()
+        ..identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0)
     }
 }
 
@@ -132,24 +101,37 @@ fn camera(eye_z: f32) -> GpuCamera {
     GpuCamera::new(view, proj, Vec3::new(-0.3, 0.4, 1.0).normalize(), eye)
 }
 
-fn prepared(offscreen: &Offscreen, mesh: &Mesh) -> PreparedScene {
+fn prepared(offscreen: &Offscreen, mesh: &Mesh, uniform: GpuMeshUniform) -> PreparedScene {
     offscreen.prepare_scene(&[PreparedSceneSource {
         mesh,
-        uniform: identity_uniform(),
+        uniform,
         visible: true,
         wireframe: false,
         contact: None,
     }])
 }
 
-fn prepared_textured(offscreen: &Offscreen, mesh: &Mesh) -> PreparedScene {
-    offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh,
-        uniform: textured_uniform(),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }])
+fn render_disabled_clip_ghost_path(
+    offscreen: &Offscreen,
+    scene: &PreparedScene,
+    camera: &GpuCamera,
+    spec: ViewportSpec,
+) -> Vec<u8> {
+    let disabled = ClipPlane::disabled();
+    pollster::block_on(
+        offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
+            PreparedViewportClipRequest {
+                scene,
+                overlay: None,
+                camera,
+                clip: &disabled,
+                spec,
+                show_ghost: true,
+                deadline: test_render_deadline(),
+            },
+        ),
+    )
+    .expect("ghost-path render")
 }
 
 /// Mean per-channel color (0..255) of a normalized rectangular patch.
@@ -202,7 +184,7 @@ fn ghost_cut_view_fades_removed_side() {
     let mesh = uv_sphere(1.0, 48, 64);
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let scene = prepared(&offscreen, &mesh);
+    let scene = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
 
     // Vertical cut keeps x >= 0 opaque and ghosts x < 0.
     let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
@@ -275,27 +257,13 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
     let mesh = uv_sphere(1.0, 32, 48);
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let scene = prepared(&offscreen, &mesh);
+    let scene = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
     let spec = ViewportSpec {
         size_px: [SIZE, SIZE],
         background: DARK_BG,
     };
 
-    let disabled = ClipPlane::disabled();
-    let ghost_path = pollster::block_on(
-        offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
-            PreparedViewportClipRequest {
-                scene: &scene,
-                overlay: None,
-                camera: &cam,
-                clip: &disabled,
-                spec,
-                show_ghost: true,
-                deadline: test_render_deadline(),
-            },
-        ),
-    )
-    .expect("ghost-path render");
+    let ghost_path = render_disabled_clip_ghost_path(&offscreen, &scene, &cam, spec);
     let plain = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &scene,
         &cam,
@@ -325,7 +293,7 @@ fn textured_ghost_tracks_texture_not_flat_shell() {
     let render = |rgba: [u8; 4]| {
         let mut m = mesh.clone();
         m.set_texture(solid_texture(rgba));
-        let scene = prepared_textured(&offscreen, &m);
+        let scene = prepared(&offscreen, &m, textured_uniform());
         pollster::block_on(
             offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
                 PreparedViewportClipRequest {
@@ -371,7 +339,7 @@ fn textured_cut_keeps_kept_side_identical() {
     mesh.set_texture(solid_texture([210, 176, 150, 255]));
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let scene = prepared_textured(&offscreen, &mesh);
+    let scene = prepared(&offscreen, &mesh, textured_uniform());
     let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
 
     let ghost = pollster::block_on(
@@ -425,27 +393,13 @@ fn disabled_clip_on_textured_matches_plain() {
     mesh.set_texture(solid_texture([214, 176, 150, 255]));
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let scene = prepared_textured(&offscreen, &mesh);
+    let scene = prepared(&offscreen, &mesh, textured_uniform());
     let spec = ViewportSpec {
         size_px: [SIZE, SIZE],
         background: DARK_BG,
     };
 
-    let disabled = ClipPlane::disabled();
-    let ghost_path = pollster::block_on(
-        offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
-            PreparedViewportClipRequest {
-                scene: &scene,
-                overlay: None,
-                camera: &cam,
-                clip: &disabled,
-                spec,
-                show_ghost: true,
-                deadline: test_render_deadline(),
-            },
-        ),
-    )
-    .expect("ghost-path render");
+    let ghost_path = render_disabled_clip_ghost_path(&offscreen, &scene, &cam, spec);
     let plain = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &scene,
         &cam,

@@ -1,11 +1,14 @@
-use super::super::overlay as mesh_editor;
-use super::super::{
-    egui, pick_scene_hit, MeshSelectionDrag, SceneContext, ScreenPolygonSelectionRequest,
-};
+use eframe::egui;
+
+use crate::app::state_document::MeshSelectionDrag;
+use crate::app::SceneContext;
+use crate::edit_mode::ScreenPolygonSelectionRequest;
+use crate::mesh_editor::overlay::EditorTab;
 use crate::viewer::lasso_capture::{self, LassoEvent};
+use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
-    pub(in crate::app) fn paint_mesh_selection_drag_overlay_impl(&self, ui: &egui::Ui) {
+    pub(in crate::app) fn paint_mesh_selection_drag_overlay(&self, ui: &egui::Ui) {
         let Some(drag) = self.document.mesh_selection_drag.as_ref() else {
             return;
         };
@@ -275,7 +278,7 @@ impl SceneContext<'_> {
         response: &egui::Response,
     ) -> bool {
         if !self.document.edit_mode.has_active_session()
-            || self.tools.editor_tab != mesh_editor::EditorTab::EditMesh
+            || self.tools.editor_tab != EditorTab::EditMesh
         {
             return false;
         }

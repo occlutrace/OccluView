@@ -54,8 +54,8 @@ pub(crate) struct FillLoopStats {
     pub(crate) filled: usize,
     pub(crate) skipped_border: usize,
     pub(crate) skipped_oversize: usize,
-    /// Rims under three edges, open chains that start at the mark, and caps refused as
-    /// degenerate; reported as `MeshEditReport::skipped_damaged_rims`.
+    /// Rims under three edges, open chains that start at the mark, refused caps, and
+    /// rims left on a refused loose piece; reported as `MeshEditReport::skipped_damaged_rims`.
     pub(crate) skipped_degenerate: usize,
     pub(crate) skipped_partial: usize,
 }
@@ -168,8 +168,7 @@ pub(super) struct CappedSurface {
     pub(super) vertices: Vec<EditVertex>,
     pub(super) indices: Vec<u32>,
     /// One flag per triangle of the mesh this surface was built from, in that order;
-    /// `false` marks triangles removed by healing or trimming. `None` when none was
-    /// removed.
+    /// `false` marks triangles removed by healing or trimming. `None` when neither ran.
     pub(super) kept: Option<Vec<bool>>,
 }
 

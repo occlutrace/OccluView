@@ -124,7 +124,7 @@ fn edge_runs(buffers: &MeshEditBuffers) -> Vec<usize> {
     runs
 }
 
-fn directed_edges_opposed(buffers: &MeshEditBuffers) -> bool {
+fn has_no_repeated_directed_edge(buffers: &MeshEditBuffers) -> bool {
     let mut directed = Vec::with_capacity(buffers.indices.len());
     for tri in buffers.indices.as_chunks::<3>().0 {
         for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
@@ -211,7 +211,7 @@ fn repair_is_deterministic_and_shuffle_invariant() {
     assert_eq!(first.mesh, second.mesh);
     assert_eq!(first.report, second.report);
 
-    // Index-shuffled clone: reversed triangle order, same content.
+    // Reverse triangle order; same content.
     let mut shuffled_indices = Vec::with_capacity(messy.indices.len());
     for tri in messy.indices.as_chunks::<3>().0.iter().rev() {
         shuffled_indices.extend_from_slice(tri);

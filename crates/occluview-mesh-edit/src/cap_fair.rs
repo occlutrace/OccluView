@@ -8,8 +8,10 @@ use crate::numeric::count_as_f32;
 
 /// Most relaxation sweeps per level.
 const MAX_FAIR_SWEEPS: usize = 160;
+
 /// Stop when no vertex moves more than this fraction of the cap scale.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
+
 /// Clamp on a triangle's cotangents; near-degenerate triangles would otherwise
 /// dominate the hinge weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
@@ -139,6 +141,29 @@ struct Side {
     apex: usize,
 }
 
+/// Area and scan conormal of the fixed side of a hinge; `None` when the edge is skipped.
+fn hinge_support(
+    edge_sides: &[Side],
+    rim_len: usize,
+    support: &[RimSupport],
+) -> Option<(f32, Vec3)> {
+    match *edge_sides {
+        [_, _] => Some((0.0, Vec3::ZERO)),
+        [Side { edge: (u, v), .. }] if v < rim_len => {
+            let rim_edge = if v == u + 1 {
+                u
+            } else if u == 0 && v + 1 == rim_len {
+                v
+            } else {
+                return None;
+            };
+            let support = support.get(rim_edge)?;
+            (support.area > 0.0).then_some((support.area, support.conormal))
+        }
+        _ => None,
+    }
+}
+
 struct LevelHinges {
     rim_len: usize,
     weights: Vec<f32>,
@@ -149,6 +174,7 @@ struct LevelHinges {
 }
 
 impl LevelHinges {
+    /// Build the hinge system of one level; rim edges take the scan side from `support`.
     fn build(
         flat: &[Vec3],
         rim_len: usize,
@@ -186,28 +212,9 @@ impl LevelHinges {
         let mut fixed: Vec<Vec3> = Vec::new();
         let mut entries: Vec<(usize, usize, f32)> = Vec::new();
         for edge_sides in sides.chunk_by(|left, right| left.edge == right.edge) {
-            let mut area = 0.0_f32;
-            let mut scan = Vec3::ZERO;
-            match *edge_sides {
-                [_, _] => {}
-                [Side { edge: (u, v), .. }] if v < rim_len => {
-                    let rim_edge = if v == u + 1 {
-                        u
-                    } else if u == 0 && v + 1 == rim_len {
-                        v
-                    } else {
-                        continue;
-                    };
-                    match support.get(rim_edge) {
-                        Some(support) if support.area > 0.0 => {
-                            area = support.area;
-                            scan = support.conormal;
-                        }
-                        _ => continue,
-                    }
-                }
-                _ => continue,
-            }
+            let Some((mut area, scan)) = hinge_support(edge_sides, rim_len, support) else {
+                continue;
+            };
             let hinge = weights.len();
             for side in edge_sides {
                 let Some(face) = faces[side.face].as_ref() else {

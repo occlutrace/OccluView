@@ -43,8 +43,9 @@ LOGO_SRC = os.path.join(
 
 # Brand palette. Near-white surfaces match the logo tile interior (#FCFCFB)
 # so the cropped ring mark composites without a seam.
-BANNER_BG = (252, 252, 251)   # #FCFCFB  banner background (== logo tile)
-SIDEBAR_BG = (252, 252, 251)  # #FCFCFB  dialog sidebar band (== logo tile)
+LOGO_TILE = (252, 252, 251)   # #FCFCFB  logo tile interior
+BANNER_BG = LOGO_TILE         # banner background (== logo tile)
+SIDEBAR_BG = LOGO_TILE        # dialog sidebar band (== logo tile)
 PANEL_BG = (255, 255, 255)    # #FFFFFF  dialog right text panel
 HAIRLINE = (226, 230, 234)    # #E2E6EA  thin separators
 WORDMARK = (30, 40, 54)       # #1E2836  dark slate wordmark
@@ -82,8 +83,8 @@ def _load_logo():
 
 def _content_bbox(logo):
     """Tight bbox of the ink (ring + dot) inside the rounded tile."""
-    # Flatten onto the tile colour, then find pixels that deviate from it.
-    tile = (252, 252, 251)
+    # Flatten onto the tile color, then find pixels that deviate from it.
+    tile = LOGO_TILE
     bg = Image.new("RGBA", logo.size, tile + (255,))
     flat = Image.alpha_composite(bg, logo).convert("RGB")
     px = flat.load()
@@ -109,7 +110,7 @@ def logo_mark(logo, height, bg):
 
     Returns a square RGB image. The rounded tile is cropped away so the mark
     reads as the ring floating on the installer surface; the residual tile
-    interior colour (#fcfcfb) is visually identical to the near-white surface.
+    interior color (#fcfcfb) is visually identical to the near-white surface.
     """
     minx, miny, maxx, maxy = _content_bbox(logo)
     pad = 12  # keep a little air around the ring
@@ -135,7 +136,7 @@ def logo_ink(logo):
     Alpha follows darkness so the near-white tile drops out; used faint as a
     watermark. Kept neutral-ish; the red dot survives at reduced alpha.
     """
-    tile = (252, 252, 251)
+    tile = LOGO_TILE
     bg = Image.new("RGBA", logo.size, tile + (255,))
     flat = Image.alpha_composite(bg, logo).convert("RGB")
     px = flat.load()
@@ -189,9 +190,8 @@ def build_dialog(logo):
     # Faint ring watermark tucked under the sidebar bottom edge (~5% opacity).
     wm_size = 150
     ink = logo_ink(logo).resize((wm_size, wm_size), Image.LANCZOS)
-    faded = Image.new("RGBA", ink.size, (0, 0, 0, 0))
     ia = ink.getchannel("A").point(lambda a: int(a * 0.05))
-    faded.putdata(list(ink.getdata()))
+    faded = ink.copy()
     faded.putalpha(ia)
     base = img.convert("RGBA")
     wx = (SIDEBAR_W - wm_size) // 2
@@ -200,7 +200,7 @@ def build_dialog(logo):
     img = base.convert("RGB")
     d = ImageDraw.Draw(img)
 
-    # Centred logo mark in the sidebar upper third.
+    # Centered logo mark in the sidebar upper third.
     mark_h = 78
     mark = logo_mark(logo, mark_h, SIDEBAR_BG)
     mx = (SIDEBAR_W - mark_h) // 2
@@ -213,7 +213,7 @@ def build_dialog(logo):
     tx = (SIDEBAR_W - (tb[2] - tb[0])) // 2 - tb[0]
     d.text((tx, 138), text, font=wm_font, fill=WORDMARK)
 
-    # Small, muted tagline on three centred lines.
+    # Small, muted tagline on three centered lines.
     tag_font = font_regular(11)
     lines = ["Advanced dental CAD", "Mesh Repair", "Mesh Editing"]
     ty = 170

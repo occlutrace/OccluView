@@ -22,7 +22,7 @@ impl SceneContext<'_> {
             transforms: [moving.transform, fixed.transform],
             visible: [moving.visible, fixed.visible],
             mask_revision: self.tools.align.markings.revision(),
-            influence_radius: self.tools.align.settings.influence_radius_mm.to_bits(),
+            influence_radius_bits: self.tools.align.settings.influence_radius_mm.to_bits(),
             orientation: self.tools.align.settings.orientation,
         })
     }

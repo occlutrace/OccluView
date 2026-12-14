@@ -27,6 +27,11 @@ mod clsid;
 mod paths;
 mod registry;
 
+use windows::Win32::Foundation::{E_FAIL, S_OK};
+use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
+use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+use windows::core::{HRESULT, HSTRING};
+
 use associations::{
     LEGACY_OCCLUVIEW_PROGID, register_extension, register_extension_fallback, register_open_with,
     register_preview_extension, register_progid, register_system_extension,
@@ -44,10 +49,6 @@ use registry::delete_tree;
 
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID, own_unpinned_dll_module};
 use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
-use windows::Win32::Foundation::{E_FAIL, S_OK};
-use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
-use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
-use windows::core::{HRESULT, HSTRING};
 
 /// Register the shell DLL.
 ///
@@ -70,8 +71,9 @@ pub extern "system" fn DllRegisterServer() -> HRESULT {
 
 /// Unregister the shell DLL.
 ///
-/// Removes the CLSIDs, handler lists, per-extension keys and ownership-marked
-/// ProgID and icon values. Returns `E_FAIL` if a CLSID removal fails.
+/// Deletes both handler CLSIDs and then removes the `MeshFile.{EXT}` ProgID
+/// trees, handler lists, per-extension keys, Open with entries and icon values,
+/// each best effort. Returns `E_FAIL` when a CLSID removal fails.
 #[no_mangle]
 pub extern "system" fn DllUnregisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -87,7 +89,9 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
     )
 }
 
-/// Write every registry entry; idempotent, and ProgID registration needs the app exe beside the DLL.
+/// Write every registry entry in order; idempotent, and a failure leaves the
+/// entries already written in place. Without the app exe beside the DLL, ProgID,
+/// `.ext` fallback and Open with registration are skipped after a warning.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;

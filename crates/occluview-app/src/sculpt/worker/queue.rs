@@ -4,11 +4,11 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use glam::DVec3;
 
-use crate::sculpt::sculpt_kernel::BrushRayStep;
+use crate::sculpt::kernel::BrushRayStep;
 #[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
-use crate::sculpt::sculpt_tool::SculptTip;
+use crate::sculpt::tool::SculptTip;
 
 use super::{
     record_failure, same_brush_and_clip, same_ray, SculptCommand, SculptFailure,
@@ -173,7 +173,12 @@ impl SculptCommandQueue {
     }
 
     /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, the queue is full or shut down.
-    pub(super) fn push_prime_wall_region(&self, center: DVec3, radius_mm: f64, budget: usize) -> bool {
+    pub(super) fn push_prime_wall_region(
+        &self,
+        center: DVec3,
+        radius_mm: f64,
+        budget: usize,
+    ) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
         };

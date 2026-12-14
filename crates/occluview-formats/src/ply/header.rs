@@ -207,21 +207,18 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         if line.is_empty() || line.starts_with("ply") {
             continue;
         }
-        let keyword = line.split_whitespace().next().unwrap_or_default();
+        let (keyword, rest) = line
+            .split_once(char::is_whitespace)
+            .map_or((line, ""), |(keyword, rest)| (keyword, rest.trim_start()));
         if keyword.eq_ignore_ascii_case("comment") || keyword.eq_ignore_ascii_case("obj_info") {
             read_comment(line, &mut texture, encoded_ceiling);
             continue;
         }
-        if let Some(rest) = line.strip_prefix("format ") {
-            format = Some(parse_format_kind(rest)?);
-            continue;
-        }
-        if let Some(rest) = line.strip_prefix("element ") {
-            elements.push(parse_element_line(rest)?);
-            continue;
-        }
-        if let Some(rest) = line.strip_prefix("property ") {
-            push_property(&mut elements, rest)?;
+        match keyword {
+            "format" => format = Some(parse_format_kind(rest)?),
+            "element" => elements.push(parse_element_line(rest)?),
+            "property" => push_property(&mut elements, rest)?,
+            _ => {}
         }
     }
 

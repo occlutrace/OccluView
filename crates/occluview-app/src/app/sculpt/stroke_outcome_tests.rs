@@ -3,9 +3,9 @@
 use super::test_support::{densifying_stroke, layer_mesh};
 use crate::app::OccluViewApp;
 use crate::app::app_test_support::test_app;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushSession, BrushStroke};
-use crate::sculpt::sculpt_tool::{SculptSession, StrokeState};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushSession, BrushStroke};
+use crate::sculpt::tool::{SculptSession, StrokeState};
+use crate::sculpt::worker::SculptWorker;
 use glam::Affine3A;
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
@@ -372,7 +372,7 @@ fn undo_and_redo_a_committed_densifying_stroke() {
 
 #[test]
 fn a_worker_failure_after_densification_leaves_no_partial_geometry() {
-    use crate::sculpt::sculpt_worker::SculptFailure;
+    use crate::sculpt::worker::SculptFailure;
 
     let (mut app, layer_id) = sculpting_app(
         "sculpt-failure-after-densify",

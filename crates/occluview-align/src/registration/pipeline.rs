@@ -63,7 +63,7 @@ const ROUGH_FACING: f64 = 0.3;
 /// Probes per coarse cloud.
 const COARSE_PROBES: usize = 4_000;
 
-/// Probes per fine cloud when seating.
+/// Probes from the moving fine cloud when seating.
 const SEAT_PROBES: usize = 6_000;
 
 /// Probes per fine cloud when reading evidence.
@@ -73,13 +73,14 @@ const READ_PROBES: usize = 20_000;
 /// starts are kept regardless.
 const RIVAL_SHARE: f64 = 0.25;
 
-/// Coarse poses this far apart, rms in coarse spacings, are one answer.
+/// Coarse poses closer than this, rms in coarse spacings, are one answer.
 const SAME_COARSE: f64 = 1.;
 
-/// Seated poses this far apart, rms in millimeters, are one answer.
+/// Seated poses closer than this, rms in millimeters, are one answer.
 const SAME_MM: f64 = 0.25;
 
-/// A pose this near a better one without a small final step lies in its basin.
+/// A pose closer than this to a better one without a small final step lies in
+/// its basin.
 const SAME_BASIN_MM: f64 = 1.;
 
 /// Reach of the size-trend fit, in millimeters.
@@ -117,8 +118,9 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    /// Polled before feature starts, inside seating rounds, and before ranking;
-    /// support sums and pose reads never poll it.
+    /// Polled before feature starts, in every seating round, and before ranking;
+    /// support sums never poll it, and evidence reads poll it only through their
+    /// leave-out seating.
     fn ended(&self) -> Option<Completion> {
         self.control.checkpoint(self.settings.wall_limit)
     }
@@ -600,5 +602,10 @@ mod tests {
         assert!((0.5..0.95).contains(&coarse), "{coarse}");
         let [fine, coarse] = spacings([200_000., 200_000.]);
         assert!(fine > 0.9 && coarse > fine, "{fine} {coarse}");
+    }
+
+    #[test]
+    fn a_tiny_surface_keeps_the_coarse_spacing_floor() {
+        assert_eq!(spacings([10., 20.]), [0.3, 0.5]);
     }
 }

@@ -22,13 +22,16 @@ fn orient(a: ScreenPoint, b: ScreenPoint, c: ScreenPoint) -> f64 {
     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
-/// Whether the projected triangle intersects the closed outline.
+/// Whether the projected triangle intersects the closed outline; false for an empty outline.
 pub(super) fn triangle_intersects_polygon(
     a: ScreenPoint,
     b: ScreenPoint,
     c: ScreenPoint,
     polygon: &[ScreenPoint],
 ) -> bool {
+    if polygon.is_empty() {
+        return false;
+    }
     if point_in_polygon_pts(a, polygon)
         || point_in_polygon_pts(b, polygon)
         || point_in_polygon_pts(c, polygon)
