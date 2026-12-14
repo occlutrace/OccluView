@@ -177,6 +177,7 @@ fn ensure_format_can_represent(
         offset: 0,
         reason: reason.to_owned(),
     };
+    let writes_vertex_payload = format != MeshWriteFormat::StlBinary;
     if mesh.vertices().is_empty() {
         return Err(malformed("mesh contains no vertices"));
     }
@@ -187,7 +188,8 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex position"));
     }
-    if options.include_normals
+    if writes_vertex_payload
+        && options.include_normals
         && mesh
             .vertices()
             .iter()
@@ -195,7 +197,8 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex normal"));
     }
-    if options.include_uvs
+    if writes_vertex_payload
+        && options.include_uvs
         && mesh.has_uvs()
         && mesh
             .vertices()

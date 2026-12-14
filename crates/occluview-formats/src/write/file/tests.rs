@@ -4,6 +4,9 @@ use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{Mesh, Vertex};
 use tempfile::NamedTempFile;
 
+#[cfg(not(windows))]
+use crate::write::publish::{publish_by_exclusive_copy, should_publish_by_copy};
+
 #[cfg(unix)]
 #[test]
 fn overwrite_resolves_eight_links_and_rejects_a_ninth() {
@@ -377,4 +380,63 @@ fn public_sink_entry_point_rejects_an_empty_mesh_before_writing() {
 
     assert!(result.is_err(), "an empty mesh is not an export");
     assert_eq!(bytes, b"prefix");
+}
+
+// STL writes facet normals and positions; vertex normals and UVs never reach the file.
+#[test]
+fn stl_export_ignores_payloads_it_does_not_write() {
+    let mesh = Mesh::new_for_preview(
+        None,
+        vec![
+            Vertex::at(glam::Vec3::ZERO)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([f32::NAN, 0.0]),
+            Vertex::at(glam::Vec3::X).with_normal(glam::Vec3::new(f32::NAN, 0.0, 1.0)),
+            Vertex::at(glam::Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though its payloads are not");
+
+    let mut bytes = Vec::new();
+    let report = write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::StlBinary,
+        MeshWriteOptions::default(),
+    )
+    .expect("STL can represent positions without normals or UVs");
+
+    assert_eq!(report.triangles, 1);
+    assert_eq!(bytes.len(), 80 + 4 + 50);
+}
+
+#[cfg(unix)]
+#[test]
+fn overwriting_preserves_the_destination_file_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mesh = colored_uv_triangle_mesh(Some("sample")).expect("sample mesh");
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory.path().join("scan.obj");
+    std::fs::write(&destination, b"previous export").expect("seed file");
+    std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(0o604))
+        .expect("seed mode");
+
+    write_mesh_overwrite(
+        &destination,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect("overwrite");
+
+    assert_eq!(
+        std::fs::metadata(&destination)
+            .expect("destination metadata")
+            .permissions()
+            .mode()
+            & 0o777,
+        0o604
+    );
 }

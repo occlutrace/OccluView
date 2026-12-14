@@ -2,8 +2,6 @@ use super::publish::{
     create_export_temp, publish_new_export_file, replace_export_file,
     resolve_overwrite_destination,
 };
-#[cfg(all(test, not(windows)))]
-use super::publish::{should_publish_by_copy, publish_by_exclusive_copy};
 use super::{
     ensure_format_can_represent, write_mesh_unchecked, MeshWriteFormat, MeshWriteOptions,
     MeshWriteReport,
@@ -45,6 +43,8 @@ pub fn write_mesh_overwrite(
     write_via_temp(path, mesh, format, options, false)
 }
 
+/// Stage the export in a sibling temporary, sync it, and publish it to `path`;
+/// any failure removes the temporary before returning.
 fn write_via_temp(
     path: &Path,
     mesh: &Mesh,
@@ -58,6 +58,16 @@ fn write_via_temp(
     } else {
         resolve_overwrite_destination(path)?
     };
+    #[cfg(unix)]
+    let destination_permissions = if create_new {
+        None
+    } else {
+        match std::fs::metadata(&destination) {
+            Ok(metadata) => Some(metadata.permissions()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error.into()),
+        }
+    };
     let (temporary, file) = create_export_temp(&destination)?;
     let report = match write_mesh_to_sink(file, mesh, format, options) {
         Ok(report) => report,
@@ -66,6 +76,13 @@ fn write_via_temp(
             return Err(error);
         }
     };
+    #[cfg(unix)]
+    if let Some(permissions) = destination_permissions {
+        if let Err(error) = std::fs::set_permissions(&temporary, permissions) {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(error.into());
+        }
+    }
     let published = if create_new {
         publish_new_export_file(&temporary, path)
     } else {
@@ -78,6 +95,7 @@ fn write_via_temp(
     Ok(report)
 }
 
+/// Write to `file`, flush the buffer, and sync the file before returning.
 fn write_mesh_to_sink(
     file: File,
     mesh: &Mesh,
