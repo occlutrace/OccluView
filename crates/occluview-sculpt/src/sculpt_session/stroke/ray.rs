@@ -380,3 +380,6 @@ impl SculptSession {
         Ok(Some((hit, normal)))
     }
 }
+
+#[cfg(test)]
+mod tests;

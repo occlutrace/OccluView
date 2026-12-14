@@ -14,7 +14,7 @@ const MAX_ROLLBACK_WAVES: usize = 24;
 /// Smallest doubled-area share of a reference face that a face may keep.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 
-/// One-sided draw floor, in mm squared of doubled area.
+/// Doubled-area floor in mm squared; below it a face counts as unpaintable and may not shrink.
 pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 
 /// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
