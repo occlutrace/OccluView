@@ -1,4 +1,7 @@
-//! Units, math, mesh, scene and camera logic. Lengths are in millimeters; the world frame is right-handed with +Y up.
+//! Units, math, mesh, scene and camera logic for OccluView.
+//!
+//! Lengths are in millimeters; the world frame is right-handed with +Y up. Triangle meshes validate their index buffer against the vertex count on construction; point clouds hold vertices only. Bounds, the principal frame and the picking tree are cached per mesh and shared by clones.
+//! Default-feature production code performs no I/O, GPU access or platform calls. The `test-support` feature exposes fixtures under [`test_support`].
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]

@@ -1,5 +1,4 @@
-//! Mesh data model: vertices, triangle indices, optional texture, and cached bounds,
-//! principal frame and picking tree. File parsing, GPU upload and rendering live elsewhere.
+//! Mesh data model: vertices, triangle indices, optional texture, and cached bounds, principal frame and picking tree. File parsing, GPU upload and rendering live elsewhere.
 
 mod builder;
 mod bvh;
@@ -92,7 +91,7 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-/// Triangle mesh or point cloud with cached bounds and principal frame, plus a lazy picking tree.
+/// Triangle mesh or point cloud with cached bounds, an optional cached principal frame, and a lazy picking tree.
 #[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
@@ -100,7 +99,6 @@ pub struct Mesh {
     /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
-    /// True when any vertex has a UV, or the source declares a UV channel.
     has_uvs: bool,
     kind: MeshKind,
     texture: Option<MeshTexture>,
@@ -154,7 +152,7 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh with absent normals filled and usable ones repaired.
+    /// Build an editable triangle mesh with missing normals generated, authored normal fields repaired and normals at coincident positions averaged.
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`].
     pub fn new(
@@ -205,7 +203,7 @@ impl Mesh {
         })
     }
 
-    /// Build a render-only triangle mesh: no principal frame, and normals kept as authored.
+    /// Build a render-only triangle mesh without a principal frame. Authored normals are kept; smoothed normals are written only when no vertex has a usable normal.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_for_preview(
@@ -322,7 +320,7 @@ impl Mesh {
         self.topology_id
     }
 
-    /// Identity of the vertex positions and indices.
+    /// Identity token for the vertex positions and indices; clones share it, and geometry rebuilds and sculpt snapshots mint a new one.
     #[inline]
     #[must_use]
     pub fn geometry_id(&self) -> u64 {
@@ -355,7 +353,7 @@ impl Mesh {
         self.bbox()
     }
 
-    /// Enclosing box, computed once and shared with clones.
+    /// Enclosing box of the vertex positions; constructors fill the cache, cold sculpt snapshots compute it on first call, and clones share the cached value.
     #[inline]
     #[must_use]
     pub fn bbox(&self) -> Aabb {
@@ -369,7 +367,7 @@ impl Mesh {
         self.texture.is_some() || self.has_vertex_colors
     }
 
-    /// True once the enclosing box has been computed.
+    /// True when the enclosing box cache holds a value.
     #[inline]
     #[must_use]
     pub fn bbox_is_cached(&self) -> bool {

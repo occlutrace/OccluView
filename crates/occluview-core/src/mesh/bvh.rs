@@ -8,8 +8,10 @@ use rayon::prelude::*;
 
 use super::{LiveRayPick, Vertex};
 
+/// Largest triangle count in a leaf before the build splits it.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
+/// Traversal stack capacity; median splits over u32 triangle ordinals need at most 30 levels, so every pending sibling fits.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(super) struct BvhHit {
@@ -40,12 +42,14 @@ pub(super) struct TriangleBvh {
 }
 
 impl TriangleBvh {
+    /// Resident bytes of the node and order buffers.
     pub(super) fn estimated_memory_bytes(&self) -> u64 {
         let node_bytes = self.nodes.capacity().saturating_mul(size_of::<Node>());
         let order_bytes = self.order.capacity().saturating_mul(size_of::<u32>());
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
+    /// Bytes needed to build over `triangle_count` triangles: node and order capacities plus the temporary bounds array.
     pub(super) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
@@ -83,7 +87,7 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse.
+    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse. Panics if a corner index in `indices` is at or beyond `vertices.len()`.
     pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
@@ -117,6 +121,7 @@ impl TriangleBvh {
         }
     }
 
+    /// Nearest hit against `vertices` and `indices`, testing every triangle in the tree.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn pick<K>(
         &self,
@@ -204,6 +209,7 @@ impl TriangleBvh {
         best
     }
 
+    /// Nearest kept hit against live vertices: unchanged triangles come from the tree with `ray.query.dirty_triangles` skipped, and dirty triangles are tested against `ray.indices`.
     pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
