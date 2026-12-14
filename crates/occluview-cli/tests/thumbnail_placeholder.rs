@@ -5,6 +5,9 @@
 use std::process::Command;
 
 use occluview_core::test_support::binary_stl;
+use occluview_thumbnail::{
+    PlaceholderKind, ThumbnailSpec, placeholder_thumbnail, placeholder_thumbnail_kind,
+};
 
 fn corrupt_stl_bytes() -> Vec<u8> {
     let mut bytes = vec![0u8; 84];
@@ -135,6 +138,23 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
         colours.len() > 1,
         "a real scan must render shaded geometry, not a flat placeholder tile \
          (the bytes path cannot produce this)"
+    );
+
+    let spec = ThumbnailSpec {
+        size_px: 128,
+        ..Default::default()
+    };
+    let plain = placeholder_thumbnail(spec);
+    let corrupt = placeholder_thumbnail_kind(spec, PlaceholderKind::Corrupt);
+    assert_ne!(
+        image.as_raw().as_slice(),
+        plain.as_slice(),
+        "a real scan must not come back as the plain placeholder image"
+    );
+    assert_ne!(
+        image.as_raw().as_slice(),
+        corrupt.as_slice(),
+        "a real scan must not come back as the corrupt placeholder image"
     );
 
     let unreadable_path = directory.path().join("coincident.stl");
