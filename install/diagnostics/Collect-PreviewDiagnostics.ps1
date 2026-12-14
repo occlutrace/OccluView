@@ -30,7 +30,7 @@ $extensions = @(".stl", ".ply", ".obj", ".glb", ".off")
 
 New-Item -ItemType Directory -Path $DestinationDirectory -Force | Out-Null
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$staging = Join-Path ([IO.Path]::GetTempPath()) "occluview-shell-diagnostics-$stamp"
+$staging = Join-Path ([IO.Path]::GetTempPath()) ("occluview-shell-diagnostics-" + [guid]::NewGuid().ToString("N"))
 $archive = Join-Path $DestinationDirectory "OccluView-shell-diagnostics-$stamp.zip"
 
 function Add-RegistryQuery {
@@ -60,7 +60,7 @@ function Add-RegistryQuery {
 }
 
 try {
-    New-Item -ItemType Directory -Path $staging -Force | Out-Null
+    New-Item -ItemType Directory -Path $staging | Out-Null
     foreach ($log in $availableLogs) {
         Copy-Item -LiteralPath $log -Destination (Join-Path $staging (Split-Path -Leaf $log)) -Force
     }

@@ -1,11 +1,8 @@
-import importlib.util
-from pathlib import Path
 import unittest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "check-layer-ranks.py"
-spec = importlib.util.spec_from_file_location("check_layer_ranks", SCRIPT)
-check_layer_ranks = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(check_layer_ranks)
+from script_under_test import load
+
+check_layer_ranks = load("check-layer-ranks.py", "check_layer_ranks")
 
 
 def package(name, *dependencies):
@@ -43,6 +40,51 @@ class CheckRanksTests(unittest.TestCase):
             }
         )
         self.assertEqual(problems, ["a (1) depends on b (1, normal)"])
+
+    def test_dev_dependency_at_higher_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "dev")), package("b")],
+                "metadata": {"layer-ranks": {"a": 1, "b": 2}},
+            }
+        )
+        self.assertEqual(problems, ["a (1) depends on b (2, dev)"])
+
+    def test_build_dependency_at_higher_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("c", "build")), package("c")],
+                "metadata": {"layer-ranks": {"a": 1, "c": 2}},
+            }
+        )
+        self.assertEqual(problems, ["a (1) depends on c (2, build)"])
+
+    def test_higher_rank_dependency_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "normal")), package("b")],
+                "metadata": {"layer-ranks": {"a": 0, "b": 1}},
+            }
+        )
+        self.assertEqual(problems, ["a (0) depends on b (1, normal)"])
+
+    def test_same_rank_dev_dependency_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "dev")), package("b")],
+                "metadata": {"layer-ranks": {"a": 1, "b": 1}},
+            }
+        )
+        self.assertEqual(problems, ["a (1) depends on b (1, dev)"])
+
+    def test_same_rank_build_dependency_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "build")), package("b")],
+                "metadata": {"layer-ranks": {"a": 1, "b": 1}},
+            }
+        )
+        self.assertEqual(problems, ["a (1) depends on b (1, build)"])
 
     def test_non_integer_rank_is_reported(self):
         problems = check_layer_ranks.check_ranks(

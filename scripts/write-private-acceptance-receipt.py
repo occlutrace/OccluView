@@ -57,11 +57,20 @@ try:
     manifest = json.loads(manifest_bytes)
 except ValueError:
     raise SystemExit("private acceptance manifest schema is invalid; no receipt was written") from None
-if manifest.get("schema_version") != 1 or not isinstance(manifest.get("cases"), list):
+if (
+    not isinstance(manifest, dict)
+    or manifest.get("schema_version") != 1
+    or not isinstance(manifest.get("cases"), list)
+):
     raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
 cases = manifest["cases"]
 if not cases:
     raise SystemExit("private acceptance manifest has no cases; no receipt was written")
+if any(not isinstance(case, dict) for case in cases):
+    raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
+for case in cases:
+    if not all(isinstance(case.get(role), dict) for role in ("moving", "fixed")):
+        raise SystemExit("private acceptance manifest has an invalid asset path; no receipt was written")
 
 case_ids = [case.get("id") for case in cases]
 if any(not isinstance(case_id, str) or not re.fullmatch(r"case_[0-9a-f]{12}", case_id) for case_id in case_ids):
@@ -136,6 +145,8 @@ try:
     result = json.loads(pathlib.Path(os.environ["PRIVATE_RESULT"]).read_bytes())
 except ValueError:
     raise SystemExit("private acceptance result is invalid; no receipt was written") from None
+if not isinstance(result, dict):
+    raise SystemExit("private acceptance result is invalid; no receipt was written")
 if result.get("schema_version") != 1 or result.get("all_passed") is not True:
     raise SystemExit("private acceptance result is incomplete or failed; no receipt was written")
 if result.get("manifest_sha256") != manifest_sha.hex():

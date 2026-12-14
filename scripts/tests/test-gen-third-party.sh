@@ -16,6 +16,10 @@ cp "$repo_root/scripts/gen-third-party.sh" "$fixture/scripts/gen-third-party.sh"
 cat > "$work/bin/cargo" <<'CARGO'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ ${1:-} == "about" && ${2:-} == "--version" ]]; then
+  echo "cargo-about 0.8.4"
+  exit 0
+fi
 while [[ $# -gt 0 ]]; do
   if [[ $1 == "-o" ]]; then
     out="$2"
@@ -100,5 +104,29 @@ for heading in headings:
 PY
 }
 
+test_cargo_about_version_mismatch_is_rejected() {
+  mkdir -p "$work/bin-mismatch"
+  cat > "$work/bin-mismatch/cargo" <<'CARGO'
+#!/usr/bin/env bash
+if [[ ${1:-} == "about" && ${2:-} == "--version" ]]; then
+  echo "cargo-about 0.8.5"
+  exit 0
+fi
+exit 1
+CARGO
+  chmod +x "$work/bin-mismatch/cargo"
+
+  set +e
+  (cd "$fixture" && PATH="$work/bin-mismatch:$PATH" bash scripts/gen-third-party.sh) \
+    > "$work/mismatch-stdout" 2> "$work/mismatch-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "a mismatched cargo-about version exited $status, expected 1"
+  grep -q "cargo-about 0.8.4 is required" "$work/mismatch-stderr" \
+    || fail "a mismatched cargo-about version did not name the required version"
+}
+
 test_notice_normalization_preserves_mode
+test_cargo_about_version_mismatch_is_rejected
 echo "gen-third-party tests passed."

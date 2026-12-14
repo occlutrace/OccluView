@@ -18,6 +18,7 @@ build_fixture() {
   git -C "$fixture" config user.name test
   mkdir -p "$fixture/crates/occluview-core" "$fixture/install" "$fixture/scripts"
   printf '[package]\nname = "occluview-core"\nversion = "0.0.0"\n' > "$fixture/crates/occluview-core/Cargo.toml"
+  printf '[workspace]\nmembers = ["crates/occluview-core"]\n' > "$fixture/Cargo.toml"
   cp "$repo_root/scripts/report-shell-pin.sh" "$fixture/scripts/report-shell-pin.sh"
   git -C "$fixture" add .
   git -C "$fixture" commit --quiet -m "fixture"
@@ -89,6 +90,17 @@ test_empty_shell_crates_is_rejected() {
   grep -q "lists no shell crates" "$work/stderr" || fail "stderr does not name the empty shell_crates list"
 }
 
+test_path_like_shell_crate_is_rejected() {
+  write_pin '[".."]'
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a path-like shell crate was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q 'has an invalid "shell_crates" field' "$work/stderr" || fail "stderr does not reject the path-like shell crate"
+}
+
 test_missing_pin_field_is_rejected() {
   cat > "$fixture/install/shell-pin.json" <<JSON
 {
@@ -150,6 +162,7 @@ PY
 test_report_writes_output_file
 test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
+test_path_like_shell_crate_is_rejected
 test_missing_pin_field_is_rejected
 test_rewritten_clone_measures_from_matching_tree
 test_annotated_tag_is_reported

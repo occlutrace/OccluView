@@ -5,6 +5,10 @@ Cargo.lock.bak
 *.rs.bk
 /dist/
 
+# Python
+__pycache__/
+*.pyc
+
 # IDE / editor
 /.idea/
 /.vscode/
@@ -49,6 +53,3 @@ desktop.ini
 fuzz/corpus/
 fuzz/artifacts/
 fuzz/target/
-
-__pycache__/
-*.pyc
