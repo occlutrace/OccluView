@@ -15,7 +15,8 @@ struct SculptToolUniform {
     model: mat4x4<f32>,
     color: vec4<f32>,
     opacity: f32,
-    // 0 = cone, 1 = cylinder, 2 = round.
+    // 0 = cone, 1 = cylinder, 2 = knife. Not the brush tip codes of
+    // sculpt_field.wgsl.
     shape: u32,
     // x = invert (0..1), y = flatten (0..1).
     action: vec2<f32>,
@@ -105,7 +106,7 @@ fn fs_main(
     } else {
         view_dir = normalize(view_dir);
     }
-    // Hollow glass shell: fresnel drives colour and alpha, and the ends fade so
+    // Hollow glass shell: fresnel drives color and alpha, and the ends fade so
     // the contact point reads as the tip.
     let fresnel = pow(1.0 - abs(dot(n, view_dir)), 1.35);
     let invert = clamp(tool.action.x, 0.0, 1.0);

@@ -8,12 +8,14 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use glam::Vec3;
+use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
 pub(crate) const SIZE: u16 = 64;
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
-/// Create a private runtime dir and export it as `XDG_RUNTIME_DIR` when unset.
+/// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
+/// when unset; other platforms do nothing.
 ///
 /// A pre-existing symlink at the path is refused before anything is created or
 /// chmodded.
@@ -75,6 +77,20 @@ pub(crate) fn dark_thumbnail_spec() -> ThumbnailSpec {
     }
 }
 
+pub(crate) fn point_cloud_mesh() -> Mesh {
+    let mut builder = MeshBuilder::new();
+    for (x, y) in [
+        (-0.5, -0.5),
+        (0.5, -0.5),
+        (0.0, 0.5),
+        (-0.3, 0.0),
+        (0.3, 0.0),
+    ] {
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, 0.0)).with_normal(Vec3::Z));
+    }
+    builder.as_point_cloud().build().expect("valid point cloud")
+}
+
 pub(crate) fn camera_looking_at_origin() -> GpuCamera {
     let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO, Vec3::Y);
     let proj = glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 1.0, 0.1, 100.0);
@@ -103,6 +119,11 @@ pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
         measured_map: 0,
         ..GpuMeshUniform::identity()
     }
+}
+
+pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8] {
+    let start = (y * width + x) * 4;
+    &pixels[start..start + 4]
 }
 
 #[cfg(all(test, unix))]

@@ -20,16 +20,7 @@ fn resolve_app_exe() -> Option<HSTRING> {
         return None;
     }
     let dll_path = HSTRING::from_wide(&buffer[..len]);
-    sibling_file(&dll_path, crate::APP_EXE_NAME)
-}
-
-/// Build `filename` in the directory that contains `path`.
-fn sibling_file(path: &HSTRING, filename: &str) -> Option<HSTRING> {
-    let wide: &[u16] = path;
-    let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
-    let mut full: Vec<u16> = wide[..=sep].to_vec();
-    full.extend(filename.encode_utf16());
-    Some(HSTRING::from_wide(&full))
+    super::sibling_path(&dll_path, crate::APP_EXE_NAME)
 }
 
 /// Quoted `ShellExecuteW` parameter that keeps every UTF-16 unit of `path`.
@@ -41,6 +32,8 @@ fn quoted_path_parameter(path: &Path) -> HSTRING {
     HSTRING::from_wide(&wide)
 }
 
+/// Open path in occluview.exe beside this DLL; a missing executable or a
+/// ShellExecuteW failure is logged and not returned.
 pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
     let Some(exe) = resolve_app_exe() else {
         tracing::warn!("could not resolve occluview.exe next to the shell DLL");
@@ -69,10 +62,11 @@ pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use super::quoted_path_parameter;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
     use std::path::PathBuf;
+
+    use super::quoted_path_parameter;
 
     #[test]
     fn preview_open_quotes_an_unpaired_surrogate_path_without_replacing_units() {

@@ -1,5 +1,4 @@
-#![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 
 use super::*;
 
@@ -30,7 +29,7 @@ fn transfer_undo_keeps_previously_committed_scene_history() {
         .edit_mode
         .finish_edit_session();
 
-    let (destination, _) = move_to_new_scene(&mut app, source, layer_id);
+    let destination = move_to_new_scene(&mut app, source, layer_id);
     assert_eq!(
         app.workspace
             .history
@@ -55,7 +54,7 @@ fn transfer_undo_keeps_previously_committed_scene_history() {
 #[test]
 fn undo_preserves_a_touched_auto_created_destination_for_redo() {
     let (mut app, source, layer_id, _) = app_with_layer();
-    let (destination, _) = move_to_new_scene(&mut app, source, layer_id);
+    let destination = move_to_new_scene(&mut app, source, layer_id);
     let destination_scene = app
         .workspace
         .scenes
@@ -108,7 +107,7 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
     source_document.current_paths = vec![PathBuf::from("scan-a.stl"), PathBuf::from("scan-b.stl")];
     source_document.live_scene_mut().unwrap().add(layer_b);
 
-    let (destination, _) = move_to_new_scene(&mut app, source, layer_a);
+    let destination = move_to_new_scene(&mut app, source, layer_a);
     app.transfer_layers(
         source,
         TransferDestination::Existing(destination),
@@ -181,11 +180,10 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 }
 
 #[test]
-// Full transfer/edit/undo/redo sequence; keep the steps in one test.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one transfer, edit, undo and redo sequence")]
 fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     let (mut app, source, layer_id, original_mesh) = app_with_layer();
-    let (destination, _) = move_to_new_scene(&mut app, source, layer_id);
+    let destination = move_to_new_scene(&mut app, source, layer_id);
     let layer = app
         .workspace
         .scenes
@@ -332,7 +330,7 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
 #[test]
 fn edit_checkpoint_in_either_participant_blocks_linked_undo() {
     let (mut app, source, layer_id, _) = app_with_layer();
-    let (destination, _) = move_to_new_scene(&mut app, source, layer_id);
+    let destination = move_to_new_scene(&mut app, source, layer_id);
     let checkpoint = app
         .workspace
         .history
@@ -364,7 +362,7 @@ fn edit_checkpoint_in_either_participant_blocks_linked_undo() {
 #[test]
 fn pending_load_in_either_participant_blocks_linked_undo() {
     let (mut app, source, layer_id, _) = app_with_layer();
-    let (destination, _) = move_to_new_scene(&mut app, source, layer_id);
+    let destination = move_to_new_scene(&mut app, source, layer_id);
     app.loader.enqueue(crate::scene_loading::SceneLoadRequest {
         scene_key: destination,
         paths: vec![PathBuf::from("scan.stl")],

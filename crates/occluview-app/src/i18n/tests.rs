@@ -49,6 +49,14 @@ fn mac_command_modifier_is_not_doubled() {
         super::platform_shortcut_text_for("Ctrl/Command+drag", true),
         "⌘+drag"
     );
+    assert_eq!(
+        super::platform_shortcut_text_for("Ctrl/⌘+Shift", true),
+        "⌘+Shift"
+    );
+    assert_eq!(
+        super::platform_shortcut_text_for("Ctrl/⌘+Ziehen", true),
+        "⌘+Ziehen"
+    );
 }
 
 #[test]

@@ -1,13 +1,14 @@
-//! Exclusion-brush state: open flag, radius, stroke direction, and target scan.
-
-pub(crate) const MIN_RADIUS_MM: f32 = 0.1;
-pub(crate) const MAX_RADIUS_MM: f32 = 20.0;
-/// Starting radius, about a cusp, in mm.
-const DEFAULT_RADIUS_MM: f32 = 1.5;
-const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
-const WHEEL_STEP_MM: f32 = 0.25;
+//! Exclusion-brush state: open flag, radius, erase mode, and target scan.
 
 use crate::align::align_markings::AlignSide;
+
+pub(in crate::align) const MIN_RADIUS_MM: f32 = 0.1;
+pub(in crate::align) const MAX_RADIUS_MM: f32 = 20.0;
+/// Initial stroke radius, in millimeters.
+const DEFAULT_RADIUS_MM: f32 = 1.5;
+/// Default radius of the disc kept at each pair point by the automatic mark, in millimeters.
+const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
+const WHEEL_STEP_MM: f32 = 0.25;
 
 /// Which scan(s) the Brush tool acts on; `Both` is the default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -108,6 +109,7 @@ impl AlignBrush {
         self.radius_mm = clamp_radius(radius_mm, DEFAULT_RADIUS_MM);
     }
 
+    /// Radius of the disc kept around each pair point by the automatic mark, in millimeters.
     pub(crate) fn auto_radius_mm(self) -> f32 {
         self.auto_radius_mm
     }
@@ -137,4 +139,3 @@ fn clamp_radius(radius_mm: f32, fallback: f32) -> f32 {
 #[cfg(test)]
 #[path = "brush_tests.rs"]
 mod tests;
-

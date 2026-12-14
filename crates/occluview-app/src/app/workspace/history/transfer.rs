@@ -40,6 +40,7 @@ impl WorkspaceHistory {
             .ok_or(HistoryRecordError::BudgetExceeded)?;
         Ok(id)
     }
+
     /// Call after the caller has changed both documents; rechecks the edit guard.
     pub(crate) fn commit_transfer(
         &mut self,
@@ -99,12 +100,14 @@ impl WorkspaceHistory {
             Err(HistoryRecordError::BudgetExceeded)
         }
     }
+
     pub(crate) fn transfer_payload(&self, id: HistoryCommandId) -> Option<&TransferRecord> {
         let entry = self.entries.get(&id)?;
         (entry.kind == HistoryStepKind::Transfer)
             .then(|| entry.payload.downcast_ref::<TransferRecord>())
             .flatten()
     }
+
     pub(crate) fn update_transfer_record(
         &mut self,
         id: HistoryCommandId,
@@ -122,6 +125,7 @@ impl WorkspaceHistory {
         update(record);
         true
     }
+
     /// Check the auto-created-pane Redo case before the caller mutates its workspace.
     pub(crate) fn validate_destination_rekey(
         &self,
@@ -163,6 +167,8 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
+
+    /// Re-key the destination timeline and transfer record; fails unless `validate_destination_rekey` passes.
     pub(crate) fn replace_destination_key(
         &mut self,
         id: HistoryCommandId,
@@ -197,6 +203,9 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
+
+    /// Requires the id on the matching stack and at the head of every participant
+    /// timeline, with no participant in an edit session.
     pub(crate) fn validate_navigation(
         &self,
         id: HistoryCommandId,
@@ -228,6 +237,8 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
+
+    /// Validates with `validate_navigation` before moving the id between stacks.
     pub(crate) fn commit_navigation(
         &mut self,
         id: HistoryCommandId,

@@ -42,7 +42,8 @@ local state-directory handoff on macOS; it never leaves the machine.
 
 ## Local state
 
-The viewer writes one state directory: `%APPDATA%\OccluView\` on Windows,
+The viewer writes one state directory: `%APPDATA%\OccluView\` on Windows
+(falling back to `%LOCALAPPDATA%\OccluView\` when `APPDATA` is unset),
 `$XDG_STATE_HOME/OccluView/` (falling back to `~/.local/state/OccluView/`) on
 Linux, or `~/Library/Application Support/OccluView/` on macOS. It contains
 `settings.json` (preferences and the optional last export directory), recent-file
@@ -60,12 +61,14 @@ old key only after installed versions can verify the replacement.
 
 ## macOS distribution gate
 
-The Package workflow builds the Apple Silicon `.app`, `.dmg`, and `.pkg`. A macOS asset is published, and advertised by the update
-manifest, only when the build was signed with Developer ID Application (app and
-disk image) and Developer ID Installer (package), notarized, and stapled; the
-update assets still carry minisign signatures like every other platform. The
-signing step runs when all of these release secrets are set, and refuses a
-partial set:
+A tag push to the Package workflow builds the Windows and Linux packages; the
+Apple Silicon `.app`, `.dmg`, and `.pkg` are built by a release manual run from
+that tag with `include_macos` enabled. A macOS asset is published, and
+advertised by the update manifest, only when the build was signed with
+Developer ID Application (app and disk image) and Developer ID Installer
+(package), notarized, and stapled; the update assets still carry minisign
+signatures like every other platform. The signing step runs when all of these
+release secrets are set, and refuses a partial set:
 
 - `OCCLUVIEW_MACOS_APP_P12_BASE64` and `OCCLUVIEW_MACOS_INSTALLER_P12_BASE64`:
   the two Developer ID certificates with their private keys, as base64 PKCS#12;

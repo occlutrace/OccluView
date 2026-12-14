@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use glam::Vec3;
-use occluview_align::{DeviationStats, DeviationSummary, Observability, Unmeasured};
+use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
 
 use crate::align::align_worker::{AlignOutcome, AlignWorker};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
@@ -175,6 +175,38 @@ fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
     assert!(
         app.workspace.scenes[0].tools.align.tool.can_align(),
         "a fresh idle worker leaves the fit gate open"
+    );
+}
+
+#[test]
+fn the_align_worker_is_replaced_after_it_dies() {
+    let mut app = test_app("align-worker-respawn");
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .align_worker_mut()
+        .has_failed());
+
+    app.active_context()
+        .expect("live test scene")
+        .align_worker_mut()
+        .poison_queue_for_tests();
+    assert!(
+        app.workspace.scenes[0]
+            .tools
+            .align
+            .worker
+            .as_ref()
+            .is_some_and(crate::align::align_worker::AlignWorker::has_failed),
+        "the worker must actually be marked failed, or this test proves nothing"
+    );
+
+    assert!(
+        !app.active_context()
+            .expect("live test scene")
+            .align_worker_mut()
+            .has_failed(),
+        "asking for the worker again must hand back a live one"
     );
 }
 

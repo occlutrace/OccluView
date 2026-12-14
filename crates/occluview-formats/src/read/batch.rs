@@ -1,3 +1,9 @@
+use std::path::PathBuf;
+
+use rayon::prelude::*;
+
+use occluview_core::{Scene, SceneMesh};
+
 use super::{
     FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES,
     read_file_bytes_with_limit,
@@ -8,9 +14,6 @@ use crate::memory::{
     SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_scene_estimate, estimate_file_peak_bytes,
 };
 use crate::probe::FormatKind;
-use occluview_core::{Scene, SceneMesh};
-use rayon::prelude::*;
-use std::path::PathBuf;
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
 
@@ -48,7 +51,7 @@ pub(crate) fn import_batches(
     batches
 }
 
-/// Read multiple files into a [`Scene`].
+/// Read multiple files into a [`Scene`] in the order given.
 ///
 /// # Errors
 /// Returns the failing path with the [`FormatError`] that stopped the import.
@@ -56,7 +59,8 @@ pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
     read_files_with_memory_budget(paths, 0)
 }
 
-/// Read files into a scene, reserving `retained_scene_bytes` for layers the caller holds.
+/// Read files into a scene in the order given, reserving `retained_scene_bytes`
+/// for layers the caller holds.
 ///
 /// # Errors
 /// Returns the failing path with a [`FormatError`] when a file cannot be read,
@@ -102,6 +106,7 @@ pub fn read_files_with_memory_budget(
     Ok(scene)
 }
 
+/// File sizes for batch grouping; an unreadable path counts as zero and fails when the batch is read.
 fn file_sizes(paths: &[PathBuf]) -> Vec<u64> {
     paths
         .iter()

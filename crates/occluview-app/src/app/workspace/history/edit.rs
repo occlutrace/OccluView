@@ -5,11 +5,13 @@ use std::collections::HashSet;
 
 use super::journal::{EntryOwner, HistoryEntry, PendingReservation};
 use super::{
-    HistoryCommandId, HistoryDirection, HistoryPayload, HistoryStepInfo, HistoryStepKind,
-    PayloadSnapshot, SceneKey, WorkspaceHistory,
+    HistoryCommandId, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepInfo,
+    HistoryStepKind, SceneKey, WorkspaceHistory,
 };
 
 impl WorkspaceHistory {
+    /// Reserves a pending layer or scene edit; `None` for other kinds, a disabled
+    /// history, or an exhausted id space. Admission is not budget-checked; commit evicts.
     pub(crate) fn push_pending_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
@@ -33,6 +35,7 @@ impl WorkspaceHistory {
         })?;
         Some(id)
     }
+
     pub(crate) fn update_pending<T: Any>(
         &mut self,
         id: HistoryCommandId,
@@ -48,6 +51,7 @@ impl WorkspaceHistory {
         self.recount_bytes();
         true
     }
+
     /// Move a pending edit into the undo timeline; `false` if absent or a transfer.
     pub(crate) fn commit_pending_edit(&mut self, id: HistoryCommandId) -> bool {
         let Some(pending) = self.pending.remove(&id) else {
@@ -76,6 +80,7 @@ impl WorkspaceHistory {
         self.trim_to_budget_keep(Some(id));
         self.entries.contains_key(&id)
     }
+
     pub(crate) fn discard_pending(&mut self, id: HistoryCommandId) -> bool {
         let Some(_pending) = self.pending.remove(&id) else {
             return false;
@@ -83,6 +88,7 @@ impl WorkspaceHistory {
         self.recount_bytes();
         true
     }
+
     /// Top of the stack, or `None` when empty or before an open checkpoint.
     pub(crate) fn top_step(
         &self,
@@ -111,16 +117,18 @@ impl WorkspaceHistory {
             participants,
         })
     }
+
     pub(crate) fn payload<T: Any>(&self, id: HistoryCommandId) -> Option<&T> {
         self.entries.get(&id)?.payload.downcast_ref::<T>()
     }
+
     /// Swap the live value with the stored payload; `None` unless the id is at the head.
     pub(crate) fn navigate_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
         direction: HistoryDirection,
         id: HistoryCommandId,
-        current: PayloadSnapshot<T>,
+        current: HistorySnapshot<T>,
     ) -> Option<T> {
         let step = self.top_step(scope, direction)?;
         if step.command_id != id
@@ -150,19 +158,14 @@ impl WorkspaceHistory {
         self.trim_to_budget_keep(Some(id));
         Some(restored)
     }
+
     /// Remove every entry and pending command owned by `scope`; `None` means standalone only.
     pub(crate) fn clear_scope(&mut self, scope: Option<SceneKey>) {
         let ids = self
             .entries
             .iter()
             .filter_map(|(id, entry)| {
-                let belongs = match (scope, entry.owner) {
-                    (None, EntryOwner::Standalone) => true,
-                    (Some(key), EntryOwner::Scene(scene)) => key == scene,
-                    (Some(key), EntryOwner::Transfer) => entry.participants.contains(&key),
-                    _ => false,
-                };
-                belongs.then_some(*id)
+                belongs_to_scope(scope, entry.owner, &entry.participants).then_some(*id)
             })
             .collect::<HashSet<_>>();
         self.remove_commands_with_linked_prefixes(ids);
@@ -171,13 +174,7 @@ impl WorkspaceHistory {
             .pending
             .iter()
             .filter_map(|(id, pending)| {
-                (match (scope, pending.owner) {
-                    (None, EntryOwner::Standalone) => true,
-                    (Some(key), EntryOwner::Scene(scene)) => key == scene,
-                    (Some(key), EntryOwner::Transfer) => pending.participants.contains(&key),
-                    _ => false,
-                })
-                .then_some(*id)
+                belongs_to_scope(scope, pending.owner, &pending.participants).then_some(*id)
             })
             .collect::<Vec<_>>();
         for id in pending_ids {
@@ -185,6 +182,7 @@ impl WorkspaceHistory {
         }
         self.trim_to_budget();
     }
+
     /// Retire a scene lifetime, releasing its edit baseline.
     pub(crate) fn close_scope(&mut self, scope: Option<SceneKey>) {
         let checkpoint_ids = self
@@ -193,10 +191,17 @@ impl WorkspaceHistory {
             .filter_map(|(id, checkpoint)| (checkpoint.scope == scope).then_some(*id))
             .collect::<Vec<_>>();
         for id in checkpoint_ids {
-            if let Some(checkpoint) = self.checkpoints.remove(&id) {
-                drop(checkpoint);
-            }
+            self.checkpoints.remove(&id);
         }
         self.clear_scope(scope);
+    }
+}
+
+fn belongs_to_scope(scope: Option<SceneKey>, owner: EntryOwner, participants: &[SceneKey]) -> bool {
+    match (scope, owner) {
+        (None, EntryOwner::Standalone) => true,
+        (Some(key), EntryOwner::Scene(scene)) => key == scene,
+        (Some(key), EntryOwner::Transfer) => participants.contains(&key),
+        _ => false,
     }
 }

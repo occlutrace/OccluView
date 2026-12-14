@@ -8,4 +8,8 @@ pub(crate) mod state;
 pub(crate) mod worker;
 
 #[cfg(test)]
+mod contract_tests;
+#[cfg(test)]
 mod render_tests;
+#[cfg(test)]
+mod test_fixtures;

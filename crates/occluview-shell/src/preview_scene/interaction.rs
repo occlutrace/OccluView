@@ -1,11 +1,13 @@
-use super::PreviewSceneState;
 use glam::{Vec2, Vec3};
 // Share the app viewport's orbit, pan and zoom mapping.
 use occluview_core::{orbit_delta_from_pointer_motion, zoom_factor_from_scroll, Camera};
-
 use occluview_core::{BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
+use super::PreviewSceneState;
+
 impl PreviewSceneState {
+    /// Orbit with the main viewer's pointer mapping; `false` when that mapping
+    /// rejects the delta.
     pub(crate) fn orbit_drag_delta(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         let Some(orbit_delta) = orbit_delta_from_pointer_motion(drag_delta_px, viewport) else {
@@ -15,15 +17,21 @@ impl PreviewSceneState {
         true
     }
 
+    /// Pan by a client-space delta in pixels with Y down; `false` for a near-zero
+    /// or non-finite delta, or a non-finite viewport.
     pub(crate) fn pan_drag(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
-        if drag_delta_px.length_squared() <= f32::EPSILON || !viewport.is_finite() {
+        if !drag_delta_px.is_finite()
+            || drag_delta_px.length_squared() <= f32::EPSILON
+            || !viewport.is_finite()
+        {
             return false;
         }
         self.camera.pan_screen(drag_delta_px, viewport);
         true
     }
 
+    /// Zoom by a wheel scroll in points; `false` when the factor is 1.0.
     pub(crate) fn zoom_scroll(&mut self, scroll_y: f32) -> bool {
         let scale = zoom_factor_from_scroll(scroll_y);
         if (scale - 1.0).abs() <= f32::EPSILON {
@@ -33,7 +41,8 @@ impl PreviewSceneState {
         true
     }
 
-    /// Recenter and refit onto the scene bounds. Returns `false` for an empty scene.
+    /// Recenter and refit onto the scene bounds without changing the orientation.
+    /// Refits the eye distance and clip planes. Returns `false` for an empty scene.
     pub(crate) fn fit_view(&mut self) -> bool {
         let bbox = self.scene.bbox();
         if bbox.is_empty() {
@@ -53,6 +62,8 @@ impl PreviewSceneState {
         true
     }
 
+    /// Focus on the first visible surface under `pointer_px`, else on the entrance
+    /// point of the scene box; `false` when the ray misses both.
     pub(crate) fn focus_pointer(&mut self, pointer_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         let Some((origin, direction)) = viewport_ray(&self.camera, viewport, pointer_px) else {
@@ -128,6 +139,22 @@ mod tests {
         assert!(state.orbit_drag_delta(Vec2::new(28.0, 22.0), [320, 180]));
         assert!(state.pan_drag(Vec2::new(18.0, -12.0), [320, 180]));
         assert!(state.zoom_scroll(-120.0));
+    }
+
+    #[test]
+    fn pan_drag_ignores_a_non_finite_delta() {
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+        let before = state.camera;
+
+        assert!(
+            !state.pan_drag(Vec2::new(f32::NAN, 0.0), [320, 180]),
+            "a non-finite drag delta must not report a camera change"
+        );
+        assert_eq!(
+            state.camera, before,
+            "a non-finite drag delta must leave the camera unchanged"
+        );
     }
 
     #[test]

@@ -1,8 +1,10 @@
 //! Bounded copies of shell-provided streams into memory.
 //!
-//! `read_capped_stream` stops at `max_bytes`, or one byte past it to report
-//! [`StreamRead::OverCap`]. `read_capped_stream_until` also checks its deadline
-//! before each chunk, so a read in progress may finish after it.
+//! Reading stops at `max_bytes`, or one byte past it when the stream continues; a
+//! crossing is reported as [`StreamRead::OverCap`]. A source that declares a length
+//! above `max_bytes` is reported as `OverCap` without reading, with the declared
+//! length. [`read_capped_stream_until`] checks its deadline before each chunk, so a
+//! read in progress may finish after it.
 
 use std::time::Instant;
 
@@ -11,14 +13,14 @@ use std::time::Instant;
 pub enum StreamRead {
     /// The stream ended at or below `max_bytes`; holds every byte read.
     Complete(Vec<u8>),
-    /// The cap was crossed; `byte_len` reports the declared length or the crossing.
+    /// The declared length or the read crossed the cap.
     OverCap {
         /// Declared length when it exceeds the cap, otherwise `max_bytes + 1`.
         byte_len: usize,
     },
     /// The reader errored, reported more bytes than requested, or `chunk_bytes` was zero.
     ReadFailed,
-    /// The deadline passed before a chunk could start.
+    /// The deadline was reached before a chunk could start.
     TimedOut,
 }
 
@@ -34,7 +36,7 @@ pub struct StreamReadBounds {
     /// Floor for the initial allocation, capped at `max_bytes`.
     pub min_buffer_bytes: usize,
     /// Upper bound on bytes requested per read; zero returns `ReadFailed` before
-    /// any read.
+    /// any read and before `declared_len` is checked.
     pub chunk_bytes: usize,
 }
 

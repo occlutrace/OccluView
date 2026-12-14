@@ -23,3 +23,21 @@ fn local_surface_accepts_a_flat_retriangulation_but_not_a_cut_across_a_ridge() {
     assert!((distance - 0.2).abs() < 1e-12);
     assert!((landing.z - 0.1).abs() < 1e-12);
 }
+
+#[test]
+fn local_surface_refuses_a_face_after_its_capacity_is_full() {
+    use super::super::remesh::LocalSurface;
+    let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
+    let mut patch = LocalSurface::new();
+    assert!(
+        patch.nearest(DVec3::ZERO).is_none(),
+        "an empty patch has no landing point"
+    );
+    for face in 0..32 {
+        assert!(patch.push(face, corners));
+    }
+    assert!(
+        !patch.push(32, corners),
+        "a full patch refuses another face"
+    );
+}

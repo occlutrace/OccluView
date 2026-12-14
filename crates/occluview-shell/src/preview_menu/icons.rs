@@ -1,7 +1,7 @@
-//! CPU rasteriser for the Explorer preview context-menu icons. Each glyph becomes
-//! a white straight-alpha mask that the Windows layer tints with the menu-text colour.
+//! CPU rasterizer for the Explorer preview context-menu icons. Each glyph becomes
+//! a white straight-alpha mask that the Windows layer tints with the menu-text color.
 
-// Cast-heavy rasteriser: pixel-index and float casts are intentional here.
+// Cast-heavy rasterizer with short math names: the casts and the six-argument distance call are intentional.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -24,7 +24,7 @@ pub(crate) enum PreviewMenuIcon {
 }
 
 impl PreviewMenuIcon {
-    /// Rasterise this glyph to a top-down straight-RGBA buffer of `size_px * size_px * 4` bytes.
+    /// Rasterize this glyph to a top-down straight-RGBA buffer of `size_px * size_px * 4` bytes; `size_px` is clamped to at least 1.
     pub(crate) fn rasterize(self, size_px: u32) -> Vec<u8> {
         let mut raster = Raster::new(size_px.max(1) as usize);
         self.paint(&mut raster);

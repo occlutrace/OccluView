@@ -1,7 +1,10 @@
+//! Input fixtures for the `render_thumb` tests: binary STL, OBJ, PLY and GLB bytes,
+//! temp-file writers, and the outlier mesh used by the framing tests.
+
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use glam::Vec3;
@@ -463,6 +466,28 @@ pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
         .map_or(0, |duration| duration.as_nanos());
     let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
     fs::write(&path, bytes).expect("write mixed folder fixture");
+    path
+}
+
+/// Write `obj` as `mesh.obj`, a `material.mtl` naming `image.png`, and `image.png` holding
+/// `image_bytes` under `root`; creates `root` and returns the OBJ path.
+pub(super) fn write_obj_bundle(root: &Path, obj: &[u8], image_bytes: &[u8]) -> PathBuf {
+    fs::create_dir_all(root).expect("create OBJ fixture directory");
+    fs::write(root.join("material.mtl"), b"newmtl Dental\nmap_Kd image.png\n")
+        .expect("write OBJ material");
+    fs::write(root.join("image.png"), image_bytes).expect("write OBJ image");
+    let path = root.join("mesh.obj");
+    fs::write(&path, obj).expect("write OBJ primary");
+    path
+}
+
+/// Write `ply` as `mesh.ply` next to `atlas.png` holding `atlas_bytes` under `root`;
+/// creates `root` and returns the PLY path.
+pub(super) fn write_ply_bundle(root: &Path, ply: &[u8], atlas_bytes: &[u8]) -> PathBuf {
+    fs::create_dir_all(root).expect("create PLY fixture directory");
+    fs::write(root.join("atlas.png"), atlas_bytes).expect("write PLY atlas");
+    let path = root.join("mesh.ply");
+    fs::write(&path, ply).expect("write PLY primary");
     path
 }
 

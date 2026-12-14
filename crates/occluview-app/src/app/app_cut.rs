@@ -118,7 +118,7 @@ impl SceneContext<'_> {
                     .contains(point))
                 || super::contact::bar::occupied_contact_bar_rect(ctx, self.scene_key)
                     .is_some_and(|rect| rect.contains(point))
-                || super::contact::bar::contact_details_rect(ctx, self.scene_key)
+                || super::contact::details::contact_details_rect(ctx, self.scene_key)
                     .is_some_and(|rect| rect.contains(point))
                 || ctx
                     .layer_id_at(point)
@@ -482,7 +482,7 @@ mod tests {
                             super::super::workspace::id::SceneKey::INITIAL,
                         )
                         .expect("bar drawn");
-                        let details = super::super::contact::bar::contact_details_rect(
+                        let details = super::super::contact::details::contact_details_rect(
                             &ctx,
                             super::super::workspace::id::SceneKey::INITIAL,
                         )
@@ -499,7 +499,7 @@ mod tests {
                             .expect("live test scene")
                             .viewport_press_owned(&ctx, &response, details.center()));
                     } else {
-                        assert!(super::super::contact::bar::contact_details_rect(
+                        assert!(super::super::contact::details::contact_details_rect(
                             &ctx,
                             super::super::workspace::id::SceneKey::INITIAL
                         )
@@ -643,7 +643,7 @@ mod tests {
 
         let (mut app, base) = flat_sculpt_fixture();
         let ctx = egui::Context::default();
-        crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_mm(
+        crate::mesh_editor::overlay::set_sculpt_radius_mm(
             &ctx,
             super::super::workspace::id::SceneKey::INITIAL,
             SculptTip::Ball,

@@ -104,7 +104,7 @@ mod tests {
 
     use super::*;
     use crate::app::app_test_support::test_app;
-    use crate::edit_mode::undo_snapshot::StructuralHistoryStep;
+    use crate::edit_mode::StructuralHistoryStep;
     use glam::{Affine3A, Vec3};
     use occluview_core::{Mesh, SceneMesh, UnitInterpretation, Vertex};
 

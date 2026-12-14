@@ -13,16 +13,16 @@ use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 use occluview_core::SceneMeshId;
 
-pub(super) struct HistoryNavigationRollback<'a> {
-    pub(super) history_id: u64,
-    pub(super) before: &'a TransferRecord,
-    pub(super) working: &'a TransferRecord,
-    pub(super) applied: MoveDirection,
-    pub(super) rekeyed: bool,
+struct HistoryNavigationRollback<'a> {
+    history_id: u64,
+    before: &'a TransferRecord,
+    working: &'a TransferRecord,
+    applied: MoveDirection,
+    rekeyed: bool,
 }
 
 impl OccluViewApp {
-    /// Undo or redo the active scene's journal head; transfers move both documents.
+    /// Undo or redo the head step of `scene_key`'s timeline; a transfer step moves both documents.
     pub(in crate::app) fn navigate_workspace_history(
         &mut self,
         scene_key: SceneKey,
@@ -84,7 +84,11 @@ impl OccluViewApp {
 
         self.navigate_transfer_history(step.command_id, direction)
     }
-    #[allow(clippy::too_many_lines)]
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "undo and redo share one staged rollback path"
+    )]
     fn navigate_transfer_history(
         &mut self,
         history_id: u64,
@@ -323,6 +327,7 @@ impl OccluViewApp {
         );
         Ok(())
     }
+
     fn rollback_history_navigation(&mut self, rollback: HistoryNavigationRollback<'_>) {
         let _ = self.apply_transfer_transaction(rollback.working, opposite(rollback.applied));
         if rollback.rekeyed {
@@ -346,6 +351,7 @@ impl OccluViewApp {
                 *stored = rollback.before.clone();
             });
     }
+
     pub(super) fn resync_scenes_after_transfer(
         &mut self,
         source: SceneKey,

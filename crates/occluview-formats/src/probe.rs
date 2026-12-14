@@ -2,7 +2,8 @@
 
 use crate::error::FormatError;
 
-/// Mesh container format recognized by the readers.
+/// Mesh container format reported by [`probe`] and [`by_extension`]; a kind may
+/// still be deferred by the importer.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
     /// Binary or ASCII STL.
@@ -13,7 +14,7 @@ pub enum FormatKind {
     Obj,
     /// glTF JSON or the GLB binary container.
     Gltf,
-    /// 3MF ZIP package.
+    /// 3MF ZIP package, recognized but not read by this build.
     Threemf,
     /// ASCII or binary OFF.
     Off,
@@ -39,10 +40,13 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
 /// # Errors
 /// Returns [`FormatError::Unsupported`] when neither magic nor extension names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
-    // A binary STL header may begin with a BOM; strip it only for text signatures.
+    // A leading BOM is metadata before either a text signature or a binary STL header.
     let text_magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
 
     if crate::stl::binary_layout_matches(magic) {
+        return Ok(FormatKind::Stl);
+    }
+    if text_magic.len() != magic.len() && crate::stl::binary_layout_matches(text_magic) {
         return Ok(FormatKind::Stl);
     }
     let magic = text_magic;
@@ -131,6 +135,27 @@ mod tests {
     }
 
     #[test]
+    fn probe_recognizes_ascii_stl_solid_magic() {
+        assert_eq!(
+            probe(None, b"solid example\nfacet normal 0 0 1\n").unwrap(),
+            FormatKind::Stl
+        );
+    }
+
+    #[test]
+    fn probe_recognizes_off_magic() {
+        assert_eq!(probe(None, b"OFF\n3 1 0\n").unwrap(), FormatKind::Off);
+    }
+
+    #[test]
+    fn probe_recognizes_json_after_leading_whitespace() {
+        assert_eq!(
+            probe(None, b" \n\t{\"asset\": {}}").unwrap(),
+            FormatKind::Gltf
+        );
+    }
+
+    #[test]
     fn probe_falls_back_to_extension_when_magic_silent() {
         let magic = [0u8; 100];
         assert!(
@@ -151,6 +176,17 @@ mod tests {
         let label = b"OccluTrace Native binary STL";
         header[..label.len()].copy_from_slice(label);
         let bytes = occluview_core::test_support::binary_stl_with_header(&header, &[[0.0; 12]]);
+        assert_eq!(
+            probe(Some("ply"), &bytes).unwrap(),
+            FormatKind::Stl,
+            "magic-first must beat the .ply extension"
+        );
+    }
+
+    #[test]
+    fn probe_detects_bom_prefixed_binary_stl_before_a_wrong_extension() {
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice(&occluview_core::test_support::binary_stl(&[[0.0; 12]]));
         assert_eq!(
             probe(Some("ply"), &bytes).unwrap(),
             FormatKind::Stl,

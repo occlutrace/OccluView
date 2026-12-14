@@ -12,9 +12,11 @@ fn repo_file(path: &str) -> String {
 }
 
 fn registry_key<'a, 'input>(document: &'a Document<'input>, key: &str) -> Option<Node<'a, 'input>> {
+    // The package installs perMachine, so every shell key is under HKLM.
     document.descendants().find(|node| {
         node.is_element()
             && node.tag_name().name() == "RegistryKey"
+            && node.attribute("Root") == Some("HKLM")
             && node
                 .attribute("Key")
                 .is_some_and(|value| expand_wix_value(document, value) == key)
@@ -90,6 +92,56 @@ fn registry_string_value(registry: &str, key: &str, name: &str) -> Option<String
 
 fn progid_extension(extension: &str) -> String {
     extension.to_ascii_uppercase()
+}
+
+fn smoke_script_array(source: &str, name: &str) -> Vec<String> {
+    let opening = format!("${name} = @(");
+    let mut lines = source.lines();
+    let Some(assignment) = lines.find(|line| line.trim().starts_with(opening.as_str())) else {
+        panic!("the smoke must assign ${name} as an array");
+    };
+    let mut body = assignment
+        .trim()
+        .strip_prefix(opening.as_str())
+        .expect("the array opens on its assignment line")
+        .to_owned();
+    while !body.trim_end().ends_with(')') {
+        let Some(line) = lines.next() else {
+            panic!("the smoke array ${name} is closed");
+        };
+        body.push_str(line.trim());
+    }
+    body.trim_end_matches(')')
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(|value| value.trim().to_owned())
+        .collect()
+}
+
+fn smoke_script_map(source: &str, name: &str) -> Vec<(String, String)> {
+    let opening = format!("${name} = @{{");
+    let mut lines = source.lines();
+    let Some(_opening_line) = lines.find(|line| line.trim() == opening.as_str()) else {
+        panic!("the smoke must assign {name} as a map");
+    };
+    let mut entries = Vec::new();
+    for line in lines {
+        let trimmed = line.trim();
+        if trimmed == "}" {
+            break;
+        }
+        if !trimmed.is_empty() {
+            let (key, value) = trimmed
+                .split_once('=')
+                .expect("the smoke map entry assigns a value");
+            entries.push((
+                key.trim().trim_matches('"').to_owned(),
+                value.trim().trim_matches('"').to_owned(),
+            ));
+        }
+    }
+    entries
 }
 
 fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
@@ -192,13 +244,10 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
         assert_supported_registry_entry(&wix, extension);
     }
 
-    assert!(OFFERED_ONLY_EXTENSIONS.is_empty());
-    for extension in SUPPORTED_EXTENSIONS {
-        assert!(
-            owns_extension(extension),
-            "every supported extension must be owned while OFFERED_ONLY_EXTENSIONS is empty"
-        );
-    }
+    assert!(
+        OFFERED_ONLY_EXTENSIONS.is_empty(),
+        "every supported extension must be owned by the shell"
+    );
     assert!(
         registry_key(
             &wix,
@@ -256,6 +305,28 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
     }
 }
 
+#[test]
+fn open_with_lists_cover_every_supported_extension() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let manual = repo_file("install/occluview-shell-registration.reg");
+    let key = "Software\\Classes\\Applications\\occluview.exe\\SupportedTypes";
+    let manual_key = "HKEY_CLASSES_ROOT\\Applications\\occluview.exe\\SupportedTypes";
+    for extension in SUPPORTED_EXTENSIONS {
+        let name = format!(".{extension}");
+        assert_eq!(
+            registry_value(&wix, key, Some(name.as_str())).as_deref(),
+            Some(""),
+            "the MSI Open with list offers {name}"
+        );
+        assert_eq!(
+            registry_string_value(&manual, manual_key, name.as_str()).as_deref(),
+            Some(""),
+            "the manual registration Open with list offers {name}"
+        );
+    }
+}
+
 /// The installer's icon entries and this crate's declared list are
 /// independent, so the test detects drift between them.
 #[test]
@@ -283,6 +354,106 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
         shipped, declared,
         "the installer ships a DefaultIcon for exactly the declared extensions"
     );
+}
+
+#[test]
+fn msi_lifecycle_smoke_lists_every_supported_extension() {
+    let source = repo_file("install/test-msi-lifecycle.ps1");
+
+    let supported: Vec<String> = SUPPORTED_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "supportedExtensions"),
+        supported,
+        "the smoke must check every supported extension"
+    );
+
+    let owned: Vec<String> = SUPPORTED_EXTENSIONS
+        .iter()
+        .filter(|extension| owns_extension(extension))
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "ownedExtensions"),
+        owned,
+        "the smoke must own exactly the extensions this crate owns"
+    );
+
+    let offered: Vec<String> = OFFERED_ONLY_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "offeredOnlyExtensions"),
+        offered,
+        "the smoke must offer exactly the offered-only extensions"
+    );
+
+    let prog_ids = smoke_script_map(&source, "formatProgIds");
+    for extension in SUPPORTED_EXTENSIONS {
+        let prog_id = format!("MeshFile.{}", progid_extension(extension));
+        let actual = prog_ids
+            .iter()
+            .find_map(|(key, value)| (key.as_str() == *extension).then_some(value.as_str()));
+        assert_eq!(
+            actual,
+            Some(prog_id.as_str()),
+            "the smoke must map {extension} to {prog_id}"
+        );
+    }
+
+    let friendly_names = smoke_script_map(&source, "formatFriendlyNames");
+    for (prog_id, _) in &prog_ids {
+        let class = prog_id
+            .strip_prefix("MeshFile.")
+            .expect("the smoke ProgID names a mesh format");
+        let friendly_name = format!("{} File", class.to_ascii_uppercase());
+        let actual = friendly_names
+            .iter()
+            .find_map(|(key, value)| (key == prog_id).then_some(value.as_str()));
+        assert_eq!(
+            actual,
+            Some(friendly_name.as_str()),
+            "the smoke must name {prog_id} as {friendly_name}"
+        );
+    }
+}
+
+#[test]
+fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let sequence = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
+        .expect("the execute sequence is declared");
+    for action in [
+        "AppendPrivateVersionCandidate",
+        "AcceptPrivateVersionCandidate",
+    ] {
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
+        assert!(
+            condition.contains("$(var.IsPrivateCandidate)"),
+            "{action} must stay limited to the candidate ProductCodes"
+        );
+        assert!(
+            !condition.contains("OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED"),
+            "{action} must not depend on a UI sequence marker in the execute sequence"
+        );
+    }
 }
 
 fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
@@ -346,7 +517,10 @@ fn linux_mime_metadata_preserves_supported_types() {
 }
 
 #[cfg(target_os = "linux")]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the fixture builds a complete package tree before one checker run"
+)]
 #[test]
 fn check_deb_reports_missing_readme() {
     use std::os::unix::fs::PermissionsExt;
@@ -421,6 +595,7 @@ fn check_deb_reports_missing_readme() {
         "model-obj.svg",
         "model-gltf-binary.svg",
         "application-x-ply.svg",
+        "application-x-off.svg",
     ] {
         write_file(
             &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),
