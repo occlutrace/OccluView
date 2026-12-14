@@ -377,7 +377,7 @@ meshedit-section-sculpt = Scultura
 meshedit-cell-lasso = Lazo
 meshedit-cell-lasso-hint = Contorno libero: clic piazza punti, doppio clic chiude · Shift deseleziona
 meshedit-cell-object = Oggetto
-meshedit-cell-object-hint = Clic su un oggetto intero di un STL multiparti · Shift deseleziona
+meshedit-cell-object-hint = Clic su un oggetto intero di un STL composto da più parti · Shift deseleziona
 meshedit-cell-surface = Superficie
 meshedit-cell-surface-hint = Marca solo la superficie frontale visibile
 meshedit-cell-through = Attraverso
@@ -1010,7 +1010,7 @@ workspace-close-dialog = Prima chiudi la finestra di dialogo aperta.
 workspace-import-cancelled = Le importazioni in attesa sono state annullate alla chiusura della scena.
 
 ## Align fit outcome messages.
-align-fit-outdated = Le scansioni sono cambiate durante il confronto — ripetilo
+align-fit-outdated = Le scansioni sono cambiate durante il matching — ripetilo
 align-fit-unsure = Il matching è incerto — controllalo sulla mappa di calore
 align-input-nonfinite = Valore numerico non valido: { $field } alla posizione { $index }.
 

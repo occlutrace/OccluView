@@ -735,3 +735,71 @@ fn italian_and_brazilian_smooth_shortcut_uses_one_verb() {
     assert!(brazilian.contains("Shift reforça"), "{brazilian}");
     assert!(!brazilian.contains("Shift força"), "{brazilian}");
 }
+
+#[test]
+fn italian_fit_outdated_uses_the_matching_term() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("align-fit-outdated")
+        .expect("message is present");
+    assert!(text.contains("durante il matching"), "{text}");
+    assert!(!text.contains("confronto"), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_object_hint_names_a_multipart_stl() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("meshedit-cell-object-hint")
+        .expect("message is present");
+    assert!(italian.contains("STL composto da più parti"), "{italian}");
+    assert!(!italian.contains("multiparti"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("meshedit-cell-object-hint")
+        .expect("message is present");
+    assert!(brazilian.contains("STL com várias partes"), "{brazilian}");
+    assert!(!brazilian.contains("multipartes"), "{brazilian}");
+}
+
+#[test]
+fn brazilian_stationary_hints_name_a_stationary_click() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    let menu = catalog
+        .text("help-hint-navigation-open-the-layer-or-scene-menu-when-stationary")
+        .expect("message is present");
+    assert!(menu.contains("com clique parado"), "{menu}");
+    let undo = catalog
+        .text("help-hint-align-measure-undo-the-last-alignment-point-when-stationary")
+        .expect("message is present");
+    assert!(undo.contains("com clique parado"), "{undo}");
+    assert!(!undo.contains("ponto parado"), "{undo}");
+    let clear = catalog
+        .text("help-hint-align-measure-clear-measurements-when-stationary")
+        .expect("message is present");
+    assert!(clear.contains("com clique parado"), "{clear}");
+    assert!(!clear.contains("medições parado"), "{clear}");
+}
+
+#[test]
+fn brazilian_select_faces_first_uses_an_adverb() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("edit-select-faces-first")
+        .expect("message is present");
+    assert!(text.contains("primeiro"), "{text}");
+    assert!(!text.contains(" antes"), "{text}");
+}
+
+#[test]
+fn brazilian_gpu_failure_reports_a_problem_while_drawing() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("gpu-failed-summary")
+        .expect("message is present");
+    assert!(
+        text.contains("reportou um problema ao desenhar"),
+        "{text}"
+    );
+    assert!(!text.contains("falhou ao desenhar"), "{text}");
+}

@@ -99,8 +99,8 @@ help-hint-align-measure-switch-between-any-angle-and-90 = Alternar entre qualque
 help-hint-align-measure-rotate-a-scan-in-align-s-manual-mode = Girar um escaneamento no modo manual
 help-hint-align-measure-erase-an-align-exclusion-region = Apagar uma região de exclusão
 help-hint-align-measure-change-align-exclusion-brush-size = Mudar o tamanho do pincel de exclusão
-help-hint-align-measure-undo-the-last-alignment-point-when-stationary = Desfazer o último ponto parado
-help-hint-align-measure-clear-measurements-when-stationary = Limpar medições parado
+help-hint-align-measure-undo-the-last-alignment-point-when-stationary = Desfazer o último ponto com clique parado
+help-hint-align-measure-clear-measurements-when-stationary = Limpar medições com clique parado
 help-hint-align-measure-close-the-active-measurement-tool = Fechar a ferramenta de medição ativa
 help-hint-cut-view-plant-or-move-the-cut-disc = Plantar ou mover o disco
 help-hint-cut-view-change-disc-size = Mudar o tamanho do disco
@@ -378,7 +378,7 @@ meshedit-section-sculpt = Escultura
 meshedit-cell-lasso = Laço
 meshedit-cell-lasso-hint = Contorno livre: clique posiciona, duplo-clique fecha · Shift desmarca
 meshedit-cell-object = Objeto
-meshedit-cell-object-hint = Clique num objeto inteiro de STL multipartes · Shift desmarca
+meshedit-cell-object-hint = Clique num objeto inteiro de um STL com várias partes · Shift desmarca
 meshedit-cell-surface = Superfície
 meshedit-cell-surface-hint = Marcar só a superfície frontal visível
 meshedit-cell-through = Através
@@ -598,7 +598,7 @@ about-graphics = Gráficos: { $adapter }
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
-edit-select-faces-first = Selecione faces da malha antes
+edit-select-faces-first = Selecione faces da malha primeiro
 edit-no-changes = Sem mudanças: { $layer }
 edit-apply-failed-title = Não deu para editar a seleção
 edit-apply-failed-summary = Não deu para editar a seleção: { $detail }
@@ -878,7 +878,7 @@ loading-scene = Carregando cena…
 gpu-failed-status = O driver reportou um problema
 gpu-retry-status = Tentando gráficos de novo — se o problema continuar, salve o trabalho e reinicie o OccluView
 gpu-failed-title = Problema gráfico
-gpu-failed-summary = O driver falhou ao desenhar. A vista pode estar incompleta. Salve e reinicie se repetir.
+gpu-failed-summary = O driver reportou um problema ao desenhar. A vista pode estar incompleta. Salve e reinicie se repetir.
 align-job-align = Alinhando…
 align-job-refine = Refinando…
 align-job-measure = Medindo…
