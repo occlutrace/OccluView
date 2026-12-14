@@ -127,8 +127,9 @@ impl Meet {
     }
 }
 
-/// Plan of one seating: `rounds` rounds at each reach in order. `stop` is checked
-/// before and after every round.
+/// Plan of one seating: `rounds` rounds at each reach in order. `stop` is
+/// checked before each round and again after its pairing, where a stop discards
+/// the round.
 pub(super) struct Schedule<'a> {
     pub meet: Meet,
     /// Reaches in millimeters, applied in order.

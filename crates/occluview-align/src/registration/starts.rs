@@ -107,8 +107,8 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Proper rotations carrying the principal axes of one cloud onto the other's,
-/// so the two centers coincide.
+/// Poses turning the principal axes of `moving` onto those of `fixed` with the
+/// centers brought together; four axis-sign variants, minus any non-finite pose.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);

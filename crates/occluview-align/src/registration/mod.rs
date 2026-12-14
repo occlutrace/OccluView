@@ -35,7 +35,7 @@ pub(crate) struct SearchResult {
     /// Best first; empty only when a scan has no usable surface or the search
     /// stopped before its starts.
     pub found: Vec<SeatedPose>,
-    /// Why the search stopped early; `None` when every stage ran.
+    /// Why the search stopped or refused to start; `None` when neither happened.
     pub stopped: Option<Completion>,
     /// Eligible surface area of each scan in square mm, moving then fixed.
     pub areas: [f64; 2],
@@ -45,8 +45,9 @@ pub(crate) struct SearchResult {
     pub examined: Vec<(SeedOrigin, u32)>,
     /// Seating rounds taken over all starts.
     pub rounds: u64,
-    /// Whether each scan's indexed triangles have coherent winding and a usable
-    /// normal frame, moving then fixed; unknown when unindexed.
+    /// Whether each scan's complete triangle index has coherent winding and a
+    /// usable normal frame, moving then fixed; `None` when no complete index was
+    /// built.
     pub coherent: [Option<bool>; 2],
     /// Why the landmark fit was refused, when landmarks were given.
     pub landmark_rejection: Option<FitRejection>,

@@ -117,6 +117,8 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
+    /// Polled before feature starts, inside seating rounds, and before ranking;
+    /// support sums and pose reads never poll it.
     fn ended(&self) -> Option<Completion> {
         self.control.checkpoint(self.settings.wall_limit)
     }
