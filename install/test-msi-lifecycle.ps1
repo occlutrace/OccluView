@@ -301,6 +301,43 @@ function Assert-DiagnosticPayload {
     }
 }
 
+function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
+    $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
+    $logDirectory = Join-Path $localLow "OccluView\diagnostics"
+    $eventLog = Join-Path $logDirectory "shell-events.jsonl"
+    $legacyLog = Join-Path $logDirectory "preview-failures.jsonl"
+    $createdLog = $false
+    if (-not (Test-Path -LiteralPath $eventLog -PathType Leaf) -and
+        -not (Test-Path -LiteralPath $legacyLog -PathType Leaf)) {
+        New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+        [System.IO.File]::WriteAllText($eventLog, "")
+        $createdLog = $true
+    }
+    $destination = Join-Path $env:TEMP ("occluview-shell-collection-" + [guid]::NewGuid().ToString("N"))
+    try {
+        & (Join-Path $diagnosticDir "Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
+        $archive = @(Get-ChildItem -Path $destination -Filter "OccluView-shell-diagnostics-*.zip" -File)
+        if ($archive.Count -ne 1) {
+            throw "Expected one diagnostics archive in $destination, found $($archive.Count)."
+        }
+        $expanded = Join-Path $destination "expanded"
+        Expand-Archive -LiteralPath $archive[0].FullName -DestinationPath $expanded -Force
+        $snapshot = Join-Path $expanded "shell-registration.txt"
+        Assert-PathExists $snapshot
+        $content = Get-Content -LiteralPath $snapshot -Raw
+        foreach ($ext in $ownedExtensions) {
+            if (-not $content.Contains("SystemFileAssociations\.$ext\ShellEx")) {
+                throw "Diagnostics snapshot is missing SystemFileAssociations\.$ext\ShellEx."
+            }
+        }
+    } finally {
+        Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue
+        if ($createdLog) {
+            Remove-Item -LiteralPath $eventLog -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Find-InstalledProductCode {
     $codes = @(Find-InstalledProductCodes)
     if ($codes.Count -eq 0) {
@@ -525,6 +562,7 @@ try {
     if ($Diagnostic) {
         Assert-DiagnosticPayload
         Assert-DiagnosticSwitchUnchanged $diagnosticSwitchBefore
+        Assert-DiagnosticCollectionCoversEveryRegisteredExtension
     }
     & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
     & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid

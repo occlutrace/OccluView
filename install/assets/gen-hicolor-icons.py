@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic hicolor app-icon set for the Debian package.
+"""Hicolor app-icon set for the Debian package.
 
 Downscales the shipped 512x512 product logo (assets/occluview-logo.png)
 to every freedesktop hicolor size the .deb installs, so launchers,
 docks, and software centers find a size-appropriate icon instead of
-only a 512px file. Same inputs -> byte-identical outputs.
+only a 512px file. Output bytes are reproducible with the same Pillow version.
 
 Run (from the repository root):
     python3 install/assets/gen-hicolor-icons.py
