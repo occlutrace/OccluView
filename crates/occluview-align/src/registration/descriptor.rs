@@ -3,10 +3,11 @@
 //! histograms and stored as square roots, so squared Euclidean distance is twice
 //! the squared Hellinger distance. A block with no neighbors stays zero.
 
-use super::cloud::Cloud;
-use super::solve::positive;
 use glam::DVec3;
 use rayon::prelude::*;
+
+use super::cloud::Cloud;
+use super::solve::positive;
 
 const BINS: usize = 12;
 

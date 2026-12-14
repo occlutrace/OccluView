@@ -371,6 +371,32 @@ fn two_pairs_whose_normal_lies_along_the_segment_are_refused() {
 }
 
 #[test]
+fn two_pairs_with_contradicting_normals_are_refused_as_inconsistent() {
+    let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
+    let moving_normals = vec![DVec3::X, DVec3::Z];
+    let fixed = posed(&moving);
+    let fixed_normals = vec![
+        -pose().apply_normal(DVec3::X),
+        pose().apply_normal(DVec3::Z),
+    ];
+
+    let outcome = fit(
+        &moving,
+        &fixed,
+        Some((&moving_normals, &fixed_normals)),
+        40.0,
+    );
+
+    assert!(
+        matches!(
+            outcome,
+            Err(FitRejection::Inconsistent { error_mm }) if error_mm > 6.0
+        ),
+        "clicked normals that contradict the fitted turn must be refused: {outcome:?}"
+    );
+}
+
+#[test]
 fn two_pairs_with_a_zero_second_normal_are_refused() {
     let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
     let fixed = posed(&moving);
