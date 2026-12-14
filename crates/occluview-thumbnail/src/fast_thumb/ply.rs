@@ -196,6 +196,8 @@ fn parse_ply_ascii_color(
     Ok(Some([r, g, b, 255]))
 }
 
+/// PLY ASCII color tokens are byte values in `0..=255` or normalized floats in
+/// `0.0..=1.0`, and both become one RGBA8 channel.
 fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
     let Some(token) = token else {
         return Err(FormatError::Malformed {

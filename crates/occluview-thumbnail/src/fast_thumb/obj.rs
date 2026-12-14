@@ -185,6 +185,8 @@ fn obj_vertex_from_tokens<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Opt
     Some(vertex)
 }
 
+/// OBJ color tokens are byte values in `0..=255` or normalized floats in
+/// `0.0..=1.0`, and both become one RGBA8 channel.
 fn parse_obj_color_channel(token: &str) -> Option<u8> {
     if let Ok(value) = token.parse::<i32>() {
         return Some(value.clamp(0, 255) as u8);
