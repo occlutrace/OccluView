@@ -182,14 +182,6 @@ fn giant_and_tiny_coordinates_stay_on_plane() {
     }
 }
 
-fn variant_name(error: SectionError) -> &'static str {
-    match error {
-        SectionError::NonFinite => "NonFinite",
-        SectionError::NonUnitNormal => "NonUnitNormal",
-        SectionError::DegenerateNormal => "DegenerateNormal",
-    }
-}
-
 #[test]
 fn every_section_error_variant_renders_an_operator_message() {
     let variants = [
@@ -198,7 +190,6 @@ fn every_section_error_variant_renders_an_operator_message() {
         SectionError::DegenerateNormal,
     ];
     for variant in &variants {
-        assert!(!variant_name(*variant).is_empty());
         let message = variant.to_string();
         assert!(!message.trim().is_empty(), "empty message for {variant:?}");
         assert!(
@@ -218,4 +209,49 @@ fn near_zero_normal_is_reported_as_degenerate() {
         SectionPlane::new(Vec3::splat(1.0e-6), 0.0),
         Err(SectionError::DegenerateNormal)
     );
+}
+
+#[test]
+fn section_plane_rejects_a_non_unit_normal_and_a_non_finite_distance() {
+    assert_eq!(
+        SectionPlane::new(Vec3::new(1.0002, 0.0, 0.0), 0.0),
+        Err(SectionError::NonUnitNormal)
+    );
+    assert_eq!(
+        SectionPlane::new(Vec3::splat(1.0e-3), 0.0),
+        Err(SectionError::NonUnitNormal)
+    );
+    assert_eq!(
+        SectionPlane::new(Vec3::new(f32::NAN, 0.0, 0.0), 0.0),
+        Err(SectionError::NonFinite)
+    );
+    assert_eq!(
+        SectionPlane::new(Vec3::X, f32::INFINITY),
+        Err(SectionError::NonFinite)
+    );
+    assert!(SectionPlane::new(Vec3::X, 0.0).is_ok());
+}
+
+#[test]
+fn invalid_index_or_non_finite_vertex_skips_the_triangle() {
+    let pos = [
+        [0.0, 0.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [0.0, 2.0, 0.0],
+        [f32::NAN, 0.0, 0.0],
+    ];
+    let plane = SectionPlane::new(Vec3::X, 1.0).unwrap();
+    assert_eq!(plane_section(&pos, &[0, 1, 2], plane).polylines.len(), 1);
+    assert!(plane_section(&pos, &[0, 1, 9], plane).polylines.is_empty());
+    assert!(plane_section(&pos, &[0, 2, 3], plane).polylines.is_empty());
+}
+
+#[test]
+fn one_crossing_triangle_yields_an_open_contour() {
+    let pos = [[-1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, -1.0, 0.0]];
+    let plane = SectionPlane::new(Vec3::X, 0.0).unwrap();
+    let result = plane_section(&pos, &[0, 1, 2], plane);
+    assert_eq!(result.polylines.len(), 1);
+    assert_eq!(result.polylines[0].points.len(), 2);
+    assert!(!result.polylines[0].closed);
 }
