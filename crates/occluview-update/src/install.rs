@@ -49,7 +49,9 @@ pub fn verify_installer_with(
 ///
 /// # Errors
 ///
-/// See [`verify_installer`] and [`launch_installer`].
+/// See [`verify_installer`]; spawn failures are [`UpdateError::Io`], a
+/// non-`.pkg` macOS payload is [`UpdateError::UnsupportedInstallerFormat`], and
+/// a platform with no handoff is [`UpdateError::Unsupported`].
 pub fn verify_and_launch_installer(
     update: &AvailableUpdate,
     installer: &Path,
@@ -88,7 +90,7 @@ pub(super) fn macos_installer_command(
 /// # Errors
 ///
 /// Spawn failure, a non-`.pkg` macOS payload, or [`UpdateError::Unsupported`].
-pub fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
+fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
     #[cfg(target_os = "windows")]
     {
         windows_installer_command(installer)?

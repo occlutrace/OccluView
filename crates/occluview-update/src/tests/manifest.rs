@@ -30,6 +30,14 @@ fn version_parsing_accepts_v_prefix_and_rejects_garbage() {
 }
 
 #[test]
+fn version_parsing_trims_surrounding_whitespace() {
+    assert_eq!(
+        parse_version("  v1.2.3\n").expect("whitespace around a version"),
+        semver::Version::new(1, 2, 3)
+    );
+}
+
+#[test]
 fn manifest_parses_platform_entries() {
     let manifest: Manifest = serde_json::from_str(
         r#"{
