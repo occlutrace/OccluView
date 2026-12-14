@@ -4,6 +4,9 @@
 //! by whitespace; otherwise the binary reader. A UTF-8 BOM is ignored before the
 //! ASCII check.
 
+use crate::error::FormatError;
+use occluview_core::Mesh;
+
 /// Estimated retained bytes per triangle used by the STL memory estimates.
 pub(in crate::stl) const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
 
@@ -25,9 +28,6 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     }
     binary::estimate_peak_bytes(bytes)
 }
-
-use crate::error::FormatError;
-use occluview_core::Mesh;
 
 /// Read an STL, detecting binary or ASCII layout from the bytes.
 ///

@@ -145,6 +145,47 @@ fn new_file_collision_leaves_the_existing_export_and_no_temp_behind() {
         .all(|entry| { !entry.file_name().to_string_lossy().contains(".occluview-") }));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_new_file_export_does_not_follow_an_existing_symlink() {
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().expect("temp directory");
+    let target = directory.path().join("archive.obj");
+    let link = directory.path().join("case.obj");
+    std::fs::write(&target, b"archive").expect("seed target");
+    symlink(&target, &link).expect("create symlink");
+    let mesh = colored_uv_triangle_mesh(Some("sample")).expect("mesh");
+
+    let error = write_mesh_to_new_file(
+        &link,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect_err("a create-new export must not follow an existing symlink");
+
+    assert!(
+        matches!(
+            &error,
+            FormatError::Io(io) if io.kind() == std::io::ErrorKind::AlreadyExists
+        ),
+        "a create-new collision must be classified for retry, got {error:?}"
+    );
+    assert_eq!(
+        std::fs::read(&target).expect("read target"),
+        b"archive",
+        "the file the link points at must not receive the export"
+    );
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .expect("link metadata")
+            .file_type()
+            .is_symlink(),
+        "the existing link must survive the export"
+    );
+}
+
 // A rename would replace the link and leave the archive copy stale.
 #[cfg(unix)]
 #[test]
@@ -343,6 +384,69 @@ fn a_non_finite_position_is_rejected_before_touching_the_destination() {
     );
 
     assert!(result.is_err(), "non-finite positions are not exportable");
+    assert_eq!(std::fs::read(file.path()).expect("read destination"), seed);
+}
+
+#[test]
+fn a_non_finite_normal_is_rejected_by_an_obj_export() {
+    let file = NamedTempFile::new().expect("temp file");
+    let seed = b"previous export";
+    std::fs::write(file.path(), seed).expect("seed destination");
+    let mesh = Mesh::new_for_preview(
+        Some("bad".to_owned()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO).with_normal(glam::Vec3::Z),
+            Vertex::at(glam::Vec3::X).with_normal(glam::Vec3::new(f32::NAN, 0.0, 1.0)),
+            Vertex::at(glam::Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though its normals are not");
+
+    let result = write_mesh_overwrite(
+        file.path(),
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    );
+
+    assert!(result.is_err(), "non-finite normals are not exportable");
+    assert_eq!(std::fs::read(file.path()).expect("read destination"), seed);
+}
+
+#[test]
+fn a_non_finite_texture_coordinate_is_rejected_by_an_obj_export() {
+    let file = NamedTempFile::new().expect("temp file");
+    let seed = b"previous export";
+    std::fs::write(file.path(), seed).expect("seed destination");
+    let mesh = Mesh::new_for_preview(
+        Some("bad".to_owned()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([f32::NAN, 0.0]),
+            Vertex::at(glam::Vec3::X)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([0.0, 0.0]),
+            Vertex::at(glam::Vec3::Y)
+                .with_normal(glam::Vec3::Z)
+                .with_uv([0.0, 1.0]),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though its coordinates are not");
+
+    let result = write_mesh_overwrite(
+        file.path(),
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    );
+
+    assert!(
+        result.is_err(),
+        "non-finite texture coordinates are not exportable"
+    );
     assert_eq!(std::fs::read(file.path()).expect("read destination"), seed);
 }
 

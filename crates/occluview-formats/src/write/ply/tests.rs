@@ -347,3 +347,51 @@ fn an_exported_ply_carries_its_colour_on_the_vertices() {
     assert_eq!(read.vertices()[1].color, [0, 255, 0, 255]);
     assert_eq!(read.vertices()[2].color, [0, 0, 255, 255]);
 }
+
+#[test]
+fn ply_header_omits_payloads_the_options_exclude() {
+    let mesh = sample_point_cloud();
+    let options = MeshWriteOptions {
+        include_normals: false,
+        include_vertex_colors: false,
+        include_uvs: false,
+        include_texture: false,
+        ..MeshWriteOptions::default()
+    };
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        options,
+    )
+    .expect("write ply");
+    let header_end = bytes
+        .windows(b"end_header\n".len())
+        .position(|window| window == b"end_header\n")
+        .expect("end header");
+    let header = String::from_utf8_lossy(&bytes[..header_end]);
+    assert!(
+        !header.contains("property float nx"),
+        "no normals are written:\n{header}"
+    );
+    assert!(
+        !header.contains("property uchar red"),
+        "no colours are written:\n{header}"
+    );
+    assert!(
+        !header.contains("property float s"),
+        "no coordinates are written:\n{header}"
+    );
+    for warning in [
+        MeshWriteWarning::VertexColorsNotWritten,
+        MeshWriteWarning::UvsNotWritten,
+        MeshWriteWarning::TextureImageNotWritten,
+    ] {
+        assert!(
+            written.warnings.contains(&warning),
+            "{warning:?} must be reported: {:?}",
+            written.warnings
+        );
+    }
+}
