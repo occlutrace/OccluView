@@ -206,31 +206,3 @@ fn grid_fraction(index: usize, cells: usize, offset: f64) -> f64 {
     let u = index as f64 / cells as f64;
     u + offset * (std::f64::consts::PI * u).sin() * (1.7 * index as f64).sin() / cells as f64
 }
-
-/// Two-million-triangle plane.
-pub fn dense_stress_plane() -> SyntheticMesh {
-    let mut mesh = SyntheticMesh {
-        positions: Vec::with_capacity(3 * 1001 * 1001),
-        triangles: Vec::with_capacity(6_000_000),
-        region_ids: vec![0; 2_000_000],
-        parameters: Vec::with_capacity(1001 * 1001),
-        analytic_surface_id: 999,
-        spec: None,
-    };
-    for x in 0..=1000 {
-        for y in 0..=1000 {
-            mesh.positions
-                .extend([x as f32 * 0.04, y as f32 * 0.04, 0.]);
-            mesh.parameters
-                .push([f64::from(x) / 1000., f64::from(y) / 1000.]);
-        }
-    }
-    for x in 0..1000 {
-        for y in 0..1000 {
-            let a = (x * 1001 + y) as u32;
-            mesh.triangles
-                .extend([a, a + 1001, a + 1, a + 1, a + 1001, a + 1002]);
-        }
-    }
-    mesh
-}

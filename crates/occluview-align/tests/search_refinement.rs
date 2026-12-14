@@ -1,7 +1,8 @@
 //! Synthetic multiscale registration gates; no patient fixtures.
 //!
 //! Elapsed time is printed for diagnosis, never asserted.
-#![allow(clippy::unwrap_used, clippy::print_stdout)]
+#![expect(clippy::unwrap_used, reason = "A failed search or an empty candidate list fails the test.")]
+#![expect(clippy::print_stdout, reason = "Case diagnostics are read with --nocapture; elapsed time is never asserted.")]
 
 mod support;
 
@@ -64,8 +65,10 @@ fn observe(
 }
 
 /// Search a prepared request under the admission lock and return the best
-/// candidate's errors; `moving` supplies the probe points. Panics when the
-/// search fails or a candidate is not a finite unit rotation.
+/// candidate's errors; `moving` supplies the probe points. The wall limit is
+/// replaced by `TEST_SEARCH_SAFETY_ALLOWANCE` and one diagnostic line is
+/// printed. Panics when the search fails, the search does not return one to
+/// five candidates, or a candidate is not a finite unit rotation.
 fn observe_input(
     input: &AlignmentInput<'_>,
     moving: &SyntheticMesh,
