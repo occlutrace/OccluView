@@ -10,7 +10,7 @@ Run it with an explicit manifest and corpus directory:
 ```sh
 OCCLUVIEW_PRIVATE_MANIFEST=/private/acceptance.json \
 OCCLUVIEW_PRIVATE_CORPUS=/private/corpus \
-  scripts/validate-release-private.sh
+  scripts/validate-private-acceptance.sh
 ```
 
 The JSON document has `schema_version: 1` and a non-empty `cases` array. Each
