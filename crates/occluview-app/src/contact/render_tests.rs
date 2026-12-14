@@ -199,7 +199,35 @@ fn packed_field(signed_mm: &[f32]) -> ContactFieldTexels {
         .expect("a packed contact field has non-zero dimensions and complete texels")
 }
 
-/// Measure one pair, check the reading clinically, and write the render.
+/// Measure `subject` against `antagonist` with the default search radius and a
+/// fresh cancel flag.
+fn measure_field(
+    subject_positions: &[f32],
+    subject_indices: &[u32],
+    antagonist_positions: &[f32],
+    antagonist_indices: &[u32],
+    flatten: bool,
+) -> ContactField {
+    compute_contact_field(
+        Soup {
+            positions: subject_positions,
+            indices: subject_indices,
+            mask: None,
+        },
+        Soup {
+            positions: antagonist_positions,
+            indices: antagonist_indices,
+            mask: None,
+        },
+        ContactSettings {
+            search_radius_mm: SEARCH_RADIUS_MM,
+            flatten_patches: flatten,
+        },
+        &CancelFlag::new(),
+    )
+}
+
+/// Measure one pair, check the reading's plausibility, and write the render.
 fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
     let upper_entry = load_layer(&upper).unwrap_or_else(|| panic!("{id}: upper scan failed to load"));
     let lower_entry = load_layer(&lower).unwrap_or_else(|| panic!("{id}: lower scan failed to load"));
@@ -210,30 +238,22 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
         "{id}: both scans must carry triangles"
     );
 
-    let cancel = CancelFlag::new();
-    let measure = |flatten: bool| {
-        compute_contact_field(
-            Soup {
-                positions: &subject_positions,
-                indices: &subject_indices,
-                mask: None,
-            },
-            Soup {
-                positions: &antagonist_positions,
-                indices: &antagonist_indices,
-                mask: None,
-            },
-            ContactSettings {
-                search_radius_mm: SEARCH_RADIUS_MM,
-                flatten_patches: flatten,
-            },
-            &cancel,
-        )
-    };
-    let field = measure(false);
-    let flattened = measure(true);
+    let field = measure_field(
+        &subject_positions,
+        &subject_indices,
+        &antagonist_positions,
+        &antagonist_indices,
+        false,
+    );
+    let flattened = measure_field(
+        &subject_positions,
+        &subject_indices,
+        &antagonist_positions,
+        &antagonist_indices,
+        true,
+    );
 
-    check_clinical_sanity(id, &field, &subject_positions, &antagonist_positions);
+    check_reading_is_plausible(id, &field, &subject_positions, &antagonist_positions);
     let subject_mesh = mesh_from_positions(&subject_positions, &subject_indices)
         .unwrap_or_else(|| panic!("{id}: upper scan could not be rebuilt for rendering"));
     let antagonist_mesh = mesh_from_positions(&antagonist_positions, &antagonist_indices)
@@ -335,23 +355,12 @@ fn a_pair_that_cannot_meet_paints_nothing() {
         *value += shift;
     }
 
-    let cancel = CancelFlag::new();
-    let field = compute_contact_field(
-        Soup {
-            positions: &subject_positions,
-            indices: &subject_indices,
-            mask: None,
-        },
-        Soup {
-            positions: &antagonist_positions,
-            indices: &antagonist_indices,
-            mask: None,
-        },
-        ContactSettings {
-            search_radius_mm: SEARCH_RADIUS_MM,
-            flatten_patches: false,
-        },
-        &cancel,
+    let field = measure_field(
+        &subject_positions,
+        &subject_indices,
+        &antagonist_positions,
+        &antagonist_indices,
+        false,
     );
     assert_eq!(
         field.diagnostics.subject_measured, 0,
@@ -390,8 +399,8 @@ fn real_scan_pairs_measure_and_render_a_readable_contact_map() {
     }
 }
 
-/// Loose clinical checks: a real reading and only measured vertices painted.
-fn check_clinical_sanity(
+/// Plausibility checks: one value per vertex and only measured vertices painted.
+fn check_reading_is_plausible(
     id: &str,
     field: &ContactField,
     subject_positions: &[f32],

@@ -6,7 +6,7 @@ use occluview_contact::{
 };
 
 use super::super::SceneContext;
-use crate::contact::state::{field_value_at, reading_of};
+use crate::contact::{field_value_at, reading_of};
 use crate::ui::ui_theme;
 
 const READOUT_OFFSET: f32 = 14.0;

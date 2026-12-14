@@ -1,6 +1,5 @@
 //! State of one contact reading: pair, mode, penetration depth, stored fields,
-//! and request in flight. Re-exports the packing, readout, and selection
-//! helpers used by the app.
+//! and request in flight.
 
 use occluview_contact::{
     ContactLaw, ContactScale, ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS,
@@ -11,12 +10,6 @@ use std::sync::Arc;
 
 use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
-
-pub(crate) use super::packing::{contact_field_width, CONTACT_FIELD_TEXTURE_WIDTH};
-pub(crate) use super::readout::{field_value_at, reading_of};
-pub(crate) use super::selection::{
-    antagonist_candidates, antagonist_for, can_read_contacts, contact_job_keys,
-};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {

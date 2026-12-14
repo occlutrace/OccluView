@@ -182,11 +182,15 @@ fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
     }
 }
 
+/// Lock a worker mutex; a poisoned lock is recovered so one failed job cannot
+/// stop later ones.
 fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Handle to one worker mailbox: at most one pending preview and one latched result.
+/// Handle to one worker mailbox: at most one pending preview, which the newest
+/// submit replaces; `MAX_ACTIVE_BRIDGE_JOBS` jobs run at once on their own threads,
+/// and the newest finished result is latched for `poll`.
 pub(crate) struct BridgeSplitWorker {
     scheduler: Arc<BridgeSplitScheduler>,
     mailbox: Arc<WorkerMailbox>,
@@ -213,7 +217,8 @@ impl BridgeSplitWorker {
         Self::spawn_with_compute(compute)
     }
 
-    /// Worker with a caller-supplied preview step; `spawn` supplies the kernel and warm-up.
+    /// Worker with a caller-supplied preview step; `spawn` supplies the Bridge
+    /// Split kernel and the mesh warm-up.
     pub(super) fn spawn_with_compute<F>(compute: F) -> Self
     where
         F: Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync + 'static,
@@ -639,13 +644,13 @@ fn launch_work(
         .name("bridge-split".to_string())
         .spawn(move || match work {
             ScheduledWork::Preview(preview) => {
-                // A panicking job is reported as a stopped worker; a poisoned cache lock likewise.
+                // A caught panic becomes `WorkerStopped`; a poisoned source-cache lock does too.
                 let result = catch_unwind(AssertUnwindSafe(|| (compute)(preview.input)))
                     .unwrap_or(Err(BridgeSplitToolError::WorkerStopped));
                 scheduler.finish(worker_id, active, WorkCompletion::Preview(result));
             }
             ScheduledWork::Warm { mesh, .. } => {
-                // A panicking job is reported as a stopped worker; a poisoned cache lock likewise.
+                // A caught panic becomes `WorkerStopped`; a poisoned source-cache lock does too.
                 let result = catch_unwind(AssertUnwindSafe(|| (warm)(mesh)))
                     .unwrap_or(Err(BridgeSplitToolError::WorkerStopped));
                 scheduler.finish(worker_id, active, WorkCompletion::Warm(result));
