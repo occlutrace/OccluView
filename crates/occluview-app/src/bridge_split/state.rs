@@ -116,16 +116,20 @@ impl From<CoreBridgeSplitError> for BridgeSplitToolError {
 /// Lifecycle of one Bridge Split session.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BridgeSplitMode {
+    /// No session; the disc, preview and failure are cleared.
     #[default]
     Off,
     /// The disc follows the pointer; nothing has been planted.
     Following,
+    /// The disc is placed and a preview for the current generation is in flight.
     PlantedPending,
+    /// The newest preview is ready to apply.
     PlantedReady,
     /// The last preview or warm-up failed; a warm-up failure lasts until `start` or `cancel`.
     Failed,
 }
 
+/// A preview result and the identity of the request that produced it.
 #[derive(Clone, Debug)]
 pub(crate) struct BridgeSplitPreview {
     pub(crate) guard: BridgeSplitGuard,
@@ -194,6 +198,7 @@ impl BridgeSplitSession {
         self.failure.as_ref()
     }
 
+    /// True when a preview for the planted disc is available to apply.
     pub(crate) fn can_apply(&self) -> bool {
         matches!(self.mode, BridgeSplitMode::PlantedReady) && self.preview.is_some()
     }
