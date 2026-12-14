@@ -240,7 +240,8 @@ impl SculptSession {
         true
     }
 
-    /// Exact-position vertex on the edge's sheet that the midpoint can weld onto.
+    /// Lowest-id live group on `a_group`'s sheet at `mid`'s exact f32 position,
+    /// excluding the edge ends; `None` when no live group matches.
     fn grid_snapped_group(&self, mid: DVec3, a_group: u32, b_group: u32) -> Option<u32> {
         let mut nearby = Vec::new();
         self.brush_grid.query_radius(mid, 1e-4, &mut nearby);
@@ -261,7 +262,8 @@ impl SculptSession {
         found
     }
 
-    /// Split welded edge (a, b) at its midpoint; `None` when a child falls below the floor.
+    /// Split or weld edge (a, b) at its midpoint, returning the new or reused group;
+    /// `None` for more than two faces, an empty plan, an unusable midpoint or a low-quality child.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,
@@ -290,19 +292,10 @@ impl SculptSession {
         if let Some(existing) = snap
             .get(&position_key(mid))
             .copied()
-            .filter(|&existing| {
-                existing != a_group
-                    && existing != b_group
-                    && self.sheet_component.get(existing as usize).copied()
-                        == self.sheet_component.get(a_group as usize).copied()
-                    && self.group_is_live(existing)
-                    && self.weld_is_manifold_preserving(existing, a_group, b_group)
-            })
+            .filter(|&existing| self.weld_candidate(existing, a_group, b_group))
             .or_else(|| {
                 self.grid_snapped_group(mid, a_group, b_group)
-                    .filter(|&existing| {
-                        self.weld_is_manifold_preserving(existing, a_group, b_group)
-                    })
+                    .filter(|&existing| self.weld_candidate(existing, a_group, b_group))
             })
         {
             // Reuse a manifold-compatible group already at the midpoint.
@@ -369,7 +362,17 @@ impl SculptSession {
 }
 
 impl SculptSession {
-    /// Whether welding `existing` into the edge keeps one fan.
+    /// Whether `existing` can replace the edge as a live same-sheet group with a manifold link.
+    fn weld_candidate(&self, existing: u32, a_group: u32, b_group: u32) -> bool {
+        existing != a_group
+            && existing != b_group
+            && self.sheet_component.get(existing as usize).copied()
+                == self.sheet_component.get(a_group as usize).copied()
+            && self.group_is_live(existing)
+            && self.weld_is_manifold_preserving(existing, a_group, b_group)
+    }
+
+    /// Whether `existing` is live and either has no incident face or is adjacent to both `a` and `b`.
     fn weld_is_manifold_preserving(&self, existing: u32, a: u32, b: u32) -> bool {
         if !self.group_is_live(existing) {
             return false;
