@@ -1,4 +1,4 @@
-//! Manifest fetch, signature checks, and verified artifact download; the file is renamed only after verification.
+//! Manifest fetch, signature checks, and verified artifact download.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -80,8 +80,7 @@ pub fn download_update(
 }
 
 /// Download and verify the installer for `update` into `dest_dir` with explicit keys;
-/// a missing `dest_dir` is created. `progress` receives `(downloaded, announced_total)`,
-/// where the total is a hint that does not bound the transfer.
+/// `progress` receives `(downloaded, announced_total)`, a hint that does not bound the transfer.
 /// # Errors
 /// A missing asset, unsafe directory, bad name, oversized body, IO failure, or failed verification.
 pub fn download_with(

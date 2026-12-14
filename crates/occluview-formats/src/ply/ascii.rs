@@ -1,7 +1,6 @@
 //! PLY ASCII data reader: reads the data section into a [`Mesh`]. Face `texcoord`
-//! lists become [`FaceTexCoords`]; an unknown scalar-only element is skipped, an
-//! unknown list element refused. Integer color channels clamp to 0..=255; a float
-//! color property is ignored.
+//! lists become [`FaceTexCoords`]; unknown scalar-only elements are skipped, unknown
+//! list elements refused.
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;
@@ -116,7 +115,6 @@ where
     Ok(())
 }
 
-/// Scratch fields for one vertex row.
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
@@ -176,7 +174,6 @@ where
         return skip_element(tokens, element, "face", data_len);
     };
 
-    // Reused per row.
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
     let texcoord_prop_idx = element
@@ -212,7 +209,6 @@ where
                     coords.push(read_texcoord_token(tokens, *elem_ty, data_len)?);
                 }
             } else {
-                // Other lists (confidence, ...): discard n values.
                 let _ = elem_ty;
                 for _ in 0..n {
                     if tokens.next().is_none() {
@@ -229,7 +225,6 @@ where
     Ok(())
 }
 
-/// Read one texture-coordinate token.
 fn read_texcoord_token<'a, I>(
     tokens: &mut I,
     ty: ScalarType,
@@ -300,7 +295,6 @@ where
     Ok(())
 }
 
-/// Route one parsed property value into `fields`.
 fn apply_scalar(
     tok: &str,
     ty: ScalarType,

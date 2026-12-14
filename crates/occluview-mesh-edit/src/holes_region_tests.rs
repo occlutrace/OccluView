@@ -14,8 +14,8 @@ fn close_holes_options() -> MeshEditOptions {
     }
 }
 
-/// A flat `nu` by `nv` quad sheet without the quads `open` selects; also returns
-/// each triangle's quad.
+/// A flat `nu` by `nv` quad sheet without the quads `open` selects; returns each
+/// triangle's quad.
 fn sheet(
     nu: usize,
     nv: usize,
@@ -345,8 +345,8 @@ fn a_hole_whose_unmarked_rim_lies_inside_the_marks_box_closes() {
     assert_eq!(before - open_edges(&result.mesh), 2 * (40 + 4));
 }
 
-/// A square hole, the faces `extra` added to it, and a mark around it; also
-/// returns the sheet's triangle count.
+/// A square hole, the faces `extra` added to it, and a mark around it; returns the
+/// sheet's triangle count.
 fn hole_with(extra: &[[u32; 3]], marked: bool) -> (MeshEditBuffers, FaceSelection, usize) {
     let (mut mesh, _) = sheet(30, 30, |i, j| {
         (10..20).contains(&i) && (10..20).contains(&j)
@@ -500,8 +500,7 @@ fn teeth_the_mark_missed_go_with_the_cap() {
     assert_eq!(open_edges(&result.mesh), 4 * 30);
 }
 
-/// Largest turn in degrees between neighboring added triangles, and the vertex
-/// count added.
+/// Largest turn in degrees between neighboring added triangles, and vertices added.
 fn cap_crease(before: &MeshEditBuffers, after: &MeshEditBuffers) -> (f32, usize) {
     let had: HashSet<[u32; 3]> = before.indices.as_chunks::<3>().0.iter().copied().collect();
     let normal = |triangle: &[u32; 3]| {
