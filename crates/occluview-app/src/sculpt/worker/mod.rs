@@ -153,12 +153,14 @@ pub(crate) enum SculptWorkerInput {
 
 /// Wall-clock dose timing for dispatched dabs, in milliseconds.
 #[derive(Default)]
-pub(crate) struct DabDispatchClock {
+struct DabDispatchClock {
     last_dispatch_started_at: Option<Instant>,
 }
 
 impl DabDispatchClock {
-    pub(crate) fn next_elapsed_ms(&mut self, now: Instant) -> f64 {
+    /// Milliseconds since the previous dispatch, capped at the full-dose window;
+    /// the first dispatch reports the full window.
+    fn next_elapsed_ms(&mut self, now: Instant) -> f64 {
         let elapsed_ms = self
             .last_dispatch_started_at
             .map_or(occluview_sculpt::DWELL_FULL_DOSE_MS, |last| {
