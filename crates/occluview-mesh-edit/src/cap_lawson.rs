@@ -20,6 +20,7 @@ fn edge_key(u: usize, v: usize) -> (usize, usize) {
     (u.min(v), u.max(v))
 }
 
+/// Cap triangles with the edge-to-owner map that flip repair keeps current.
 pub(super) struct CapMesh {
     triangles: Vec<[usize; 3]>,
     owners: HashMap<(usize, usize), Vec<usize>>,
@@ -29,7 +30,7 @@ pub(super) struct CapMesh {
 
 impl CapMesh {
     #[cfg(test)]
-    pub(super) fn new(triangles: Vec<[usize; 3]>) -> Self {
+    fn new(triangles: Vec<[usize; 3]>) -> Self {
         Self::with_taken(triangles, TakenTriangles::new())
     }
 
@@ -228,6 +229,7 @@ impl CapMesh {
             let flip = match verdict {
                 CircleVerdict::Inside => true,
                 CircleVerdict::Tie => {
+                    // Prefer the shorter diagonal, but only when it is at least 0.1% shorter.
                     let old_len = quad[0].distance_squared(quad[1]);
                     let new_len = quad[2].distance_squared(quad[3]);
                     new_len < old_len * 0.999

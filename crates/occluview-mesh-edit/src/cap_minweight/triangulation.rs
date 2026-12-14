@@ -38,11 +38,10 @@ impl CoverWeight {
     }
 }
 
-/// The triangle across an edge, as a fold is taken against it: its unit
-/// normal with a zero behind it, or all zeros and a one where there is no
-/// triangle. The dot product with a triangle's doubled area vector and its
-/// length behind it is then that length times the cosine of the fold, and
-/// that length times one where nothing folds.
+/// Fold frame of the edge: the unit normal of the triangle across it with a zero w, or
+/// `Vec4::W` when there is no triangle. Dotting it with a triangle's
+/// `(doubled area vector, |doubled|)` gives `|doubled|` times the fold cosine, or
+/// `|doubled|` when nothing is across.
 fn fold_frame(normal: Vec3) -> Vec4 {
     if normal == Vec3::ZERO {
         Vec4::W

@@ -102,6 +102,8 @@ pub(super) fn clip_ears(
             if ring.len <= target {
                 break;
             }
+            // A clipped ear's neighbours wait for the next round, whose priorities come
+            // from the ring this round changed.
             let (prev, next) = (ring.prev[point], ring.next[point]);
             if [prev, point, next]
                 .iter()
