@@ -1,6 +1,8 @@
-use super::{Offscreen, RenderDeadline};
-use crate::error::RenderError;
 use std::sync::mpsc;
+
+use crate::error::RenderError;
+
+use super::{Offscreen, RenderDeadline};
 
 pub(super) fn padded_bytes_per_row(width: u32) -> u32 {
     let unpadded = width * 4;
@@ -124,8 +126,9 @@ impl Offscreen {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::*;
     use std::time::{Duration, Instant};
+
+    use super::*;
 
     #[test]
     fn pending_map_callback_returns_a_structured_deadline_error() {
