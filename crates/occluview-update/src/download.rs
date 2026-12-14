@@ -8,7 +8,8 @@ use sha2::{Digest, Sha256};
 use super::signature::verify_signature;
 use super::{
     AvailableUpdate, Manifest, PlatformArtifact, UpdateError, HTTP_TIMEOUT, MANIFEST_SCHEMA,
-    MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, PLATFORM, UPDATE_PUBKEYS,
+    MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES,
+    PLATFORM, UPDATE_PUBKEYS,
 };
 
 /// Fetch and verify the manifest; `Ok(None)` when current or newer.
@@ -41,8 +42,8 @@ pub fn check_with(
     current_version: &str,
 ) -> Result<Option<AvailableUpdate>, UpdateError> {
     let agent = agent();
-    let manifest_bytes = fetch_bytes(&agent, manifest_url, 1024 * 1024)?;
-    let signature = fetch_bytes(&agent, manifest_sig_url, 64 * 1024)?;
+    let manifest_bytes = fetch_bytes(&agent, manifest_url, MAX_MANIFEST_BYTES)?;
+    let signature = fetch_bytes(&agent, manifest_sig_url, MAX_SIGNATURE_BYTES)?;
     verify_signature(pubkeys, &manifest_bytes, &signature)?;
 
     let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
@@ -73,12 +74,14 @@ pub fn check_with(
     }))
 }
 
-/// Download the installer into `dest_dir`; `progress` gets `(bytes_downloaded, total_bytes)`.
+/// Download and verify the installer for `update` into `dest_dir`, using
+/// [`UPDATE_PUBKEYS`].
+///
+/// `progress` and the returned path follow [`download_with`].
 ///
 /// # Errors
 ///
-/// Returns [`UpdateError`] when the update has no artifact for this platform, the
-/// directory is unsafe, the transfer fails, or the hash or signature does not match.
+/// See [`download_with`].
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -87,13 +90,23 @@ pub fn download_update(
     download_with(update, UPDATE_PUBKEYS, dest_dir, progress)
 }
 
-/// Download, verify, and rename an installer into `dest_dir` using explicit keys;
-/// `progress` gets `(bytes_downloaded, total_bytes)`.
+/// Download and verify the installer for `update` into `dest_dir`, using
+/// explicit trusted keys.
+///
+/// The returned path is `dest_dir` joined with the last segment of the signed
+/// artifact URL, replacing a file of that name. `progress` receives cumulative
+/// `(bytes_downloaded, total_bytes)`; `total_bytes` is the announced
+/// `Content-Length`, `None` when the header is missing or unreadable, and a
+/// hint that does not bound the transfer.
 ///
 /// # Errors
 ///
-/// Returns [`UpdateError`] when the update has no artifact for this platform, the
-/// directory is unsafe, the transfer fails, or the hash or signature does not match.
+/// [`UpdateError::NoPlatformAsset`] without an artifact for [`PLATFORM`],
+/// [`UpdateError::BadManifest`] when the artifact URL has no plain file name,
+/// [`UpdateError::UnsafeDownloadDir`] when `dest_dir` is not private,
+/// [`UpdateError::Io`] when the directory or file cannot be written, and
+/// [`UpdateError::BadHash`] or [`UpdateError::BadSignature`] when the transfer
+/// does not verify.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],
