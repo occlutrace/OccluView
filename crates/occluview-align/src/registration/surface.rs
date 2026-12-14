@@ -92,7 +92,6 @@ pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     (area, centre)
 }
 
-/// One scan read into the work frame, with its triangles when admitted.
 pub(super) struct ReadScan {
     pub fine: Cloud,
     pub coarse: Cloud,

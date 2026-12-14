@@ -67,8 +67,7 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Submit one pointer sample. A later sample replaces the newest queued one when the
-    /// brush and clip settings match and both travel, or both are held on the same ray.
+    /// Submit one pointer sample; a matching later sample replaces the newest queued one.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;

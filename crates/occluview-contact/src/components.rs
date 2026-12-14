@@ -1,13 +1,11 @@
-//! Connected components over 3D points: penetration patches and contact
-//! clusters. Points join when a chain of hops, each at most the radius,
-//! links them; grouping is distance-based, not mesh-topological.
+//! Connected components over 3D points: penetration patches and contact clusters.
+//! Points join through hops of at most the radius, ignoring mesh topology.
 
 use std::collections::HashMap;
 
 use glam::DVec3;
 
-/// One component label per point. A non-finite or non-positive radius, or a
-/// non-finite point, makes every point its own component.
+/// Component label per point; a bad radius or point makes every point its own component.
 pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usize>, usize) {
     let count = points.len();
     if count == 0 {
@@ -51,8 +49,7 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
     (labels, total)
 }
 
-/// Whether `delta` is within `radius` in Euclidean distance. The axis bound
-/// also keeps the squared length finite at extreme coordinates.
+/// Whether `delta` is within `radius`; the axis bound keeps the squared length finite.
 fn within_radius(delta: DVec3, radius: f64) -> bool {
     delta.abs().max_element() <= radius && (delta / radius).length_squared() <= 1.0
 }
@@ -168,7 +165,6 @@ fn cells_touch(points: &[DVec3], left: &[usize], right: &[usize], radius: f64) -
     })
 }
 
-/// The root of `node`, halving the path on the way up.
 fn find(parent: &mut [usize], mut node: usize) -> usize {
     while parent.get(node).copied().unwrap_or(node) != node {
         let Some(grandparent) = parent

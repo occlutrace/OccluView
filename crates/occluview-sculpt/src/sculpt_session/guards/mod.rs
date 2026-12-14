@@ -10,13 +10,11 @@ mod triangle;
 
 const MAX_ROLLBACK_WAVES: usize = 24;
 
-/// Smallest allowed area ratio in rollback, split and remesh checks.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 
 /// One-sided draw floor, in mm squared of doubled area.
 pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 
-/// Face-normal/view cosine magnitude below which a face counts as edge-on.
 pub(super) const EDGE_ON_COS: f64 = 0.15;
 
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
@@ -31,8 +29,7 @@ impl SculptSession {
         }
     }
 
-    /// Clamp an Erode target so wallward motion stops at the wall reserve.
-    /// The whole step scales, so tangential motion survives.
+    /// Clamp an Erode target at the wall reserve; the whole step scales, so tangential motion survives.
     pub(super) fn guard_remove_wall(
         &mut self,
         group: u32,

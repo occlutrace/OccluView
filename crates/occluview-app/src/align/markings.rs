@@ -29,7 +29,6 @@ pub(crate) enum MaskCommand {
     FitEverywhere,
     FitNowhere,
     InvertMarkings,
-    /// Keep only a disc of surface at each arrow end as the matching region.
     MarkAutomatic,
 }
 
@@ -178,7 +177,6 @@ impl Markings {
         let mut touched = std::mem::take(&mut self.side_mut(side).touched);
         let mut owned = self.side_mut(side).take_for_edit(mesh.identity());
         touched.clear();
-        // The dab holds the only reference, so Arc::make_mut edits in place.
         let changed = apply_brush(
             Arc::make_mut(&mut owned).as_mut_slice(),
             mesh.positions,

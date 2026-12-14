@@ -24,7 +24,6 @@ pub(super) struct PendingEntry {
     pub(super) kind: HistoryStepKind,
     pub(super) payload: Box<dyn HistoryPayload>,
     pub(super) bytes: usize,
-    /// Oldest-command removals reserved during transfer preflight.
     pub(super) eviction_plan: Vec<HistoryCommandId>,
 }
 

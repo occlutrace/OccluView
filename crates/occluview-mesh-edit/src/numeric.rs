@@ -1,8 +1,5 @@
-//! Numeric helpers shared by the cap, hole and bridge-split modules.
-
 use glam::Vec3;
 
-/// A count as `f32`; exact through 2^24.
 pub(crate) fn count_as_f32(count: usize) -> f32 {
     count
         .to_le_bytes()
@@ -25,7 +22,6 @@ pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
     (u, v)
 }
 
-/// Narrow a finite `f64` to `f32`; callers range-check the value first.
 #[expect(clippy::cast_possible_truncation)]
 pub(crate) fn finite_f64_to_f32(value: f64) -> f32 {
     debug_assert!(value.is_finite());

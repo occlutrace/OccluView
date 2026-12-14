@@ -61,7 +61,6 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Whether any live layer moved from its session pose.
     pub(super) fn align_session_moved(&self) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;

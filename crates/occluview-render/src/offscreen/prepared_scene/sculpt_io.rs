@@ -19,7 +19,7 @@ impl PreparedScene {
         self.entries.iter_mut().find(|entry| entry.topology == *topology)
     }
 
-    /// Overwrite the vertex buffer of the first entry matching `topology`; `false` if no match or count differs.
+    /// Overwrite the first `topology` match's vertices; `false` on no match or a count mismatch.
     pub fn write_entry_vertices(
         &self,
         renderer: &Renderer,
@@ -92,7 +92,7 @@ impl PreparedScene {
         true
     }
 
-    /// Apply `delta` to the first `topology` match; `None` on no match, non-triangle mesh, or invalid delta.
+    /// Apply `delta` to the first `topology` match; `None` on no match or an invalid delta.
     pub fn write_entry_sculpt_delta(
         &mut self,
         renderer: &Renderer,
@@ -108,7 +108,7 @@ impl PreparedScene {
             .write_sculpt_delta(renderer.device(), renderer.queue(), delta, entry.wireframe)
     }
 
-    /// Replace sculpt buffers from the live arrays; `None` on no match, non-triangle mesh, or invalid data.
+    /// Replace sculpt buffers from the live arrays; `None` on no match or invalid data.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,

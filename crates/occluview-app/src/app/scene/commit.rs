@@ -80,8 +80,7 @@ impl DocumentState {
 }
 
 impl SceneContext<'_> {
-    /// Install `draft` as the live scene, or clear when it is empty. `previous_scene`
-    /// supplies source paths by layer ID or lineage root; `None` gives empty paths.
+    /// Install `draft` as the live scene, or clear when it is empty; `previous_scene` supplies source paths.
     pub(in crate::app) fn commit_structural_scene(
         &mut self,
         previous_scene: Option<&Scene>,

@@ -37,7 +37,6 @@ fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
     }
 }
 
-/// One raycast's mesh input, visibility limits and running best hit.
 struct RayTest<'mesh, 'state, 'planes> {
     verts: &'mesh [f32],
     tris: &'mesh [u32],

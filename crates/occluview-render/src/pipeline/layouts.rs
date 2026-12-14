@@ -38,7 +38,7 @@ pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     })
 }
 
-/// Sculpt brush uniform layout (group 3 of the Sculpt feedback pass).
+/// Sculpt brush uniform layout (group 3, Sculpt feedback pass).
 pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview sculpt brush layout"),

@@ -1,5 +1,4 @@
-//! Surface sculpting kernel for dental scan meshes: `f32` millimeters in, `f64` geometry.
-//! The crate owns no UI, renderer or file format.
+//! Surface sculpting kernel: `f32` millimeters in, `f64` geometry; no UI, renderer or file format.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]

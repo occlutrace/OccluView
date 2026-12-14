@@ -34,7 +34,6 @@ struct CollapseRemoval {
     tail_groups: [u32; 3],
 }
 
-/// A collapsing edge after its landing point and survivor are chosen.
 struct CollapseSite {
     a: u32,
     b: u32,
@@ -46,7 +45,6 @@ struct CollapseSite {
     survivor_material: Option<DVec3>,
 }
 
-/// The two faces across a collapsing edge and its opposite corners.
 struct CollapseEdge {
     t0: u32,
     t1: u32,

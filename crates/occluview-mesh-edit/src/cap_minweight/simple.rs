@@ -4,8 +4,7 @@ const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
 const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 200_000_000;
 
-/// Whether the closed polyline has no crossing or mid-segment contact; fewer
-/// than four points are simple. Exhausting the pair budget reports not simple.
+/// Whether the closed polyline has no crossing or mid-segment contact; budget exhaustion returns false.
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
     if n < 4 {
@@ -23,7 +22,6 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     for i in 0..n {
         let (a0, a1) = (points[i], points[(i + 1) % n]);
         for j in (i + 2)..n {
-            // Adjacent segments share an endpoint; the last wraps to segment 0.
             if i == 0 && j == n - 1 {
                 continue;
             }
@@ -35,7 +33,6 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
             let local_scale = edge_len[i].min(edge_len[j]);
             let threshold = local_scale * RIM_PROXIMITY_FRACTION;
             if segment_distance(a0, a1, b0, b1) < threshold {
-                // Coincident endpoints are seam data; only mid-segment contact is damage.
                 let endpoint_touch = a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1;
                 if !endpoint_touch {
                     return false;

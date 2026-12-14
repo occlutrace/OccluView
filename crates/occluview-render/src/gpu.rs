@@ -1,5 +1,4 @@
-//! GPU mesh: vertex and index buffers from `occluview_core::Mesh`. The CPU
-//! `Vertex` is `#[repr(C)]` and cast directly to the WGSL layout.
+//! GPU mesh buffers from `occluview_core::Mesh`; the CPU `Vertex` matches the WGSL layout.
 
 use occluview_core::{Mesh, MeshKind, Vertex};
 
