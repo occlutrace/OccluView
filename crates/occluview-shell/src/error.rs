@@ -28,16 +28,8 @@ impl From<occluview_thumbnail::ThumbnailError> for ShellError {
 }
 
 #[cfg(test)]
-mod error_contract {
+mod tests {
     use super::*;
-
-    fn variant_name(error: &ShellError) -> &'static str {
-        match error {
-            ShellError::Format(_) => "Format",
-            ShellError::Render(_) => "Render",
-            ShellError::Platform(_) => "Win32",
-        }
-    }
 
     #[test]
     fn every_shell_error_variant_renders_an_operator_message() {
@@ -49,7 +41,6 @@ mod error_contract {
             ShellError::Platform("the shell call failed".to_string()),
         ];
         for variant in &variants {
-            assert!(!variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(

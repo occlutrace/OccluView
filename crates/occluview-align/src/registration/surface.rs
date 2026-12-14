@@ -3,12 +3,12 @@
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use occluview_geometry::surface::{BuildOutcome, GeometryControl};
+use occluview_geometry::surface::{BuildOutcome, GeometryControl, Soup};
 
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
-use crate::{MeshInput, RegionPolicy, SurfaceIndex};
+use crate::{MeshInput, SurfaceIndex};
 
 /// Work-frame origin and cloud spacings shared by both scans.
 #[derive(Clone, Copy, Debug)]
@@ -20,16 +20,20 @@ pub(super) struct Layout {
     pub fine_mm: f64,
     /// Coarse cloud spacing in millimeters.
     pub coarse_mm: f64,
-    /// Triangle eligibility for both scans.
-    pub regions: RegionPolicy,
 }
 
-/// Eligible triangles in world with `origin` subtracted. An out-of-range vertex
-/// id increments `omitted`; a masked, non-finite, or partial triangle is skipped
-/// without counting.
+/// Whether every corner index lies inside `soup` and is unmasked.
+fn triangle_eligible(soup: Soup<'_>, corners: [u32; 3]) -> bool {
+    corners.iter().all(|&corner| {
+        (corner as usize) < soup.vertex_count() && !soup.is_excluded(corner as usize)
+    })
+}
+
+/// Eligible triangles in world with `origin` subtracted. A triangle naming an
+/// out-of-range vertex id increments `omitted`; a masked or non-finite triangle
+/// is skipped without counting.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
-    regions: RegionPolicy,
     origin: DVec3,
     omitted: &'a mut usize,
     normal_matrix: Option<DMat3>,
@@ -47,7 +51,9 @@ fn world_triangles<'a>(
                 *omitted += 1;
                 return None;
             }
-            crate::mask::eligible_region(mesh.soup, *ids, regions)?;
+            if !triangle_eligible(mesh.soup, *ids) {
+                return None;
+            }
             let local = [
                 vertex_at(mesh.soup.positions, ids[0] as usize)?,
                 vertex_at(mesh.soup.positions, ids[1] as usize)?,
@@ -88,12 +94,10 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
 }
 
 /// Eligible area in square millimeters and its area-weighted center in world
-/// millimeters; masked and non-finite triangles are skipped.
-pub(super) fn area_and_centre(mesh: MeshInput<'_>, regions: RegionPolicy) -> (f64, DVec3) {
+/// millimeters; masked, non-finite, and zero-area triangles are skipped.
+pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
-    for ([first, second, third], _) in
-        world_triangles(mesh, regions, DVec3::ZERO, &mut omitted, None)
-    {
+    for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {
         let piece = (second - first).cross(third - first).length() * 0.5;
         if piece.is_finite() && piece > 0. {
             area += piece;
@@ -112,7 +116,7 @@ pub(super) struct ReadScan {
     /// Triangles dropped for naming a missing vertex.
     pub omitted: usize,
     exact: Option<SurfaceIndex>,
-    /// Memory and lifetime admission for `exact`.
+    /// Admission and work control for building and querying `exact`.
     admission: GeometryControl,
 }
 
@@ -125,7 +129,7 @@ impl ReadScan {
         let mut gather = CloudBuilder::new(layout.fine_mm);
         let normal_matrix = authored_normal_matrix(mesh.world_from_local.matrix3);
         for (corners, normal) in
-            world_triangles(mesh, layout.regions, layout.origin, &mut omitted, normal_matrix)
+            world_triangles(mesh, layout.origin, &mut omitted, normal_matrix)
         {
             gather.add_triangle_with_normal(corners, normal);
         }
@@ -165,10 +169,9 @@ impl ReadScan {
     }
 }
 
-/// At most `most` probes at an even stride, each at a point's anchor position
-/// with `stride` times the point's area; a `most` of zero still yields one probe.
-/// The last probe also carries a full stride, so the sampled area can exceed the
-/// cloud area.
+/// One probe per `stride` cloud points: the selected point's anchor and `stride`
+/// times its area. A `most` of zero yields one probe for a non-empty cloud; the
+/// last probe carries a full stride, so the sampled area can exceed the cloud area.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -185,8 +188,8 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
-/// Stride that keeps [`probes`] to at most `most` points; a `most` of zero gives
-/// one point for a non-empty cloud.
+/// Step over `cloud.points` for a probe budget of `most`; zero yields one probe
+/// for a non-empty cloud.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }
@@ -201,7 +204,6 @@ mod tests {
             origin: DVec3::new(1., 2., 3.),
             fine_mm: 0.3,
             coarse_mm: 1.,
-            regions: RegionPolicy::AllEligible,
         }
     }
 
@@ -246,7 +248,7 @@ mod tests {
             world_from_local: DAffine3::from_translation(DVec3::new(10., 0., 0.)),
             revision: 0,
         };
-        let (area, centre) = area_and_centre(mesh, RegionPolicy::AllEligible);
+        let (area, centre) = area_and_centre(mesh);
         assert!((area - 0.5).abs() < 1e-12);
         assert!(centre.distance(DVec3::new(10. + 1. / 3., 1. / 3., 0.)) < 1e-12);
         let admission = SearchControl::default().surface_control(&SearchSettings::default());
@@ -295,5 +297,12 @@ mod tests {
             1,
             "a zero budget keeps one probe"
         );
+    }
+
+    #[test]
+    fn an_empty_cloud_yields_no_probes() {
+        let empty = CloudBuilder::new(0.5).finish();
+        assert!(probes(&empty, 0).is_empty());
+        assert!(probes(&empty, 10).is_empty());
     }
 }

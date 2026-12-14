@@ -1,11 +1,12 @@
-//! Tests for the Sculpt cursor field and tool geometry.
+//! Tests for the Sculpt cursor field, strength curve and tool geometry.
+
+use std::mem::size_of;
 
 use super::{
-    cylinder_geometry, sculpt_footprint_field, sculpt_surface_light_intensity, sculpt_tool_length,
+    unit_tube_geometry, sculpt_footprint_field, sculpt_surface_light_intensity, sculpt_tool_length,
     SculptBrushUniform, SculptFeedbackStyle, SculptTipStamp, SculptToolShape, SculptToolUniform,
     SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
 };
-use std::mem::size_of;
 
 #[test]
 fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {
@@ -13,7 +14,7 @@ fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {
     assert_eq!(size_of::<SculptToolUniform>(), 96);
 }
 
-/// Brightest at the centre, zero at and beyond 1 r.
+/// Brightest at the center, zero at and beyond 1 r.
 #[test]
 fn ball_footprint_fades_from_the_centre_to_the_rim() {
     let field = |radius_share: f32| {
@@ -122,7 +123,7 @@ fn cursor_feedback_styles_have_stable_gpu_tags() {
 
 #[test]
 fn tool_geometry_is_open_and_uses_bounded_static_buffers() {
-    let (vertices, indices) = cylinder_geometry();
+    let (vertices, indices) = unit_tube_geometry();
     assert_eq!(vertices.len(), 32 * 4);
     assert_eq!(indices.len(), 32 * 6);
     assert!(vertices.iter().all(|vertex| {

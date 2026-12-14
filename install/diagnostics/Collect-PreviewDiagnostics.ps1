@@ -10,8 +10,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# No elevation: the only reads are OccluView's LocalLow logs and its own
-# registration keys.
+# No elevation: the only reads are OccluView's LocalLow logs, its CLSID keys,
+# and the extension ShellEx keys that can list any registered handler.
 $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
 $diagnosticDirectory = Join-Path $localLow "OccluView\diagnostics"
 $eventLog = Join-Path $diagnosticDirectory "shell-events.jsonl"
@@ -30,7 +30,7 @@ $extensions = @(".stl", ".ply", ".obj", ".glb", ".off")
 
 New-Item -ItemType Directory -Path $DestinationDirectory -Force | Out-Null
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$staging = Join-Path ([IO.Path]::GetTempPath()) "occluview-shell-diagnostics-$stamp"
+$staging = Join-Path ([IO.Path]::GetTempPath()) ("occluview-shell-diagnostics-" + [guid]::NewGuid().ToString("N"))
 $archive = Join-Path $DestinationDirectory "OccluView-shell-diagnostics-$stamp.zip"
 
 function Add-RegistryQuery {
@@ -46,7 +46,13 @@ function Add-RegistryQuery {
     if (-not [string]::IsNullOrWhiteSpace($View)) {
         $arguments += $View
     }
-    $result = & reg.exe @arguments 2>&1
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $result = & reg.exe @arguments 2>&1
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
     foreach ($line in $result) {
         $Writer.WriteLine($line)
     }
@@ -54,7 +60,7 @@ function Add-RegistryQuery {
 }
 
 try {
-    New-Item -ItemType Directory -Path $staging -Force | Out-Null
+    New-Item -ItemType Directory -Path $staging | Out-Null
     foreach ($log in $availableLogs) {
         Copy-Item -LiteralPath $log -Destination (Join-Path $staging (Split-Path -Leaf $log)) -Force
     }

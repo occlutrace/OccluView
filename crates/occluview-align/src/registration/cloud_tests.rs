@@ -97,6 +97,16 @@ fn nearest_agrees_with_a_full_scan() {
 }
 
 #[test]
+fn equal_distances_resolve_to_the_lower_ordinal() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::new(0., 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    gather.add(DVec3::new(2., 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+
+    assert_eq!(cloud.nearest(DVec3::new(1., 0., 0.), 2.), Some((0, 1.)));
+}
+
+#[test]
 fn surface_distance_reads_the_offset_over_the_patch_only() {
     let cloud = sheet(0.5);
     let over = cloud.surface_distance(DVec3::new(5.1, 5.2, 0.3), 0.5);
@@ -139,4 +149,16 @@ fn non_finite_samples_are_dropped() {
     gather.add(DVec3::new(f64::INFINITY, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
     assert_eq!(gather.area(), 0.);
     assert!(gather.finish().points.is_empty());
+}
+
+#[test]
+fn a_wide_extent_grows_the_cell_until_the_grid_fits() {
+    let mut gather = CloudBuilder::new(1.);
+    let far = DVec3::new(1e8, 0., 0.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    gather.add(far, DVec3::Z, 1., far);
+    let cloud = gather.finish();
+
+    assert_eq!(cloud.nearest(DVec3::ZERO, 1.), Some((0, 0.)));
+    assert_eq!(cloud.nearest(far, 1.), Some((1, 0.)));
 }

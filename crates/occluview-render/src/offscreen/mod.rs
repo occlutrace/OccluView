@@ -8,6 +8,11 @@
 //! the software fallback, and the `_with_deadline` methods bound the render and
 //! readback with a [`RenderDeadline`].
 
+use glam::Vec3;
+use occluview_core::{MeshBuilder, Vertex};
+
+use crate::camera::GpuCamera;
+use crate::contact_texture::{inert_field_texture, white_base};
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::pipeline::Renderer;
@@ -24,22 +29,19 @@ mod targets;
 pub use adapter::{AdapterPolicy, AdapterResult};
 pub(crate) use adapter::adapter_result_for_device_type;
 pub use deadline::RenderDeadline;
-pub use prepared_scene::SculptSurfaceFeedbackRequest;
 pub use scene_types::{
     ClippedMeshRequest, ContactPaintSource, CutMeshRequest, PreparedScene,
     PreparedSceneClipRequest, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate,
-    PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry, SculptBufferUpdateStats,
-    SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate, ThumbnailSpec, ViewportSpec,
+    PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry,
+    SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
 };
-
-use targets::make_fallback_texture_bind_group;
 
 /// Render-to-texture context with a renderer and cached bind groups.
 pub struct Offscreen {
     renderer: Renderer,
     adapter_result: AdapterResult,
     mesh_bind_group: wgpu::BindGroup,
-    /// Cached group-2 fallback: white 1x1 base plus the inert contact texel.
+    /// Cached group-2 fallback: white 1x1 base, its sampler and the inert contact-field texel.
     texture_bind_group: wgpu::BindGroup,
 }
 
@@ -54,12 +56,12 @@ impl Offscreen {
         Err(RenderError::Surface(message))
     }
 
-    /// Create a headless fallback renderer; [`RenderError::NoAdapter`] without an adapter.
+    /// Create a headless renderer on the forced fallback adapter.
     ///
     /// # Errors
     ///
-    /// Returns an error when no adapter is available or the renderer cannot be initialized.
-    #[allow(clippy::unused_async)]
+    /// Returns [`RenderError::NoAdapter`] when no fallback adapter is available and
+    /// [`RenderError::Surface`] when the device or pipelines cannot be created.
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
@@ -78,7 +80,7 @@ impl Offscreen {
         .await
     }
 
-    /// Create with the caller's adapter policy; errors when none can draw inside `deadline`.
+    /// Create a renderer under the caller's adapter policy.
     ///
     /// # Errors
     ///
@@ -131,7 +133,8 @@ impl Offscreen {
             bytemuck::bytes_of(&GpuMeshUniform::identity()),
         );
         let mesh_bind_group = renderer.mesh_bind_group(&mesh_uniform_buffer);
-        let texture_bind_group = make_fallback_texture_bind_group(device, queue, &renderer);
+        let texture_bind_group =
+            make_fallback_texture_bind_group(device, queue, renderer.texture_bind_group_layout());
 
         Self {
             renderer,
@@ -145,9 +148,6 @@ impl Offscreen {
     /// is non-transparent. Returns `false` when the render fails.
     #[must_use]
     pub async fn can_draw_with_deadline(&self, deadline: RenderDeadline) -> bool {
-        use glam::Vec3;
-        use occluview_core::{MeshBuilder, Vertex};
-
         let mut builder = MeshBuilder::new();
         let a = builder.push_vertex(Vertex::at(Vec3::new(-0.8, -0.8, 0.0)).with_normal(Vec3::Z));
         let b = builder.push_vertex(Vertex::at(Vec3::new(0.8, -0.8, 0.0)).with_normal(Vec3::Z));
@@ -156,7 +156,7 @@ impl Offscreen {
         let Ok(mesh) = builder.build() else {
             return false;
         };
-        let camera = crate::GpuCamera::new(
+        let camera = GpuCamera::new(
             glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 3.0), Vec3::ZERO, Vec3::Y),
             glam::camera::rh::proj::directx::orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 10.0),
             Vec3::new(0.0, 0.0, 1.0),
@@ -192,11 +192,36 @@ impl Offscreen {
     /// Upload sources into GPU memory for repeated draws.
     #[must_use]
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
-        PreparedScene::upload(&self.renderer, sources)
+        PreparedScene::prepare(&self.renderer, sources)
     }
+}
 
-    /// Bind group layout expected by per-mesh uniforms.
-    pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
-        self.renderer.mesh_bind_group_layout()
-    }
+/// Group-2 bind group: white base, sampler, and inert contact-field texel.
+/// The layout declares all three bindings, so binding 2 is always present.
+fn make_fallback_texture_bind_group(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+) -> wgpu::BindGroup {
+    // The views keep their textures alive.
+    let (_base_texture, tex_view, sampler) = white_base(device, queue);
+    let (_field_texture, field_view) = inert_field_texture(device, queue);
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("occluview fallback texture bind group"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&tex_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(&field_view),
+            },
+        ],
+    })
 }

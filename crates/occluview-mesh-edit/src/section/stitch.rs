@@ -3,6 +3,7 @@ use glam::DVec3;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
+/// Node weld grid, in section units: coordinates round to the nearest 1e-6.
 const WELD_SCALE: f64 = 1.0e6;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -14,7 +15,8 @@ fn weld_key(point: DVec3) -> WeldKey {
     WeldKey([quant(point.x), quant(point.y), quant(point.z)])
 }
 
-/// Stitch loose segments into deterministically ordered polylines.
+/// Stitch loose segments into deterministically ordered polylines; duplicate
+/// undirected edges and segments whose welded endpoints coincide are dropped.
 pub(super) fn stitch(mut segments: Vec<Segment>) -> SectionResult {
     if segments.is_empty() {
         return SectionResult::default();

@@ -36,6 +36,18 @@ fn a_deviation_overlay_forces_unlit_vertex_colors() {
     assert_eq!(mapped.show_vertex_colors, 1);
     assert_eq!(mapped.show_texture, 0);
 
+    let mut textured = entry.clone();
+    textured.show_vertex_colors = true;
+    let textured = textured.with_overlay(
+        OverlayKind::Measured,
+        Some(std::sync::Arc::clone(&colors)),
+    );
+    let textured_mapped = super::uniform::scene_mesh_uniform(&textured);
+    assert_eq!(
+        textured_mapped.show_texture, 0,
+        "a measured map must replace a visible scan texture"
+    );
+
     let paint = entry.with_overlay(OverlayKind::Paint, Some(colors));
     let painted = super::uniform::scene_mesh_uniform(&paint);
     assert_eq!(painted.measured_map, 0, "paint must stay lit");

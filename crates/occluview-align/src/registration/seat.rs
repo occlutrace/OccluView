@@ -116,19 +116,22 @@ impl Target for Exact<'_> {
 pub(super) struct Meet {
     /// -1 when the surfaces meet facing opposite ways.
     pub sign: f64,
-    /// Least cosine between the turned moving normal and the target normal.
+    /// Smallest accepted value of `sign` times the cosine between the moving and
+    /// target normals.
     pub facing: f64,
 }
 
 impl Meet {
-    /// Whether the turned moving normal and the fixed normal face the way the surfaces meet.
+    /// Whether `sign` times the cosine between the moving and target normals is at
+    /// least `facing`.
     pub(super) fn allows(self, moving: DVec3, fixed: DVec3) -> bool {
         moving.dot(fixed) * self.sign >= self.facing
     }
 }
 
-/// Plan of one seating: `rounds` rounds at each reach in order. `stop` is checked
-/// before and after every round.
+/// Plan of one seating: `rounds` rounds at each reach in order. `stop` is
+/// checked before each round and again after its pairing, where a stop discards
+/// the round.
 pub(super) struct Schedule<'a> {
     pub meet: Meet,
     /// Reaches in millimeters, applied in order.
@@ -324,7 +327,10 @@ mod tests {
     fn bumpy(spacing: f64) -> Cloud {
         let height = |x: f64, y: f64| (x * 0.9).sin() * 1.5 + (y * 0.6).cos() * (x * 0.3).sin();
         let at = |i: usize, j: usize| {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "test grid indices are small integers"
+            )]
             let (x, y) = (i as f64 * 0.25, j as f64 * 0.25);
             DVec3::new(x, y, height(x, y))
         };
@@ -417,5 +423,35 @@ mod tests {
         let seated = seat(&all, &fixed, Rigid::IDENTITY, &plan(1., &[1.], 5, &ended));
         assert_eq!(seated.termination, RefinementTermination::Deadline);
         assert_eq!(seated.rounds, 0);
+    }
+
+    #[test]
+    fn a_stop_request_during_pairing_discards_the_round() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let fixed = bumpy(0.5);
+        let all = probes(&fixed, |_| true);
+        let asked = AtomicUsize::new(0);
+        let stop = || {
+            (asked.fetch_add(1, Ordering::Relaxed) > 0).then_some(RefinementTermination::Cancelled)
+        };
+        let start = Rigid::new(DQuat::from_rotation_z(0.02), DVec3::new(0.2, 0., 0.));
+        let seated = seat(&all, &fixed, start, &plan(1., &[1.], 3, &stop));
+        assert_eq!(seated.termination, RefinementTermination::Cancelled);
+        assert_eq!(seated.rounds, 0);
+        assert_eq!(seated.pose, start);
+    }
+
+    #[test]
+    fn support_is_zero_when_no_probe_reaches() {
+        let fixed = bumpy(0.5);
+        let all = probes(&fixed, |_| true);
+        let meet = Meet {
+            sign: 1.,
+            facing: 0.5,
+        };
+        let far = Rigid::new(DQuat::IDENTITY, DVec3::new(0., 0., 10.));
+        assert_eq!(support(&all, &fixed, far, 1., meet), 0.);
+        assert!(support(&all, &fixed, Rigid::IDENTITY, 1., meet) > 0.);
     }
 }

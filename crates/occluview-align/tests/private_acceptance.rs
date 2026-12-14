@@ -1,11 +1,8 @@
-//! Opt-in acceptance against a private corpus; ignored by default. The contract
-//! is in `private-acceptance.md`.
-#![allow(
-    clippy::expect_used,
-    clippy::panic,
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-)]
+//! Private-corpus acceptance, opt-in and ignored by default, together with the
+//! manifest, path and receipt checks that run in every test run. The acceptance
+//! contract is in `private-acceptance.md`.
+#![allow(clippy::panic, clippy::expect_used)] // a failed acceptance run must stop the harness
+#![allow(clippy::cast_possible_truncation)] // asset coordinates are narrowed to f32
 
 use std::collections::HashSet;
 use std::env;
@@ -78,6 +75,8 @@ enum ProfileSpec {
     Local,
 }
 
+/// Manifest region policy subset. This target exposes no ROI mask, so
+/// `reference_roi` is rejected at deserialization instead of running without one.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum RegionSpec {
@@ -282,7 +281,8 @@ fn overlap_fraction(metric: Metric<f64>) -> Option<f64> {
 }
 
 /// Measured Euclidean RMS and p95 in millimeters; `None` when the summary is
-/// missing, non-finite, negative, or out of order.
+/// missing or non-finite, the median or RMS is negative, or the p95 lies below
+/// the median.
 fn residual_numbers(
     metric: Metric<ResidualSummary>,
 ) -> (Option<f64>, Option<f64>) {
@@ -414,7 +414,8 @@ fn valid_relative_file(file: &str) -> bool {
 }
 
 /// Canonical path of an asset below canonical `root`; panics on traversal, a
-/// symlink component, or a missing file.
+/// symlink component, an unreadable or missing file, or a path that is not a
+/// regular file.
 fn resolve_asset(root: &Path, asset: &AssetSpec) -> PathBuf {
     let mut candidate = root.to_path_buf();
     for component in Path::new(&asset.file).components() {
@@ -457,6 +458,8 @@ fn update_field(hasher: &mut Sha256, bytes: &[u8]) {
 type SourceRecord = (String, String, [u8; 32]);
 
 /// Receipt digest over the manifest hash and each source record in manifest order.
+/// `scripts/write-private-acceptance-receipt.py` rebuilds it from the same domain
+/// tag, field order and length prefixes, so both encodings must stay identical.
 fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -> String {
     let mut hasher = Sha256::new();
     update_field(&mut hasher, b"occluview-private-acceptance-corpus-v1");
@@ -821,7 +824,7 @@ fn changing_asset_bytes_changes_content_identity_at_same_name_and_size() {
 
 #[test]
 fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
-    let result = AlignmentSearchResult {
+    let mut result = AlignmentSearchResult {
         candidates: vec![
             AlignmentCandidate {
                 id: CandidateId {
@@ -861,6 +864,14 @@ fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
     };
 
     assert!(!not_verified_candidates_pass(
+        &result,
+        Confidence::Probable,
+        "insufficient_support",
+    ));
+
+    // With the rival capped at `Ambiguous`, every candidate meets the ceiling.
+    result.candidates[1].confidence = Confidence::Ambiguous;
+    assert!(not_verified_candidates_pass(
         &result,
         Confidence::Probable,
         "insufficient_support",

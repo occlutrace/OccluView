@@ -38,6 +38,16 @@ fn broken_recognized_formats_get_the_corrupt_badge() {
 }
 
 #[test]
+fn malformed_errors_stay_corrupt_whatever_the_reader_label() {
+    let error = ThumbnailError::Format(FormatError::Malformed {
+        format: "thumbnail cache",
+        offset: 0,
+        reason: "bad header".to_string(),
+    });
+    assert_eq!(placeholder_kind_for_error(&error), PlaceholderKind::Corrupt);
+}
+
+#[test]
 fn deferred_unsupported_and_infra_failures_stay_plain() {
     let plain = [
         ThumbnailError::Format(FormatError::Deferred {

@@ -174,8 +174,12 @@ fn timed_out_thumbnail_returns_placeholder() {
         size_px: 16,
         ..Default::default()
     };
-    let pixels =
-        render_thumbnail_or_placeholder_with_timeout(None, b"not a mesh", spec, Duration::ZERO);
+    let pixels = render_thumbnail_or_placeholder_with_timeout(
+        Some("stl"),
+        &fixtures::binary_stl_cube(),
+        spec,
+        Duration::ZERO,
+    );
     assert_eq!(pixels, placeholder_thumbnail(spec));
 }
 

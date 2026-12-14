@@ -1,35 +1,36 @@
 //! Sculpt editing in the viewport: pointer input and sample retention, surface
 //! picking, cursor painting, tool arming, session preparation, and the worker bridge.
 
-#[cfg(test)]
-mod abort_tests;
 mod arming;
 #[cfg(test)]
 mod commit_tests;
 mod cursor;
 mod cursor_style;
 #[cfg(test)]
-mod cursor_tests;
+mod cursor_style_tests;
+mod dispatch;
 #[cfg(test)]
 mod dispatch_tests;
-mod dispatch;
 #[cfg(test)]
 mod export_guard_tests;
 mod geometry;
+#[cfg(test)]
+mod geometry_tests;
 mod input;
 #[cfg(test)]
 mod input_tests;
 #[cfg(test)]
 mod lifecycle_tests;
-#[cfg(test)]
-mod geometry_tests;
 mod samples;
 mod session;
 mod stroke;
 #[cfg(test)]
-mod test_support;
+mod stroke_outcome_tests;
 #[cfg(test)]
-mod wheel_tests;
+mod test_support;
+mod wheel;
 #[cfg(test)]
 mod wheel_settings_tests;
+#[cfg(test)]
+mod wheel_tests;
 mod worker;

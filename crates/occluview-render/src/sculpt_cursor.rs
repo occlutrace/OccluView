@@ -5,21 +5,19 @@
 //! The cursor is not scene geometry: it never enters picking, export, or the
 //! sculpt result.
 
-use bytemuck::{Pod, Zeroable};
-use glam::DVec3;
-use occluview_geometry::{
-    stamp_weight, CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
-};
 use std::f32::consts::TAU;
 
-pub use occluview_geometry::TipStamp as SculptTipStamp;
+use bytemuck::{Pod, Zeroable};
+use occluview_geometry::{CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE};
+
+pub(crate) use occluview_geometry::TipStamp as SculptTipStamp;
 
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
-#[allow(clippy::cast_possible_truncation)]
-pub const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+pub(crate) const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+
 /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
-#[allow(clippy::cast_possible_truncation)]
-pub const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+pub(crate) const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+
 const SEGMENTS: usize = 32;
 
 pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
@@ -69,7 +67,7 @@ pub struct SculptBrushUniform {
     pub color: [f32; 4],
     /// `0` hides the footprint, any other value draws it.
     pub visible: u32,
-    /// Width of the knife edge across its axis, as a fraction of the radius.
+    /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
     pub knife_cross_share: f32,
     /// Fraction of the radius with full cylinder weight.
     pub cylinder_plateau: f32,
@@ -87,8 +85,6 @@ pub struct SculptBrushUniform {
 
 impl SculptBrushUniform {
     /// A no-op value used when the pointer has no valid surface hit.
-    // Shared field math stays f64; only the display uniform is quantized.
-    #[allow(clippy::cast_possible_truncation)]
     #[must_use]
     pub const fn hidden() -> Self {
         Self {
@@ -111,16 +107,19 @@ impl SculptBrushUniform {
     }
 }
 
-/// CPU counterpart of the WGSL `sculpt_brush_field`: same value for a finite
-/// radius; returns 0 for a non-finite or non-positive radius.
-#[allow(clippy::cast_possible_truncation)]
+/// CPU counterpart of the WGSL `sculpt_brush_field`, evaluated in `f64`; 0 for
+/// a non-finite or non-positive radius and for a non-finite offset.
 #[must_use]
-pub fn sculpt_footprint_field(
+#[cfg(test)]
+pub(crate) fn sculpt_footprint_field(
     tip: SculptTipStamp,
     offset: [f32; 3],
     radius: f32,
     axis: [f32; 3],
 ) -> f32 {
+    use glam::DVec3;
+    use occluview_geometry::stamp_weight;
+
     if !radius.is_finite() || radius <= 0.0 {
         return 0.0;
     }
@@ -174,8 +173,8 @@ const IDENTITY: [f32; 16] = [
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct SculptToolVertex {
-    pub(crate) position: [f32; 3],
-    pub(crate) normal: [f32; 3],
+    position: [f32; 3],
+    normal: [f32; 3],
 }
 
 pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
@@ -197,7 +196,8 @@ pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
-pub(crate) fn cylinder_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
+/// Vertices and indices of the open unit tube shared by every tool profile.
+pub(crate) fn unit_tube_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
     let mut vertices = Vec::with_capacity(SEGMENTS * 4);
     let mut indices = Vec::with_capacity(SEGMENTS * 6);
     for segment in 0..SEGMENTS {
@@ -271,5 +271,6 @@ pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
 
 #[cfg(test)]
 mod tests;
+
 #[cfg(test)]
 mod gpu_tests;

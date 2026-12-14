@@ -1,10 +1,10 @@
-//! Ghost cut view: the kept side is pixel-identical with and without the ghost
-//! pass; the cut-away side is faint in the ghost render and absent in the clip.
+//! Ghost cut view: with the clip enabled the kept side stays within 6 luma of
+//! the hard clip and the cut-away side is faint; with the plane disabled the
+//! ghost path renders bit-identically to the plain viewport.
 
-// Test-only casts and short vertex names.
+// Test-only casts, expect calls, short vertex names and six-argument probes.
 #![allow(
     clippy::expect_used,
-    clippy::cast_lossless,
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -18,44 +18,13 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{
     ClipPlane, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneClipRequest,
-    PreparedSceneSource, PreparedViewportClipRequest, RenderDeadline, ThumbnailSpec, ViewportSpec,
+    PreparedSceneSource, PreparedViewportClipRequest, ThumbnailSpec, ViewportSpec,
 };
-use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+
+use common::{gpu_test_lock, identity_uniform, test_render_deadline};
 
 const SIZE: u16 = 128;
 const DARK_BG: [f64; 4] = [0.04, 0.04, 0.04, 1.0];
-
-fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("ghost-cut GPU test lock is not poisoned")
-}
-
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
-
-fn identity_uniform() -> GpuMeshUniform {
-    GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint: [1.0, 1.0, 1.0, 1.0],
-        opacity: 1.0,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
-        ..GpuMeshUniform::identity()
-    }
-}
 
 /// A warm off-white UV sphere, so the ghost's desaturation is visible.
 fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
@@ -83,7 +52,7 @@ fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
     b.build().expect("valid sphere mesh")
 }
 
-/// A UV sphere with white vertex colour, so only the texture colours it.
+/// A UV sphere with white vertex color, so only the texture colors it.
 fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
     let mut b = MeshBuilder::new();
     let white = [255, 255, 255, 255];
@@ -121,7 +90,7 @@ fn solid_texture(rgba: [u8; 4]) -> MeshTexture {
 fn textured_uniform() -> GpuMeshUniform {
     GpuMeshUniform {
         has_texture: 1,
-        ..identity_uniform()
+        ..identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0)
     }
 }
 
@@ -135,7 +104,7 @@ fn camera(eye_z: f32) -> GpuCamera {
 fn prepared(offscreen: &Offscreen, mesh: &Mesh) -> PreparedScene {
     offscreen.prepare_scene(&[PreparedSceneSource {
         mesh,
-        uniform: identity_uniform(),
+        uniform: identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0),
         visible: true,
         wireframe: false,
         contact: None,
@@ -152,7 +121,31 @@ fn prepared_textured(offscreen: &Offscreen, mesh: &Mesh) -> PreparedScene {
     }])
 }
 
-/// Mean per-channel colour (0..255) of a normalized rectangular patch.
+fn render_disabled_clip_ghost_path(
+    offscreen: &Offscreen,
+    scene: &PreparedScene,
+    camera: &GpuCamera,
+    spec: ViewportSpec,
+) -> Vec<u8> {
+    let disabled = ClipPlane::disabled();
+    pollster::block_on(
+        offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
+            PreparedViewportClipRequest {
+                scene,
+                overlay: None,
+                camera,
+                clip: &disabled,
+                spec,
+                show_ghost: true,
+                deadline: test_render_deadline(),
+            },
+        ),
+    )
+    .expect("ghost-path render")
+}
+
+/// Mean per-channel color (0..255) of a normalized rectangular patch.
+/// Panics when the normalized patch is empty.
 fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32) -> [f32; 3] {
     let size = usize::from(size);
     let (xa, xb) = ((x0 * size as f32) as usize, (x1 * size as f32) as usize);
@@ -168,9 +161,7 @@ fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32)
             count += 1;
         }
     }
-    if count == 0 {
-        return [0.0; 3];
-    }
+    assert!(count > 0, "empty pixel patch: x {xa}..{xb}, y {ya}..{yb}");
     [
         sum[0] as f32 / count as f32,
         sum[1] as f32 / count as f32,
@@ -179,6 +170,7 @@ fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32)
 }
 
 /// Mean luma (0..765) of a normalized rectangular patch of an RGBA8 image.
+/// Panics when the normalized patch is empty.
 fn region_mean_luma(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32) -> f32 {
     let size = usize::from(size);
     let (xa, xb) = ((x0 * size as f32) as usize, (x1 * size as f32) as usize);
@@ -192,11 +184,8 @@ fn region_mean_luma(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32
             count += 1;
         }
     }
-    if count == 0 {
-        0.0
-    } else {
-        sum as f32 / count as f32
-    }
+    assert!(count > 0, "empty pixel patch: x {xa}..{xb}, y {ya}..{yb}");
+    sum as f32 / count as f32
 }
 
 #[test]
@@ -284,21 +273,7 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
         background: DARK_BG,
     };
 
-    let disabled = ClipPlane::disabled();
-    let ghost_path = pollster::block_on(
-        offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
-            PreparedViewportClipRequest {
-                scene: &scene,
-                overlay: None,
-                camera: &cam,
-                clip: &disabled,
-                spec,
-                show_ghost: true,
-                deadline: test_render_deadline(),
-            },
-        ),
-    )
-    .expect("ghost-path render");
+    let ghost_path = render_disabled_clip_ghost_path(&offscreen, &scene, &cam, spec);
     let plain = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &scene,
         &cam,
@@ -434,21 +409,7 @@ fn disabled_clip_on_textured_matches_plain() {
         background: DARK_BG,
     };
 
-    let disabled = ClipPlane::disabled();
-    let ghost_path = pollster::block_on(
-        offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
-            PreparedViewportClipRequest {
-                scene: &scene,
-                overlay: None,
-                camera: &cam,
-                clip: &disabled,
-                spec,
-                show_ghost: true,
-                deadline: test_render_deadline(),
-            },
-        ),
-    )
-    .expect("ghost-path render");
+    let ghost_path = render_disabled_clip_ghost_path(&offscreen, &scene, &cam, spec);
     let plain = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &scene,
         &cam,
@@ -461,4 +422,18 @@ fn disabled_clip_on_textured_matches_plain() {
         ghost_path, plain,
         "disabled clip on a textured mesh must render identically with the ghost path"
     );
+}
+
+#[test]
+#[should_panic(expected = "empty pixel patch")]
+fn region_mean_luma_rejects_an_empty_patch() {
+    let pixels = vec![0u8; 4 * 8 * 8];
+    let _ = region_mean_luma(&pixels, 8, 0.5, 0.5, 0.0, 1.0);
+}
+
+#[test]
+#[should_panic(expected = "empty pixel patch")]
+fn region_mean_rgb_rejects_an_empty_patch() {
+    let pixels = vec![0u8; 4 * 8 * 8];
+    let _ = region_mean_rgb(&pixels, 8, 0.0, 1.0, 0.5, 0.5);
 }

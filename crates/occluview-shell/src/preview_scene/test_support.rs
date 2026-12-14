@@ -1,5 +1,12 @@
-use occluview_core::test_support::binary_stl;
 use std::fmt::Write as _;
+
+use occluview_core::test_support::binary_stl;
+
+use super::PreviewSceneState;
+
+pub(super) fn loaded_stl(bytes: &[u8], message: &str) -> PreviewSceneState {
+    PreviewSceneState::from_bytes(Some("stl"), bytes).expect(message)
+}
 
 /// One +Z-facing triangle with a vertex at the origin.
 pub(super) fn binary_stl_triangle() -> Vec<u8> {

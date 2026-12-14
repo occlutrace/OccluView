@@ -25,24 +25,24 @@ pub(super) fn restore_sculpt_preferences(
     settings: &mut crate::app_settings::Settings,
 ) {
     if !settings.remember_sculpt_brush {
-        settings.last_sculpt_tool = crate::sculpt::sculpt_tool::SculptToolKind::default();
-        settings.last_sculpt_tip = crate::sculpt::sculpt_tool::SculptTip::default();
-        super::mesh_editor_overlay::set_sculpt_tip(ctx, scene_key, settings.last_sculpt_tip);
+        settings.last_sculpt_tool = crate::sculpt::tool::SculptToolKind::default();
+        settings.last_sculpt_tip = crate::sculpt::tool::SculptTip::default();
+        super::overlay::set_sculpt_tip(ctx, scene_key, settings.last_sculpt_tip);
         return;
     }
 
     let tip = settings.last_sculpt_tip;
     let tip_index = match tip {
-        crate::sculpt::sculpt_tool::SculptTip::Ball => 0,
-        crate::sculpt::sculpt_tool::SculptTip::Knife => 1,
-        crate::sculpt::sculpt_tool::SculptTip::Cylinder => 2,
+        crate::sculpt::tool::SculptTip::Ball => 0,
+        crate::sculpt::tool::SculptTip::Knife => 1,
+        crate::sculpt::tool::SculptTip::Cylinder => 2,
     };
-    crate::mesh_editor::mesh_editor_overlay::set_sculpt_tip(ctx, scene_key, tip);
+    crate::mesh_editor::overlay::set_sculpt_tip(ctx, scene_key, tip);
     if let Some(share) = settings.sculpt_radius_share {
-        crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_share(ctx, scene_key, share);
+        crate::mesh_editor::overlay::set_sculpt_radius_share(ctx, scene_key, share);
     } else {
         // Older settings stored only millimetres; seed from the saved radius.
-        crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_mm(
+        crate::mesh_editor::overlay::set_sculpt_radius_mm(
             ctx,
             scene_key,
             tip,
@@ -50,13 +50,13 @@ pub(super) fn restore_sculpt_preferences(
         );
     }
     for (kind, strength) in [
-        crate::sculpt::sculpt_tool::SculptToolKind::AddRemove,
-        crate::sculpt::sculpt_tool::SculptToolKind::Smooth,
+        crate::sculpt::tool::SculptToolKind::AddRemove,
+        crate::sculpt::tool::SculptToolKind::Smooth,
     ]
     .into_iter()
     .zip(settings.sculpt_strengths)
     {
-        super::mesh_editor_overlay::set_sculpt_strength(ctx, scene_key, kind, strength);
+        super::overlay::set_sculpt_strength(ctx, scene_key, kind, strength);
     }
 }
 
@@ -422,8 +422,8 @@ mod tests {
     fn sculpt_preferences_restore_selected_tip_radius_and_tool_values() {
         let ctx = egui::Context::default();
         let mut settings = crate::app_settings::Settings::default();
-        settings.last_sculpt_tool = crate::sculpt::sculpt_tool::SculptToolKind::Smooth;
-        settings.last_sculpt_tip = crate::sculpt::sculpt_tool::SculptTip::Knife;
+        settings.last_sculpt_tool = crate::sculpt::tool::SculptToolKind::Smooth;
+        settings.last_sculpt_tip = crate::sculpt::tool::SculptTip::Knife;
         settings.sculpt_radii_mm = [0.75, 1.0, 0.7];
         settings.sculpt_radius_share = Some(0.155_555_56);
         settings.sculpt_strengths = [0.4, 0.3];
@@ -431,45 +431,45 @@ mod tests {
         restore_sculpt_preferences(&ctx, SceneKey::INITIAL, &mut settings);
 
         assert_eq!(
-            crate::mesh_editor::mesh_editor_overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
-            crate::sculpt::sculpt_tool::SculptTip::Knife
+            crate::mesh_editor::overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
+            crate::sculpt::tool::SculptTip::Knife
         );
         assert_eq!(
-            crate::mesh_editor::mesh_editor_overlay::sculpt_radius_mm(
+            crate::mesh_editor::overlay::sculpt_radius_mm(
                 &ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Knife
+                crate::sculpt::tool::SculptTip::Knife
             ),
             0.6,
             "the exact normalized share takes precedence over the rounded snapshots"
         );
         assert_eq!(
-            crate::mesh_editor::mesh_editor_overlay::sculpt_radius_mm(
+            crate::mesh_editor::overlay::sculpt_radius_mm(
                 &ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Ball
+                crate::sculpt::tool::SculptTip::Ball
             ),
             0.85
         );
         assert_eq!(
-            crate::mesh_editor::mesh_editor_overlay::sculpt_strength(
+            crate::mesh_editor::overlay::sculpt_strength(
                 &ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptToolKind::Smooth
+                crate::sculpt::tool::SculptToolKind::Smooth
             ),
             0.3
         );
 
         let legacy_ctx = egui::Context::default();
         let mut legacy_settings = crate::app_settings::Settings::default();
-        legacy_settings.last_sculpt_tip = crate::sculpt::sculpt_tool::SculptTip::Knife;
+        legacy_settings.last_sculpt_tip = crate::sculpt::tool::SculptTip::Knife;
         legacy_settings.sculpt_radii_mm = [0.75, 0.6, 0.5];
         restore_sculpt_preferences(&legacy_ctx, SceneKey::INITIAL, &mut legacy_settings);
         assert_eq!(
-            crate::mesh_editor::mesh_editor_overlay::sculpt_radius_mm(
+            crate::mesh_editor::overlay::sculpt_radius_mm(
                 &legacy_ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Knife
+                crate::sculpt::tool::SculptTip::Knife
             ),
             0.6,
             "legacy millimetres seed the share through the remembered tip"
@@ -479,11 +479,11 @@ mod tests {
         restore_sculpt_preferences(&ctx, SceneKey::INITIAL, &mut settings);
         assert_eq!(
             settings.last_sculpt_tool,
-            crate::sculpt::sculpt_tool::SculptToolKind::AddRemove
+            crate::sculpt::tool::SculptToolKind::AddRemove
         );
         assert_eq!(
-            crate::mesh_editor::mesh_editor_overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
-            crate::sculpt::sculpt_tool::SculptTip::Ball
+            crate::mesh_editor::overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
+            crate::sculpt::tool::SculptTip::Ball
         );
     }
 }

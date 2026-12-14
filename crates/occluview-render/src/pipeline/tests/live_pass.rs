@@ -1,9 +1,101 @@
-use super::readback::draw_sculpt_into_a_live_shaped_pass;
+use glam::Mat4;
+
+use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
+
+/// Draw Sculpt's display-only volume into a pass with this renderer's depth format
+/// and sample count and an Rgba8Unorm color target, the same attachment formats
+/// the pipeline declares.
+fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
+    let device = renderer.device();
+    let size = wgpu::Extent3d {
+        width: 32,
+        height: 24,
+        depth_or_array_layers: 1,
+    };
+    let color = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("sculpt live compatibility color"),
+        size,
+        mip_level_count: 1,
+        sample_count: renderer.sample_count(),
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let depth = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("sculpt live compatibility depth"),
+        size,
+        mip_level_count: 1,
+        sample_count: renderer.sample_count(),
+        dimension: wgpu::TextureDimension::D2,
+        format: renderer.depth_format(),
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
+    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+
+    renderer.set_camera(&GpuCamera::new(
+        Mat4::IDENTITY,
+        Mat4::IDENTITY,
+        glam::Vec3::Z,
+        glam::Vec3::ZERO,
+    ));
+    renderer.set_sculpt_tool(&SculptToolUniform {
+        model: Mat4::IDENTITY.to_cols_array(),
+        color: [0.2, 0.8, 1.0, 1.0],
+        opacity: 0.5,
+        shape: SculptToolShape::Cone as u32,
+        action: [0.0; 2],
+    });
+    let camera_bg = renderer.camera_bind_group();
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("sculpt live compatibility encoder"),
+    });
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("sculpt live compatibility pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &color_view,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(0),
+                    store: wgpu::StoreOp::Store,
+                }),
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        renderer.draw_sculpt_tool(&mut pass, &camera_bg, renderer.disabled_clip_bind_group());
+    }
+    renderer.queue().submit(std::iter::once(encoder.finish()));
+    let _ = device.poll(wgpu::PollType::wait_indefinitely());
+
+    assert_eq!(
+        renderer.take_gpu_error(),
+        None,
+        "Sculpt's live volume draw must not submit an incompatible depth pipeline"
+    );
+}
 
 /// Asserts the live pass keeps `Depth24PlusStencil8`.
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -20,10 +112,19 @@ fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let single = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
     .expect("a headless renderer");
+    single
+        .wait_for_queue_idle()
+        .expect("the headless renderer polls");
+    assert_eq!(
+        single.take_gpu_error(),
+        None,
+        "renderer construction must not record a GPU error"
+    );
     let device = std::sync::Arc::clone(&single.device);
     let queue = std::sync::Arc::clone(&single.queue);
 
@@ -72,4 +173,27 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
     .expect("a multisampled renderer");
     assert_eq!(multisampled.sample_count(), 4);
     draw_sculpt_into_a_live_shaped_pass(&multisampled);
+}
+
+#[test]
+#[allow(clippy::expect_used)]
+fn a_zero_sample_count_is_treated_as_one() {
+    let single = pollster::block_on(crate::Renderer::new_headless(
+        wgpu::TextureFormat::Rgba8Unorm,
+    ))
+    .expect("a headless renderer");
+    let clamped = crate::Renderer::with_shared_device_sample_count(
+        std::sync::Arc::clone(&single.device),
+        std::sync::Arc::clone(&single.queue),
+        wgpu::TextureFormat::Rgba8Unorm,
+        0,
+    )
+    .expect("a single-sample renderer");
+
+    assert_eq!(clamped.sample_count(), 1);
+    assert_eq!(
+        clamped.take_gpu_error(),
+        None,
+        "sample count 0 must be clamped before the pipelines are built"
+    );
 }

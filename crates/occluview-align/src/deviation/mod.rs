@@ -1,7 +1,8 @@
 //! Signed nearest-surface deviation of a moving mesh against a fixed surface.
 //!
 //! Distances are in millimeters. Under [`Orientation::Match`] a measured value is
-//! positive outside the fixed surface and negative inside; [`Orientation::Ignored`]
+//! positive on the side the fixed facet normals point to and negative on the other
+//! side; reversing the fixed triangle winding flips the sign. [`Orientation::Ignored`]
 //! stores magnitudes. Every moving vertex has an entry in [`DeviationMap`], and
 //! [`Validity`] names why a value is absent. Statistics weight measured vertices
 //! equally; colors are display-only and are not read by the statistics.
@@ -18,10 +19,10 @@ pub use stats::deviation_stats;
 /// Sign convention for a measured distance along the closest fixed feature's pseudonormal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Orientation {
-    /// Sign along that pseudonormal, so a vertex outside reads positive.
+    /// Sign along that pseudonormal: positive on the side the fixed facet normals point to.
     #[default]
     Match,
-    /// Negate that sign, so a vertex inside reads positive.
+    /// Negates that sign, so a vertex on the opposite side reads positive.
     Inverted,
     /// Use unsigned distance, so every value is non-negative.
     Ignored,
@@ -35,7 +36,8 @@ pub const NO_DATA_COLOR: [u8; 4] = [128, 128, 128, 255];
 pub enum Validity {
     /// A finite deviation was measured within the influence radius.
     Measured,
-    /// No fixed surface lies within the influence radius, or the search was cancelled.
+    /// No fixed surface lies within the influence radius, or the query was cancelled
+    /// or interrupted.
     OutOfReach,
     /// Nearest point lies on the fixed mesh rim, with the vertex not standing over it.
     BeyondBorder,
@@ -68,10 +70,11 @@ impl Default for DeviationSettings {
 /// Deviations for every moving vertex, indexed as the input mesh.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeviationMap {
-    /// Signed distance in millimeters under [`Orientation::Match`]: positive outside
-    /// the fixed surface and negative inside. [`Orientation::Inverted`] negates the
-    /// sign and [`Orientation::Ignored`] stores the unsigned distance. Entries that
-    /// were not measured are `0.0`, so check `validity` before using a value.
+    /// Signed distance in millimeters under [`Orientation::Match`]: positive on the
+    /// side the fixed facet normals point to and negative on the other side.
+    /// [`Orientation::Inverted`] negates the sign and [`Orientation::Ignored`] stores
+    /// the unsigned distance. Entries that were not measured are `0.0`, so check
+    /// `validity` before using a value.
     pub signed_mm: Vec<f32>,
     /// Why each vertex has or lacks a value; parallel to `signed_mm`.
     pub validity: Vec<Validity>,
@@ -82,7 +85,8 @@ pub struct DeviationMap {
 pub struct Unmeasured {
     /// Vertices masked out before measurement.
     pub excluded: u32,
-    /// Vertices with no surface in reach, lying beyond the border, or left unmeasured by a cancelled search.
+    /// Vertices with no surface in reach, lying beyond the border, or left unmeasured
+    /// by a cancelled or interrupted query.
     pub out_of_reach: u32,
     /// Vertices with a non-finite value, degenerate normal or non-finite distance.
     pub unusable: u32,
@@ -144,14 +148,18 @@ pub enum RampMode {
 /// Display and tolerance settings for coloring a deviation map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RampSettings {
-    /// Magnitudes at or below this value share the zero color, in millimeters: the
-    /// coolest stop in magnitude mode and the center in signed mode.
+    /// Lower end of the color range, in millimeters: magnitudes at or below it share
+    /// the zero color, the coolest stop in magnitude mode and the center in signed
+    /// mode. A positive finite `scale_mm` clamps this end into `0..=scale_mm`.
     pub min_mm: f64,
-    /// Magnitude at which the color reaches a ramp end, in millimeters; larger values clamp.
+    /// Magnitude at which the color reaches a ramp end, in millimeters; larger values
+    /// clamp. Zero, negative or non-finite `scale_mm` maps exact zero to the zero color
+    /// and every other magnitude to an end stop.
     pub scale_mm: f64,
     /// Tolerance carried from the caller's settings; the color mapping ignores it.
     pub tolerance_mm: f64,
-    /// Divide the ramp into this many equal steps; `None` or zero keeps it continuous.
+    /// Divide the magnitude range into this many equal steps; signed mode mirrors them
+    /// about zero. `None` or zero keeps the ramp continuous.
     pub bands: Option<u32>,
     /// Selects magnitude-only or signed coloring; defaults to magnitude.
     pub mode: RampMode,

@@ -1,16 +1,17 @@
 //! Retaining, flushing, and submitting sculpt samples.
 
-use super::super::{egui, mesh_editor_overlay, SceneContext};
+use super::super::{egui, overlay, SceneContext};
 use super::geometry::sculpt_target;
 use super::input::{
     pointer_changed, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
 };
 use super::stroke::{local_brush_ray_step, BrushSettings, LocalBrushRayInput};
-use crate::sculpt::sculpt_kernel::BrushRayStep;
-use crate::sculpt::sculpt_tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
+use crate::sculpt::kernel::BrushRayStep;
+use crate::sculpt::tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
 
 impl SceneContext<'_> {
-    /// Retry retained input in order; a path break is consumed before the sample after it.
+    /// Retries retained samples in order and stops at the first refused path break or step.
+    /// Returns `false` while any retained work remains.
     pub(super) fn flush_retained_sculpt_samples(&mut self) -> bool {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return self
@@ -54,7 +55,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Retain the sample when the worker queue refuses it; a full FIFO cancels the stroke.
+    /// Sends the sample now, or retains it behind earlier samples when the worker queue refuses
+    /// it. A missing worker or a full retention queue cancels the stroke and returns `Overflow`.
     pub(super) fn submit_retained_sculpt_sample(
         &mut self,
         step: BrushRayStep,
@@ -218,6 +220,7 @@ impl SceneContext<'_> {
         })
     }
 
+    /// Local ray step from the live camera and brush settings; no worker is required.
     pub(super) fn sculpt_pending_ray_step(
         &self,
         ctx: &egui::Context,
@@ -233,7 +236,7 @@ impl SceneContext<'_> {
         let bounds = self.effective_scene_bbox(scene);
         camera.fit_clip_planes_to_bbox(bounds);
         let clip_plane = self.active_viewport_clip_plane(bounds);
-        let tip = mesh_editor_overlay::sculpt_tip(ctx, self.scene_key);
+        let tip = overlay::sculpt_tip(ctx, self.scene_key);
         local_brush_ray_step(LocalBrushRayInput {
             camera: &camera,
             viewport_rect: sample.viewport_rect,
@@ -246,8 +249,8 @@ impl SceneContext<'_> {
                 tip,
                 shift: sample.shift,
                 command: sample.command,
-                radius_world_mm: mesh_editor_overlay::sculpt_radius_mm(ctx, self.scene_key, tip),
-                strength: mesh_editor_overlay::sculpt_strength(ctx, self.scene_key, sample.kind),
+                radius_world_mm: overlay::sculpt_radius_mm(ctx, self.scene_key, tip),
+                strength: overlay::sculpt_strength(ctx, self.scene_key, sample.kind),
                 hold: sample.hold,
             },
         })

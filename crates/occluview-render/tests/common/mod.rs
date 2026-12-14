@@ -8,15 +8,16 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use glam::Vec3;
+use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
+/// Edge length of the test render targets, in pixels.
 pub(crate) const SIZE: u16 = 64;
+/// Dark test background as RGBA components in `0.0..=1.0`.
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
-/// Create a private runtime dir and export it as `XDG_RUNTIME_DIR` when unset.
-///
-/// A pre-existing symlink at the path is refused before anything is created or
-/// chmodded.
+/// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
+/// when that variable is unset; other platforms do nothing.
 pub(crate) fn ensure_test_runtime_dir() {
     #[cfg(unix)]
     {
@@ -47,21 +48,31 @@ fn refuse_symlinked_runtime_dir(dir: &Path) {
 fn create_private_runtime_dir(dir: &Path) {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(dir)
-        .unwrap_or_else(|error| panic!("create test runtime dir: {error}"));
+    match std::fs::DirBuilder::new().mode(0o700).create(dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            // Another test binary of this user created it.
+            refuse_symlinked_runtime_dir(dir);
+            if !std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
+                panic!("{dir:?} exists and is not a directory");
+            }
+        }
+        Err(error) => panic!("create test runtime dir: {error}"),
+    }
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
         .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
 }
 
+/// Serialize GPU tests in one test binary.
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {
+    gpu_test_lock_for("golden-image GPU test lock is not poisoned")
+}
+
+/// Serialize GPU tests in one test binary; `message` names the poisoning failure.
+pub(crate) fn gpu_test_lock_for(message: &'static str) -> MutexGuard<'static, ()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("golden-image GPU test lock is not poisoned")
+    LOCK.get_or_init(|| Mutex::new(())).lock().expect(message)
 }
 
 pub(crate) fn test_render_deadline() -> RenderDeadline {
@@ -75,6 +86,42 @@ pub(crate) fn dark_thumbnail_spec() -> ThumbnailSpec {
     }
 }
 
+pub(crate) fn point_cloud_mesh() -> Mesh {
+    let mut builder = MeshBuilder::new();
+    for (x, y) in [
+        (-0.5, -0.5),
+        (0.5, -0.5),
+        (0.0, 0.5),
+        (-0.3, 0.0),
+        (0.3, 0.0),
+    ] {
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, 0.0)).with_normal(Vec3::Z));
+    }
+    builder.as_point_cloud().build().expect("valid point cloud")
+}
+
+/// Triangle whose UVs span the unit square.
+pub(crate) fn textured_triangle_mesh() -> Mesh {
+    let mut b = MeshBuilder::new();
+    let a = b.push_vertex(
+        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([0.0, 0.0]),
+    );
+    let c = b.push_vertex(
+        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([1.0, 0.0]),
+    );
+    let d = b.push_vertex(
+        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([0.5, 1.0]),
+    );
+    b.push_triangle(a, c, d);
+    b.build().expect("valid textured mesh")
+}
+
 pub(crate) fn camera_looking_at_origin() -> GpuCamera {
     let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO, Vec3::Y);
     let proj = glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 1.0, 0.1, 100.0);
@@ -86,30 +133,38 @@ pub(crate) fn camera_looking_at_origin() -> GpuCamera {
     )
 }
 
+/// Perspective camera on the z axis, aspect matching the 96x64 test viewport.
+pub(crate) fn camera_at(eye_z: f32) -> GpuCamera {
+    let eye = Vec3::new(0.0, 0.0, eye_z);
+    let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let proj = glam::camera::rh::proj::directx::perspective(
+        45.0_f32.to_radians(),
+        96.0 / 64.0,
+        0.1,
+        100.0,
+    );
+    GpuCamera::new(view, proj, Vec3::new(0.0, 0.0, eye_z.signum()), eye)
+}
+
+/// Identity model with `tint` and `opacity` applied.
 pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
         tint,
         opacity,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
         ..GpuMeshUniform::identity()
     }
+}
+
+pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8] {
+    let start = (y * width + x) * 4;
+    &pixels[start..start + 4]
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::refuse_symlinked_runtime_dir;
+    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
@@ -123,6 +178,29 @@ mod tests {
         std::os::unix::fs::symlink(&victim, &link).expect("create symlink");
 
         let outcome = std::panic::catch_unwind(|| refuse_symlinked_runtime_dir(&link));
+        let mode = std::fs::metadata(&victim)
+            .expect("read victim metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir(&victim);
+
+        assert!(outcome.is_err(), "a symlinked runtime dir must be refused");
+        assert_eq!(mode, 0o750, "the symlink target must keep its mode");
+    }
+
+    #[test]
+    fn create_private_runtime_dir_refuses_a_symlink_without_chmodding_the_target() {
+        let unique = format!("occluview-runtime-create-symlink-{}", std::process::id());
+        let victim = std::env::temp_dir().join(format!("{unique}-victim"));
+        let link = std::env::temp_dir().join(format!("{unique}-link"));
+        std::fs::create_dir_all(&victim).expect("create victim dir");
+        std::fs::set_permissions(&victim, std::fs::Permissions::from_mode(0o750))
+            .expect("set victim mode");
+        std::os::unix::fs::symlink(&victim, &link).expect("create symlink");
+
+        let outcome = std::panic::catch_unwind(|| create_private_runtime_dir(&link));
         let mode = std::fs::metadata(&victim)
             .expect("read victim metadata")
             .permissions()

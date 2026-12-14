@@ -1,16 +1,16 @@
-//! Painting the sculpt cursor: pose, colour, orientation and tool uniform.
+//! Painting the sculpt cursor: pose, color, orientation and tool uniform.
 //! The pose follows the pointer hit and clears on a miss.
 
-use super::super::{live_viewport, mesh_editor_overlay, SceneContext};
+use super::super::{live_viewport, overlay, SceneContext};
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
 };
 use super::geometry::{orient_tool_axis, sculpt_face_normal};
 use super::input::modifier_flags;
 use crate::app::workspace::id::SceneKey;
-use crate::sculpt::sculpt_kernel::BrushMode;
-use crate::sculpt::sculpt_tool::SculptTip;
-use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
+use crate::sculpt::kernel::BrushMode;
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptSurfaceQueryError;
 use eframe::egui;
 use glam::{DVec3, Mat4, Quat, Vec3};
 use occluview_core::{SceneMeshId, ScenePickHit};
@@ -45,15 +45,91 @@ impl SceneContext<'_> {
             self.publish_sculpt_cursor(None);
             return;
         }
-        let Some((hit, normal)) = self.sculpt_cursor_pose(ui, viewport_response) else {
+        if !viewport_response.contains_pointer() {
+            self.publish_sculpt_cursor(None);
+            return;
+        }
+        let viewport_rect = viewport_response.rect;
+        let Some(camera) = self.render.camera.as_ref() else {
             self.publish_sculpt_cursor(None);
             return;
         };
+        let Some(pointer) = ui.ctx().pointer_hover_pos() else {
+            self.publish_sculpt_cursor(None);
+            return;
+        };
+        if !viewport_rect.contains(pointer) {
+            self.publish_sculpt_cursor(None);
+            return;
+        }
         let Some(scene) = self.document.scene.as_ref() else {
             self.publish_sculpt_cursor(None);
             return;
         };
-        let Some(camera) = self.render.camera.as_ref() else {
+        let pose_id = egui::Id::new(("sculpt-cursor-surface", self.scene_key));
+        let (hit, normal) = match self.sculpt_surface_query(viewport_rect, pointer) {
+            Ok(Some((hit, local_normal))) => {
+                let Some(normal) = sculpt_face_normal(scene, &hit, camera, local_normal) else {
+                    self.publish_sculpt_cursor(None);
+                    return;
+                };
+                let Some(entry) = scene.meshes().get(hit.layer_index) else {
+                    self.publish_sculpt_cursor(None);
+                    return;
+                };
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(
+                        pose_id,
+                        CursorSurface {
+                            hit,
+                            normal,
+                            topology: entry.mesh.topology_id(),
+                        },
+                    )
+                });
+                (hit, normal)
+            }
+            Err(SculptSurfaceQueryError::Busy) => {
+                let cached = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<CursorSurface>(pose_id));
+                let cached = cached.filter(|pose| {
+                    self.sculpt_target_layer_id(scene) == Some(pose.hit.layer_id)
+                        && scene
+                            .meshes()
+                            .get(pose.hit.layer_index)
+                            .is_some_and(|entry| {
+                                entry.visible
+                                    && entry.id() == pose.hit.layer_id
+                                    && entry.mesh.topology_id() == pose.topology
+                            })
+                });
+                let Some(pose) = cached else {
+                    self.publish_sculpt_cursor(None);
+                    ui.ctx().request_repaint();
+                    return;
+                };
+                // Display only: dabs use their own captured rays, so this is not a miss.
+                ui.ctx().request_repaint();
+                (pose.hit, pose.normal)
+            }
+            Ok(None) | Err(SculptSurfaceQueryError::Unavailable) => {
+                self.publish_sculpt_cursor(None);
+                return;
+            }
+        };
+        self.publish_cursor_tool(ui, kind, hit, normal);
+    }
+
+    /// Build and publish the tool uniform for one resolved cursor pose.
+    fn publish_cursor_tool(
+        &self,
+        ui: &egui::Ui,
+        kind: SculptToolKind,
+        hit: ScenePickHit,
+        normal: Vec3,
+    ) {
+        let Some(scene) = self.document.scene.as_ref() else {
             self.publish_sculpt_cursor(None);
             return;
         };
@@ -65,10 +141,14 @@ impl SceneContext<'_> {
             self.publish_sculpt_cursor(None);
             return;
         }
+        let Some(camera) = self.render.camera.as_ref() else {
+            self.publish_sculpt_cursor(None);
+            return;
+        };
         let (shift, command) = ui.ctx().input(|input| modifier_flags(input.modifiers));
-        let tip = mesh_editor_overlay::sculpt_tip(ui.ctx(), self.scene_key);
-        let radius_world = mesh_editor_overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
-        let strength_setting = mesh_editor_overlay::sculpt_strength(ui.ctx(), self.scene_key, kind);
+        let tip = overlay::sculpt_tip(ui.ctx(), self.scene_key);
+        let radius_world = overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
+        let strength_setting = overlay::sculpt_strength(ui.ctx(), self.scene_key, kind);
         let mode = kind.brush_mode(shift, command);
         let color =
             animate_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));
@@ -80,7 +160,6 @@ impl SceneContext<'_> {
                 let local = worker.world_to_local.transform_point3(hit.point);
                 let center = DVec3::new(f64::from(local.x), f64::from(local.y), f64::from(local.z));
                 let radius_mm = f64::from(radius_world * worker.local_per_world);
-                // Priming is a cache hint; a refusal is retried by the next hover frame.
                 let _ = worker.try_prime_wall_region(center, radius_mm, 128);
             }
         }
@@ -139,74 +218,14 @@ impl SceneContext<'_> {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
 
-    /// Hover pose under the pointer; a busy worker reuses the last pose while it still fits.
-    fn sculpt_cursor_pose(
-        &self,
-        ui: &egui::Ui,
-        viewport_response: &egui::Response,
-    ) -> Option<(ScenePickHit, Vec3)> {
-        if !viewport_response.contains_pointer() {
-            return None;
-        }
-        let viewport_rect = viewport_response.rect;
-        let camera = self.render.camera.as_ref()?;
-        let pointer = ui.ctx().pointer_hover_pos()?;
-        if !viewport_rect.contains(pointer) {
-            return None;
-        }
-        let scene = self.document.scene.as_ref()?;
-        let pose_id = egui::Id::new(("sculpt-cursor-surface", self.scene_key));
-        match self.sculpt_surface_query(viewport_rect, pointer) {
-            Ok(Some((hit, local_normal))) => {
-                let normal = sculpt_face_normal(scene, &hit, camera, local_normal)?;
-                let entry = scene.meshes().get(hit.layer_index)?;
-                ui.ctx().data_mut(|data| {
-                    data.insert_temp(
-                        pose_id,
-                        CursorSurface {
-                            hit,
-                            normal,
-                            topology: entry.mesh.topology_id(),
-                        },
-                    )
-                });
-                Some((hit, normal))
-            }
-            Err(SculptSurfaceQueryError::Busy) => {
-                let pose = ui
-                    .ctx()
-                    .data(|data| data.get_temp::<CursorSurface>(pose_id));
-                let pose = pose.filter(|pose| {
-                    self.sculpt_target_layer_id(scene) == Some(pose.hit.layer_id)
-                        && scene
-                            .meshes()
-                            .get(pose.hit.layer_index)
-                            .is_some_and(|entry| {
-                                entry.visible
-                                    && entry.id() == pose.hit.layer_id
-                                    && entry.mesh.topology_id() == pose.topology
-                            })
-                });
-                // Display only: dabs use their own captured rays, so this is not a miss.
-                ui.ctx().request_repaint();
-                pose.map(|pose| (pose.hit, pose.normal))
-            }
-            Ok(None) | Err(SculptSurfaceQueryError::Unavailable) => None,
-        }
-    }
-
-    /// Publish the cursor to the live viewport, or clear it and its cached pose.
     pub(in crate::app) fn publish_sculpt_cursor(
         &self,
         cursor: Option<live_viewport::SculptCursor>,
     ) {
         if cursor.is_none() {
             self.ui.repaint_ctx.data_mut(|data| {
-                data.remove::<CursorSurface>(egui::Id::new((
-                    "sculpt-cursor-surface",
-                    self.scene_key,
-                )));
-                data.remove::<CursorAxis>(egui::Id::new(("sculpt-cursor-axis", self.scene_key)));
+                data.remove::<CursorSurface>(surface_pose_id(self.scene_key));
+                data.remove::<CursorAxis>(axis_pose_id(self.scene_key));
             });
         }
         let Some(viewport) = self.render.live_viewport.as_ref() else {
@@ -219,11 +238,19 @@ impl SceneContext<'_> {
 }
 
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
-
 /// Source opacity of the tool body; the shader adds the Fresnel rim.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
-/// Blend the washed body colour toward the full mode colour by strength.
+fn surface_pose_id(scene_key: SceneKey) -> egui::Id {
+    egui::Id::new(("sculpt-cursor-surface", scene_key))
+}
+
+fn axis_pose_id(scene_key: SceneKey) -> egui::Id {
+    egui::Id::new(("sculpt-cursor-axis", scene_key))
+}
+
+/// Blend the washed body color toward the full mode color by the square root of
+/// `strength`, clamped to `0.0..=1.0`.
 fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
     let low = sculpt_cursor_linear_rgba(color);
     let high = egui::Rgba::from(color).to_array();
@@ -243,7 +270,7 @@ fn animate_axis(
     layer: SceneMeshId,
     target: Vec3,
 ) -> Vec3 {
-    let id = egui::Id::new(("sculpt-cursor-axis", scene_key));
+    let id = axis_pose_id(scene_key);
     let now = context.input(|input| input.time);
     let previous = context.data(|data| data.get_temp::<CursorAxis>(id));
     let direction = previous

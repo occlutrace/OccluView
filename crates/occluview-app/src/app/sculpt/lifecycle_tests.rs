@@ -1,29 +1,23 @@
 #![allow(clippy::expect_used)]
 
-use super::super::*;
 use super::test_support::{
-    app_with_a_live_stroke, pump_sculpt_worker_until_idle, wait_for_worker_idle,
+    app_with_a_live_stroke, densifying_stroke, layer_mesh, pump_sculpt_worker_until_idle,
+    wait_for_worker_idle,
 };
 use crate::app::app_test_support::delivered_load;
 use crate::app::mesh_edit::export::PendingLayerExports;
+use crate::app::OccluViewApp;
+use crate::mesh_editor::overlay;
 use crate::scene_loading::SceneLoadMode;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushStroke};
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushRayStep};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptWorker;
+use eframe::egui;
 use glam::Vec3;
+use occluview_core::Camera;
 use occluview_core::test_support::coarse_ridge_mesh;
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
-use std::sync::Arc;
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 use std::time::{Duration, Instant};
-
-fn densifying_stroke() -> BrushStroke {
-    BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    }
-}
 
 #[test]
 fn sculpt_press_on_another_layer_is_ignored_after_hiding_the_edit_target() {
@@ -90,20 +84,6 @@ fn sculpt_press_on_another_layer_is_ignored_after_hiding_the_edit_target() {
     assert!(app.workspace.scenes[0].tools.sculpt.worker.is_none());
     assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
-}
-
-fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == layer_id)
-        .expect("the layer")
-        .mesh
-        .clone()
 }
 
 fn lay_densifying_dab(app: &mut OccluViewApp) {
@@ -196,7 +176,7 @@ fn wait_for_topology_delta_and_sparse_update(app: &OccluViewApp) {
             .worker
             .as_ref()
             .expect("worker");
-        if worker.has_pending_topology_delta() && worker.has_pending_sparse_update() {
+        if worker.has_pending_topology_delta() && worker.has_pending_vertex_update() {
             return;
         }
         assert!(
@@ -281,7 +261,7 @@ fn topology_deltas_flush_before_sparse_writes_and_commit_at_finish() {
             .worker
             .as_ref()
             .expect("worker")
-            .has_pending_sparse_update()
+            .has_pending_vertex_update()
     {
         app.active_context()
             .expect("live test scene")
@@ -336,7 +316,7 @@ fn topology_deltas_flush_before_sparse_writes_and_commit_at_finish() {
         "the document and worker share the committed topology identity"
     );
     assert!(
-        !worker.has_pending_sparse_update(),
+        !worker.has_pending_vertex_update(),
         "the frame must also have drained the sparse update"
     );
     assert!(
@@ -977,7 +957,7 @@ fn entering_sculpt_restores_the_remembered_tool_without_auto_arming_at_startup()
     let ctx = app.ui.repaint_ctx.clone();
     app.active_context()
         .expect("live test scene")
-        .switch_editor_tab(mesh_editor_overlay::EditorTab::Sculpt, &ctx);
+        .switch_editor_tab(overlay::EditorTab::Sculpt, &ctx);
 
     assert_eq!(
         app.workspace.scenes[0].tools.sculpt.armed,

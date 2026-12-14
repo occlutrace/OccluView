@@ -5,20 +5,25 @@
 use glam::DQuat;
 
 use crate::registration::{register, SearchResult};
+use crate::search_input::{AlignmentInput, AlignmentInputError, InputField, SearchSettings};
 use crate::search_result::{
-    AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
-    CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason, FamilyEvidence,
-    InputCheck, InputField, Metric, RefinementTermination, SearchProvenance, SearchSettings,
-    SearchWork, SeedOrigin,
+    AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
+    Confidence, EvidenceReason, FamilyEvidence, InputCheck, Metric, RefinementTermination,
+    SearchProvenance, SearchWork, SeedOrigin,
 };
 use crate::{Rigid, SearchControl};
 
 const MAX_TRIANGLES: usize = 8_000_000;
+
 const MAX_VERTICES: usize = 12_000_000;
+
 const MAX_SEEDS: usize = 32;
+
 const MAX_LANDMARKS: usize = 128;
+
 /// Scalars between cancellation checks while positions are validated.
 const CHECK_BLOCK: usize = 4_096;
+
 /// Relative size change that flags suspected units or deformation.
 const SIZE_CONFLICT: f64 = 0.01;
 
@@ -31,8 +36,10 @@ const SIZE_CONFLICT: f64 = 0.01;
 /// `InputCheck::Partial` coverage.
 ///
 /// # Errors
-/// Returns the field and index of a non-finite scalar when the input is within
-/// the size limits.
+/// Returns the field and index of the first non-finite scalar that validation
+/// reaches. Cancellation or the deadline can stop validation before all scalars
+/// are checked; the search then does not run, and the result carries
+/// `InputCheck::Partial`, the stop in `Completion`, and the finite start pose.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -59,7 +66,7 @@ pub fn search_alignment(
             .iter()
             .map(|&seed| canonical_seed(seed, &mut reasons))
             .collect();
-        let start = seeds.first().copied();
+        let start = seeds.first().copied().filter(Rigid::is_finite);
         (seeds, start)
     };
     let mut result = initial_result(input, &effective, start, reasons);
@@ -331,17 +338,14 @@ fn validate(
 /// rotation becomes identity and a non-finite one is returned for validation.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
+    if !q.iter().all(|value| value.is_finite()) {
+        return seed;
+    }
     let max = q.into_iter().map(f64::abs).fold(0., f64::max);
-    if max == 0. || !max.is_finite() {
-        if max == 0. {
-            reasons.push(EvidenceReason::InvalidSeed);
-        }
+    if max == 0. {
+        reasons.push(EvidenceReason::InvalidSeed);
         return Rigid {
-            rotation: if max == 0. {
-                DQuat::IDENTITY
-            } else {
-                seed.rotation
-            },
+            rotation: DQuat::IDENTITY,
             translation: seed.translation,
         };
     }
@@ -353,5 +357,73 @@ fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     Rigid {
         rotation: if sign < 0. { -scaled } else { scaled },
         translation: seed.translation,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use glam::{DAffine3, DQuat, DVec3};
+
+    use super::{canonical_seed, search_alignment};
+    use crate::{
+        AlignmentInput, CancelFlag, Completion, InputCheck, MeshInput, Rigid, SearchControl,
+        SearchSettings, Soup,
+    };
+
+    #[test]
+    fn canonical_seed_returns_a_non_finite_rotation_unchanged() {
+        for rotation in [
+            DQuat::from_xyzw(f64::NAN, 0., 0., 1.),
+            DQuat::from_array([f64::NAN; 4]),
+        ] {
+            let seed = Rigid {
+                rotation,
+                translation: DVec3::ZERO,
+            };
+            let mut reasons = Vec::new();
+            let canonical = canonical_seed(seed, &mut reasons);
+            assert_eq!(
+                canonical.rotation.to_array().map(f64::to_bits),
+                seed.rotation.to_array().map(f64::to_bits)
+            );
+            assert!(reasons.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_search_stopped_before_validation_returns_a_finite_start_pose() {
+        let positions = [0., 0., 0., 1., 0., 0., 0., 1., 0.];
+        let indices = [0, 1, 2];
+        let soup = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: None,
+        };
+        let mesh = MeshInput {
+            soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 0,
+        };
+        let seeds = [Rigid::new(DQuat::IDENTITY, DVec3::new(f64::NAN, 0.0, 0.0))];
+        let input = AlignmentInput {
+            moving: mesh,
+            fixed: mesh,
+            landmarks: &[],
+            seeds: &seeds,
+        };
+        let result = search_alignment(
+            &input,
+            &SearchSettings::default(),
+            &SearchControl::new(CancelFlag::new(), Duration::ZERO),
+        )
+        .unwrap();
+        assert_eq!(result.completion, Completion::Deadline);
+        assert!(matches!(
+            result.input_check,
+            InputCheck::Partial { checked: 0, .. }
+        ));
+        assert_eq!(result.candidates[0].pose, Rigid::IDENTITY);
     }
 }

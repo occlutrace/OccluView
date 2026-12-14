@@ -23,19 +23,20 @@ pub struct GpuMeshUniform {
     pub show_vertex_colors: u32,
     /// 0 = do not sample the attached texture.
     pub show_texture: u32,
-    /// 1 = shade with a measured deviation colour map.
+    /// 1 = shade with a measured deviation color map.
     pub measured_map: u32,
     /// 1 = paint the occlusal contact field from `contact_stops`.
     pub contact_map: u32,
     /// Texels per field-texture row; >= 1 when `contact_map != 0`.
     pub contact_field_width: f32,
-    /// `(paint gate far edge mm, feather width mm, 0, 0)` for the signed field.
+    /// `(paint gate far edge mm, feather width mm, 0, 0)`; the paint weight falls
+    /// from 1 at `far - feather` to 0 at the far edge.
     pub contact_gap: [f32; 4],
     /// `(mm, L, a, b)` per stop in Oklab, descending in mm.
     pub contact_stops: [[f32; 4]; CONTACT_STOP_CAPACITY],
     /// Stops in use; at least 1 so the shader walk stays in range.
     pub contact_stop_count: u32,
-    /// 1 = overlay colours are paint, not a measurement.
+    /// 1 = overlay colors are paint, not a measurement.
     pub overlay_paint: u32,
     /// Padding to a 16-byte struct size for the uniform buffer.
     pub contact_padding: [u32; 2],
@@ -71,9 +72,14 @@ impl GpuMeshUniform {
         }
     }
 
-    /// Enable contact painting; returns stops copied. An empty table or `field_width == 0`
-    /// clears the paint and returns 0. `paint_far_mm` is the far edge of the painted band
-    /// and `far_fade_mm` its feather width, in millimeters.
+    /// Enable contact painting from `stops` and return the number of stops stored,
+    /// at most [`CONTACT_STOP_CAPACITY`]; stops beyond that are dropped. An empty
+    /// table or `field_width == 0` clears the paint and returns 0.
+    ///
+    /// `field_width` is the texel count of one field-texture row, `paint_far_mm`
+    /// the far edge of the painted band and `far_fade_mm` its feather width, in
+    /// millimeters. Non-finite stops and edges are stored as 0; a negative feather
+    /// width becomes 0.
     pub fn set_contact_paint(
         &mut self,
         field_width: u32,

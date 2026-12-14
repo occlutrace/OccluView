@@ -1,30 +1,39 @@
-//! Motions on which many look-alike pairs agree. Shared-partner counts rank the
-//! seeds; nothing is drawn at random.
+//! Motions on which many look-alike pairs agree. Seeds rank by partner count;
+//! the leading seeds are then reordered by the support of their agreeing triples.
 
-use super::solve::rigid_from_pairs;
-use crate::Rigid;
 use glam::DVec3;
 use rayon::prelude::*;
 
+use super::solve::rigid_from_pairs;
+use crate::Rigid;
+
 /// Minimum separation between two pairs, in spacings.
 const MIN_APART: f64 = 4.;
+
 /// Largest change of distance between two agreeing pairs, in spacings.
 const LENGTH_TOLERANCE: f64 = 1.2;
+
 /// Largest change of a cosine between two agreeing pairs.
 const ANGLE_TOLERANCE: f64 = 0.35;
+
 /// Most partners that may join a seed's group, beyond the seed.
 const SUPPORTERS: usize = 16;
+
 /// A pair within this many spacings of its partner follows the motion.
 const FOLLOW: f64 = 1.5;
+
+/// Refit passes over the pairs that follow a motion.
 const REFITS: usize = 3;
+
 /// Fewest agreeing partners, and fewest following pairs, for a motion.
 const MIN_PARTNERS: u32 = 3;
+
 /// Most leading seeds whose order is refined by triple support.
 const LEADING: usize = 192;
 
-#[derive(Clone, Copy, Debug)]
 /// A candidate match from one moving point to one fixed point, in the work
 /// frame and millimeters; `moving_normal` already carries the facing sign.
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
     pub moving_normal: DVec3,
@@ -32,12 +41,16 @@ pub(super) struct Pairing {
     pub fixed_normal: DVec3,
 }
 
+/// A motion and the number of pairs that follow it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hypothesis {
     pub pose: Rigid,
     pub support: u32,
 }
 
+/// Whether two pairs could come from one rigid motion: both separations clear
+/// [`MIN_APART`], the length between the pairs changes by at most
+/// [`LENGTH_TOLERANCE`], and the normals keep their angles on both sides.
 fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
     let (moving, fixed) = (b.moving - a.moving, b.fixed - a.fixed);
     let (from, to) = (moving.length(), fixed.length());
@@ -203,10 +216,16 @@ fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid
 }
 
 /// Whether `found` already holds a motion this near `pose`, compared on every
-/// `sample`-th pair. The same motion found from another seed is one answer.
-fn repeats(found: &[Hypothesis], pairs: &[Pairing], pose: Rigid, follow: f64, sample: usize) -> bool {
+/// `stride`-th pair. The same motion found from another seed is one answer.
+fn repeats(
+    found: &[Hypothesis],
+    pairs: &[Pairing],
+    pose: Rigid,
+    follow: f64,
+    stride: usize,
+) -> bool {
     found.iter().any(|other| {
-        pairs.iter().step_by(sample).all(|pair| {
+        pairs.iter().step_by(stride).all(|pair| {
             other
                 .pose
                 .apply(pair.moving)
@@ -288,5 +307,14 @@ mod tests {
         let found = consensus(&all, 1., 8, &|| asked.fetch_add(1, Ordering::Relaxed) >= 1);
         assert!(found.is_empty());
         assert!(asked.load(Ordering::Relaxed) >= 2);
+    }
+
+    #[test]
+    fn the_motion_limit_caps_the_answer() {
+        let all = pairs(Rigid::IDENTITY, 40, 100);
+        let found = consensus(&all, 1., 1, &|| false);
+
+        assert_eq!(found.len(), 1);
+        assert!(found[0].support >= 40, "{}", found[0].support);
     }
 }

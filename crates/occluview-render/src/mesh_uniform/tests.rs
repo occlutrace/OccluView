@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(clippy::expect_used)]
 
 use std::mem::offset_of;
 
@@ -186,7 +186,7 @@ fn sculpt_feedback_reads_the_same_uniform_prefix() {
 #[test]
 fn identity_is_400_bytes_and_aligned() {
     assert_eq!(size_of::<GpuMeshUniform>(), 400);
-    // WGSL uniform structs need a 16-byte size; Rust aligns this one to 4.
+    // A uniform struct is rounded up to a 16-byte array stride, so its size must be a multiple of 16; Rust aligns this struct to 4.
     assert_eq!(size_of::<GpuMeshUniform>() % 16, 0);
     assert_eq!(align_of::<GpuMeshUniform>(), 4);
 }
@@ -219,7 +219,6 @@ fn a_ramp_wider_than_the_table_keeps_the_stops_that_fit() {
     let mut u = GpuMeshUniform::identity();
     let stops: Vec<[f32; 4]> = (0..20)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
             let mm = -(i as f32);
             [mm, 0.5, 0.0, 0.0]
         })
@@ -275,6 +274,15 @@ fn a_non_finite_stop_or_gap_edge_is_replaced_not_stored() {
     assert_eq!(u.contact_stops[0], [-0.1, 0.0, 0.0, 0.2]);
 }
 
+/// A negative feather width is stored as zero, not as an inverted ramp.
+#[test]
+fn a_negative_feather_width_becomes_zero() {
+    let mut u = GpuMeshUniform::identity();
+    u.set_contact_paint(8, 0.5, -0.2, &[[0.0, 0.5, 0.0, 0.0]]);
+
+    assert_eq!(u.contact_gap, [0.5, 0.0, 0.0, 0.0]);
+}
+
 #[test]
 fn clearing_the_paint_keeps_the_ramp() {
     let mut u = GpuMeshUniform::identity();
@@ -292,4 +300,13 @@ fn neutral_material_matches_the_core_untextured_tint() {
     const NEUTRAL_MATERIAL_RGB: [f32; 3] = [0.82, 0.68, 0.42];
     let [r, g, b, _a] = occluview_core::DEFAULT_UNTEXTURED_MESH_TINT;
     assert_eq!(NEUTRAL_MATERIAL_RGB, [r, g, b]);
+    let shader = include_str!("../../shaders/mesh.wgsl");
+    let expected = format!(
+        "const NEUTRAL_MATERIAL_RGB: vec3<f32> = vec3<f32>({:.2}, {:.2}, {:.2});",
+        NEUTRAL_MATERIAL_RGB[0], NEUTRAL_MATERIAL_RGB[1], NEUTRAL_MATERIAL_RGB[2]
+    );
+    assert!(
+        shader.contains(&expected),
+        "mesh.wgsl NEUTRAL_MATERIAL_RGB must match the core tint"
+    );
 }

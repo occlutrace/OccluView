@@ -1,19 +1,19 @@
 //! Opt-in lifecycle log for the Windows shell hosts.
 //!
-//! The log is `%LOCALAPPDATA%Low\OccluView\diagnostics\shell-events.jsonl`: one
-//! JSON object per line with a fixed set of fields and enum strings. Scan names,
-//! paths, mesh data, driver strings and error text are not written; a failure is
-//! reduced to an error class. Key names and values are the log schema, so keep
-//! them compatible with existing readers.
+//! The log is `%USERPROFILE%\AppData\LocalLow\OccluView\diagnostics\shell-events.jsonl`
+//! (`LocalAppDataLow`) with one JSON object per line, a fixed set of fields and enum
+//! strings. Scan names, paths, mesh data, driver strings and error text are not written; a
+//! failure is reduced to an error class. Key names and values are the log schema;
+//! readers depend on them.
 //!
-//! A registry DWORD of 1 under `HKEY_CURRENT_USER\Software\OccluTrace\OccluView\Diagnostics`
-//! (`ShellEventLogEnabled`, or the legacy `PreviewFailureLogEnabled`) enables
-//! the writer when a host next starts a preview or thumbnail request. The switch
-//! is rechecked for every queued event, so switching it off discards pending
-//! events. Delivery is best effort: events are dropped when the queue is full or
-//! the host exits before the writer drains it.
-// The Win32 registry and known-folder calls are the only FFI here; every unsafe
-// block carries a SAFETY comment.
+//! A registry DWORD of 1 under
+//! `HKEY_CURRENT_USER\Software\OccluTrace\OccluView\Diagnostics` (`ShellEventLogEnabled`,
+//! or the legacy `PreviewFailureLogEnabled`) enables the writer at the next preview or
+//! thumbnail request. Each queued event rechecks the switch, so switching it off discards
+//! pending events; events are dropped while the queue is full or when the writer never
+//! starts. Delivery is best effort: the host may exit before the writer drains.
+//!
+//! The only FFI is the registry and known-folder calls; every unsafe block has a SAFETY comment.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
 // Test builds compile this module on every host, but the shell hosts that
 // construct these events are Windows-only.
@@ -189,7 +189,12 @@ struct ProcessContext {
 }
 
 impl Event {
-    const fn without_error(input: EventInput, outcome: Outcome, process: ProcessContext) -> Self {
+    const fn new(
+        input: EventInput,
+        outcome: Outcome,
+        error_class: ErrorClass,
+        process: ProcessContext,
+    ) -> Self {
         Self {
             timestamp_unix_ms: process.timestamp_unix_ms,
             process_id: process.process_id,
@@ -197,22 +202,17 @@ impl Event {
             stage: input.stage,
             outcome,
             adapter: input.adapter,
-            error_class: ErrorClass::None,
+            error_class,
             elapsed_ms: input.elapsed_ms,
         }
     }
 
+    const fn without_error(input: EventInput, outcome: Outcome, process: ProcessContext) -> Self {
+        Self::new(input, outcome, ErrorClass::None, process)
+    }
+
     const fn failure(input: EventInput, error_class: ErrorClass, process: ProcessContext) -> Self {
-        Self {
-            timestamp_unix_ms: process.timestamp_unix_ms,
-            process_id: process.process_id,
-            component: input.component,
-            stage: input.stage,
-            outcome: Outcome::Failed,
-            adapter: input.adapter,
-            error_class,
-            elapsed_ms: input.elapsed_ms,
-        }
+        Self::new(input, Outcome::Failed, error_class, process)
     }
 
     /// One JSON object in a fixed field order, terminated by `\n`; keys and enum

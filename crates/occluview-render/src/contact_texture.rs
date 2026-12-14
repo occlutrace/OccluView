@@ -1,16 +1,17 @@
-//! Group-2 material for a layer that paints an occlusal contact field.
-//!
-//! One signed distance per vertex in millimetres, packed one `f32` per texel.
+//! Group-2 resources for an occlusal contact field: the packed per-vertex
+//! measurements and the bind group that pairs them with a base color texture.
 
 use crate::pipeline::Renderer;
-use crate::texture::GpuTexture;
+use crate::texture::{linear_clamp_sampler, texture_bind_group, GpuTexture};
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
-/// Distance for a vertex with no opposing surface, in millimetres; past every paint edge.
+/// Sentinel for an unmeasured vertex or an unused texel, in millimeters; it lies past every law's paint gate and is not a measurement.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
-/// Signed distances packed one `f32` per texel, in millimetres.
+/// Signed contact measurements, one little-endian `f32` per texel, in millimeters.
+///
+/// `width` and `height` must fit the device's 2D texture limit; `new` checks only that `rgba` holds `width * height * 4` bytes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
@@ -41,8 +42,8 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Pack one millimetre value per vertex into rows at most `max_width` wide;
-    /// non-finite values become the sentinel.
+    /// Pack one millimeter value per vertex into rows at most `max_width` wide;
+    /// non-finite values become the sentinel. Unused cells in the last row also hold the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
         if values.is_empty() || max_width == 0 {
@@ -66,7 +67,7 @@ impl ContactFieldTexels {
 
     /// One-texel field holding the far sentinel, so nothing paints.
     #[must_use]
-    pub fn inert() -> Self {
+    pub(crate) fn inert() -> Self {
         Self {
             rgba: FIELD_FAR_SENTINEL_MM.to_le_bytes().to_vec(),
             width: 1,
@@ -76,6 +77,8 @@ impl ContactFieldTexels {
 }
 
 /// Group-2 bind group pairing a base color texture with a packed contact field.
+///
+/// `base_owned`, `field_texture` and `field_view` keep their GPU resources alive for the bind group and are never read directly.
 pub struct GpuContactMaterial {
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,
@@ -86,6 +89,7 @@ pub struct GpuContactMaterial {
     bind_group: wgpu::BindGroup,
 }
 
+/// White 1x1 base texture, view and sampler kept alive by a contact bind group.
 struct WhiteBase {
     #[allow(dead_code)]
     texture: wgpu::Texture,
@@ -152,24 +156,13 @@ fn build_bind_group(
     sampler: &wgpu::Sampler,
 ) -> (wgpu::Texture, wgpu::TextureView, wgpu::BindGroup) {
     let (field_texture, field_view) = upload_field_texture(device, queue, field);
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("occluview contact field bind group"),
-        layout: renderer.texture_layout(),
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(base_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(&field_view),
-            },
-        ],
-    });
+    let bind_group = texture_bind_group(
+        renderer,
+        "occluview contact field bind group",
+        base_view,
+        sampler,
+        &field_view,
+    );
     (field_texture, field_view, bind_group)
 }
 
@@ -211,16 +204,7 @@ pub(crate) fn white_base(
         },
     );
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("occluview contact sampler"),
-        address_mode_u: wgpu::AddressMode::ClampToEdge,
-        address_mode_v: wgpu::AddressMode::ClampToEdge,
-        address_mode_w: wgpu::AddressMode::ClampToEdge,
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-        ..Default::default()
-    });
+    let sampler = linear_clamp_sampler(device, "occluview contact sampler");
     (texture, view, sampler)
 }
 
@@ -349,15 +333,21 @@ mod tests {
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
     }
 
-    /// Wider than any law's paint edge.
-    const WIDEST_LAW_PAINT_FAR_MM: f32 = 0.2;
-    const _: () = assert!(FIELD_FAR_SENTINEL_MM > WIDEST_LAW_PAINT_FAR_MM);
+    #[test]
+    fn a_field_whose_byte_count_overflows_is_refused() {
+        assert!(ContactFieldTexels::new(Vec::new(), u32::MAX, u32::MAX).is_none());
+    }
 
     #[test]
-    fn the_sentinel_survives_its_own_byte_pattern() {
-        assert_eq!(
-            f32::from_le_bytes(FIELD_FAR_SENTINEL_MM.to_le_bytes()),
-            FIELD_FAR_SENTINEL_MM
-        );
+    fn the_sentinel_lies_past_every_law_paint_gate() {
+        for law in [&occluview_contact::TIGHTNESS, &occluview_contact::CLINICAL] {
+            assert!(
+                f64::from(FIELD_FAR_SENTINEL_MM) > law.paint_far_mm,
+                "{} paints to {} mm, at or past the {} mm sentinel",
+                law.id,
+                law.paint_far_mm,
+                FIELD_FAR_SENTINEL_MM
+            );
+        }
     }
 }

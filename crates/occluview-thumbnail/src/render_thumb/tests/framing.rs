@@ -4,6 +4,16 @@ use occluview_render::camera_view_matrix;
 
 use super::*;
 
+fn assert_tint_eq(actual: [f32; 4], expected: [f32; 4]) {
+    assert!(
+        actual
+            .into_iter()
+            .zip(expected)
+            .all(|(left, right)| left.to_bits() == right.to_bits()),
+        "actual={actual:?} expected={expected:?}"
+    );
+}
+
 #[test]
 fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tightly() {
     let mesh = Mesh::new(

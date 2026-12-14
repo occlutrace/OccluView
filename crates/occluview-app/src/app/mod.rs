@@ -6,7 +6,7 @@ use super::edit_mode::{EditModeCommand, EditModeController, ScreenPolygonSelecti
 use super::layer_actions::{self, LayerContextAction, LayerContextApply, LayerContextRequest};
 use super::layers_overlay::{self, LayerOverlayChanges};
 use super::live_viewport;
-use super::mesh_editor::mesh_editor_overlay::{self, MeshEditorAction};
+use super::mesh_editor::overlay::{self, MeshEditorAction};
 use super::scene_loading::{
     LoadQueueCameraReset, SceneLoadMode, combine_loaded_scene, load_status_message,
 };
@@ -42,11 +42,7 @@ pub(crate) mod align;
 #[cfg(test)]
 mod app_accessibility_tests;
 mod app_bridge_split;
-mod app_cut;
 mod app_dialogs;
-mod app_empty_state;
-mod app_guard_dialog;
-mod app_help;
 mod app_input;
 #[cfg(test)]
 mod app_input_ownership_tests;
@@ -70,7 +66,10 @@ mod app_workspace_commands;
 #[cfg(test)]
 mod app_workspace_ui_tests;
 mod contact;
+mod cut_view;
 mod disc_frame;
+mod guard_dialog;
+mod help;
 mod information_dialog;
 mod mesh_edit;
 mod open_dialogs;
@@ -86,6 +85,7 @@ mod state_platform;
 mod state_render;
 mod state_tool;
 mod state_ui;
+mod viewport_overlays;
 pub(crate) mod workspace;
 
 // Imports that child modules reach through `super`.

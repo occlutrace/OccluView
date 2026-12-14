@@ -1,4 +1,4 @@
-//! Explicit commands accepted by the workspace coordinator.
+//! Workspace commands and the drag data that produces them.
 
 use super::id::{PaneId, SceneKey};
 use super::input::PaneTarget;
@@ -47,6 +47,7 @@ pub(crate) struct LayerDragPayload {
     pub(crate) tint: [f32; 4],
 }
 
+/// Where a live layer drag would land; `rect` is the area to highlight.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LayerDropTarget {
     SceneTab { key: SceneKey, rect: egui::Rect },

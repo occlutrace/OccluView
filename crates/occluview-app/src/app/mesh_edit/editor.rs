@@ -1,14 +1,20 @@
-//! Viewport integration for the mesh editor: hotkeys, panel actions, selection
-//! gestures, undo/redo. The overlay is called from `app/render/scene.rs`.
+//! Mesh editor panel integration: the overlay call, panel actions, mode
+//! toggles, session lifecycle and history navigation. Hotkeys and pointer
+//! gestures live in the sibling modules; `app/render/scene.rs` calls the overlay.
 
-use super::super::mesh_editor_overlay as mesh_editor;
-use super::super::workspace::commands::WorkspaceCommand;
-use super::super::workspace::history::{HistoryDirection, HistoryStepKind};
-use super::super::{
+use eframe::egui;
+
+use crate::app::app_layer_edits::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
-    apply_visible_selected_face_mesh_edit_action_with_limit, egui, AppErrorAction, AppErrorDialog,
-    LayerContextAction, MeshEditorAction, SceneContext,
+    apply_visible_selected_face_mesh_edit_action_with_limit, selection_batch_status,
+    SelectionActionOptions,
 };
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::workspace::commands::WorkspaceCommand;
+use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
+use crate::app::SceneContext;
+use crate::layer_actions::LayerContextAction;
+use crate::mesh_editor::overlay::{self, MeshEditorAction};
 
 impl SceneContext<'_> {
     pub(in crate::app) fn show_mesh_editor_overlay(
@@ -22,7 +28,7 @@ impl SceneContext<'_> {
         let Some(scene) = self.document.scene.as_ref() else {
             return;
         };
-        let state = mesh_editor::MeshEditorPanelState {
+        let state = overlay::MeshEditorPanelState {
             selected_face_count: self.document.edit_mode.visible_selected_face_count(scene),
             can_undo: self.document.edit_mode.undo_layer_id().is_some(),
             can_redo: self.document.edit_mode.redo_layer_id().is_some(),
@@ -35,7 +41,7 @@ impl SceneContext<'_> {
             sculpt_pending: self.tools.sculpt.is_busy(),
             active_tab: self.tools.editor_tab,
         };
-        let Some(action) = mesh_editor::show(ctx, self.scene_key, viewport_rect, state, &self.ui.locale)
+        let Some(action) = overlay::show(ctx, self.scene_key, viewport_rect, state, &self.ui.locale)
         else {
             return;
         };
@@ -83,14 +89,12 @@ impl SceneContext<'_> {
         let Some(scene) = self.document.scene.clone() else {
             return;
         };
-        let selected_layers = self
+        if self
             .document
             .edit_mode
             .visible_selection_plan(&scene)
-            .into_iter()
-            .map(|selection| selection.layer_id)
-            .collect::<Vec<_>>();
-        if selected_layers.is_empty() {
+            .is_empty()
+        {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
@@ -105,69 +109,67 @@ impl SceneContext<'_> {
             .collect::<Vec<_>>();
         let mut draft = scene.as_ref().clone();
         let close_holes_limit_mm = (layer_action == LayerContextAction::CloseHoles)
-            .then(|| mesh_editor::close_holes_limit_mm(ctx, self.scene_key))
+            .then(|| overlay::close_holes_limit_mm(ctx, self.scene_key))
             .flatten();
-        match apply_visible_selected_face_mesh_edit_action_with_limit(
+        let outcome = match apply_visible_selected_face_mesh_edit_action_with_limit(
             &mut draft,
             &mut self.document.edit_mode,
             layer_action,
             close_holes_limit_mm,
         ) {
-            Ok(outcome) if outcome.apply.scene_changed => {
-                let spawned = draft
-                    .meshes()
-                    .iter()
-                    .map(occluview_core::SceneMesh::id)
-                    .filter(|id| !ids_before.contains(id))
-                    .collect::<Vec<_>>();
-                self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);
-                for layer_id in outcome.changed_layers.iter().chain(&spawned) {
-                    self.document.mark_mesh_edits_unsaved(*layer_id);
-                }
-                self.scene_ui.status_message =
-                    Some(super::super::app_layer_edits::selection_batch_status(
-                        &outcome,
-                        scene.as_ref(),
-                        &self.document.current_paths,
-                        super::super::app_layer_edits::SelectionActionOptions {
-                            action: layer_action,
-                            close_holes_limit_mm,
-                        },
-                        &self.ui.locale,
-                    ));
-            }
-            Ok(outcome) => {
-                self.scene_ui.status_message =
-                    Some(super::super::app_layer_edits::selection_batch_status(
-                        &outcome,
-                        scene.as_ref(),
-                        &self.document.current_paths,
-                        super::super::app_layer_edits::SelectionActionOptions {
-                            action: layer_action,
-                            close_holes_limit_mm,
-                        },
-                        &self.ui.locale,
-                    ));
-                ctx.request_repaint();
-            }
+            Ok(outcome) => outcome,
             Err(error) => {
-                let summary = self.ui.locale.tr_with(
-                    crate::i18n::message_id!("edit-apply-failed-summary"),
-                    &[("detail", &error.to_string())],
-                );
-                self.scene_ui.status_message = Some(summary.clone());
-                self.ui.app_error = Some(AppErrorDialog {
-                    title: self
-                        .ui
-                        .locale
-                        .tr(crate::i18n::message_id!("edit-apply-failed-title")),
-                    summary,
-                    details: format!("Multi-layer selection edit failed\n\nError:\n{error:#}"),
-                    action: AppErrorAction::None,
-                });
-                ctx.request_repaint();
+                self.report_selection_edit_failure(&error, ctx);
+                return;
             }
+        };
+        if outcome.apply.scene_changed {
+            let spawned = draft
+                .meshes()
+                .iter()
+                .map(occluview_core::SceneMesh::id)
+                .filter(|id| !ids_before.contains(id))
+                .collect::<Vec<_>>();
+            self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);
+            for layer_id in outcome.changed_layers.iter().chain(&spawned) {
+                self.document.mark_mesh_edits_unsaved(*layer_id);
+            }
+        } else {
+            ctx.request_repaint();
         }
+        self.scene_ui.status_message = Some(selection_batch_status(
+            &outcome,
+            scene.as_ref(),
+            &self.document.current_paths,
+            SelectionActionOptions {
+                action: layer_action,
+                close_holes_limit_mm,
+            },
+            &self.ui.locale,
+        ));
+    }
+
+    /// Show a failed selection edit in the status line and the error dialog.
+    fn report_selection_edit_failure(
+        &mut self,
+        error: &occluview_core::CoreError,
+        ctx: &egui::Context,
+    ) {
+        let summary = self.ui.locale.tr_with(
+            crate::i18n::message_id!("edit-apply-failed-summary"),
+            &[("detail", &error.to_string())],
+        );
+        self.scene_ui.status_message = Some(summary.clone());
+        self.ui.app_error = Some(AppErrorDialog {
+            title: self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("edit-apply-failed-title")),
+            summary,
+            details: format!("Multi-layer selection edit failed\n\nError:\n{error:#}"),
+            action: AppErrorAction::None,
+        });
+        ctx.request_repaint();
     }
 
     fn toggle_lasso_mode(&mut self, ctx: &egui::Context) {

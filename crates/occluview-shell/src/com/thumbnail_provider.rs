@@ -1,9 +1,10 @@
 //! `IThumbnailProvider` for one Explorer thumbnail request.
 //!
-//! Follows the shell's `IInitializeWith*` calls and renders a square RGBA frame in
-//! `GetThumbnail`. Stream bytes are read once per activation for that request; a
-//! reentrant `Initialize` or stream release retires the old activation and its
-//! in-flight result. Shared COM plumbing lives in the parent module.
+//! Follows the shell's `IInitializeWith*` calls and renders one square RGBA frame
+//! in `GetThumbnail`. Stream bytes are read once and released before that call
+//! returns, so one stream activation answers one request; a reentrant `Initialize`
+//! or stream release retires the old activation and its in-flight result. Shared
+//! COM plumbing lives in the parent module.
 
 use std::os::windows::ffi::OsStringExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -111,21 +112,7 @@ impl ThumbnailProvider {
             oversize_stream_len: std::cell::Cell::new(None),
         }
     }
-}
 
-impl Drop for ThumbnailProvider {
-    fn drop(&mut self) {
-        ACTIVE_COM_OBJECTS.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
-impl Default for ThumbnailProvider {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl ThumbnailProvider {
     /// Render a square of edge `size` clamped to `1..=MAX_OFFSCREEN_EDGE`; a failure returns an error HRESULT.
     fn render_to_hbitmap(
         &self,
@@ -314,6 +301,18 @@ impl ThumbnailProvider {
         self.oversize_stream_len.set(None);
         // Drop the retired reference after the source borrow ends; Release can reenter.
         drop(retired);
+    }
+}
+
+impl Drop for ThumbnailProvider {
+    fn drop(&mut self) {
+        ACTIVE_COM_OBJECTS.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+impl Default for ThumbnailProvider {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

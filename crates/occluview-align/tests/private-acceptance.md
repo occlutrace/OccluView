@@ -2,7 +2,7 @@
 
 This is an optional maintainer-run check against a private corpus. The test is
 ignored in ordinary Cargo runs, and `scripts/release-check.sh` does not invoke
-it. A successful receipt records only that the named cases met this manifest;
+it. A successful receipt attests only that the named cases met this manifest;
 it is not a clinical certification or a substitute for operator review.
 
 Run it with an explicit manifest and corpus directory:
@@ -10,7 +10,7 @@ Run it with an explicit manifest and corpus directory:
 ```sh
 OCCLUVIEW_PRIVATE_MANIFEST=/private/acceptance.json \
 OCCLUVIEW_PRIVATE_CORPUS=/private/corpus \
-  scripts/validate-release-private.sh
+  scripts/validate-private-acceptance.sh
 ```
 
 The JSON document has `schema_version: 1` and a non-empty `cases` array. Each
@@ -69,11 +69,11 @@ Confidence values are `weak`, `ambiguous`, `probable`, and `verified`. A
 `not_verified` case names one manifest `required_reason` from
 `insufficient_support`, `unobservable_motion`, `close_rival`,
 `policy_conflict`, `suspected_units_or_deformation`, `missing_normals`,
-`uniqueness_not_established`, and `invalid_topology`. A returned candidate's
-evidence can additionally carry `unvalidated_input`, `budget_exhausted`,
-`invalid_seed`, or `landmark_rejected`; those are evidence, rejection or
+`uniqueness_not_established`, and `invalid_topology`. A returned candidate can
+additionally carry `unvalidated_input`, `budget_exhausted`, `invalid_seed`, or
+`landmark_rejected` among its reasons; these are validation, rejection, or
 interruption explanations that any candidate, including the selected one, may
-yield, and a manifest cannot demand them. The manifest parser accepts only the
+carry, and a manifest cannot require them. The manifest parser accepts only the
 eight reasons a case can require; the receipt records every returned candidate's
 reasons from the full result vocabulary.
 
@@ -81,6 +81,10 @@ The manifest is strict: unknown fields, duplicate IDs, invalid bounds,
 unsupported schema, absent inputs, zero cases, incomplete search, missing
 measurements needed by a pose case, or a corpus change during execution fail
 closed. A receipt is written only after every manifest case ran and passed.
+
+The result path also receives a progress document after each case, with
+`all_passed: false` and no corpus digest; only the final write sets
+`all_passed: true`.
 
 The receipt includes the exact Git SHA, clean/dirty state and a digest of the
 working-tree diff, Rust/Cargo versions, build profile/features, timestamps,

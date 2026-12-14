@@ -37,7 +37,7 @@ update-dismiss = Dispensar
 error-open-title = Não dá para abrir o arquivo
 error-add-title = Não dá para adicionar o arquivo
 
-## Help surface. Gesture names stay invariant by contract.
+## Help surface. Gesture mapping is fixed; key and button names are localized.
 
 help-title = Controles de teclado e mouse
 help-close = Fechar
@@ -163,6 +163,7 @@ load-file-too-large = O arquivo tem { $size } GiB, acima dos { $limit } GiB lido
 load-memory-budget-exceeded = A cena atual e estes arquivos precisam de cerca de { $size } GiB; o limite de importação é { $limit } GiB. Feche camadas ou carregue menos arquivos.
 load-action-failed-open = Falha ao abrir: { $detail }
 load-action-failed-add = Falha ao adicionar: { $detail }
+load-superseded-parked-open = Há uma abertura mais recente aguardando: responda primeiro ao aviso dela
 
 export-nothing-visible = Nada visível para salvar
 export-unsupported-format = Formato de saída não suportado
@@ -205,6 +206,7 @@ mesh-exported-unmoved-warnings = { $name } exportado (não movido) como { $forma
 mesh-warning-vertex-colors = cores de vértice não incluídas
 mesh-warning-uvs = UVs não incluídos
 mesh-warning-texture-image = imagem de textura não incluída
+mesh-warning-vertex-alpha = o alfa dos vértices não foi gravado
 mesh-export-warnings = Avisos de exportação: { $warnings }
 mesh-export-failed-title = Não deu para exportar a camada
 mesh-export-failed-summary = Não deu para exportar a camada: { $detail }
@@ -277,7 +279,6 @@ repair-copy-pinholes = Furos fechados
 repair-copy-unused = Vértices inúteis removidos
 repair-copy-open-rims = Bordas abertas restantes (limite do escaneamento)
 repair-copy-skipped-rims = Bordas ignoradas (não simples)
-measure-open-no-opposite-wall = aberto: sem parede oposta
 repair-toast-welded = { $count ->
     [one] soldado { $count } vértice
    *[other] soldados { $count } vértices
@@ -549,6 +550,7 @@ align-fit-busy = Já existe um ajuste em andamento — a janela libera quando el
 align-status-measure-dropped = Medição descartada — o pincel tem as cores
 align-status-measure-unavailable = Medição não aplicada — o escaneamento mudou; execute o Ajuste fino novamente
 align-status-map-elsewhere = Mapa de calor removido: aqui a pose pode mudar — execute o Ajuste fino novamente para trazê-lo de volta
+
 ## Align result status lines.
 
 align-status-measured = Mapa de calor atualizado
@@ -680,7 +682,7 @@ sculpt-preparing = Preparando a escultura…
 sculpt-nonuniform-scale = A escultura exige uma malha com escala uniforme
 sculpt-failure-worker-panicked = Processo de escultura falhou: { $detail }
 sculpt-failure-spawn = Não foi possível iniciar o processo de escultura: { $detail }
-sculpt-failure-kernel-pool = Não foi possível criar o pool de núcleos de escultura: { $detail }
+sculpt-failure-kernel-pool = Não foi possível criar o pool de kernels de escultura: { $detail }
 sculpt-failure-missing-undo-baseline = O traço de escultura não tem base para desfazer
 sculpt-failure-shadow-poisoned = O bloqueio de sombra de escultura foi corrompido
 sculpt-failure-shadow-shape = A sombra da escultura não corresponde mais à malha ativa
@@ -724,6 +726,7 @@ measure-line-angle-hint = Como uma régua encontra a linha de medição de outra
 measure-line-angle-shift = alterna enquanto pressionado
 measure-thickness = Espessura de parede: { $len }
 measure-open-wall = Superfície aberta: sem parede oposta na normal
+measure-open-no-opposite-wall = aberto: sem parede oposta
 measure-cannot-probe = Aqui não se mede: geometria degenerada
 measure-cleared = Medições limpas
 
@@ -820,6 +823,7 @@ settings-update-failed = Não deu para verificar
 settings-save-error = Preferências não salvas. Tentando de novo…
 settings-save-error-hint = Arquivo de preferências indisponível
 settings-shortcuts = Atalhos de teclado
+settings-shortcuts-hint = Referência de teclado e mouse (F1)
 settings-about = Sobre o OccluView
 
 bridge-busy = Termine ou cancele a divisão antes
@@ -885,7 +889,7 @@ align-markings-dropped = Marcas soltas — a superfície mudou depois
 align-fail-no-surface-fixed = O escaneamento fixo não tem superfície útil
 align-fail-no-surface-moving = O escaneamento móvel não tem superfície útil
 align-fail-recolor = Medição descartada antes de colorir
-align-fail-unobservable = A superfície não é observável o suficiente para um mapa de desvios confiável
+align-fail-unobservable = A superfície não permite um mapa de calor confiável
 align-reject-toofew = Coloque mais setas ou aproxime os escaneamentos
 align-reject-toomany = Use no máximo 128 pares de setas
 align-reject-unpaired = Complete os dois lados de cada seta
@@ -897,8 +901,8 @@ align-reject-nonfinite = O ponto ou a superfície selecionados são inválidos
 align-status-stepped = Passos pelo histórico
 align-status-moving-hand = Movendo à mão
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Occlusal contacts: right-click a scan to read where it meets its antagonist.
+## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostrar contatos
 layer-menu-hide-contacts = Ocultar contatos
 
@@ -908,13 +912,13 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = um escaneamento que não está mais aberto
 
 contact-mode-marks = Contatos
-contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel de articular deixa
+contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel articular deixa
 contact-mode-approach = Aproximação
-contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, carga incluída
+contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, incluindo a profundidade do contato
 
-contact-load-label = carga em
+contact-load-label = vermelho em
 contact-load-suffix = mm
-contact-load-hint = A profundidade em que esta escala é lida como carga total. Movê-la recolore o mapa já medido, sem medir de novo.
+contact-load-hint = A profundidade em que esta escala atinge o vermelho. Movê-la recolore o mapa já medido, sem medir de novo.
 contact-flatten = Uma cor por contato
 contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição da profundidade dentro de cada marca.
 # Label above the list of layers a contact reading can be measured against.
@@ -928,7 +932,7 @@ contact-stats-contacts = Contatos
 contact-stats-deepest = Mais profundo
 
 contact-readout-gap = folga
-contact-readout-load = carga
+contact-readout-load = profundidade
 
 contact-status-measuring = Medindo…
 contact-status-measuring-hint = As duas superfícies estão sendo lidas uma contra a outra
@@ -950,32 +954,29 @@ contact-retry = Ler novamente
 contact-opened = Lendo contatos em { $label }
 contact-closed = Leitura de contatos encerrada
 help-section-contacts = Contatos oclusais
-help-hintline-contacts = Clique com o botão direito em uma camada · Mostrar contatos · o controle «carga em» recolore · Esc fecha
+help-hintline-contacts = Clique com o botão direito em uma camada · Mostrar contatos · o controle «vermelho em» recolore · Esc fecha
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Ler os contatos oclusais contra o escaneamento antagonista
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Ler a profundidade do contato sob o ponteiro, em qualquer das arcadas
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Mover a profundidade que a escala lê como carga total
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Mover a profundidade em que a escala atinge o vermelho
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Alternar entre apenas marcas e toda a aproximação
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Fechar a leitura e retirar as marcas dos dois escaneamentos
 contact-legend-gap = folga até { $mm } mm
 contact-stats-balance = Área por lado
+contact-stats-balance-hover = Área de contato dividida pela linha média: antes / depois da linha
 layer-menu-contacts-unavailable = Uma leitura de contatos precisa de duas malhas de triângulos visíveis — mostre ou abra antes o escaneamento antagonista
 
 contact-details = Detalhes
 contact-details-hint = Os números e a regra de uma cor por contato
 contact-details-close = Ocultar detalhes
-settings-shortcuts-hint = Referência de teclado e mouse (F1)
 
 load-units-ambiguous = Unidades não verificadas: o formato declara metros, mas os scanners costumam exportar milímetros — { $suggestion }
 load-units-suggest-meters = o tamanho sugere metros, então está cerca de 1000x menor do que deveria
 load-units-suggest-millimeters = o tamanho sugere números em milímetros, foi assim que foi lido
 load-units-unclear = o tamanho não decide; confira com uma medida conhecida
-contact-stats-balance-hover = Área de contato dividida pela linha média: antes / depois da linha
-mesh-warning-vertex-alpha = o alfa dos vértices não foi gravado
-load-superseded-parked-open = Há uma abertura mais recente aguardando: responda primeiro ao aviso dela
 
 shell-preview-open = Abrir no OccluView
 shell-preview-fit-view = Ajustar visualização
-shell-preview-wireframe = Estrutura de arame
+shell-preview-wireframe = Wireframe
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Cena { $number }

@@ -1,7 +1,7 @@
-use super::app_guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
+use super::guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
 use super::app_recent_popup::RecentFilesAction;
 use super::information_dialog::InformationDialog;
-use super::settings::panel::{settings_popup_id, show_settings_toolbar_toggle};
+use super::settings::popup::{settings_popup_id, show_settings_toolbar_toggle};
 use super::state_tool::ViewportTool;
 use super::{load_app_logo_color_image, status_overlay_rect, PathBuf, OPEN_DIALOG_EXTENSIONS};
 use super::{AppErrorAction, SceneContext};

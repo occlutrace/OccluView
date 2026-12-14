@@ -59,17 +59,18 @@ mod non_finite_positions {
 
     #[test]
     fn binary_off() {
-        for bad in [f64::NAN, f64::INFINITY, f64::MAX] {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
             let mut bytes = b"OFF BINARY\n".to_vec();
             for n in [3i32, 1, 0] {
-                bytes.extend_from_slice(&n.to_le_bytes());
+                bytes.extend_from_slice(&n.to_be_bytes());
             }
             for f in [bad, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-                bytes.extend_from_slice(&f.to_le_bytes());
+                bytes.extend_from_slice(&f.to_be_bytes());
             }
             for n in [3i32, 0, 1, 2] {
-                bytes.extend_from_slice(&n.to_le_bytes());
+                bytes.extend_from_slice(&n.to_be_bytes());
             }
+            bytes.extend_from_slice(&0_i32.to_be_bytes());
             reject("off", &bytes);
         }
     }

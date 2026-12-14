@@ -241,6 +241,17 @@ fn clean_mesh_returns_exact_input_clone() {
 }
 
 #[test]
+fn unreferenced_vertices_are_dropped_from_a_clean_mesh() {
+    let mut input = cube();
+    input.vertices.push(v([5.0, 5.0, 5.0]));
+    let result = repair(&input);
+    assert_eq!(result.report.removed_unreferenced_vertices, 1);
+    assert_eq!(result.mesh.vertices.len(), 8);
+    assert_eq!(result.mesh.triangle_count(), 12);
+    assert!(result.report.changed_content());
+}
+
+#[test]
 fn translated_repair_preserves_distinct_vertices_contract_regression() {
     for offset in [1.0e6_f32, -1.0e6] {
         let mut clean = cube();

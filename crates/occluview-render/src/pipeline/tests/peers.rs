@@ -1,3 +1,13 @@
+use std::sync::Arc;
+
+use glam::Vec3;
+use occluview_core::{MeshBuilder, Vertex};
+
+use crate::pipeline::record_gpu_fault;
+use crate::{
+    ClipPlane, GpuCamera, GpuMeshUniform, GpuTexture, PreparedScene, PreparedSceneSource, Renderer,
+};
+
 use super::readback::{visible_pixel_stats, PeerIsolationTarget};
 
 /// Peers share one device submission; catches camera/clip uniform aliasing.
@@ -5,14 +15,7 @@ use super::readback::{visible_pixel_stats, PeerIsolationTarget};
 #[allow(clippy::expect_used)]
 #[allow(clippy::too_many_lines)]
 fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
-    use crate::{
-        ClipPlane, GpuCamera, GpuMeshUniform, GpuTexture, PreparedScene, PreparedSceneSource,
-        Renderer,
-    };
-    use glam::Vec3;
-    use occluview_core::{MeshBuilder, Vertex};
-    use std::sync::Arc;
-
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let left = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
         .expect("a headless renderer");
     let right = left.new_peer().expect("a peer renderer");
@@ -166,11 +169,12 @@ fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
 #[test]
 #[allow(clippy::expect_used)]
 fn new_peer_refuses_a_faulted_device() {
-    let renderer = pollster::block_on(crate::Renderer::new_headless(
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+    let renderer = pollster::block_on(Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
     .expect("a headless renderer");
-    super::record_gpu_fault(
+    record_gpu_fault(
         &renderer.gpu_error,
         &renderer.gpu_faulted,
         "device lost".to_string(),

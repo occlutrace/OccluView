@@ -37,11 +37,13 @@ pub(super) struct Start {
     pub sign: f64,
     /// Kept past `most` by the shortlist unless it duplicates a kept start.
     pub given: bool,
+    /// Tukey-weighted probe area of the current pose in both directions, in
+    /// square millimeters.
     pub support: f64,
     pub termination: RefinementTermination,
 }
 
-/// Starts in proposal order with per-family ordinals.
+/// Starts in insertion order, with a per-family proposal ordinal.
 #[derive(Default)]
 pub(super) struct Starts(pub Vec<Start>);
 
@@ -107,8 +109,8 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Proper rotations carrying the principal axes of one cloud onto the other's,
-/// so the two centers coincide.
+/// Poses turning the principal axes of `moving` onto those of `fixed` with the
+/// centers brought together; four axis-sign variants, minus any non-finite pose.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -171,6 +173,7 @@ pub(super) fn look_alike(
     sign: f64,
     stop: &(dyn Fn() -> bool + Sync),
 ) -> Vec<Hypothesis> {
+    // Only the moving normals are flipped, so `fixed` must be described with sign 1.
     let moving = Described::new(moving, sign);
     if stop() {
         return Vec::new();
@@ -360,5 +363,19 @@ mod tests {
             .map(|pose| pose.apply(probe).distance(truth.apply(probe)))
             .fold(f64::INFINITY, f64::min);
         assert!(best < 0.2, "{best}");
+    }
+
+    #[test]
+    fn a_support_tie_shortlists_by_family_then_proposal() {
+        let probes = probes(100);
+        let mut starts = vec![
+            start(10., 5., SeedOrigin::PrincipalFrame),
+            start(20., 5., SeedOrigin::FeatureSame),
+            start(30., 5., SeedOrigin::FeatureSame),
+        ];
+        starts[1].proposal = 1;
+        shortlist(&mut starts, &probes, 1., 2);
+        let kept: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
+        assert_eq!(kept, [30., 20.]);
     }
 }

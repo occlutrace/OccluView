@@ -103,3 +103,7 @@ pub(crate) fn contact_job_keys(
         flatten_patches,
     })
 }
+
+#[cfg(test)]
+#[path = "selection_tests.rs"]
+mod tests;

@@ -1,10 +1,12 @@
-use super::super::SceneContext;
-use crate::mesh_editor::mesh_editor_overlay::EditorTab;
-use crate::sculpt::sculpt_tool::SculptToolKind;
 use eframe::egui;
+use super::super::SceneContext;
+use crate::mesh_editor::overlay::EditorTab;
+use crate::sculpt::tool::SculptToolKind;
 
 impl SceneContext<'_> {
-    /// Commit the open stroke, then arm `kind` or turn the brush off when it is already armed.
+    /// Toggle `kind` for the viewport: commit any live stroke first, arm or disarm the brush,
+    /// remember the armed tool as the last one, and keep the Sculpt tab, the mesh selection, the
+    /// status line, and the prepared session in step.
     pub(in crate::app) fn toggle_sculpt_tool(&mut self, kind: SculptToolKind, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
             return;
@@ -44,7 +46,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Leaving the Sculpt tab aborts the live stroke; entering it arms the remembered tool.
+    /// Switch the editor tab. Leaving Sculpt aborts the live stroke and disarms; entering Sculpt
+    /// arms the last tool when none is armed.
     pub(in crate::app) fn switch_editor_tab(
         &mut self,
         tab: EditorTab,
@@ -69,7 +72,6 @@ impl SceneContext<'_> {
     }
 
     /// In Mesh Editor, `1` arms Add/Remove and `2` arms Smooth; text fields keep digits.
-    /// Returns `true` when a digit was consumed.
     pub(in crate::app) fn handle_sculpt_hotkeys(&mut self, ctx: &egui::Context) -> bool {
         if !self.document.edit_mode.has_active_session() || ctx.egui_wants_keyboard_input() {
             return false;

@@ -1,7 +1,8 @@
 /// Adapter-selection policy for one headless offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterPolicy {
-    /// Verified hardware with a probe, falling back if it cannot meet the deadline.
+    /// Hardware with a draw probe; falls back when hardware cannot be created or
+    /// the probe fails. An expired deadline fails construction.
     HardwareThenFallback,
     /// Software or virtual adapter only, with no hardware probe.
     FallbackOnly,
@@ -29,7 +30,9 @@ pub(crate) const fn adapter_result_for_device_type(device_type: wgpu::DeviceType
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+
     use crate::offscreen::{Offscreen, RenderDeadline};
+
     use super::*;
 
     #[test]
@@ -40,6 +43,14 @@ mod tests {
         );
         assert_eq!(
             adapter_result_for_device_type(wgpu::DeviceType::VirtualGpu),
+            AdapterResult::Fallback
+        );
+    }
+
+    #[test]
+    fn other_adapters_are_classified_as_fallback() {
+        assert_eq!(
+            adapter_result_for_device_type(wgpu::DeviceType::Other),
             AdapterResult::Fallback
         );
     }

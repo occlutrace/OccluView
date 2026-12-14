@@ -11,10 +11,11 @@
 ## Work with scans
 
 - **Align**: position two scans and inspect their deviation on a color map with a millimeter scale.
+- **Contacts**: measure the gap and penetration between two scans in millimeters, with a Contacts band and a wider Approach proximity view.
 - **Sculpt**: add, remove, or smooth local surface detail with adjustable brushes.
 - **Bridge Split**: position a separator disc, preview the split, and apply it to a bridge.
 - **Scenes**: keep two independent workspaces open and move scan layers between them.
-- **Mesh Editing and Repair**: select, cut, crop, separate, and repair scan geometry; close pinholes below the size limit.
+- **Mesh Editing and Repair**: select, cut, crop, separate, and repair scan geometry; close pinholes below the rim perimeter limit.
 - **Windows Explorer**: the installer adds scan thumbnails and an interactive Preview Pane.
 
 <details>
@@ -63,8 +64,8 @@ supported.
 | Format | Open | Export | Notes |
 | --- | --- | --- | --- |
 | STL | Yes | Yes | Binary STL export. |
-| PLY | Yes | Yes | Textured files can reference a companion image. |
-| OBJ | Yes | Yes | Textured files can reference a companion image through their material library. |
+| PLY | Yes | Yes | Binary export; imported textures can name a companion image. |
+| OBJ | Yes | Yes | Imported textures can use a material library; export bakes color per vertex. |
 | GLB | Yes | No | `.gltf` JSON is not read. |
 | OFF | Yes | No | |
 

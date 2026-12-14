@@ -1,10 +1,12 @@
 //! COM stream adapter to the bounded byte reader; calls stay on the calling apartment.
 
+use std::time::Instant;
+
+use occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES;
 use occluview_thumbnail::stream_read::{
     read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
 };
-use occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES;
-use std::time::Instant;
+
 use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
 
 const MIN_STREAM_BUFFER_BYTES: usize = 16 * 1024;
@@ -23,7 +25,7 @@ pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
 }
 
 /// Read under the caller's absolute budget; a synchronous COM call is not interrupted.
-pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
+fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
     if Instant::now() >= deadline {
         return Ok(StreamRead::TimedOut);
     }

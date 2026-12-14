@@ -1,8 +1,8 @@
 //! COM server root for the shell DLL.
 //!
-//! Exports `DllGetClassObject` and `DllCanUnloadNow`, implements the preview
-//! handler's class factory, starts renderer warmup for a requested class, and
-//! holds the HRESULT helpers and panic boundary shared by the COM modules.
+//! Exports `DllGetClassObject` and `DllCanUnloadNow`, starts renderer warmup for
+//! a requested class, and holds the HRESULT helpers and the panic boundary
+//! shared by the COM modules.
 
 // FFI/COM glue: raw pointers, ABI casts, and generated vtable code.
 #![allow(
@@ -25,46 +25,38 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
-use windows::core::{w, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR};
+use windows::core::{HSTRING, IUnknown, Interface, GUID, HRESULT};
 use windows::Win32::Foundation::{
-    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
+    CLASS_E_CLASSNOTAVAILABLE, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
-use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl};
 
 mod app_launch;
 mod dib;
 mod module;
+mod preview;
 mod stream;
 mod thumbnail_provider;
 
-pub(crate) use module::{own_module_handle, own_pinned_dll_module};
-pub use thumbnail_provider::ThumbnailProvider;
+use preview::PreviewHandler;
 
-mod preview;
-
-use preview::{PreviewHandler, PreviewHandler_Impl};
+pub(crate) use module::{own_pinned_dll_module, own_unpinned_dll_module};
+pub(crate) use thumbnail_provider::ThumbnailProvider;
 
 /// CLSID string of the thumbnail provider as registered under `HKCR\CLSID`.
-pub const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
+pub(crate) const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
 
 /// CLSID string of the preview handler as registered under `HKCR\CLSID`.
-pub const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
+pub(crate) const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
 
 const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3045);
 const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3046);
 
 /// Largest edge in pixels that a thumbnail or preview frame may render.
-pub(super) const MAX_OFFSCREEN_EDGE: u32 = 2048;
-
-const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
-
-const ERROR_SUCCESS: u32 = 0;
-const ERROR_FILE_NOT_FOUND: u32 = 2;
+pub(in crate::com) const MAX_OFFSCREEN_EDGE: u32 = 2048;
 
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
 static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
 
-static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 
@@ -98,40 +90,15 @@ fn path_extension(path: &Path) -> Option<String> {
         .filter(|ext| !ext.is_empty())
 }
 
-impl IClassFactory_Impl for PreviewHandler_Impl {
-    fn CreateInstance(
-        &self,
-        punkouter: Ref<'_, IUnknown>,
-        riid: *const GUID,
-        ppvobject: *mut *mut std::ffi::c_void,
-    ) -> windows::core::Result<()> {
-        com_entry(
-            "preview IClassFactory::CreateInstance",
-            || Err(e_fail()),
-            || {
-                if ppvobject.is_null() {
-                    return Err(e_pointer());
-                }
-                if !punkouter.is_null() {
-                    return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
-                }
-                let provider = PreviewHandler::new();
-                let unknown: IUnknown = provider.into();
-                // SAFETY: `riid` and `ppvobject` are COM-supplied; `query` follows the ABI.
-                let hr = unsafe { unknown.query(riid, ppvobject) };
-                if hr.is_ok() {
-                    Ok(())
-                } else {
-                    Err(windows::core::Error::from_hresult(hr))
-                }
-            },
-        )
-    }
-
-    fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
-        lock_server(flock.as_bool());
-        Ok(())
-    }
+/// Replace the final component of path with filename; None without a backslash.
+pub(crate) fn sibling_path(path: &HSTRING, filename: &str) -> Option<HSTRING> {
+    let wide: &[u16] = path;
+    let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
+    let dir = &wide[..=sep];
+    let filename: Vec<u16> = filename.encode_utf16().collect();
+    let mut full = dir.to_vec();
+    full.extend_from_slice(&filename);
+    Some(HSTRING::from_wide(&full))
 }
 
 /// Add or remove one server lock.
@@ -161,7 +128,7 @@ fn s_false() -> windows::core::Error {
 }
 
 /// Run a COM entry body, turning a panic into `fallback`; a panic through the vtable aborts.
-pub(super) fn com_entry<T>(
+pub(crate) fn com_entry<T>(
     context: &'static str,
     fallback: impl FnOnce() -> T,
     body: impl FnOnce() -> T,
@@ -172,6 +139,11 @@ pub(super) fn com_entry<T>(
     })
 }
 
+/// COM class factory entry point.
+///
+/// Returns a class factory for the requested thumbnail or preview CLSID, and
+/// `CLASS_E_CLASSNOTAVAILABLE` for any other class.
+/// A null rclsid, riid or ppv returns E_POINTER; a caught panic in the body returns E_FAIL.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
     rclsid: *const std::ffi::c_void,
@@ -208,6 +180,10 @@ pub extern "system" fn DllGetClassObject(
     )
 }
 
+/// Reports whether the DLL may be unloaded.
+///
+/// `S_OK` when no COM object and no server lock is outstanding, `S_FALSE`
+/// otherwise.
 #[no_mangle]
 pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if ACTIVE_COM_OBJECTS.load(Ordering::Acquire) == 0 && SERVER_LOCKS.load(Ordering::Acquire) == 0

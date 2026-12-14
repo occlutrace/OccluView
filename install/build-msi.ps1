@@ -6,21 +6,48 @@ Builds, verifies, signs and packages the x64 OccluView MSI.
 Uses the workspace version unless -Version is given. Builds occluview.exe and
 occluview_shell.dll into target\<Target>\<profile>, checks the static MSVC
 runtime, signs with signtool when a certificate is configured, and runs WiX
-candle/light into -OutputDir. Release builds take the shell DLL from the
-revision in install/shell-pin.json; diagnostic builds add the PDBs and helpers.
+candle/light into -OutputDir. Without -SkipBuild, release builds take the shell
+DLL from the revision in install/shell-pin.json; diagnostic builds add the PDBs
+and helpers and build the shell with the diagnostic-logs feature.
+
+.PARAMETER Configuration
+release (default), debug, or diagnostic. Diagnostic builds add PDBs, helpers,
+and the shell diagnostic-logs feature.
+
+.PARAMETER Target
+Windows target triple to build. Only x86_64-pc-windows-msvc is accepted.
+
+.PARAMETER Version
+MSI ProductVersion as X.Y.Z. Defaults to [workspace.package].version.
+
+.PARAMETER OutputDir
+Directory for the MSI and the WiX intermediate file. Defaults to <repo>\dist.
 
 .PARAMETER SkipBuild
-Reuse the artifacts already present in the profile directory.
+Reuse the artifacts already present in the profile directory; nothing is
+rebuilt from the shell pin.
+
+.PARAMETER SignMode
+auto (default) selects pfx when OCCLUVIEW_SIGN_PFX_PATH is set, then
+certstore when OCCLUVIEW_SIGN_CERT_SHA1 is set, then none. certstore and pfx
+require their environment variable; none skips signing.
+
+.PARAMETER TimestampUrl
+RFC 3161 timestamp server. Defaults to OCCLUVIEW_SIGN_TIMESTAMP_URL, then
+http://timestamp.digicert.com.
 
 .NOTES
-Windows only. Requires WiX Toolset v3 (candle.exe, light.exe), dumpbin.exe and
-signtool.exe. Signing reads OCCLUVIEW_SIGN_CERT_SHA1, OCCLUVIEW_SIGN_PFX_PATH,
+Windows only. Requires WiX Toolset v3 (candle.exe, light.exe), dumpbin.exe from
+the Visual Studio C++ tools, and git for a release build (the shell DLL comes
+from the pinned revision). signtool.exe is required only when signing is
+enabled. Signing reads OCCLUVIEW_SIGN_CERT_SHA1, OCCLUVIEW_SIGN_PFX_PATH,
 OCCLUVIEW_SIGN_PFX_PASSWORD and OCCLUVIEW_SIGN_TIMESTAMP_URL.
 #>
 [CmdletBinding()]
 param(
     [ValidateSet("debug", "release", "diagnostic")]
     [string]$Configuration = "release",
+    [ValidateSet("x86_64-pc-windows-msvc")]
     [string]$Target = "x86_64-pc-windows-msvc",
     [string]$Version = "",
     [string]$OutputDir = "",
@@ -395,7 +422,6 @@ $shellDllDestination = Join-Path $buildDir "occluview_shell.dll"
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
     $OutputDir = Join-Path $repoRoot "dist"
 }
-$outputDir = $OutputDir
 $outputName = "OccluView-$Version-$Target"
 $wixObj = Join-Path $outputDir "occluview.wixobj"
 $msiLeafName = if ($isDiagnosticPackage) { "$outputName-diagnostic.msi" } else { "$outputName.msi" }
@@ -429,15 +455,12 @@ if (-not $SkipBuild) {
     if ($isDiagnosticPackage) {
         $cargoArgs += @("--profile", "release-diagnostic-unwind")
         $shellCargoArgs += @("--profile", "release-diagnostic-unwind")
-    }
-    if ($isDiagnosticPackage) {
         $shellCargoArgs += @("--features", "diagnostic-logs")
     }
 
     $previousEncodedRustFlags = [Environment]::GetEnvironmentVariable("CARGO_ENCODED_RUSTFLAGS")
     $rustFlags = @()
     if ($Configuration -in @("release", "diagnostic")) {
-        $separator = [string][char]0x1f
         $rustFlags += "--remap-path-prefix=$repoRoot=occluview"
         $normalizedRepoRoot = $repoRoot.Replace("\", "/")
         if ($normalizedRepoRoot -ne $repoRoot) {
@@ -581,7 +604,6 @@ foreach ($path in $required) {
         throw "Required build artifact missing: $path"
     }
 }
-$diagnosticContents = @()
 if ($isDiagnosticPackage) {
     $shellPdbDestination = Join-Path $buildDir "occluview_shell.pdb"
 
@@ -594,15 +616,6 @@ if ($isDiagnosticPackage) {
             throw "Required diagnostic PDB missing: $path"
         }
     }
-    $diagnosticContents = @(
-        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview.exe") -InstallPath "OccluView/occluview.exe" -Kind "binary"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview_shell.dll") -InstallPath "OccluView/occluview_shell.dll" -Kind "binary"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview.pdb") -InstallPath "OccluView/Diagnostics/occluview.pdb" -Kind "symbol"),
-        (Get-DiagnosticManifestEntry -Path $shellPdbDestination -InstallPath "OccluView/Diagnostics/occluview_shell.pdb" -Kind "symbol"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\Enable-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Enable-PreviewDiagnostics.ps1" -Kind "helper"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\Collect-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Collect-PreviewDiagnostics.ps1" -Kind "helper"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\README.txt") -InstallPath "OccluView/Diagnostics/README.txt" -Kind "guide")
-    )
 }
 if ($Target -like "*-pc-windows-msvc") {
     Assert-ManifoldStaticMsvcRuntime -Target $Target -RepoRoot $repoRoot
@@ -616,6 +629,17 @@ if ($resolvedSignMode -eq "none") {
     foreach ($path in $required) {
         Sign-WindowsArtifact -Path $path -Mode $resolvedSignMode -TimestampUrl $TimestampUrl
     }
+}
+if ($isDiagnosticPackage) {
+    $diagnosticContents = @(
+        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview.exe") -InstallPath "OccluView/occluview.exe" -Kind "binary"),
+        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview_shell.dll") -InstallPath "OccluView/occluview_shell.dll" -Kind "binary"),
+        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview.pdb") -InstallPath "OccluView/Diagnostics/occluview.pdb" -Kind "symbol"),
+        (Get-DiagnosticManifestEntry -Path $shellPdbDestination -InstallPath "OccluView/Diagnostics/occluview_shell.pdb" -Kind "symbol"),
+        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\Enable-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Enable-PreviewDiagnostics.ps1" -Kind "helper"),
+        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\Collect-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Collect-PreviewDiagnostics.ps1" -Kind "helper"),
+        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\README.txt") -InstallPath "OccluView/Diagnostics/README.txt" -Kind "guide")
+    )
 }
 
 $candle = Get-Command candle.exe -ErrorAction SilentlyContinue

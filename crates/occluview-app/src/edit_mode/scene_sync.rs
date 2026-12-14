@@ -2,7 +2,7 @@
 
 use occluview_core::Scene;
 
-use super::state::{EditModeState, LayerKey};
+use super::state::LayerKey;
 use super::EditModeController;
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
 
@@ -43,13 +43,7 @@ impl EditModeController {
     }
 
     fn sync_state_to_scene(&mut self, scene: &Scene) {
-        let Some(active_layer) = (match self.state {
-            EditModeState::Inactive => None,
-            EditModeState::ActiveClean { layer }
-            | EditModeState::ActiveDirty { layer }
-            | EditModeState::Busy { layer, .. } => Some(layer),
-            EditModeState::Error { layer, .. } => layer,
-        }) else {
+        let Some(active_layer) = self.state.active_layer() else {
             return;
         };
 

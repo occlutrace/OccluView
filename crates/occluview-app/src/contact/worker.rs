@@ -13,7 +13,7 @@ use std::thread::{self, JoinHandle};
 #[cfg(test)]
 use std::time::Duration;
 
-use occluview_align::CancelFlag;
+use occluview_align::{CancelFlag, Soup};
 use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettings, ContactStats};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +37,7 @@ pub(crate) enum ContactFailure {
 pub(crate) struct ContactJob {
     /// Generation that scopes results; another generation's result is stale.
     pub(crate) generation: u64,
+    /// Assigned by `ContactWorker::submit`; the value the caller passes is ignored.
     pub(crate) request_id: u64,
     pub(crate) keys: ContactJobKeys,
     /// World-space subject vertex positions, xyz triples.
@@ -51,8 +52,9 @@ pub(crate) struct ContactJob {
 pub(crate) enum ContactOutcome {
     /// A field landed, one value per vertex on each side.
     Measured {
-        /// Signed millimetres per subject vertex, in subject vertex order.
+        /// Signed millimeters per subject vertex, in subject vertex order.
         subject_signed_mm: Vec<f32>,
+        /// Signed millimeters per antagonist vertex, in antagonist vertex order.
         antagonist_signed_mm: Vec<f32>,
         stats: ContactStats,
         diagnostics: ContactDiagnostics,
@@ -84,18 +86,18 @@ pub(crate) struct ContactWorker {
     generation: Arc<AtomicU64>,
     request_sequence: Arc<AtomicU64>,
     busy: Arc<AtomicU64>,
-    unusable: Arc<AtomicBool>,
+    failed: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
 }
 
 impl ContactWorker {
     pub(crate) fn spawn() -> Self {
-        Self::spawn_with(|queue, completions, running, busy, unusable| {
+        Self::spawn_with(|queue, completions, running, busy, failed| {
             thread::Builder::new()
                 .name("occluview-contacts".into())
                 .spawn(move || {
-                    run_guarded(&unusable, || {
-                        run_worker(&queue, &completions, &running, &busy, &unusable);
+                    run_guarded(&failed, || {
+                        run_worker(&queue, &completions, &running, &busy, &failed);
                     });
                     #[cfg(test)]
                     signal_waiters(&queue);
@@ -125,17 +127,17 @@ impl ContactWorker {
         let generation = Arc::new(AtomicU64::new(0));
         let request_sequence = Arc::new(AtomicU64::new(0));
         let busy = Arc::new(AtomicU64::new(0));
-        let unusable = Arc::new(AtomicBool::new(false));
+        let failed = Arc::new(AtomicBool::new(false));
         let handle = spawn_thread(
             Arc::clone(&queue),
             Arc::clone(&completions),
             Arc::clone(&running),
             Arc::clone(&busy),
-            Arc::clone(&unusable),
+            Arc::clone(&failed),
         )
         .map_err(|error| {
             tracing::warn!(%error, "contact worker thread could not be started");
-            unusable.store(true, Ordering::Release);
+            failed.store(true, Ordering::Release);
         })
         .ok();
 
@@ -146,7 +148,7 @@ impl ContactWorker {
             generation,
             request_sequence,
             busy,
-            unusable,
+            failed,
             handle,
         }
     }
@@ -159,12 +161,12 @@ impl ContactWorker {
     #[cfg(test)]
     #[allow(clippy::panic)]
     pub(crate) fn spawn_panicking() -> Self {
-        Self::spawn_with(|queue, _, _, _, unusable| {
+        Self::spawn_with(|queue, _, _, _, failed| {
             thread::Builder::new()
                 .name("occluview-contacts-panic-test".into())
                 .spawn(move || {
                     wait_for_queued_job(&queue, Duration::from_secs(5));
-                    run_guarded(&unusable, || panic!("a contact job body panicked"));
+                    run_guarded(&failed, || panic!("a contact job body panicked"));
                     signal_waiters(&queue);
                 })
         })
@@ -191,7 +193,7 @@ impl ContactWorker {
 
     /// Whether the worker can no longer run: spawn failed, the thread panicked, or a lock was poisoned.
     pub(crate) fn has_failed(&self) -> bool {
-        self.unusable.load(Ordering::Acquire)
+        self.failed.load(Ordering::Acquire)
     }
 
     #[cfg(test)]
@@ -204,13 +206,13 @@ impl ContactWorker {
     /// Move to a new generation; results still in flight are discarded.
     pub(crate) fn bump_generation(&self) -> u64 {
         let Ok(mut state) = self.queue.state.lock() else {
-            mark_unusable(&self.unusable, "contact queue lock poisoned");
+            mark_failed(&self.failed, "contact queue lock poisoned");
             let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
             self.clear_completions();
             return next;
         };
         let Ok(running) = self.running.lock() else {
-            mark_unusable(&self.unusable, "contact running-job lock poisoned");
+            mark_failed(&self.failed, "contact running-job lock poisoned");
             state.jobs.clear();
             let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
             drop(state);
@@ -230,7 +232,7 @@ impl ContactWorker {
         if let Ok(mut completions) = self.completions.lock() {
             completions.clear();
         } else {
-            mark_unusable(&self.unusable, "contact completion lock poisoned");
+            mark_failed(&self.failed, "contact completion lock poisoned");
         }
     }
 
@@ -261,6 +263,7 @@ impl ContactWorker {
     }
 
     /// Queue a job, replacing any queued job and cancelling the current run.
+    /// Returns the request id, or `None` when the worker has failed or cannot be used.
     #[must_use]
     pub(crate) fn submit(&self, job: ContactJob) -> Option<u64> {
         self.submit_with_queue_hook(job, || {})
@@ -276,11 +279,11 @@ impl ContactWorker {
         // Runs after the failed check and before the queue lock.
         before_queue_lock();
         let Ok(mut state) = self.queue.state.lock() else {
-            mark_unusable(&self.unusable, "contact queue lock poisoned");
+            mark_failed(&self.failed, "contact queue lock poisoned");
             return None;
         };
         let Ok(running) = self.running.lock() else {
-            mark_unusable(&self.unusable, "contact running-job lock poisoned");
+            mark_failed(&self.failed, "contact running-job lock poisoned");
             return None;
         };
         // Queue lock first, as in the worker; it makes replace and cancel atomic.
@@ -295,12 +298,13 @@ impl ContactWorker {
         Some(request_id)
     }
 
+    /// Take the completions for the current generation and the newest request; older answers are dropped.
     #[must_use]
     pub(crate) fn drain(&self) -> Vec<ContactCompletion> {
         let current = self.generation();
         let newest = self.request_sequence.load(Ordering::SeqCst);
         let Ok(mut completions) = self.completions.lock() else {
-            mark_unusable(&self.unusable, "contact completion lock poisoned");
+            mark_failed(&self.failed, "contact completion lock poisoned");
             return Vec::new();
         };
         let drained: Vec<ContactCompletion> = completions.drain(..).collect();
@@ -319,12 +323,12 @@ impl Drop for ContactWorker {
             if let Ok(running) = self.running.lock() {
                 cancel_running(&running);
             } else {
-                mark_unusable(&self.unusable, "contact running-job lock poisoned");
+                mark_failed(&self.failed, "contact running-job lock poisoned");
             }
             state.shutdown = true;
             state.jobs.clear();
         } else {
-            mark_unusable(&self.unusable, "contact queue lock poisoned");
+            mark_failed(&self.failed, "contact queue lock poisoned");
             if let Ok(running) = self.running.lock() {
                 cancel_running(&running);
             }
@@ -352,12 +356,13 @@ impl Drop for BusyGuard {
     }
 }
 
-fn run_guarded<F>(unusable: &Arc<AtomicBool>, body: F)
+/// Run the worker body and mark the worker failed if it panics.
+fn run_guarded<F>(failed: &Arc<AtomicBool>, body: F)
 where
     F: FnOnce(),
 {
     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).is_err() {
-        mark_unusable(unusable, "contact worker panicked");
+        mark_failed(failed, "contact worker panicked");
     }
 }
 
@@ -367,9 +372,9 @@ fn run_worker(
     completions: &Arc<Mutex<Vec<ContactCompletion>>>,
     running: &Arc<Mutex<Option<CancelFlag>>>,
     busy: &Arc<AtomicU64>,
-    unusable: &Arc<AtomicBool>,
+    failed: &Arc<AtomicBool>,
 ) {
-    run_worker_with_hooks(queue, completions, running, busy, unusable, || {}, || {});
+    run_worker_with_hooks(queue, completions, running, busy, failed, || {}, || {});
 }
 
 fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
@@ -377,7 +382,7 @@ fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
     completions: &Arc<Mutex<Vec<ContactCompletion>>>,
     running: &Arc<Mutex<Option<CancelFlag>>>,
     busy: &Arc<AtomicU64>,
-    unusable: &Arc<AtomicBool>,
+    failed: &Arc<AtomicBool>,
     mut after_dequeue: AfterDequeue,
     mut after_running: AfterRunning,
 )
@@ -388,12 +393,12 @@ where
     loop {
         let (job, cancel, _busy) = {
             let Ok(mut state) = queue.state.lock() else {
-                mark_unusable(unusable, "contact queue lock poisoned");
+                mark_failed(failed, "contact queue lock poisoned");
                 return;
             };
             while state.jobs.is_empty() && !state.shutdown {
                 let Ok(next) = queue.wake.wait(state) else {
-                    mark_unusable(unusable, "contact queue wait failed");
+                    mark_failed(failed, "contact queue wait failed");
                     return;
                 };
                 state = next;
@@ -409,7 +414,7 @@ where
             after_dequeue();
             let cancel = CancelFlag::new();
             let Ok(mut slot) = running.lock() else {
-                mark_unusable(unusable, "contact running-job lock poisoned");
+                mark_failed(failed, "contact running-job lock poisoned");
                 return;
             };
             *slot = Some(cancel.clone());
@@ -420,7 +425,7 @@ where
         let outcome = execute(&job, &cancel);
         let abandoned = cancel.is_cancelled();
         let Ok(mut slot) = running.lock() else {
-            mark_unusable(unusable, "contact running-job lock poisoned");
+            mark_failed(failed, "contact running-job lock poisoned");
             return;
         };
         *slot = None;
@@ -465,7 +470,16 @@ fn signal_waiters(queue: &JobQueue) {
     }
 }
 
-/// Run one job; `Failed` when a layer lacks a surface.
+/// Wrap vertex slices as an unmasked surface for measurement.
+fn world_soup<'a>(positions: &'a [f32], indices: &'a [u32]) -> Soup<'a> {
+    Soup {
+        positions,
+        indices,
+        mask: None,
+    }
+}
+
+/// Run one job; `Failed` when a layer carries no triangle or the field does not match its input.
 fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
     if !carries_triangle(&job.subject_positions, &job.subject_indices)
         || !carries_triangle(&job.antagonist_positions, &job.antagonist_indices)
@@ -474,8 +488,8 @@ fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
     }
 
     let field = compute_contact_field(
-        crate::contact::state::world_soup(&job.subject_positions, &job.subject_indices),
-        crate::contact::state::world_soup(&job.antagonist_positions, &job.antagonist_indices),
+        world_soup(&job.subject_positions, &job.subject_indices),
+        world_soup(&job.antagonist_positions, &job.antagonist_indices),
         job.settings,
         cancel,
     );
@@ -508,12 +522,14 @@ fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
     }
 }
 
-fn mark_unusable(unusable: &AtomicBool, reason: &'static str) {
-    if !unusable.swap(true, Ordering::AcqRel) {
+/// Mark the worker failed and log the first reason.
+fn mark_failed(failed: &AtomicBool, reason: &'static str) {
+    if !failed.swap(true, Ordering::AcqRel) {
         tracing::warn!(reason, "contact worker cannot run");
     }
 }
 
+/// Whether the arrays can describe at least one triangle.
 fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
     positions.len() >= 9 && positions.len().is_multiple_of(3) && indices.len() >= 3
 }

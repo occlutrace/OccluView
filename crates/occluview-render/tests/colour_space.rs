@@ -1,44 +1,21 @@
-//! Colour tests: texture, vertex colour and tint reach an unencoded RGBA8 target unchanged.
+//! Color tests for texture, vertex color and layer tint through an unencoded RGBA8 target.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::MutexGuard;
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
 
-use common::{camera_looking_at_origin, dark_thumbnail_spec, test_render_deadline};
+use common::{
+    camera_looking_at_origin, dark_thumbnail_spec, test_render_deadline, textured_triangle_mesh,
+};
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("colour-space GPU test lock is not poisoned")
-}
-
-fn textured_triangle_mesh() -> Mesh {
-    let mut b = MeshBuilder::new();
-    let a = b.push_vertex(
-        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([0.0, 0.0]),
-    );
-    let c = b.push_vertex(
-        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([1.0, 0.0]),
-    );
-    let d = b.push_vertex(
-        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([0.5, 1.0]),
-    );
-    b.push_triangle(a, c, d);
-    b.build().expect("valid textured mesh")
+    common::gpu_test_lock_for("colour-space GPU test lock is not poisoned")
 }
 
 fn vertex_triangle_mesh(rgba: [u8; 4]) -> Mesh {
@@ -66,34 +43,27 @@ fn uniform_texture(rgba: [u8; 4]) -> MeshTexture {
     MeshTexture::new(1, 1, rgba.to_vec())
 }
 
-fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
+/// Render one mesh to a dark thumbnail through the shared offscreen path.
+fn render_single_mesh(
+    mesh: &Mesh,
+    uniform: &GpuMeshUniform,
+    texture: Option<&MeshTexture>,
+) -> Vec<u8> {
     let _gpu = gpu_test_lock();
-    let mesh = textured_triangle_mesh();
     let cam = camera_looking_at_origin();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let device = offscreen.renderer().device();
-    let queue = offscreen.renderer().queue();
-    let gpu_tex = GpuTexture::upload(offscreen.renderer(), device, queue, texture);
-    let uniform = GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint: [1.0, 1.0, 1.0, 1.0],
-        opacity: 1.0,
-        has_texture: 1,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
-        ..GpuMeshUniform::identity()
-    };
+    let gpu_texture = texture.map(|texture| {
+        GpuTexture::upload(
+            offscreen.renderer(),
+            offscreen.renderer().device(),
+            offscreen.renderer().queue(),
+            texture,
+        )
+    });
     let entries = [occluview_render::SceneDrawEntry {
-        mesh: &mesh,
-        uniform: &uniform,
-        texture: Some(&gpu_tex),
+        mesh,
+        uniform,
+        texture: gpu_texture.as_ref(),
     }];
     pollster::block_on(offscreen.render_scene_with_deadline(
         &entries,
@@ -104,21 +74,37 @@ fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
     .expect("render scene")
 }
 
+fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
+    let mesh = textured_triangle_mesh();
+    let uniform = GpuMeshUniform {
+        has_texture: 1,
+        ..GpuMeshUniform::identity()
+    };
+    render_single_mesh(&mesh, &uniform, Some(texture))
+}
+
+/// Lit pixel count, and how many of those lit pixels keep channel `first`
+/// above channel `second`.
+fn channel_order_counts(pixels: &[u8], first: usize, second: usize) -> (usize, usize) {
+    let mut lit = 0;
+    let mut ordered = 0;
+    for px in pixels.as_chunks::<4>().0 {
+        if px[0] < 12 && px[1] < 12 && px[2] < 12 {
+            continue;
+        }
+        lit += 1;
+        if px[first] > px[second] {
+            ordered += 1;
+        }
+    }
+    (lit, ordered)
+}
+
 /// Channel order survives; uploads are `Rgba8Unorm`, not sRGB-typed.
 #[test]
 fn textured_render_preserves_channel_order() {
     let warm = render_uniform_textured(&uniform_texture([250, 240, 225, 255]));
-    let mut warm_lit = 0usize;
-    let mut warm_ok = 0usize;
-    for px in warm.as_chunks::<4>().0 {
-        if px[0] < 12 && px[1] < 12 && px[2] < 12 {
-            continue; // background
-        }
-        warm_lit += 1;
-        if px[0] > px[2] {
-            warm_ok += 1;
-        }
-    }
+    let (warm_lit, warm_ok) = channel_order_counts(&warm, 0, 2);
     assert!(warm_lit > 50, "warm-white triangle rendered almost nothing");
     assert_eq!(
         warm_ok,
@@ -128,17 +114,7 @@ fn textured_render_preserves_channel_order() {
     );
 
     let blue = render_uniform_textured(&uniform_texture([0, 0, 255, 255]));
-    let mut blue_lit = 0usize;
-    let mut blue_ok = 0usize;
-    for px in blue.as_chunks::<4>().0 {
-        if px[0] < 12 && px[1] < 12 && px[2] < 12 {
-            continue;
-        }
-        blue_lit += 1;
-        if px[2] > px[0] {
-            blue_ok += 1;
-        }
-    }
+    let (blue_lit, blue_ok) = channel_order_counts(&blue, 2, 0);
     assert!(blue_lit > 50, "blue triangle rendered almost nothing");
     assert_eq!(
         blue_ok,
@@ -149,38 +125,12 @@ fn textured_render_preserves_channel_order() {
 }
 
 fn render_uniform_vertex_colored(rgba: [u8; 4]) -> Vec<u8> {
-    let _gpu = gpu_test_lock();
     let mesh = vertex_triangle_mesh(rgba);
-    let cam = camera_looking_at_origin();
-    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let uniform = GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint: [1.0, 1.0, 1.0, 1.0],
-        opacity: 1.0,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
         show_texture: 0,
-        measured_map: 0,
         ..GpuMeshUniform::identity()
     };
-    let entries = [occluview_render::SceneDrawEntry {
-        mesh: &mesh,
-        uniform: &uniform,
-        texture: None,
-    }];
-    pollster::block_on(offscreen.render_scene_with_deadline(
-        &entries,
-        &cam,
-        dark_thumbnail_spec(),
-        test_render_deadline(),
-    ))
-    .expect("render scene")
+    render_single_mesh(&mesh, &uniform, None)
 }
 
 fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
@@ -193,8 +143,8 @@ fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
         .map(|px| [px[0], px[1], px[2], px[3]])
 }
 
-/// A nominal colour reaches the screen the same way through a texture and a vertex.
-/// `TOLERANCE` covers the lighting difference between branches, not colour-space error.
+/// A nominal color reaches the screen the same way through a texture and a vertex.
+/// `TOLERANCE` covers the lighting difference between branches, not color-space error.
 #[test]
 fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     const TOLERANCE: i32 = 20;
@@ -222,39 +172,13 @@ fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
 }
 
 fn render_tinted_white(tint: [f32; 4]) -> Vec<u8> {
-    let _gpu = gpu_test_lock();
-    let white = [255_u8, 255, 255, 255];
-    let mesh = vertex_triangle_mesh(white);
-    let cam = camera_looking_at_origin();
-    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mesh = vertex_triangle_mesh([255, 255, 255, 255]);
     let uniform = GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
         tint,
-        opacity: 1.0,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
         show_texture: 0,
-        measured_map: 0,
         ..GpuMeshUniform::identity()
     };
-    let entries = [occluview_render::SceneDrawEntry {
-        mesh: &mesh,
-        uniform: &uniform,
-        texture: None,
-    }];
-    pollster::block_on(offscreen.render_scene_with_deadline(
-        &entries,
-        &cam,
-        dark_thumbnail_spec(),
-        test_render_deadline(),
-    ))
-    .expect("render scene")
+    render_single_mesh(&mesh, &uniform, None)
 }
 
 /// A layer tint reaches the screen as the value it holds.

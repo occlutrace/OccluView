@@ -1,5 +1,8 @@
-use super::{SculptBrushUniform, SculptTipStamp};
+//! GPU parity test for the brush falloff against occluview_geometry::stamp_weight.
+
 use std::mem::size_of;
+
+use super::{SculptBrushUniform, SculptTipStamp};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -16,6 +19,7 @@ struct FieldProbe {
 #[test]
 #[allow(clippy::expect_used)]
 fn gpu_sculpt_feedback_field_matches_the_kernel_field() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let probes = field_probes(SculptBrushUniform::hidden());
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
@@ -62,7 +66,8 @@ fn field_probes(brush: SculptBrushUniform) -> [FieldProbe; 12] {
     ]
 }
 
-// Mirrors `FieldProbe` and calls the crate's `sculpt_brush_field` kernel.
+// Mirrors `FieldProbe` and calls `sculpt_brush_field`, prepended from
+// `shaders/sculpt_field.wgsl`.
 const FIELD_PROBE_SHADER_MAIN: &str = r"
 struct FieldProbe {
     offset_radius: vec4<f32>,

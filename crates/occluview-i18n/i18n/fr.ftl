@@ -909,11 +909,11 @@ contact-unknown-layer = un scan qui n’est plus ouvert
 contact-mode-marks = Contacts
 contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par profondeur de contact — le reste reste nu, comme le laisse le papier d’articulation
 contact-mode-approach = Approche
-contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout, charge comprise
+contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout, y compris la profondeur de contact
 
-contact-load-label = charge à
+contact-load-label = rouge à
 contact-load-suffix = mm
-contact-load-hint = La profondeur que cette échelle lit comme pleine charge. La déplacer recolore la carte déjà mesurée, sans remesurer.
+contact-load-hint = La profondeur à laquelle cette échelle atteint le rouge. La déplacer recolore la carte déjà mesurée, sans remesurer.
 contact-flatten = Une couleur par contact
 contact-flatten-hint = Réduire chaque zone de contact à son point le plus profond. Désactivé conserve la répartition des profondeurs dans chaque marque.
 # Label above the list of layers a contact reading can be measured against.
@@ -927,7 +927,7 @@ contact-stats-contacts = Contacts
 contact-stats-deepest = Le plus profond
 
 contact-readout-gap = jeu
-contact-readout-load = charge
+contact-readout-load = profondeur
 
 contact-status-measuring = Mesure…
 contact-status-measuring-hint = Les deux surfaces sont lues l’une contre l’autre
@@ -949,10 +949,10 @@ contact-retry = Relire
 contact-opened = Lecture des contacts sur { $label }
 contact-closed = Lecture des contacts fermée
 help-section-contacts = Contacts occlusaux
-help-hintline-contacts = Clic droit sur un calque · Afficher les contacts · curseur « charge à » recolore · Échap ferme
+help-hintline-contacts = Clic droit sur un calque · Afficher les contacts · curseur « rouge à » recolore · Échap ferme
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Lire ses contacts occlusaux contre le scan antagoniste
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Lire la profondeur du contact sous le curseur, sur l’une ou l’autre arcade
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Déplacer la profondeur que l’échelle lit comme pleine charge
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Déplacer la profondeur à laquelle l’échelle atteint le rouge
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Basculer entre marques seules et toute l’approche
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Fermer la lecture et retirer les marques des deux scans
 contact-legend-gap = jeu jusqu’à { $mm } mm

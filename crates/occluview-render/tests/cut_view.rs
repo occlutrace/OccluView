@@ -4,13 +4,17 @@
 
 mod common;
 
-use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline,
-};
 use glam::Vec3;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_render::{ClipPlane, ClippedMeshRequest, CutMeshRequest, GpuCamera, Offscreen};
+use occluview_render::{
+    cut_view_camera_focused, ClipPlane, ClippedMeshRequest, CutMeshRequest, CutViewSpec, GpuCamera,
+    Offscreen,
+};
+
+use common::{
+    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline,
+};
 
 fn closed_cube_mesh() -> Mesh {
     let mut b = MeshBuilder::new();
@@ -61,6 +65,32 @@ fn camera_looking_from_negative_z() -> GpuCamera {
     )
 }
 
+fn green_cap_spec(plane: ClipPlane) -> CutViewSpec {
+    CutViewSpec {
+        plane,
+        cap_color: [0.0, 1.0, 0.0, 1.0],
+        show_hollow: false,
+    }
+}
+
+fn green_cap_pixels(pixels: &[u8]) -> usize {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[1] > 220 && pixel[0] < 20 && pixel[2] < 20)
+        .count()
+}
+
+fn count_lit_pixels(pixels: &[u8]) -> usize {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count()
+}
+
 /// Clips a triangle with plane normal `+Y` at distance 0.
 #[test]
 fn cut_triangle_discard_removes_pixels() {
@@ -77,12 +107,7 @@ fn cut_triangle_discard_removes_pixels() {
         test_render_deadline(),
     ))
     .expect("full render");
-    let full_visible = full_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let full_visible = count_lit_pixels(&full_pixels);
 
     // Fragments below the plane (world Y < 0) are discarded.
     let clip = ClipPlane::new([0.0, 1.0, 0.0], 0.0);
@@ -95,12 +120,7 @@ fn cut_triangle_discard_removes_pixels() {
             deadline: test_render_deadline(),
         }))
         .expect("cut render");
-    let cut_visible = cut_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let cut_visible = count_lit_pixels(&cut_pixels);
 
     assert!(
         cut_visible < full_visible * 3 / 4,
@@ -121,18 +141,15 @@ fn cut_triangle_discard_removes_pixels() {
             deadline: test_render_deadline(),
         }))
         .expect("identity");
-    let identity_visible = identity_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let identity_visible = count_lit_pixels(&identity_pixels);
     assert_eq!(
         identity_visible, full_visible,
         "disabled clip plane did not match unclipped render"
     );
 }
 
+/// An open triangle cut by `+Y`: only visible pixels are checked here, because
+/// the cap fill itself is pinned by the closed-mesh tests below.
 #[test]
 fn cut_triangle_capped_renders() {
     let _gpu = gpu_test_lock();
@@ -140,11 +157,7 @@ fn cut_triangle_capped_renders() {
     let cam = camera_looking_at_origin();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
 
-    let cut = occluview_render::CutViewSpec {
-        plane: ClipPlane::new([0.0, 1.0, 0.0], 0.0),
-        cap_color: [0.0, 1.0, 0.0, 1.0],
-        show_hollow: false,
-    };
+    let cut = green_cap_spec(ClipPlane::new([0.0, 1.0, 0.0], 0.0));
     let spec = dark_thumbnail_spec();
     let pixels = pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
         mesh: &mesh,
@@ -156,12 +169,7 @@ fn cut_triangle_capped_renders() {
     }))
     .expect("cut render");
 
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(non_bg > 0, "capped cut rendered nothing visible");
 }
 
@@ -172,11 +180,7 @@ fn solid_cut_paints_the_cap_of_a_closed_mesh() {
     let cam = camera_looking_from_negative_z();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
 
-    let cut = occluview_render::CutViewSpec {
-        plane: ClipPlane::new([0.0, 0.0, 1.0], 0.0),
-        cap_color: [0.0, 1.0, 0.0, 1.0],
-        show_hollow: false,
-    };
+    let cut = green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0));
     let pixels = pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
         mesh: &mesh,
         camera: &cam,
@@ -187,12 +191,7 @@ fn solid_cut_paints_the_cap_of_a_closed_mesh() {
     }))
     .expect("closed solid cut render");
 
-    let cap_pixels = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[1] > 220 && px[0] < 20 && px[2] < 20)
-        .count();
+    let cap_pixels = green_cap_pixels(&pixels);
     assert!(
         cap_pixels > 100,
         "solid cut did not paint a visible cap: green_pixels={cap_pixels}"
@@ -200,15 +199,44 @@ fn solid_cut_paints_the_cap_of_a_closed_mesh() {
 }
 
 #[test]
+fn hollow_cut_omits_the_cap() {
+    let _gpu = gpu_test_lock();
+    let mesh = closed_cube_mesh();
+    let cam = camera_looking_from_negative_z();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let cut = CutViewSpec {
+        show_hollow: true,
+        ..green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0))
+    };
+    let pixels = pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
+        mesh: &mesh,
+        camera: &cam,
+        cut: &cut,
+        half_extent: 1.0,
+        spec: dark_thumbnail_spec(),
+        deadline: test_render_deadline(),
+    }))
+    .expect("hollow cut render");
+    assert_eq!(
+        green_cap_pixels(&pixels),
+        0,
+        "a hollow cut must not paint the cap color"
+    );
+    let lit = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count();
+    assert!(lit > 0, "a hollow cut must still draw the mesh");
+}
+
+#[test]
 fn automatic_solid_cut_shows_the_cross_section() {
     let _gpu = gpu_test_lock();
     let mesh = closed_cube_mesh();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let cut = occluview_render::CutViewSpec {
-        plane: ClipPlane::new([0.0, 0.0, 1.0], 0.0),
-        cap_color: [0.0, 1.0, 0.0, 1.0],
-        show_hollow: false,
-    };
+    let cut = green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0));
     let pixels = pollster::block_on(offscreen.render_cut_view_with_deadline(
         &mesh,
         &cut,
@@ -216,12 +244,7 @@ fn automatic_solid_cut_shows_the_cross_section() {
         test_render_deadline(),
     ))
     .expect("automatic solid cut");
-    let cap_pixels = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| pixel[1] > 220 && pixel[0] < 20 && pixel[2] < 20)
-        .count();
+    let cap_pixels = green_cap_pixels(&pixels);
     assert!(
         cap_pixels > 100,
         "the automatic section must expose its cap: {cap_pixels}"
@@ -244,13 +267,9 @@ fn translated_solid_cut_keeps_its_cross_section_cap() {
         .collect();
     let mesh = Mesh::new(None, vertices, cube.indices().to_vec()).expect("translated cube");
     let plane = ClipPlane::new([0.0, 0.0, 1.0], 0.0);
-    let cam = occluview_render::cut_camera::cut_view_camera_focused(&plane, offset, 1.0, 1.0);
+    let cam = cut_view_camera_focused(&plane, offset, 1.0, 1.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let cut = occluview_render::CutViewSpec {
-        plane,
-        cap_color: [0.0, 1.0, 0.0, 1.0],
-        show_hollow: false,
-    };
+    let cut = green_cap_spec(plane);
     let pixels = pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
         mesh: &mesh,
         camera: &cam,
@@ -260,12 +279,7 @@ fn translated_solid_cut_keeps_its_cross_section_cap() {
         deadline: test_render_deadline(),
     }))
     .expect("translated solid cut");
-    let cap_pixels = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| pixel[1] > 220 && pixel[0] < 20 && pixel[2] < 20)
-        .count();
+    let cap_pixels = green_cap_pixels(&pixels);
     assert!(
         cap_pixels > 100,
         "translation must preserve the cross-section cap: {cap_pixels}"
@@ -310,11 +324,7 @@ fn disabled_solid_cut_preserves_the_uncut_mesh() {
             test_render_deadline(),
         ))
         .expect("uncut mesh");
-        let cut = occluview_render::CutViewSpec {
-            plane: ClipPlane::disabled(),
-            cap_color: [0.0, 1.0, 0.0, 1.0],
-            show_hollow: false,
-        };
+        let cut = green_cap_spec(ClipPlane::disabled());
         let disabled =
             pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
                 mesh: &mesh,
@@ -338,7 +348,7 @@ fn render_cut_view_end_to_end() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let cut = occluview_render::CutViewSpec {
+    let cut = CutViewSpec {
         plane: ClipPlane::new([0.0, 0.0, 1.0], 0.0),
         cap_color: [1.0, 0.0, 0.0, 1.0],
         show_hollow: false,
@@ -351,11 +361,6 @@ fn render_cut_view_end_to_end() {
         test_render_deadline(),
     ))
     .expect("render_cut_view");
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(non_bg > 0, "render_cut_view produced nothing visible");
 }

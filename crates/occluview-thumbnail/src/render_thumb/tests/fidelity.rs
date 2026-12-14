@@ -1,5 +1,12 @@
+//! Reader selection by input size: the canonical reader at or below
+//! [`crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES`], the decimating
+//! `fast_thumb` surrogate above it, and the fallback to the other reader when the
+//! preferred one yields no drawable geometry.
+
 use occluview_formats::dispatch::{dispatch_by_kind, dispatch_by_kind_shaded, read_file};
 use occluview_formats::FormatKind;
+
+use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
 
 use super::*;
 
@@ -153,7 +160,12 @@ fn dense_large_stl_files_still_prefer_full_fidelity_parse() {
         size_px: 256,
         ..Default::default()
     };
-    let path = fixtures::write_temp_fixture("stl", &fixtures::dense_binary_stl_strip(100_000));
+    let bytes = fixtures::dense_binary_stl_strip(100_000);
+    assert!(
+        bytes.len() as u64 <= THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
+        "the fixture must sit at or below the thumbnail fidelity cutoff"
+    );
+    let path = fixtures::write_temp_fixture("stl", &bytes);
     let direct_pixels =
         render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
     let full_mesh = read_file(&path).expect("full parser should load dense large STL fixture");
@@ -176,10 +188,14 @@ fn stl_files_above_the_fidelity_cutoff_use_fast_surrogate_policy() {
         size_px: 256,
         ..Default::default()
     };
-    let path = fixtures::write_temp_fixture("stl", &fixtures::dense_binary_stl_strip(900_000));
+    let bytes = fixtures::dense_binary_stl_strip(900_000);
+    assert!(
+        bytes.len() as u64 > THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
+        "the fixture must sit above the thumbnail fidelity cutoff"
+    );
+    let path = fixtures::write_temp_fixture("stl", &bytes);
     let direct_pixels =
         render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
-    let bytes = fs::read(&path).expect("read back large STL fixture");
     let fast_mesh =
         crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
             .expect("fast STL surrogate should parse");
@@ -202,8 +218,11 @@ fn large_ply_streams_resurrect_fast_point_cloud_surrogate_and_render_non_black_p
         size_px: 256,
         ..Default::default()
     };
-    let bytes = fixtures::large_binary_ply_point_grid(33 * 1024 * 1024);
-    assert!(bytes.len() > 33 * 1024 * 1024);
+    let bytes = fixtures::large_binary_ply_point_grid(41 * 1024 * 1024);
+    assert!(
+        bytes.len() as u64 > THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
+        "the fixture must sit above the thumbnail fidelity cutoff"
+    );
 
     let fast_mesh =
         crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes)
@@ -234,8 +253,11 @@ fn large_ply_streams_resurrect_fast_point_cloud_surrogate_and_render_non_black_p
 
 #[test]
 fn large_surface_ply_above_cutoff_thumbnails_as_a_surface_not_points() {
-    let bytes = fixtures::large_binary_ply_surface_grid(6 * 1024 * 1024);
-    assert!(bytes.len() > 6 * 1024 * 1024);
+    let bytes = fixtures::large_binary_ply_surface_grid(41 * 1024 * 1024);
+    assert!(
+        bytes.len() as u64 > THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
+        "the fixture must sit above the thumbnail fidelity cutoff"
+    );
 
     assert!(
         crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes).is_none(),
@@ -301,8 +323,12 @@ fn stl_above_the_fidelity_gate_thumbnails_solid_through_the_public_entry_point()
         size_px: 256,
         ..Default::default()
     };
-    let path =
-        fixtures::write_temp_fixture("stl", &fixtures::dense_binary_stl_sphere(44 * 1024 * 1024));
+    let bytes = fixtures::dense_binary_stl_sphere(44 * 1024 * 1024);
+    assert!(
+        bytes.len() as u64 > THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
+        "the fixture must sit above the thumbnail fidelity cutoff"
+    );
+    let path = fixtures::write_temp_fixture("stl", &bytes);
     let pixels = render_thumbnail_file_or_placeholder(&path, spec);
     assert_ne!(pixels, placeholder_thumbnail(spec));
     let holes = interior_hole_count(&pixels, usize::from(spec.size_px));

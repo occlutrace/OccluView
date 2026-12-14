@@ -1,8 +1,10 @@
 //! PLY ASCII data reader.
 //!
-//! Reads the data section of an ASCII-format header into a [`Mesh`]. Face
-//! `texcoord` lists become [`FaceTexCoords`]; unknown elements with only scalar
-//! properties are skipped, one that declares a list is refused.
+//! Reads the data section of an ASCII header into a [`Mesh`]. Face `texcoord`
+//! lists become [`FaceTexCoords`]; an unknown element with only scalar
+//! properties is skipped, an unknown element declaring a list is refused.
+//! Color channels declared as integers are clamped to 0..=255; a color property
+//! declared as float is ignored.
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;
@@ -13,12 +15,7 @@ use super::plan::FieldPlan;
 use super::FaceTexCoords;
 use crate::error::FormatError;
 
-/// Read an ASCII PLY into a [`Mesh`].
-pub(super) fn read(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
-    read_shaded(parsed, crate::MeshShading::Reconstructed)
-}
-
-/// As [`read`], choosing how vertex normals are produced.
+/// Read an ASCII PLY, choosing how vertex normals are produced.
 pub(super) fn read_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -44,12 +41,15 @@ pub(super) fn read_shaded(
 
     // Elements are read in declaration order; face texcoord lists apply after all rows.
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
+    let data_len = parsed.data.len();
     for element in &parsed.elements {
         match element.name.as_str() {
-            "vertex" => read_vertices(&mut tokens, element, &mut builder, parsed.flip_uv_v)?,
-            "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs)?,
+            "vertex" => {
+                read_vertices(&mut tokens, element, &mut builder, parsed.flip_uv_v, data_len)?;
+            }
+            "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs, data_len)?,
             // Unknown elements: scalar-only rows are skipped, a list is refused.
-            other => skip_element(&mut tokens, element, other)?,
+            other => skip_element(&mut tokens, element, other, data_len)?,
         }
     }
     if tokens.next().is_some() {
@@ -64,11 +64,20 @@ pub(super) fn read_shaded(
     shading.build(builder).map_err(FormatError::Core)
 }
 
+fn truncated(data_len: usize) -> FormatError {
+    FormatError::Truncated {
+        format: "PLY (ascii)",
+        expected: data_len + 1,
+        got: data_len,
+    }
+}
+
 fn read_vertices<'a, I>(
     tokens: &mut I,
     element: &Element,
     builder: &mut MeshBuilder,
     flip_v: bool,
+    data_len: usize,
 ) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -81,22 +90,14 @@ where
         let mut fields = VertexFields::default();
         for (route, ty) in &plan {
             if matches!(route, FieldPlan::List(_)) {
-                let count = read_u32_token(tokens)?;
+                let count = read_u32_token(tokens, data_len)?;
                 for _ in 0..count {
-                    let tok = tokens.next().ok_or(FormatError::Truncated {
-                        format: "PLY (ascii)",
-                        expected: element.count,
-                        got: 0,
-                    })?;
+                    let tok = tokens.next().ok_or(truncated(data_len))?;
                     apply_scalar(tok, *ty, FieldPlan::Skip, &mut fields)?;
                 }
                 continue;
             }
-            let tok = tokens.next().ok_or(FormatError::Truncated {
-                format: "PLY (ascii)",
-                expected: element.count,
-                got: 0,
-            })?;
+            let tok = tokens.next().ok_or(truncated(data_len))?;
             apply_scalar(tok, *ty, *route, &mut fields)?;
         }
         let mut v = Vertex::at(Vec3::from_array(fields.position));
@@ -121,7 +122,6 @@ where
 }
 
 /// Scratch fields for one vertex row.
-#[derive(Clone, Debug)]
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
@@ -140,7 +140,7 @@ impl Default for VertexFields {
     }
 }
 
-/// All-zero means the row declared no usable normal, so shading fills one in.
+/// All-zero is the missing-normal sentinel; the vertex keeps its default normal.
 fn has_nonzero_normal(normal: &[f32; 3]) -> bool {
     normal.iter().any(|&n| n != 0.0)
 }
@@ -150,6 +150,7 @@ fn read_faces<'a, I>(
     element: &Element,
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
+    data_len: usize,
 ) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -160,7 +161,24 @@ where
         .iter()
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
     else {
-        return skip_element(tokens, element, "face");
+        if element.properties.is_empty() && element.count > 0 {
+            return Err(FormatError::Malformed {
+                format: "PLY (ascii)",
+                offset: 0,
+                reason: format!(
+                    "face element declares {} rows and no property to read them from",
+                    element.count
+                ),
+            });
+        }
+        if element.properties.iter().any(|p| matches!(p, Property::List { .. })) {
+            return Err(FormatError::Malformed {
+                format: "PLY (ascii)",
+                offset: 0,
+                reason: "face element has no vertex_indices list".to_string(),
+            });
+        }
+        return skip_element(tokens, element, "face", data_len);
     };
 
     // Reused per row: corner indices and, when declared, their texcoords.
@@ -178,24 +196,16 @@ where
         for (i, prop) in element.properties.iter().enumerate() {
             let Property::List { elem_ty, .. } = prop else {
                 if tokens.next().is_none() {
-                    return Err(FormatError::Truncated {
-                        format: "PLY (ascii)",
-                        expected: element.count,
-                        got: 0,
-                    });
+                    return Err(truncated(data_len));
                 }
                 continue;
             };
-            let count_tok = tokens.next().ok_or(FormatError::Truncated {
-                format: "PLY (ascii)",
-                expected: element.count,
-                got: 0,
-            })?;
+            let count_tok = tokens.next().ok_or(truncated(data_len))?;
             let n = parse_index(count_tok)?;
             if i == indices_prop_idx {
                 // Read every corner before fan-triangulating: `FaceTexCoords` needs them all.
                 for _ in 0..n {
-                    corners.push(read_u32_token(tokens)?);
+                    corners.push(read_u32_token(tokens, data_len)?);
                 }
                 if n >= 3 {
                     let f0 = corners[0];
@@ -205,18 +215,14 @@ where
                 }
             } else if Some(i) == texcoord_prop_idx {
                 for _ in 0..n {
-                    coords.push(read_texcoord_token(tokens, *elem_ty)?);
+                    coords.push(read_texcoord_token(tokens, *elem_ty, data_len)?);
                 }
             } else {
                 // Other lists (confidence, ...): discard n values.
                 let _ = elem_ty;
                 for _ in 0..n {
                     if tokens.next().is_none() {
-                        return Err(FormatError::Truncated {
-                            format: "PLY (ascii)",
-                            expected: element.count,
-                            got: 0,
-                        });
+                        return Err(truncated(data_len));
                     }
                 }
             }
@@ -230,15 +236,15 @@ where
 }
 
 /// Read one texture-coordinate token.
-fn read_texcoord_token<'a, I>(tokens: &mut I, ty: ScalarType) -> Result<f32, FormatError>
+fn read_texcoord_token<'a, I>(
+    tokens: &mut I,
+    ty: ScalarType,
+    data_len: usize,
+) -> Result<f32, FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
-    let tok = tokens.next().ok_or(FormatError::Truncated {
-        format: "PLY (ascii)",
-        expected: 0,
-        got: 0,
-    })?;
+    let tok = tokens.next().ok_or(truncated(data_len))?;
     if !matches!(ty, ScalarType::Float | ScalarType::Double) && tok.parse::<i64>().is_err() {
         return Err(FormatError::Malformed {
             format: "PLY (ascii)",
@@ -256,19 +262,20 @@ where
 }
 
 /// Read one vertex-index token.
-fn read_u32_token<'a, I>(tokens: &mut I) -> Result<u32, FormatError>
+fn read_u32_token<'a, I>(tokens: &mut I, data_len: usize) -> Result<u32, FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
-    let tok = tokens.next().ok_or(FormatError::Truncated {
-        format: "PLY (ascii)",
-        expected: 0,
-        got: 0,
-    })?;
+    let tok = tokens.next().ok_or(truncated(data_len))?;
     parse_index(tok)
 }
 
-fn skip_element<'a, I>(tokens: &mut I, element: &Element, name: &str) -> Result<(), FormatError>
+fn skip_element<'a, I>(
+    tokens: &mut I,
+    element: &Element,
+    name: &str,
+    data_len: usize,
+) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
@@ -294,11 +301,7 @@ where
         })?;
     for _ in 0..tokens_to_skip {
         if tokens.next().is_none() {
-            return Err(FormatError::Truncated {
-                format: "PLY (ascii)",
-                expected: tokens_to_skip,
-                got: 0,
-            });
+            return Err(truncated(data_len));
         }
     }
     Ok(())
@@ -337,7 +340,7 @@ fn apply_scalar(
                     fields.color[i] = v.clamp(0, 255) as u8;
                 }
             } else {
-                // Validate as an integer, then widen to f32.
+                // An integer property must parse as an integer; the token is then parsed as f32.
                 let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
                     format: "PLY (ascii)",
                     offset: 0,
