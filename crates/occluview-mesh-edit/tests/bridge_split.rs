@@ -310,7 +310,7 @@ fn restored_f32_rounding_can_use_a_bounded_coordinate_resolution_allowance() {
     );
     assert!(
         observed_gap >= 0.0495,
-        "gap must remain within 1% of nominal"
+        "gap must not fall below 99% of nominal"
     );
 }
 

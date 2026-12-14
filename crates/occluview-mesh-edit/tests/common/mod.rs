@@ -100,8 +100,9 @@ pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     Mesh::new(Some("Bridge with debris".to_string()), vertices, indices).expect("closed fixture")
 }
 
-/// Signed gap along `normal` between the nearest Part A and Part B vertices,
-/// in world space.
+/// World-space gap along `normal` in millimeters: smallest Part A projection minus
+/// largest Part B projection, both from `center` after `transform`; positive when
+/// Part A lies on the `normal` side. `normal` is normalized first. Not a nearest pair.
 pub fn world_gap(
     result: &CoreBridgeSplitResult,
     transform: Affine3A,
