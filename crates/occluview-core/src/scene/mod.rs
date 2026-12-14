@@ -1,6 +1,6 @@
 //! Scene graph: placed mesh layers in insertion order plus scene-wide display
-//! state. Cloning a [`Scene`] shares geometry and copies the display state;
-//! [`SceneMeshId`] values are unique per process. `background` is linear-sRGB RGBA.
+//! state. Cloning a [`Scene`] shares geometry and copies the display state; each
+//! new layer gets a distinct [`SceneMeshId`]. `background` is linear sRGB RGBA.
 
 mod id;
 mod material;
@@ -19,11 +19,11 @@ use glam::{Affine3A, Vec3};
 
 use crate::Aabb;
 
-/// Ordered meshes plus scene-wide display state.
+/// Ordered mesh layers plus scene-wide display state.
 #[derive(Clone, Debug)]
 pub struct Scene {
     meshes: Vec<SceneMesh>,
-    /// Scene-wide background color, linear sRGB.
+    /// Scene-wide background color, linear sRGB with alpha.
     pub background: [f32; 4],
 }
 
@@ -66,7 +66,7 @@ impl Scene {
         self.meshes.extend(other.meshes);
     }
 
-    /// Remove the mesh at `index`, or `None` when it is out of range.
+    /// Remove the mesh at `index`, or `None` when it is out of range; later layers shift down.
     #[inline]
     pub fn remove(&mut self, index: usize) -> Option<SceneMesh> {
         if index < self.meshes.len() {
@@ -113,7 +113,7 @@ impl Scene {
         self.meshes.iter().filter(|m| m.visible).count()
     }
 
-    /// Bounding box of all visible meshes, or [`Aabb::EMPTY`] when there are none.
+    /// Bounding box of all visible meshes after their transforms, or [`Aabb::EMPTY`] when none has bounds.
     #[must_use]
     pub fn bbox(&self) -> Aabb {
         self.meshes

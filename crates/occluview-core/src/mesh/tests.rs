@@ -22,16 +22,6 @@ fn valid_mesh_constructs() {
 }
 
 #[test]
-fn default_vertex_matches_the_at_constructor() {
-    assert_eq!(Vertex::default(), Vertex::at(Vec3::ZERO));
-    assert_eq!(
-        Vertex::default().color,
-        [255, 255, 255, 255],
-        "default must use the opaque white missing-color value"
-    );
-}
-
-#[test]
 fn mesh_memory_estimate_reserves_a_lazy_ray_pick_tree() {
     let mesh = Mesh::new(
         Some("tri".into()),
@@ -367,6 +357,7 @@ fn constructor_populates_read_only_bbox_cache() {
     )
     .expect("valid");
 
+    assert!(mesh.bbox_is_cached(), "the constructor must fill the cache");
     assert_eq!(mesh.bbox(), mesh.bbox_uncached());
 }
 

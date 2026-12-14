@@ -179,9 +179,9 @@ fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{wireframe_indices_for_triangle_mesh, GpuMesh, Vertex};
-
     use core::mem::{offset_of, size_of};
+    use occluview_core::Vertex;
+    use super::{wireframe_indices_for_triangle_mesh, GpuMesh};
 
     #[test]
     fn wireframe_indices_expand_triangles_to_line_pairs() {

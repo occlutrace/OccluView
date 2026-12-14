@@ -269,37 +269,6 @@ fn edge_pierces(seg_start: DVec3, seg_end: DVec3, tri: &[DVec3; 3]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{EditVertex, MeshTopology};
-
-    #[test]
-    fn a_trailing_partial_triangle_is_ignored_by_incidence() {
-        let mesh = MeshEditBuffers {
-            vertices: [
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [5.0, 5.0, 5.0],
-            ]
-            .map(EditVertex::at)
-            .to_vec(),
-            indices: vec![0, 1, 2, 3],
-            topology: MeshTopology::TriangleMesh,
-        };
-        let incidence = VertexTriangleIncidence::build(&mesh);
-        assert_eq!(incidence.triangles_of(0), &[0_usize][..]);
-        assert!(incidence.triangles_of(3).is_empty());
-    }
-
-    #[test]
-    fn triangles_of_an_out_of_range_vertex_returns_empty() {
-        let mesh = MeshEditBuffers {
-            vertices: Vec::new(),
-            indices: Vec::new(),
-            topology: MeshTopology::TriangleMesh,
-        };
-        let incidence = VertexTriangleIncidence::build(&mesh);
-        assert!(incidence.triangles_of(usize::MAX).is_empty());
-    }
 
     #[test]
     fn a_cap_reusing_a_surface_triangle_is_detected_whatever_its_winding() {

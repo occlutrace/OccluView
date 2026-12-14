@@ -1,5 +1,7 @@
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
+use super::mentions_word;
+
 #[test]
 fn italian_and_brazilian_refine_hint_describes_the_current_pose() {
     let italian = Catalog::build("it")
@@ -100,9 +102,10 @@ fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
                 .format(id, Some(&args(&name)))
                 .expect("message is present");
             let lower = text.to_lowercase();
-            for token in lower.split(|c: char| !c.is_alphabetic()) {
-                assert!(token != "scan" && token != "scans", "{tag} {id}: {text}");
-            }
+            assert!(
+                !mentions_word(&lower, "scan") && !mentions_word(&lower, "scans"),
+                "{tag} {id}: {text}"
+            );
             assert!(!lower.contains("digitaliza"), "{tag} {id}: {text}");
             let names_a_scan = if tag == "it" {
                 lower.contains("scansioni") || lower.contains("scansione")
@@ -177,9 +180,7 @@ fn italian_and_brazilian_catalogs_translate_the_off_state() {
         ] {
             let text = catalog.text(id).expect("message is present");
             let lower = text.to_lowercase();
-            for token in lower.split(|c: char| !c.is_alphabetic()) {
-                assert!(token != "off", "{tag} {id}: {text}");
-            }
+            assert!(!mentions_word(&lower, "off"), "{tag} {id}: {text}");
             assert!(lower.contains(translated), "{tag} {id}: {text}");
         }
     }
@@ -433,9 +434,7 @@ fn italian_alignment_status_uses_adattamento_not_fit() {
     assert!(closed.contains("adattamento era in corso"), "{closed}");
     for text in [refused, closed] {
         let lower = text.to_lowercase();
-        for token in lower.split(|c: char| !c.is_alphabetic()) {
-            assert!(token != "fit", "{text}");
-        }
+        assert!(!mentions_word(&lower, "fit"), "{text}");
     }
 }
 
@@ -461,4 +460,135 @@ fn italian_and_brazilian_sculpt_add_remove_hint_names_the_material() {
         .text("meshedit-sculpt-addremove-hint")
         .expect("message is present");
     assert!(brazilian.contains("material"), "{brazilian}");
+}
+
+#[test]
+fn brazilian_export_failure_reports_files_not_written() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    for id in [
+        "export-layers-saved-failed",
+        "export-layers-saved-failed-renamed",
+    ] {
+        let one = catalog
+            .format(
+                id,
+                Some(&plural_args(
+                    &[("dir", "D")],
+                    &[("written", 1), ("failed", 1), ("renamed", 1)],
+                )),
+            )
+            .expect("message is present");
+        assert!(one.contains("1 não foi gravado"), "{id}: {one}");
+        let other = catalog
+            .format(
+                id,
+                Some(&plural_args(
+                    &[("dir", "D")],
+                    &[("written", 1), ("failed", 3), ("renamed", 1)],
+                )),
+            )
+            .expect("message is present");
+        assert!(other.contains("3 não foram gravados"), "{id}: {other}");
+        for text in [one, other] {
+            assert!(!text.contains("não gravou"), "{id}: {text}");
+            assert!(!text.contains("não gravaram"), "{id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn brazilian_exclusion_brush_hint_names_the_size() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("help-hint-align-measure-change-align-exclusion-brush-size")
+        .expect("message is present");
+    assert!(text.contains("Mudar o tamanho do pincel de exclusão"), "{text}");
+}
+
+#[test]
+fn brazilian_object_select_copy_names_the_whole_object() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    for id in ["meshedit-status-hint-object", "sculpt-object-on"] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("selecioná-lo inteiro"), "{id}: {text}");
+        assert!(!text.contains("para inteiro"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn italian_contact_copy_uses_second_person_register() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    for (id, phrase) in [
+        ("contact-close-hint", "Chiudi la lettura"),
+        ("contact-flatten-hint", "Riduci ogni area"),
+        (
+            "help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites",
+            "Leggi i contatti",
+        ),
+        (
+            "help-hint-contacts-read-the-contact-depth-under-the-cursor",
+            "Leggi la profondità",
+        ),
+        (
+            "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+            "Sposta la profondità",
+        ),
+        (
+            "help-hint-contacts-switch-between-marks-only-and-the-whole-approach",
+            "Passa tra",
+        ),
+        (
+            "help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans",
+            "Chiudi la lettura",
+        ),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains(phrase), "{id}: {text}");
+        for infinitive in ["Chiudere", "Ridurre", "Leggere", "Spostare", "Passare"] {
+            assert!(!text.contains(infinitive), "{id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn italian_vertex_alpha_warning_agrees_with_alfa() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("mesh-warning-vertex-alpha")
+        .expect("message is present");
+    assert!(text.contains("stata scritta"), "{text}");
+    assert!(!text.contains("stato scritto"), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_remeasure_status_names_the_refine_control() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .format("align-status-remeasure", Some(&args(&[("reason", "R")])))
+        .expect("message is present");
+    assert!(italian.contains("Matching preciso"), "{italian}");
+    assert!(!italian.contains("il matching"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .format("align-status-remeasure", Some(&args(&[("reason", "R")])))
+        .expect("message is present");
+    assert!(brazilian.contains("Ajuste fino"), "{brazilian}");
+    assert!(!brazilian.contains("o ajuste fino"), "{brazilian}");
+}
+
+#[test]
+fn italian_mask_markings_use_one_term() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let fields = args(&[("name", "L")]);
+    let fit = catalog
+        .format("align-mask-fit-everywhere-report-one", Some(&fields))
+        .expect("message is present");
+    let invert = catalog
+        .format("align-mask-invert-report-one", Some(&fields))
+        .expect("message is present");
+    assert!(fit.contains("marcature cancellate"), "{fit}");
+    assert!(invert.contains("marcature invertite"), "{invert}");
+    for text in [fit, invert] {
+        assert!(!text.contains("contrassegni"), "{text}");
+    }
 }

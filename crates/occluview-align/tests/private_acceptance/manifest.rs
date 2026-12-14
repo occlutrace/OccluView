@@ -4,7 +4,9 @@ use std::path::{Component, Path, PathBuf};
 
 use glam::DQuat;
 
-use super::{AssetSpec, Confidence, ConfidenceSpec, Expectation, Manifest};
+use occluview_align::Confidence;
+
+use super::{AssetSpec, ConfidenceSpec, Expectation, Manifest};
 
 pub(super) fn confidence_rank(confidence: Confidence) -> u8 {
     match confidence {
@@ -38,6 +40,7 @@ fn is_finite_nonnegative(value: f64) -> bool {
     value.is_finite() && value >= 0.0
 }
 
+/// Panic unless the schema, case IDs, asset paths, settings and expectation bounds are valid.
 pub(super) fn validate_manifest(manifest: &Manifest) {
     assert_eq!(manifest.schema_version, 1, "unsupported private manifest schema");
     assert!(!manifest.cases.is_empty(), "private manifest contains no cases");
@@ -57,65 +60,7 @@ pub(super) fn validate_manifest(manifest: &Manifest) {
         }
         assert!((1..=5).contains(&case.search.top_k), "search top_k must be between 1 and 5");
         assert!(case.search.wall_limit_ms > 0, "search wall_limit_ms must be positive");
-        if let Expectation::Pose {
-            truth,
-            transform_tolerance,
-            control_landmarks,
-            maximum_control_landmark_error_mm,
-            quality,
-        } = &case.expectation
-        {
-            assert!(
-                (3..=128).contains(&control_landmarks.len()),
-                "pose cases require 3 to 128 independent control landmarks"
-            );
-            assert!(
-                truth
-                    .rotation_xyzw
-                    .into_iter()
-                    .chain(truth.translation_mm)
-                    .all(f64::is_finite),
-                "expected pose must be finite"
-            );
-            let quaternion = DQuat::from_xyzw(
-                truth.rotation_xyzw[0],
-                truth.rotation_xyzw[1],
-                truth.rotation_xyzw[2],
-                truth.rotation_xyzw[3],
-            );
-            assert!(
-                (quaternion.length() - 1.0).abs() <= 1.0e-9,
-                "expected pose quaternion must be normalized"
-            );
-            assert!(
-                is_finite_nonnegative(transform_tolerance.rotation_deg),
-                "rotation tolerance must be finite and nonnegative"
-            );
-            assert!(
-                is_finite_nonnegative(transform_tolerance.translation_mm),
-                "translation tolerance must be finite and nonnegative"
-            );
-            assert!(
-                is_finite_nonnegative(*maximum_control_landmark_error_mm),
-                "control landmark bound must be finite and nonnegative"
-            );
-            assert!(control_landmarks.iter().all(|landmark| {
-                landmark.moving_mm.into_iter().chain(landmark.fixed_mm).all(f64::is_finite)
-            }), "control landmarks must be finite");
-            assert!(
-                quality.minimum_overlap_smaller.is_finite()
-                    && (0.0..=1.0).contains(&quality.minimum_overlap_smaller),
-                "minimum overlap bound must be between zero and one"
-            );
-            assert!(
-                is_finite_nonnegative(quality.maximum_rms_mm),
-                "maximum RMS bound must be finite and nonnegative"
-            );
-            assert!(
-                is_finite_nonnegative(quality.maximum_p95_mm),
-                "maximum p95 bound must be finite and nonnegative"
-            );
-        }
+        validate_pose_expectation(&case.expectation);
         if let Expectation::NotVerified { maximum_confidence, .. } = &case.expectation {
             assert!(
                 confidence_rank(required_confidence(*maximum_confidence))
@@ -126,6 +71,71 @@ pub(super) fn validate_manifest(manifest: &Manifest) {
     }
 }
 
+/// Panic unless the pose expectation fields and bounds are valid.
+fn validate_pose_expectation(expectation: &Expectation) {
+    let Expectation::Pose {
+        truth,
+        transform_tolerance,
+        control_landmarks,
+        maximum_control_landmark_error_mm,
+        quality,
+    } = expectation
+    else {
+        return;
+    };
+    assert!(
+        (3..=128).contains(&control_landmarks.len()),
+        "pose cases require 3 to 128 independent control landmarks"
+    );
+    assert!(
+        truth
+            .rotation_xyzw
+            .into_iter()
+            .chain(truth.translation_mm)
+            .all(f64::is_finite),
+        "expected pose must be finite"
+    );
+    let quaternion = DQuat::from_xyzw(
+        truth.rotation_xyzw[0],
+        truth.rotation_xyzw[1],
+        truth.rotation_xyzw[2],
+        truth.rotation_xyzw[3],
+    );
+    assert!(
+        (quaternion.length() - 1.0).abs() <= 1.0e-9,
+        "expected pose quaternion must be normalized"
+    );
+    assert!(
+        is_finite_nonnegative(transform_tolerance.rotation_deg),
+        "rotation tolerance must be finite and nonnegative"
+    );
+    assert!(
+        is_finite_nonnegative(transform_tolerance.translation_mm),
+        "translation tolerance must be finite and nonnegative"
+    );
+    assert!(
+        is_finite_nonnegative(*maximum_control_landmark_error_mm),
+        "control landmark bound must be finite and nonnegative"
+    );
+    assert!(control_landmarks.iter().all(|landmark| {
+        landmark.moving_mm.into_iter().chain(landmark.fixed_mm).all(f64::is_finite)
+    }), "control landmarks must be finite");
+    assert!(
+        quality.minimum_overlap_smaller.is_finite()
+            && (0.0..=1.0).contains(&quality.minimum_overlap_smaller),
+        "minimum overlap bound must be between zero and one"
+    );
+    assert!(
+        is_finite_nonnegative(quality.maximum_rms_mm),
+        "maximum RMS bound must be finite and nonnegative"
+    );
+    assert!(
+        is_finite_nonnegative(quality.maximum_p95_mm),
+        "maximum p95 bound must be finite and nonnegative"
+    );
+}
+
+/// True when `file` is a non-empty relative path of normal components without `:` or a backslash.
 pub(super) fn valid_relative_file(file: &str) -> bool {
     !file.is_empty()
         && !file.contains('\\')

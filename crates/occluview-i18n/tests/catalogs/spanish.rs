@@ -177,3 +177,13 @@ fn spanish_smooth_shortcut_uses_the_strengthen_verb() {
     assert!(text.contains("Shift refuerza"), "{text}");
     assert!(!text.contains("Shift fuerza"), "{text}");
 }
+
+#[test]
+fn spanish_orientation_either_hint_names_directions() {
+    let text = Catalog::build("es")
+        .expect("es catalog builds")
+        .format("align-orientation-either-hint", None)
+        .expect("message is present");
+    assert!(text.contains("Acepta ambos sentidos."), "{text}");
+    assert!(!text.contains("ambas caras"), "{text}");
+}

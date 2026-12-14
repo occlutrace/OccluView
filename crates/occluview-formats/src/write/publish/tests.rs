@@ -197,3 +197,28 @@ fn a_missing_path_and_a_dangling_link_resolve_to_the_missing_target() {
         missing
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_failed_copy_publish_removes_the_partial_destination() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let temporary = directory.path().join("staged.tmp");
+    std::fs::create_dir(&temporary).expect("directory source");
+    let destination = directory.path().join("scan.obj");
+
+    let error = publish_by_exclusive_copy(&temporary, &destination)
+        .expect_err("copying a directory fails");
+    assert_ne!(
+        error.kind(),
+        std::io::ErrorKind::AlreadyExists,
+        "the destination was newly created by this publish"
+    );
+    assert!(
+        !destination.exists(),
+        "a failed copy must remove the destination it created"
+    );
+    assert!(
+        temporary.exists(),
+        "the staged source stays for the caller to remove"
+    );
+}

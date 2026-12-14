@@ -333,9 +333,14 @@ pub(crate) fn embedded_en_keys() -> BTreeSet<String> {
 /// Validate every embedded catalog against `en`; empty means the contract holds.
 #[cfg(test)]
 pub(crate) fn validate_embedded() -> Vec<String> {
+    validate_sources(SOURCES)
+}
+
+#[cfg(test)]
+fn validate_sources(sources: &[(&str, &str)]) -> Vec<String> {
     let mut contracts: HashMap<&str, Contract> = HashMap::new();
     let mut problems = Vec::new();
-    for (tag, source) in SOURCES {
+    for (tag, source) in sources {
         match contract_of(source) {
             Ok(contract) => {
                 contracts.insert(tag, contract);
@@ -425,16 +430,14 @@ mod tests {
         let base = "hello = Hello { $name }\n";
         let missing_var = "hello = Hallo\n";
         let extra_key = "hello = Hallo { $name }\nextra = Extra\n";
-        let base_contract = contract_of(base).expect("base parses");
-        let missing_contract = contract_of(missing_var).expect("parses");
-        let extra_contract = contract_of(extra_key).expect("parses");
-        assert!(!base_contract.entries["hello"]
-            .variables
-            .difference(&missing_contract.entries["hello"].variables)
-            .collect::<Vec<_>>()
-            .is_empty());
-        assert!(!base_contract.entries.contains_key("extra"));
-        assert!(extra_contract.entries.contains_key("extra"));
+        assert_eq!(
+            validate_sources(&[("en", base), ("de", missing_var)]),
+            vec!["de: missing variable '$name' in 'hello'".to_owned()]
+        );
+        assert_eq!(
+            validate_sources(&[("en", base), ("de", extra_key)]),
+            vec!["de: unused key 'extra'".to_owned()]
+        );
     }
 
     #[test]
