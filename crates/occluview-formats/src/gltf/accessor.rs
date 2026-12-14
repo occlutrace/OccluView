@@ -524,4 +524,30 @@ mod tests {
             .expect_err("a VEC3 index accessor must be refused");
         assert!(error.to_string().contains("SCALAR"), "{error}");
     }
+
+    #[test]
+    fn float_index_accessors_are_refused() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":3,"type":"SCALAR","componentType":5126}],
+                "bufferViews":[{"buffer":0,"byteLength":12}],
+                "buffers":[{"byteLength":12}]}"#,
+        )
+        .expect("document");
+        let error = read_indices(&doc, 0, &[0; 12])
+            .expect_err("FLOAT index accessors are invalid glTF");
+        assert!(error.to_string().contains("not supported"), "{error}");
+    }
+
+    #[test]
+    fn non_float_positions_are_refused() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5123}],
+                "bufferViews":[{"buffer":0,"byteLength":36}],
+                "buffers":[{"byteLength":36}]}"#,
+        )
+        .expect("document");
+        let error = read_f32_vec3(&doc, 0, &[0; 36])
+            .expect_err("USHORT positions are unsupported in this subset");
+        assert!(error.to_string().contains("5126"), "{error}");
+    }
 }

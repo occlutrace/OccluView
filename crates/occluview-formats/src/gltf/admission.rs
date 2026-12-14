@@ -71,7 +71,8 @@ fn packed_element_bytes(channel: DecodedChannel, accessor: &schema::Accessor) ->
     }
 }
 
-/// Estimated peak bytes for the source, metadata and largest decoded primitive.
+/// Estimated peak bytes for a GLB's source, metadata and largest decoded primitive.
+/// `reserved_bytes` counts against the budget and error totals, not the result.
 ///
 /// # Errors
 /// GLB split or JSON scan errors, and [`FormatError::MemoryBudgetExceeded`] over budget.
@@ -95,7 +96,7 @@ pub(super) fn estimate_peak_bytes_with_limit(
     let source_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     let json_bytes = u64::try_from(json_chunk.len()).unwrap_or(u64::MAX);
     let bin_bytes = u64::try_from(bin_chunk.len()).unwrap_or(u64::MAX);
-    // The builder caps decoded mesh bytes at 12 per BIN byte; `json * 4` leaves room for the typed document.
+    // Builder cap is 12 bytes per BIN byte; `json * 4` is a parse allowance; metadata scan follows.
     let base_estimate = source_bytes
         .saturating_add(json_bytes.saturating_mul(4))
         .saturating_add(bin_bytes.saturating_mul(12));

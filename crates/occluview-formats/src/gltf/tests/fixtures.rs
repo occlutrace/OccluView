@@ -170,6 +170,20 @@ pub(super) fn chain_glb(depth: usize) -> Vec<u8> {
     glb::build_glb(json.as_bytes(), &[])
 }
 
+/// Assert the GLB length and JSON chunk alone fit `budget`, so a refusal comes
+/// from metadata admission rather than the byte-based part of the estimate.
+pub(super) fn assert_source_estimate_fits(glb: &[u8], budget: u64) {
+    let (json_chunk, _) = glb::split(glb).expect("valid GLB fixture");
+    let source_estimate = u64::try_from(glb.len())
+        .unwrap_or(u64::MAX)
+        .saturating_add(
+            u64::try_from(json_chunk.len())
+                .unwrap_or(u64::MAX)
+                .saturating_mul(4),
+        );
+    assert!(source_estimate < budget, "the byte-based estimate fits");
+}
+
 /// Two primitives share one position accessor and one u32 index accessor;
 /// `corner` is the first index and the second primitive adds a base of 3 to every index.
 pub(super) fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
