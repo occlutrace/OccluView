@@ -235,20 +235,6 @@ function Assert-ThumbnailLooksReal {
     }
 }
 
-function Assert-ShellProbeSucceeded {
-    param(
-        [Parameter(Mandatory = $true)]$Probe,
-        [Parameter(Mandatory = $true)][string]$Label
-    )
-
-    if ($Probe.Route -like "shell-miss:*") {
-        throw "$Label failed through IShellItemImageFactory. $($Probe.Summary())"
-    }
-    if ($Probe.Width -le 0 -or $Probe.Height -le 0 -or $Probe.BitsPerPixel -le 0) {
-        throw "$Label returned an invalid shell bitmap. $($Probe.Summary())"
-    }
-}
-
 function Assert-ThumbnailPair {
     param(
         [Parameter(Mandatory = $true)][string]$Label,

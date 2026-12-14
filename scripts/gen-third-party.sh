@@ -5,6 +5,15 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+cargo_about_version="$(cargo about --version 2>/dev/null || true)"
+case "$cargo_about_version" in
+  *" 0.8.4"*) ;;
+  *)
+    echo "cargo-about 0.8.4 is required to regenerate THIRD-PARTY-NOTICES.md; found: ${cargo_about_version:-none}" >&2
+    exit 1
+    ;;
+esac
+
 cargo about generate --workspace --all-features --locked --fail \
   about.hbs -o THIRD-PARTY-NOTICES.md
 

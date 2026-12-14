@@ -44,6 +44,24 @@ class CheckRanksTests(unittest.TestCase):
         )
         self.assertEqual(problems, ["a (1) depends on b (1, normal)"])
 
+    def test_dev_dependency_at_higher_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "dev")), package("b")],
+                "metadata": {"layer-ranks": {"a": 1, "b": 2}},
+            }
+        )
+        self.assertEqual(problems, ["a (1) depends on b (2, dev)"])
+
+    def test_build_dependency_at_higher_rank_is_reported(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("c", "build")), package("c")],
+                "metadata": {"layer-ranks": {"a": 1, "c": 2}},
+            }
+        )
+        self.assertEqual(problems, ["a (1) depends on c (2, build)"])
+
     def test_non_integer_rank_is_reported(self):
         problems = check_layer_ranks.check_ranks(
             {

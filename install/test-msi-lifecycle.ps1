@@ -61,7 +61,8 @@ $ownedExtensions = @("stl", "ply", "obj", "glb", "off")
 # Empty while every supported extension is owned; the branch below keeps the
 # check for offered-only extensions when one returns.
 $offeredOnlyExtensions = @()
-# Extensions checked to stay unregistered: no ShellEx, preview or OpenWith entry.
+# Extensions checked to stay unregistered: no thumbnail or preview ShellEx
+# entry and no OpenWith ProgID for a shipped format.
 $deferredExtensions = @("gltf", "3mf")
 $formatProgIds = @{
     stl = "MeshFile.STL"
@@ -607,7 +608,7 @@ function Assert-InstalledRegistry {
     Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES.md")
     Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES-NATIVE.md")
     Assert-PathExists (Join-Path $startMenuDir "$productName.lnk")
-    Assert-Equals (Get-RegistryNamedValue "HKCU:\Software\OccluTrace\OccluView" "StartMenuShortcut") "1" "StartMenuShortcut"
+    Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\OccluTrace\OccluView" "StartMenuShortcut") "1" "StartMenuShortcut"
 
     Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\CLSID\$shellClsid") "OccluView Thumbnail Provider" "CLSID friendly name"
     Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\CLSID\$shellClsid\InprocServer32") $shellDll "CLSID InprocServer32"
@@ -739,7 +740,6 @@ function Assert-UninstalledRegistry {
     Assert-RegistryNamedValueAbsent $previewHandlersPath $previewClsid "PreviewHandlers entry"
     Assert-RegistryNamedValueAbsent "HKLM:\Software\RegisteredApplications" "OccluView" "RegisteredApplications entry"
     Assert-PathAbsent "HKLM:\Software\OccluTrace\OccluView"
-    Assert-RegistryNamedValueAbsent "HKCU:\Software\OccluTrace\OccluView" "StartMenuShortcut" "StartMenuShortcut"
 
     foreach ($ext in $supportedExtensions) {
         $progid = $formatProgIds[$ext]
