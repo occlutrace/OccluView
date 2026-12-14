@@ -496,7 +496,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Replay deviation colours into the prepared buffers; clearing writes the original vertices back.
+    /// Replay deviation colors into the prepared buffers; clearing writes the original vertices back.
     pub(in crate::app) fn push_deviation_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),
