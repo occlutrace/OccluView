@@ -394,6 +394,21 @@ mod tests {
     }
 
     #[test]
+    fn trailing_partial_index_triple_is_ignored() {
+        let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+        let normals =
+            accumulate_smooth_normals(3, &[0, 1, 2, 0, 1], |i| positions.get(i).copied());
+        assert_eq!(normals, vec![Vec3::Z; 3]);
+    }
+
+    #[test]
+    fn non_finite_facet_positions_are_skipped_without_a_normal() {
+        let positions = [Vec3::ZERO, Vec3::X, Vec3::new(f32::NAN, 1.0, 0.0)];
+        let normals = accumulate_smooth_normals(3, &[0, 1, 2], |i| positions.get(i).copied());
+        assert_eq!(normals, vec![Vec3::ZERO; 3]);
+    }
+
+    #[test]
     fn closest_triangle_feature_is_independent_of_triangle_scale() {
         for scale in [1e-8, 1e-4, 1.0, 1e8] {
             let a = DVec3::ZERO;
