@@ -130,7 +130,7 @@ pub(super) fn selection(
         locale,
         crate::i18n::message_id!("meshedit-section-selection"),
     );
-    // Object pick selects whole components, so depth modes grey out.
+    // Object pick selects whole components, so depth modes gray out.
     let depth_enabled = enabled && !state.object_mode;
     cell_row(ui, 4, |ui, width| {
         if tool_cell(
@@ -353,7 +353,9 @@ pub(super) fn close_holes(
     action
 }
 
-/// Sculpt controls and the shared size and strength sliders.
+/// Sculpt controls and the shared size and strength sliders. The tip cells and
+/// sliders write the live per-scene settings immediately; the tool cells return
+/// an action.
 pub(super) fn sculpt(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -440,7 +442,7 @@ fn tip_icon(tip: SculptTip) -> AppIcon {
     }
 }
 
-/// Per-scene brush radius in millimetres and mode-specific strength.
+/// Per-scene brush radius in millimeters and mode-specific strength.
 fn sculpt_settings_row(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -624,10 +626,10 @@ fn section_heading(
     ui.add_space(2.0);
 }
 
-/// Split a row into `count` equal columns, at least 24 px each.
-#[allow(clippy::cast_precision_loss)]
+/// Width in pixels of one of `count` equal columns, never below 24.
+// Row counts are 2 to 4, exactly representable in f32.
+#[expect(clippy::cast_precision_loss)]
 fn cell_width(available: f32, count: usize, spacing: f32) -> f32 {
-    // Row counts are tiny (2-4 controls); the cast is exact.
     let denominator = count.max(1) as f32;
     ((available - spacing * (denominator - 1.0)) / denominator).max(24.0)
 }
