@@ -33,15 +33,12 @@ pub struct SceneMesh {
     id: SceneMeshId,
     /// Geometry; clones share the same allocation.
     pub mesh: Arc<Mesh>,
-    /// Placement applied to the mesh geometry.
     pub transform: Affine3A,
     /// RGBA multiplier applied to the layer's base color; not clamped.
     pub tint: [f32; 4],
     /// Alpha multiplier; direct writes are not clamped.
     pub opacity: f32,
-    /// Whether the layer is drawn.
     pub visible: bool,
-    /// Draw triangle edges over the surface.
     pub wireframe: bool,
     /// Color back-facing triangles red as an orientation check.
     pub show_orientation: bool,
@@ -168,7 +165,6 @@ impl SceneMesh {
         self
     }
 
-    /// Remove the overlay.
     #[inline]
     pub fn clear_overlay(&mut self) {
         self.overlay = None;
@@ -206,7 +202,6 @@ impl SceneMesh {
         self.id
     }
 
-    /// Layer this one was derived from, if any.
     #[inline]
     #[must_use]
     pub fn source_layer_id(&self) -> Option<SceneMeshId> {
@@ -220,7 +215,6 @@ impl SceneMesh {
         self.source_layer_id.unwrap_or(self.id)
     }
 
-    /// Record the layer this one was derived from.
     #[inline]
     #[must_use]
     pub fn with_source_layer_id(mut self, source_layer_id: SceneMeshId) -> Self {
@@ -228,7 +222,6 @@ impl SceneMesh {
         self
     }
 
-    /// Replace the placement transform.
     #[inline]
     #[must_use]
     pub fn with_transform(mut self, t: Affine3A) -> Self {
@@ -252,7 +245,6 @@ impl SceneMesh {
         self
     }
 
-    /// Set whether triangle edges are drawn over the surface.
     #[inline]
     #[must_use]
     pub fn with_wireframe(mut self, wireframe: bool) -> Self {
@@ -260,7 +252,6 @@ impl SceneMesh {
         self
     }
 
-    /// Set whether per-vertex colors are drawn.
     #[inline]
     #[must_use]
     pub fn with_show_vertex_colors(mut self, show_vertex_colors: bool) -> Self {
@@ -268,7 +259,6 @@ impl SceneMesh {
         self
     }
 
-    /// Set whether the attached texture is sampled.
     #[inline]
     #[must_use]
     pub fn with_show_texture(mut self, show_texture: bool) -> Self {

@@ -5,7 +5,7 @@ use occluview_core::{Aabb, Scene};
 
 use crate::app::SceneContext;
 
-/// Encloses all eight transformed corners; an empty box stays empty.
+/// Conservative box around all eight transformed corners; empty stays empty.
 fn transformed_bbox(local: Aabb, transform: Affine3A) -> Aabb {
     if local.is_empty() {
         return Aabb::EMPTY;

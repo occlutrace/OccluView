@@ -6,7 +6,6 @@ use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Characters kept from a scan name, ellipsis included.
 const NAME_BUDGET: usize = 13;
 
 #[derive(Clone)]
@@ -61,7 +60,6 @@ pub(crate) fn shorten_tail(name: &str) -> String {
     format!("…{tail}")
 }
 
-/// Draw the row; returns whether the operator asked to swap.
 pub(super) fn show(
     ui: &mut egui::Ui,
     roles: Option<&AlignRoles>,

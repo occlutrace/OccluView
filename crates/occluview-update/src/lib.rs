@@ -120,9 +120,7 @@ struct Manifest {
 /// An update newer than the running build, as published in the manifest.
 #[derive(Clone, Debug)]
 pub struct AvailableUpdate {
-    /// Version of the available release.
     pub version: semver::Version,
-    /// Release notes text, when the manifest carries one.
     pub notes: Option<String>,
     /// `None` when the release has no artifact for [`PLATFORM`].
     artifact: Option<PlatformArtifact>,
@@ -136,13 +134,11 @@ struct PlatformArtifact {
 }
 
 impl AvailableUpdate {
-    /// Whether an installer artifact exists for this platform.
     #[must_use]
     pub fn downloadable(&self) -> bool {
         self.artifact.is_some()
     }
 
-    /// Direct download URL of the installer artifact, when one exists.
     #[must_use]
     pub fn url(&self) -> Option<&str> {
         self.artifact.as_ref().map(|artifact| artifact.url.as_str())

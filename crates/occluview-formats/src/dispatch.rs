@@ -181,7 +181,6 @@ pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, Fo
     crate::probe::probe(Some(extension), bytes)
 }
 
-/// Whether `bytes` starts a JSON object; a leading BOM is skipped.
 fn looks_like_json(bytes: &[u8]) -> bool {
     matches!(
         strip_utf8_bom(bytes)

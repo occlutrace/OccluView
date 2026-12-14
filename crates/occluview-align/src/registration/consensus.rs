@@ -6,7 +6,6 @@ use rayon::prelude::*;
 use super::solve::rigid_from_pairs;
 use crate::Rigid;
 
-/// Minimum separation between two pairs, in spacings.
 const MIN_APART: f64 = 4.;
 
 const LENGTH_TOLERANCE: f64 = 1.2;
@@ -23,7 +22,6 @@ const MIN_PARTNERS: u32 = 3;
 
 const LEADING: usize = 192;
 
-/// A moving point and the fixed point it may match, in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
@@ -38,7 +36,6 @@ pub(super) struct Hypothesis {
     pub support: u32,
 }
 
-/// Whether two pairs could come from one rigid motion.
 fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
     let (moving, fixed) = (b.moving - a.moving, b.fixed - a.fixed);
     let (from, to) = (moving.length(), fixed.length());

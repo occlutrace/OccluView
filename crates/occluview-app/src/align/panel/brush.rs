@@ -1,5 +1,4 @@
-//! The Brush tool window for excluding parts from matching, opened from the
-//! "Exclude selected parts" checkbox. A separate window, not a section of the main one.
+//! The Brush tool window for excluding parts from matching, opened from the "Exclude selected parts" checkbox.
 
 use eframe::egui;
 

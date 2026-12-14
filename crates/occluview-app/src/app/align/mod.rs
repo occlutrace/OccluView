@@ -87,7 +87,6 @@ impl SceneContext<'_> {
         self.handle_align_click(response, ctx)
     }
 
-    /// Revoke tool state when a named layer is no longer in the scene.
     fn forget_removed_align_layers(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.tools.align.tool.clear();
@@ -344,7 +343,6 @@ impl SceneContext<'_> {
             .collect()
     }
 
-    /// Build and queue one job.
     #[expect(
         clippy::too_many_lines,
         reason = "Job preconditions, surface keys, and submission must read one scene snapshot."

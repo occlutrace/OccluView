@@ -154,7 +154,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Take one layer's overlay off and restore its own vertex colors.
     pub(super) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align
@@ -292,7 +291,6 @@ impl SceneContext<'_> {
         self.mark_scene_materials_changed();
     }
 
-    /// Stop fading the companion scan and redraw materials.
     fn unghost_layers(&mut self) {
         if self.tools.align.ghosted.is_empty() {
             return;

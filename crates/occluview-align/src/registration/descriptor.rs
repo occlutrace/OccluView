@@ -24,7 +24,6 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
     }
     let mut line = line / length;
     let (along_first, along_second) = (normal.dot(line), other_normal.dot(line));
-    // The frame stands on the point whose normal is closer to the line.
     let (first, second, lean) = if along_first.abs() < along_second.abs() {
         line = -line;
         (other_normal, normal, -along_second)
