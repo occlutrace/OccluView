@@ -167,8 +167,10 @@ fn file_metadata_unchanged(before: &std::fs::Metadata, after: &std::fs::Metadata
 
 #[cfg(test)]
 mod tests {
-    use super::{FormatError, read_bounded_file_bytes};
     use std::io::{Cursor, ErrorKind};
+
+    use super::read_bounded_file_bytes;
+    use crate::error::FormatError;
 
     #[test]
     fn a_short_read_is_an_unexpected_eof() {
