@@ -130,6 +130,18 @@ fn threemf_is_deferred_for_thumbnails() {
 }
 
 #[test]
+fn unread_containers_are_rejected_without_an_extension_hint() {
+    assert!(matches!(
+        infer_thumbnail_format(None, &[0x50, 0x4B, 0x03, 0x04]),
+        Err(FormatError::Unsupported { extension }) if extension == "3mf"
+    ));
+    assert!(matches!(
+        infer_thumbnail_format(None, br#"{"asset":{"version":"2.0"}}"#),
+        Err(FormatError::Unsupported { extension }) if extension == "gltf"
+    ));
+}
+
+#[test]
 fn unknown_input_is_rejected() {
     assert!(matches!(
         infer_thumbnail_format(None, b"not a mesh"),
