@@ -1,9 +1,9 @@
 //! Recovery of closed cut rims from the clipper's cut edges.
 //!
 //! `build_cut_loops_with_provenance` needs one incoming and one outgoing segment
-//! at every cut position. `build_closed_cut_loops_with_provenance` walks an
-//! undirected graph: non-cycle components become bounds-only, ambiguous ones
-//! become uncapped rings.
+//! at every cut position. `build_closed_cut_loops_with_provenance` walks an undirected
+//! graph: a non-simple component becomes bounds-only; a simple cycle with an
+//! ambiguous edge or an ambiguous or unresolved vertex lineage becomes an uncapped ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -178,7 +178,8 @@ pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
 }
 
 /// Recover every directed cut rim as one closed cycle, walked in position-key order.
-/// Fails on a collapsed, opposing, branching or open rim, or a ring under three vertices.
+/// Fails on a collapsed, opposing, branching or open rim, a lineage error, or a
+/// ring under three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],

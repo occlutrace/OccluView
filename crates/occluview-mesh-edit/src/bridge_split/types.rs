@@ -11,7 +11,7 @@ pub struct BridgeSplitRequest {
     pub normal: Vec3,
     /// Width of the removed gap in millimeters; must be finite and positive.
     pub kerf_mm: f32,
-    /// Requested disc radius in millimeters; at most `max_disc_radius_mm`.
+    /// Requested disc radius in millimeters; must be finite and positive, and at most `max_disc_radius_mm`.
     pub disc_radius_mm: f32,
     /// Largest accepted disc radius in millimeters; must be finite and positive.
     pub max_disc_radius_mm: f32,
