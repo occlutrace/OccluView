@@ -5,8 +5,8 @@ use super::{LiveRayPick, Mesh, MeshKind, Vertex};
 
 impl Mesh {
     /// Nearest triangle hit along a ray in mesh-local coordinates, in millimeters.
-    /// `direction` need not be normalized; `keep` can reject hits. Returns `None` for
-    /// a point cloud, empty indices, a miss, or non-finite input.
+    /// `direction` need not be normalized; `keep` can reject hits. `None` on a miss or
+    /// unusable input.
     pub fn pick_ray_local<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
@@ -55,8 +55,7 @@ impl Mesh {
         self.triangle_normal_local_with_geometry(vertices, &self.indices, triangle)
     }
 
-    /// Unit normal of `triangle` from the given vertices and indices; same conditions
-    /// as [`Self::triangle_normal_local_with_vertices`].
+    /// Unit normal of `triangle` from the given vertices and indices.
     #[must_use]
     pub fn triangle_normal_local_with_geometry(
         &self,

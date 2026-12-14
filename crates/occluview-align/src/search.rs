@@ -246,7 +246,6 @@ fn scalar_count(input: &AlignmentInput<'_>) -> usize {
         .saturating_add(landmarks)
 }
 
-/// Check every supplied scalar for finiteness; an early stop records partial coverage.
 fn validate(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -325,8 +324,6 @@ fn validate(
     Ok(None)
 }
 
-/// Normalize a seed rotation to unit length with a positive first nonzero component.
-/// Translation is unchanged; a non-finite rotation is returned as is.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {

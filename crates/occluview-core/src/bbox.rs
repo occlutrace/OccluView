@@ -1,5 +1,4 @@
-//! Axis-aligned bounding box in millimeters, for camera framing, cut-view sizing and
-//! ray picking. `center`, `size` and `half_diagonal` assume a non-empty box.
+//! Axis-aligned box in millimeters for framing, cut-view sizing and ray picking.
 
 use glam::Vec3;
 
@@ -16,8 +15,7 @@ pub struct Aabb {
 
 impl Aabb {
     /// Where a ray first meets this box, or `None` on a miss; `direction` must be unit
-    /// length. Empty boxes and non-finite input return `None`; a ray starting inside
-    /// returns its origin.
+    /// length. Empty boxes and non-finite input return `None`.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         if self.is_empty()

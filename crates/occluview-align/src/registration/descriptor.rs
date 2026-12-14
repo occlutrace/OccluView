@@ -70,8 +70,7 @@ fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     histogram[bin(low + 1.)] += weight * share;
 }
 
-/// Each point's neighbors within `radius`, with distances in millimeters, sorted by
-/// ordinal.
+/// Each point's neighbors within `radius`, with distances in millimeters, sorted by ordinal.
 fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
     cloud
         .points
@@ -110,7 +109,6 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
                 ) else {
                     continue;
                 };
-                // Only the turn angle is periodic.
                 for (slot, &value) in angles.iter().enumerate() {
                     deposit(
                         &mut histogram[slot * BINS..(slot + 1) * BINS],
@@ -229,7 +227,6 @@ mod tests {
     #[test]
     fn a_moved_surface_keeps_its_descriptions() {
         let still = bumpy(DQuat::IDENTITY, DVec3::ZERO);
-        // The motion maps grid cells onto themselves, so points correspond.
         let moved = bumpy(
             DQuat::from_rotation_z(std::f64::consts::FRAC_PI_2),
             DVec3::new(100., 0., 0.),

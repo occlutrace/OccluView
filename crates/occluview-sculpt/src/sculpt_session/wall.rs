@@ -17,7 +17,6 @@ const MAX_TRIANGLE_CELLS: u64 = 1024;
 /// Largest total triangle-reference count in the grid; later faces are spilled.
 const MAX_GRID_ENTRIES: u64 = 16_000_000;
 
-/// Finite bounds of the vertex buffer, or `(ZERO, ZERO)` when none is finite.
 fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
     let mut lo = DVec3::splat(f64::INFINITY);
     let mut hi = DVec3::splat(f64::NEG_INFINITY);
@@ -35,7 +34,6 @@ fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
     }
 }
 
-/// Möller-Trumbore hit: distance `t`, and `true` when the ray runs along the face normal.
 fn ray_hit_exit(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<(f64, bool)> {
     let e1 = b - a;
     let e2 = c - a;
@@ -232,7 +230,6 @@ impl WallProbe {
         &self.cell_triangles[self.cell_offsets[index] as usize..self.cell_offsets[index + 1] as usize]
     }
 
-    /// Direction of one cone ray and the cosine between it and `inward`.
     fn cone_ray(&self, inward: DVec3, u: DVec3, w: DVec3, ray: usize) -> (DVec3, f64) {
         let fraction = if self.n_rays > 1 {
             ray as f64 / (self.n_rays - 1) as f64
@@ -330,7 +327,6 @@ impl WallProbe {
         }
     }
 
-    /// Orthonormal axes perpendicular to `inward` for the cone directions.
     fn cone_frame(inward: DVec3) -> (DVec3, DVec3) {
         let helper = if inward.x.abs() < 0.9 {
             DVec3::X

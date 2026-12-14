@@ -69,7 +69,7 @@ impl SculptSession {
     pub(in crate::sculpt_session) fn refresh_step_budget(&mut self, scope: &[u32]) {
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
-            let mut computed
+            use rayon::prelude::*;
             let mut computed = std::mem::take(&mut self.budget_scratch);
             computed.resize(scope.len(), 0.0);
             computed
