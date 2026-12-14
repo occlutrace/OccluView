@@ -4,7 +4,7 @@ use occluview_core::Mesh;
 
 use crate::error::FormatError;
 
-use super::super::glb;
+use crate::gltf::glb;
 
 pub(super) fn assert_vec3_close(actual: [f32; 3], expected: [f32; 3]) {
     for (a, e) in actual.into_iter().zip(expected) {
@@ -18,6 +18,11 @@ pub(super) fn assert_vec3_close(actual: [f32; 3], expected: [f32; 3]) {
 pub(super) fn one_triangle_glb() -> Vec<u8> {
     let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
     glb::build_glb(json, &bin)
+}
+
+/// BIN chunk of a unit triangle in the XY plane: three positions and u32 indices 0..3.
+pub(super) fn unit_triangle_bin() -> Vec<u8> {
+    occluview_core::test_support::minimal_triangle_glb_chunks().1
 }
 
 /// One textured triangle; `declared_mime` is metadata only, not the raster format.

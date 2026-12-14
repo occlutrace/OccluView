@@ -5,10 +5,12 @@ use crate::error::FormatError;
 use glam::{Mat4, Quat, Vec3};
 use occluview_core::MeshBuilder;
 
-/// Nodes already entered; a second entry is malformed and bounds cycles.
+/// Nodes already entered; a repeated index is malformed, which bounds cycles and
+/// rejects shared child nodes.
 struct VisitedNodes(Vec<bool>);
 
-/// Maximum node depth, root at 0; deeper chains would overflow the stack.
+/// Node nesting limit, root at 0; a node at depth `MAX_NODE_DEPTH` is rejected
+/// before it recurses.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
