@@ -61,7 +61,7 @@ struct CollapseEdge {
 
 impl SculptSession {
     /// Collapse a short welded edge; a boundary survivor stays pinned.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "the edge, stage limits and journal are separate inputs")]
     fn try_collapse_edge(
         &mut self,
         a: u32,
@@ -80,7 +80,7 @@ impl SculptSession {
     }
 
     /// Collapse admissible footprint edges while the operation budget allows.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn collapse_footprint(
         &mut self,
         region: &[SurfacePoint],
@@ -102,7 +102,7 @@ impl SculptSession {
     }
 
     /// Decide whether `(a, b)` may be collapsed and describe how. Reads only.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "the edge, stage limits and append limit are separate inputs")]
     fn plan_collapse_edge(
         &self,
         a: u32,
