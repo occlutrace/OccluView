@@ -1,7 +1,7 @@
 #![allow(clippy::panic)]
 
 use super::*;
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 use occluview_core::{Aabb, Camera, Mesh, DEFAULT_UNTEXTURED_MESH_TINT};
 
 #[test]
@@ -27,21 +27,27 @@ fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tight
     assert_eq!(thumbnail_camera.projection, app_camera.projection);
     assert!(thumbnail_camera.orthographic_height < app_camera.orthographic_height);
 
-    let projected_span = {
-        let actual = rendering::thumbnail_projection_matrix(&thumbnail_camera);
-        let half_height = thumbnail_camera.orthographic_height * 0.5;
-        let expected = glam::camera::rh::proj::directx::orthographic(
-            -half_height,
-            half_height,
-            -half_height,
-            half_height,
-            thumbnail_camera.near,
-            thumbnail_camera.far,
-        );
-        assert_eq!(actual, expected);
-        (thumbnail_camera.orthographic_height * 0.86).abs()
-    };
-    assert!(projected_span.is_finite());
+    let view_projection = rendering::thumbnail_projection_matrix(&thumbnail_camera)
+        * occluview_render::camera_view_matrix(&thumbnail_camera);
+    let bbox = mesh.bbox();
+    let mut max_ndc_axis = 0.0_f32;
+    for x in [bbox.min.x, bbox.max.x] {
+        for y in [bbox.min.y, bbox.max.y] {
+            for z in [bbox.min.z, bbox.max.z] {
+                let clip = view_projection * Vec4::new(x, y, z, 1.0);
+                let ndc = clip.truncate() / clip.w;
+                max_ndc_axis = max_ndc_axis.max(ndc.x.abs()).max(ndc.y.abs());
+            }
+        }
+    }
+    assert!(
+        max_ndc_axis <= 1.0,
+        "the projected bbox leaves the frame: max half-extent {max_ndc_axis}"
+    );
+    assert!(
+        (max_ndc_axis - 0.86).abs() < 1e-4,
+        "the projected bbox fills {max_ndc_axis} of the half-frame, expected 0.86"
+    );
 }
 
 #[test]

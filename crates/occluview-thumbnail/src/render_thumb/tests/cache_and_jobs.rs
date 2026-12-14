@@ -540,21 +540,10 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
     assert_eq!(supported_count, 3);
 }
 
-pub(super) fn assert_burst_thumbnail_visible(path: &Path, pixels: &[u8], spec: ThumbnailSpec) {
+fn assert_burst_thumbnail_visible(path: &Path, pixels: &[u8], spec: ThumbnailSpec) {
     let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);
-    assert_eq!(pixels.len(), pixel_count * 4);
-    let transparent = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] == 0)
-        .count();
-    let opaque = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] == 255)
-        .count();
+    let (transparent, opaque, _visible) = thumbnail_alpha_counts(pixels, spec);
+
     assert!(
         transparent > pixel_count / 16,
         "thumbnail should keep transparent background pixels for {} (transparent={transparent}, opaque={opaque})",

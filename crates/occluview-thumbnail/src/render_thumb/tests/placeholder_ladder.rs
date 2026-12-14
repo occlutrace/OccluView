@@ -7,13 +7,6 @@ use occluview_core::CoreError;
 use occluview_formats::FormatError;
 use occluview_render::RenderError;
 
-fn spec_256() -> ThumbnailSpec {
-    ThumbnailSpec {
-        size_px: 256,
-        ..Default::default()
-    }
-}
-
 #[test]
 fn broken_recognized_formats_get_the_corrupt_badge() {
     let corrupt = [
