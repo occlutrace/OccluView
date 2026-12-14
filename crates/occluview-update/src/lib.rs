@@ -25,6 +25,7 @@
 
 mod download;
 mod install;
+mod signature;
 
 use std::collections::BTreeMap;
 use std::time::Duration;

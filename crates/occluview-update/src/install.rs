@@ -4,7 +4,7 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
-use super::download::verify_signature;
+use super::signature::verify_signature;
 use super::{AvailableUpdate, UpdateError, UPDATE_PUBKEYS};
 
 /// Verify an installer on disk against the signed manifest.

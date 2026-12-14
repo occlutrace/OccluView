@@ -3,9 +3,9 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use minisign_verify::{PublicKey, Signature};
 use sha2::{Digest, Sha256};
 
+use super::signature::verify_signature;
 use super::{
     AvailableUpdate, Manifest, PlatformArtifact, UpdateError, HTTP_TIMEOUT, MANIFEST_SCHEMA,
     MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, PLATFORM, UPDATE_PUBKEYS,
@@ -28,6 +28,7 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
 
 /// Fetch and verify a manifest from explicit URLs and keys; `Ok(None)` when
 /// `current_version` is current or newer.
+/// A signature is accepted when any key in `pubkeys` verifies it.
 ///
 /// # Errors
 ///
@@ -140,12 +141,17 @@ pub fn download_with(
     }
 }
 
+/// Artifact, trusted keys, and byte cap for one streamed download.
 pub(super) struct ArtifactVerification<'a> {
     pub(super) artifact: &'a PlatformArtifact,
     pub(super) pubkeys: &'a [&'a str],
     pub(super) max_bytes: u64,
 }
 
+/// Write the body to `temp_path`, failing as soon as it exceeds `max_bytes`, then
+/// check SHA-256 and the detached signature over the stored bytes. The caller
+/// removes a failed `temp_path`; the signature covers the whole file, so it is
+/// read back into memory.
 pub(super) fn stream_and_verify(
     response: ureq::http::Response<ureq::Body>,
     temp_path: &Path,
@@ -185,7 +191,8 @@ pub(super) fn stream_and_verify(
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Flush and sync so a buffered write failure surfaces before the hash is trusted.
+    // Sync to storage before the hash is trusted: a write that only reached the
+    // page cache must fail here, not after the file has been accepted.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);
@@ -203,7 +210,8 @@ pub(super) fn stream_and_verify(
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
-/// Create the download directory; on Unix refuse a symlink, a non-directory, or group-writable dir.
+/// Create the download directory, owner-only (`0o700`) on Unix. There an existing
+/// symlink, non-directory, or group- or other-writable directory is refused.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -251,18 +259,19 @@ pub(super) fn agent() -> ureq::Agent {
     ureq::Agent::new_with_config(config)
 }
 
+/// GET `url`, retrying once when the connection was reset or aborted.
 fn call_get(
     agent: &ureq::Agent,
     url: &str,
 ) -> Result<ureq::http::Response<ureq::Body>, UpdateError> {
     let response = match agent.get(url).call() {
-        Err(error) if connection_failed(&error) => agent.get(url).call(),
+        Err(error) if is_connection_reset(&error) => agent.get(url).call(),
         result => result,
     };
     response.map_err(|error| UpdateError::Http(error.to_string()))
 }
 
-fn connection_failed(error: &ureq::Error) -> bool {
+fn is_connection_reset(error: &ureq::Error) -> bool {
     matches!(
         error,
         ureq::Error::Io(source)
@@ -273,6 +282,7 @@ fn connection_failed(error: &ureq::Error) -> bool {
     )
 }
 
+/// Fetch `url` and return at most `limit` bytes; a larger body is refused.
 pub(super) fn fetch_bytes(
     agent: &ureq::Agent,
     url: &str,
@@ -293,25 +303,7 @@ pub(super) fn fetch_bytes(
     Ok(bytes)
 }
 
-pub(super) fn verify_signature(
-    pubkeys: &[&str],
-    message: &[u8],
-    signature: &[u8],
-) -> Result<(), UpdateError> {
-    let signature_text = std::str::from_utf8(signature).map_err(|_| UpdateError::BadSignature)?;
-    let signature =
-        Signature::decode(signature_text.trim()).map_err(|_| UpdateError::BadSignature)?;
-    for pubkey in pubkeys {
-        let Ok(key) = PublicKey::from_base64(pubkey) else {
-            continue;
-        };
-        if key.verify(message, &signature, false).is_ok() {
-            return Ok(());
-        }
-    }
-    Err(UpdateError::BadSignature)
-}
-
+/// Parse a version string, tolerating a leading `v` and surrounding whitespace.
 pub(super) fn parse_version(raw: &str) -> Result<semver::Version, UpdateError> {
     semver::Version::parse(raw.trim().trim_start_matches('v'))
         .map_err(|error| UpdateError::BadManifest(format!("bad version {raw:?}: {error}")))
