@@ -1,5 +1,4 @@
-//! Corner-weighted contact area, contact clusters, and deepest penetration.
-//! The X split is against the subject's finite-vertex mean, not an anatomical axis.
+//! Corner-weighted contact area, clusters, and deepest penetration; the X split uses the finite-vertex mean.
 
 use glam::DVec3;
 

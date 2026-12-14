@@ -1,5 +1,4 @@
-//! PLY header parser.
-//! Header lines are kept in declaration order; a leading UTF-8 BOM is accepted.
+//! PLY header parser; header lines are kept in declaration order.
 
 use std::str::FromStr;
 

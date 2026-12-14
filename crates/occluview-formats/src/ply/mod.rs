@@ -178,7 +178,6 @@ pub(crate) fn max_encoded_bytes() -> usize {
     bytes.div_ceil(3).saturating_mul(4)
 }
 
-/// Decode the texture an export carried in its own header.
 fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
     if let Some(format) = comments.format.as_deref() {
         if format != "png" && format != "jpeg" {

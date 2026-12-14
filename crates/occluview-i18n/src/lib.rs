@@ -21,7 +21,6 @@ pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("pt-BR", include_str!("../i18n/pt-BR.ftl")),
 ];
 
-/// Return the embedded Fluent source for `tag`, or `None` when the tag has none.
 #[must_use]
 pub fn embedded_source(tag: &str) -> Option<&'static str> {
     EMBEDDED_SOURCES

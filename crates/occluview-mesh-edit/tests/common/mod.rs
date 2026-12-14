@@ -100,7 +100,7 @@ pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     Mesh::new(Some("Bridge with debris".to_string()), vertices, indices).expect("closed fixture")
 }
 
-/// Gap along `normal` in millimetres, from Part B to Part A; not a nearest pair.
+/// Gap along `normal` in millimetres: smallest Part A minus largest Part B projection; not a nearest pair.
 pub fn world_gap(
     result: &CoreBridgeSplitResult,
     transform: Affine3A,

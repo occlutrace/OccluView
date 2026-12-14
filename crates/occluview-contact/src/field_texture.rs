@@ -3,9 +3,9 @@
 /// Sentinel for an unmeasured vertex or unused texel, in millimeters; it never paints.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
+/// Row-major texels holding the packed signed field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldTexels {
-    /// Little-endian `f32` field values, four bytes per texel.
     pub rgba: Vec<u8>,
     pub width: u32,
     pub height: u32,

@@ -42,8 +42,7 @@ impl PreviewSceneState {
             .is_some_and(|entry| entry.wireframe)
     }
 
-    /// Renders one top-down RGBA8 frame; each edge is at least 1 pixel. A failure
-    /// retires the shared renderer and is returned unchanged.
+    /// Renders one top-down RGBA8 frame; a failure retires the shared renderer.
     pub(crate) fn render_rgba_with_background(
         &self,
         size_px: [u16; 2],
@@ -72,7 +71,6 @@ impl PreviewSceneState {
             },
         ))
         .inspect_err(|_| {
-            // Retire the shared renderer after any failure; the next load rebuilds it.
             crate::offscreen_factory::discard_shared_shell_offscreen(&self.offscreen);
         })?;
         Ok(rgba)

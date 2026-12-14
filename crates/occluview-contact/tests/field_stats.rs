@@ -215,7 +215,6 @@ fn flattening_a_lone_vertex_changes_nothing() {
     );
 }
 
-/// The distinct finite values in a field, sorted.
 fn distinct(values: &[f32]) -> Vec<f64> {
     let mut seen: Vec<f64> = values
         .iter()

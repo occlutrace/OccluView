@@ -5,8 +5,7 @@ use glam::{DMat3, DQuat};
 /// Sweep cap; the loop stops early once the off-diagonal sum of squares is at most `f64::EPSILON`.
 const HORN_SWEEPS: usize = 24;
 
-/// Rotation carrying the moving points onto the fixed ones. `covariance` is
-/// `sum(moving_offset * fixed_offset^T)`, both offsets from their own centroid.
+/// Rotation carrying the moving points onto the fixed ones; `covariance` uses centroid-centered offsets.
 #[expect(
     clippy::similar_names,
     reason = "matrix entry names follow the sxx, syy, szz convention"
@@ -31,7 +30,6 @@ pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     }
 }
 
-/// Eigenvector of the largest eigenvalue of a symmetric 4x4, by cyclic Jacobi.
 #[expect(
     clippy::needless_range_loop,
     reason = "Jacobi sweeps index rows and columns by position"

@@ -76,8 +76,8 @@ pub(super) fn thumbnail_attempt_for_worker_outcome(
     }
 }
 
-/// Map a decode result to an attempt: a format error becomes a placeholder bitmap,
-/// while a deferred source, an I/O error or a render error becomes `TransientFailure`.
+/// Map a decode result: a format error becomes a placeholder bitmap, any other error
+/// a transient failure.
 pub(super) fn thumbnail_attempt_for_job_result(
     result: Result<Vec<u8>, ThumbnailError>,
     spec: ThumbnailSpec,

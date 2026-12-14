@@ -7,6 +7,7 @@ use glam::DVec3;
 use crate::surface::control::GeometryStop;
 use super::SurfaceIndex;
 
+/// Triangle centroid in the query frame with its unit normal and component index.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct SurfaceSample {

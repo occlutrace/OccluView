@@ -32,7 +32,6 @@ const MAX_RELAX_ROUNDS: usize = 8;
 
 const MAX_RELAX_SWEEPS: usize = 400;
 
-/// Indices and generated vertices appended by the caps of one fill run.
 #[derive(Default)]
 pub(super) struct Caps {
     pub(super) indices: Vec<u32>,
@@ -45,7 +44,6 @@ pub(super) struct LoopFillContext<'a> {
     pub(super) incidence: &'a VertexTriangleIncidence,
 }
 
-/// One rim under triangulation: ring vertices, positions, guard neighborhood, support.
 struct Rim<'a> {
     vertices: &'a [usize],
     positions: Vec<Vec3>,

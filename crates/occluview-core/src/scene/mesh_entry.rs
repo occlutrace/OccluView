@@ -112,7 +112,6 @@ impl SceneMesh {
     }
 
     /// Confirm an explicit source unit and rescale the placement; `false` leaves the layer untouched.
-    /// Undo history must hold the layer.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(self.import_units.confidence,

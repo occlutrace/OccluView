@@ -15,7 +15,6 @@ use super::plan::FieldPlan;
 use super::FaceTexCoords;
 use crate::error::FormatError;
 
-/// Read a little-endian binary PLY, choosing how vertex normals are produced.
 pub(super) fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -23,7 +22,6 @@ pub(super) fn read_le_shaded(
     read_endian(parsed, Endian::Little, shading)
 }
 
-/// Read a big-endian binary PLY, choosing how vertex normals are produced.
 pub(super) fn read_be_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,

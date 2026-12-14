@@ -7,8 +7,7 @@ use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// Whether `bytes` looks like ASCII STL: a `solid` prefix, then no control bytes but
-/// whitespace in the first 512. A binary STL may carry the `solid` prefix.
+/// Whether `bytes` has a `solid` prefix and no control bytes but whitespace in the first 512.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -29,8 +28,8 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
 /// Read an ASCII STL from `bytes`.
 ///
 /// # Errors
-/// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget
-/// estimate, or a mesh build failure.
+/// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget estimate,
+/// or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }

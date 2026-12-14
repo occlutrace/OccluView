@@ -180,7 +180,6 @@ fn probe(
     values
 }
 
-/// The signed value of one probe, or [`NO_CONTACT_MM`].
 fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     let signed = delta.dot(normal);
     if signed < -f64::from(PENETRATION_EPS_MM) {

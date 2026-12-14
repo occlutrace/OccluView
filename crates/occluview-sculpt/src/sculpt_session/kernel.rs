@@ -424,7 +424,7 @@ impl SculptSession {
         crate::stamp_weight(tip, offset, distance, axis, radius)
     }
 
-    /// Journal length tuple used to detect topology edits within one dab.
+    /// Journal length tuple for detecting topology edits within one dab.
     fn topo_mark(&self) -> (usize, usize, usize, usize) {
         (
             self.topo_journal.rewired.len(),

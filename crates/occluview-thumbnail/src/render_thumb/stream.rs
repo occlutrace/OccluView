@@ -245,7 +245,6 @@ pub(super) fn render_stream_thumbnail_worker<F>(
                     request.adapter_policy(),
                 )
             })();
-            // The worker may outlive the response deadline while it warms the cache.
             if let Ok(pixels) = &result {
                 if let Ok(mut cache) = thumbnail_stream_cache().lock() {
                     cache.insert_with_background(

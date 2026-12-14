@@ -1,5 +1,5 @@
 //! Session construction, accessors, scratch helpers, the wall-thickness memo and dab safety
-//! checks; stroke and undo logic live in `history.rs`.
+//! checks. Stroke and undo logic live in `history.rs`.
 
 use super::*;
 use crate::TopologyRevision;
@@ -8,7 +8,6 @@ use crate::TopologyRevision;
 const WALL_PROBE_CAP_MM: f64 = 10.0;
 const WALL_PROBE_RAYS: usize = 8;
 const WALL_PROBE_CONE_DEG: f64 = 30.0;
-/// Drift beyond which a memoized wall reading is re-probed, millimetres.
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {

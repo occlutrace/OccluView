@@ -116,8 +116,8 @@ pub(crate) fn vertex_position(
         })
 }
 
-/// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past `u16::MAX`
-/// yield an empty result.
+/// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past `u16::MAX` yield an
+/// empty result.
 fn ear_clip_cap_linked_ring(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -257,7 +257,7 @@ fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
 }
 
 /// Ear test against the reflex set only; each visited entry spends one unit of
-/// `work_left`, and exhaustion rejects the candidate.
+/// `work_left`.
 fn is_ear_reflex(
     projected: &[[f32; 2]],
     reflex_list: &[usize],
