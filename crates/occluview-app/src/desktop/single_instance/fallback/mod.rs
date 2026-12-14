@@ -1,19 +1,22 @@
 //! Disk queue for single-instance handoff: request files polled into the listener channel.
 
-use super::protocol::{
-    is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack, serialize_request,
-    CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK,
-};
-use super::{OpenRequest, FALLBACK_POLL_INTERVAL};
-use crate::desktop::app_paths::app_state_dir;
-use anyhow::{Context, Result};
-use eframe::egui;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, Result};
+use eframe::egui;
+
+use crate::desktop::app_paths::app_state_dir;
+
+use super::protocol::{
+    is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack, serialize_request,
+    CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK,
+};
+use super::{OpenRequest, FALLBACK_POLL_INTERVAL};
 
 const NATIVE_ACK_TIMEOUT: Duration = Duration::from_secs(2);
 const NATIVE_ACK_POLL_INTERVAL: Duration = Duration::from_millis(25);
@@ -84,16 +87,13 @@ pub(super) fn write_native_disk_open_request(payload: &[u8]) -> Result<NativeDis
 }
 
 fn publish_atomically(path: &Path, payload: &[u8]) -> Result<()> {
-    let partial_path = path.with_extension("partial");
-    if let Err(error) = std::fs::write(&partial_path, payload) {
-        let _ = std::fs::remove_file(&partial_path);
-        return Err(error).context("writing a single-instance queue file");
-    }
-    if let Err(error) = std::fs::rename(&partial_path, path) {
-        let _ = std::fs::remove_file(&partial_path);
-        return Err(error).context("publishing a single-instance queue file");
-    }
-    Ok(())
+    publish_file(
+        path,
+        payload,
+        |file_path, bytes| std::fs::write(file_path, bytes),
+        "writing a single-instance queue file",
+        "publishing a single-instance queue file",
+    )
 }
 
 fn wait_for_native_ack(path: &Path, kind: &[u8; 8], nonce: &str) -> bool {
@@ -131,14 +131,30 @@ fn publish_request_file(
     payload: &[u8],
     write_payload: impl FnOnce(&Path, &[u8]) -> io::Result<()>,
 ) -> Result<()> {
-    let partial_path = request_path.with_extension("partial");
+    publish_file(
+        request_path,
+        payload,
+        write_payload,
+        "writing an open request",
+        "publishing an open request",
+    )
+}
+
+fn publish_file(
+    path: &Path,
+    payload: &[u8],
+    write_payload: impl FnOnce(&Path, &[u8]) -> io::Result<()>,
+    write_context: &'static str,
+    publish_context: &'static str,
+) -> Result<()> {
+    let partial_path = path.with_extension("partial");
     if let Err(error) = write_payload(&partial_path, payload) {
         let _ = std::fs::remove_file(&partial_path);
-        return Err(error).context("writing an open request");
+        return Err(error).context(write_context);
     }
-    if let Err(error) = std::fs::rename(&partial_path, request_path) {
+    if let Err(error) = std::fs::rename(&partial_path, path) {
         let _ = std::fs::remove_file(&partial_path);
-        return Err(error).context("publishing an open request");
+        return Err(error).context(publish_context);
     }
     Ok(())
 }
@@ -361,7 +377,6 @@ fn unique_request_id() -> String {
         .map_or(0, |duration| duration.as_nanos());
     format!("{nanos}-{pid}-{counter}")
 }
-
 
 #[cfg(test)]
 mod tests;

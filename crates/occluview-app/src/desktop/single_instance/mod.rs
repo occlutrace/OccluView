@@ -3,11 +3,12 @@
 // Per-platform handoff FFI; each unsafe block carries its own SAFETY note.
 #![allow(unsafe_code)]
 
-use anyhow::{Context, Result};
-use eframe::egui;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
+
+use anyhow::{Context, Result};
+use eframe::egui;
 
 #[cfg(windows)]
 use ::windows::Win32::Foundation::{CloseHandle, HANDLE};

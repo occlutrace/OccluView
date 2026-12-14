@@ -216,6 +216,8 @@ unsafe extern "C-unwind" fn application_open_files(
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
     use super::*;
     use objc2::runtime::ClassBuilder;
 
