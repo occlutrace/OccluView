@@ -71,7 +71,8 @@ impl Offscreen {
     ///
     /// # Errors
     ///
-    /// Returns an error when neither a hardware adapter nor the fallback adapter can be initialized.
+    /// Returns an error when neither a hardware adapter nor the fallback adapter can be
+    /// initialized.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
         Self::new_with_adapter_policy(
             AdapterPolicy::HardwareThenFallback,
@@ -84,7 +85,8 @@ impl Offscreen {
     ///
     /// # Errors
     ///
-    /// Returns an error when the deadline has passed or no adapter satisfying `policy` can be initialized.
+    /// Returns an error when the deadline has passed or no adapter satisfying `policy`
+    /// can be initialized.
     pub async fn new_with_adapter_policy(
         policy: AdapterPolicy,
         deadline: RenderDeadline,

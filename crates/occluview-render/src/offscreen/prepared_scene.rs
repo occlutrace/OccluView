@@ -132,5 +132,7 @@ fn sync_entry_contact(
     entry.contact = update
         .contact
         .as_ref()
-        .map(|source| EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref()));
+        .map(|source| {
+            EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref())
+        });
 }

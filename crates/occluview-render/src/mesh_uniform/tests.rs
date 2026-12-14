@@ -186,7 +186,8 @@ fn sculpt_feedback_reads_the_same_uniform_prefix() {
 #[test]
 fn identity_is_400_bytes_and_aligned() {
     assert_eq!(size_of::<GpuMeshUniform>(), 400);
-    // A uniform struct is rounded up to a 16-byte array stride, so its size must be a multiple of 16; Rust aligns this struct to 4.
+    // WGSL rounds a uniform struct's size up to a 16-byte multiple; Rust aligns
+    // this struct to 4.
     assert_eq!(size_of::<GpuMeshUniform>() % 16, 0);
     assert_eq!(align_of::<GpuMeshUniform>(), 4);
 }

@@ -42,14 +42,14 @@ pub struct SculptTopologyDelta {
     /// Moved vertices already present in the base range, strictly ascending by
     /// index; unsorted or out-of-range indices reject the delta.
     pub updated_vertices: Vec<SculptVertexUpdate>,
-    /// Index count the GPU buffer held before the delta; must equal the live
-    /// count and be a multiple of three.
+    /// Index count the GPU buffer held before the delta; must equal the buffer's
+    /// live index count and be a multiple of three.
     pub base_index_count: usize,
     /// Index count after the delta; must be a multiple of three or the delta is
     /// rejected.
     pub live_index_count: usize,
     /// Changed faces, strictly ascending by triangle slot. Every triangle slot
-    /// from the base index count to the live index count must be present.
+    /// in `base_index_count / 3 .. live_index_count / 3` must be present.
     pub face_updates: Vec<SculptFaceUpdate>,
     /// Faces whose bounds may have moved, for pick-tree refresh.
     pub dirty_triangles: Vec<usize>,
@@ -413,7 +413,8 @@ fn delta_updates_are_ordered_and_in_range(
         })
 }
 
-/// Every triangle slot added after the base index count carries an update; `face_updates` must be strictly ascending.
+/// Every triangle slot in `base_index_count / 3 .. live_index_count / 3` carries
+/// an update; `face_updates` must be strictly ascending.
 fn every_new_triangle_has_an_update(
     delta: &SculptTopologyDelta,
     base_triangles: usize,
@@ -427,7 +428,8 @@ fn every_new_triangle_has_an_update(
     })
 }
 
-/// Double capacity until `required_bytes` fits, copy up to `copy_bytes`, and refuse sizes above the device limit.
+/// Double capacity until `required_bytes` fits, copy up to `copy_bytes`, and refuse
+/// sizes above the device limit.
 #[allow(clippy::too_many_arguments)]
 fn grow_buffer(
     device: &wgpu::Device,
