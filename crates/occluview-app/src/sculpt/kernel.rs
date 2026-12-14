@@ -64,7 +64,6 @@ struct KernelStep {
     base_index_count: usize,
 }
 
-/// One dab's result: moved vertices, dirty faces, and an optional topology delta.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct BrushStrokeOutcome {
     /// Vertex ids whose position or normal changed, sorted and deduplicated.
@@ -74,7 +73,6 @@ pub(crate) struct BrushStrokeOutcome {
 }
 
 impl BrushStrokeOutcome {
-    /// Whether this dab changed the triangle list.
     #[must_use]
     pub(crate) fn topology_changed(&self) -> bool {
         self.topology_delta.is_some()

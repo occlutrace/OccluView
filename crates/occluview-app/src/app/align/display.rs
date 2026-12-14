@@ -73,9 +73,8 @@ impl SceneContext<'_> {
     }
 
     /// Patch the `touched` vertices of one layer's overlay and upload only those.
-    /// `touched` must be strictly increasing and in range, with one color per index.
-    /// Returns false when a lookup fails or the GPU refuses the write; on false the
-    /// caller recovers with a full repaint.
+    /// `touched` must be strictly increasing and in range, with one color each; on false
+    /// the colors may be partly updated, so the caller repaints fully.
     pub(super) fn patch_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -179,7 +178,8 @@ impl SceneContext<'_> {
     }
 
     /// Upload the retained overlay colors for every overlaid layer.
-    /// Returns false when a layer or the renderer is not ready, so the request stays pending.
+    /// Returns true when none is retained, false when a layer or the renderer is not
+    /// ready, so the caller keeps the request pending.
     pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),

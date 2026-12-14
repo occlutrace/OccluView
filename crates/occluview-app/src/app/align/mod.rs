@@ -150,7 +150,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Clear every alignment claim and tool selection, before a scene replace or a disarm.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
@@ -308,7 +307,7 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Measure, Vec::new());
     }
 
-    /// Whether a job of `kind` is still authorized; a measurement also needs a visible map.
+    /// Whether a job of `kind` is still authorized; a measurement also needs a visible, authorized map.
     fn align_measure_allowed(&self, kind: AlignJobKind) -> bool {
         kind != AlignJobKind::Measure
             || (self.alignment_measurement_ready() && self.tools.align.settings.show_deviation)
@@ -542,7 +541,7 @@ fn to_dvec3(value: Vec3) -> DVec3 {
     DVec3::new(f64::from(value.x), f64::from(value.y), f64::from(value.z))
 }
 
-/// World form of a normal under a possibly scaled instance, normalized; zero when non-finite.
+/// World form of a normal under a possibly scaled instance; zero when the result is zero or non-finite.
 fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
     let world = Vec3::from(transform.matrix3.inverse().transpose() * Vec3A::from(local));
     world.normalize_or_zero()

@@ -1,5 +1,6 @@
-//! Signed, offer-only update checks. Fetches and verifies `latest.json`; nothing
-//! is installed without an explicit handoff call, and plain HTTP is refused.
+//! Signed, offer-only update checks. Fetches and verifies `latest.json` and offers
+//! a release only above the running semver; nothing is installed without an
+//! explicit handoff call, and plain HTTP is refused.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -28,6 +29,7 @@ pub const MANIFEST_SIG_URL: &str =
 /// Minisign public key for release manifests and installer artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
+/// Every key an installed copy accepts.
 pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
 /// Manifest platform keys a release can carry; macOS appears only when notarized.
@@ -46,6 +48,7 @@ pub const PLATFORM: &str = "windows-x86_64";
 /// Manifest platform key for a Linux x86_64 build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
+/// Manifest platform key for a macOS aarch64 build.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
 /// Manifest platform key for a build with no published artifact.
@@ -119,7 +122,9 @@ struct Manifest {
 /// An update newer than the running build, as published in the manifest.
 #[derive(Clone, Debug)]
 pub struct AvailableUpdate {
+    /// Version of the available release.
     pub version: semver::Version,
+    /// Release notes text, when the manifest carries one.
     pub notes: Option<String>,
     /// `None` when the release has no artifact for [`PLATFORM`].
     artifact: Option<PlatformArtifact>,
@@ -133,11 +138,13 @@ struct PlatformArtifact {
 }
 
 impl AvailableUpdate {
+    /// Whether an installer artifact exists for this platform.
     #[must_use]
     pub fn downloadable(&self) -> bool {
         self.artifact.is_some()
     }
 
+    /// Direct download URL of the installer artifact, when one exists.
     #[must_use]
     pub fn url(&self) -> Option<&str> {
         self.artifact.as_ref().map(|artifact| artifact.url.as_str())

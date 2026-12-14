@@ -79,6 +79,7 @@ pub(crate) struct AlignDrag {
 }
 
 impl SceneContext<'_> {
+    /// Drop the open drag and its per-frame state; the drawn pose stays.
     pub(in crate::app) fn discard_align_drag(&mut self) {
         self.tools.align.drag = None;
         self.tools.align.drag_last_pointer_pos = None;
@@ -347,8 +348,8 @@ impl SceneContext<'_> {
     }
 
     /// Commit the open drag as one history step and report the pose translation change.
-    /// Returns false when there is no drag, the layer left, the pose did not change,
-    /// or history refuses.
+    /// A Ctrl turn reports the local origin's motion. Returns false when there is no drag,
+    /// the layer left, the pose did not change, or history refuses.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
         self.document.unsaved_drag_pose = false;
         self.tools.align.drag_last_pointer_pos = None;
@@ -366,7 +367,6 @@ impl SceneContext<'_> {
         if current == drag.start {
             return false;
         }
-        // Rewind to the pre-drag pose, open one history step, then re-apply the final pose.
         let mut before = scene.as_ref().clone();
         if let Some(entry) = before
             .meshes_mut()

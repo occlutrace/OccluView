@@ -26,6 +26,7 @@ pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
 pub enum SculptToolShape {
     /// Tapered profile with the narrow end set by the invert action.
     Cone = 0,
+    /// Straight-walled profile at the full radius.
     Cylinder = 1,
     /// Tapered profile at `0.45` of the base radius unless flattened.
     Knife = 2,
@@ -35,7 +36,9 @@ pub enum SculptToolShape {
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptFeedbackStyle {
+    /// Continuous rim line.
     Solid = 0,
+    /// Rim line broken into dashes around the footprint.
     Dashed = 1,
 }
 
@@ -43,10 +46,11 @@ pub enum SculptFeedbackStyle {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptBrushUniform {
+    /// Footprint center in world space.
     pub center: [f32; 3],
     /// Falloff radius in world units; non-positive or NaN yields a zero field.
     pub radius: f32,
-    /// Surface normal at the center, used to orient the dashed rim.
+    /// Surface normal at the center; orients the dashed rim.
     pub normal: [f32; 3],
     /// Tint strength; the shader scales by `2.5`, then clamps to `0..=1`.
     pub intensity: f32,
@@ -60,13 +64,17 @@ pub struct SculptBrushUniform {
     pub visible: u32,
     /// Transverse semi-axis of the knife footprint as a fraction of the radius; must be positive.
     pub knife_cross_share: f32,
+    /// Fraction of the radius over which the cylinder weight stays `1.0`.
     pub cylinder_plateau: f32,
+    /// Minimum axis length before the knife uses the directional footprint.
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
     /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_0: u32,
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_1: u32,
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_2: u32,
 }
 

@@ -26,7 +26,9 @@ pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatEr
 /// A decoded mesh with the detected format kind and unit policy.
 #[derive(Clone, Debug)]
 pub struct LoadedMesh {
+    /// Mesh geometry including any attached texture.
     pub mesh: Mesh,
+    /// Format detected from the extension and bytes.
     pub kind: FormatKind,
     /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,
@@ -85,6 +87,7 @@ pub fn dispatch_by_kind_loaded(
 }
 
 /// As [`dispatch_by_kind_loaded`], for bytes whose peak the caller admitted.
+/// `atlas_beside` keeps per-corner PLY texture coordinates.
 pub(crate) fn dispatch_by_kind_loaded_admitted(
     kind: FormatKind,
     bytes: &[u8],
