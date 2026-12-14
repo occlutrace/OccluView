@@ -66,8 +66,8 @@ impl std::fmt::Display for OffscreenGate {
 
 impl std::error::Error for OffscreenGate {}
 
-/// Upload the sculpt worker's live geometry and ask for a full sync when the
-/// upload did not happen.
+/// Upload the sculpt worker's live geometry; on a scene rebuild, ask for a full
+/// sync when the upload did not happen.
 fn sync_offscreen_sculpt_shadow(
     worker: Option<&SculptWorker>,
     prepared: Option<&mut PreparedScene>,

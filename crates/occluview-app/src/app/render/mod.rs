@@ -6,4 +6,4 @@ mod scene;
 mod uniform;
 
 #[cfg(test)]
-mod tests;
+mod offscreen_tests;

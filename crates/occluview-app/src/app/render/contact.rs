@@ -4,8 +4,9 @@ use super::uniform::scene_mesh_uniform;
 use occluview_core::SceneMesh;
 use occluview_render::GpuMeshUniform;
 
-/// Per-mesh uniform for one layer. `field_width` is the contact field's row
-/// stride in texels; `None` leaves the layer unpainted.
+/// Per-mesh uniform for `scene_mesh`. `contact` supplies the stop ramp and
+/// stops; `None` leaves the layer unpainted. `field_width` is the field's row
+/// stride in texels and is ignored when `contact` is `None`.
 pub(in crate::app) fn scene_mesh_uniform_with_contact(
     scene_mesh: &SceneMesh,
     contact: Option<&occluview_contact::ContactScale>,

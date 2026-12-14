@@ -264,3 +264,6 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod scene_input_tests;
+
+#[cfg(test)]
+mod tests;

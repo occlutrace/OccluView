@@ -23,3 +23,76 @@ pub(super) fn scene_mesh_uniform(entry: &SceneMesh) -> GpuMeshUniform {
         ..GpuMeshUniform::identity()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, clippy::float_cmp)]
+
+    use super::*;
+
+    #[test]
+    fn a_deviation_overlay_forces_unlit_vertex_colors() {
+        use glam::Vec3;
+        use occluview_core::scene::SceneMesh;
+        use occluview_core::{Mesh, OverlayKind, Vertex};
+
+        let mesh = Mesh::new(
+            None,
+            vec![
+                Vertex::at(Vec3::ZERO),
+                Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
+                Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("valid mesh");
+
+        let mut entry = SceneMesh::new(mesh);
+        entry.show_vertex_colors = false;
+        entry.show_texture = true;
+
+        let plain = scene_mesh_uniform(&entry);
+        assert_eq!(plain.measured_map, 0);
+        assert_eq!(plain.overlay_paint, 0);
+        assert_eq!(plain.show_vertex_colors, 0);
+
+        let colors = std::sync::Arc::new(vec![[0u8, 0, 0, 255]; 3]);
+        let measured = entry
+            .clone()
+            .with_overlay(OverlayKind::Measured, Some(std::sync::Arc::clone(&colors)));
+        let mapped = scene_mesh_uniform(&measured);
+        assert_eq!(mapped.measured_map, 1, "a deviation map must draw unlit");
+        assert_eq!(mapped.overlay_paint, 0);
+        assert_eq!(mapped.show_vertex_colors, 1);
+        assert_eq!(mapped.show_texture, 0);
+
+        let mut textured = entry.clone();
+        textured.show_vertex_colors = true;
+        let textured = textured.with_overlay(
+            OverlayKind::Measured,
+            Some(std::sync::Arc::clone(&colors)),
+        );
+        let textured_mapped = scene_mesh_uniform(&textured);
+        assert_eq!(
+            textured_mapped.show_texture, 0,
+            "a measured map must replace a visible scan texture"
+        );
+
+        let paint = entry.with_overlay(OverlayKind::Paint, Some(colors));
+        let painted = scene_mesh_uniform(&paint);
+        assert_eq!(painted.measured_map, 0, "paint must stay lit");
+        assert_eq!(painted.overlay_paint, 1);
+        assert_eq!(
+            painted.show_vertex_colors, 0,
+            "paint respects the scan-colour control"
+        );
+        assert_eq!(
+            painted.show_texture, 0,
+            "paint must not reactivate a hidden scan texture"
+        );
+        assert_eq!(
+            painted.tint, plain.tint,
+            "paint must not drop the scan's tint"
+        );
+    }
+}
