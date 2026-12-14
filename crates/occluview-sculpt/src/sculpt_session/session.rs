@@ -218,7 +218,8 @@ impl SculptSession {
         self.brush_tip = tip;
     }
 
-    /// Set the bearing for the next dab, mesh-local; a zero or non-finite axis is ignored.
+    /// Set the bearing for the next dab, mesh-local. An axis that is absent,
+    /// non-finite or has length at most 1e-12 stores `None`.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
@@ -383,7 +384,7 @@ impl SculptSession {
         };
     }
 
-    /// Enable the footprint report. Never changes a geometry verdict.
+    /// Enable the footprint report in later live traces; it does not change geometry.
     pub fn set_live_trace_audit(&mut self, enabled: bool) {
         self.live_trace_audit = enabled;
     }
@@ -595,7 +596,11 @@ impl SculptSession {
         &self.topology
     }
 
-    /// Whether this dab would give any region point a nonzero weight.
+    /// Whether any point in `dab`'s footprint has a nonzero weight.
+    ///
+    /// Prepares the dab like [`SculptSession::dab`]: it may reseed the cached
+    /// hit, snapshot the footprint and update sheet axes and diagnostics, but it
+    /// moves no vertex. An invalid dab returns `false`.
     pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
         if !self.prepare_dab(dab) {
             return false;
