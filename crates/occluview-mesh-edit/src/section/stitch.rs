@@ -17,7 +17,7 @@ fn weld_key(point: DVec3) -> WeldKey {
     WeldKey([quant(point.x), quant(point.y), quant(point.z)])
 }
 
-/// Stitch segments into connected polylines; the result is sorted by first point.
+/// Stitch segments into polylines, dropping duplicate undirected segments; the result is sorted by first point.
 pub(super) fn stitch(mut segments: Vec<Segment>) -> SectionResult {
     if segments.is_empty() {
         return SectionResult::default();

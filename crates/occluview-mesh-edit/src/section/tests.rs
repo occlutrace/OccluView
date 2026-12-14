@@ -255,3 +255,26 @@ fn one_crossing_triangle_yields_an_open_contour() {
     assert_eq!(result.polylines[0].points.len(), 2);
     assert!(!result.polylines[0].closed);
 }
+
+#[test]
+fn signed_distance_sign_follows_the_plane_side() {
+    let plane = SectionPlane::new(Vec3::Z, 2.0).unwrap();
+    assert_eq!(plane.signed_distance(Vec3::new(1.0, 2.0, 2.0)), 0.0);
+    assert!(plane.signed_distance(Vec3::new(0.0, 0.0, 3.0)) > 0.0);
+    assert!(plane.signed_distance(Vec3::new(0.0, 0.0, 1.0)) < 0.0);
+}
+
+#[test]
+fn on_plane_edge_with_a_negative_vertex_emits_that_edge() {
+    let pos = [
+        [0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [-1.0, 1.0, 0.0],
+    ];
+    let plane = SectionPlane::new(Vec3::X, 0.0).unwrap();
+    let result = plane_section(&pos, &[0, 1, 2], plane);
+    assert_eq!(result.polylines.len(), 1);
+    assert_eq!(result.polylines[0].points.len(), 2);
+    assert!(!result.polylines[0].closed);
+    assert!(result.polylines[0].points.iter().all(|point| point.x == 0.0));
+}
