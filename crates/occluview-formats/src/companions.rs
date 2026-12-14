@@ -25,6 +25,7 @@ const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
 /// Find and decode the texture this mesh names beside itself; an absent, unreadable,
 /// oversized, or undecodable image yields `Ok(None)`.
+///
 /// # Errors
 /// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
 pub(crate) fn find(

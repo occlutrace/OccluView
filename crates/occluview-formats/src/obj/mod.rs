@@ -64,7 +64,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
         .saturating_add(parser_bytes.saturating_mul(2))
 }
 
-/// As [`read`], choosing how vertex normals are produced.
+/// As [`read`], choosing how triangle-mesh normals are produced.
 /// # Errors
 /// [`FormatError`] for malformed syntax, an out-of-range index, mixed face
 /// materials, an exceeded memory budget, or a mesh build failure.

@@ -4,6 +4,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use super::bounded_capacity;
 use crate::error::FormatError;
 
+/// Read admitted `OFF BINARY` bytes with any BOM already stripped; the prefix is already verified.
 #[expect(
     clippy::too_many_lines,
     reason = "one record loop for counts, vertices, and faces"
