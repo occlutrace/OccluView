@@ -1,6 +1,6 @@
 use glam::DVec3;
 
-use super::prepared_solid::DisjointSet;
+use super::disjoint_set::DisjointSet;
 use super::{invalid_input, RobustCsgError};
 
 /// Absolute tolerance on the total pairing cost; two pairings this close are ambiguous.
@@ -99,7 +99,7 @@ pub(super) fn pair_edge_fan(
 
 /// Pairs forward and reverse uses that already share a recovered component.
 /// Returns `None` when a forward use has no unused reverse use in its component
-/// or more than one (lines 113-124).
+/// or more than one.
 fn pair_fan_by_existing_components(
     forward: &[EdgeUse],
     reverse: &[EdgeUse],
@@ -154,7 +154,8 @@ fn indexed_position(positions: &[[f64; 3]], index: u64) -> Result<DVec3, RobustC
         .ok_or_else(|| invalid_input("vertex index is out of range"))
 }
 
-/// Exhaustive permutation search for the minimum-cost fan pairing.
+/// Exhaustive permutation search for the minimum-cost fan pairing; a second
+/// pairing within `FAN_PAIRING_TIE_TOLERANCE` of the best sets `ambiguous`.
 struct FanPairSearch<'a> {
     costs: &'a [Vec<f64>],
     used: Vec<bool>,

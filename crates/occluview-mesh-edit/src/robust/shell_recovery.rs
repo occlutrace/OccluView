@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 use manifold_csg::Manifold;
 
+use super::disjoint_set::DisjointSet;
 use super::fan_pairing::{pair_edge, pair_edge_fan, EdgeUse};
 use super::native_mesh::manifold_from_closed_shell;
-use super::prepared_solid::DisjointSet;
 use super::solid_compose::{subtract_contained_voids, union_overlapping_clusters};
 use super::{invalid_input, position_bounds, RobustCsgError, RobustMesh};
 
@@ -90,7 +90,9 @@ fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustC
     Ok(())
 }
 
-/// Group triangles into shells by pairing edge uses; open or non-manifold edges are refused.
+/// Group triangles into shells by pairing edge uses. Open edges, edges with
+/// inconsistent winding, odd fans, and fans above MAX_EDGE_FAN_PAIRS per
+/// direction are refused; even fans are paired only when allow_edge_fans is set.
 fn recover_from_topology(
     positions: &[[f64; 3]],
     triangles: &[[u64; 3]],
@@ -319,7 +321,7 @@ fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustC
 }
 
 /// Orders shells by minimum corner, then maximum corner, then index count.
-pub(super) fn shell_ordering(left: &Shell, right: &Shell) -> std::cmp::Ordering {
+fn shell_ordering(left: &Shell, right: &Shell) -> std::cmp::Ordering {
     left.minimum
         .iter()
         .chain(left.maximum.iter())

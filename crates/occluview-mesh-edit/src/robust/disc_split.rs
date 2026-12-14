@@ -464,8 +464,9 @@ fn cylinder_segments(radius_mm: f64) -> i32 {
     segments.clamp(MIN_CYLINDER_SEGMENTS, MAX_CYLINDER_SEGMENTS)
 }
 
-/// Cap-plane and projection tolerance in millimeters; it grows with the disc size
-/// and with the distance of the center from the origin.
+/// Cap-plane and projection tolerance in millimeters: `1.0e-8` times the largest
+/// of `radius_mm`, `kerf_mm` and `1.0`; the center term raises it only for centers
+/// farther than `1.0e12` mm from the origin.
 fn separator_extent_tolerance(disc: SeparatorDisc) -> f64 {
     let center = DVec3::from_array(disc.center);
     1.0e-8

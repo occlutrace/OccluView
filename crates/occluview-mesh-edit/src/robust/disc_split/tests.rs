@@ -115,9 +115,9 @@ fn overlapping_closed_shells_are_split_as_one_additive_solid() {
     append_box(&mut mesh, [-2.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
     append_box(&mut mesh, [-1.0, -1.0, -1.0], [2.0, 1.0, 1.0]);
 
-    let result = split_with_separator_disc(&mesh, bridge_disc());
-
-    assert!(result.is_ok(), "{result:?}");
+    let result = split_with_separator_disc(&mesh, bridge_disc()).expect("overlapping shells split");
+    assert_eq!(result.report.part_a_physical_components, 1);
+    assert_eq!(result.report.part_b_physical_components, 1);
 }
 
 #[test]
@@ -490,12 +490,12 @@ fn clearance_tolerance_must_fit_inside_the_disc() {
             Err(RobustCsgError::InvalidInput { .. })
         ));
     }
-    let shallow_kerf = SeparatorDisc {
+    let wide_kerf = SeparatorDisc {
         kerf_mm: 4.0,
         ..disc
     };
     assert!(matches!(
-        validate_separator_clearance(&mesh, shallow_kerf, 1.0),
+        validate_separator_clearance(&mesh, wide_kerf, 1.0),
         Err(RobustCsgError::InvalidInput { .. })
     ));
 }

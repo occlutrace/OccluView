@@ -28,7 +28,7 @@ impl SculptSessionBuffers for Session {
     }
 }
 
-fn v(x: f32, y: f32, z: f32) -> Vertex {
+fn vertex_at(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
 }
 
@@ -61,6 +61,7 @@ fn colored_and_uv_vertices_round_trip_through_buffers() {
 
     assert_eq!(rebuilt.name(), Some("edit-me"));
     assert_eq!(rebuilt.vertices(), mesh.vertices());
+    assert_eq!(rebuilt.indices(), mesh.indices());
     let rebuilt_texture = rebuilt.texture().expect("texture restored");
     assert_eq!(rebuilt_texture.width, texture.width);
     assert_eq!(rebuilt_texture.height, texture.height);
@@ -127,7 +128,7 @@ fn point_cloud_round_trip_stays_point_cloud() {
 fn invalid_triangle_indices_are_rejected() {
     let source = Mesh::new(
         Some("tri".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -142,7 +143,7 @@ fn invalid_triangle_indices_are_rejected() {
 fn triangle_buffers_with_a_partial_triangle_are_rejected() {
     let source = Mesh::new(
         Some("tri".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -223,10 +224,10 @@ fn core_crop_keeps_only_selected_faces_and_reports_removal() {
     let mesh = Mesh::new(
         Some("croppable".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(1.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(1.0, 1.0, 0.0),
         ],
         vec![0, 1, 2, 1, 3, 2],
     )
@@ -246,6 +247,9 @@ fn core_crop_keeps_only_selected_faces_and_reports_removal() {
     assert_eq!(output.report.output_triangles, 1);
     assert_eq!(output.report.removed_triangles, 1);
     assert_eq!(output.mesh.vertices().len(), 3);
+    assert_eq!(output.mesh.vertices()[0].position, [0.0, 0.0, 0.0]);
+    assert_eq!(output.mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
+    assert_eq!(output.mesh.vertices()[2].position, [0.0, 1.0, 0.0]);
     assert_eq!(output.mesh.indices(), &[0, 1, 2]);
     assert_eq!(output.mesh.name(), Some("croppable"));
 }
@@ -295,10 +299,10 @@ fn core_invert_orientation_is_an_app_facing_mesh_edit() {
     let mesh = Mesh::new(
         Some("islands".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(1.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(1.0, 1.0, 0.0),
         ],
         vec![0, 1, 2, 1, 3, 2],
     )
@@ -313,7 +317,7 @@ fn core_invert_orientation_is_an_app_facing_mesh_edit() {
 
 #[test]
 fn core_face_edit_wrappers_reject_point_clouds() {
-    let cloud = Mesh::point_cloud(Some("cloud".into()), vec![v(0.0, 0.0, 0.0)]);
+    let cloud = Mesh::point_cloud(Some("cloud".into()), vec![vertex_at(0.0, 0.0, 0.0)]);
     let selection = FaceSelection::new(Vec::new());
 
     assert!(matches!(
@@ -344,10 +348,10 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
     let mesh = Mesh::new(
         Some("dirty scan".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(0.0, 0.0, 1.0),
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 1.0),
         ],
         vec![0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2, 0, 2, 1],
     )
@@ -364,7 +368,7 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
 fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     let source = Mesh::new(
         Some("sculpt-commit".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid source");
@@ -394,7 +398,7 @@ fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
 fn sculpt_commit_rejects_out_of_range_session_indices() {
     let source = Mesh::new(
         Some("sculpt".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid");
