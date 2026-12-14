@@ -7,20 +7,25 @@ repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d -t occluview-shell-pin-test-XXXXXX)"
 trap 'rm -rf "$work"' EXIT
 
-origin="$work/origin.git"
-fixture="$work/repo"
-git init --quiet --bare "$origin"
-git -C "$origin" symbolic-ref HEAD refs/heads/main
-git init --quiet "$fixture"
-git -C "$fixture" config user.email test@example.com
-git -C "$fixture" config user.name test
-mkdir -p "$fixture/crates/occluview-core" "$fixture/install" "$fixture/scripts"
-printf '[package]\nname = "occluview-core"\nversion = "0.0.0"\n' > "$fixture/crates/occluview-core/Cargo.toml"
-cp "$repo_root/scripts/report-shell-pin.sh" "$fixture/scripts/report-shell-pin.sh"
-git -C "$fixture" add .
-git -C "$fixture" commit --quiet -m "fixture"
-git -C "$fixture" remote add origin "$origin"
-git -C "$fixture" push --quiet origin HEAD:refs/heads/main
+build_fixture() {
+  local root="$1"
+  origin="$root/origin.git"
+  fixture="$root/repo"
+  git init --quiet --bare "$origin"
+  git -C "$origin" symbolic-ref HEAD refs/heads/main
+  git init --quiet "$fixture"
+  git -C "$fixture" config user.email test@example.com
+  git -C "$fixture" config user.name test
+  mkdir -p "$fixture/crates/occluview-core" "$fixture/install" "$fixture/scripts"
+  printf '[package]\nname = "occluview-core"\nversion = "0.0.0"\n' > "$fixture/crates/occluview-core/Cargo.toml"
+  cp "$repo_root/scripts/report-shell-pin.sh" "$fixture/scripts/report-shell-pin.sh"
+  git -C "$fixture" add .
+  git -C "$fixture" commit --quiet -m "fixture"
+  git -C "$fixture" remote add origin "$origin"
+  git -C "$fixture" push --quiet origin HEAD:refs/heads/main
+}
+
+build_fixture "$work/main"
 git -C "$fixture" tag v-light
 git -C "$fixture" push --quiet origin v-light
 
@@ -42,6 +47,23 @@ JSON
 fail() {
   echo "FAIL: $*" >&2
   exit 1
+}
+
+test_report_writes_output_file() {
+  write_pin '["occluview-core"]'
+  out="$work/out/report.json"
+  (cd "$fixture" && bash scripts/report-shell-pin.sh "$out") > "$work/stdout"
+  [[ -f "$out" ]] || fail "the report file was not written"
+  python3 - "$out" "$work/stdout" "$revision" <<'PY' || fail "the report file or its stdout lines are wrong"
+import json
+import sys
+
+path, stdout_path, revision = sys.argv[1:4]
+report = json.loads(open(path, encoding="utf-8").read())
+assert report["revision"] == revision, report["revision"]
+lines = open(stdout_path, encoding="utf-8").read().splitlines()
+assert lines == [report["summary"], f"report-shell-pin: {path}"], lines
+PY
 }
 
 test_lightweight_tag_is_reported() {
@@ -67,6 +89,68 @@ test_empty_shell_crates_is_rejected() {
   grep -q "lists no shell crates" "$work/stderr" || fail "stderr does not name the empty shell_crates list"
 }
 
+test_missing_pin_field_is_rejected() {
+  cat > "$fixture/install/shell-pin.json" <<JSON
+{
+  "revision": "$revision",
+  "tag": "",
+  "shell_crates": ["occluview-core"],
+  "retire_when": "",
+  "backport": ""
+}
+JSON
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a pin without why was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q 'is missing the "why" field' "$work/stderr" || fail "stderr does not name the missing why field"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
+test_rewritten_clone_measures_from_matching_tree() {
+  build_fixture "$work/rewritten"
+  local pin_revision rewritten
+  pin_revision="$(git -C "$fixture" rev-parse HEAD)"
+  git -C "$fixture" commit --quiet --amend -m rewritten
+  rewritten="$(git -C "$fixture" rev-parse HEAD)"
+  revision="$pin_revision"
+  write_pin '["occluview-core"]'
+  report="$(cd "$fixture" && bash scripts/report-shell-pin.sh)"
+  python3 - "$report" "$rewritten" <<'PY' || fail "the rewritten clone was not measured from the matching tree"
+import json
+import sys
+
+report = json.loads(sys.argv[1])
+assert report["ancestor_of_viewer"] is False, report["ancestor_of_viewer"]
+assert report["delta_base"] == sys.argv[2], (report["delta_base"], sys.argv[2])
+assert report["commits_behind"] == 0, report["commits_behind"]
+PY
+}
+
+test_annotated_tag_is_reported() {
+  build_fixture "$work/annotated"
+  git -C "$fixture" tag -a v-annotated -m annotated
+  git -C "$fixture" push --quiet origin v-annotated
+  revision="$(git -C "$fixture" rev-parse HEAD)"
+  write_pin '["occluview-core"]'
+  report="$(cd "$fixture" && bash scripts/report-shell-pin.sh)"
+  python3 - "$report" <<'PY' || fail "remote_tag does not name the annotated tag"
+import json
+import sys
+
+report = json.loads(sys.argv[1])
+assert report["remote_tag"] == "v-annotated", report["remote_tag"]
+PY
+}
+
+test_report_writes_output_file
 test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
+test_missing_pin_field_is_rejected
+test_rewritten_clone_measures_from_matching_tree
+test_annotated_tag_is_reported
 echo "report-shell-pin tests passed."
