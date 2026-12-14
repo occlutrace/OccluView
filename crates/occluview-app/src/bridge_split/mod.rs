@@ -1,16 +1,15 @@
+mod controller;
 mod job;
 mod scene_apply;
 mod state;
 
+pub(crate) use controller::BridgeSplitController;
 pub(crate) use job::{BridgeSplitJobInput, BridgeSplitJobOutput, BridgeSplitWorker};
 pub(crate) use scene_apply::apply_preview_to_scene;
 pub(crate) use state::{
     BridgeSplitMode, BridgeSplitPose, BridgeSplitSession, BridgeSplitTarget, BridgeSplitToolError,
     MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
-
-mod controller;
-pub(crate) use controller::BridgeSplitController;
 
 #[cfg(test)]
 mod controller_tests;

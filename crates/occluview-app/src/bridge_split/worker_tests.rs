@@ -1,14 +1,15 @@
-use super::{
-    BridgeSplitController, BridgeSplitMode, BridgeSplitTarget, BridgeSplitToolError,
-    BridgeSplitWorker,
-};
-use occluview_mesh_edit::BridgeSplitError;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
+
+use occluview_mesh_edit::BridgeSplitError;
 
 use super::test_fixtures::{
     poll_controller_until, poll_worker_until, sample_entry, sample_input, sample_pose, sample_result,
     sample_target,
+};
+use super::{
+    BridgeSplitController, BridgeSplitMode, BridgeSplitTarget, BridgeSplitToolError,
+    BridgeSplitWorker,
 };
 
 #[test]
