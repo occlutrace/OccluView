@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use occluview_core::{Mesh, Scene, SceneMesh};
 
 use super::{
-    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistorySnapshot,
-    HistoryStepKind, TransferRecord, TransferredLayer, WorkspaceHistory,
+    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryRecordError,
+    HistorySnapshot, HistoryStepKind, TransferRecord, TransferredLayer, WorkspaceHistory,
 };
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::layout::WorkspaceLayout;
@@ -368,6 +368,60 @@ fn discarding_a_prepared_transfer_does_not_apply_its_eviction_plan() {
     assert!(history
         .top_step(Some(destination), HistoryDirection::Undo)
         .is_none());
+}
+
+#[test]
+fn prepare_transfer_rejects_same_scene_empty_layers_edit_session_and_disabled_journal() {
+    let source = scene_key(18, 1);
+    let destination = scene_key(19, 1);
+    let mut history = WorkspaceHistory::new(16, 1024);
+
+    assert_eq!(
+        history.prepare_transfer(transfer_record(source, source, false), 1),
+        Err(HistoryRecordError::SameSceneTransfer)
+    );
+
+    let mut without_layers = transfer_record(source, destination, false);
+    without_layers.layers.clear();
+    assert_eq!(
+        history.prepare_transfer(without_layers, 1),
+        Err(HistoryRecordError::EmptyTransfer)
+    );
+
+    let Some(_checkpoint) = history.begin_edit_checkpoint(Some(destination), Scene::new(), 1)
+    else {
+        panic!("checkpoint id should be available");
+    };
+    assert_eq!(
+        history.prepare_transfer(transfer_record(source, destination, false), 1),
+        Err(HistoryRecordError::EditSessionActive(destination))
+    );
+
+    let mut disabled = WorkspaceHistory::new(0, 1024);
+    assert_eq!(
+        disabled.prepare_transfer(transfer_record(source, destination, false), 1),
+        Err(HistoryRecordError::BudgetExceeded)
+    );
+}
+
+#[test]
+fn commit_transfer_rechecks_the_edit_session_guard_after_prepare() {
+    let source = scene_key(20, 1);
+    let destination = scene_key(21, 1);
+    let mut history = WorkspaceHistory::new(16, 1024);
+    let id = match history.prepare_transfer(transfer_record(source, destination, false), 1) {
+        Ok(id) => id,
+        Err(error) => panic!("the transfer must be prepared: {error:?}"),
+    };
+    let Some(_checkpoint) = history.begin_edit_checkpoint(Some(source), Scene::new(), 1) else {
+        panic!("checkpoint id should be available");
+    };
+
+    assert_eq!(
+        history.commit_transfer(id),
+        Err(HistoryRecordError::EditSessionActive(source))
+    );
+    assert!(history.discard_pending(id));
 }
 
 #[test]

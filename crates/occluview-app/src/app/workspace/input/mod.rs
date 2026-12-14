@@ -64,6 +64,7 @@ enum GestureStart {
     PrimaryPress,
     /// Divider drag start; the ratio is stored as bits so `GestureOwner` keeps `Eq`.
     DividerResize { initial_ratio_bits: u32 },
+    /// Camera orbit or pan begun on the hovered pane, which activates that pane.
     SafeGesture,
 }
 
@@ -106,8 +107,10 @@ pub(crate) enum ReleaseResult {
 
 /// Active pane plus pointer-input fences across pane transitions.
 #[derive(Clone, Debug)]
-// One release fence per button; focus is tracked separately.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one release fence per button; focus is tracked separately"
+)]
 pub(crate) struct InputArbiter {
     active: PaneTarget,
     capture: Option<GestureOwner>,
@@ -148,7 +151,7 @@ impl InputArbiter {
         self.suppress_primary_until_release
     }
 
-    /// Deferred while a gesture or fence owns input, so a stroke is never retargeted.
+    /// Deferred while a gesture or fence owns input, so an active stroke keeps its pane.
     pub(crate) fn request_activation(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             self.pending_activation = Some(target);
@@ -257,7 +260,7 @@ impl InputArbiter {
         Some(owner)
     }
 
-    /// Escape cancels the owner and consumes its eventual mouse release.
+    /// Cancel the owner and fence the buttons it holds, so their release is consumed.
     pub(crate) fn escape(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
         let owner = self.capture.take();
         self.suppress_down_buttons(buttons);
@@ -328,7 +331,7 @@ impl InputArbiter {
         }
     }
 
-    /// Clear fences for buttons egui reports as released.
+    /// Clear fences for buttons egui reports as released, then apply a deferred pane switch.
     pub(crate) fn synchronize_pointer_state(&mut self, buttons: PointerButtons) {
         if !buttons.primary {
             self.suppress_primary_until_release = false;

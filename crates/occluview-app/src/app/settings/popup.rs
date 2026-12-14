@@ -12,6 +12,12 @@ use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 use eframe::egui;
 
+mod language;
+mod update;
+
+#[cfg(test)]
+mod language_shots;
+
 const PANEL_MARGIN: i8 = 12;
 const ROW_HEIGHT: f32 = 26.0;
 const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
@@ -630,6 +636,8 @@ fn segmented_row<T: Copy + PartialEq>(
         |ui| {
             ui.label(label);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                // Right-to-left layout places the first widget on the right, so reverse
+                // the options to keep declaration order from left to right.
                 for option in options.iter().rev() {
                     if ui
                         .selectable_label(current == *option, label_of(*option, locale))
@@ -642,9 +650,3 @@ fn segmented_row<T: Copy + PartialEq>(
         },
     );
 }
-
-mod language;
-mod update;
-
-#[cfg(test)]
-mod language_shots;

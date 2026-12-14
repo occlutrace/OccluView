@@ -7,7 +7,7 @@ use super::commands::{LayerDragPayload, LayerDropTarget, WorkspaceCommand};
 use super::history::{WorkspaceHistory, WorkspaceHistoryHandle};
 use super::id::{IdAllocator, PaneId, SceneId, SceneKey};
 use super::input::{InputArbiter, PaneTarget};
-use super::layout::WorkspaceLayout;
+use super::layout::{DEFAULT_RATIO, WorkspaceLayout};
 use super::session::{SceneSession, SceneSummary};
 use crate::live_viewport::SharedLiveViewport;
 
@@ -23,7 +23,7 @@ pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) saved_split: Option<WorkspaceLayout>,
     pub(in crate::app) commands: VecDeque<WorkspaceCommand>,
     pub(in crate::app) layer_drag: Option<LayerDragPayload>,
-    /// Destination the live drag resolved to last frame, kept so the highlight can fade.
+    /// Target painted this frame; kept after the drag ends so the highlight can fade.
     pub(in crate::app) layer_drop_target: Option<LayerDropTarget>,
     pub(in crate::app) scene_tab_rects: Vec<(SceneKey, egui::Rect)>,
     pub(in crate::app) scene_create_rect: Option<egui::Rect>,
@@ -115,7 +115,7 @@ impl WorkspaceState {
         WorkspaceLayout::SideBySide {
             left: left.pane,
             right: right.pane,
-            ratio: 0.5,
+            ratio: DEFAULT_RATIO,
         }
     }
 }
