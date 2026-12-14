@@ -16,27 +16,20 @@
 )]
 #![cfg_attr(test, allow(clippy::expect_used))]
 
-use std::cmp::Ordering;
+use std::path::Path;
 
 mod cluster;
 mod obj;
 mod ply;
 mod stl;
 
-use crate::thumbnail_format::infer_thumbnail_format;
-use glam::Vec3;
-use occluview_core::{Mesh, MeshBuilder, Vertex};
+use occluview_core::Mesh;
 use occluview_formats::dispatch::{read_file_bytes, read_file_bytes_with_limit};
-use occluview_formats::ply::header::{self, Format as PlyFormat, Property, ScalarType};
 use occluview_formats::stl::ascii as stl_ascii;
-use occluview_formats::FormatError;
 use occluview_formats::FormatKind;
-use std::path::Path;
 
-use cluster::{
-    CLUSTER_GRID_CELLS, FAST_POINT_CLOUD_TARGET, ROBUST_BOUNDS_SAMPLE_LIMIT, RobustBoundsSampler,
-    SurfaceGridCluster, sample_stride,
-};
+use crate::thumbnail_format::infer_thumbnail_format;
+
 use obj::fast_obj_thumbnail_mesh;
 use ply::fast_ply_thumbnail_mesh;
 use stl::fast_binary_stl_thumbnail_mesh;
