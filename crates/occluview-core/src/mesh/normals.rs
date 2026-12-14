@@ -25,7 +25,9 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-/// Fill absent normals, replace flat facet normals on large meshes, average coincident ones.
+/// Fill absent normals; on meshes with more than 100 vertices, replace the authored field
+/// when more than a quarter of normals disagree with the smoothed normal (dot below 0.85);
+/// average normals at coincident positions.
 pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -40,7 +42,8 @@ pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
         .iter()
         .all(|vertex| normal_is_usable(vertex.normal))
     {
-        // STL writers emit one flat normal per facet; replace it when enough disagree.
+        // STL writers emit one flat normal per facet; replace the field when more than a
+        // quarter of the vertices disagree (dot below 0.85).
         if vertices.len() > 100 {
             let smooth = smooth_normals(vertices, indices);
             let mut disagree = 0usize;

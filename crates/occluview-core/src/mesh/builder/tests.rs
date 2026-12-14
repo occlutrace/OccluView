@@ -212,6 +212,24 @@ fn a_list_out_of_step_with_the_indices_changes_nothing() {
 }
 
 #[test]
+fn corner_uvs_do_not_turn_an_out_of_range_index_into_a_copy() {
+    let mut builder = MeshBuilder::new();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 0, 3);
+    builder.set_corner_uvs(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]);
+    assert!(matches!(
+        builder.build(),
+        Err(CoreError::IndexOutOfRange {
+            at_index: 2,
+            value: 3,
+            vertex_count: 3
+        })
+    ));
+}
+
+#[test]
 fn a_declared_uv_channel_counts_even_when_every_coordinate_is_zero() {
     let mut marked = corner_mesh();
     marked.mark_texture_coordinates();
