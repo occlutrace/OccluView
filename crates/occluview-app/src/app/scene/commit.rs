@@ -1,7 +1,15 @@
-use super::super::state_document::DocumentState;
-use super::super::{egui, PathBuf, Scene, SceneContext};
 use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
 
+use eframe::egui;
+use occluview_core::Scene;
+
+use super::super::SceneContext;
+use super::super::state_document::DocumentState;
+
+/// Map each layer of `new_scene` to the source file recorded for it in
+/// `old_paths`, matching by layer ID first and lineage root second. A layer
+/// with no match gets an empty path.
 pub(in crate::app) fn reconcile_scene_paths(
     old_scene: &Scene,
     old_paths: &[PathBuf],
@@ -47,7 +55,8 @@ pub(in crate::app) fn reconcile_scene_paths(
 }
 
 impl DocumentState {
-    /// Reconcile paths, keeping the file of each dropped layer for history restore.
+    /// Reconcile paths, keeping the file of each dropped layer for history
+    /// restore and restoring it when the layer comes back with no other path.
     fn reconcile_paths_across_history(&mut self, old_scene: &Scene, draft: &Scene) -> Vec<PathBuf> {
         for (entry, path) in old_scene.meshes().iter().zip(&self.current_paths) {
             let leaves = !draft.meshes().iter().any(|kept| kept.id() == entry.id());
@@ -80,6 +89,8 @@ impl DocumentState {
 
 impl SceneContext<'_> {
     /// Install `draft` as the live scene, or clear the scene when it is empty.
+    /// `previous_scene` is the scene `draft` was derived from; its source-file
+    /// paths carry over by layer ID, and `None` gives every layer an empty path.
     pub(in crate::app) fn commit_structural_scene(
         &mut self,
         previous_scene: Option<&Scene>,

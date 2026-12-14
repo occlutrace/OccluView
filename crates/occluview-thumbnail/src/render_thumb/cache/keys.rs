@@ -1,19 +1,12 @@
-use super::metadata::ThumbnailFileMetadata;
-use super::super::rendering;
+use std::path::{Path, PathBuf};
+
 use occluview_formats::FormatKind;
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, VecDeque};
-use std::hash::Hash;
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
-/// Keys kept per cache. One key may hold several sizes before the least recently used key is evicted.
-const MAX_CACHED_THUMBNAILS: usize = 96;
-const MAX_CACHED_THUMBNAIL_BYTES: usize = 32 * 1024 * 1024;
-/// Fixture size for the interior-byte hash test.
-#[cfg(test)]
-pub(in crate::render_thumb) const LARGE_CONTENT_FIXTURE_BYTES: u64 = 64 * 1024 * 1024;
+use super::metadata::ThumbnailFileMetadata;
 
+/// Coalescing identity for one render: content key, output size, and background
+/// as `f64` bit patterns.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) enum ThumbnailRequestKey {
     FileContent {
@@ -28,6 +21,7 @@ pub(in crate::render_thumb) enum ThumbnailRequestKey {
     },
 }
 
+/// Path plus size and modification time of one file version.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) path: PathBuf,
@@ -35,7 +29,8 @@ pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
-/// Content identity so different paths holding the same mesh share work.
+/// Content identity for copies with the same extension and bytes: format tag,
+/// length, and SHA-256.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     format_tag: u8,
@@ -43,32 +38,13 @@ pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     fingerprint: [u8; 32],
 }
 
+/// Stream identity: format tag, length, and SHA-256 of the bytes.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailStreamCacheKey {
     kind_tag: u8,
     byte_len: usize,
     fingerprint: [u8; 32],
 }
-
-#[derive(Clone, Debug)]
-struct CachedThumbnail {
-    size_px: u16,
-    background: [u64; 4],
-    pixels: Vec<u8>,
-}
-
-pub(in crate::render_thumb) struct ThumbnailCache<K> {
-    order: VecDeque<K>,
-    entries: HashMap<K, Vec<CachedThumbnail>>,
-    total_bytes: usize,
-    max_files: usize,
-    max_bytes: usize,
-}
-
-pub(in crate::render_thumb) type ThumbnailFileCache = ThumbnailCache<ThumbnailFileCacheKey>;
-pub(in crate::render_thumb) type ThumbnailFileContentCache =
-    ThumbnailCache<ThumbnailFileContentKey>;
-pub(in crate::render_thumb) type ThumbnailStreamCache = ThumbnailCache<ThumbnailStreamCacheKey>;
 
 impl ThumbnailFileCacheKey {
     pub(in crate::render_thumb) fn new(path: &Path, metadata: &ThumbnailFileMetadata) -> Self {
@@ -80,114 +56,7 @@ impl ThumbnailFileCacheKey {
     }
 }
 
-impl<K> ThumbnailCache<K>
-where
-    K: Clone + Eq + Hash,
-{
-    pub(in crate::render_thumb) fn new(max_files: usize, max_bytes: usize) -> Self {
-        Self {
-            order: VecDeque::new(),
-            entries: HashMap::new(),
-            total_bytes: 0,
-            max_files,
-            max_bytes,
-        }
-    }
-
-    #[cfg(test)]
-    pub(in crate::render_thumb) fn get(&mut self, key: &K, size_px: u16) -> Option<Vec<u8>> {
-        self.get_with_background(key, size_px, [0; 4])
-    }
-
-    /// Exact size and background hit, otherwise the smallest larger cached size that
-    /// divides evenly, downsampled with premultiplied alpha. A hit refreshes recency.
-    pub(in crate::render_thumb) fn get_with_background(
-        &mut self,
-        key: &K,
-        size_px: u16,
-        background: [u64; 4],
-    ) -> Option<Vec<u8>> {
-        let pixels = self.entries.get(key).and_then(|thumbnails| {
-            if let Some(exact) = thumbnails
-                .iter()
-                .find(|thumb| thumb.size_px == size_px && thumb.background == background)
-            {
-                return Some(exact.pixels.clone());
-            }
-            thumbnails
-                .iter()
-                .filter(|thumb| {
-                    thumb.background == background
-                        && size_px > 0
-                        && thumb.size_px > size_px
-                        && thumb.size_px % size_px == 0
-                })
-                .min_by_key(|thumb| thumb.size_px)
-                .map(|thumb| {
-                    rendering::downsample_rgba_premultiplied(&thumb.pixels, thumb.size_px, size_px)
-                })
-        })?;
-        self.touch(key.clone());
-        Some(pixels)
-    }
-
-    #[cfg(test)]
-    pub(in crate::render_thumb) fn insert(&mut self, key: K, size_px: u16, pixels: &[u8]) {
-        self.insert_with_background(key, size_px, [0; 4], pixels);
-    }
-
-    pub(in crate::render_thumb) fn insert_with_background(
-        &mut self,
-        key: K,
-        size_px: u16,
-        background: [u64; 4],
-        pixels: &[u8],
-    ) {
-        let thumbnails = self.entries.entry(key.clone()).or_default();
-        if let Some(existing) = thumbnails
-            .iter_mut()
-            .find(|thumb| thumb.size_px == size_px && thumb.background == background)
-        {
-            self.total_bytes = self
-                .total_bytes
-                .saturating_sub(existing.pixels.len())
-                .saturating_add(pixels.len());
-            existing.pixels.clear();
-            existing.pixels.extend_from_slice(pixels);
-        } else {
-            self.total_bytes = self.total_bytes.saturating_add(pixels.len());
-            thumbnails.push(CachedThumbnail {
-                size_px,
-                background,
-                pixels: pixels.to_vec(),
-            });
-            thumbnails.sort_by_key(|thumb| thumb.size_px);
-        }
-        self.touch(key);
-        self.evict_to_budget();
-    }
-
-    fn touch(&mut self, key: K) {
-        if let Some(position) = self.order.iter().position(|existing| existing == &key) {
-            let _ = self.order.remove(position);
-        }
-        self.order.push_back(key);
-    }
-
-    fn evict_to_budget(&mut self) {
-        while self.order.len() > self.max_files || self.total_bytes > self.max_bytes {
-            let Some(oldest_key) = self.order.pop_front() else {
-                break;
-            };
-            if let Some(thumbnails) = self.entries.remove(&oldest_key) {
-                for thumbnail in thumbnails {
-                    self.total_bytes = self.total_bytes.saturating_sub(thumbnail.pixels.len());
-                }
-            }
-        }
-    }
-}
-
+/// Bit patterns of the four `f64` background channels, so equal colors share an entry.
 pub(in crate::render_thumb) fn thumbnail_background_key(background: [f64; 4]) -> [u64; 4] {
     [
         background[0].to_bits(),
@@ -195,38 +64,6 @@ pub(in crate::render_thumb) fn thumbnail_background_key(background: [f64; 4]) ->
         background[2].to_bits(),
         background[3].to_bits(),
     ]
-}
-
-impl Default for ThumbnailFileCache {
-    fn default() -> Self {
-        Self::new(MAX_CACHED_THUMBNAILS, MAX_CACHED_THUMBNAIL_BYTES)
-    }
-}
-
-impl Default for ThumbnailFileContentCache {
-    fn default() -> Self {
-        Self::new(MAX_CACHED_THUMBNAILS, MAX_CACHED_THUMBNAIL_BYTES)
-    }
-}
-
-impl Default for ThumbnailStreamCache {
-    fn default() -> Self {
-        Self::new(MAX_CACHED_THUMBNAILS, MAX_CACHED_THUMBNAIL_BYTES)
-    }
-}
-
-pub(in crate::render_thumb) fn thumbnail_file_cache() -> &'static Mutex<ThumbnailFileCache> {
-    super::super::THUMBNAIL_FILE_CACHE.get_or_init(|| Mutex::new(ThumbnailFileCache::default()))
-}
-
-pub(in crate::render_thumb) fn thumbnail_file_content_cache(
-) -> &'static Mutex<ThumbnailFileContentCache> {
-    super::super::THUMBNAIL_FILE_CONTENT_CACHE
-        .get_or_init(|| Mutex::new(ThumbnailFileContentCache::default()))
-}
-
-pub(in crate::render_thumb) fn thumbnail_stream_cache() -> &'static Mutex<ThumbnailStreamCache> {
-    super::super::THUMBNAIL_STREAM_CACHE.get_or_init(|| Mutex::new(ThumbnailStreamCache::default()))
 }
 
 /// Content key over the owned bytes: format tag, length, and SHA-256.
@@ -248,6 +85,7 @@ pub(in crate::render_thumb) fn thumbnail_file_content_key(
     }
 }
 
+/// Cache tag for a path extension; 0 when the extension is not one this build opens.
 fn thumbnail_file_format_tag(path: &Path) -> u8 {
     match path
         .extension()
@@ -286,6 +124,7 @@ fn thumbnail_kind_tag(kind: FormatKind) -> u8 {
     }
 }
 
+/// SHA-256 over the length, a zero separator byte, and the whole stream.
 fn thumbnail_bytes_fingerprint(bytes: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());

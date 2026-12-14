@@ -25,7 +25,8 @@ $thumbnailClsid = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
 $previewClsid = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
 $thumbnailCategory = "{E357FCCD-A995-4576-B01F-234630154E96}"
 $previewCategory = "{8895B1C6-B41F-4C1C-A562-0D564250836F}"
-$extensions = @(".stl", ".ply", ".obj", ".glb")
+# Every extension install/occluview.wxs registers; the snapshot must cover all of them.
+$extensions = @(".stl", ".ply", ".obj", ".glb", ".off")
 
 New-Item -ItemType Directory -Path $DestinationDirectory -Force | Out-Null
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -45,7 +46,13 @@ function Add-RegistryQuery {
     if (-not [string]::IsNullOrWhiteSpace($View)) {
         $arguments += $View
     }
-    $result = & reg.exe @arguments 2>&1
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $result = & reg.exe @arguments 2>&1
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
     foreach ($line in $result) {
         $Writer.WriteLine($line)
     }
@@ -77,6 +84,8 @@ try {
             foreach ($extension in $extensions) {
                 Add-RegistryQuery -Writer $writer -Label $root.Label -Key "$($root.Prefix)\$extension\ShellEx\$thumbnailCategory" -View $root.View
                 Add-RegistryQuery -Writer $writer -Label $root.Label -Key "$($root.Prefix)\$extension\ShellEx\$previewCategory" -View $root.View
+                Add-RegistryQuery -Writer $writer -Label $root.Label -Key "$($root.Prefix)\SystemFileAssociations\$extension\ShellEx\$thumbnailCategory" -View $root.View
+                Add-RegistryQuery -Writer $writer -Label $root.Label -Key "$($root.Prefix)\SystemFileAssociations\$extension\ShellEx\$previewCategory" -View $root.View
             }
         }
     } finally {

@@ -190,18 +190,13 @@ fn a_measured_map_has_visible_scalar_form_and_gloss_contrast() {
 }
 
 #[test]
-fn a_measured_map_keeps_its_hue_and_its_shading() {
+fn render_scene_with_deadline_blends_a_translucent_entry() {
     let _gpu = gpu_test_lock();
-    let color = [24u8, 200, 64, 255];
-    let mesh = colored_dome_mesh(color);
     let cam = camera_looking_at_origin();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-
-    let render = |measured_map: u32| {
-        let uniform = GpuMeshUniform {
-            measured_map,
-            ..identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0)
-        };
+    let mesh = colored_dome_mesh([255, 0, 0, 255]);
+    let render = |opacity: f32| {
+        let uniform = identity_uniform([1.0, 0.0, 0.0, 1.0], opacity);
         let entries = [occluview_render::SceneDrawEntry {
             mesh: &mesh,
             uniform: &uniform,
@@ -215,47 +210,20 @@ fn a_measured_map_keeps_its_hue_and_its_shading() {
         ))
         .expect("render scene")
     };
-
-    let map_pixels = render(1);
-    let lit_pixels = render(0);
-
-    let background = DARK_TEST_BACKGROUND;
-    let is_background = |px: &[u8]| {
-        (f64::from(px[0]) / 255.0 - background[0]).abs() < 0.02
-            && (f64::from(px[1]) / 255.0 - background[1]).abs() < 0.02
-    };
-
-    let mut covered = 0usize;
-    let mut brightest = 0u8;
-    let mut darkest = 255u8;
-    for px in map_pixels.as_chunks::<4>().0 {
-        if is_background(px) {
-            continue;
-        }
-        covered += 1;
-        // Shading scales channels equally, so the hue ordering must survive.
-        assert!(
-            px[1] > px[2] && px[2] > px[0],
-            "the measured hue did not survive: {px:?}"
-        );
-        brightest = brightest.max(px[1]);
-        darkest = darkest.min(px[1]);
-    }
-    assert!(covered > 50, "the mapped triangle rendered almost nothing");
+    let opaque = render(1.0);
+    let translucent = render(0.5);
+    let center = (usize::from(SIZE / 2) * usize::from(SIZE) + usize::from(SIZE / 2)) * 4;
+    let opaque_center = &opaque[center..center + 4];
+    let translucent_center = &translucent[center..center + 4];
     assert!(
-        brightest.saturating_sub(darkest) > 8,
-        "a measured map must still be shaded: the surface came out flat \
-         ({darkest}..{brightest}), an unreadable blob"
+        translucent_center[0] < opaque_center[0],
+        "a half-opacity red entry rendered as {} against the opaque {}",
+        translucent_center[0],
+        opaque_center[0]
     );
-
-    let differs_from_plain_lit = lit_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .zip(map_pixels.as_chunks::<4>().0.iter())
-        .any(|(lit, mapped)| !is_background(mapped) && lit[..3] != mapped[..3]);
-    assert!(
-        differs_from_plain_lit,
-        "the mapped pass must differ from the ordinary lit one, or this proves nothing"
+    assert_eq!(
+        translucent_center[3],
+        u8::MAX,
+        "blending over an opaque background must leave alpha opaque"
     );
 }

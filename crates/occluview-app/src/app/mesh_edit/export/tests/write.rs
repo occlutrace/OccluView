@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use super::*;
 
 #[test]
@@ -154,5 +156,20 @@ fn the_export_reports_whether_the_scan_had_been_moved() -> Result<()> {
         "a layer that is not there cannot be reported as moved"
     );
     Ok(())
+}
+
+#[test]
+fn a_batch_export_folder_is_remembered_when_the_setting_is_on() {
+    let mut app = crate::app::app_test_support::test_app("batch-export-folder");
+    let mut scene = app.active_context().expect("live test scene");
+    scene.persistence.settings.remember_export_dir = true;
+
+    scene.remember_export_folder(std::path::Path::new("/case/exports"));
+
+    assert_eq!(
+        scene.persistence.settings.last_export_dir.as_deref(),
+        Some("/case/exports"),
+        "a batch export folder must be persisted when the setting is on"
+    );
 }
 

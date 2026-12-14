@@ -1,5 +1,5 @@
 # cargo-deny configuration: license, advisory, and dependency checks.
-# Run locally: `cargo deny check`. The manual verification workflow runs the same.
+# Run locally: `cargo deny check`. The pull-request and manual verification workflows run the same.
 
 [graph]
 all-features = true

@@ -1,11 +1,10 @@
 //! Named dental viewpoints and principal-axis views.
 
-use crate::bbox::Aabb;
-
 use glam::Vec3;
 
-use super::Camera;
-use super::framing::fit_orthographic_view;
+use crate::bbox::Aabb;
+
+use super::{framing::fit_orthographic_view, Camera};
 
 /// Named dental viewpoints: occlusal, buccal, lingual, mesial and distal.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -112,7 +111,8 @@ impl CameraPreset {
     }
 
     /// Frame `bbox`; centers the view on the box. Returns `Camera::default()`
-    /// for an empty or non-finite box.
+    /// for an empty or non-finite box, or when the fitted view height or eye
+    /// distance would not be finite.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {
@@ -137,7 +137,11 @@ fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
     camera.focus_on(bbox.center());
     camera.set_yaw_pitch(yaw, pitch);
     fit_orthographic_view(&mut camera, bbox, radius, fovy);
-    camera
+    if camera.orthographic_height.is_finite() && camera.distance.is_finite() {
+        camera
+    } else {
+        Camera::default()
+    }
 }
 
 impl Camera {

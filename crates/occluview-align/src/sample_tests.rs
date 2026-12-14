@@ -4,8 +4,9 @@
 
 use glam::DVec3;
 
+use occluview_geometry::surface::Soup;
+
 use super::{bounds_of, sample_vertices};
-use crate::Soup;
 
 #[test]
 fn vertex_lookup_rejects_overflowing_indices() {

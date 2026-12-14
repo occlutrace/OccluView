@@ -1,56 +1,23 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
-use super::super::*;
-use crate::app::app_test_support::{delivered_load, test_app};
+use super::test_support::{
+    app_with_a_live_stroke, densifying_stroke, layer_mesh, pump_sculpt_worker_until_idle,
+    wait_for_worker_idle,
+};
+use crate::app::app_test_support::delivered_load;
 use crate::app::mesh_edit::export::PendingLayerExports;
+use crate::app::OccluViewApp;
+use crate::mesh_editor::overlay;
 use crate::scene_loading::SceneLoadMode;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
-use crate::sculpt::sculpt_tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
+use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep};
+use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use crate::sculpt::sculpt_worker::SculptWorker;
-use glam::{Affine3A, Vec3};
+use eframe::egui;
+use glam::Vec3;
+use occluview_core::Camera;
 use occluview_core::test_support::coarse_ridge_mesh;
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
-use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
-use occluview_render::PreparedSceneTopology;
-use std::collections::VecDeque;
-use std::sync::{Arc, RwLock};
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 use std::time::{Duration, Instant};
-
-fn densifying_stroke() -> BrushStroke {
-    BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    }
-}
-
-fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
-    mesh.warm_bvh();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
-    SculptWorker::spawn(SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session: brush,
-        base_mesh: Arc::new(mesh.clone()),
-        shadow: Arc::new(RwLock::new(mesh.vertices().to_vec())),
-        topology: PreparedSceneTopology::from_mesh(mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    })
-}
-
-fn wait_for_worker_idle(worker: &SculptWorker, deadline: Instant) -> bool {
-    worker.wait_until_idle(deadline.saturating_duration_since(Instant::now()))
-}
 
 #[test]
 fn sculpt_press_on_another_layer_is_ignored_after_hiding_the_edit_target() {
@@ -117,55 +84,6 @@ fn sculpt_press_on_another_layer_is_ignored_after_hiding_the_edit_target() {
     assert!(app.workspace.scenes[0].tools.sculpt.worker.is_none());
     assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
-}
-
-pub(super) fn app_with_a_live_stroke(name: &str) -> (OccluViewApp, SceneMeshId) {
-    let mut app = test_app(name);
-    let mesh = coarse_ridge_mesh().expect("ridge mesh");
-    let mut scene = Scene::new();
-    let index = scene.add(SceneMesh::new(mesh));
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let scene = app.workspace.scenes[0]
-        .document
-        .scene
-        .clone()
-        .expect("scene");
-    let entry = &scene.meshes()[index];
-    let layer_id = entry.id();
-    assert!(app.workspace.scenes[0]
-        .document
-        .edit_mode
-        .begin_face_selection(entry, scene.as_ref()));
-    let base = Arc::clone(&entry.mesh);
-    drop(scene);
-
-    app.workspace.scenes[0].tools.sculpt.worker = Some(worker_for(&base, layer_id));
-    app.workspace.scenes[0].tools.sculpt.stroke = Some(StrokeState {
-        layer_id,
-        last_pointer: [0.0, 0.0],
-        input_pointer: [0.0, 0.0],
-        last_ray: None,
-        hold_seconds: 0.0,
-        path_break_pending: false,
-        release_pending: false,
-        retained_samples: VecDeque::new(),
-    });
-    app.workspace.scenes[0].document.unsaved_sculpt_stroke = true;
-    (app, layer_id)
-}
-
-fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == layer_id)
-        .expect("the layer")
-        .mesh
-        .clone()
 }
 
 fn lay_densifying_dab(app: &mut OccluViewApp) {
@@ -246,72 +164,6 @@ fn wait_for_shadow_growth(app: &OccluViewApp, above: usize) -> usize {
             "the densifying dab never published (shadow stayed at {above})"
         );
     }
-}
-
-/// Poll the worker until the app owes a live stroke nothing more.
-pub(super) fn pump_sculpt_worker_until_idle(app: &mut OccluViewApp) {
-    let ctx = app.ui.repaint_ctx.clone();
-    let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        app.active_context()
-            .expect("live test scene")
-            .poll_sculpt_worker(&ctx);
-        app.active_context()
-            .expect("live test scene")
-            .settle_sculpt_work_marker();
-        if !app
-            .active_context()
-            .expect("live test scene")
-            .sculpt_has_live_work()
-        {
-            return;
-        }
-        assert!(Instant::now() < deadline, "the sculpt work never settled");
-        let worker = app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .expect("worker");
-        assert!(
-            wait_for_worker_idle(worker, deadline),
-            "the sculpt work never settled"
-        );
-    }
-}
-
-pub(super) fn sculpt_strength_wheel_frame(app: &mut OccluViewApp, ctx: &egui::Context, delta_y: f32) -> bool {
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    let center = viewport.center();
-    let ctrl = egui::Modifiers {
-        ctrl: true,
-        command: false,
-        ..Default::default()
-    };
-    let input = egui::RawInput {
-        screen_rect: Some(viewport),
-        events: vec![
-            egui::Event::PointerMoved(center),
-            egui::Event::ModifiersChanged(ctrl),
-            egui::Event::MouseWheel {
-                unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, delta_y),
-                phase: egui::TouchPhase::Move,
-                modifiers: ctrl,
-            },
-        ],
-        ..Default::default()
-    };
-    let mut used = false;
-    ctx.run_ui(input, |ui| {
-        let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-        used = app
-            .active_context()
-            .expect("live test scene")
-            .adjust_sculpt_brush_from_wheel(ui.ctx(), &response);
-    })
-    .drop_without_applying_deltas();
-    used
 }
 
 /// Wait until a topology delta and a sparse vertex update share one frame.
@@ -1105,11 +957,10 @@ fn entering_sculpt_restores_the_remembered_tool_without_auto_arming_at_startup()
     let ctx = app.ui.repaint_ctx.clone();
     app.active_context()
         .expect("live test scene")
-        .switch_editor_tab(mesh_editor_overlay::EditorTab::Sculpt, &ctx);
+        .switch_editor_tab(overlay::EditorTab::Sculpt, &ctx);
 
     assert_eq!(
         app.workspace.scenes[0].tools.sculpt.armed,
         Some(SculptToolKind::Smooth)
     );
 }
-

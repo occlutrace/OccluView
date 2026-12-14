@@ -21,7 +21,8 @@ pub struct SyntheticMesh {
     pub analytic_surface_id: u64,
     /// One parameter pair per vertex: `[theta, v]` in radians and millimeters
     /// on arches (a unitless r from 0 at the dome center to 1 at the rim on the
-    /// palate), or `[u, v]` in 0..1 on primitives.
+    /// palate), or `[u, v]` in 0..1 on primitives. Palate rim vertices reuse the
+    /// band row at `v = -gum_half_width_mm` and are read as r = 1.
     pub parameters: Vec<[f64; 2]>,
     /// Analytic arch parameters, or `None` for primitives.
     pub spec: Option<arch::ArchSpec>,

@@ -1,5 +1,6 @@
-use super::*;
 use std::cell::Cell;
+
+use super::*;
 
 struct CancelAfterPathRaycasts {
     seen: Cell<usize>,
@@ -310,6 +311,76 @@ fn raycast_visible_rejects_invalid_constraints() {
 }
 
 #[test]
+fn raycast_visible_rejects_invalid_planes_and_bounds() {
+    let mut session = cancellable_path_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    let direction = -DVec3::Z;
+
+    let zero_normal = [[0.0, 0.0, 0.0, 1.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &zero_normal,
+            },
+        )
+        .is_none());
+
+    let non_finite_plane = [[f64::NAN, 0.0, 0.0, 0.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &non_finite_plane,
+            },
+        )
+        .is_none());
+
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: -1.0,
+                far: 10.0,
+                clip_planes: &[],
+            },
+        )
+        .is_none());
+
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::NEG_INFINITY,
+                clip_planes: &[],
+            },
+        )
+        .is_none());
+
+    let excluding_plane = [[0.0, 0.0, 1.0, -1.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &excluding_plane,
+            },
+        )
+        .is_none());
+}
+
+#[test]
 fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
     let clip_a = [[0.0, 0.0, 1.0, 0.0]];
     let clip_b = [[0.0, 0.0, 2.0, 0.0]];
@@ -383,6 +454,47 @@ fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
 }
 
 #[test]
+fn changed_near_with_an_infinite_far_restarts_the_sweep() {
+    let planes = SculptRayConstraints {
+        near: 0.0,
+        far: f64::INFINITY,
+        clip_planes: &[],
+    };
+    let mut session = cancellable_path_grid();
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let centre = 12;
+    let centre_before = session.group_v(centre);
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(-1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        planes,
+    );
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints {
+            near: 1.0,
+            far: f64::INFINITY,
+            clip_planes: &[],
+        },
+    );
+    assert!(
+        session.group_v(centre) == centre_before,
+        "a near change with an infinite far must restart as a press"
+    );
+}
+
+#[test]
 fn tip_spacing_scales_with_the_radius_magnitude() {
     assert_eq!(tip_dab_spacing_mm(TipStamp::Knife, 10.0), 1.0);
     assert_eq!(tip_dab_spacing_mm(TipStamp::Ball, 10.0), 1.5);
@@ -406,4 +518,55 @@ fn step_reach_caps_a_narrow_brush_at_three_millimeters() {
 #[test]
 fn step_reach_floors_a_wide_brush_at_two_radii() {
     assert_eq!(SculptSession::step_reach_mm(5.0), 10.0);
+}
+
+struct CancelAfterTheDab;
+
+impl Cancellation for CancelAfterTheDab {
+    type Error = Cancelled;
+
+    fn is_cancelled(&self, point: CancelCheckpoint) -> Option<Self::Error> {
+        (point == CancelCheckpoint::AfterDab).then_some(Cancelled)
+    }
+}
+
+#[test]
+fn a_stop_after_the_dab_reports_err_and_leaves_the_edit_unpublished() {
+    let mut session = cancellable_path_grid();
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let _ = session
+        .dab_at_ray_visible_with_cancel(
+            DVec3::new(-1.5, 0.5, 5.0),
+            -DVec3::Z,
+            1.0,
+            0.5,
+            BrushMode::Deposit,
+            false,
+            SculptRayConstraints::default(),
+            &NoCancellation,
+        )
+        .expect("the first ray establishes a path");
+    let before = session.verts.clone();
+
+    let outcome = session.dab_at_ray_visible_with_cancel(
+        DVec3::new(0.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+        &CancelAfterTheDab,
+    );
+
+    assert!(
+        outcome.is_err(),
+        "a stop after the dab must be reported, not hidden"
+    );
+    assert!(
+        session.verts != before,
+        "the dab moved the surface before the stop was observed"
+    );
 }

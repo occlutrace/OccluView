@@ -5,8 +5,8 @@ use crate::offscreen::scene_types::{
 };
 use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
 
-/// Whether the layer draws in the transparent pass; 0.999 and above draw opaque.
-fn uses_blended_pass(opacity: f32) -> bool {
+/// Whether the layer draws in the transparent pass; 0.999 is a cutoff, not opacity.
+pub(in crate::offscreen) fn uses_blended_pass(opacity: f32) -> bool {
     opacity < 0.999
 }
 

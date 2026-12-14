@@ -3,7 +3,9 @@
 use super::*;
 
 impl SculptSession {
-    /// Grow every per-group slot by one. Callers must extend the vertex arrays.
+    /// Grow every per-group slot by one after `SurfaceTopology::append_group`; callers
+    /// must extend the vertex arrays. New slots hold neutral sentinels (no sheet
+    /// component, infinite region distance, NaN wall readings); later passes fill them.
     pub(super) fn grow_group_slot(&mut self) {
         self.sheet_component.push(u32::MAX);
         self.group_retired.push(false);
@@ -28,7 +30,8 @@ impl SculptSession {
         debug_assert_eq!(self.group_stamp.len(), self.topology.group_count());
     }
 
-    /// Replace a group's incident-face row, leaving an unchanged row alone.
+    /// Replace a group's incident-face row with the sorted, deduplicated `row`; below
+    /// `base_group_count` an unchanged row is left untouched.
     pub(super) fn set_incident_row(topology: &mut SurfaceTopology, group: u32, mut row: Vec<u32>) {
         row.sort_unstable();
         row.dedup();
@@ -40,7 +43,9 @@ impl SculptSession {
         topology.set_incident(group, row);
     }
 
-    /// Neighbor rows for `groups`, rebuilt from their incident triangles.
+    /// Rebuild each group's sorted, deduplicated neighbor row from its incident triangles,
+    /// excluding the group itself; below `base_group_count` an unchanged row is left
+    /// untouched.
     pub(super) fn refresh_neighbor_rows(topology: &mut SurfaceTopology, groups: &[u32]) {
         for &group in groups {
             let mut row: Vec<u32> = Vec::new();
@@ -63,7 +68,9 @@ impl SculptSession {
         }
     }
 
-    /// Incident and neighbor rows of `groups`, derived from the live faces.
+    /// Incident and neighbor rows of `groups`, derived from the live faces; groups outside
+    /// the live range are ignored and a fresh `selection_stamp` generation marks visited
+    /// groups.
     pub(super) fn rebuild_rows(&mut self, groups: &[u32]) {
         let group_count = self.topology.group_count();
         let stamp = self.next_selection_stamp();

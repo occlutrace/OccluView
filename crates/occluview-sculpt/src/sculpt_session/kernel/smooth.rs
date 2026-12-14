@@ -1,8 +1,10 @@
-//! The Smooth brush: weighted implicit fairing of the footprint, with the painted one-ring held.
+//! Smooth brush: weighted implicit fairing of the footprint, with open-boundary
+//! groups and the surrounding one-ring held.
 
 use super::*;
 
-/// Absolute normal offset of one neighbor, as a fraction of its distance, above which the group is held as a crease.
+/// Crease threshold: a one-ring neighbor whose absolute offset along the group
+/// normal exceeds this fraction of its edge length marks the group as a crease.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
 /// Cap on one group's travel per stroke, as a multiple of the local smoothing scale, scaled by the group's stamp weight.
@@ -80,6 +82,7 @@ impl SculptSession {
         self.fairing_scratch = scratch;
 
         let proposals = self.plan_smooth_targets(&targets, &weighted, feature_size_mm);
+        self.live_kin.proposals = proposals.len() as u32;
         self.commit_even_layer(&proposals, BrushMode::Smooth);
         for &(group, _) in &proposals {
             let moved = (self.group_v(group) - self.pre_group(group)).length();
@@ -120,6 +123,8 @@ impl SculptSession {
         selection
     }
 
+    /// Keep each fairing target only along the group normal unless the group is a crease,
+    /// then cap the step at the travel this stroke has left for the group.
     fn plan_smooth_targets(
         &mut self,
         targets: &[(u32, DVec3)],

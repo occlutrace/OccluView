@@ -228,7 +228,7 @@ impl OccluViewApp {
             GestureKind::Ruler
         } else if scene.document.edit_mode.lasso_armed()
             || (scene.document.edit_mode.has_active_session()
-                && scene.tools.editor_tab == crate::app::mesh_editor_overlay::EditorTab::EditMesh)
+                && scene.tools.editor_tab == crate::app::overlay::EditorTab::EditMesh)
         {
             GestureKind::Lasso
         } else {
@@ -273,9 +273,7 @@ impl OccluViewApp {
             }
             GestureKind::Click if reason == GestureCancelReason::FocusLost => {
                 if scene.tools.bridge_split_active() {
-                    scene.tools.bridge_split.cancel();
-                    scene.tools.bridge_split_disc.disarm();
-                    scene.tools.bridge_split_section.reset();
+                    scene.teardown_bridge_split();
                     scene.document.mesh_selection_drag = None;
                     scene.render.invalidation.overlay_tools_changed();
                 } else if scene.tools.cut_view.cancel_pointer_gesture() {

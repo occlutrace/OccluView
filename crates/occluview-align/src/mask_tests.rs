@@ -10,7 +10,7 @@ fn dab_into(mask: &mut [u8], positions: &[f32], pose: Rigid, edit: &MaskEdit) ->
     apply_brush(mask, positions, pose, edit, &mut Vec::new())
 }
 
-/// Vertices one millimetre apart along x.
+/// Vertices one millimeter apart along x.
 fn line(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {
@@ -184,7 +184,7 @@ fn a_dab_reports_exactly_the_vertices_it_changed() {
     assert!(touched.is_empty());
 }
 
-/// Chunk-parallel, so the order is pinned: upload in report order must be stable.
+/// Parallel chunks must not disturb ascending vertex order.
 #[test]
 fn the_reported_indices_come_out_in_vertex_order() {
     let positions = line(20_000);
@@ -202,4 +202,41 @@ fn the_reported_indices_come_out_in_vertex_order() {
         touched.windows(2).all(|pair| pair[0] < pair[1]),
         "the indices came back out of order"
     );
+}
+
+#[test]
+fn vertices_exactly_at_the_brush_radius_are_included() {
+    let positions = line(10);
+    let mut mask = vec![INCLUDED; 10];
+    let changed = dab_into(&mut mask, &positions, Rigid::IDENTITY, &dab(5.0, 2.0, false));
+    assert_eq!(changed, 5);
+    assert_eq!(mask[2], INCLUDED);
+    assert_eq!(mask[3], EXCLUDED);
+    assert_eq!(mask[7], EXCLUDED);
+    assert_eq!(mask[8], INCLUDED);
+}
+
+#[test]
+fn a_dab_appends_to_touched_without_clearing_it() {
+    let positions = line(10);
+    let mut mask = vec![INCLUDED; 10];
+    let mut touched = vec![7];
+    let changed = apply_brush(
+        &mut mask,
+        &positions,
+        Rigid::IDENTITY,
+        &dab(4.0, 1.5, false),
+        &mut touched,
+    );
+    assert_eq!(changed, 3);
+    assert_eq!(touched, vec![7, 3, 4, 5]);
+}
+
+#[test]
+fn inverting_a_mixed_mask_swaps_both_states() {
+    let mut mask = [INCLUDED, EXCLUDED, INCLUDED, EXCLUDED];
+    invert(&mut mask);
+    assert_eq!(mask, [EXCLUDED, INCLUDED, EXCLUDED, INCLUDED]);
+    invert(&mut mask);
+    assert_eq!(mask, [INCLUDED, EXCLUDED, INCLUDED, EXCLUDED]);
 }

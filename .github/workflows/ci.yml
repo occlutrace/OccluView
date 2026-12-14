@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       run_deep_fuzz:
-        description: Run five additional fuzz targets for 300 seconds each.
+        description: Run the four fuzz targets for 300 seconds each instead of 60.
         type: boolean
         required: false
         default: false
@@ -22,22 +22,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  fmt:
-    name: cargo fmt
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
-        with:
-          toolchain: "1.98.0"
-          components: rustfmt
-      - name: rustfmt check
-        run: cargo fmt --all -- --check
-      - name: rustfmt check (fuzz)
-        run: cargo fmt --check --manifest-path fuzz/Cargo.toml
+  checks:
+    uses: ./.github/workflows/checks.yml
 
   clippy:
     name: clippy (windows)
@@ -220,7 +206,6 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          # Shell-pin checks require complete Git history and tags.
           fetch-depth: 0
           fetch-tags: true
       - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
@@ -240,8 +225,8 @@ jobs:
         env:
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
         run: cargo test --workspace --all-targets --locked --no-fail-fast
-      - name: cargo test (shipped feature set)
-        # Lint and test the release feature set.
+      - name: cargo test (formats in isolation)
+        # Build the formats crate without features enabled by other workspace members.
         run: |
           cargo clippy -p occluview-formats \
             --all-features --all-targets --locked -- -D warnings
@@ -270,33 +255,6 @@ jobs:
           # Thumbnail tests share one WARP device, so run tests serially.
           RUST_TEST_THREADS: "1"
         run: cargo test --workspace --all-targets --locked --no-fail-fast
-
-  docs:
-    name: cargo doc
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
-        with:
-          toolchain: "1.98.0"
-      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-      - name: cargo doc (no warnings)
-        env:
-          RUSTDOCFLAGS: -D warnings
-        run: cargo doc --workspace --no-deps --all-features --locked
-
-  deny:
-    name: cargo deny (licenses + advisories)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
 
   third-party-notices:
     name: third-party notices (generated file current)
@@ -401,6 +359,12 @@ jobs:
         run: ./scripts/run-fuzz.sh ply 60 65536
       - name: Fuzz GLB 60s
         run: ./scripts/run-fuzz.sh glb 60 65536
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: fuzz-smoke-artifacts
+          path: fuzz/artifacts/
+          retention-days: 14
 
   fuzz-deep:
     name: fuzz deep (manual opt-in)

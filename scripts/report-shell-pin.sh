@@ -40,6 +40,18 @@ for crate in "${pin_fields[@]:2}"; do
   [[ -n "$crate" ]] && paths+=("crates/$crate")
 done
 
+if [[ ${#paths[@]} -eq 0 ]]; then
+  echo "report-shell-pin: $pin_file lists no shell crates" >&2
+  exit 1
+fi
+
+for crate in "${paths[@]}"; do
+  if [[ ! -f "$crate/Cargo.toml" ]]; then
+    echo "report-shell-pin: shell_crates names $crate, which is not a workspace member" >&2
+    exit 1
+  fi
+done
+
 # If the pin is not an ancestor of HEAD, measure from the HEAD commit with the
 # same tree; without one, the pin itself is the base.
 pin_tree="$(git rev-parse "${revision}^{tree}" 2>/dev/null || true)"
@@ -108,8 +120,11 @@ if remote.returncode == 0:
     wanted = {revision, delta_base}
     for line in remote.stdout.splitlines():
         fields = line.split()
-        if len(fields) == 2 and fields[0] in wanted and fields[1].endswith("^{}"):
-            remote_tag = fields[1][len("refs/tags/") : -len("^{}")]
+        if len(fields) == 2 and fields[0] in wanted and fields[1].startswith("refs/tags/"):
+            name = fields[1][len("refs/tags/") :]
+            if name.endswith("^{}"):
+                name = name[: -len("^{}")]
+            remote_tag = name
             break
 
 report = {

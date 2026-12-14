@@ -2,6 +2,7 @@
 //!
 //! Elapsed time is printed for diagnosis, never asserted.
 #![allow(clippy::unwrap_used, clippy::print_stdout)]
+
 mod support;
 
 use std::sync::Mutex;
@@ -24,7 +25,8 @@ struct Accuracy<'a> {
     /// Case id used in messages.
     id: &'a str,
     truth: Rigid,
-    /// Allowed pose error, `[degrees, millimeters]`.
+    /// Inclusive pose tolerance, `[degrees, millimeters]`; read only by
+    /// `Observation::passes`.
     tolerance: [f64; 2],
     /// Compare against the first candidate only.
     top1: bool,
@@ -61,6 +63,9 @@ fn observe(
     )
 }
 
+/// Search a prepared request under the admission lock and return the best
+/// candidate's errors; `moving` supplies the probe points. Panics when the
+/// search fails or a candidate is not a finite unit rotation.
 fn observe_input(
     input: &AlignmentInput<'_>,
     moving: &SyntheticMesh,
@@ -349,10 +354,13 @@ fn density_ratio_does_not_reweight() {
         }
         passed += usize::from(observation.passes(&accuracy));
     }
+    assert_eq!(overlap.len(), 2);
     assert_eq!(passed, 2);
     assert!((overlap[0] - overlap[1]).abs() <= 0.03);
 }
 
+/// Search the fixed noise seeds; every run must meet `tolerance` and the probe
+/// RMS `rms`, except at most one run may miss them.
 fn noisy_corpus(sigma: f64, id: &str, tolerance: [f64; 2], top1: bool, rms: f64) {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
     let remesh = operators::resample_density(&fixed, 1.);
@@ -562,6 +570,8 @@ fn same_sphere_has_free_rotations() {
     assert_eq!(observation.result.completion, Completion::Complete);
 }
 
+/// Search the asymmetry seeds at `factor` scale; every run must complete with
+/// only `Weak` or `Ambiguous` candidates.
 fn scale_corpus(factor: f64, id: &str) {
     let mut unverified = 0;
     for seed in 0..20 {

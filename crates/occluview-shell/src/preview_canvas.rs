@@ -1,6 +1,6 @@
 //! Platform-independent placement of a square render on the preview canvas.
 
-/// Draw a square image centred on the canvas, alpha-composited over `background`.
+/// Draw a square image centered on the canvas, alpha-composited over `background`.
 #[must_use]
 pub(crate) fn center_square_on_canvas(
     square: &[u8],

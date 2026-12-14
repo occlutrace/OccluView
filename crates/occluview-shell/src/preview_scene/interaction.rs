@@ -1,11 +1,13 @@
-use super::PreviewSceneState;
 use glam::{Vec2, Vec3};
 // Share the app viewport's orbit, pan and zoom mapping.
 use occluview_core::{orbit_delta_from_pointer_motion, zoom_factor_from_scroll, Camera};
-
 use occluview_core::{BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
+use super::PreviewSceneState;
+
 impl PreviewSceneState {
+    /// Orbit with the main viewer's pointer mapping; `false` when that mapping
+    /// rejects the delta.
     pub(crate) fn orbit_drag_delta(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         let Some(orbit_delta) = orbit_delta_from_pointer_motion(drag_delta_px, viewport) else {
@@ -15,15 +17,21 @@ impl PreviewSceneState {
         true
     }
 
+    /// Pan by a client-space delta in pixels with Y down; `false` for a near-zero
+    /// or non-finite delta, or a non-finite viewport.
     pub(crate) fn pan_drag(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
-        if drag_delta_px.length_squared() <= f32::EPSILON || !viewport.is_finite() {
+        if !drag_delta_px.is_finite()
+            || drag_delta_px.length_squared() <= f32::EPSILON
+            || !viewport.is_finite()
+        {
             return false;
         }
         self.camera.pan_screen(drag_delta_px, viewport);
         true
     }
 
+    /// Zoom by a wheel scroll in points; `false` when the factor is 1.0.
     pub(crate) fn zoom_scroll(&mut self, scroll_y: f32) -> bool {
         let scale = zoom_factor_from_scroll(scroll_y);
         if (scale - 1.0).abs() <= f32::EPSILON {
@@ -33,7 +41,8 @@ impl PreviewSceneState {
         true
     }
 
-    /// Recenter and refit onto the scene bounds. Returns `false` for an empty scene.
+    /// Recenter and refit onto the scene bounds without changing the orientation.
+    /// Refits the eye distance and clip planes. Returns `false` for an empty scene.
     pub(crate) fn fit_view(&mut self) -> bool {
         let bbox = self.scene.bbox();
         if bbox.is_empty() {
@@ -53,6 +62,8 @@ impl PreviewSceneState {
         true
     }
 
+    /// Focus on the first visible surface under `pointer_px`, else on the entrance
+    /// point of the scene box; `false` when the ray misses both.
     pub(crate) fn focus_pointer(&mut self, pointer_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         let Some((origin, direction)) = viewport_ray(&self.camera, viewport, pointer_px) else {
@@ -102,13 +113,14 @@ mod tests {
     use super::*;
     use crate::preview_scene::test_support::{binary_stl_preview_smoke_mesh, binary_stl_triangle};
 
+    fn loaded_stl(bytes: &[u8], message: &str) -> PreviewSceneState {
+        PreviewSceneState::from_bytes(Some("stl"), bytes).expect(message)
+    }
+
     #[test]
     fn preview_scene_focus_hits_visible_surface() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-        assert!(state.is_ok(), "preview state should load a simple STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
         state.camera.orbit_pivot = Vec3::new(999.0, 999.0, 999.0);
 
         let moved = state.focus_pointer(Vec2::new(160.0, 90.0), [320, 180]);
@@ -121,11 +133,8 @@ mod tests {
 
     #[test]
     fn preview_scene_interaction_methods_report_meaningful_changes() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-        assert!(state.is_ok(), "preview state should load a simple STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
 
         assert!(state.orbit_drag_delta(Vec2::new(28.0, 22.0), [320, 180]));
         assert!(state.pan_drag(Vec2::new(18.0, -12.0), [320, 180]));
@@ -133,12 +142,25 @@ mod tests {
     }
 
     #[test]
+    fn pan_drag_ignores_a_non_finite_delta() {
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+        let before = state.camera;
+
+        assert!(
+            !state.pan_drag(Vec2::new(f32::NAN, 0.0), [320, 180]),
+            "a non-finite drag delta must not report a camera change"
+        );
+        assert_eq!(
+            state.camera, before,
+            "a non-finite drag delta must leave the camera unchanged"
+        );
+    }
+
+    #[test]
     fn preview_orbit_uses_same_relative_motion_as_main_viewer() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-        assert!(state.is_ok(), "preview state should load a simple STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
 
         assert!(
             state.orbit_drag_delta(Vec2::new(900.0, 0.0), [320, 180]),
@@ -150,11 +172,8 @@ mod tests {
     #[test]
     fn preview_orbit_matches_main_viewer_direction_for_right_and_down_drags() {
         fn assert_matches_main_viewer(drag_delta_px: Vec2) {
-            let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-            assert!(state.is_ok(), "preview state should load a simple STL");
-            let Ok(mut state) = state else {
-                panic!("required test setup or expected result was missing");
-            };
+            let mut state =
+                loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
 
             let before = state.camera;
             let viewport = [320, 180];
@@ -202,8 +221,7 @@ mod tests {
         let viewport_vec = Vec2::new(f32::from(viewport[0]), f32::from(viewport[1]));
 
         let fresh_preview = || {
-            PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle())
-                .expect("preview state should load a simple STL")
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL")
         };
 
         let mut state = fresh_preview();
@@ -253,9 +271,10 @@ mod tests {
 
     #[test]
     fn fit_view_recenters_on_the_scene_after_panning_away() {
-        let mut state =
-            PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh())
-                .expect("preview state should load an asymmetric STL");
+        let mut state = loaded_stl(
+            &binary_stl_preview_smoke_mesh(),
+            "preview state should load an asymmetric STL",
+        );
 
         assert!(state.pan_drag(Vec2::new(240.0, -180.0), [320, 180]));
         assert!(state.zoom_scroll(600.0));
@@ -281,11 +300,10 @@ mod tests {
 
     #[test]
     fn preview_scene_rerender_changes_pixels_after_orbit_and_zoom() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh());
-        assert!(state.is_ok(), "preview state should load an asymmetric STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state = loaded_stl(
+            &binary_stl_preview_smoke_mesh(),
+            "preview state should load an asymmetric STL",
+        );
 
         let initial = state
             .render_rgba([320, 180])
