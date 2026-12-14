@@ -192,6 +192,8 @@ if [[ -z "$release_epoch" ]]; then
 fi
 # Debian expects RFC 2822 in the trailer.
 release_date_rfc="$(date -u -d "@$release_epoch" '+%a, %d %b %Y %H:%M:%S +0000')"
+# dpkg-deb stamps the ar header and clamps tar mtimes to this epoch.
+export SOURCE_DATE_EPOCH="$release_epoch"
 
 cat <<CHANGELOG | gzip -9 -n > "$pkg_root/usr/share/doc/occluview/changelog.gz"
 occluview ($version) stable; urgency=medium
