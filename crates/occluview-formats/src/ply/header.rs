@@ -149,7 +149,11 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
 
     // Split at `end_header` first: the data section may contain arbitrary bytes.
 
-    if !bytes.starts_with(b"ply") {
+    if !bytes.starts_with(b"ply")
+        || bytes
+            .get(b"ply".len())
+            .is_some_and(|byte| !byte.is_ascii_whitespace())
+    {
         return Err(FormatError::BadSignature {
             format: "PLY",
             offset: 0,
@@ -291,6 +295,9 @@ fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usiz
             return;
         }
         let chunk = rest.trim();
+        if chunk.is_empty() {
+            return;
+        }
         let accumulated = texture.encoded.as_ref().map_or(0, String::len);
         if accumulated.saturating_add(chunk.len()) > encoded_ceiling {
             texture.encoded_too_long = true;

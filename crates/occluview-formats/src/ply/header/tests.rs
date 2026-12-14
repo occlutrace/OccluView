@@ -212,3 +212,18 @@ fn bom_prefixed_header_parses() {
     assert_eq!(parsed.format, Format::Ascii);
     assert!(parsed.data.is_empty());
 }
+
+#[test]
+fn an_empty_base64_comment_leaves_the_payload_absent() {
+    let header = "ply\nformat ascii 1.0\ncomment OccluViewTextureBase64\nelement vertex 0\nend_header\n";
+    let parsed = parse(header.as_bytes()).expect("valid header");
+    assert_eq!(parsed.texture.encoded, None);
+    assert!(parsed.flip_uv_v);
+}
+
+#[test]
+fn rejects_first_line_longer_than_ply() {
+    let header = b"plywood\nformat ascii 1.0\nelement vertex 0\nend_header\n";
+    let error = parse(header).expect_err("a first line longer than ply");
+    assert!(matches!(error, FormatError::BadSignature { .. }));
+}

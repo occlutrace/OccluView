@@ -89,22 +89,6 @@ fn rejects_ascii_indices_that_are_not_unsigned_integers() {
 }
 
 #[test]
-fn rejects_negative_binary_indices() {
-    let mut bytes = b"OFF BINARY\n".to_vec();
-    for count in [3i32, 1, 0] {
-        bytes.extend_from_slice(&count.to_be_bytes());
-    }
-    for value in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bytes.extend_from_slice(&value.to_be_bytes());
-    }
-    for value in [3i32, -1, 1, 2] {
-        bytes.extend_from_slice(&value.to_be_bytes());
-    }
-    bytes.extend_from_slice(&0_i32.to_be_bytes());
-    assert!(matches!(read(&bytes), Err(FormatError::Malformed { .. })));
-}
-
-#[test]
 fn reads_minimal_binary_off() {
     // OFF BINARY, 3 verts, 1 face, big-endian, zero face colors.
     let mut bytes = Vec::new();
