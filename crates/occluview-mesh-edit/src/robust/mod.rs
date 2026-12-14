@@ -1,13 +1,12 @@
 //! Finite-cylinder subtraction for closed meshes (feature `robust-csg`).
 //!
 //! All meshes are indexed triangles in millimeters. `prepare_robust_solid`
-//! recovers closed shells, merging exactly coincident vertices and pairing
-//! even-count edge fans when the raw index graph is open or non-manifold,
-//! orients the shells, and rejects input that is not a closed solid. A split
-//! subtracts the finite cylinder and returns part A on the positive side of
-//! `SeparatorDisc::normal` and part B on the negative side; a component the
-//! cylinder does not cut goes to the side of its extent midpoint. Failures
-//! are `RobustCsgError` values.
+//! recovers closed shells, classifies them by signed volume, unions overlapping
+//! additive shells, subtracts contained voids, and rejects input that is not a
+//! closed solid. A split subtracts the finite cylinder and returns Part A on the
+//! positive side of `SeparatorDisc::normal` and Part B on the negative side; a
+//! source component the cylinder does not cut goes to the side of its extent
+//! midpoint. Failures are `RobustCsgError` values.
 
 use thiserror::Error;
 

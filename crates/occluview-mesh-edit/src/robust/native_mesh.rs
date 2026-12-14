@@ -32,6 +32,7 @@ fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
         .collect()
 }
 
+/// Build a kernel manifold from an indexed mesh; validates the mesh first.
 pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCsgError> {
     validate_indexed_triangles(mesh)?;
     Manifold::from_mesh_f64(&flatten_positions(&mesh.positions), 3, &mesh.indices)
@@ -71,7 +72,8 @@ pub(super) fn manifold_from_closed_shell(
     Ok(manifold)
 }
 
-/// Positions and indices from kernel output; extra vertex properties are ignored.
+/// Positions and indices from kernel output; extra vertex properties are
+/// ignored. Fails on a malformed property block or a non-finite position.
 pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {

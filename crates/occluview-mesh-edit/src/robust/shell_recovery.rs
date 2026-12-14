@@ -50,8 +50,9 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`. Returned shells
-/// are ordered by `shell_ordering`.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`. If the raw index
+/// graph does not close, merges bit-identical positions and retries with
+/// even-count edge fan pairing. Returned shells are ordered by `shell_ordering`.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh

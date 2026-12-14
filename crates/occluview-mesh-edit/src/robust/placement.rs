@@ -3,7 +3,8 @@ use glam::{DMat3, DVec3};
 use super::{RobustCsgError, RobustMesh};
 
 /// Apply a column-major affine transform and optionally reverse winding.
-/// Coordinates are summed in written order.
+/// Coordinates are summed in written order. Fails when a transformed position
+/// is not finite.
 pub(super) fn transform_mesh(
     mesh: &RobustMesh,
     transform: &[f64; 12],
@@ -30,9 +31,7 @@ pub(super) fn transform_mesh(
             DVec3::from_array(transformed)
                 .is_finite()
                 .then_some(transformed)
-                .ok_or_else(|| RobustCsgError::InvalidTransform {
-                    reason: "transformed position is non-finite".to_string(),
-                })
+                .ok_or_else(|| invalid_transform("transformed position is non-finite"))
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut indices = mesh.indices.clone();
