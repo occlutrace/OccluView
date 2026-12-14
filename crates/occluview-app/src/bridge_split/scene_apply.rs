@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use super::BridgeSplitTarget;
 
+/// Why an accepted preview cannot be applied to the scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BridgeSplitSceneApplyError {
     TargetUnavailable,
@@ -14,6 +15,8 @@ pub(crate) enum BridgeSplitSceneApplyError {
     InvalidPreview,
 }
 
+/// The split scene, the id of the layer that became part A, and the id of the
+/// inserted part B layer.
 pub(crate) struct BridgeSplitSceneResult {
     pub(crate) scene: Scene,
     pub(crate) source_layer_id: SceneMeshId,
@@ -54,7 +57,7 @@ pub(crate) fn apply_preview_to_scene(
 
     draft.meshes_mut()[index].mesh = Arc::new(preview.part_a.clone());
     let source_layer_id = source.id();
-    let part_b = layer_like(&source, preview.part_b.clone());
+    let part_b = part_b_layer(&source, preview.part_b.clone());
     let part_b_layer_id = part_b.id();
     draft.insert(index + 1, part_b);
 
@@ -65,7 +68,8 @@ pub(crate) fn apply_preview_to_scene(
     })
 }
 
-fn layer_like(source: &SceneMesh, mesh: Mesh) -> SceneMesh {
+/// Part B under a new id with the source layer's presentation and import provenance.
+fn part_b_layer(source: &SceneMesh, mesh: Mesh) -> SceneMesh {
     let mut layer = SceneMesh::new(mesh)
         .with_source_layer_id(source.export_source_layer_id())
         .with_import_provenance(source)

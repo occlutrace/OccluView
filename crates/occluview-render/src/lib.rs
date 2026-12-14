@@ -26,7 +26,6 @@ pub mod camera;
 pub mod clipping;
 pub mod contact_texture;
 pub mod cut_camera;
-/// [`RenderError`] variants for GPU surface, readback, and adapter failures.
 pub mod error;
 pub mod gpu;
 pub mod mesh_uniform;
@@ -43,14 +42,15 @@ pub use cut_camera::{
     slice_view_basis_with_up,
 };
 pub use error::RenderError;
-pub use gpu::GpuMesh;
+pub use gpu::{
+    GpuMesh, SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
+};
 pub use mesh_uniform::{GpuMeshUniform, CONTACT_STOP_CAPACITY};
 pub use offscreen::{
     AdapterPolicy, AdapterResult, ClippedMeshRequest, ContactPaintSource, CutMeshRequest,
     Offscreen, PreparedScene, PreparedSceneClipRequest, PreparedSceneSource, PreparedSceneTopology,
     PreparedSceneUpdate, PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline,
-    SceneDrawEntry, SculptBufferUpdateStats, SculptFaceUpdate, SculptSurfaceFeedbackRequest,
-    SculptTopologyDelta, SculptVertexUpdate, ThumbnailSpec, ViewportSpec,
+    SceneDrawEntry, SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
 };
 pub use pipeline::{live_depth_format, Renderer};
 pub use sculpt_cursor::{

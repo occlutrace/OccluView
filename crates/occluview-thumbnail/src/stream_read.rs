@@ -329,6 +329,30 @@ mod tests {
     }
 
     #[test]
+    fn stream_ending_exactly_at_the_cap_is_complete_not_overcap() {
+        let data = [7u8; 32];
+        let mut cursor = 0usize;
+        let result = read_capped_stream(
+            StreamReadBounds {
+                declared_len: Some(data.len() as u64),
+                max_bytes: data.len(),
+                min_buffer_bytes: 8,
+                chunk_bytes: 16,
+            },
+            |buf| {
+                if cursor >= data.len() {
+                    return Ok(0);
+                }
+                let take = (data.len() - cursor).min(buf.len());
+                buf[..take].copy_from_slice(&data[cursor..cursor + take]);
+                cursor += take;
+                Ok(take)
+            },
+        );
+        assert_eq!(result, StreamRead::Complete(data.to_vec()));
+    }
+
+    #[test]
     fn successful_stream_returns_complete_bytes() {
         let data = *b"hello mesh";
         let mut cursor = 0usize;

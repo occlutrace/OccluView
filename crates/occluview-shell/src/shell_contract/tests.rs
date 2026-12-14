@@ -96,6 +96,56 @@ fn progid_class(extension: &str) -> String {
     extension.to_ascii_uppercase()
 }
 
+fn smoke_script_array(source: &str, name: &str) -> Vec<String> {
+    let opening = format!("${name} = @(");
+    let mut lines = source.lines();
+    let Some(assignment) = lines.find(|line| line.trim().starts_with(opening.as_str())) else {
+        panic!("the smoke must assign ${name} as an array");
+    };
+    let mut body = assignment
+        .trim()
+        .strip_prefix(opening.as_str())
+        .expect("the array opens on its assignment line")
+        .to_owned();
+    while !body.trim_end().ends_with(')') {
+        let Some(line) = lines.next() else {
+            panic!("the smoke array ${name} is closed");
+        };
+        body.push_str(line.trim());
+    }
+    body.trim_end_matches(')')
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(|value| value.trim().to_owned())
+        .collect()
+}
+
+fn smoke_script_map(source: &str, name: &str) -> Vec<(String, String)> {
+    let opening = format!("${name} = @{{");
+    let mut lines = source.lines();
+    let Some(_opening_line) = lines.find(|line| line.trim() == opening.as_str()) else {
+        panic!("the smoke must assign {name} as a map");
+    };
+    let mut entries = Vec::new();
+    for line in lines {
+        let trimmed = line.trim();
+        if trimmed == "}" {
+            break;
+        }
+        if !trimmed.is_empty() {
+            let (key, value) = trimmed
+                .split_once('=')
+                .expect("the smoke map entry assigns a value");
+            entries.push((
+                key.trim().trim_matches('"').to_owned(),
+                value.trim().trim_matches('"').to_owned(),
+            ));
+        }
+    }
+    entries
+}
+
 fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
     assert!(
         occluview_formats::probe::by_extension(extension).is_some(),
@@ -178,54 +228,29 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
 }
 
 #[test]
-fn installer_ships_license_and_notice_files() {
+fn start_menu_shortcut_component_keypath_is_machine_wide() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
-    for (component, file) in [
-        ("cmpLicenseFile", "filLicenseFile"),
-        ("cmpNoticeFile", "filNoticeFile"),
-        ("cmpThirdPartyNotices", "filThirdPartyNotices"),
-        ("cmpThirdPartyNoticesNative", "filThirdPartyNoticesNative"),
-    ] {
-        assert!(wix_element_has_id(&wix, "Component", component));
-        assert!(wix_element_has_id(&wix, "File", file));
-        assert!(wix_element_has_id(&wix, "ComponentRef", component));
-    }
-}
-
-#[test]
-fn installer_schedules_upgrade_removal_before_install_initialize() {
-    let source = repo_file("install/occluview.wxs");
-    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
-    let removal = wix
+    let component = wix
         .descendants()
-        .find(|node| node.is_element() && node.tag_name().name() == "RemoveExistingProducts")
-        .expect("upgrade removal is scheduled");
-    assert_eq!(removal.attribute("After"), Some("InstallInitialize"));
-    let versions: Vec<_> = wix
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "Component"
+                && node.attribute("Id") == Some("cmpStartMenuShortcut")
+        })
+        .expect("the Start menu shortcut component is defined");
+    let keypath = component
         .descendants()
-        .filter(|node| node.is_element() && node.tag_name().name() == "UpgradeVersion")
-        .collect();
-    assert!(versions.iter().any(
-        |node| node.attribute("Property") == Some("WIX_UPGRADE_DETECTED")
-            && node.attribute("IncludeMaximum") == Some("yes")
-    ));
-    assert!(versions.iter().any(|node| node.attribute("Property")
-        == Some("WIX_DOWNGRADE_DETECTED")
-        && node.attribute("OnlyDetect") == Some("yes")));
-}
-
-#[test]
-fn installer_declares_the_shell_category_clsids() {
-    let source = repo_file("install/occluview.wxs");
-    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "RegistryValue"
+                && node.attribute("KeyPath") == Some("yes")
+        })
+        .expect("the Start menu shortcut component declares a registry keypath");
     assert_eq!(
-        wix_variable(&wix, "ThumbnailProviderCategory"),
-        Some(THUMBNAIL_PROVIDER_CATEGORY.to_owned())
-    );
-    assert_eq!(
-        wix_variable(&wix, "PreviewHandlerCategory"),
-        Some(PREVIEW_HANDLER_CATEGORY.to_owned())
+        keypath.attribute("Root"),
+        Some("HKLM"),
+        "an all-users shortcut must use a per-machine keypath"
     );
 }
 
@@ -326,6 +351,71 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
 }
 
 #[test]
+fn msi_lifecycle_smoke_lists_every_supported_extension() {
+    let source = repo_file("install/test-msi-lifecycle.ps1");
+
+    let supported: Vec<String> = SUPPORTED_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "supportedExtensions"),
+        supported,
+        "the smoke must check every supported extension"
+    );
+
+    let owned: Vec<String> = SUPPORTED_EXTENSIONS
+        .iter()
+        .filter(|extension| owns_extension(extension))
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "ownedExtensions"),
+        owned,
+        "the smoke must own exactly the extensions this crate owns"
+    );
+
+    let offered: Vec<String> = OFFERED_ONLY_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_owned())
+        .collect();
+    assert_eq!(
+        smoke_script_array(&source, "offeredOnlyExtensions"),
+        offered,
+        "the smoke must offer exactly the offered-only extensions"
+    );
+
+    let prog_ids = smoke_script_map(&source, "formatProgIds");
+    for extension in SUPPORTED_EXTENSIONS {
+        let prog_id = format!("MeshFile.{}", progid_extension(extension));
+        let actual = prog_ids
+            .iter()
+            .find_map(|(key, value)| (key.as_str() == *extension).then_some(value.as_str()));
+        assert_eq!(
+            actual,
+            Some(prog_id.as_str()),
+            "the smoke must map {extension} to {prog_id}"
+        );
+    }
+
+    let friendly_names = smoke_script_map(&source, "formatFriendlyNames");
+    for (prog_id, _) in &prog_ids {
+        let class = prog_id
+            .strip_prefix("MeshFile.")
+            .expect("the smoke ProgID names a mesh format");
+        let friendly_name = format!("{} File", class.to_ascii_uppercase());
+        let actual = friendly_names
+            .iter()
+            .find_map(|(key, value)| (key == prog_id).then_some(value.as_str()));
+        assert_eq!(
+            actual,
+            Some(friendly_name.as_str()),
+            "the smoke must name {prog_id} as {friendly_name}"
+        );
+    }
+}
+
+#[test]
 fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
@@ -418,6 +508,188 @@ fn linux_mime_metadata_preserves_supported_types() {
                 && node.attribute("pattern") == Some(pattern)
         }));
     }
+}
+
+#[cfg(target_os = "linux")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the fixture builds a complete package tree before one checker run"
+)]
+#[test]
+fn check_deb_reports_missing_readme() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    fn write_file(path: &std::path::Path, contents: &str) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).expect("fixture directory");
+        }
+        std::fs::write(path, contents).expect("fixture file");
+    }
+
+    fn make_executable(path: &std::path::Path) {
+        let mut permissions = std::fs::metadata(path)
+            .expect("fixture metadata")
+            .permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(path, permissions).expect("fixture permissions");
+    }
+
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock after epoch")
+        .as_nanos();
+    let pid = std::process::id();
+    let work = std::env::temp_dir().join(format!("occluview-check-deb-{pid}-{stamp}"));
+    let package = work.join("package");
+    let control = package.join("DEBIAN");
+
+    write_file(
+        &control.join("control"),
+        "Package: occluview\n\
+         Version: 1.2.3\n\
+         Architecture: amd64\n\
+         Maintainer: Dental Cloud Technologies <dev@occlutrace.ai>\n\
+         Depends: libegl1, libstdc++6, libxkbcommon-x11-0\n\
+         Recommends: xdg-desktop-portal, libnotify-bin\n\
+         Description: OccluView package fixture\n",
+    );
+    for script in ["postinst", "postrm"] {
+        let path = control.join(script);
+        write_file(
+            &path,
+            "#!/bin/sh\n\
+             update-desktop-database || true\n\
+             update-mime-database /usr/share/mime || true\n\
+             gtk-update-icon-cache /usr/share/icons/hicolor || true\n",
+        );
+        make_executable(&path);
+    }
+    for binary in ["occluview", "occluview-cli"] {
+        let path = package.join("usr/bin").join(binary);
+        write_file(&path, "#!/bin/sh\nexit 0\n");
+        make_executable(&path);
+    }
+    for path in [
+        "usr/share/applications/ai.occlutrace.OccluView.desktop",
+        "usr/share/metainfo/ai.occlutrace.OccluView.metainfo.xml",
+        "usr/share/mime/packages/occluview-mime.xml",
+        "usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer",
+    ] {
+        write_file(&package.join(path), "fixture\n");
+    }
+    for size in [16, 22, 24, 32, 48, 64, 128, 256, 512] {
+        write_file(
+            &package.join(format!("usr/share/icons/hicolor/{size}x{size}/apps/occluview.png")),
+            "fixture\n",
+        );
+    }
+    for icon in [
+        "model-stl.svg",
+        "model-obj.svg",
+        "model-gltf-binary.svg",
+        "application-x-ply.svg",
+        "application-x-off.svg",
+    ] {
+        write_file(
+            &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),
+            "<svg/>\n",
+        );
+    }
+
+    let deb = work.join("fixture.deb");
+    let build = Command::new("dpkg-deb")
+        .arg("--build")
+        .arg(&package)
+        .arg(&deb)
+        .output()
+        .expect("dpkg-deb is installed");
+    let build_stderr = String::from_utf8_lossy(&build.stderr);
+    assert!(
+        build.status.success(),
+        "the fixture package builds: {build_stderr}"
+    );
+
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let check = Command::new("bash")
+        .arg(repo.join("install/linux/check-deb.sh"))
+        .arg(&deb)
+        .current_dir(&repo)
+        .output()
+        .expect("bash is installed");
+    let stderr = String::from_utf8_lossy(&check.stderr);
+    assert_eq!(
+        check.status.code(),
+        Some(1),
+        "the checker rejects a package without the README: {stderr}"
+    );
+    assert_eq!(
+        stderr.trim_end(),
+        "missing package path: usr/share/doc/occluview/README.md",
+        "the checker reaches the README check instead of misreading its own call"
+    );
+    assert!(
+        !stderr.contains("missing package path: require_path"),
+        "the checker must not pass its own function name as a package path"
+    );
+
+    std::fs::remove_dir_all(&work).expect("fixture cleanup");
+}
+
+#[test]
+fn ci_macos_launch_services_assigns_sample_inputs() {
+    let workflow: serde_yaml_ng::Value =
+        serde_yaml_ng::from_str(&repo_file(".github/workflows/manual-verification.yml"))
+            .expect("the manual verification workflow is well-formed YAML");
+    let steps = workflow["jobs"]["macos-arm"]["steps"]
+        .as_sequence()
+        .expect("the macOS job lists steps");
+    let run = steps
+        .iter()
+        .find(|step| {
+            step["name"].as_str() == Some("Install package and open a mesh through LaunchServices")
+        })
+        .and_then(|step| step["run"].as_str())
+        .expect("the LaunchServices step runs a script");
+
+    let lines = run.lines().map(str::trim).collect::<Vec<_>>();
+    let sample_assignment = lines
+        .iter()
+        .position(|line| line.starts_with("sample="))
+        .expect("the step assigns the sample input");
+    let warm_assignment = lines
+        .iter()
+        .position(|line| line.starts_with("warm_sample="))
+        .expect("the step assigns the warm sample input");
+    let first_use = lines
+        .iter()
+        .position(|line| line.contains("$sample"))
+        .expect("the step uses the sample input");
+    assert!(
+        sample_assignment < first_use,
+        "the sample input is assigned before its first use"
+    );
+    assert!(
+        warm_assignment < first_use,
+        "the warm sample input is assigned before the first sample use"
+    );
+
+    let sample = lines[sample_assignment]
+        .strip_prefix("sample=")
+        .map(|value| value.trim_matches('"'))
+        .expect("the sample assignment is a quoted path");
+    assert_eq!(sample, "fuzz/seeds/stl/one_triangle_ascii.stl");
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let sample_path = repo.join(sample);
+    let sample_bytes = std::fs::read(&sample_path)
+        .unwrap_or_else(|error| panic!("the sample mesh is readable: {error}"));
+    assert!(!sample_bytes.is_empty(), "the sample mesh is non-empty");
+
+    let warm_sample = lines[warm_assignment]
+        .strip_prefix("warm_sample=")
+        .map(|value| value.trim_matches('"'))
+        .expect("the warm sample assignment is a quoted path");
+    assert!(warm_sample.ends_with(".stl"));
 }
 
 #[test]

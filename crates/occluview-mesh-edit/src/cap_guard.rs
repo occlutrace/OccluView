@@ -9,6 +9,8 @@ use glam::{DVec3, Vec3};
 use super::cap_support::TakenTriangles;
 use super::MeshEditBuffers;
 
+/// Margin on the segment parameter and the barycentric coordinates that still counts as
+/// boundary; both are normalized, so the test does not depend on the mesh scale.
 const PIERCE_EPSILON: f64 = 1e-9;
 
 /// Vertex-to-triangle incidence in compressed row form: `offsets[v]..offsets[v + 1]`
@@ -19,14 +21,16 @@ pub(super) struct VertexTriangleIncidence {
 }
 
 impl VertexTriangleIncidence {
-    /// Build from `mesh.indices`; out-of-range vertex indices are ignored.
+    /// Build from the whole triangles in `mesh.indices`; a trailing partial triangle and out-of-range vertex indices are ignored.
     pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
         let vertex_count = mesh.vertices.len();
         let mut counts = vec![0_usize; vertex_count + 1];
-        for &index in &mesh.indices {
-            let vertex = index as usize;
-            if vertex < vertex_count {
-                counts[vertex + 1] += 1;
+        for tri in mesh.indices.as_chunks::<3>().0 {
+            for &index in tri {
+                let vertex = index as usize;
+                if vertex < vertex_count {
+                    counts[vertex + 1] += 1;
+                }
             }
         }
         for slot in 1..counts.len() {
@@ -321,6 +325,26 @@ fn edge_pierces(seg_start: DVec3, seg_end: DVec3, tri: &[DVec3; 3]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{EditVertex, MeshTopology};
+
+    #[test]
+    fn a_trailing_partial_triangle_is_ignored_by_incidence() {
+        let mesh = MeshEditBuffers {
+            vertices: [
+                [0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [5.0, 5.0, 5.0],
+            ]
+            .map(EditVertex::at)
+            .to_vec(),
+            indices: vec![0, 1, 2, 3],
+            topology: MeshTopology::TriangleMesh,
+        };
+        let incidence = VertexTriangleIncidence::build(&mesh);
+        assert_eq!(incidence.triangles_of(0), &[0_usize][..]);
+        assert!(incidence.triangles_of(3).is_empty());
+    }
 
     #[test]
     fn a_cap_reusing_a_surface_triangle_is_detected_whatever_its_winding() {

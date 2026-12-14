@@ -53,7 +53,7 @@ where
     }
 
     /// Exact size and background hit, otherwise the smallest larger cached size that
-    /// divides evenly, downsampled with premultiplied alpha. A hit refreshes recency.
+    /// divides evenly, downsampled with alpha-weighted color. A hit refreshes recency.
     pub(in crate::render_thumb) fn get_with_background(
         &mut self,
         key: &K,
@@ -77,7 +77,7 @@ where
                 })
                 .min_by_key(|thumb| thumb.size_px)
                 .map(|thumb| {
-                    rendering::downsample_rgba_premultiplied(&thumb.pixels, thumb.size_px, size_px)
+                    rendering::downsample_rgba_alpha_weighted(&thumb.pixels, thumb.size_px, size_px)
                 })
         })?;
         self.touch(key.clone());

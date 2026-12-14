@@ -19,8 +19,8 @@ pub enum Confidence {
     Probable,
     /// Evidence exists but motion is unobservable or a rival is close.
     Ambiguous,
-    /// Evidence is missing, invalid, below a support cutoff, or a blocking
-    /// reason is present; the default.
+    /// Evidence is missing, invalid, below a support or agreement cutoff, or a
+    /// blocking reason is present; the default.
     #[default]
     Weak,
 }
@@ -289,8 +289,8 @@ pub enum RegionPolicy {
     /// Every unmasked triangle.
     #[default]
     AllEligible,
-    /// Currently selects every unmasked triangle, like `AllEligible`; there is
-    /// no separate region input.
+    /// Selects every unmasked triangle, like `AllEligible`; no separate region
+    /// input exists.
     ReferenceRoi,
 }
 
@@ -406,7 +406,8 @@ impl Default for SearchSettings {
     }
 }
 
-/// A borrowed mesh and its finite authored frame; geometry is never mutated.
+/// A borrowed mesh and its authored local-to-world frame; non-finite scalars
+/// are rejected by input validation. Geometry is never mutated.
 #[derive(Clone, Copy, Debug)]
 pub struct MeshInput<'a> {
     /// Borrowed geometry; never mutated.

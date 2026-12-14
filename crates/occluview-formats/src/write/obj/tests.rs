@@ -1,6 +1,7 @@
 use super::*;
 use crate::MeshWriteFormat;
 use crate::write::MeshWriteWarning;
+use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{MeshTexture, Vertex};
 use std::str;
 
@@ -201,4 +202,104 @@ fn coordinate_rendering_is_pinned() {
         assert_eq!(actual.uv[0].to_bits(), expected.uv[0].to_bits());
         assert!((actual.uv[1] - expected.uv[1]).abs() <= f32::EPSILON);
     }
+}
+
+#[test]
+fn a_control_character_in_the_mesh_name_is_replaced() {
+    let mesh = colored_uv_triangle_mesh(Some("upper\njaw")).expect("sample mesh");
+    let mut bytes = Vec::new();
+    crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect("write obj");
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(
+        text.starts_with("o upper_jaw\n"),
+        "a control character must not break the header line:\n{text}"
+    );
+}
+
+#[test]
+fn a_blank_mesh_name_falls_back_to_the_export_name() {
+    let mesh = colored_uv_triangle_mesh(Some("  \t ")).expect("sample mesh");
+    let mut bytes = Vec::new();
+    crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect("write obj");
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(
+        text.starts_with("o OccluViewExport\n"),
+        "a blank name falls back to the export name:\n{text}"
+    );
+}
+
+#[test]
+fn obj_omits_normals_and_coordinates_when_the_options_exclude_them() {
+    let mut mesh = sample_triangle_mesh();
+    mesh.clear_texture();
+    let options = MeshWriteOptions {
+        include_normals: false,
+        include_uvs: false,
+        ..MeshWriteOptions::default()
+    };
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
+        .expect("write obj");
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(text.contains("f 1 2 3"), "faces reference positions only:\n{text}");
+    assert!(!text.contains("vn "), "no normals are written:\n{text}");
+    assert!(!text.contains("vt "), "no coordinates are written:\n{text}");
+    assert!(
+        written.warnings.contains(&MeshWriteWarning::UvsNotWritten),
+        "the dropped coordinates are reported: {:?}",
+        written.warnings
+    );
+}
+
+#[test]
+fn obj_reports_vertex_alpha_it_cannot_write() {
+    let mut mesh = sample_triangle_mesh();
+    mesh.clear_texture();
+    let mut vertices = mesh.vertices().to_vec();
+    vertices[0].color = [10, 20, 30, 128];
+    let mesh = Mesh::new(Some("sample".to_string()), vertices, vec![0, 1, 2]).expect("mesh");
+
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect("write obj");
+
+    assert_eq!(written.warnings, vec![MeshWriteWarning::VertexAlphaNotWritten]);
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(text.contains("v 0 0 0 10 20 30\n"), "only RGB is written:\n{text}");
+}
+
+#[test]
+fn obj_omits_vertex_colors_when_the_options_exclude_them() {
+    let mut mesh = sample_triangle_mesh();
+    mesh.clear_texture();
+    let options = MeshWriteOptions {
+        include_vertex_colors: false,
+        ..MeshWriteOptions::default()
+    };
+
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
+        .expect("write obj");
+
+    assert_eq!(written.warnings, vec![MeshWriteWarning::VertexColorsNotWritten]);
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(text.contains("v 0 0 0\n"), "vertices carry positions only:\n{text}");
+    assert!(!text.contains("210 180 120"), "the excluded colors are not written:\n{text}");
 }

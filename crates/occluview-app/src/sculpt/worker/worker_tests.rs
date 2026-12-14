@@ -1,17 +1,23 @@
-//! Tests for [`super`]: worker ordering, topology identity, pick readiness,
-//! cancellation and recovery. A `#[path]` child module.
+//! White-box tests for the sculpt command queue and worker: queue bounds and
+//! coalescing, stroke lifecycle, topology publication, pick readiness,
+//! cancellation and failure recovery.
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
+
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, RwLock};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use glam::{Affine3A, DVec3, Vec3};
+use occluview_core::test_support::{coarse_ridge_mesh, quad_mesh};
+use occluview_core::{Mesh, Scene, SceneMesh};
+use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
+use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
 use crate::sculpt::sculpt_kernel::BrushSession;
-use crate::sculpt::sculpt_tool::mean_uniform_scale;
-use crate::sculpt::sculpt_tool::SculptTip;
-use glam::{DVec3, Vec3};
-use occluview_core::test_support::{coarse_ridge_mesh, quad_mesh};
-use occluview_core::{Mesh, Scene, SceneMesh};
-use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
-use std::time::{Duration, Instant};
+use crate::sculpt::sculpt_tool::{mean_uniform_scale, SculptTip};
 
 fn session_for(mesh: &Mesh) -> SculptSession {
     let entry = SceneMesh::new(mesh.clone());
@@ -834,7 +840,8 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     assert_no_further_output(&worker);
 }
 
-/// The worker hands its shutdown token into the kernel so a running dab stops.
+/// A dab that waits for the shadow lock when the worker stops publishes no
+/// shadow patch, sparse update or completion.
 /// The session is dropped mid-dab on undo, layer removal and scene replace.
 #[test]
 fn worker_passes_its_cancellation_token_into_the_kernel() {

@@ -1,14 +1,15 @@
-use super::super::{
-    AppErrorAction, AppErrorDialog, LayerContextAction, LayerContextRequest, PathBuf, Scene,
-    SceneContext,
-};
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use anyhow::{Context, Result, bail};
+use eframe::egui;
 use glam::{Affine3A, DAffine3, DMat3, DVec3};
-use occluview_core::{Mesh, SceneMesh, Vertex};
+use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_formats::write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 mod naming;
 
@@ -20,8 +21,8 @@ use self::naming::default_layer_export_name;
 
 pub(in crate::app) enum PendingLayerExports {
     Ready {
-        scene: std::sync::Arc<Scene>,
-        pending: Vec<(usize, occluview_core::SceneMeshId)>,
+        scene: Arc<Scene>,
+        pending: Vec<(usize, SceneMeshId)>,
     },
     Nothing,
     StrokeInFlight,
@@ -187,7 +188,7 @@ impl SceneContext<'_> {
             return PendingLayerExports::StrokeInFlight;
         }
         let scene = self.document.scene.clone().unwrap_or(scene);
-        let pending: Vec<(usize, occluview_core::SceneMeshId)> = scene
+        let pending: Vec<(usize, SceneMeshId)> = scene
             .meshes()
             .iter()
             .enumerate()
@@ -416,7 +417,7 @@ fn mesh_export_format_from_source_path(path: &Path) -> Option<MeshWriteFormat> {
 pub(in crate::app) fn automatic_export_format(
     paths: &[PathBuf],
     index: usize,
-    mesh: &occluview_core::Mesh,
+    mesh: &Mesh,
 ) -> MeshWriteFormat {
     source_path_for_export_defaults(paths, index)
         .and_then(mesh_export_format_from_source_path)
@@ -427,14 +428,14 @@ pub(in crate::app) fn automatic_export_format(
 }
 
 /// Whether this scan carries anything STL cannot hold.
-fn carries_colour_payload(mesh: &occluview_core::Mesh) -> bool {
+fn carries_colour_payload(mesh: &Mesh) -> bool {
     mesh.texture().is_some() || mesh.has_vertex_colors() || mesh.has_uvs()
 }
 
 /// PLY when the scan has colour or is not a triangle mesh, STL for plain geometry.
 /// The writer refuses a point cloud as STL.
-pub(in crate::app) fn format_for_mesh_payload(mesh: &occluview_core::Mesh) -> MeshWriteFormat {
-    if mesh.kind() != occluview_core::MeshKind::TriangleMesh || carries_colour_payload(mesh) {
+pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
+    if mesh.kind() != MeshKind::TriangleMesh || carries_colour_payload(mesh) {
         MeshWriteFormat::PlyBinaryLittleEndian
     } else {
         MeshWriteFormat::StlBinary
@@ -445,23 +446,18 @@ pub(in crate::app) fn format_for_mesh_payload(mesh: &occluview_core::Mesh) -> Me
 /// colour and a texture atlas, OBJ drops the atlas image. PLY carries all three.
 fn source_format_that_carries(
     source: MeshWriteFormat,
-    mesh: &occluview_core::Mesh,
+    mesh: &Mesh,
 ) -> MeshWriteFormat {
     match source {
-        MeshWriteFormat::StlBinary
-            if format_for_mesh_payload(mesh) != MeshWriteFormat::StlBinary =>
-        {
-            MeshWriteFormat::PlyBinaryLittleEndian
-        }
         MeshWriteFormat::Obj if mesh.texture().is_some() => MeshWriteFormat::PlyBinaryLittleEndian,
-        other => other,
+        _ => representable_export_format(source, mesh),
     }
 }
 
 /// STL falls back to PLY where the payload or geometry kind needs it.
 pub(in crate::app) fn representable_export_format(
     format: MeshWriteFormat,
-    mesh: &occluview_core::Mesh,
+    mesh: &Mesh,
 ) -> MeshWriteFormat {
     if format == MeshWriteFormat::StlBinary
         && format_for_mesh_payload(mesh) != MeshWriteFormat::StlBinary

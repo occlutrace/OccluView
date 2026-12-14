@@ -1,6 +1,7 @@
-//! Cut and Separate executors. Separate splits the marked area into one layer per
-//! connected component, stepping the tint per part; the unselected remainder
-//! stays a single layer.
+//! Cut and Separate executors. Cut moves the marked faces into a new layer
+//! after the source. Separate makes one layer per selected connected
+//! component, each taking the next layer tint. The unmarked remainder stays
+//! in the source layer.
 
 use super::super::{EditModeController, LayerContextAction, LayerContextApply, Scene};
 use super::selection_ops::run_face_edit;
@@ -10,7 +11,8 @@ use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// Most layers one Separate may spawn; a larger fragment count is refused.
+/// Maximum number of components one Separate may extract; a larger count is
+/// refused.
 pub(super) const MAX_SEPARATE_COMPONENTS: usize = 256;
 
 pub(super) fn apply_cut_selection_to_new_layer(

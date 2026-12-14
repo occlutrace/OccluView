@@ -1,6 +1,8 @@
 //! Empty-viewport call to action, and the drop cursor shown while files hover.
 
-use super::{egui, SceneContext};
+use eframe::egui;
+
+use super::SceneContext;
 
 impl SceneContext<'_> {
     /// Show the copy cursor while files hover, without painting a frame.

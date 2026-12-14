@@ -2,7 +2,7 @@
 //! by default; set `OCCLUVIEW_CONTACT_FIXTURES` to an `upper`/`lower` pair and run
 //! with `--ignored`.
 
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::expect_used, clippy::panic)]
 
 use glam::Vec3;
 use occluview_align::{CancelFlag, Soup};

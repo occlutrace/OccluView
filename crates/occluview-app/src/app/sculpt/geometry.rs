@@ -1,13 +1,13 @@
 //! Surface hit testing, sculpt target resolution, and tool orientation for the sculpt cursor.
 
-use super::super::SceneContext;
-use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
+use eframe::egui;
+use glam::{Quat, Vec3};
+use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
 use crate::sculpt::sculpt_tool::uniform_scale_factor;
 use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
-use eframe::egui;
-use glam::{Quat, Vec3};
-use occluview_core::{SceneMeshId, ScenePickHit};
+use super::super::SceneContext;
+use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 
 impl SceneContext<'_> {
     /// World-space hit on the sculpt target under one viewport pointer, with the worker's local
@@ -23,8 +23,9 @@ impl SceneContext<'_> {
             let scene = self.document.scene.as_ref()?;
             let bounds = self.effective_scene_bbox(scene);
             camera.fit_clip_planes_to_bbox(bounds);
-            let layer_id = self.sculpt_target_layer_id(scene)?;
-            let entry = scene.meshes().iter().find(|entry| entry.id() == layer_id)?;
+            let (layer_index, layer_id) =
+                sculpt_target(scene, self.document.edit_mode.session_layer_id())?;
+            let entry = scene.meshes().get(layer_index)?;
             let (ray_origin, direction) = viewport_ray(&camera, viewport_rect, pointer)?;
             let direction = direction.normalize_or_zero();
             if direction.length_squared() <= f32::EPSILON {
@@ -68,10 +69,7 @@ impl SceneContext<'_> {
             (distance.is_finite() && distance >= 0.0 && distance <= camera.far - camera.near)
                 .then_some(Ok((
                     ScenePickHit {
-                        layer_index: scene
-                            .meshes()
-                            .iter()
-                            .position(|candidate| candidate.id() == layer_id)?,
+                        layer_index,
                         layer_id,
                         triangle_index,
                         point,
@@ -86,7 +84,7 @@ impl SceneContext<'_> {
     /// Id of the layer `sculpt_target` resolves for the open edit session.
     pub(super) fn sculpt_target_layer_id(
         &self,
-        scene: &occluview_core::Scene,
+        scene: &Scene,
     ) -> Option<SceneMeshId> {
         sculpt_target(scene, self.document.edit_mode.session_layer_id())
             .map(|(_, layer_id)| layer_id)
@@ -115,9 +113,9 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
 /// Returns `None` for a stale hit or a degenerate triangle or transform; the result is flipped to
 /// face the camera.
 pub(super) fn sculpt_face_normal(
-    scene: &occluview_core::Scene,
+    scene: &Scene,
     hit: &ScenePickHit,
-    camera: &occluview_core::Camera,
+    camera: &Camera,
     worker_local_normal: Option<Vec3>,
 ) -> Option<Vec3> {
     let entry = scene.meshes().get(hit.layer_index)?;
@@ -172,7 +170,7 @@ pub(super) fn sculpt_face_normal(
 /// mesh wins; a preferred layer that is missing, hidden, a point cloud, or empty yields `None`
 /// rather than a fallback.
 pub(super) fn sculpt_target(
-    scene: &occluview_core::Scene,
+    scene: &Scene,
     preferred: Option<SceneMeshId>,
 ) -> Option<(usize, SceneMeshId)> {
     scene

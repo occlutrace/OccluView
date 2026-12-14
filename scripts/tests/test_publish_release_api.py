@@ -1,13 +1,10 @@
-import importlib.util
-from pathlib import Path
 import subprocess
 import unittest
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "publish-release.py"
-spec = importlib.util.spec_from_file_location("publish_release", SCRIPT)
-publish_release = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(publish_release)
+from script_under_test import load
+
+publish_release = load("publish-release.py", "publish_release")
 
 
 class ApiFailureTests(unittest.TestCase):

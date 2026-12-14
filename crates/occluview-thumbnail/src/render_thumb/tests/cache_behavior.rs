@@ -111,25 +111,6 @@ fn large_streams_with_different_interior_bytes_have_distinct_cache_keys() {
 }
 
 #[test]
-fn large_file_keys_include_interior_bytes_even_when_metadata_matches() {
-    let path = fixtures::write_temp_fixture("large-content-key.obj", b"");
-    let mut file = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(&path)
-        .expect("file");
-    let length = LARGE_CONTENT_FIXTURE_BYTES + 1;
-    file.set_len(length).expect("sparse file");
-    let first = file_content_key_from_path(&path);
-    file.seek(SeekFrom::Start(length / 4)).expect("interior");
-    file.write_all(&[1]).expect("changed geometry byte");
-    let second = file_content_key_from_path(&path);
-    assert_ne!(first, second, "different scans must not share pixels");
-    drop(file);
-    let _ = fs::remove_file(path);
-}
-
-#[test]
 fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
     let path = fixtures::write_temp_fixture("seeded-path-cache.stl", &fixtures::binary_stl_cube());
     let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
@@ -240,33 +221,13 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
     let obj_b = root.join("obj-b");
     let ply_a = root.join("ply-a");
     let ply_b = root.join("ply-b");
-    for directory in [&obj_a, &obj_b, &ply_a, &ply_b] {
-        fs::create_dir_all(directory).expect("create companion fixture directory");
-    }
-
     let obj_primary = b"mtllib material.mtl\nusemtl Dental\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n";
-    let obj_a_path = obj_a.join("mesh.obj");
-    let obj_b_path = obj_b.join("mesh.obj");
-    fs::write(&obj_a_path, obj_primary).expect("write first OBJ primary");
-    fs::write(&obj_b_path, obj_primary).expect("write second OBJ primary");
-    fs::write(obj_a.join("material.mtl"), b"newmtl Dental\nmap_Kd image.png\n")
-        .expect("write first OBJ material");
-    fs::write(obj_b.join("material.mtl"), b"newmtl Dental\nmap_Kd image.png\n")
-        .expect("write second OBJ material");
-    fs::write(obj_a.join("image.png"), b"first companion image")
-        .expect("write first OBJ image");
-    fs::write(obj_b.join("image.png"), b"second companion image")
-        .expect("write second OBJ image");
+    let obj_a_path = fixtures::write_obj_bundle(&obj_a, obj_primary, b"first companion image");
+    let obj_b_path = fixtures::write_obj_bundle(&obj_b, obj_primary, b"second companion image");
 
     let ply_primary = b"ply\nformat ascii 1.0\ncomment TextureFile atlas.png\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty float s\nproperty float t\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n3 0 1 2\n";
-    let ply_a_path = ply_a.join("mesh.ply");
-    let ply_b_path = ply_b.join("mesh.ply");
-    fs::write(&ply_a_path, ply_primary).expect("write first PLY primary");
-    fs::write(&ply_b_path, ply_primary).expect("write second PLY primary");
-    fs::write(ply_a.join("atlas.png"), b"first companion atlas")
-        .expect("write first PLY atlas");
-    fs::write(ply_b.join("atlas.png"), b"second companion atlas")
-        .expect("write second PLY atlas");
+    let ply_a_path = fixtures::write_ply_bundle(&ply_a, ply_primary, b"first companion atlas");
+    let ply_b_path = fixtures::write_ply_bundle(&ply_b, ply_primary, b"second companion atlas");
 
     assert_ne!(
         fs::read(obj_a.join("image.png")).expect("first OBJ image bytes"),

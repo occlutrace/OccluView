@@ -4,9 +4,11 @@
 //! directives are ignored; a file without `f` becomes a point cloud of its `v`
 //! lines.
 
-use crate::error::FormatError;
 use glam::Vec3;
+
 use occluview_core::{Mesh, MeshBuilder};
+
+use crate::error::FormatError;
 
 mod parse;
 
@@ -54,9 +56,9 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     }
 
     let output_vertices = if has_faces { face_corners } else { positions };
-    // Element sizes in bytes: 16 per position, 12 per normal, 8 per texcoord,
-    // 4 per face corner, 36 per output Vertex, 12 per triangle. The doubled sum
-    // is a safety margin.
+    // Reservations in bytes, rounded up per element: 16 per position, 12 per
+    // normal, 8 per texcoord, 4 per face corner, 36 per output Vertex, 12 per
+    // triangle. The doubled sum is a safety margin.
     let parser_bytes = positions
         .saturating_mul(16)
         .saturating_add(normals.saturating_mul(12))
@@ -135,7 +137,10 @@ pub(crate) fn read_admitted(
             "vt" => {
                 texcoords.push(parse::texcoord_line(&mut tokens, line_offset, line)?);
             }
-            #[allow(clippy::match_same_arms)]
+            #[allow(
+                clippy::match_same_arms,
+                reason = "the listed keywords are named so a reader can see which directives are ignored"
+            )]
             "g" | "o" | "s" | "mtllib" | "newmtl" | "bevel" | "cstype" | "deg" | "curv"
             | "curv2" | "surf" | "parm" | "trim" | "hole" | "scrv" | "sp" | "end" | "con"
             | "bmat" | "step" => {}

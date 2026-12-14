@@ -5,25 +5,38 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+cargo_about_version="$(cargo about --version 2>/dev/null || true)"
+case "$cargo_about_version" in
+  *" 0.8.4"*) ;;
+  *)
+    echo "cargo-about 0.8.4 is required to regenerate THIRD-PARTY-NOTICES.md; found: ${cargo_about_version:-none}" >&2
+    exit 1
+    ;;
+esac
+
 cargo about generate --workspace --all-features --locked --fail \
   about.hbs -o THIRD-PARTY-NOTICES.md
 
-# Normalize whitespace so the output is stable.
-sed -i -e 's/\r$//' -e 's/[[:space:]]\+$//' THIRD-PARTY-NOTICES.md
-normalized_file="$(mktemp)"
-trap 'rm -f "$normalized_file"' EXIT
-awk '
-  NF {
-    if (pending_blank && printed) print ""
-    print
-    pending_blank = 0
-    printed = 1
-    next
-  }
-  { pending_blank = 1 }
-' THIRD-PARTY-NOTICES.md > "$normalized_file"
-mv "$normalized_file" THIRD-PARTY-NOTICES.md
-trap - EXIT
+# Normalize whitespace in place so the output is stable. Rewriting the existing
+# file keeps its mode; mktemp plus mv would replace it with 0600.
+python3 - <<'PY'
+from pathlib import Path
+
+notice_path = Path("THIRD-PARTY-NOTICES.md")
+text = notice_path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+normalized = []
+pending_blank = False
+for line in (line.rstrip(" \t\v\f\r") for line in text.split("\n")):
+    if line:
+        if pending_blank and normalized:
+            normalized.append("")
+        normalized.append(line)
+        pending_blank = False
+    else:
+        pending_blank = True
+body = "\n".join(normalized)
+notice_path.write_text(body + "\n" if body else "", encoding="utf-8")
+PY
 
 # cargo-about emits license groups in hash order; sort them for stability.
 python3 - <<'PY'

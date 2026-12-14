@@ -1,4 +1,7 @@
-//! End-to-end GPU colour fidelity tests for the deviation heatmap.
+//! End-to-end GPU color fidelity tests for the measured deviation map.
+//!
+//! The ramp colors are fixtures copied from `occluview-align`; the deviation-to-color
+//! mapping itself is covered in that crate, not here.
 
 #![allow(clippy::expect_used)]
 
@@ -62,59 +65,40 @@ fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     }
 }
 
-/// A shallow dome in one uniform colour; the curvature makes the shading vary.
-fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
-    const RING: usize = 12;
+fn dome_mesh(ring: usize, color_at: impl Fn(usize) -> [u8; 4]) -> Mesh {
     let mut builder = MeshBuilder::new();
     let apex = builder.push_vertex(
         Vertex::at(Vec3::new(0.0, 0.0, 0.45))
             .with_normal(Vec3::Z)
-            .with_color(color),
+            .with_color(color_at(ring / 2)),
     );
-    let rim: Vec<u32> = (0..RING)
+    let rim: Vec<u32> = (0..ring)
         .map(|step| {
             #[allow(clippy::cast_precision_loss)]
-            let angle = std::f32::consts::TAU * step as f32 / RING as f32;
+            let angle = std::f32::consts::TAU * step as f32 / ring as f32;
             let position = Vec3::new(0.6 * angle.cos(), 0.6 * angle.sin(), 0.0);
             builder.push_vertex(
                 Vertex::at(position)
                     .with_normal((position + Vec3::Z * 0.35).normalize())
-                    .with_color(color),
+                    .with_color(color_at(step)),
             )
         })
         .collect();
-    for step in 0..RING {
-        builder.push_triangle(apex, rim[step], rim[(step + 1) % RING]);
+    for step in 0..ring {
+        builder.push_triangle(apex, rim[step], rim[(step + 1) % ring]);
     }
     builder.build().expect("valid dome mesh")
 }
 
-/// A dome whose rim sweeps a colour ramp.
+/// A shallow dome in one uniform color; the curvature makes the shading vary.
+fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
+    dome_mesh(12, |_| color)
+}
+
+/// A dome whose rim sweeps a color ramp.
 fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
     const RING: usize = 24;
-    let mut builder = MeshBuilder::new();
-    let colour_at_slot = |slot: usize| -> [u8; 4] { stops[slot * stops.len() / RING.max(1)] };
-    let apex = builder.push_vertex(
-        Vertex::at(Vec3::new(0.0, 0.0, 0.45))
-            .with_normal(Vec3::Z)
-            .with_color(colour_at_slot(RING / 2)),
-    );
-    let rim: Vec<u32> = (0..RING)
-        .map(|step| {
-            #[allow(clippy::cast_precision_loss)]
-            let angle = std::f32::consts::TAU * step as f32 / RING as f32;
-            let position = Vec3::new(0.6 * angle.cos(), 0.6 * angle.sin(), 0.0);
-            builder.push_vertex(
-                Vertex::at(position)
-                    .with_normal((position + Vec3::Z * 0.35).normalize())
-                    .with_color(colour_at_slot(step)),
-            )
-        })
-        .collect();
-    for step in 0..RING {
-        builder.push_triangle(apex, rim[step], rim[(step + 1) % RING]);
-    }
-    builder.build().expect("valid ramped dome mesh")
+    dome_mesh(RING, |slot| stops[slot * stops.len() / RING.max(1)])
 }
 
 fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {

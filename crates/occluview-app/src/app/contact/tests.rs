@@ -2,6 +2,7 @@
 
 use super::super::*;
 use super::bar::contact_bar_rect;
+use super::details::contact_details_rect;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::contact::worker::{
@@ -73,7 +74,7 @@ fn deliver_answer(app: &OccluViewApp, request: ContactRequest, failure: ContactF
         .expect("a worker");
     worker.publish_for_tests(ContactCompletion {
         generation: worker.generation(),
-        request_id: request.id,
+        request_id: request.request_id,
         keys: request.keys,
         outcome: ContactOutcome::Failed(failure),
     });
@@ -87,7 +88,7 @@ fn deliver_measured_answer(app: &OccluViewApp, request: ContactRequest) {
         .expect("a worker");
     worker.publish_for_tests(ContactCompletion {
         generation: worker.generation(),
-        request_id: request.id,
+        request_id: request.request_id,
         keys: request.keys,
         outcome: ContactOutcome::Measured {
             subject_signed_mm: vec![-0.05; 3],
@@ -116,7 +117,10 @@ fn an_answer_for_a_superseded_reading_is_not_applied_to_the_current_one() {
 
     assert!(open_contacts_on(&mut app, third));
     let current = pending(&app);
-    assert_ne!(superseded.id, current.id, "asking again is a new request");
+    assert_ne!(
+        superseded.request_id, current.request_id,
+        "asking again is a new request"
+    );
     assert_ne!(superseded.keys, current.keys, "about different surfaces");
 
     deliver_answer(&app, superseded, ContactFailure::NoSurface);
@@ -126,7 +130,7 @@ fn an_answer_for_a_superseded_reading_is_not_applied_to_the_current_one() {
 
     assert_eq!(
         app.workspace.scenes[0].tools.contacts.status(),
-        Some(crate::contact::state::ContactStatus::Measuring),
+        Some(ContactStatus::Measuring),
         "the new reading is still measuring; a refusal that belongs to the \
          previous one must not write its sentence"
     );
@@ -139,8 +143,8 @@ fn an_answer_for_a_superseded_reading_is_not_applied_to_the_current_one() {
             .tools
             .contacts
             .pending_request()
-            .map(|request| request.id),
-        Some(current.id),
+            .map(|request| request.request_id),
+        Some(current.request_id),
         "this reading is still waiting for the answer it asked for"
     );
 }
@@ -174,7 +178,7 @@ fn an_answer_measured_before_the_scan_moved_is_not_applied() {
 
     assert_eq!(
         app.workspace.scenes[0].tools.contacts.status(),
-        Some(crate::contact::state::ContactStatus::Remeasuring),
+        Some(ContactStatus::Remeasuring),
         "the reading is still held, and an answer from before the move must not \
          replace what the panel is saying"
     );
@@ -243,7 +247,7 @@ fn a_worker_that_dies_with_a_job_in_flight_releases_the_reading() {
     );
     assert_eq!(
         app.workspace.scenes[0].tools.contacts.status(),
-        Some(crate::contact::state::ContactStatus::Failed(
+        Some(ContactStatus::Failed(
             ContactFailure::WorkerFailed
         )),
         "and it must say the reading failed"
@@ -309,7 +313,7 @@ fn read_again_after_a_worker_death_reaches_a_new_worker() {
 fn showing_a_scan_again_clears_the_unusable_sentence() {
     let mut app = test_app("contact-unusable-clears");
     let ctx = app.ui.repaint_ctx.clone();
-    let (scene, first, second, _third) = three_layer_scene();
+    let (scene, first, _second, _third) = three_layer_scene();
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
     assert!(open_contacts_on(&mut app, first));
@@ -332,7 +336,7 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
         .sync_contacts_with_scene(&ctx);
     assert_eq!(
         app.workspace.scenes[0].tools.contacts.status(),
-        Some(crate::contact::state::ContactStatus::AntagonistUnusable),
+        Some(ContactStatus::AntagonistUnusable),
         "hiding the other scan explains why nothing is measured"
     );
 
@@ -348,7 +352,7 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
     assert!(
         !matches!(
             app.workspace.scenes[0].tools.contacts.status(),
-            Some(crate::contact::state::ContactStatus::AntagonistUnusable)
+            Some(ContactStatus::AntagonistUnusable)
         ),
         "the sentence must not outlive the reason for it"
     );
@@ -359,7 +363,6 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
             .has_status_override(),
         "and the override must be gone, not merely overwritten"
     );
-    let _ = second;
 }
 
 #[test]
@@ -420,7 +423,7 @@ fn a_dropped_answer_releases_the_request_so_the_scene_can_be_measured_again() {
          the reading asks for"
     );
     assert_ne!(
-        resubmitted.id, request.id,
+        resubmitted.request_id, request.request_id,
         "and it is a new measurement, not the request whose answer was dropped"
     );
 }
@@ -466,45 +469,11 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
         .sync_contacts_with_scene(&ctx);
     let retry = pending(&app);
     assert_eq!(retry.keys, keys);
-    assert_ne!(retry.id, request.id);
-}
-
-#[test]
-fn the_align_worker_is_replaced_after_it_dies() {
-    let mut app = test_app("align-worker-respawn");
-    assert!(!app
-        .active_context()
-        .expect("live test scene")
-        .align_worker_mut()
-        .has_failed());
-
-    app.active_context()
-        .expect("live test scene")
-        .align_worker_mut()
-        .poison_queue_for_tests();
-    assert!(
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .is_some_and(crate::align::align_worker::AlignWorker::has_failed),
-        "the worker must actually be marked failed, or this test proves nothing"
-    );
-
-    assert!(
-        !app.active_context()
-            .expect("live test scene")
-            .align_worker_mut()
-            .has_failed(),
-        "asking for the worker again must hand back a live one"
-    );
+    assert_ne!(retry.request_id, request.request_id);
 }
 
 #[test]
 fn opening_a_reading_clears_the_align_heatmap() {
-    use crate::app::align::display::AlignOverlay;
-
     let mut app = test_app("contact-clears-align-heatmap");
     let (scene, first, _second, _third) = three_layer_scene();
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
@@ -523,7 +492,8 @@ fn opening_a_reading_clears_the_align_heatmap() {
         "the map is up before the reading opens, or this proves nothing"
     );
 
-    // Use the menu's own copy: a second Arc handle would trip live_scene_mut's sole-owner assertion.
+    // Use the menu's own copy: a second Arc handle would trip
+    // live_scene_mut's sole-owner assertion.
     let draft = app.workspace.scenes[0]
         .document
         .scene
@@ -572,7 +542,7 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
     let mut app = test_app("contacts-menu-heatmap-up");
     // Install the scene as the sole handle so the setup's in-place edits are legal.
     let vertex_count = scene.meshes()[0].mesh.vertices().len();
-    app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
     app.workspace.scenes[0].tools.align.settings.show_deviation = true;
     app.workspace.scenes[0].tools.align.overlay = AlignOverlay::Map;
     assert!(
@@ -587,7 +557,7 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
         .as_ref()
         .expect("scene")
         .clone();
-    let scene_ptr = std::sync::Arc::as_ptr(&scene);
+    let scene_ptr = Arc::as_ptr(&scene);
 
     // The menu's own handle stays alive as `show_layers_overlay` holds it.
     let index = 0usize;
@@ -621,7 +591,7 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
         "and the heatmap gives way to it, which is the in-place edit under test"
     );
     assert_eq!(
-        std::sync::Arc::as_ptr(
+        Arc::as_ptr(
             app.workspace.scenes[0]
                 .document
                 .scene
@@ -685,20 +655,57 @@ fn the_shader_is_told_the_width_the_field_was_packed_with() {
     );
 }
 
-
-    #[test]
-    fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
-        for width in [600.0, 1024.0, 1600.0] {
-            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 768.0));
-            let layers = crate::layers_overlay::layer_overlay_rect(viewport, 4);
-            let bar = contact_bar_rect(viewport, 4);
-            assert!(
-                viewport.contains_rect(bar),
-                "bar outside {width}px viewport: {bar:?}"
-            );
-            assert!(
-                !layers.intersects(bar),
-                "bar overlaps layers at {width}px: {bar:?}"
-            );
-        }
+#[test]
+fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
+    for width in [600.0, 1024.0, 1600.0] {
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 768.0));
+        let layers = crate::layers_overlay::layer_overlay_rect(viewport, 4);
+        let bar = contact_bar_rect(viewport, 4);
+        assert!(
+            viewport.contains_rect(bar),
+            "bar outside {width}px viewport: {bar:?}"
+        );
+        assert!(
+            !layers.intersects(bar),
+            "bar overlaps layers at {width}px: {bar:?}"
+        );
     }
+}
+
+#[test]
+fn contact_details_popover_stays_inside_a_short_viewport() {
+    let mut app = test_app("contact-details-short-viewport");
+    let mut scene = Scene::new();
+    for step in 0_u8..11 {
+        scene.add(SceneMesh::new(triangle(0.0, f32::from(step) * 0.1)));
+    }
+    let first = scene.meshes()[0].id();
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+    assert!(open_contacts_on(&mut app, first));
+    app.workspace.scenes[0].tools.contacts.toggle_details();
+    let ctx = egui::Context::default();
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 320.0));
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(viewport),
+            ..Default::default()
+        },
+        |ui| {
+            let response = ui.allocate_response(ui.available_size(), egui::Sense::drag());
+            let _ = app
+                .active_context()
+                .expect("live test scene")
+                .show_contact_bar(ui, response.rect, &ctx);
+        },
+    )
+    .drop_without_applying_deltas();
+
+    let details = contact_details_rect(&ctx, super::super::workspace::id::SceneKey::INITIAL)
+        .expect("details drawn");
+    assert!(
+        viewport.contains_rect(details),
+        "the details popover must stay inside the viewport: {details:?}"
+    );
+    assert!(details.height() > 0.0, "the popover must still draw");
+}

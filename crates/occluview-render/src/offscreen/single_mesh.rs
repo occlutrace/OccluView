@@ -17,11 +17,10 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async)]
     pub async fn render_with_deadline(
         &self,
         mesh: &Mesh,
@@ -96,11 +95,10 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async)]
     pub async fn render_clipped_with_deadline(
         &self,
         request: ClippedMeshRequest<'_>,
@@ -210,7 +208,6 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
-    #[allow(clippy::unused_async)]
     pub async fn render_cut_view_with_deadline(
         &self,
         mesh: &Mesh,
@@ -232,17 +229,18 @@ impl Offscreen {
         .await
     }
 
-    /// Render `mesh` with a cut cross-section, stencil-capped unless `cut.show_hollow`.
+    /// Render `mesh` with the cut plane applied; the cross-section is capped when
+    /// the plane is enabled and `cut.show_hollow` is false.
     ///
     /// # Errors
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::unused_async,
+        clippy::too_many_lines,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async, clippy::too_many_lines)]
     pub async fn render_with_cut_with_deadline(
         &self,
         request: CutMeshRequest<'_>,

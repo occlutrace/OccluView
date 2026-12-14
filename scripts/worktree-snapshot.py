@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Print "<clean|dirty> <sha256>" over the tracked diff, untracked file
+contents and symlink text of the worktree.
+
+Exits 1 with "source snapshot is unavailable or changed; no receipt was
+written" when an entry changes while it is read.
+"""
+
+import hashlib
+import os
+import stat
+import subprocess
+
+def git(*arguments):
+    """Return the stdout of a git command; a failure ends the snapshot."""
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        raise SystemExit("source snapshot is unavailable or changed; no receipt was written") from None
+
+diff = git("diff", "--binary", "HEAD")
+status = git("status", "--porcelain=v1", "--untracked-files=all")
+untracked = git("ls-files", "--others", "--exclude-standard", "-z").split(b"\0")
+digest = hashlib.sha256()
+digest.update(b"occluview-worktree-diff-v2\0")
+digest.update(len(diff).to_bytes(8, "big"))
+digest.update(diff)
+
+def identity(metadata):
+    return (metadata.st_dev, metadata.st_ino, metadata.st_mode,
+            metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns)
+
+try:
+    for raw_path in sorted(path for path in untracked if path):
+        before = os.lstat(raw_path)
+        digest.update(len(raw_path).to_bytes(8, "big"))
+        digest.update(raw_path)
+        if stat.S_ISLNK(before.st_mode):
+            # Git retains the link text, not the contents of its destination.
+            content = os.readlink(raw_path)
+            digest.update(b"L")
+            digest.update(len(content).to_bytes(8, "big"))
+            digest.update(content)
+        elif stat.S_ISREG(before.st_mode):
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            with os.fdopen(os.open(raw_path, flags), "rb") as source:
+                if identity(os.fstat(source.fileno())) != identity(before):
+                    raise ValueError
+                digest.update(b"F")
+                digest.update(before.st_size.to_bytes(8, "big"))
+                read_size = 0
+                while chunk := source.read(1024 * 1024):
+                    read_size += len(chunk)
+                    if read_size > before.st_size:
+                        raise ValueError
+                    digest.update(chunk)
+                if read_size != before.st_size or identity(os.fstat(source.fileno())) != identity(before):
+                    raise ValueError
+        else:
+            raise ValueError
+        if identity(os.lstat(raw_path)) != identity(before):
+            raise ValueError
+except (OSError, ValueError, OverflowError):
+    raise SystemExit("source snapshot is unavailable or changed; no receipt was written") from None
+print(("clean" if not status else "dirty") + " " + digest.hexdigest())

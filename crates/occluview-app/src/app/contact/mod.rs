@@ -1,17 +1,20 @@
 //! Application integration for contact readings and their viewport display.
 
 pub(super) mod bar;
-pub(super) mod hover;
+pub(super) mod details;
+mod hover;
 #[cfg(test)]
 mod tests;
 
 use eframe::egui;
-use occluview_core::{Scene, SceneMeshId};
-use occluview_render::{ContactFieldTexels, ContactPaintSource};
+use occluview_contact::ContactLengthUnit;
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
+use occluview_render::{ContactFieldTexels, ContactPaintSource, GpuMeshUniform};
 use std::sync::Arc;
 
 use super::SceneContext;
-use crate::contact::worker::{ContactFailure, ContactJob, ContactOutcome};
+use crate::app_settings::UnitDisplay;
+use crate::contact::worker::{ContactCompletion, ContactFailure, ContactJob, ContactOutcome};
 use crate::contact::state::{
     can_read_contacts, contact_job_keys, ContactLayerField, ContactPair, ContactRequest,
     ContactState, ContactStatus, CONTACT_FIELD_TEXTURE_WIDTH,
@@ -233,14 +236,14 @@ impl SceneContext<'_> {
                 flatten_patches: flatten,
             },
         });
-        let Some(id) = submitted else {
+        let Some(request_id) = submitted else {
             tracing::warn!("contact reading could not be submitted to its worker");
             self.tools.contacts.mark_unavailable(keys);
             return;
         };
         self.tools
             .contacts
-            .mark_submitted(ContactRequest { id, keys, pair }, status);
+            .mark_submitted(ContactRequest { request_id, keys, pair }, status);
     }
 
     fn completion_still_describes_the_scene(&self, request: &ContactRequest) -> bool {
@@ -264,87 +267,89 @@ impl SceneContext<'_> {
         }
         let mut accepted = false;
         for completion in completions {
-            let Some(request) = self
-                .tools
-                .contacts
-                .matching_request(completion.request_id, completion.keys)
-            else {
-                continue;
-            };
-            if !self.completion_still_describes_the_scene(&request) {
-                self.tools
-                    .contacts
-                    .mark_answer_dropped(request.id, request.keys);
-                accepted = true;
-                continue;
-            }
-            match completion.outcome {
-                ContactOutcome::Measured {
-                    subject_signed_mm,
-                    antagonist_signed_mm,
-                    stats,
-                    diagnostics,
-                } => {
-                    tracing::debug!(
-                        subject_verts = diagnostics.subject_verts,
-                        antagonist_verts = diagnostics.antagonist_verts,
-                        subject_measured = diagnostics.subject_measured,
-                        subject_penetrating = diagnostics.subject_penetrating,
-                        worker_ms = diagnostics.worker_ms,
-                        contacts = stats.contacts,
-                        "contact field applied"
-                    );
-                    // The request ceiling is refused by wgpu; use the granted limit.
-                    let texture_limit = self.render.granted_texture_dimension();
-                    let Some((subject_field, antagonist_field)) = pack_fields(
-                        &mut self.tools.contacts,
-                        request.pair,
-                        subject_signed_mm,
-                        antagonist_signed_mm,
-                        texture_limit,
-                    ) else {
-                        self.tools.contacts.mark_failed(
-                            request.id,
-                            request.keys,
-                            ContactFailure::WorkerFailed,
-                        );
-                        accepted = true;
-                        continue;
-                    };
-                    if !self.tools.contacts.store_measured(
-                        request,
-                        subject_field,
-                        antagonist_field,
-                        stats,
-                    ) {
-                        // A hand drag refuses matching measurements; release this
-                        // answer or its request stays in flight.
-                        self.tools
-                            .contacts
-                            .mark_answer_dropped(request.id, request.keys);
-                        accepted = true;
-                        continue;
-                    }
-                    accepted = true;
-                    if diagnostics.subject_measured == 0 && diagnostics.antagonist_measured == 0 {
-                        self.tools
-                            .contacts
-                            .status_override(ContactStatus::NoOverlap);
-                    }
-                }
-                ContactOutcome::Failed(failure) => {
-                    accepted |= self
-                        .tools
-                        .contacts
-                        .mark_failed(request.id, request.keys, failure);
-                }
-            }
+            accepted |= self.apply_contacts_completion(completion);
         }
         if accepted {
             self.mark_scene_materials_changed();
             ctx.request_repaint();
         }
         self.release_a_reading_whose_worker_died(worker_failed, ctx);
+    }
+
+    /// Applies one completion. Returns whether it changed the reading; false when it
+    /// belongs to no live request.
+    fn apply_contacts_completion(&mut self, completion: ContactCompletion) -> bool {
+        let Some(request) = self
+            .tools
+            .contacts
+            .matching_request(completion.request_id, completion.keys)
+        else {
+            return false;
+        };
+        if !self.completion_still_describes_the_scene(&request) {
+            self.tools
+                .contacts
+                .mark_answer_dropped(request.request_id, request.keys);
+            return true;
+        }
+        match completion.outcome {
+            ContactOutcome::Measured {
+                subject_signed_mm,
+                antagonist_signed_mm,
+                stats,
+                diagnostics,
+            } => {
+                tracing::debug!(
+                    subject_verts = diagnostics.subject_verts,
+                    antagonist_verts = diagnostics.antagonist_verts,
+                    subject_measured = diagnostics.subject_measured,
+                    subject_penetrating = diagnostics.subject_penetrating,
+                    worker_ms = diagnostics.worker_ms,
+                    contacts = stats.contacts,
+                    "contact field applied"
+                );
+                // The request ceiling is refused by wgpu; use the granted limit.
+                let texture_limit = self.render.granted_texture_dimension();
+                let Some((subject_field, antagonist_field)) = pack_fields(
+                    &mut self.tools.contacts,
+                    request.pair,
+                    subject_signed_mm,
+                    antagonist_signed_mm,
+                    texture_limit,
+                ) else {
+                    self.tools.contacts.mark_failed(
+                        request.request_id,
+                        request.keys,
+                        ContactFailure::WorkerFailed,
+                    );
+                    return true;
+                };
+                if !self.tools.contacts.store_measured(
+                    request,
+                    subject_field,
+                    antagonist_field,
+                    stats,
+                ) {
+                    // A hand drag refuses matching measurements; release this
+                    // answer or its request stays in flight.
+                    self.tools
+                        .contacts
+                        .mark_answer_dropped(request.request_id, request.keys);
+                    return true;
+                }
+                if diagnostics.subject_measured == 0 && diagnostics.antagonist_measured == 0 {
+                    self.tools
+                        .contacts
+                        .status_override(ContactStatus::NoOverlap);
+                }
+                true
+            }
+            ContactOutcome::Failed(failure) => {
+                self.tools
+                    .contacts
+                    .mark_failed(request.request_id, request.keys, failure)
+            }
+        }
     }
 
     fn release_a_reading_whose_worker_died(&mut self, worker_failed: bool, ctx: &egui::Context) {
@@ -363,24 +368,17 @@ impl SceneContext<'_> {
         &self,
         scene: &'a Scene,
     ) -> Vec<occluview_render::PreparedSceneSource<'a>> {
-        let scale = self.tools.contacts.scale();
         scene
             .meshes()
             .iter()
             .map(|entry| {
-                let field = self.tools.contacts.field_for(entry.id());
-                let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
-                    entry,
-                    field.map(|_| &scale),
-                    field_texel_width(field),
-                );
-                uniform.opacity = self.displayed_opacity(entry.id(), uniform.opacity);
+                let (uniform, contact) = self.prepared_layer_paint(entry);
                 occluview_render::PreparedSceneSource {
                     mesh: &entry.mesh,
                     uniform,
                     visible: entry.visible,
                     wireframe: entry.wireframe,
-                    contact: field.map(contact_paint),
+                    contact,
                 }
             })
             .collect()
@@ -390,27 +388,44 @@ impl SceneContext<'_> {
         &self,
         scene: &Scene,
     ) -> Vec<occluview_render::PreparedSceneUpdate> {
-        let scale = self.tools.contacts.scale();
         scene
             .meshes()
             .iter()
             .map(|entry| {
-                let field = self.tools.contacts.field_for(entry.id());
-                let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
-                    entry,
-                    field.map(|_| &scale),
-                    field_texel_width(field),
-                );
-                uniform.opacity = self.displayed_opacity(entry.id(), uniform.opacity);
+                let (uniform, contact) = self.prepared_layer_paint(entry);
                 occluview_render::PreparedSceneUpdate {
                     topology: occluview_render::PreparedSceneTopology::from_mesh(&entry.mesh),
                     uniform,
                     visible: entry.visible,
                     wireframe: entry.wireframe,
-                    contact: field.map(contact_paint),
+                    contact,
                 }
             })
             .collect()
+    }
+
+    /// Per-layer uniform and contact paint source for `entry`.
+    fn prepared_layer_paint(
+        &self,
+        entry: &SceneMesh,
+    ) -> (GpuMeshUniform, Option<ContactPaintSource>) {
+        let scale = self.tools.contacts.scale();
+        let field = self.tools.contacts.field_for(entry.id());
+        let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
+            entry,
+            field.map(|_| &scale),
+            field_texel_width(field),
+        );
+        uniform.opacity = self.displayed_opacity(entry.id(), uniform.opacity);
+        (uniform, field.map(contact_paint))
+    }
+}
+
+/// Length unit for contact readouts, following the ruler and scale bar.
+fn contact_length_unit(unit: UnitDisplay) -> ContactLengthUnit {
+    match unit {
+        UnitDisplay::Millimeters => ContactLengthUnit::Millimeters,
+        UnitDisplay::Inches => ContactLengthUnit::Inches,
     }
 }
 

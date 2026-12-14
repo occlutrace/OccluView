@@ -4,6 +4,11 @@ pub(super) struct VisiblePixelStats {
     pub(super) mean_x: f64,
 }
 
+/// RGB channel value above which a pixel counts as drawn; the targets clear to black.
+const VISIBLE_CHANNEL_MIN: u8 = 12;
+
+/// Count and mean pane-local x of the pixels above [`VISIBLE_CHANNEL_MIN`];
+/// the mean is `0.0` when no pixel is visible.
 pub(super) fn visible_pixel_stats(
     pixels: &[[u8; 4]],
     image_width: u32,
@@ -16,7 +21,10 @@ pub(super) fn visible_pixel_stats(
     let pane_width = pane_width as usize;
     for row in pixels.chunks_exact(image_width as usize) {
         for (local_x, pixel) in row.iter().skip(pane_x).take(pane_width).enumerate() {
-            if pixel[0] > 12 || pixel[1] > 12 || pixel[2] > 12 {
+            if pixel[0] > VISIBLE_CHANNEL_MIN
+                || pixel[1] > VISIBLE_CHANNEL_MIN
+                || pixel[2] > VISIBLE_CHANNEL_MIN
+            {
                 count += 1;
                 sum_x += local_x as u64;
             }
@@ -42,6 +50,8 @@ pub(super) struct PeerIsolationTarget {
 }
 
 impl PeerIsolationTarget {
+    /// Create a two-pane target for `renderer`, which must be single-sample;
+    /// `width * 4` must be a multiple of 256 for the readback row stride.
     pub(super) fn new(renderer: &crate::Renderer, width: u32, height: u32) -> Self {
         let size = wgpu::Extent3d {
             width,
@@ -136,99 +146,9 @@ impl PeerIsolationTarget {
     }
 }
 
-/// Draw Sculpt's display-only volume into a pass shaped exactly like the live
-/// one: this renderer's depth format and sample count.
-pub(super) fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
-    use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
-    use glam::Mat4;
-
-    let device = renderer.device();
-    let size = wgpu::Extent3d {
-        width: 32,
-        height: 24,
-        depth_or_array_layers: 1,
-    };
-    let color = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("sculpt live compatibility color"),
-        size,
-        mip_level_count: 1,
-        sample_count: renderer.sample_count(),
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let depth = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("sculpt live compatibility depth"),
-        size,
-        mip_level_count: 1,
-        sample_count: renderer.sample_count(),
-        dimension: wgpu::TextureDimension::D2,
-        format: renderer.depth_format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
-    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
-
-    renderer.set_camera(&GpuCamera::new(
-        Mat4::IDENTITY,
-        Mat4::IDENTITY,
-        glam::Vec3::Z,
-        glam::Vec3::ZERO,
-    ));
-    renderer.set_sculpt_tool(&SculptToolUniform {
-        model: Mat4::IDENTITY.to_cols_array(),
-        color: [0.2, 0.8, 1.0, 1.0],
-        opacity: 0.5,
-        shape: SculptToolShape::Cone as u32,
-        action: [0.0; 2],
-    });
-    let camera_bg = renderer.camera_bind_group();
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("sculpt live compatibility encoder"),
-    });
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("sculpt live compatibility pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        renderer.draw_sculpt_tool(&mut pass, &camera_bg, renderer.disabled_clip_bind_group());
-    }
-    renderer.queue().submit(std::iter::once(encoder.finish()));
-    let _ = device.poll(wgpu::PollType::wait_indefinitely());
-
-    assert_eq!(
-        renderer.take_gpu_error(),
-        None,
-        "Sculpt's live volume draw must not submit an incompatible depth pipeline"
-    );
-}
-
 pub(super) const SCULPT_PROFILE_WIDTH: u32 = 64;
 pub(super) const SCULPT_PROFILE_HEIGHT: u32 = 64;
+/// Row stride for `copy_texture_to_buffer`, which requires a 256-byte multiple.
 pub(super) const SCULPT_PROFILE_BYTES_PER_ROW: u32 = SCULPT_PROFILE_WIDTH * 4;
 
 pub(super) struct SculptProfileTarget {
@@ -246,6 +166,7 @@ impl SculptProfileTarget {
             height: SCULPT_PROFILE_HEIGHT,
             depth_or_array_layers: 1,
         };
+        // A readback copy needs a single-sample target.
         let color = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("sculpt profile readback target"),
             size,

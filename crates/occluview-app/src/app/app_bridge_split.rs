@@ -396,7 +396,7 @@ impl SceneContext<'_> {
         } = frame_context;
         // The gizmo paint pass uses the same avoid rect, so a gizmo click never
         // moves or grabs the disc.
-        let super::app_cut::ViewportPointer {
+        let super::cut_view::ViewportPointer {
             pointer,
             over_section_panel,
             over_viewport,
@@ -595,15 +595,15 @@ fn to_bridge_pose(
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
+    use super::*;
     use crate::app::align::drag::AlignDrag;
     use crate::app::app_test_support::{named_scene, test_app};
+    use crate::cut::cut_manipulator::DiscPose;
     use glam::{Affine3A, Vec3};
     use std::sync::Arc;
 
     #[test]
     fn bridge_size_control_changes_the_remembered_radius_before_placement() {
-        use super::*;
-
         let mut app = test_app("bridge-radius-control");
         let scene = named_scene("jaw", 0.0);
         let entry = &scene.meshes()[0];
@@ -634,9 +634,6 @@ mod tests {
 
     #[test]
     fn bridge_section_close_cancels_the_separator_without_editing_the_scene() {
-        use super::*;
-        use crate::cut::cut_manipulator::DiscPose;
-
         let mut app = test_app("bridge-section-close");
         let scene = Arc::new(named_scene("jaw", 0.0));
         let source = scene.meshes()[0].mesh.clone();

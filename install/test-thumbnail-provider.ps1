@@ -1,8 +1,10 @@
-# Windows Shell thumbnail provider smoke test. Builds STL, PLY and OBJ
-# fixtures, compares provider bitmaps across init routes, checks the
-# corrupt-input placeholder, and exercises a mixed-folder burst.
+# Windows Shell thumbnail provider smoke test. With no -SamplePath it builds
+# STL, PLY and OBJ fixtures, compares provider bitmaps across init routes,
+# checks the corrupt-input placeholder and exercises a mixed-folder burst;
+# with -SamplePath it compares the init routes for that file only.
+# The generated STL case uses every -Sizes value; PLY and OBJ use 96 and 256.
 # Requires the provider registered by the MSI (install it first).
-# Usage: .\test-thumbnail-provider.ps1 [-SamplePath <file>] [-Sizes 16,32,96]
+# Usage: .\test-thumbnail-provider.ps1 [-SamplePath <file>] [-Sizes 16,32,96,256,1024]
 [CmdletBinding()]
 param(
     [string]$SamplePath = "",
@@ -207,7 +209,10 @@ function New-NoisyObj {
     return $path
 }
 
-Add-Type -Path (Join-Path $PSScriptRoot "OccluViewShellThumbnailSmoke.cs")
+# Add-Type keeps one type per name per session; the MSI lifecycle test runs this script twice.
+if (-not ("OccluViewShellThumbnailSmoke" -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot "OccluViewShellThumbnailSmoke.cs")
+}
 
 function Assert-ThumbnailLooksReal {
     param(
@@ -227,20 +232,6 @@ function Assert-ThumbnailLooksReal {
     }
     if ($primarySpan -lt $minimumPrimarySpan -or $secondarySpan -lt $minimumSecondarySpan) {
         throw "$Label content bounds were too small for a framed thumbnail. $($Probe.Summary())"
-    }
-}
-
-function Assert-ShellProbeSucceeded {
-    param(
-        [Parameter(Mandatory = $true)]$Probe,
-        [Parameter(Mandatory = $true)][string]$Label
-    )
-
-    if ($Probe.Route -like "shell-miss:*") {
-        throw "$Label failed through IShellItemImageFactory. $($Probe.Summary())"
-    }
-    if ($Probe.Width -le 0 -or $Probe.Height -le 0 -or $Probe.BitsPerPixel -le 0) {
-        throw "$Label returned an invalid shell bitmap. $($Probe.Summary())"
     }
 }
 
