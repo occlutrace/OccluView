@@ -6,6 +6,7 @@ use super::attributes::{interpolate_vertex, VertexAttributeKey};
 pub(super) use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use super::lineage::{build_source_lineage, SourceLineage};
 use super::validate::{normalize_request, prepare_bridge_split, NormalizedBridgeSplitRequest};
+use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::{
     validate_face_edit_buffers, BridgeSplitError, BridgeSplitReport, BridgeSplitRequest,
@@ -597,10 +598,4 @@ fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     (scale * (8.0 * f64::from(f32::EPSILON)))
         .max(f64::EPSILON * 64.0)
         .min(kerf_mm * 0.05)
-}
-
-#[expect(clippy::cast_possible_truncation)]
-pub(super) fn finite_f64_to_f32(value: f64) -> f32 {
-    debug_assert!(value.is_finite());
-    value as f32
 }

@@ -93,9 +93,8 @@ fn translated_cube(offset: Vec3) -> MeshEditBuffers {
     cube
 }
 
-fn disconnected_cubes() -> MeshEditBuffers {
-    let first = translated_cube(Vec3::new(-3.0, 0.0, 0.0));
-    let second = translated_cube(Vec3::new(3.0, 0.0, 0.0));
+/// Concatenate two meshes, remapping the second mesh's indices.
+fn concatenated(first: MeshEditBuffers, second: MeshEditBuffers) -> MeshEditBuffers {
     let offset = u32::try_from(first.vertices.len()).expect("small fixture");
     let mut vertices = first.vertices;
     vertices.extend(second.vertices);
@@ -108,19 +107,15 @@ fn disconnected_cubes() -> MeshEditBuffers {
     }
 }
 
+fn disconnected_cubes() -> MeshEditBuffers {
+    concatenated(
+        translated_cube(Vec3::new(-3.0, 0.0, 0.0)),
+        translated_cube(Vec3::new(3.0, 0.0, 0.0)),
+    )
+}
+
 fn point_touching_cubes_with_separate_topology() -> MeshEditBuffers {
-    let first = closed_cube();
-    let second = translated_cube(Vec3::splat(2.0));
-    let offset = u32::try_from(first.vertices.len()).expect("small fixture");
-    let mut vertices = first.vertices;
-    vertices.extend(second.vertices);
-    let mut indices = first.indices;
-    indices.extend(second.indices.into_iter().map(|index| index + offset));
-    MeshEditBuffers {
-        vertices,
-        indices,
-        topology: MeshTopology::TriangleMesh,
-    }
+    concatenated(closed_cube(), translated_cube(Vec3::splat(2.0)))
 }
 
 fn closed_tetrahedra_sharing_only_one_vertex() -> MeshEditBuffers {
