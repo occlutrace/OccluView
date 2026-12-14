@@ -5,7 +5,7 @@ use crate::bridge_split::cap::{
     cap_surface_part_best_effort_with_provenance,
 };
 
-use crate::bridge_split::clip::{ClipProvenance, LineageKey, VertexLineage};
+use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology};
 
 #[test]

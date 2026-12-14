@@ -149,4 +149,17 @@ mod tests {
         let right = [[3.0, 0.0], [4.0, 0.0], [4.0, 1.0], [3.0, 1.0]];
         assert!(!loops_cross(&SQUARE, &right));
     }
+
+    #[test]
+    fn pair_budget_exhaustion_reports_a_crossing() {
+        const VERTEX_COUNT: usize = 3_200;
+        let dense: Vec<[f64; 2]> = (0..VERTEX_COUNT)
+            .map(|index| {
+                let turn = std::f64::consts::TAU * index as f64 / VERTEX_COUNT as f64;
+                [turn.cos(), turn.sin()]
+            })
+            .collect();
+
+        assert!(loop_self_intersects(&dense));
+    }
 }

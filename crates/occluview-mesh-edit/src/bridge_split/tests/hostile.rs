@@ -3,11 +3,11 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 
 use super::{closed_cube, closed_u_prism, exploded_cube_with_payload_seams, request};
-use super::super::rims::{
+use crate::bridge_split::rims::{
     build_closed_cut_loops, build_cut_loops, build_cut_loops_with_provenance,
 };
 use crate::bridge_split::cap::cap_open_part;
-use crate::bridge_split::clip::{ClipProvenance, LineageKey, VertexLineage};
+use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{
     split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
     MeshTopology,
