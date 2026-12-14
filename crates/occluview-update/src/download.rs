@@ -198,11 +198,7 @@ pub(super) fn stream_and_verify(
     drop(file);
 
     let digest = hasher.finalize();
-    let mut actual = String::with_capacity(64);
-    for byte in digest {
-        use std::fmt::Write as _;
-        let _ = write!(actual, "{byte:02x}");
-    }
+    let actual = lower_hex(&digest);
     if actual != artifact.sha256 {
         return Err(UpdateError::BadHash);
     }
@@ -307,4 +303,19 @@ pub(super) fn fetch_bytes(
 pub(super) fn parse_version(raw: &str) -> Result<semver::Version, UpdateError> {
     semver::Version::parse(raw.trim().trim_start_matches('v'))
         .map_err(|error| UpdateError::BadManifest(format!("bad version {raw:?}: {error}")))
+}
+
+/// Lowercase hex SHA-256 of `bytes`.
+pub(super) fn sha256_hex(bytes: &[u8]) -> String {
+    lower_hex(&Sha256::digest(bytes))
+}
+
+fn lower_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+
+    let mut text = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(text, "{byte:02x}");
+    }
+    text
 }
