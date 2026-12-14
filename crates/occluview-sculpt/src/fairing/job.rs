@@ -23,7 +23,6 @@ pub(super) struct FairingJob {
     pub(super) target: f64,
     settled: f64,
     steps: usize,
-    done: bool,
     feature_size_mm: f64,
     persist_warm_start: bool,
 }
@@ -132,31 +131,26 @@ impl FairingJob {
             target,
             settled,
             steps: 0,
-            done: false,
             feature_size_mm,
             persist_warm_start,
         })
     }
 
-    /// Advance the solve by at most `steps` iterations; true when complete or stuck.
-    pub(super) fn advance(&mut self, steps: usize) -> bool {
+    /// Advance the solve by at most `steps` iterations; stops at convergence,
+    /// breakdown or the global `MAX_SOLVE_STEPS` cap.
+    pub(super) fn advance(&mut self, steps: usize) {
         for _ in 0..steps {
-            if self.done {
-                break;
-            }
             if self.steps >= MAX_SOLVE_STEPS
                 || self.rz <= 0.0
                 || dot(&self.r, &self.r) <= self.target
                 || self.settled <= SOLVE_SETTLED_MM
             {
-                self.done = true;
                 break;
             }
             self.operator
                 .multiply(&self.diagonal, &self.p, &mut self.ap);
             let denominator = dot(&self.p, &self.ap);
             if !denominator.is_finite() || denominator <= 1e-30 {
-                self.done = true;
                 break;
             }
             let alpha = self.rz / denominator;
@@ -214,8 +208,6 @@ impl FairingJob {
             self.rz = next;
             self.steps += 1;
         }
-        self.done |= self.steps >= MAX_SOLVE_STEPS;
-        self.done
     }
 
     /// Recycle row storage; general jobs keep a warm start, brush jobs drop it.

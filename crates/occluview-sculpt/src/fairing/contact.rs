@@ -26,7 +26,8 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`; non-finite and near-parallel directions are dropped
+    /// Block motion along `normal`; directions that stay near-parallel to the kept
+    /// normals after projection (non-finite or length at most `1e-6`) are dropped,
     /// and at most three normals are kept.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
@@ -68,7 +69,10 @@ pub struct FairingContactStats {
 
 /// Fair one selection under a caller-owned constraint; `constrain` gets
 /// `(vertex, original, proposed)` in millimeters and must be deterministic.
-/// Invalid selection clears `out`; a non-finite result stops the solve where it is.
+/// The returned `position` is the constrained weighted position in millimeters and
+/// its normals block further motion. `out` receives moved weighted targets in
+/// millimeters, in graph row order; invalid input clears `out`; a non-finite result
+/// stops the solve where it is.
 #[expect(
     clippy::too_many_arguments,
     reason = "public entry point mirrors the fair_selection argument list"
@@ -144,7 +148,8 @@ where
     stats
 }
 
-/// Active-set solution of the original quadratic; contacts stay outside CG.
+/// Active-set solution of the original quadratic: contact projection runs in the
+/// outer loop, while CG iterates the tangent-projected system with frozen contacts.
 fn continue_active_set<F>(
     operator: &FreeOperator,
     diagonal: &[f64],
@@ -171,7 +176,7 @@ where
         let mut settled = 0.0f64;
         for row in 0..positions.len() {
             residual[row] = rhs[row] - ax[row];
-            // The local minimizer decides; testing the position never releases.
+            // The projected local minimizer sets the active set; there is no separate release test.
             let Some(contact) = project(
                 row,
                 positions[row] + (residual[row] * (1.0 / diagonal[row])),
