@@ -1,5 +1,3 @@
-#![allow(clippy::panic)]
-
 use super::*;
 use glam::{Vec3, Vec4};
 use occluview_core::{Aabb, Camera, Mesh, DEFAULT_UNTEXTURED_MESH_TINT};
@@ -15,9 +13,7 @@ fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tight
         ],
         vec![0, 1, 2],
     );
-    let Ok(mesh) = mesh else {
-        panic!("the fixture mesh must build; returning here asserts nothing");
-    };
+    let mesh = mesh.expect("the fixture mesh must build");
     let app_camera = Camera::default().frame_occlusal(mesh.bbox(), 45.0_f32.to_radians());
     let thumbnail_camera = rendering::thumbnail_camera_for_bbox(mesh.bbox());
 
@@ -53,9 +49,7 @@ fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tight
 #[test]
 fn thumbnail_mesh_frame_ignores_sparse_outliers() {
     let mesh = fixtures::point_cluster_with_outlier();
-    let Ok(mesh) = mesh else {
-        panic!("the fixture mesh must build; returning here asserts nothing");
-    };
+    let mesh = mesh.expect("the fixture mesh must build");
     let camera = rendering::thumbnail_camera_for_mesh(&mesh);
     let bbox_camera = rendering::thumbnail_camera_for_bbox(mesh.bbox_cached());
     assert!(camera.orthographic_height < bbox_camera.orthographic_height * 0.35);

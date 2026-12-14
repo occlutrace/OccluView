@@ -43,6 +43,7 @@ pub(super) fn binary_stl_cube() -> Vec<u8> {
     out
 }
 
+/// Binary STL of `triangle_count` small coplanar triangles on a 64-column grid.
 pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
     let mut out = vec![0u8; 84];
     let header = b"OccluView dense strip STL";
@@ -136,7 +137,8 @@ pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-fn append_binary_stl_triangle(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f32; 3]) {
+/// Append one +Z facet and advance the little-endian triangle count at bytes 80..84.
+fn append_counted_binary_stl_facet(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f32; 3]) {
     let count = u32::from_le_bytes(out[80..84].try_into().expect("stl count field")) + 1;
     out[80..84].copy_from_slice(&count.to_le_bytes());
     occluview_core::test_support::append_binary_stl_facet(out, [0.0, 0.0, 1.0], a, b, c);
@@ -145,7 +147,7 @@ fn append_binary_stl_triangle(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f
 /// Dense sphere plus one outlier at 1e6 mm on every axis.
 pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
-    append_binary_stl_triangle(
+    append_counted_binary_stl_facet(
         &mut out,
         [1.0e6, 1.0e6, 1.0e6],
         [1.0e6 + 1.0, 1.0e6, 1.0e6],
@@ -174,14 +176,14 @@ pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8
 pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
     for _ in 0..8 {
-        append_binary_stl_triangle(
+        append_counted_binary_stl_facet(
             &mut out,
             [1.0e-3, 1.0e-3, 1.0e-3],
             [2.0e-3, 1.0e-3, 1.0e-3],
             [1.0e-3, 2.0e-3, 1.0e-3],
         );
     }
-    append_binary_stl_triangle(
+    append_counted_binary_stl_facet(
         &mut out,
         [1.0e6, 1.0e6, 1.0e6],
         [1.0e6 + 1.0, 1.0e6, 1.0e6],

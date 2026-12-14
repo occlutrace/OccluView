@@ -459,13 +459,18 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
 
 #[test]
 fn stream_preflight_returns_only_format_and_cache_identity() {
-    let plan =
-        prepare_stream_thumbnail_render(Some("obj"), b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
-            .expect("supported thumbnail stream should produce a render plan");
+    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let plan = prepare_stream_thumbnail_render(Some("obj"), bytes)
+        .expect("supported thumbnail stream should produce a render plan");
     assert_eq!(
         plan.kind,
         occluview_formats::FormatKind::Obj,
         "preflight owns format inference; the request object owns the deadline"
+    );
+    assert_eq!(
+        plan.cache_key,
+        cache::ThumbnailStreamCacheKey::new(occluview_formats::FormatKind::Obj, bytes),
+        "preflight owns cache identity; the request object owns the deadline"
     );
 }
 

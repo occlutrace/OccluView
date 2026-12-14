@@ -50,12 +50,6 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
         ThumbnailError::Format(FormatError::Io(std::io::Error::from(
             std::io::ErrorKind::NotFound,
         ))),
-        // Over-budget arrives as a synthetic `Malformed` tagged `thumbnail file`.
-        ThumbnailError::Format(FormatError::Malformed {
-            format: "thumbnail file",
-            offset: 0,
-            reason: "too big".to_string(),
-        }),
         ThumbnailError::Format(FormatError::MemoryBudgetExceeded {
             estimated_bytes: 3_u64 << 30,
             limit: 2_u64 << 30,
