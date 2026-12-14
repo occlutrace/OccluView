@@ -139,6 +139,7 @@ for deb in "$@"; do
   package_version="$(awk -F': ' '$1 == "Version" { print $2 }' "$control/control")"
   check_elf_arch "$root" "$package_arch" "usr/bin/occluview"
   check_elf_arch "$root" "$package_arch" "usr/bin/occluview-cli"
+  # The metainfo is ordered newest first; this check compares the first entry.
   metainfo_release="$(sed -n 's:.*<release version="\([^"]*\)".*:\1:p' \
     "$root/usr/share/metainfo/ai.occlutrace.OccluView.metainfo.xml" | head -n1)"
   if [[ "$metainfo_release" != "$package_version" ]]; then
@@ -182,8 +183,8 @@ for deb in "$@"; do
   check_ldd "$root/usr/bin/occluview" "$tmp/occluview.ldd"
   check_ldd "$root/usr/bin/occluview-cli" "$tmp/occluview-cli.ldd"
 
-  # ldd misses dlopen-loaded wgpu/winit libraries; run --diagnostics so loader
-  # failures fail the check.
+  # ldd does not list the libraries wgpu loads at runtime. --diagnostics starts
+  # the binary and writes a report, but exits 0 even when no adapter is usable.
   runtime_state="$tmp/runtime-state"
   mkdir -p "$runtime_state"
   if ! env XDG_STATE_HOME="$runtime_state" "$root/usr/bin/occluview" --diagnostics \

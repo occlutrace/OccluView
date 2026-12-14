@@ -724,6 +724,25 @@ function Assert-PreviewSmokeCleansTemporarySample {
     }
 }
 
+# An invalid dimension must fail without leaving a temporary sample behind.
+function Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample {
+    $before = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $threw = $false
+    try {
+        & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -Width 10
+    } catch {
+        $threw = $true
+    }
+    if (-not $threw) {
+        throw "Preview smoke accepted a width below 64 px."
+    }
+    $after = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $left = @($after | Where-Object { $before -notcontains $_ })
+    if ($left.Count -ne 0) {
+        throw "Rejected preview smoke left temporary entries under `$env:TEMP`: $($left -join ', ')"
+    }
+}
+
 # A second thumbnail smoke in the same session must reuse the compiled type.
 function Assert-ThumbnailSmokeReentry {
     $output = & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1") 6>&1 | Out-String
@@ -824,6 +843,7 @@ try {
     }
     & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
     Assert-PreviewSmokeCleansTemporarySample
+    Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample
     Assert-PreviewSmokeReentry
     $productCode = Assert-OneInstalledProduct
     Assert-InstalledArpMetadata $productCode
