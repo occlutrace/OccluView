@@ -1,6 +1,7 @@
 //! Application integration for contact readings and their viewport display.
 
 pub(super) mod bar;
+pub(super) mod details;
 mod hover;
 #[cfg(test)]
 mod tests;
