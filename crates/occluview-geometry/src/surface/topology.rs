@@ -131,9 +131,10 @@ impl TopologyBuilder {
         })
     }
 
-    fn id(&mut self, welded: usize) -> u32 {
+    /// Dense id of the weld group that contains vertex, assigned on first use.
+    fn id(&mut self, vertex: usize) -> u32 {
         let next = u32::try_from(self.vertex_sums.len()).unwrap_or(u32::MAX);
-        let id = *self.dense_ids.entry(welded).or_insert(next);
+        let id = *self.dense_ids.entry(vertex).or_insert(next);
         if id == next {
             self.vertex_sums.push(DVec3::ZERO);
         }
@@ -145,14 +146,15 @@ impl TopologyBuilder {
         (a.min(b), a.max(b))
     }
 
-    /// Record a zero-area triangle; its edges count toward border detection but add no
-    /// normal and no winding direction.
+    /// Record a zero-area triangle; `vertices` holds one weld representative per
+    /// corner. Its edges add a use but no normal or direction, so a kept edge it
+    /// shares loses its border bit and the winding verdict becomes false.
     pub(super) fn add_connector(
         &mut self,
-        welded: [usize; 3],
+        vertices: [usize; 3],
         control: &GeometryControl,
     ) -> Result<(), GeometryStop> {
-        let ids = welded.map(|vertex| self.id(vertex));
+        let ids = vertices.map(|vertex| self.id(vertex));
         for edge in 0..3 {
             control.charge_operations(1)?;
             self.edges
@@ -163,17 +165,17 @@ impl TopologyBuilder {
         Ok(())
     }
 
-    /// Append a non-degenerate triangle; `corners` are its points in `welded` order and
-    /// `unit_normal` is its unit face normal in the build frame. The slot is the next
-    /// insertion index.
+    /// Append a non-degenerate triangle; `vertices` holds one weld representative per
+    /// corner, `corners` are its transformed points in the same order and `unit_normal`
+    /// is its unit face normal in the build frame. The slot is the next insertion index.
     pub(super) fn add_kept(
         &mut self,
-        welded: [usize; 3],
+        vertices: [usize; 3],
         corners: &[DVec3; 3],
         unit_normal: DVec3,
         control: &GeometryControl,
     ) -> Result<(), GeometryStop> {
-        let ids = welded.map(|vertex| self.id(vertex));
+        let ids = vertices.map(|vertex| self.id(vertex));
         for edge in 0..3 {
             control.charge_operations(1)?;
             let entry = self.edges.entry(Self::edge_key(ids, edge)).or_default();
@@ -185,6 +187,7 @@ impl TopologyBuilder {
                 -1
             };
         }
+
         for corner in 0..3 {
             let to_next = corners[(corner + 1) % 3] - corners[corner];
             let to_previous = corners[(corner + 2) % 3] - corners[corner];
@@ -210,6 +213,7 @@ impl TopologyBuilder {
             vertex_border.push(false);
             vertex_normals.push(sum.normalize_or_zero().as_vec3());
         }
+
         let mut edge_normals = allocated_vec(self.triangle_ids.len(), control)?;
         let mut edge_border = allocated_vec(self.triangle_ids.len(), control)?;
         let mut orientation_coherent = true;
@@ -237,6 +241,7 @@ impl TopologyBuilder {
             edge_normals.push(normals);
             edge_border.push(border);
         }
+
         Ok(Topology {
             triangle_vertices: self.triangle_ids,
             edge_normals,
@@ -252,6 +257,7 @@ impl TopologyBuilder {
 mod tests {
     use super::TopologyBuilder;
     use crate::surface::GeometryControl;
+    use crate::ClosestTriangleFeature;
     use glam::{DVec3, Vec3};
 
     fn unlimited() -> GeometryControl {
@@ -320,5 +326,68 @@ mod tests {
             .add_kept([2, 0, 3], &[corners[2], corners[0], corners[3]], DVec3::Z, &control)
             .unwrap();
         assert!(!builder.finish(&control).unwrap().orientation_coherent);
+    }
+
+    #[test]
+    fn connector_use_clears_the_shared_border_and_breaks_coherence() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
+        let corners = [
+            DVec3::ZERO,
+            DVec3::X,
+            DVec3::X + DVec3::Y,
+            DVec3::Y,
+        ];
+        builder
+            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .unwrap();
+        builder.add_connector([0, 1, 3], &control).unwrap();
+        let topology = builder.finish(&control).unwrap();
+        assert_eq!(topology.edge_border, vec![0b110]);
+        assert_eq!(topology.vertex_border, vec![true, true, true, false]);
+        assert!(!topology.orientation_coherent);
+        assert!((topology.edge_normals[0][0] - Vec3::Z).length() < 1e-6);
+    }
+
+    #[test]
+    fn feature_normal_marks_edge_and_corner_of_an_isolated_triangle_as_border() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(3, 1, &control).unwrap();
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
+        builder.add_kept([0, 1, 2], &corners, DVec3::Z, &control).unwrap();
+        let topology = builder.finish(&control).unwrap();
+        let face = DVec3::Z;
+
+        let (normal, border) = topology.feature_normal(0, ClosestTriangleFeature::Face, face);
+        assert_eq!(normal, face);
+        assert!(!border);
+
+        for feature in [ClosestTriangleFeature::Edge(1), ClosestTriangleFeature::Corner(0)] {
+            let (normal, border) = topology.feature_normal(0, feature, face);
+            assert!((normal - DVec3::Z).length() < 1e-6);
+            assert!(border, "{feature:?} of an isolated triangle is on the border");
+        }
+    }
+
+    #[test]
+    fn feature_normal_falls_back_to_the_face_when_a_pseudonormal_cancels() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::Y, -DVec3::Y];
+        builder
+            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .unwrap();
+        builder
+            .add_kept([0, 1, 3], &[corners[0], corners[1], corners[3]], -DVec3::Z, &control)
+            .unwrap();
+        let topology = builder.finish(&control).unwrap();
+        let face = DVec3::X;
+
+        let (normal, border) = topology.feature_normal(0, ClosestTriangleFeature::Edge(0), face);
+        assert_eq!(normal, face);
+        assert!(!border);
+        let (normal, border) = topology.feature_normal(0, ClosestTriangleFeature::Corner(0), face);
+        assert_eq!(normal, face);
+        assert!(border);
     }
 }
