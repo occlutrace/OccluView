@@ -27,7 +27,7 @@ impl WorkspaceHistory {
             .evict_for(bytes, 1, None)
             .ok_or(HistoryRecordError::BudgetExceeded)?;
         let id = self
-            .reserve_transfer_pending(
+            .reserve_pending(
                 PendingReservation {
                     participants: vec![record.source, record.destination],
                     owner: EntryOwner::Transfer,
@@ -78,7 +78,7 @@ impl WorkspaceHistory {
             self.invalidate_redo_branch(Some(*scope));
         }
         self.record_committed(HistoryEntry {
-            id: pending.id,
+            id,
             participants: scopes.clone(),
             owner: EntryOwner::Transfer,
             kind: HistoryStepKind::Transfer,

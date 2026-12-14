@@ -48,10 +48,10 @@ impl MemoryLedger {
                 ledger.add_memory(None, memory);
             }
         }
-        for entry in history.pending.values() {
+        for (id, entry) in &history.pending {
             let memory = payload_memory(entry.payload.as_ref(), entry.bytes);
             if retain_commands {
-                ledger.add_command(entry.id, memory);
+                ledger.add_command(*id, memory);
             } else {
                 ledger.add_memory(None, memory);
             }

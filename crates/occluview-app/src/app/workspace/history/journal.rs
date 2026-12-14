@@ -20,7 +20,6 @@ pub(super) struct HistoryEntry {
 }
 
 pub(super) struct PendingEntry {
-    pub(super) id: HistoryCommandId,
     pub(super) participants: Vec<SceneKey>,
     pub(super) owner: EntryOwner,
     pub(super) kind: HistoryStepKind,
@@ -80,8 +79,8 @@ impl WorkspaceHistory {
                 .any(|id| *id != except)
         }) || self
             .pending
-            .values()
-            .any(|entry| entry.id != except && entry.participants.contains(&scope))
+            .iter()
+            .any(|(id, entry)| *id != except && entry.participants.contains(&scope))
             || self.checkpoints.values().any(|checkpoint| {
                 checkpoint.scope == Some(scope)
                     && checkpoint
@@ -95,30 +94,12 @@ impl WorkspaceHistory {
     pub(super) fn reserve_pending<T: HistoryPayload>(
         &mut self,
         reservation: PendingReservation<T>,
+        eviction_plan: Vec<HistoryCommandId>,
     ) -> Option<HistoryCommandId> {
         // Admission is not budget-checked; commit trims, so a discarded or failed edit leaves Undo intact.
         if self.max_count == 0 {
             return None;
         }
-        self.insert_pending_reservation(reservation, Vec::new())
-    }
-
-    pub(super) fn reserve_transfer_pending<T: HistoryPayload>(
-        &mut self,
-        reservation: PendingReservation<T>,
-        eviction_plan: Vec<HistoryCommandId>,
-    ) -> Option<HistoryCommandId> {
-        if self.max_count == 0 {
-            return None;
-        }
-        self.insert_pending_reservation(reservation, eviction_plan)
-    }
-
-    fn insert_pending_reservation<T: HistoryPayload>(
-        &mut self,
-        reservation: PendingReservation<T>,
-        eviction_plan: Vec<HistoryCommandId>,
-    ) -> Option<HistoryCommandId> {
         let id = self.allocate_command_id()?;
         let mut unique_participants = Vec::with_capacity(reservation.participants.len());
         for participant in reservation.participants {
@@ -129,7 +110,6 @@ impl WorkspaceHistory {
         self.pending.insert(
             id,
             PendingEntry {
-                id,
                 participants: unique_participants,
                 owner: reservation.owner,
                 kind: reservation.kind,

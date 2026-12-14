@@ -26,13 +26,16 @@ impl WorkspaceHistory {
             return None;
         }
         let owner = scope.map_or(EntryOwner::Standalone, EntryOwner::Scene);
-        let id = self.reserve_pending(PendingReservation {
-            participants: scope.into_iter().collect(),
-            owner,
-            kind,
-            payload,
-            bytes,
-        })?;
+        let id = self.reserve_pending(
+            PendingReservation {
+                participants: scope.into_iter().collect(),
+                owner,
+                kind,
+                payload,
+                bytes,
+            },
+            Vec::new(),
+        )?;
         Some(id)
     }
 
@@ -68,7 +71,7 @@ impl WorkspaceHistory {
         };
         self.invalidate_redo_before_edit(scope);
         self.record_committed(HistoryEntry {
-            id: pending.id,
+            id,
             participants: Vec::new(),
             owner: pending.owner,
             kind: pending.kind,
