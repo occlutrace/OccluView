@@ -49,3 +49,6 @@ desktop.ini
 fuzz/corpus/
 fuzz/artifacts/
 fuzz/target/
+
+__pycache__/
+*.pyc
