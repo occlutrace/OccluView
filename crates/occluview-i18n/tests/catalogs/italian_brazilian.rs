@@ -462,3 +462,37 @@ fn italian_and_brazilian_sculpt_add_remove_hint_names_the_material() {
         .expect("message is present");
     assert!(brazilian.contains("material"), "{brazilian}");
 }
+
+#[test]
+fn brazilian_export_failure_reports_files_not_written() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    for id in [
+        "export-layers-saved-failed",
+        "export-layers-saved-failed-renamed",
+    ] {
+        let one = catalog
+            .format(
+                id,
+                Some(&plural_args(
+                    &[("dir", "D")],
+                    &[("written", 1), ("failed", 1), ("renamed", 1)],
+                )),
+            )
+            .expect("message is present");
+        assert!(one.contains("1 não foi gravado"), "{id}: {one}");
+        let other = catalog
+            .format(
+                id,
+                Some(&plural_args(
+                    &[("dir", "D")],
+                    &[("written", 1), ("failed", 3), ("renamed", 1)],
+                )),
+            )
+            .expect("message is present");
+        assert!(other.contains("3 não foram gravados"), "{id}: {other}");
+        for text in [one, other] {
+            assert!(!text.contains("não gravou"), "{id}: {text}");
+            assert!(!text.contains("não gravaram"), "{id}: {text}");
+        }
+    }
+}

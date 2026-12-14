@@ -36,7 +36,7 @@ update-dismiss = Descartar
 error-open-title = No se puede abrir el archivo
 error-add-title = No se puede añadir el archivo
 
-## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
+## Help surface.
 
 help-title = Controles de teclado y ratón
 help-close = Cerrar
@@ -556,8 +556,8 @@ align-status-measured = Mapa de calor actualizado
 align-status-aligned-points = Alineado por puntos
 align-status-aligned = Alineado por puntos — ejecuta Ajuste fino para asentar las superficies.
 align-status-refined = Ajuste fino listo
-align-status-remeasure = { $reason } — ejecuta el ajuste fino para medir de nuevo
-align-status-settings-changed = Ajustes de matching cambiados
+align-status-remeasure = { $reason } — ejecuta Ajuste fino para medir de nuevo
+align-status-settings-changed = Ajustes de coincidencia cambiados
 align-status-visibility-changed = Cambió la visibilidad de un escaneo seleccionado
 align-drag-moving = Moviendo { $name } a mano
 align-drag-unrecorded = Movido a mano, pero este paso no quedó en el historial — Ctrl+Z no lo deshará

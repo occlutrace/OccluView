@@ -179,8 +179,8 @@ export-layers-saved-failed = { $written ->
     [one] Salva { $written } camada em { $dir }
    *[other] Salvas { $written } camadas em { $dir }
 }; { $failed ->
-    [one] { $failed } não gravou
-   *[other] { $failed } não gravaram
+    [one] { $failed } não foi gravado
+   *[other] { $failed } não foram gravados
 }
 export-layers-saved-renamed = { $written ->
     [one] Salva { $written } camada em { $dir }
@@ -193,8 +193,8 @@ export-layers-saved-failed-renamed = { $written ->
     [one] Salva { $written } camada em { $dir }
    *[other] Salvas { $written } camadas em { $dir }
 }; { $failed ->
-    [one] { $failed } não gravou
-   *[other] { $failed } não gravaram
+    [one] { $failed } não foi gravado
+   *[other] { $failed } não foram gravados
 }; { $renamed ->
     [one] { $renamed } arquivo renomeado para manter o existente
    *[other] { $renamed } arquivos renomeados para manter o existente
