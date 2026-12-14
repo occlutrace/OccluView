@@ -680,7 +680,7 @@ sculpt-preparing = Preparando a escultura…
 sculpt-nonuniform-scale = A escultura exige uma malha com escala uniforme
 sculpt-failure-worker-panicked = Processo de escultura falhou: { $detail }
 sculpt-failure-spawn = Não foi possível iniciar o processo de escultura: { $detail }
-sculpt-failure-kernel-pool = Não foi possível criar o pool de núcleos de escultura: { $detail }
+sculpt-failure-kernel-pool = Não foi possível criar o pool de kernels de escultura: { $detail }
 sculpt-failure-missing-undo-baseline = O traço de escultura não tem base para desfazer
 sculpt-failure-shadow-poisoned = O bloqueio de sombra de escultura foi corrompido
 sculpt-failure-shadow-shape = A sombra da escultura não corresponde mais à malha ativa
@@ -885,7 +885,7 @@ align-markings-dropped = Marcas soltas — a superfície mudou depois
 align-fail-no-surface-fixed = O escaneamento fixo não tem superfície útil
 align-fail-no-surface-moving = O escaneamento móvel não tem superfície útil
 align-fail-recolor = Medição descartada antes de colorir
-align-fail-unobservable = A superfície não é observável o suficiente para um mapa de desvios confiável
+align-fail-unobservable = A superfície não permite um mapa de calor confiável
 align-reject-toofew = Coloque mais setas ou aproxime os escaneamentos
 align-reject-toomany = Use no máximo 128 pares de setas
 align-reject-unpaired = Complete os dois lados de cada seta
@@ -908,7 +908,7 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = um escaneamento que não está mais aberto
 
 contact-mode-marks = Contatos
-contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel de articular deixa
+contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel articular deixa
 contact-mode-approach = Aproximação
 contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, incluindo a profundidade do contato
 
@@ -975,7 +975,7 @@ load-superseded-parked-open = Há uma abertura mais recente aguardando: responda
 
 shell-preview-open = Abrir no OccluView
 shell-preview-fit-view = Ajustar visualização
-shell-preview-wireframe = Estrutura de arame
+shell-preview-wireframe = Wireframe
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Cena { $number }

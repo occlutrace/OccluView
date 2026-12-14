@@ -1342,3 +1342,72 @@ fn french_installer_verification_names_the_installer() {
     assert!(text.contains("Installateur vérifié"), "{text}");
     assert!(!text.contains("Programme vérifié"), "{text}");
 }
+
+#[test]
+fn italian_and_brazilian_name_the_wireframe_consistently() {
+    for tag in ["it", "pt-BR"] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for id in [
+            "layer-menu-hide-wireframe",
+            "layer-menu-show-wireframe",
+            "help-hint-layers-preview-toggle-preview-wireframe",
+            "shell-preview-wireframe",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            assert!(text.to_lowercase().contains("wireframe"), "{tag} {id}: {text}");
+            if id == "shell-preview-wireframe" {
+                assert!(!text.to_lowercase().contains("reticolo"), "{tag} {id}: {text}");
+                assert!(
+                    !text.to_lowercase().contains("estrutura de arame"),
+                    "{tag} {id}: {text}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn italian_and_brazilian_align_failure_names_the_heatmap() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("align-fail-unobservable")
+        .expect("message is present");
+    assert!(italian.contains("mappa di calore"), "{italian}");
+    assert!(!italian.contains("scostamenti"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("align-fail-unobservable")
+        .expect("message is present");
+    assert!(brazilian.contains("mapa de calor"), "{brazilian}");
+    assert!(!brazilian.contains("desvios"), "{brazilian}");
+}
+
+#[test]
+fn italian_contact_details_hint_links_the_rule() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("contact-details-hint")
+        .expect("message is present");
+    assert!(text.contains("la regola di un colore per contatto"), "{text}");
+    assert!(!text.contains("la regola un colore"), "{text}");
+}
+
+#[test]
+fn brazilian_names_articulating_paper() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(text.contains("papel articular"), "{text}");
+    assert!(!text.contains("papel de articular"), "{text}");
+}
+
+#[test]
+fn brazilian_sculpt_kernel_pool_keeps_kernel() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .format("sculpt-failure-kernel-pool", Some(&args(&[("detail", "D")])))
+        .expect("message is present");
+    assert!(text.contains("kernels de escultura"), "{text}");
+    assert!(!text.contains("núcleos"), "{text}");
+}

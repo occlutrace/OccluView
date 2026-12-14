@@ -884,7 +884,7 @@ align-markings-dropped = Marcature mollate — la superficie è cambiata dopo
 align-fail-no-surface-fixed = La scansione fissa non ha superficie utile
 align-fail-no-surface-moving = La scansione mobile non ha superficie utile
 align-fail-recolor = Misura scartata prima di colorare
-align-fail-unobservable = La superficie non consente una mappa degli scostamenti affidabile
+align-fail-unobservable = La superficie non consente una mappa di calore affidabile
 align-reject-toofew = Aggiungi frecce o avvicina le scansioni
 align-reject-toomany = Usa al massimo 128 coppie di frecce
 align-reject-unpaired = Completa entrambi i lati di ogni freccia
@@ -960,7 +960,7 @@ contact-stats-balance = Area per lato
 layer-menu-contacts-unavailable = Una lettura dei contatti richiede due mesh triangolari visibili: mostra o apri prima la scansione antagonista
 
 contact-details = Dettagli
-contact-details-hint = I numeri e la regola un colore per contatto
+contact-details-hint = I numeri e la regola di un colore per contatto
 contact-details-close = Nascondi dettagli
 settings-shortcuts-hint = Riferimento tastiera e mouse (F1)
 
@@ -974,7 +974,7 @@ load-superseded-parked-open = Un’apertura più recente è in attesa: rispondi 
 
 shell-preview-open = Apri in OccluView
 shell-preview-fit-view = Adatta vista
-shell-preview-wireframe = Reticolo
+shell-preview-wireframe = Wireframe
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Scena { $number }
