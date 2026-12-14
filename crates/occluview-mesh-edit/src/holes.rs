@@ -232,13 +232,13 @@ fn cap_rims(
     let CappedRun {
         caps,
         closed_removed_faces,
-        closed,
+        closed_rims,
     } = cap_trimmed_rims(&trimmed, options, &mut stats)?;
     // A rim on a loose piece inside another rim's hole goes with that hole's cap.
     stats.skipped_damaged += trimmed
         .dropped_parents
         .iter()
-        .filter(|parent| parent.is_none_or(|parent| closed.binary_search(&parent).is_err()))
+        .filter(|parent| parent.is_none_or(|parent| closed_rims.binary_search(&parent).is_err()))
         .count();
     // A rim that closed lost its teeth to the cap; one left open keeps them.
     if !closed_removed_faces.is_empty() {
@@ -357,7 +357,7 @@ struct CappedRun {
     /// Removed face positions of the rims that closed, combined and deduplicated.
     closed_removed_faces: Vec<usize>,
     /// Places among `trimmed.rims` of the rims that closed.
-    closed: Vec<usize>,
+    closed_rims: Vec<usize>,
 }
 
 /// Cap each trimmed rim; returns caps, the closed rims' removed faces, and their places.
@@ -375,12 +375,12 @@ fn cap_trimmed_rims(
     };
     let mut caps = Caps::default();
     let mut closed_removed_faces: Vec<usize> = Vec::new();
-    let mut closed: Vec<usize> = Vec::new();
+    let mut closed_rims: Vec<usize> = Vec::new();
     for (slot, rim) in trimmed.rims.iter().enumerate() {
         // Only a complete cap counts as a filled hole.
         if triangulate_loop(&context, &rim.vertices, options, &mut caps)? {
             stats.filled += 1;
-            closed.push(slot);
+            closed_rims.push(slot);
             closed_removed_faces.extend(&rim.removed_faces);
         } else {
             stats.skipped_damaged += 1;
@@ -391,7 +391,7 @@ fn cap_trimmed_rims(
     Ok(CappedRun {
         caps,
         closed_removed_faces,
-        closed,
+        closed_rims,
     })
 }
 

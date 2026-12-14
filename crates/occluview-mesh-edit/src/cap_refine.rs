@@ -19,6 +19,7 @@ const MAX_GENERATED_PER_RIM: usize = 32;
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+/// Length and repair metric: `Plane` projects onto the rim plane, `Space` uses 3D positions.
 pub(super) enum CapDomain {
     Plane,
     Space,

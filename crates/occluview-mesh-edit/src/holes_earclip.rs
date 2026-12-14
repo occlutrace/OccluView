@@ -32,8 +32,8 @@ pub(crate) fn ear_clip_cap(
 
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])?;
-        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?;
+        let current = vertex_position(mesh, boundary_loop[index])? - centroid;
+        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])? - centroid;
         normal.x += (current.y - next.y) * (current.z + next.z);
         normal.y += (current.z - next.z) * (current.x + next.x);
         normal.z += (current.x - next.x) * (current.y + next.y);
@@ -118,15 +118,15 @@ fn ear_clip_cap_linked_ring(
     boundary_loop: &[usize],
 ) -> Result<Vec<[usize; 3]>, MeshEditError> {
     let loop_len = boundary_loop.len();
-    if u16::try_from(loop_len).is_err() {
+    let Ok(loop_len_u16) = u16::try_from(loop_len) else {
         return Ok(Vec::new());
-    }
+    };
 
     let mut centroid_sum = glam::DVec3::ZERO;
     for &vertex_index in boundary_loop {
         centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();
     }
-    let centroid = (centroid_sum / centroid_denominator(loop_len)).as_vec3();
+    let centroid = (centroid_sum / f64::from(loop_len_u16)).as_vec3();
 
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
@@ -219,10 +219,6 @@ fn ear_clip_cap_linked_ring(
     Ok(cap_triangles)
 }
 
-fn centroid_denominator(loop_len: usize) -> f64 {
-    f64::from(u16::try_from(loop_len).unwrap_or(u16::MAX))
-}
-
 struct LinkedRing {
     prev: Vec<usize>,
     next: Vec<usize>,
@@ -311,4 +307,30 @@ fn point_in_triangle(p: [f32; 2], a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> bool
 
 fn sign2(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     (p[0] - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (p[1] - b[1])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ear_clip_cap;
+    use crate::{EditVertex, MeshEditBuffers};
+
+    #[test]
+    fn small_rim_far_from_origin_ear_clips_in_its_own_plane() {
+        let positions = [
+            [10_000_000.0, 10_000_000.0, 10_000_000.0],
+            [10_000_002.0, 10_000_001.0, 9_999_998.0],
+            [10_000_004.0, 10_000_003.0, 9_999_995.0],
+            [10_000_002.0, 10_000_002.0, 9_999_997.0],
+        ];
+        let mesh = MeshEditBuffers {
+            vertices: positions.map(EditVertex::at).to_vec(),
+            ..MeshEditBuffers::default()
+        };
+        let triangles = ear_clip_cap(&mesh, &[0, 1, 2, 3]).expect("indices are in range");
+        assert_eq!(
+            triangles.len(),
+            2,
+            "the non-degenerate rim must ear-clip into two triangles"
+        );
+    }
 }

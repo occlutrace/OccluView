@@ -60,10 +60,9 @@ pub(super) fn finalize_fill_result(
         .as_ref()
         .map_or(0, |kept| kept.iter().filter(|&&kept| !kept).count());
     let (mut vertices, indices) = if compact_vertices {
-        let surviving_vertex_indices =
-            surviving_vertex_indices(&surface.indices, surface.vertices.len())?;
+        let used_indices = surviving_vertex_indices(&surface.indices, surface.vertices.len())?;
         let (copied_vertices, remap) =
-            copy_surviving_vertices(&surface.vertices, &surviving_vertex_indices)?;
+            copy_surviving_vertices(&surface.vertices, &used_indices)?;
         let remapped_indices = remap_triangle_indices(&surface.indices, &remap)?;
         (copied_vertices, remapped_indices)
     } else {
