@@ -10,11 +10,13 @@ use crate::error::FormatError;
 use crate::read::read_file_bytes_with_limit;
 use crate::texture_decode::decode_embedded_raster;
 
+/// Largest material library read, in bytes; larger files are skipped.
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;
 
 /// Material libraries tried per OBJ; later `mtllib` lines are ignored.
 const MAX_MATERIAL_LIBRARIES: usize = 64;
 
+/// Largest companion image read, in bytes; larger files are skipped.
 pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];

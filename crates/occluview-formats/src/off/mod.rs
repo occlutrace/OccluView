@@ -1,4 +1,5 @@
 //! OFF reader for ASCII OFF and `OFF BINARY`, rejecting bytes after the declared elements.
+//! Both readers fan-triangulate polygons and skip faces with fewer than three corners.
 
 // Counts and coordinates are bounded by the admitted input before casting.
 #![allow(clippy::cast_possible_truncation)]
