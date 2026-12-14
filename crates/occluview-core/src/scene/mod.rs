@@ -96,8 +96,10 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated CPU and GPU memory for the layers. Geometry shared between layers is
-    /// counted for every layer, so the total over-counts shared meshes.
+    /// Estimated CPU and GPU memory for the layers, including the layer vector and
+    /// the wireframe index buffer of each non-empty triangle layer. Geometry and
+    /// overlays shared between layers are counted for every layer, so the total
+    /// over-counts shared data.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self

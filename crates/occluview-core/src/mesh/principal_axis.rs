@@ -102,9 +102,11 @@ pub(super) fn principal_frame(
 }
 
 const JACOBI_MAX_SWEEPS: usize = 64;
-/// Off-diagonal sum counted as converged, in mm^2.
+
+/// Sum of the three off-diagonal magnitudes at or below which a sweep stops, in mm^2.
 const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
-/// Pair magnitude below which the rotation is skipped, in mm^2.
+
+/// Off-diagonal magnitude at or below which the Jacobi rotation is skipped, in mm^2.
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
 /// Cyclic Jacobi solver for a symmetric 3x3 matrix.

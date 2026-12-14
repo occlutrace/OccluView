@@ -18,7 +18,7 @@ pub struct ScenePickHit {
 }
 
 impl Scene {
-    /// Nearest visible triangle along a world-space ray.
+    /// Hit point on the nearest visible triangle along a world-space ray.
     #[must_use]
     pub fn pick_ray(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
@@ -26,7 +26,8 @@ impl Scene {
 
     /// Nearest visible triangle along a world-space ray, with hit details.
     ///
-    /// Returns `None` for a non-finite origin or direction, a zero-length direction, or no visible triangle.
+    /// Returns `None` for a non-finite origin or direction, a zero-length
+    /// direction, or no visible triangle.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
         let direction = normalized_ray(origin, direction)?;
@@ -38,7 +39,8 @@ impl Scene {
             .min_by(|left, right| left.distance.total_cmp(&right.distance))
     }
 
-    /// Pick a visible triangle on one layer, ignoring every other layer, so a nearer scan cannot steal the placement.
+    /// Pick a visible triangle on one layer, ignoring every other layer, so a
+    /// nearer scan cannot steal the placement.
     ///
     /// Returns `None` for an unknown layer id, a hidden or point-cloud layer, a
     /// non-finite origin or direction, or a zero-length direction.
