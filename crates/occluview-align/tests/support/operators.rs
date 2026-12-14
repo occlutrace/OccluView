@@ -1,5 +1,6 @@
 //! Synthetic geometry operators; areas are measured independently from triangle
 //! sums. Clipping follows Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
+
 use super::arch::{self};
 use super::{NoiseSpec, Rng, SyntheticMesh};
 use glam::DVec3;
@@ -38,6 +39,7 @@ pub fn crop_by_area(mesh: &SyntheticMesh, fraction: f64, window: CropWindow) -> 
     }
     window_crop(mesh, min, max, lo.midpoint(hi), window)
 }
+
 fn window_crop(
     mesh: &SyntheticMesh,
     min: f64,
@@ -63,11 +65,13 @@ fn window_crop(
         }
     }
 }
+
 #[derive(Clone, Copy)]
 struct Corner {
     p: DVec3,
     uv: [f64; 2],
 }
+
 fn clip(mesh: &SyntheticMesh, min: f64, max: f64) -> SyntheticMesh {
     let mut out = SyntheticMesh {
         positions: Vec::new(),
@@ -153,6 +157,7 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     }
     out
 }
+
 /// Rebuild at about `factor` times the triangle density; `factor == 1` returns a
 /// 193x47 remesh.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
@@ -202,6 +207,7 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     }
     out
 }
+
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;
     let base = p.floor();
@@ -226,6 +232,7 @@ fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     }
     value / norm.sqrt()
 }
+
 /// Reverse every triangle, or every fourth triangle when `mixed`.
 pub fn invert_winding(mesh: &SyntheticMesh, mixed: bool) -> SyntheticMesh {
     let mut out = mesh.clone();
@@ -236,6 +243,7 @@ pub fn invert_winding(mesh: &SyntheticMesh, mixed: bool) -> SyntheticMesh {
     }
     out
 }
+
 pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for x in &mut out.positions {
@@ -262,6 +270,7 @@ pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     }
     mask
 }
+
 /// Lift the one-sided `fraction` region by `lift_mm` along +z.
 pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> SyntheticMesh {
     let patch = crop_by_area(mesh, fraction, CropWindow::OneSided);
@@ -278,6 +287,7 @@ pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> Synth
     }
     out
 }
+
 /// Append `copies - 1` translated copies along x at `pitch_mm`.
 pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
@@ -290,6 +300,7 @@ pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> Synth
     }
     out
 }
+
 /// Replace the requested measured area by a disconnected unrelated patch.
 pub fn outliers(mesh: &SyntheticMesh, fraction: f64, seed: u64) -> SyntheticMesh {
     let mut out = crop_by_area(mesh, 1. - fraction, CropWindow::Centered);
@@ -308,6 +319,7 @@ pub fn outliers(mesh: &SyntheticMesh, fraction: f64, seed: u64) -> SyntheticMesh
     out.append(&patch);
     out
 }
+
 /// Unrelated outer handle with measured area ten times the gum surface.
 pub fn outer_extent(shell: &SyntheticMesh, gum_area: f64) -> SyntheticMesh {
     let mut out = shell.clone();
@@ -336,6 +348,7 @@ pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     };
     [arch::dental_arch(&sparse), arch::dental_arch(&dense)]
 }
+
 pub fn twin_surfaces(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut twin = mesh.clone();
     let mut outer = mesh.clone();

@@ -91,12 +91,7 @@ impl SculptSession {
             return None;
         }
         // A midpoint can lengthen the survivor's other edges; check them at the landing point.
-        let mid = (self.group_v(a) + self.group_v(b)) * 0.5;
-        let mid = DVec3::new(
-            mid.x as f32 as f64,
-            mid.y as f32 as f64,
-            mid.z as f32 as f64,
-        );
+        let mid = stored_position((self.group_v(a) + self.group_v(b)) * 0.5);
         if !mid.is_finite() {
             return None;
         }

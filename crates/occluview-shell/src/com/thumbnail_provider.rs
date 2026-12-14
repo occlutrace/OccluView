@@ -36,7 +36,7 @@ use super::{
 use crate::deferred_source::{DeferredSource, SourceToken};
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
-    ShellDiagnosticAdapter, Component, ShellDiagnosticErrorClass,
+    ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticErrorClass,
     ShellDiagnosticOutcome, ShellDiagnosticStage, elapsed_ms_since, prepare_shell_diagnostics,
     record_event, record_shell_failure,
 };
@@ -137,7 +137,7 @@ impl ThumbnailProvider {
                 #[cfg(feature = "diagnostic-logs")]
                 if bitmap.is_ok() {
                     record_event(
-                        Component::Thumbnail,
+                        ShellDiagnosticComponent::Thumbnail,
                         ShellDiagnosticStage::BitmapPublish,
                         ShellDiagnosticOutcome::Completed,
                         ShellDiagnosticAdapter::NotObserved,
@@ -145,7 +145,7 @@ impl ThumbnailProvider {
                     );
                 } else {
                     record_shell_failure(
-                        Component::Thumbnail,
+                        ShellDiagnosticComponent::Thumbnail,
                         ShellDiagnosticStage::BitmapPublish,
                         ShellDiagnosticAdapter::NotObserved,
                         ShellDiagnosticErrorClass::Windows,
@@ -157,7 +157,7 @@ impl ThumbnailProvider {
             ThumbnailAttempt::TransientFailure => {
                 #[cfg(feature = "diagnostic-logs")]
                 record_shell_failure(
-                    Component::Thumbnail,
+                    ShellDiagnosticComponent::Thumbnail,
                     ShellDiagnosticStage::Render,
                     ShellDiagnosticAdapter::NotObserved,
                     ShellDiagnosticErrorClass::Transient,
@@ -328,7 +328,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 prepare_shell_diagnostics();
                 #[cfg(feature = "diagnostic-logs")]
                 record_event(
-                    Component::Thumbnail,
+                    ShellDiagnosticComponent::Thumbnail,
                     ShellDiagnosticStage::Activation,
                     ShellDiagnosticOutcome::Started,
                     ShellDiagnosticAdapter::NotObserved,
@@ -337,7 +337,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 if phbmp.is_null() || pdwalpha.is_null() {
                     #[cfg(feature = "diagnostic-logs")]
                     record_shell_failure(
-                        Component::Thumbnail,
+                        ShellDiagnosticComponent::Thumbnail,
                         ShellDiagnosticStage::ComReturn,
                         ShellDiagnosticAdapter::NotObserved,
                         ShellDiagnosticErrorClass::Windows,
@@ -359,7 +359,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 #[cfg(feature = "diagnostic-logs")]
                 if result.is_ok() {
                     record_event(
-                        Component::Thumbnail,
+                        ShellDiagnosticComponent::Thumbnail,
                         ShellDiagnosticStage::ComReturn,
                         ShellDiagnosticOutcome::Completed,
                         ShellDiagnosticAdapter::NotObserved,
@@ -367,7 +367,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                     );
                 } else {
                     record_shell_failure(
-                        Component::Thumbnail,
+                        ShellDiagnosticComponent::Thumbnail,
                         ShellDiagnosticStage::ComReturn,
                         ShellDiagnosticAdapter::NotObserved,
                         ShellDiagnosticErrorClass::Transient,

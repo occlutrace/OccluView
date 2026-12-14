@@ -22,8 +22,9 @@ pub use material::{DEFAULT_COLORED_MESH_TINT, DEFAULT_UNTEXTURED_MESH_TINT};
 pub use mesh_entry::{OverlayKind, SceneMesh};
 pub use picking::ScenePickHit;
 
-use crate::Aabb;
 use glam::{Affine3A, Vec3};
+
+use crate::Aabb;
 
 /// Ordered meshes plus scene-wide display state.
 #[derive(Clone, Debug)]

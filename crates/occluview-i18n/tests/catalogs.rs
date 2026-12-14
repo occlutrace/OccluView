@@ -591,3 +591,97 @@ fn cut_to_new_layer_status_names_a_new_layer() {
         .expect("message is present");
     assert!(french.contains("vers un nouveau calque"), "{french}");
 }
+
+#[test]
+fn french_contact_balance_area_agrees_with_surface() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("contact-stats-balance-hover")
+        .expect("message is present");
+    assert!(text.contains("Surface de contact divisée"), "{text}");
+    assert!(!text.contains("Aire de contact divisé"), "{text}");
+}
+
+#[test]
+fn lasso_armed_hint_names_the_start_click() {
+    let spanish = Catalog::build("es")
+        .expect("es catalog builds")
+        .text("sculpt-lasso-armed")
+        .expect("message is present");
+    assert!(spanish.contains("clic en el punto inicial"), "{spanish}");
+    let french = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("sculpt-lasso-armed")
+        .expect("message is present");
+    assert!(french.contains("clic sur le point de départ"), "{french}");
+}
+
+#[test]
+fn italian_contact_copy_names_depth_not_force() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let marks = catalog
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("profondità del contatto"), "{marks}");
+    assert!(!marks.contains("intensità"), "{marks}");
+    let flatten = catalog
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("distribuzione della profondità"), "{flatten}");
+    assert!(!flatten.contains("forza"), "{flatten}");
+}
+
+#[test]
+fn brazilian_contact_copy_names_depth_not_force() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    let marks = catalog
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("profundidade do contato"), "{marks}");
+    assert!(!marks.contains("intensidade"), "{marks}");
+    let flatten = catalog
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("distribuição da profundidade"), "{flatten}");
+    assert!(!flatten.contains("força"), "{flatten}");
+}
+
+#[test]
+fn italian_and_brazilian_ui_scale_use_a_decimal_comma() {
+    for tag in ["it", "pt-BR"] {
+        let text = Catalog::build(tag)
+            .expect("catalog builds")
+            .text("settings-scale-hint")
+            .expect("message is present");
+        assert!(text.contains("1,0"), "{tag}: {text}");
+        assert!(!text.contains("1.0"), "{tag}: {text}");
+    }
+}
+
+#[test]
+fn brazilian_layer_state_adjectives_agree_with_camada() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    let opaque = catalog
+        .format("layer-opaque-again", Some(&args(&[("label", "L")])))
+        .expect("message is present");
+    let translucent = catalog
+        .format("layer-translucent", Some(&args(&[("label", "L")])))
+        .expect("message is present");
+    assert!(opaque.starts_with("Opaca de novo"), "{opaque}");
+    assert!(translucent.starts_with("Translúcida:"), "{translucent}");
+    for text in [&opaque, &translucent] {
+        assert!(!text.starts_with("Opaco"), "{text}");
+        assert!(!text.starts_with("Translúcido"), "{text}");
+    }
+}
+
+#[test]
+fn italian_gpu_retry_uses_second_person() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("gpu-retry-status")
+        .expect("message is present");
+    assert!(text.contains("salva il lavoro e riavvia OccluView"), "{text}");
+    assert!(!text.contains("salvare"), "{text}");
+    assert!(!text.contains("riavviare"), "{text}");
+}

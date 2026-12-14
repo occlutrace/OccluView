@@ -1,11 +1,22 @@
-//! Opt-in, privacy-safe lifecycle diagnostics for the Windows shell hosts.
-//! Events carry only fixed fields; a bundle must never collect scan names, paths,
-//! mesh data, driver strings or error text.
+//! Opt-in lifecycle log for the Windows shell hosts.
+//!
+//! The log is `%LOCALAPPDATA%Low\OccluView\diagnostics\shell-events.jsonl`: one
+//! JSON object per line with a fixed set of fields and enum strings. Scan names,
+//! paths, mesh data, driver strings and error text are not written; a failure is
+//! reduced to an error class. Key names and values are the log schema, so keep
+//! them compatible with existing readers.
+//!
+//! A registry DWORD of 1 under `Software\OccluTrace\OccluView\Diagnostics`
+//! (`ShellEventLogEnabled`, or the legacy `PreviewFailureLogEnabled`) enables
+//! the writer when a host next starts a preview or thumbnail request. The switch
+//! is rechecked for every queued event, so switching it off discards pending
+//! events. Delivery is best effort: events are dropped when the queue is full or
+//! the host exits before the writer drains it.
+// The Win32 registry and known-folder calls are the FFI boundary; every unsafe block below carries a SAFETY comment.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
+// Test builds compile this module on every host, but the shell hosts that construct these events are Windows-only.
 #![cfg_attr(test, allow(dead_code))]
 
-use crate::ShellError;
-use occluview_render::RenderError;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
@@ -13,6 +24,9 @@ use std::time::Instant;
 
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 use std::sync::{mpsc, Mutex, OnceLock};
+
+use occluview_render::RenderError;
+
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 use windows::core::{w, PCWSTR};
 #[cfg(all(windows, feature = "diagnostic-logs"))]
@@ -25,13 +39,19 @@ use windows::Win32::System::Registry::{
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppDataLow, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
 
+use crate::ShellError;
+
+/// Ceiling for the log file, in bytes. Each host checks it before a write, so
+/// two hosts appending to the same file can overshoot by one line each.
 const MAX_DIAGNOSTIC_LOG_BYTES: u64 = 64 * 1024;
+/// Events buffered for the writer thread; new events are dropped while it is full.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_QUEUE_CAPACITY: usize = 16;
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_REGISTRY_KEY: PCWSTR = w!("Software\\OccluTrace\\OccluView\\Diagnostics");
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("ShellEventLogEnabled");
+/// Older switch name, still read for installations that set only this value.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const LEGACY_DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("PreviewFailureLogEnabled");
 #[cfg(all(windows, feature = "diagnostic-logs"))]
@@ -40,12 +60,12 @@ const ERROR_SUCCESS: u32 = 0;
 const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Component {
+pub(crate) enum ShellDiagnosticComponent {
     Preview,
     Thumbnail,
 }
 
-impl Component {
+impl ShellDiagnosticComponent {
     const fn as_str(self) -> &'static str {
         match self {
             Self::Preview => "preview",
@@ -145,7 +165,7 @@ impl ShellDiagnosticErrorClass {
 pub(crate) struct ShellDiagnosticEvent {
     timestamp_unix_ms: u128,
     process_id: u32,
-    component: Component,
+    component: ShellDiagnosticComponent,
     stage: ShellDiagnosticStage,
     outcome: ShellDiagnosticOutcome,
     adapter: ShellDiagnosticAdapter,
@@ -155,7 +175,7 @@ pub(crate) struct ShellDiagnosticEvent {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ShellDiagnosticEventInput {
-    pub(crate) component: Component,
+    pub(crate) component: ShellDiagnosticComponent,
     pub(crate) stage: ShellDiagnosticStage,
     pub(crate) adapter: ShellDiagnosticAdapter,
     pub(crate) elapsed_ms: u64,
@@ -202,12 +222,8 @@ impl ShellDiagnosticEvent {
         }
     }
 
-    #[cfg(test)]
+    /// One JSON line of fixed fields; keys and enum strings are the log schema.
     pub(crate) fn json_line(self) -> String {
-        self.json_line_inner()
-    }
-
-    fn json_line_inner(self) -> String {
         format!(
             concat!(
                 "{{\"timestamp_unix_ms\":{},\"pid\":{},\"component\":\"{}\",",
@@ -227,6 +243,7 @@ impl ShellDiagnosticEvent {
     }
 }
 
+/// Classify an error for the log; the message itself is never recorded.
 const fn error_class_for_shell_error(error: &ShellError) -> ShellDiagnosticErrorClass {
     match error {
         ShellError::Render(RenderError::ReadbackTimeout { .. }) => {
@@ -238,10 +255,12 @@ const fn error_class_for_shell_error(error: &ShellError) -> ShellDiagnosticError
     }
 }
 
+/// Milliseconds since `started`, saturating at `u64::MAX`.
 pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
+/// Append one line unless the file is at its ceiling; a full file is a no-op.
 fn append_diagnostic_line(path: &Path, line: &str) -> std::io::Result<()> {
     let line_len = u64::try_from(line.len()).unwrap_or(MAX_DIAGNOSTIC_LOG_BYTES);
     if line_len > MAX_DIAGNOSTIC_LOG_BYTES {
@@ -259,6 +278,7 @@ fn append_diagnostic_line(path: &Path, line: &str) -> std::io::Result<()> {
     log.write_all(line.as_bytes())
 }
 
+/// Only a DWORD value of exactly 1 enables the switch.
 const fn diagnostic_switch_enabled(value: Option<u32>) -> bool {
     matches!(value, Some(1))
 }
@@ -268,6 +288,7 @@ static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<ShellDiagnosticEvent>> = Onc
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 static DIAGNOSTIC_WRITER_INIT: OnceLock<Mutex<()>> = OnceLock::new();
 
+/// Start the writer thread when a diagnostic switch is enabled; otherwise does nothing.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn prepare_shell_diagnostics() {
     let _ = diagnostic_sender();
@@ -276,7 +297,7 @@ pub(crate) fn prepare_shell_diagnostics() {
 /// Queue a fixed lifecycle event; no I/O on the COM callback.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_event(
-    component: Component,
+    component: ShellDiagnosticComponent,
     stage: ShellDiagnosticStage,
     outcome: ShellDiagnosticOutcome,
     adapter: ShellDiagnosticAdapter,
@@ -294,10 +315,11 @@ pub(crate) fn record_event(
     ));
 }
 
+/// Queue a failure event, reduced to its class; the error message is not recorded.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_error(
     error: &ShellError,
-    component: Component,
+    component: ShellDiagnosticComponent,
     stage: ShellDiagnosticStage,
     adapter: ShellDiagnosticAdapter,
     elapsed_ms: u64,
@@ -311,9 +333,10 @@ pub(crate) fn record_shell_error(
     );
 }
 
+/// Queue a failure event with a caller-chosen error class.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_failure(
-    component: Component,
+    component: ShellDiagnosticComponent,
     stage: ShellDiagnosticStage,
     adapter: ShellDiagnosticAdapter,
     error_class: ShellDiagnosticErrorClass,
@@ -385,7 +408,7 @@ fn write_shell_event(event: ShellDiagnosticEvent) {
         .join("OccluView")
         .join("diagnostics")
         .join("shell-events.jsonl");
-    let _ = append_diagnostic_line(&log, &event.json_line_inner());
+    let _ = append_diagnostic_line(&log, &event.json_line());
 }
 
 #[cfg(all(windows, feature = "diagnostic-logs"))]
@@ -477,8 +500,9 @@ fn local_app_data_low_directory() -> Option<std::path::PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::time::Duration;
+
+    use super::*;
 
     #[test]
     fn timeout_event_is_fixed_field_and_has_no_error_text() {
@@ -487,7 +511,7 @@ mod tests {
         });
         let event = ShellDiagnosticEvent::failure(
             ShellDiagnosticEventInput {
-                component: Component::Preview,
+                component: ShellDiagnosticComponent::Preview,
                 stage: ShellDiagnosticStage::Render,
                 adapter: ShellDiagnosticAdapter::Fallback,
                 elapsed_ms: 2000,
@@ -522,7 +546,7 @@ mod tests {
         std::fs::write(&log, vec![b'x'; seed_len]).expect("seed bounded diagnostic log");
         let event = ShellDiagnosticEvent::normal(
             ShellDiagnosticEventInput {
-                component: Component::Thumbnail,
+                component: ShellDiagnosticComponent::Thumbnail,
                 stage: ShellDiagnosticStage::ComReturn,
                 adapter: ShellDiagnosticAdapter::NotObserved,
                 elapsed_ms: 1,
@@ -536,12 +560,8 @@ mod tests {
 
         append_diagnostic_line(&log, &event.json_line()).expect("full log is a no-op");
 
-        assert_eq!(
-            std::fs::metadata(&log)
-                .expect("bounded diagnostic log metadata")
-                .len(),
-            MAX_DIAGNOSTIC_LOG_BYTES - 1
-        );
+        let contents = std::fs::read(&log).expect("read bounded diagnostic log");
+        assert_eq!(contents, vec![b'x'; seed_len]);
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -550,5 +570,110 @@ mod tests {
         assert!(!diagnostic_switch_enabled(None));
         assert!(!diagnostic_switch_enabled(Some(0)));
         assert!(diagnostic_switch_enabled(Some(1)));
+    }
+
+    fn temporary_log(label: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!(
+            "occluview-shell-diagnostics-{}-{}-{}",
+            std::process::id(),
+            label,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+        ));
+        let log = root.join("shell-events.jsonl");
+        (root, log)
+    }
+
+    #[test]
+    fn append_accepts_a_line_that_exactly_fills_the_cap() {
+        let (root, log) = temporary_log("cap_fill");
+        let line_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
+            .expect("diagnostic log ceiling fits in usize");
+        let line = format!("{}\n", "y".repeat(line_len - 1));
+
+        append_diagnostic_line(&log, &line).expect("line at the cap is appended");
+
+        assert_eq!(
+            std::fs::read(&log).expect("read full diagnostic log"),
+            line.as_bytes()
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn append_drops_a_line_larger_than_the_cap_without_creating_the_log() {
+        let (root, log) = temporary_log("cap_overflow");
+        let line_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
+            .expect("diagnostic log ceiling fits in usize");
+        let line = "z".repeat(line_len + 1);
+
+        append_diagnostic_line(&log, &line).expect("oversized line is dropped");
+
+        assert!(!log.exists(), "an oversized line must not create the log");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn error_class_separates_deadline_renderer_format_and_platform_errors() {
+        let cases = [
+            (
+                ShellError::Render(RenderError::ReadbackTimeout {
+                    timeout: Duration::from_secs(1),
+                }),
+                ShellDiagnosticErrorClass::Deadline,
+            ),
+            (
+                ShellError::Render(RenderError::NoAdapter),
+                ShellDiagnosticErrorClass::Renderer,
+            ),
+            (
+                ShellError::Format(occluview_formats::FormatError::Unsupported {
+                    extension: "xyz".to_string(),
+                }),
+                ShellDiagnosticErrorClass::Format,
+            ),
+            (
+                ShellError::Platform("the shell call failed".to_string()),
+                ShellDiagnosticErrorClass::Windows,
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error_class_for_shell_error(&error), expected);
+        }
+    }
+
+    #[test]
+    fn diagnostic_events_keep_a_fixed_privacy_safe_shape() {
+        let event = ShellDiagnosticEvent::normal(
+            ShellDiagnosticEventInput {
+                component: ShellDiagnosticComponent::Preview,
+                stage: ShellDiagnosticStage::BitmapPublish,
+                adapter: ShellDiagnosticAdapter::Hardware,
+                elapsed_ms: 18,
+            },
+            ShellDiagnosticOutcome::Completed,
+            ShellDiagnosticProcess {
+                timestamp_unix_ms: 1_725_000_001,
+                process_id: 42,
+            },
+        )
+        .json_line();
+        let parsed: serde_json::Value =
+            serde_json::from_str(&event).expect("diagnostic JSON parses");
+
+        for (field, expected) in [
+            ("component", "preview"),
+            ("stage", "bitmap_publish"),
+            ("outcome", "completed"),
+            ("adapter", "hardware"),
+        ] {
+            assert_eq!(parsed[field], expected);
+        }
+        assert_eq!(parsed["elapsed_ms"], 18);
+        for field in ["path", "filename", "driver", "error"] {
+            assert!(parsed.get(field).is_none(), "diagnostics omit {field}");
+        }
     }
 }

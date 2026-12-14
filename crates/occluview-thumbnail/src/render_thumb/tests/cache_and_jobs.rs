@@ -445,6 +445,7 @@ fn a_timed_out_worker_keeps_its_lane_until_it_really_finishes() {
         "the lane comes back once the worker really finishes"
     );
 }
+
 #[test]
 fn file_preflight_returns_only_file_metadata_and_cache_identity() {
     let path = fixtures::write_temp_fixture("obj", b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
@@ -609,23 +610,23 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
         background: [0; 4],
     };
     let run_count = Arc::new(AtomicUsize::new(0));
-    let (leader_entered_render, leader_registered) = std::sync::mpsc::channel::<()>();
+    let (leader_in_render_tx, leader_in_render_rx) = std::sync::mpsc::channel::<()>();
     let (release_leader, wait_for_release) = std::sync::mpsc::channel::<()>();
     let leader_key = key.clone();
     let leader_count = run_count.clone();
     let leader = thread::spawn(move || {
         render_coalesced_thumbnail(leader_key, Duration::from_millis(250), move || {
             leader_count.fetch_add(1, Ordering::SeqCst);
-            let _ = leader_entered_render.send(());
+            let _ = leader_in_render_tx.send(());
             let _ = wait_for_release.recv();
             ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4])
         })
     });
-    leader_registered
+    leader_in_render_rx
         .recv()
         .expect("leader should enter its render closure");
 
-    let (follower_waiting, wait_for_follower) = std::sync::mpsc::channel::<()>();
+    let (follower_waiting_tx, follower_waiting_rx) = std::sync::mpsc::channel::<()>();
     let follower_key = key;
     let follower_count = run_count.clone();
     let follower = thread::spawn(move || {
@@ -637,11 +638,11 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
                 ThumbnailAttempt::Bitmap(vec![5, 6, 7, 8])
             },
             move || {
-                let _ = follower_waiting.send(());
+                let _ = follower_waiting_tx.send(());
             },
         )
     });
-    wait_for_follower
+    follower_waiting_rx
         .recv()
         .expect("duplicate request should join the in-flight render");
     let _ = release_leader.send(());
@@ -664,20 +665,20 @@ fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplica
     let run_count = Arc::new(AtomicUsize::new(0));
 
     // The in-flight entry exists before the render closure runs.
-    let (leader_entered_render, leader_registered) = std::sync::mpsc::channel::<()>();
+    let (leader_in_render_tx, leader_in_render_rx) = std::sync::mpsc::channel::<()>();
     let (release_leader, wait_for_release) = std::sync::mpsc::channel::<()>();
     let leader_key = key.clone();
     let leader_count = run_count.clone();
     let leader = thread::spawn(move || {
         render_coalesced_thumbnail(leader_key, Duration::from_millis(250), move || {
             leader_count.fetch_add(1, Ordering::SeqCst);
-            let _ = leader_entered_render.send(());
+            let _ = leader_in_render_tx.send(());
             let _ = wait_for_release.recv();
             ThumbnailAttempt::Bitmap(vec![9, 8, 7, 6])
         })
     });
 
-    leader_registered
+    leader_in_render_rx
         .recv()
         .expect("leader should enter its render closure and register the in-flight entry");
     let follower_key = key.clone();
