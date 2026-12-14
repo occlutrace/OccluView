@@ -7,9 +7,16 @@ use super::cluster::{
     ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
 
+/// Bytes in the fixed header.
 pub(super) const STL_HEADER_SIZE: usize = 80;
-pub(super) const STL_COUNT_SIZE: usize = 4;
-pub(super) const STL_TRIANGLE_SIZE: usize = 50;
+
+/// Bytes in the little-endian triangle count.
+const STL_COUNT_SIZE: usize = 4;
+
+/// Bytes in one triangle record.
+const STL_TRIANGLE_SIZE: usize = 50;
+
+/// Offset of the first triangle record.
 pub(super) const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
 /// Read a binary STL surrogate; a cluster with no surface returns `Err(Deferred)`.

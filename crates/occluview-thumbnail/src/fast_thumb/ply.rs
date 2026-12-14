@@ -3,7 +3,7 @@ use occluview_formats::ply::header::{self, Format as PlyFormat, Property, Scalar
 use occluview_formats::FormatError;
 
 use super::cluster::{sample_stride, FAST_POINT_CLOUD_TARGET};
-use super::parse_color_channel;
+use super::{parse_color_channel, push_finite_point};
 
 /// Read a PLY point cloud; surface PLYs and unsupported vertex layouts return
 /// `Err(Deferred)`.
@@ -161,10 +161,7 @@ fn fast_ply_ascii_vertices(
         if let Some(color) = parse_ply_ascii_color(tokens.as_slice(), layout)? {
             vertex = vertex.with_color(color);
         }
-        // A non-finite position would poison framing, so keep only finite points.
-        if vertex.position.iter().all(|value| value.is_finite()) {
-            let _ = builder.push_vertex(vertex);
-        }
+        push_finite_point(builder, vertex);
     }
     Ok(())
 }
@@ -258,10 +255,7 @@ fn fast_ply_binary_vertices(
                 255,
             ]);
         }
-        // A non-finite position would poison framing, so keep only finite points.
-        if vertex.position.iter().all(|value| value.is_finite()) {
-            let _ = builder.push_vertex(vertex);
-        }
+        push_finite_point(builder, vertex);
     }
     Ok(())
 }
