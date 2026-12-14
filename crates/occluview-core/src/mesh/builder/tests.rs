@@ -75,6 +75,27 @@ fn the_byte_budget_admits_its_limit_and_refuses_one_byte_less() {
 }
 
 #[test]
+fn an_over_budget_vertex_returns_the_last_stored_index() {
+    let mut empty = MeshBuilder::new().from_input_of(0);
+    assert_eq!(empty.push_vertex(Vertex::at(Vec3::ZERO)), 0);
+
+    let mut builder = MeshBuilder::new().from_input_of(3);
+    assert_eq!(builder.push_vertex(Vertex::at(Vec3::ZERO)), 0);
+    assert_eq!(
+        builder.push_vertex(Vertex::at(Vec3::X)),
+        0,
+        "the dropped vertex repeats the last stored index"
+    );
+    assert!(
+        matches!(
+            builder.build(),
+            Err(CoreError::MeshOutgrewItsSource { .. })
+        ),
+        "a dropped vertex must fail finalization"
+    );
+}
+
+#[test]
 fn a_builder_with_no_source_has_no_budget() {
     let mut builder = MeshBuilder::new();
     for _ in 0..10_000 {
@@ -97,6 +118,20 @@ fn preview_build_keeps_authored_normals_and_skips_the_principal_frame() {
         .iter()
         .all(|vertex| vertex.normal == [0.0, 1.0, 0.0]));
     assert!(mesh.principal_frame_cached().is_none());
+}
+
+#[test]
+fn a_point_cloud_builder_ignores_pushed_indices() {
+    let mut builder = MeshBuilder::new().as_point_cloud();
+    builder.push_vertex(Vertex::at(Vec3::ZERO));
+    builder.push_vertex(Vertex::at(Vec3::X));
+    builder.push_triangle(0, 1, 7);
+    let mesh = builder
+        .build()
+        .expect("point clouds skip triangle validation");
+    assert!(mesh.is_point_cloud());
+    assert!(mesh.indices().is_empty());
+    assert_eq!(mesh.vertices().len(), 2);
 }
 
 fn corner_mesh() -> MeshBuilder {
