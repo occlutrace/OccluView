@@ -226,6 +226,28 @@ fn full_queue_still_coalesces_a_compatible_latest_travel_sample() {
 }
 
 #[test]
+fn a_queued_wall_prime_is_replaced_in_place_and_an_open_stroke_refuses_a_new_one() {
+    let queue = SculptCommandQueue::new();
+    assert!(queue.push_prime_wall_region(DVec3::ZERO, 1.0, 8));
+    assert!(queue.push_prime_wall_region(DVec3::new(2.0, 0.0, 0.0), 2.0, 16));
+    {
+        let state = queue.state.lock().expect("queue state");
+        assert_eq!(state.commands.len(), 1, "a warm-up occupies one slot");
+        assert!(matches!(
+            state.commands.front(),
+            Some(SculptCommand::PrimeWallRegion { center, radius_mm, budget })
+                if *center == DVec3::new(2.0, 0.0, 0.0) && *radius_mm == 2.0 && *budget == 16
+        ));
+    }
+
+    assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
+    assert!(
+        !queue.push_prime_wall_region(DVec3::ZERO, 1.0, 8),
+        "an open stroke must refuse a warm-up"
+    );
+}
+
+#[test]
 fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
     let queue = SculptCommandQueue::new();
     let stroke = dab();
@@ -297,4 +319,19 @@ fn a_rejected_new_ray_stroke_does_not_leave_a_phantom_open_stroke() {
         state.open_stroke.is_none(),
         "a rejected ray must not claim the next stroke id"
     );
+}
+
+#[test]
+fn shutdown_drops_queued_samples_and_refuses_new_pushes() {
+    let queue = SculptCommandQueue::new();
+    assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
+    queue.shutdown();
+
+    assert!(queue.is_idle(), "shutdown drops the queued sample");
+    assert!(
+        queue.next_command().is_none(),
+        "a shut-down queue releases no command"
+    );
+    assert!(!queue.push_ray_step(ray_step(1.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
+    assert!(!queue.push_finish(), "shutdown refuses the finish marker");
 }

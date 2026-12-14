@@ -64,7 +64,7 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
     }
 }
 
-// Exact brush settings only; an epsilon could change the operation or strength.
+/// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
 #[allow(clippy::float_cmp)]
 pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
@@ -78,7 +78,7 @@ pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.clip_plane == b.clip_plane
 }
 
-// Rays coalesce when local origins are within 1e-3 mm and normalized directions have a dot product of at least 1 - 1e-6.
+/// Whether two samples coalesce: origins within 1e-3 mm and a direction dot product of at least 1 - 1e-6; zero directions do not match.
 pub(crate) fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
@@ -97,6 +97,7 @@ enum SculptCommand {
     BreakPath {
         stroke_id: u64,
     },
+    /// Warm the wall cache around a local-millimeter center, within a local-millimeter radius, up to `budget` brush-grid groups.
     PrimeWallRegion {
         center: DVec3,
         radius_mm: f64,
@@ -486,13 +487,15 @@ impl WorkerState {
 pub(crate) struct SculptCompletion {
     pub(crate) before: Arc<Mesh>,
     pub(crate) mesh: Arc<Mesh>,
-    /// Display revision sealed by this stroke; later dabs still need restoration.
+    /// Display revision after this stroke's commit; the uncommitted flag clears only while it is current.
     pub(crate) geometry_revision: u64,
 }
 
 /// Sparse live update accumulated by the worker between UI frames.
 pub(crate) struct SculptUpdate {
+    /// Vertex ids to re-upload; unsorted and not deduplicated.
     pub(crate) touched: Vec<usize>,
+    /// Re-read and upload the whole live geometry instead of `touched`.
     pub(crate) full_sync: bool,
 }
 
@@ -616,11 +619,12 @@ impl SculptWorker {
         accepted
     }
 
+    /// Queue a break in the swept pointer path; `false` only when the queue is full or shut down.
     pub(crate) fn try_break_ray_path(&self) -> bool {
         self.queue.push_break_path()
     }
 
-    /// Warm a bounded opposite-wall cache from the idle hover cursor.
+    /// Warm a bounded opposite-wall cache from the idle hover cursor; `false` for invalid arguments, an open stroke, a busy worker or a full queue.
     pub(crate) fn try_prime_wall_region(
         &self,
         center: DVec3,

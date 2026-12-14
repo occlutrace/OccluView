@@ -383,7 +383,7 @@ impl SceneContext<'_> {
         state.active_drag_sampling = false;
     }
 
-    pub(super) fn break_path(&mut self) {
+    fn break_path(&mut self) {
         if let Some(pending) = self
             .tools
             .sculpt
