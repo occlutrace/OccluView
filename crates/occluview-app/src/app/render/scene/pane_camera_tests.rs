@@ -1,8 +1,9 @@
-use super::test_support::{frame, input_app, key, secondary_button, sized_frame};
 use crate::app::OccluViewApp;
 use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::scene_loading::SceneLoadMode;
+
+use super::test_support::{frame, input_app, key, secondary_button, sized_frame};
 
 #[test]
 fn loads_scene_switches_resize_and_layout_changes_keep_the_camera_in_its_pane(

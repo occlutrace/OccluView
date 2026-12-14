@@ -186,7 +186,7 @@ impl SceneContext<'_> {
             })
         });
         self.scene_ui.log_skipped_tool_input(
-            super::super::state_ui::ToolGateState {
+            crate::app::state_ui::ToolGateState {
                 scene_key: self.scene_key,
                 active_scene_key: self.active_scene_key,
                 is_active: self.is_active,
