@@ -37,7 +37,7 @@ error-open-title = Cannot open file
 error-add-title = Cannot add file
 
 ## Help surface: section titles, control actions, contextual lines, dialog chrome.
-## Gesture names (key/mouse vocabulary) stay invariant by contract.
+## Gesture names here are the reference; translations may localize key and button names.
 
 help-title = Keyboard and mouse controls
 help-subtitle = The reference below matches the controls currently available in OccluView.
