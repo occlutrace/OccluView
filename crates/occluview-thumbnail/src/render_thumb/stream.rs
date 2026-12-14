@@ -29,12 +29,6 @@ pub struct ThumbnailJobReservation {
     request: ThumbnailRenderRequest,
 }
 
-/// Reserve one bounded stream thumbnail job before copying shell bytes.
-#[must_use]
-pub fn reserve_thumbnail_stream_job(timeout: Duration) -> Option<ThumbnailJobReservation> {
-    reserve_thumbnail_stream_job_for_request(ThumbnailRenderRequest::new(timeout))
-}
-
 /// Reserve one bounded stream thumbnail job for a prepared render request.
 #[must_use]
 pub fn reserve_thumbnail_stream_job_for_request(
@@ -77,7 +71,7 @@ pub fn render_thumbnail_or_placeholder_with_timeout(
 
 /// Render shared stream bytes with a bounded wait and placeholder fallback.
 #[must_use]
-pub fn render_thumbnail_shared_or_placeholder_with_timeout(
+fn render_thumbnail_shared_or_placeholder_with_timeout(
     extension: Option<String>,
     bytes: Arc<[u8]>,
     spec: ThumbnailSpec,
@@ -176,6 +170,8 @@ fn try_render_thumbnail_shared_impl(
     thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")
 }
 
+/// Worker body for one stream thumbnail: preflight, cache lookup, coalesced render.
+/// Sends exactly one `Finished` progress message. `prepare` lets a test block preflight.
 pub(super) fn render_stream_thumbnail_worker<F>(
     extension: Option<String>,
     bytes: Arc<[u8]>,
