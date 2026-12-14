@@ -8,7 +8,7 @@
 /// Point in the projected separator plane, in millimeters.
 pub(super) type Point2 = [f64; 2];
 
-/// Shoelace area in projected units; positive for a counter-clockwise rim.
+/// Shoelace area in square millimeters of the projected rim; positive for a counter-clockwise rim.
 pub(super) fn signed_polygon_area(points: &[Point2]) -> f64 {
     points
         .iter()
