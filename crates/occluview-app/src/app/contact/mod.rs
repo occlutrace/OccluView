@@ -1,4 +1,9 @@
-//! Application integration for contact readings and their viewport display.
+//! Contact readings for one viewport: open and close a pair, keep the reading
+//! in step with the scene, submit measurements, and turn answers into per-layer
+//! paint sources. The reading's state and worker live in `crate::contact`.
+//!
+//! The strip, details popover, and pointer readout live in `bar`, `details`, and
+//! `hover`.
 
 mod bar;
 mod details;
@@ -6,11 +11,12 @@ mod hover;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-#[path = "layout_tests.rs"]
 mod layout_tests;
 
 pub(in crate::app) use bar::occupied_contact_bar_rect;
 pub(in crate::app) use details::contact_details_rect;
+
+use std::sync::Arc;
 
 use eframe::egui;
 use occluview_contact::ContactLengthUnit;
@@ -19,7 +25,6 @@ use occluview_render::{
     ContactFieldTexels, ContactPaintSource, GpuMeshUniform, PreparedSceneSource,
     PreparedSceneTopology, PreparedSceneUpdate,
 };
-use std::sync::Arc;
 
 use super::SceneContext;
 use crate::app_settings::UnitDisplay;
@@ -112,7 +117,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Change the patch rule; the stored fields no longer describe the measurement.
+    /// Change the patch rule; stored fields are dropped and the reading is measured again.
     pub(super) fn set_contacts_flatten_patches(&mut self, next: bool) {
         if !self.tools.contacts.set_flatten_patches(next) {
             return;
@@ -452,7 +457,7 @@ fn contact_length_unit(unit: UnitDisplay) -> ContactLengthUnit {
 pub(super) fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
     match status {
         ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
-        // A held drag defers measurement until the pose is stable.
+        // A drag, a moved scene, or a discarded answer leaves a measurement owed.
         ContactStatus::Remeasuring => {
             crate::i18n::message_id!("contact-status-remeasuring-hint")
         }

@@ -1,7 +1,6 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
 use super::super::*;
-use super::details::contact_details_rect;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::contact::worker::{
@@ -704,40 +703,124 @@ fn escape_closes_the_details_popover_before_the_reading() {
     );
 }
 
-#[test]
-fn contact_details_stay_inside_a_narrow_viewport() {
-    let mut app = test_app("contact-details-narrow-viewport");
-    let mut scene = Scene::new();
-    for step in 0_u8..11 {
-        scene.add(SceneMesh::new(triangle(0.0, f32::from(step) * 0.1)));
-    }
-    let first = scene.meshes()[0].id();
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-
-    assert!(open_contacts_on(&mut app, first));
-    app.workspace.scenes[0].tools.contacts.toggle_details();
-    let ctx = egui::Context::default();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(260.0, 800.0));
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_response(ui.available_size(), egui::Sense::drag());
-            let _ = app
-                .active_context()
-                .expect("live test scene")
-                .show_contact_bar(ui, response.rect, &ctx);
-        },
+/// A square in the x-y plane at depth `z`, two triangles.
+fn square(z: f32) -> Mesh {
+    Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::new(0.0, 0.0, z)),
+            Vertex::at(Vec3::new(4.0, 0.0, z)),
+            Vertex::at(Vec3::new(4.0, 4.0, z)),
+            Vertex::at(Vec3::new(0.0, 4.0, z)),
+        ],
+        vec![0, 1, 2, 0, 2, 3],
     )
-    .drop_without_applying_deltas();
+    .expect("a square is a mesh")
+}
 
-    let details = contact_details_rect(&ctx, super::super::workspace::id::SceneKey::INITIAL)
-        .expect("details drawn");
+fn gap_readouts(output: &egui::FullOutput) -> usize {
+    output
+        .shapes
+        .iter()
+        .filter(|shape| {
+            matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text().contains('−'))
+        })
+        .count()
+}
+
+#[test]
+fn hovering_the_reading_panels_paints_no_field_readout() {
+    let mut app = test_app("contact-hover-panels");
+    let mut scene = Scene::new();
+    let subject = scene.add(SceneMesh::new(square(0.0)));
+    let subject_id = scene.meshes()[subject].id();
+    // The antagonist lies behind, so the subject's nearest surface is a gap.
+    scene.add(SceneMesh::new(square(-0.4)));
+    let mut camera = crate::viewer::home_camera_for_scene(&scene);
+    // The pair fills the viewport, so both panels cover measured triangles.
+    camera.zoom_by(0.3);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    app.workspace.scenes[0].render.camera = Some(camera);
+
+    assert!(open_contacts_on(&mut app, subject_id));
+    app.workspace.scenes[0].tools.contacts.toggle_details();
+    let request = pending(&app);
+    let worker = app.workspace.scenes[0]
+        .tools
+        .contacts
+        .worker()
+        .expect("a worker");
+    worker.publish_for_tests(ContactCompletion {
+        generation: worker.generation(),
+        request_id: request.request_id,
+        keys: request.keys,
+        outcome: ContactOutcome::Measured {
+            subject_signed_mm: vec![0.05; 4],
+            antagonist_signed_mm: vec![0.05; 4],
+            stats: ContactStats::default(),
+            diagnostics: ContactDiagnostics {
+                subject_verts: 4,
+                antagonist_verts: 4,
+                subject_measured: 4,
+                antagonist_measured: 4,
+                ..ContactDiagnostics::default()
+            },
+        },
+    });
+    let repaint_ctx = app.ui.repaint_ctx.clone();
+    app.active_context()
+        .expect("live test scene")
+        .drain_contacts_worker(&repaint_ctx);
     assert!(
-        viewport.contains_rect(details),
-        "the popover must narrow to the viewport: {details:?}"
+        !app.workspace.scenes[0].tools.contacts.fields().is_empty(),
+        "fixture: the reading is painted before the pointer is placed"
     );
-    assert!(details.height() > 0.0, "the popover must still draw");
+
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 800.0));
+    let ctx = egui::Context::default();
+    let mut frame = |pointer: Option<egui::Pos2>| {
+        ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                events: pointer.map(egui::Event::PointerMoved).into_iter().collect(),
+                ..Default::default()
+            },
+            |ui| {
+                let response = ui.allocate_response(ui.available_size(), egui::Sense::hover());
+                let mut scene = app.active_context().expect("live test scene");
+                let _ = scene.show_contact_bar(ui, response.rect, &ctx);
+                scene.show_contact_hover(ui, &response, &ctx);
+            },
+        )
+    };
+    frame(None).drop_without_applying_deltas();
+    let scene_key = super::super::workspace::id::SceneKey::INITIAL;
+    let bar = super::occupied_contact_bar_rect(&ctx, scene_key)
+        .expect("the strip publishes its rect");
+    let details = super::contact_details_rect(&ctx, scene_key)
+        .expect("the popover publishes its rect");
+
+    let over_strip = frame(Some(bar.center()));
+    assert_eq!(
+        gap_readouts(&over_strip),
+        0,
+        "the strip covers the pointer; no readout may name a hidden value"
+    );
+    over_strip.drop_without_applying_deltas();
+
+    let over_details = frame(Some(details.center()));
+    assert_eq!(
+        gap_readouts(&over_details),
+        0,
+        "the details popover covers the pointer; no readout may name a hidden value"
+    );
+    over_details.drop_without_applying_deltas();
+
+    let exposed = frame(Some(egui::pos2(viewport.center().x - 300.0, viewport.center().y)));
+    assert_eq!(
+        gap_readouts(&exposed),
+        1,
+        "control: away from both panels the pointer names its measured value once"
+    );
+    exposed.drop_without_applying_deltas();
 }
