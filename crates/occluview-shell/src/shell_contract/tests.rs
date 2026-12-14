@@ -1,12 +1,10 @@
-use std::collections::BTreeSet;
-use std::path::PathBuf;
-
-use roxmltree::{Document, Node};
-
 use super::{
     APP_EXE_NAME, DEDICATED_FILE_ICON_EXTENSIONS, OFFERED_ONLY_EXTENSIONS,
     PREVIEW_HANDLER_CATEGORY, SUPPORTED_EXTENSIONS, THUMBNAIL_PROVIDER_CATEGORY, owns_extension,
 };
+use roxmltree::{Document, Node};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 fn repo_file(path: &str) -> String {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -92,7 +90,7 @@ fn registry_string_value(registry: &str, key: &str, name: &str) -> Option<String
     None
 }
 
-fn progid_class(extension: &str) -> String {
+fn progid_extension(extension: &str) -> String {
     extension.to_ascii_uppercase()
 }
 
@@ -151,7 +149,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         occluview_formats::probe::by_extension(extension).is_some(),
         "Explorer must not advertise an extension without a reader: {extension}"
     );
-    let class = progid_class(extension);
+    let class = progid_extension(extension);
     let progid = format!("MeshFile.{class}");
     let progid_key = format!("Software\\Classes\\{progid}");
     let open_with_key = format!("Software\\Classes\\.{extension}\\OpenWithProgids");
@@ -207,6 +205,41 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
 fn explorer_open_with_and_icon_entries_match_the_reader_set() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    assert_eq!(
+        wix_variable(&wix, "ThumbnailProviderCategory"),
+        Some(THUMBNAIL_PROVIDER_CATEGORY.to_owned())
+    );
+    assert_eq!(
+        wix_variable(&wix, "PreviewHandlerCategory"),
+        Some(PREVIEW_HANDLER_CATEGORY.to_owned())
+    );
+    for (component, file) in [
+        ("cmpLicenseFile", "filLicenseFile"),
+        ("cmpNoticeFile", "filNoticeFile"),
+        ("cmpThirdPartyNotices", "filThirdPartyNotices"),
+        ("cmpThirdPartyNoticesNative", "filThirdPartyNoticesNative"),
+    ] {
+        assert!(wix_element_has_id(&wix, "Component", component));
+        assert!(wix_element_has_id(&wix, "File", file));
+        assert!(wix_element_has_id(&wix, "ComponentRef", component));
+    }
+    let removal = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "RemoveExistingProducts")
+        .expect("upgrade removal is scheduled");
+    assert_eq!(removal.attribute("After"), Some("InstallInitialize"));
+    let versions: Vec<_> = wix
+        .descendants()
+        .filter(|node| node.is_element() && node.tag_name().name() == "UpgradeVersion")
+        .collect();
+    assert!(versions.iter().any(
+        |node| node.attribute("Property") == Some("WIX_UPGRADE_DETECTED")
+            && node.attribute("IncludeMaximum") == Some("yes")
+    ));
+    assert!(versions.iter().any(|node| node.attribute("Property")
+        == Some("WIX_DOWNGRADE_DETECTED")
+        && node.attribute("OnlyDetect") == Some("yes")));
+
     for extension in SUPPORTED_EXTENSIONS {
         assert_supported_registry_entry(&wix, extension);
     }
@@ -280,7 +313,7 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
         let owned = owns_extension(extension);
         assert_eq!(
             registry_string_value(&manual, &dot_extension, "@"),
-            owned.then(|| format!("MeshFile.{}", progid_class(extension)))
+            owned.then(|| format!("MeshFile.{}", progid_extension(extension)))
         );
         if !owned {
             assert!(!registry_section_exists(
@@ -723,5 +756,57 @@ fn shell_registration_clsids_match_the_com_server() {
             &manual,
             &format!("HKEY_CLASSES_ROOT\\CLSID\\{clsid}")
         ));
+    }
+}
+
+#[test]
+fn workflow_secrets_and_tokens_stay_in_their_steps() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let mut workflows = std::fs::read_dir(&root)
+        .expect("the workflow directory is readable")
+        .map(|entry| entry.expect("the workflow entry is readable").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
+        .collect::<Vec<_>>();
+    workflows.sort();
+    assert!(!workflows.is_empty(), "the repository has workflow files");
+
+    for path in workflows {
+        let file = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("workflow file names are UTF-8");
+        let source = std::fs::read_to_string(&path).expect("the workflow is readable");
+        let workflow: serde_yaml_ng::Value =
+            serde_yaml_ng::from_str(&source).expect("the workflow is well-formed YAML");
+
+        assert_environment_is_free(&workflow["env"], file, "top level");
+        for (name, job) in workflow["jobs"].as_mapping().into_iter().flatten() {
+            let name = name.as_str().expect("job names are strings");
+            assert_environment_is_free(&job["env"], file, name);
+            for step in job["steps"].as_sequence().into_iter().flatten() {
+                let Some(run) = step["run"].as_str() else {
+                    continue;
+                };
+                let Some(decode) = run.find("base64 --decode") else {
+                    continue;
+                };
+                let umask = run.find("umask 077");
+                assert!(
+                    umask.is_some_and(|umask| umask < decode),
+                    "{file}: a {name} step decodes data before setting umask 077"
+                );
+            }
+        }
+    }
+}
+
+fn assert_environment_is_free(env: &serde_yaml_ng::Value, file: &str, scope: &str) {
+    for (key, value) in env.as_mapping().into_iter().flatten() {
+        let key = key.as_str().unwrap_or("<non-string>");
+        let value = value.as_str().unwrap_or_default();
+        assert!(
+            !value.contains("secrets.") && !value.contains("github.token"),
+            "{file}: the {scope} environment must not carry {key}"
+        );
     }
 }
