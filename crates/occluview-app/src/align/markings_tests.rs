@@ -438,3 +438,11 @@ fn every_mask_command_has_a_label_hint_and_report() {
         assert!(!command.report_side_key().as_str().is_empty());
     }
 }
+
+#[test]
+fn every_command_can_report_one_named_scan() {
+    for command in MaskCommand::ALL {
+        assert!(!command.report_side_key().as_str().is_empty());
+        assert_ne!(command.report_side_key(), command.report_key());
+    }
+}

@@ -11,15 +11,17 @@ use std::thread::{self, JoinHandle};
 use eframe::egui;
 use glam::DVec3;
 use occluview_align::{
-    deviation, deviation_colors, deviation_stats, display_map_cancellable, fit_pairs,
-    observability, CancelFlag, DeviationMap, DeviationStats, FitBounds, FitRejection,
-    Observability, Orientation, Rigid, Soup, SurfaceIndex, MAX_PAIRS,
+    bounds_of, deviation, deviation_colors, deviation_stats, display_map_cancellable, fit_pairs,
+    observability, search_alignment, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
+    CancelFlag, DeviationMap, DeviationStats, FitBounds, FitRejection, MeshInput, Observability,
+    Orientation, Rigid, SearchControl, Soup, SurfaceIndex, MAX_PAIRS,
 };
-use occluview_geometry::surface::BuildOutcome;
+use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
 use super::settings::AlignSettings;
 
-/// One correspondence: moving point in its layer's local frame, fixed point in world.
+/// One correspondence: the moving point and normal in the layer's local frame,
+/// the fixed point and normal in world.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct WorldPair {
     pub(crate) moving: DVec3,
@@ -46,6 +48,7 @@ pub(crate) struct SurfaceKey {
     pub(crate) markings: u64,
 }
 
+/// What a job computes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AlignJobKind {
     Align,
@@ -53,6 +56,8 @@ pub(crate) enum AlignJobKind {
     Measure,
 }
 
+/// One unit of work for the worker thread; moving geometry is in the layer's local
+/// frame, fixed geometry in world, and `pose` is the placement a deviation measures from.
 pub(crate) struct AlignJob {
     pub(crate) generation: u64,
     /// Assigned by [`AlignWorker::submit`]; a caller's value is ignored.
@@ -92,8 +97,8 @@ pub(crate) enum AlignOutcome {
         rejected: Vec<u32>,
     },
     /// A surface search finished, best pose first, each correcting the submitted placement.
-    Candidates(occluview_align::AlignmentSearchResult),
-    InvalidInput(occluview_align::AlignmentInputError),
+    Candidates(AlignmentSearchResult),
+    InvalidInput(AlignmentInputError),
     Measured {
         /// One sRGB RGBA color per moving vertex, in submitted position order.
         colors: Vec<[u8; 4]>,
@@ -119,8 +124,8 @@ struct QueueState {
 }
 
 struct JobQueue {
-    /// Queued jobs and the shutdown flag; when this and the cancel slot are both
-    /// locked, this one is taken first.
+    /// Queued jobs and the shutdown flag. Lock order: this mutex, then the worker's
+    /// running-job slot; both are released before completions.
     state: Mutex<QueueState>,
     wake: Condvar,
 }
@@ -134,6 +139,7 @@ struct WorkerThread {
     repaint_ctx: Option<egui::Context>,
 }
 
+/// Handle to the Align worker thread: at most one queued job and one running job.
 pub(crate) struct AlignWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<AlignCompletion>>>,
@@ -609,6 +615,7 @@ fn surface_outcome(outcome: BuildOutcome<SurfaceIndex>) -> Result<SurfaceIndex, 
     }
 }
 
+/// Cached fixed-surface index, rebuilt on a key change; a cancelled or partial build is dropped.
 fn surface_index<'a>(
     cached: &'a mut Option<(SurfaceKey, SurfaceIndex)>,
     job: &AlignJob,
@@ -618,7 +625,6 @@ fn surface_index<'a>(
         return Err(AlignFailure::MeasurementUnavailable);
     }
     if cached.as_ref().is_none_or(|(key, _)| *key != job.fixed_key) {
-        use occluview_geometry::surface::GeometryControl;
         let built = surface_outcome(SurfaceIndex::build_controlled(
             Soup {
                 positions: &job.fixed_world_positions,
@@ -628,7 +634,6 @@ fn surface_index<'a>(
             glam::DAffine3::IDENTITY,
             &GeometryControl::cancellable(cancel.clone()),
         ))?;
-        // Only a complete, uncancelled build may replace the cache.
         if cancel.is_cancelled() {
             return Err(AlignFailure::MeasurementUnavailable);
         }
@@ -640,6 +645,7 @@ fn surface_index<'a>(
         .ok_or(AlignFailure::MeasurementUnavailable)
 }
 
+/// Fit the clicked pairs after mapping moving points and normals to world with the authored pose.
 fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
     let moving = Soup {
         positions: &job.moving_positions,
@@ -673,12 +679,12 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
         indices: &job.fixed_indices,
         mask: job.fixed_mask.as_ref().map(|mask| mask.as_slice()),
     };
-    let Some((moving_center, moving_extent)) = occluview_align::bounds_of(moving) else {
+    let Some((moving_center, moving_extent)) = bounds_of(moving) else {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MovingSurfaceMissing,
         };
     };
-    let Some((fixed_center, fixed_extent)) = occluview_align::bounds_of(fixed_soup) else {
+    let Some((fixed_center, fixed_extent)) = bounds_of(fixed_soup) else {
         return AlignOutcome::Failed {
             rejection: AlignFailure::FixedSurfaceMissing,
         };
@@ -712,8 +718,8 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
     }
 }
 
+/// Best fit: search the full surface from the authored placement; the clicked pairs are not used.
 fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
-    use occluview_align::{AlignmentInput, MeshInput, SearchControl};
     let input = AlignmentInput {
         moving: MeshInput {
             soup: Soup {
@@ -737,7 +743,7 @@ fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
         seeds: &[],
     };
     let settings = job.settings.search();
-    match occluview_align::search_alignment(
+    match search_alignment(
         &input,
         &settings,
         &SearchControl::new(cancel.clone(), settings.wall_limit),

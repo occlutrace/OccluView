@@ -571,4 +571,7 @@ fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
 }
 
 #[cfg(test)]
+mod test_support;
+
+#[cfg(test)]
 mod frame_tests;

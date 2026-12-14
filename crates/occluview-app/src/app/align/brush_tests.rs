@@ -2,8 +2,11 @@
 
 use super::region_color;
 use crate::align::align_brush::{AlignBrush, BrushTarget};
-use crate::align::align_markings::{MaskCommand, MARKED_OUT_COLOR};
-use glam::Vec3;
+use crate::align::align_markings::MARKED_OUT_COLOR;
+use crate::app::align::display::AlignOverlay;
+use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use glam::{Affine3A, DQuat, DVec3, Vec3};
+use occluview_align::Rigid;
 use occluview_core::Vertex;
 
 #[test]
@@ -37,9 +40,6 @@ fn a_fresh_brush_commands_both_scans() {
 
 #[test]
 fn closing_an_unmarked_brush_requests_the_authorized_map_again() {
-    use crate::app::align::display::AlignOverlay;
-    use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-
     let mut app = test_app("align-close-unmarked-brush");
     let mut scene = named_scene("fixed", 0.0);
     let fixed = scene.meshes()[0].id();
@@ -81,9 +81,6 @@ fn closing_an_unmarked_brush_requests_the_authorized_map_again() {
 #[test]
 fn painting_markings_rejects_an_old_fit_before_pointer_release() {
     use crate::align::align_worker::AlignOutcome;
-    use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-    use glam::{Affine3A, DQuat, DVec3};
-    use occluview_align::Rigid;
 
     let mut app = test_app("align-paint-obsolete-fit");
     let mut scene = named_scene("moving", 0.0);
@@ -159,8 +156,6 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
 
 #[test]
 fn a_coalesced_brush_tap_paints_without_placing_a_landmark() {
-    use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-
     let mut app = test_app("align-coalesced-brush-tap");
     let mut scene = named_scene("moving", 0.0);
     let moving = scene.meshes()[0].id();
@@ -253,14 +248,6 @@ fn a_coalesced_brush_tap_paints_without_placing_a_landmark() {
 }
 
 #[test]
-fn every_command_can_report_one_named_scan() {
-    for command in MaskCommand::ALL {
-        assert!(!command.report_side_key().as_str().is_empty());
-        assert_ne!(command.report_side_key(), command.report_key());
-    }
-}
-
-#[test]
 fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
     fn shift_input(events: Vec<egui::Event>) -> egui::RawInput {
         let shift = egui::Modifiers {
@@ -322,10 +309,7 @@ fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
 #[allow(clippy::too_many_lines)]
 fn a_stroke_drops_the_map_instead_of_recomputing_it() {
     use crate::align::align_markings::{AlignSide, MarkedMesh};
-    use crate::app::align::display::AlignOverlay;
-    use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-    use glam::DVec3;
-    use occluview_align::{MaskEdit, Rigid};
+    use occluview_align::MaskEdit;
 
     let mut app = test_app("align-stroke-drops-the-map");
     let mut scene = named_scene("lower", 0.0);
