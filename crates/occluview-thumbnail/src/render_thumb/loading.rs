@@ -15,8 +15,7 @@ use crate::thumbnail_format::infer_thumbnail_format;
 use super::limits::{file_too_large_error, input_too_large_error};
 use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError, cache};
 
-/// Thumbnail meshes keep the normals written in the file; normal repair is
-/// skipped because the difference is not visible at thumbnail size.
+/// Keep the normals written in the file; repair is not visible at thumbnail size.
 const THUMBNAIL_SHADING: MeshShading = MeshShading::AsWritten;
 
 fn reject_oversize_input(bytes: &[u8]) -> Result<(), ThumbnailError> {
@@ -35,7 +34,7 @@ pub(super) fn load_thumbnail_mesh_from_bytes(
     load_thumbnail_mesh_from_bytes_kind(kind, bytes)
 }
 
-/// Load bytes already accepted by the input size cap; `kind` overrides inference.
+/// Load bytes already under the input cap; `kind` overrides inference.
 pub(super) fn load_thumbnail_mesh_from_bytes_kind(
     kind: FormatKind,
     bytes: &[u8],
@@ -83,9 +82,8 @@ pub(super) fn thumbnail_format_kind_from_file_bytes(
     infer_thumbnail_format(Some(file_bytes.extension()), file_bytes.as_slice()).map_err(Into::into)
 }
 
-/// Pick the mesh to render. At or below the [`crate::fidelity`] cutoff the canonical
-/// reader runs first, above it the decimating `fast_thumb` reader; each falls back to
-/// the other when its mesh is not renderable, else the canonical reader's error wins.
+/// At or below the fidelity cutoff the canonical reader runs first, above it the fast one;
+/// each falls back to the other.
 fn select_thumbnail_mesh(
     prefer_full: bool,
     full: impl FnOnce() -> Result<LoadedMesh, FormatError>,
@@ -121,8 +119,7 @@ fn select_thumbnail_mesh(
     }
 }
 
-/// True if `mesh` has finite, non-empty bounds and at least one triangle with
-/// nonzero area; point clouds only need a nonzero extent.
+/// True when `mesh` has finite, non-empty bounds and drawable geometry.
 fn thumbnail_mesh_is_renderable(mesh: &Mesh) -> bool {
     if mesh.vertices().is_empty() {
         return false;
@@ -157,7 +154,6 @@ fn mesh_has_drawable_triangle(mesh: &Mesh) -> bool {
 }
 
 /// Corrupt-file error for a recognized format with no renderable geometry.
-/// Offset 0: no single record is at fault; every triangle is degenerate or non-finite.
 fn non_renderable_thumbnail_error(kind: FormatKind) -> FormatError {
     let format = match kind {
         FormatKind::Stl => "STL",

@@ -3,7 +3,7 @@
 //! normals from the output winding. `fill_holes` and `fill_selected_holes` close
 //! boundary loops, welding an STL-style soup when `heal_boundary_rims` is set;
 //! `split_bridge` cuts a closed manifold with a separator disc; `plane_section`
-//! produces contour polylines. Kernel coordinates are millimeters in mesh space.
+//! produces contour polylines.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]

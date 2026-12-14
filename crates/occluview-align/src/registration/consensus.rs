@@ -15,7 +15,6 @@ const ANGLE_TOLERANCE: f64 = 0.35;
 
 const SUPPORTERS: usize = 16;
 
-/// A pair within this many spacings of its partner follows the motion.
 const FOLLOW: f64 = 1.5;
 
 const REFITS: usize = 3;
@@ -183,7 +182,6 @@ pub(super) fn consensus(
     found
 }
 
-/// Refit the motion to every pair that follows it, up to `REFITS` times.
 fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid, Vec<usize>) {
     let mut followers = Vec::new();
     for _ in 0..REFITS {

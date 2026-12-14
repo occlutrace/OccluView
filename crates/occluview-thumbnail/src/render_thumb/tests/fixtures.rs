@@ -1,5 +1,5 @@
-//! Input fixtures for the `render_thumb` tests: STL, OBJ, PLY and GLB bytes,
-//! temp-file writers, and the outlier mesh used by the framing tests.
+//! Input fixtures for the `render_thumb` tests: STL, OBJ, PLY and GLB bytes, temp-file
+//! writers, and the outlier mesh used by the framing tests.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -54,8 +54,7 @@ pub(super) fn binary_stl_cube() -> Vec<u8> {
     out
 }
 
-/// Overwrite the STL header prefix so each test gets its own cache key. Panics when
-/// `bytes` is shorter than `tag`.
+/// Overwrite the STL header prefix so each test gets its own cache key.
 pub(super) fn tag_stl_header(bytes: &mut [u8], tag: &[u8]) {
     bytes[..tag.len()].copy_from_slice(tag);
 }
@@ -74,8 +73,7 @@ pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
     out
 }
 
-/// Binary STL of a tessellated 30 mm plane with at least `min_bytes`; triangles
-/// share edges, so it stays solid.
+/// Binary STL of a tessellated 30 mm plane with at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     const SPAN_MM: f32 = 30.0;
