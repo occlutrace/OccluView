@@ -282,4 +282,18 @@ mod tests {
         ];
         assert_eq!(connected_components(&points, 3.0), (vec![0, 1, 2], 3));
     }
+
+    #[test]
+    fn a_nonpositive_or_nonfinite_radius_keeps_every_point_separate() {
+        let points = [DVec3::ZERO, DVec3::X];
+        for radius in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(connected_components(&points, radius), (vec![0, 1], 2));
+        }
+    }
+
+    #[test]
+    fn a_nonfinite_point_keeps_every_point_separate() {
+        let points = [DVec3::ZERO, DVec3::new(f64::NAN, 0.0, 0.0)];
+        assert_eq!(connected_components(&points, 1.0), (vec![0, 1], 2));
+    }
 }
