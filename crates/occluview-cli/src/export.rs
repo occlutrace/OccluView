@@ -52,7 +52,7 @@ pub(crate) enum ExportFormat {
 }
 
 impl ExportFormat {
-    pub(crate) fn from_output_path(path: &Path, verb: &str) -> Result<Self> {
+    fn from_output_path(path: &Path, verb: &str) -> Result<Self> {
         let Some(extension) = path.extension().and_then(|ext| ext.to_str()) else {
             bail!(
                 "{verb}: output path {} has no extension; use .stl, .ply, or .obj",

@@ -63,7 +63,7 @@ fn convert_file_routes_through_writer_format_mapping() {
     assert_eq!(format, ExportFormat::Ply);
     assert!(
         !report.warnings.contains(&MeshWriteWarning::UvsNotWritten),
-        "PLY carries the coordinates as per-vertex s/t, so a conversion must not              report them as dropped"
+        "PLY carries the coordinates as per-vertex s/t, so a conversion must not report them as dropped"
     );
     let written = fs::read(&output).expect("the exported ply");
     let header_end = written
