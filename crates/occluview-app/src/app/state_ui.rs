@@ -1,12 +1,15 @@
 //! UI-owned state: dialogs, transient presentation, and the status line; input routing
 //! gates on `modal_dialog_open` rather than listing dialogs.
 
-use super::egui;
+use std::path::PathBuf;
+use std::time::Instant;
+
+use eframe::egui;
+
 use super::information_dialog::InformationDialog;
 use super::open_dialogs::OpenDialogs;
 use super::workspace::id::SceneKey;
 use super::workspace::input::{GestureOwner, PointerRoute};
-use std::time::Instant;
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(super) enum AppErrorAction {
@@ -57,7 +60,7 @@ pub(super) struct UiState {
 #[derive(Clone)]
 pub(super) struct PendingReplaceOpen {
     pub(super) scene_key: SceneKey,
-    pub(super) paths: Vec<std::path::PathBuf>,
+    pub(super) paths: Vec<PathBuf>,
     pub(super) source: &'static str,
     /// Request time, so a finishing older load cannot overwrite a newer request.
     pub(super) requested_at: Instant,

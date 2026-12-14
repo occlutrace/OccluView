@@ -228,7 +228,7 @@ impl OccluViewApp {
             loader: LoadCoordinator::default(),
             ui: UiState::new(repaint_ctx.clone(), crate::i18n::LocaleManager::for_tests()),
             persistence: PersistenceState::for_tests(),
-            platform: PlatformState::for_tests(repaint_ctx),
+            platform: PlatformState::for_tests(),
         }
     }
 }

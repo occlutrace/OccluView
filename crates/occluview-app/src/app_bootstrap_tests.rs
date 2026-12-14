@@ -1,6 +1,22 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 use super::*;
+use super::crash::*;
+use super::notice::*;
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use eframe::egui_wgpu::wgpu;
+
+#[cfg(target_os = "linux")]
+use super::graphics::root_viewport_builder;
+use super::graphics::{
+    adapter_device_score, device_limits_for_backend, format_supports_live_render,
+    live_msaa_override, live_sample_count_for, select_live_sample_count,
+    validate_graphics_environment_values, AdapterIdentity, GraphicsPreflight, LIVE_DEPTH_FORMAT,
+    LIVE_SAFE_SAMPLE_COUNT,
+};
 #[cfg(target_os = "linux")]
 use roxmltree::Document;
 
@@ -195,6 +211,36 @@ fn startup_journal_paths_fall_back_without_duplicate_entries() {
         ),
         vec![PathBuf::from("/state/startup-journal.log"), fallback,]
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn startup_journal_refuses_a_symlinked_log_path() {
+    use std::os::unix::fs::symlink;
+
+    let directory = std::env::temp_dir().join(format!(
+        "occluview-journal-symlink-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).expect("a unique temp directory is creatable");
+    let canary = directory.join("canary");
+    let journal = directory.join("journal.log");
+    std::fs::write(&canary, "unchanged").expect("the canary is writable");
+    symlink(&canary, &journal).expect("a symlink can be planted at the journal path");
+
+    assert!(append_journal_line(&journal, "stage=entry").is_err());
+    assert_eq!(
+        std::fs::read_to_string(&canary).expect("the canary stays readable"),
+        "unchanged"
+    );
+
+    std::fs::remove_file(&journal).expect("the symlink is removable");
+    append_journal_line(&journal, "stage=entry").expect("a regular journal path is writable");
+    let contents = std::fs::read_to_string(&journal).expect("the journal is readable");
+    assert!(contents.contains("stage=entry"));
+
+    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]

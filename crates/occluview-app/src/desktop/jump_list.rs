@@ -26,6 +26,9 @@ use windows::Win32::UI::Shell::{
 
 const CATEGORY: &str = "Recent scans";
 
+/// Replace the app's shell Jump List with `recent`'s entries in one
+/// "Recent scans" category; an empty list deletes the Jump List. COM is
+/// initialized for the calling thread for the duration of the call.
 pub(crate) fn publish_recent_files(recent: &RecentFiles) -> windows::core::Result<()> {
     let items = recent.jump_list_items(recent.entries().len().max(1));
     let _apartment = ComApartment::init()?;

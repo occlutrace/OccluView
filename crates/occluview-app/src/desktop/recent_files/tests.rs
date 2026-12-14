@@ -65,15 +65,7 @@ fn serialized_round_trip_preserves_order_and_escaped_paths() {
     recent.push("with\nnewline.obj");
 
     let serialized = recent.serialize().expect("legacy serialization is infallible");
-    assert_eq!(
-        serialized.as_bytes(),
-        b"with%0Anewline.obj\nC:\\cases\\lower%25scan.stl"
-    );
-    assert_eq!(
-        serialized,
-        "with%0Anewline.obj\nC:\\cases\\lower%25scan.stl"
-    );
-    assert!(!serialized.contains("with\nnewline"));
+    assert_eq!(serialized, "with%0Anewline.obj\nC:\\cases\\lower%25scan.stl");
 
     let restored = deserialize_supported(8, &serialized);
     assert_eq!(entry_paths(&restored), entry_paths(&recent));

@@ -31,7 +31,9 @@ enum NativeRecentFilesV2 {
     },
 }
 
-/// A stored list newer than this binary; callers must leave its file untouched.
+/// A stored list this binary cannot decode: a newer version, another platform's
+/// envelope, or malformed data. Callers must leave the stored file untouched
+/// until an explicit clear.
 pub(crate) enum RecentFilesDecode {
     Supported(RecentFiles),
     Unsupported,
@@ -39,7 +41,7 @@ pub(crate) enum RecentFilesDecode {
 
 /// One recent scene entry: one or more paths opened together.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecentEntry {
+pub(crate) struct RecentEntry {
     paths: Vec<PathBuf>,
 }
 
@@ -60,33 +62,34 @@ impl RecentEntry {
 
     /// Borrow paths in their scene order.
     #[must_use]
-    pub fn paths(&self) -> &[PathBuf] {
+    pub(crate) fn paths(&self) -> &[PathBuf] {
         &self.paths
     }
 
     #[must_use]
-    pub fn primary_path(&self) -> Option<&Path> {
+    pub(crate) fn primary_path(&self) -> Option<&Path> {
         self.paths.first().map(PathBuf::as_path)
     }
 }
 
 /// Most-recent-first list of mesh files opened by the desktop app.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecentFiles {
+pub(crate) struct RecentFiles {
     entries: Vec<RecentEntry>,
     limit: usize,
 }
 
 impl RecentFiles {
     #[must_use]
-    pub fn new(limit: usize) -> Self {
+    pub(crate) fn new(limit: usize) -> Self {
         Self {
             entries: Vec::new(),
             limit: limit.max(1),
         }
     }
 
-    /// Decode legacy and native storage; an unknown NUL-prefixed envelope is unsupported.
+    /// Decode legacy and native storage. Unknown NUL-prefixed envelopes, future
+    /// versions and malformed data decode as `RecentFilesDecode::Unsupported`.
     pub(crate) fn deserialize_storage(limit: usize, stored: &str) -> RecentFilesDecode {
         if stored.starts_with('\0') {
             let Some(payload) = stored.strip_prefix(NATIVE_V2_HEADER) else {
@@ -116,11 +119,12 @@ impl RecentFiles {
     }
 
     #[cfg(test)]
-    pub fn push<P: Into<PathBuf>>(&mut self, path: P) {
+    pub(crate) fn push<P: Into<PathBuf>>(&mut self, path: P) {
         self.push_paths(&[path.into()]);
     }
 
-    pub fn push_paths(&mut self, paths: &[PathBuf]) {
+    /// Move the group to the front, drop an identical group, and truncate to the limit.
+    pub(crate) fn push_paths(&mut self, paths: &[PathBuf]) {
         let Some(entry) = RecentEntry::from_paths(paths) else {
             return;
         };
@@ -130,21 +134,23 @@ impl RecentFiles {
         self.entries.truncate(self.limit);
     }
 
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.entries.clear();
     }
 
     #[must_use]
-    pub fn entries(&self) -> &[RecentEntry] {
+    pub(crate) fn entries(&self) -> &[RecentEntry] {
         &self.entries
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    pub fn serialize(&self) -> Result<String, serde_json::Error> {
+    /// Return the legacy line format when every path is valid Unicode, otherwise
+    /// the NUL-prefixed v2 envelope. Only envelope encoding can fail.
+    pub(crate) fn serialize(&self) -> Result<String, serde_json::Error> {
         if self
             .entries
             .iter()
