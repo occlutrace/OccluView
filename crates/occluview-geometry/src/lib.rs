@@ -10,6 +10,7 @@
 use glam::{DVec3, Vec2, Vec3};
 
 mod tip_stamp;
+
 pub use tip_stamp::{
     ball_weight, cylinder_weight, knife_weight, stamp_weight, TipStamp, CYLINDER_PLATEAU,
     KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
@@ -466,5 +467,29 @@ mod tests {
                 "query {query:?} got {closest:?}"
             );
         }
+    }
+
+    #[test]
+    fn degenerate_triangle_falls_back_to_a_finite_corner_or_edge_point() {
+        let a = DVec3::ZERO;
+        let b = DVec3::new(1.0, 0.0, 0.0);
+        let c = DVec3::new(2.0, 0.0, 0.0);
+        let (closest, feature) =
+            closest_feature_on_triangle(DVec3::new(0.0, 5.0, 0.0), a, b, c);
+        assert!(closest.is_finite());
+        assert!(matches!(
+            feature,
+            ClosestTriangleFeature::Corner(_) | ClosestTriangleFeature::Edge(_)
+        ));
+    }
+
+    #[test]
+    fn facet_gate_rejects_the_exact_floor_and_accepts_the_next_value() {
+        let floor = 2.0_f32 * 2.0 * DEGENERATE_AREA_SIN;
+        assert!(!facet_contributes_normal(2.0, floor));
+        assert!(facet_contributes_normal(
+            2.0,
+            f32::from_bits(floor.to_bits() + 1)
+        ));
     }
 }
