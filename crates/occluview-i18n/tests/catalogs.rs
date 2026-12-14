@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use occluview_i18n::{Catalog, embedded_source};
+use occluview_i18n::{Catalog, args, embedded_source};
 
 fn german_catalog() -> Catalog {
     Catalog::build("de").expect("de catalog builds")
@@ -318,6 +318,90 @@ fn italian_interactive_copy_uses_one_second_person_register() {
         assert!(text.contains(phrase), "{id}: {text}");
         for wrong in ["terminare", "Passare", "Aprite", "Verificate", "verifichi", "risponda"] {
             assert!(!text.contains(wrong), "{id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
+    let name = [("name", "Layer")];
+    for tag in ["it", "pt-BR"] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let mut ids = vec![
+            "align-brush-both-hint",
+            "align-mask-fit-nowhere-report-one",
+        ];
+        if tag == "pt-BR" {
+            ids.push("contact-antagonist-pick-hint");
+        }
+        for id in ids {
+            let text = catalog
+                .format(id, Some(&args(&name)))
+                .expect("message is present");
+            let lower = text.to_lowercase();
+            for token in lower.split(|c: char| !c.is_alphabetic()) {
+                assert!(token != "scan" && token != "scans", "{tag} {id}: {text}");
+            }
+            assert!(!lower.contains("digitaliza"), "{tag} {id}: {text}");
+            let names_a_scan = if tag == "it" {
+                lower.contains("scansioni") || lower.contains("scansione")
+            } else {
+                lower.contains("escaneamento")
+            };
+            assert!(names_a_scan, "{tag} {id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn italian_gpu_failure_reports_a_problem_without_slang() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("gpu-failed-summary")
+        .expect("message is present");
+    assert!(
+        text.contains("ha segnalato un problema durante il disegno"),
+        "{text}"
+    );
+    assert!(!text.contains("toppato"), "{text}");
+}
+
+#[test]
+fn brazilian_hole_hint_is_a_complete_sentence() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("meshedit-cell-close-holes-hint")
+        .expect("message is present");
+    assert!(text.contains("ficam abertas."), "{text}");
+    assert!(!text.contains("Bordas abertas."), "{text}");
+}
+
+#[test]
+fn italian_messages_use_typographic_apostrophes() {
+    let source = embedded_source("it").expect("it catalog is embedded");
+    for line in source.lines() {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        assert!(!line.contains('\''), "{line}");
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_translate_the_off_state() {
+    for (tag, translated) in [("it", "disattivat"), ("pt-BR", "desativad")] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for id in [
+            "meshedit-limit-drag-hint",
+            "sculpt-off",
+            "sculpt-object-off",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            let lower = text.to_lowercase();
+            for token in lower.split(|c: char| !c.is_alphabetic()) {
+                assert!(token != "off", "{tag} {id}: {text}");
+            }
+            assert!(lower.contains(translated), "{tag} {id}: {text}");
         }
     }
 }
