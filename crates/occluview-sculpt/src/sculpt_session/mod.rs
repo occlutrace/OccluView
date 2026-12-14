@@ -154,7 +154,7 @@ pub enum BrushMode {
     Erode = 1,
     /// Fair the region toward a smoother surface.
     Smooth = 2,
-    /// Level toward the selection plane.
+    /// Level the footprint toward its centroid plane along the sheet axis.
     Flatten = 3,
     /// Gently even small surface detail while preserving the broad form.
     Relax = 4,
@@ -242,7 +242,7 @@ pub struct StrokePathResult {
     /// Endpoint position and surface normal in mesh-local millimeters; `None` on
     /// a miss, a missing hit face or a break.
     pub hit: Option<(DVec3, DVec3)>,
-    /// Vertices whose position or normal changed, sorted and deduplicated.
+    /// Vertices whose position or normal may have changed, sorted and deduplicated.
     pub moved: Vec<u32>,
     /// Always `true`; a canceled call returns `None` instead of a result.
     pub complete: bool,

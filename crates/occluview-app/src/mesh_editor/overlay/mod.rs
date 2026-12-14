@@ -118,7 +118,7 @@ pub(crate) fn show(
     let mut action = None;
     crate::ui::ui_theme::window(
         crate::ui::ui_theme::ThemeTokens::from_context(ctx),
-        locale.text(crate::i18n::message_id!("meshedit-window-title")),
+        locale.tr(crate::i18n::message_id!("meshedit-window-title")),
         width,
     )
     .id(scoped_id("occluview_mesh_editor_window", scene_key))

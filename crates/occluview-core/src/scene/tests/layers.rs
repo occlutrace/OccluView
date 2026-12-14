@@ -1,10 +1,10 @@
-use super::*;
-
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
 
 use crate::test_support::simple_triangle_mesh;
+
+use super::*;
 
 #[test]
 fn empty_scene_has_no_meshes() {

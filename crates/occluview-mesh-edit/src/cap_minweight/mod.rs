@@ -1,26 +1,27 @@
-//! Minimum-weight cap triangulation over a cyclic rim; the cap is the membrane.
+//! Minimum-weight membrane cap over a cyclic rim: ear clipping trims the rim, then
+//! hierarchical splits hand arcs of at most `MIN_WEIGHT_MAX_RIM` to the dynamic program.
 
 mod dp;
 mod ear_clip;
-mod simple;
+mod rim_simplicity;
 
 use glam::{DVec3, Vec3};
 
 use self::dp::min_weight_triangulation;
 use self::ear_clip::{clip_ears, EarRing};
-pub(super) use self::simple::rim_is_simple_3d;
+pub(super) use self::rim_simplicity::rim_is_simple_3d;
 use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
 
 /// Largest rim a leaf dynamic program triangulates; larger rings are ear-clipped and split.
 const MIN_WEIGHT_MAX_RIM: usize = 512;
 
-/// Largest rim the hierarchical cover accepts; matches the hole-fill edge ceiling.
+/// Largest rim the hierarchical cover accepts; equals `CLOSE_HOLES_EDGE_CEILING`.
 const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
 /// Cover the closed rim `points` by ear clipping then minimum-weight arc leaves;
-/// `support[i]` hinges edge `i -> i + 1`. `None` outside the size gate, for a
-/// degenerate rim, when no cover avoids `taken`, or the split budget runs out.
+/// `support[i]` hinges edge `i -> i + 1`. Returns triangles indexing `points`, or `None`
+/// outside the size gate, for a degenerate rim, no cover avoiding `taken`, or a spent split budget.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -30,7 +31,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     if !(3..=MAX_RIM_EDGES_HIERARCHICAL).contains(&n) {
         return None;
     }
-    // Unit normal across each rim edge, from the edge direction and the scan conormal; zero when missing.
+    // Unit normal across each rim edge; zero when the conormal is missing or parallel to the edge.
     let scan: Vec<Vec3> = (0..n)
         .map(|index| {
             let conormal = support

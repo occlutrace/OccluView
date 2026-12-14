@@ -5,6 +5,11 @@ use std::f32::consts::TAU;
 use bytemuck::{Pod, Zeroable};
 use occluview_geometry::{CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE};
 
+#[cfg(test)]
+use glam::DVec3;
+#[cfg(test)]
+use occluview_geometry::stamp_weight;
+
 pub(crate) use occluview_geometry::TipStamp as SculptTipStamp;
 
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
@@ -111,9 +116,6 @@ pub(crate) fn sculpt_footprint_field(
     radius: f32,
     axis: [f32; 3],
 ) -> f32 {
-    use glam::DVec3;
-    use occluview_geometry::stamp_weight;
-
     if !radius.is_finite() || radius <= 0.0 {
         return 0.0;
     }

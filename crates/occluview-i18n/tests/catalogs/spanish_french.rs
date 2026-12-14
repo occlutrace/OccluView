@@ -1,5 +1,8 @@
 use occluview_i18n::{Catalog, args, plural_args};
 
+use super::mentions_word;
+use super::strip_bidi_isolation;
+
 #[test]
 fn catalogs_translate_the_off_state() {
     for (tag, translated) in [("es", "desactivad"), ("fr", "désactiv")] {
@@ -39,10 +42,7 @@ fn localized_catalogs_name_localized_controls() {
         for id in ids {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
-            assert!(
-                text.split_whitespace().all(|word| word != "Sculpt"),
-                "{tag} {id}: {text}"
-            );
+            assert!(!mentions_word(&text, "Sculpt"), "{tag} {id}: {text}");
         }
         let refined = catalog
             .text("align-status-refined")
@@ -126,11 +126,6 @@ fn cut_hints_name_the_mesh_editing_and_cut_view_labels() {
         .text("toolbar-cut-unavailable")
         .expect("message is present");
     assert!(unavailable.contains("vue en coupe"), "{unavailable}");
-}
-
-/// Remove the bidi isolation marks Fluent inserts around placeables.
-pub(super) fn strip_bidi_isolation(text: String) -> String {
-    text.replace(['\u{2068}', '\u{2069}'], "")
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
-use super::spanish_french::strip_bidi_isolation;
+use super::strip_bidi_isolation;
 
 #[test]
 fn russian_layer_units_confirmation_translates_undo() {
@@ -228,6 +228,29 @@ fn russian_bridge_disc_limit_is_a_complete_sentence() {
     let text = strip_bidi_isolation(text);
     assert!(text.contains("диск 2 мм"), "{text}");
     assert!(text.contains("лимита 1 мм"), "{text}");
+}
+
+#[test]
+fn russian_automatic_mask_report_names_matching() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("align-mask-automatic-empty")
+        .expect("renders");
+    assert!(text.contains("Совмещение по всей поверхности"), "{text}");
+    assert!(!text.contains("Совпадение"), "{text}");
+}
+
+#[test]
+fn russian_help_basic_rows_name_the_visible_controls() {
+    let catalog = Catalog::build("ru").expect("ru builds");
+    assert_eq!(
+        catalog.text("help-basic-tools").as_deref(),
+        Some("Правка / Сопоставление / Сечение")
+    );
+    assert_eq!(
+        catalog.text("help-basic-sculpt").as_deref(),
+        Some("Добавить/Удалить / Сгладить")
+    );
 }
 
 #[test]

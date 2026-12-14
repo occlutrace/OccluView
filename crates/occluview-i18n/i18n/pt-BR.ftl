@@ -98,7 +98,7 @@ help-hint-align-measure-end-a-ruler-on-a-ruler-line = Após o primeiro ponto, te
 help-hint-align-measure-switch-between-any-angle-and-90 = Alternar entre qualquer ângulo e 90° em relação à linha
 help-hint-align-measure-rotate-a-scan-in-align-s-manual-mode = Girar um escaneamento no modo manual
 help-hint-align-measure-erase-an-align-exclusion-region = Apagar uma região de exclusão
-help-hint-align-measure-change-align-exclusion-brush-size = Mudar o pincel de exclusão
+help-hint-align-measure-change-align-exclusion-brush-size = Mudar o tamanho do pincel de exclusão
 help-hint-align-measure-undo-the-last-alignment-point-when-stationary = Desfazer o último ponto parado
 help-hint-align-measure-clear-measurements-when-stationary = Limpar medições parado
 help-hint-align-measure-close-the-active-measurement-tool = Fechar a medição ativa
@@ -179,8 +179,8 @@ export-layers-saved-failed = { $written ->
     [one] Salva { $written } camada em { $dir }
    *[other] Salvas { $written } camadas em { $dir }
 }; { $failed ->
-    [one] { $failed } não gravou
-   *[other] { $failed } não gravaram
+    [one] { $failed } não foi gravado
+   *[other] { $failed } não foram gravados
 }
 export-layers-saved-renamed = { $written ->
     [one] Salva { $written } camada em { $dir }
@@ -193,8 +193,8 @@ export-layers-saved-failed-renamed = { $written ->
     [one] Salva { $written } camada em { $dir }
    *[other] Salvas { $written } camadas em { $dir }
 }; { $failed ->
-    [one] { $failed } não gravou
-   *[other] { $failed } não gravaram
+    [one] { $failed } não foi gravado
+   *[other] { $failed } não foram gravados
 }; { $renamed ->
     [one] { $renamed } arquivo renomeado para manter o existente
    *[other] { $renamed } arquivos renomeados para manter o existente
@@ -422,7 +422,7 @@ meshedit-limit-drag-hint = Desativado fecha todo buraco seguro da área; a borda
 meshedit-status-unsaved = Edições não salvas
 meshedit-status-unsaved-hint = Pendente: Concluir aplica, Cancelar reverte
 meshedit-status-hint-sculpt = Arraste para esculpir · BRD orbita
-meshedit-status-hint-object = Clique num objeto para inteiro · Shift desmarca
+meshedit-status-hint-object = Clique num objeto para selecioná-lo inteiro · Shift desmarca
 meshedit-status-hint-lasso = Clique contorna · duplo-clique fecha · Shift desmarca
 meshedit-status-hint-default = Arraste uma caixa · Shift desmarca · Del exclui
 meshedit-session-undo = Desfazer
@@ -557,7 +557,7 @@ align-status-measured = Mapa de calor atualizado
 align-status-aligned-points = Alinhado por pontos
 align-status-aligned = Alinhado pelos pontos — execute o Ajuste fino para assentar as superfícies.
 align-status-refined = Ajuste fino pronto
-align-status-remeasure = { $reason } — rode o ajuste fino para medir de novo
+align-status-remeasure = { $reason } — rode o Ajuste fino para medir de novo
 align-status-settings-changed = Configurações de matching alteradas
 align-status-visibility-changed = Visibilidade de um escaneamento selecionado alterada
 align-drag-moving = Movendo { $name } à mão
@@ -696,7 +696,7 @@ sculpt-finishing = Terminando o traço…
 sculpt-finishing-history = Terminando escultura antes do histórico…
 sculpt-lasso-armed = Laço armado: clique ou arraste contorna; Enter, duplo-clique ou clique no início fecha
 sculpt-lasso-off = Laço desarmado
-sculpt-object-on = Escolher objeto: clique para inteiro
+sculpt-object-on = Escolher objeto: clique num objeto para selecioná-lo inteiro
 sculpt-object-off = Escolher objeto desativado
 sculpt-selection-cleared = Seleção limpa
 sculpt-through-on = Seleção através
@@ -902,7 +902,6 @@ align-status-stepped = Passos pelo histórico
 align-status-moving-hand = Movendo à mão
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostrar contatos
 layer-menu-hide-contacts = Ocultar contatos
 

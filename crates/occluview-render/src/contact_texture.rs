@@ -343,4 +343,23 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_far_sentinel_matches_the_contact_crate() {
+        assert_eq!(
+            FIELD_FAR_SENTINEL_MM.to_bits(),
+            occluview_contact::FIELD_FAR_SENTINEL_MM.to_bits()
+        );
+    }
+
+    #[test]
+    fn packing_agrees_with_the_contact_crate() {
+        let values = [-0.22, 0.015, f32::NAN, FIELD_FAR_SENTINEL_MM, -0.30];
+        let field = ContactFieldTexels::from_values(&values, 3).expect("a packed field");
+        let expected = occluview_contact::pack_field_texels(&values, 3);
+
+        assert_eq!(field.width, expected.width);
+        assert_eq!(field.height, expected.height);
+        assert_eq!(field.rgba, expected.rgba);
+    }
 }

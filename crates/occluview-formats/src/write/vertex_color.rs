@@ -2,7 +2,7 @@ use occluview_core::{Mesh, MeshKind, MeshTexture};
 
 use super::{MeshWriteOptions, Rgba8};
 
-/// One RGBA per vertex in mesh order, bilinear from the atlas; `None` unless the options request vertex colors and texture, the mesh is a triangle mesh with UVs and at least one face, and the texture has nonzero width and height with `rgba.len() == width * height * 4`.
+/// One RGBA per vertex in mesh order, bilinear from the attached atlas; `None` unless the options request vertex colors and texture sampling, the mesh is a triangle mesh with UVs and at least one face, the attached texture has nonzero width and height, and `rgba.len() == width * height * 4`.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<Rgba8>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;
@@ -28,7 +28,7 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     )
 }
 
-/// Bilinear sample at `uv` with clamp-to-edge and no sRGB decode; a non-finite `uv` or zero width or height returns white. `texture.rgba` must be `width * height * 4` bytes.
+/// Bilinear sample at `uv` in the mesh's top-left UV frame with clamp-to-edge and no sRGB decode; a non-finite `uv` or zero width or height returns white. `texture.rgba` must be `width * height * 4` bytes.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

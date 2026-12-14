@@ -184,7 +184,7 @@ fn appearance_section(
     if language_save_error.is_some() {
         ui.label(
             egui::RichText::new(
-                locale.text(crate::i18n::message_id!("settings-language-save-error")),
+                locale.tr(crate::i18n::message_id!("settings-language-save-error")),
             )
             .size(10.5)
             .color(theme.danger()),

@@ -3,7 +3,7 @@
 
 use glam::DVec3;
 
-use super::system::selection_is_valid;
+use super::system::{fair_selection_bounded, selection_is_valid, FairingSolveBounds};
 use super::*;
 use crate::hash::FxHashMap;
 
@@ -14,8 +14,8 @@ const BRUSH_TOLERANCE: f64 = 1e-2;
 const BRUSH_SOLVE_STEPS: usize = 48;
 
 /// Two bounded membrane solves combine into one correction; both passes use unit
-/// shares and `out` gets moved selected targets. `feature_size_mm` is the detail
-/// size in millimeters, each weight scales its target, refusal as [`fair_selection`].
+/// shares; `out` gets moved selected targets in selection order, scaled by weight;
+/// `feature_size_mm` detail size in mm; refusal as [`fair_selection`]; zero-weight rows omitted.
 pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

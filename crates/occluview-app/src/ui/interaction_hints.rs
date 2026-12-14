@@ -454,7 +454,7 @@ pub(crate) fn render_contextual_hint(
 ) {
     let line =
         crate::i18n::platform_shortcut_text(contextual_line_english(hint.context, hint.scroll_behavior));
-    let localized = locale.text(contextual_line_key(hint.context, hint.scroll_behavior));
+    let localized = locale.tr(contextual_line_key(hint.context, hint.scroll_behavior));
     let response =
         ui.add(egui::Label::new(egui::RichText::new(localized).color(ink).size(11.5)).truncate());
     response.on_hover_text(line);

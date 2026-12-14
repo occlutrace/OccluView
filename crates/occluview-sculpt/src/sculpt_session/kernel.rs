@@ -78,8 +78,7 @@ impl SculptSession {
             }
         }
         let moved_any = peak > 1e-12;
-        // Reset per dab whether or not a cycle runs: the published count is
-        // this dab's spend, never the last dab that had topology work to do.
+        // Reset per dab so remesh_ops reports only this dab's edits.
         self.dab_topo_ops = 0;
         if self.live_topology_open() {
             let policy = self.step_remesh_policy();
@@ -184,7 +183,9 @@ impl SculptSession {
         self.brush_grid_radius = radius;
     }
 
-    /// Flood the footprint connected to the seed; the walk stops where the carried sheet normal flips.
+    /// Flood the footprint connected to the seed; a neighbor joins through a shared face
+    /// with normal dot at least `SHEET_MIN_NORMAL_DOT` against the carried normal. A zero
+    /// carried normal accepts any face.
     #[allow(clippy::too_many_lines)]
     fn build_region(
         &mut self,

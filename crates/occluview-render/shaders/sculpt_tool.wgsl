@@ -106,8 +106,7 @@ fn fs_main(
     } else {
         view_dir = normalize(view_dir);
     }
-    // Hollow glass shell: fresnel drives color and alpha, and the ends fade so
-    // the contact point reads as the tip.
+    // Hollow glass shell: fresnel drives alpha; the shell fades at both ends.
     let fresnel = pow(1.0 - abs(dot(n, view_dir)), 1.35);
     let invert = clamp(tool.action.x, 0.0, 1.0);
     let far = mix(0.7, 0.84, invert);

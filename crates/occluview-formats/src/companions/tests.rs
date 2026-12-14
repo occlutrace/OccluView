@@ -605,3 +605,15 @@ fn a_ply_texture_file_outside_the_mesh_folder_is_refused() {
         "a PLY TextureFile must not read outside the mesh folder"
     );
 }
+
+#[test]
+fn a_long_option_list_is_stripped_without_quadratic_removal() {
+    let line = format!("map_Kd {}atlas.png", "-unknown ".repeat(200_000));
+    let started = std::time::Instant::now();
+    assert_eq!(directives(line.as_bytes(), "map_Kd"), ["atlas.png"]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "stripping options took {:?}",
+        started.elapsed()
+    );
+}

@@ -191,7 +191,7 @@ fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
         return None;
     }
     let encoded = comments.encoded.as_deref()?;
-    // A caller can build `TextureComments` directly, so bound the decode again.
+    // Bound the decode here as well as in the header parser.
     if encoded.len() > max_encoded_bytes() {
         return None;
     }

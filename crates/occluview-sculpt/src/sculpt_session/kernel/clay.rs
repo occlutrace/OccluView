@@ -1,5 +1,5 @@
 //! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
-//! Region build, weights and pre-dab snapshot in `super`; budgets in `remesh`, guards in `guards`.
+//! Region build, weights and pre-dab snapshot in `super`; budgets in `remesh`, wall and step guards in `sculpt_session::guards`.
 
 use super::*;
 use crate::hash::FxHashMap;
@@ -11,6 +11,7 @@ const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
 
 const TAUBIN_LAMBDA: f64 = 0.36;
+
 const TAUBIN_MU: f64 = -0.38;
 
 struct LiveGroupSurface<'s> {
@@ -364,7 +365,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Flatten: level the weighted footprint toward its centroid plane along the sheet axis.
+    /// Level the weighted footprint toward its centroid plane along the footprint axis.
     pub(super) fn dab_flatten(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
