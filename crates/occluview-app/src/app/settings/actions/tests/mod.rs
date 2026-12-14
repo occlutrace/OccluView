@@ -1,5 +1,5 @@
 use super::*;
-use crate::app::app_dialogs::{recent_files_popup_id, show_recent_files_popup};
+use crate::app::app_recent_popup::{recent_files_popup_id, show_recent_files_popup};
 use crate::app::settings::popup::show_settings_toolbar_toggle;
 use crate::app::OccluViewApp;
 #[cfg(target_os = "macos")]

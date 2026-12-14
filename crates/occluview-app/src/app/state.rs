@@ -11,9 +11,16 @@ use super::workspace::commands::WorkspaceCommand;
 use super::workspace::id::{IdAllocator, SceneEpoch, SceneKey};
 use super::workspace::loading::LoadCoordinator;
 use super::workspace::state::{SceneSummary, WorkspaceState};
-use super::{egui, home_camera_for_scene, CutTool, PathBuf};
+use super::{home_camera_for_scene, CutTool};
+use crate::app_settings::Settings;
 use crate::live_viewport::SharedLiveViewport;
+use crate::mesh_editor::overlay::{
+    set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
+};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use eframe::egui;
 use std::collections::VecDeque;
+use std::path::PathBuf;
 
 fn zoom_change_is_allowed(ctx: &egui::Context) -> bool {
     !ctx.input(|input| input.pointer.any_down())
@@ -22,41 +29,33 @@ fn zoom_change_is_allowed(ctx: &egui::Context) -> bool {
 pub(super) fn restore_sculpt_preferences(
     ctx: &egui::Context,
     scene_key: SceneKey,
-    settings: &mut crate::app_settings::Settings,
+    settings: &mut Settings,
 ) {
     if !settings.remember_sculpt_brush {
-        settings.last_sculpt_tool = crate::sculpt::tool::SculptToolKind::default();
-        settings.last_sculpt_tip = crate::sculpt::tool::SculptTip::default();
-        super::overlay::set_sculpt_tip(ctx, scene_key, settings.last_sculpt_tip);
+        settings.last_sculpt_tool = SculptToolKind::default();
+        settings.last_sculpt_tip = SculptTip::default();
+        set_sculpt_tip(ctx, scene_key, settings.last_sculpt_tip);
         return;
     }
 
     let tip = settings.last_sculpt_tip;
     let tip_index = match tip {
-        crate::sculpt::tool::SculptTip::Ball => 0,
-        crate::sculpt::tool::SculptTip::Knife => 1,
-        crate::sculpt::tool::SculptTip::Cylinder => 2,
+        SculptTip::Ball => 0,
+        SculptTip::Knife => 1,
+        SculptTip::Cylinder => 2,
     };
-    crate::mesh_editor::overlay::set_sculpt_tip(ctx, scene_key, tip);
+    set_sculpt_tip(ctx, scene_key, tip);
     if let Some(share) = settings.sculpt_radius_share {
-        crate::mesh_editor::overlay::set_sculpt_radius_share(ctx, scene_key, share);
+        set_sculpt_radius_share(ctx, scene_key, share);
     } else {
         // Older settings stored only millimetres; seed from the saved radius.
-        crate::mesh_editor::overlay::set_sculpt_radius_mm(
-            ctx,
-            scene_key,
-            tip,
-            settings.sculpt_radii_mm[tip_index],
-        );
+        set_sculpt_radius_mm(ctx, scene_key, tip, settings.sculpt_radii_mm[tip_index]);
     }
-    for (kind, strength) in [
-        crate::sculpt::tool::SculptToolKind::AddRemove,
-        crate::sculpt::tool::SculptToolKind::Smooth,
-    ]
-    .into_iter()
-    .zip(settings.sculpt_strengths)
+    for (kind, strength) in [SculptToolKind::AddRemove, SculptToolKind::Smooth]
+        .into_iter()
+        .zip(settings.sculpt_strengths)
     {
-        super::overlay::set_sculpt_strength(ctx, scene_key, kind, strength);
+        set_sculpt_strength(ctx, scene_key, kind, strength);
     }
 }
 

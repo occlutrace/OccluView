@@ -5,16 +5,17 @@
 //! basis and ray origin, and the on-screen disc placement used by both tools.
 
 use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
-use super::{egui, Scene};
-use crate::cut::cut_manipulator::ArchFrame;
+use eframe::egui;
+use crate::cut::cut_manipulator::{ArchFrame, DiscPose};
 use crate::cut::cut_overlay;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
 use glam::{Vec3, Vec3A};
+use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId};
 
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
 pub(super) fn contour_tint(
     scene: &Scene,
-) -> impl Fn(occluview_core::SceneMeshId) -> egui::Color32 + '_ {
+) -> impl Fn(SceneMeshId) -> egui::Color32 + '_ {
     move |id| {
         let tint = scene
             .meshes()
@@ -29,7 +30,7 @@ pub(super) fn contour_tint(
 /// vertex normals, normalized, `+Y` when that sum is zero-length or
 /// non-finite. `None` when the index or a vertex is out of range.
 pub(super) fn triangle_world_normal(
-    entry: &occluview_core::SceneMesh,
+    entry: &SceneMesh,
     triangle_index: usize,
 ) -> Option<Vec3> {
     let base = triangle_index.checked_mul(3)?;
@@ -46,7 +47,7 @@ pub(super) fn triangle_world_normal(
 }
 
 /// Principal-axis frame for the follow orientation, or `None` to use the local normal.
-pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<ArchFrame> {
+pub(super) fn world_arch_frame(entry: &SceneMesh) -> Option<ArchFrame> {
     let local = entry.mesh.principal_frame_cached()?;
     let centroid = entry.transform.transform_point3(local.centroid);
     let axis0 = entry
@@ -98,7 +99,7 @@ pub(super) struct DiscViewGeometry {
 
 /// Camera basis and ray origin; with no pointer the ray starts at the eye.
 pub(super) fn disc_view_geometry(
-    camera: &occluview_core::Camera,
+    camera: &Camera,
     viewport_rect: egui::Rect,
     pointer: Option<egui::Pos2>,
 ) -> DiscViewGeometry {
@@ -118,9 +119,9 @@ pub(super) fn disc_view_geometry(
 
 /// Where a planted disc sits on screen, and how wide it looks there.
 pub(super) fn disc_screen_placement(
-    camera: &occluview_core::Camera,
+    camera: &Camera,
     viewport_rect: egui::Rect,
-    pose: Option<crate::cut::cut_manipulator::DiscPose>,
+    pose: Option<DiscPose>,
 ) -> (Option<egui::Pos2>, f32) {
     let center = pose.and_then(|disc| {
         project_world_to_viewport(camera, viewport_rect, disc.center).map(|(screen, _)| screen)
