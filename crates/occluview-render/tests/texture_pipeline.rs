@@ -4,12 +4,13 @@
 
 mod common;
 
+use occluview_core::MeshTexture;
+use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen, SceneDrawEntry};
+
 use common::{
     camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform,
     test_render_deadline, textured_triangle_mesh,
 };
-use occluview_core::MeshTexture;
-use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen, SceneDrawEntry};
 
 /// A 2x2 checkerboard with two red and two green texels; the test does not depend
 /// on which texel reaches which corner.
