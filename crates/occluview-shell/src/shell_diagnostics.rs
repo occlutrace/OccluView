@@ -560,12 +560,8 @@ mod tests {
 
         append_diagnostic_line(&log, &event.json_line()).expect("full log is a no-op");
 
-        assert_eq!(
-            std::fs::metadata(&log)
-                .expect("bounded diagnostic log metadata")
-                .len(),
-            MAX_DIAGNOSTIC_LOG_BYTES - 1
-        );
+        let contents = std::fs::read(&log).expect("read bounded diagnostic log");
+        assert_eq!(contents, vec![b'x'; seed_len]);
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -574,6 +570,78 @@ mod tests {
         assert!(!diagnostic_switch_enabled(None));
         assert!(!diagnostic_switch_enabled(Some(0)));
         assert!(diagnostic_switch_enabled(Some(1)));
+    }
+
+    fn temporary_log(label: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!(
+            "occluview-shell-diagnostics-{}-{}-{}",
+            std::process::id(),
+            label,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+        ));
+        let log = root.join("shell-events.jsonl");
+        (root, log)
+    }
+
+    #[test]
+    fn append_accepts_a_line_that_exactly_fills_the_cap() {
+        let (root, log) = temporary_log("cap_fill");
+        let line_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
+            .expect("diagnostic log ceiling fits in usize");
+        let line = format!("{}\n", "y".repeat(line_len - 1));
+
+        append_diagnostic_line(&log, &line).expect("line at the cap is appended");
+
+        assert_eq!(
+            std::fs::read(&log).expect("read full diagnostic log"),
+            line.as_bytes()
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn append_drops_a_line_larger_than_the_cap_without_creating_the_log() {
+        let (root, log) = temporary_log("cap_overflow");
+        let line_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
+            .expect("diagnostic log ceiling fits in usize");
+        let line = "z".repeat(line_len + 1);
+
+        append_diagnostic_line(&log, &line).expect("oversized line is dropped");
+
+        assert!(!log.exists(), "an oversized line must not create the log");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn error_class_separates_deadline_renderer_format_and_platform_errors() {
+        let cases = [
+            (
+                ShellError::Render(RenderError::ReadbackTimeout {
+                    timeout: Duration::from_secs(1),
+                }),
+                ShellDiagnosticErrorClass::Deadline,
+            ),
+            (
+                ShellError::Render(RenderError::NoAdapter),
+                ShellDiagnosticErrorClass::Renderer,
+            ),
+            (
+                ShellError::Format(occluview_formats::FormatError::Unsupported {
+                    extension: "xyz".to_string(),
+                }),
+                ShellDiagnosticErrorClass::Format,
+            ),
+            (
+                ShellError::Platform("the shell call failed".to_string()),
+                ShellDiagnosticErrorClass::Windows,
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error_class_for_shell_error(&error), expected);
+        }
     }
 
     #[test]
