@@ -1,6 +1,7 @@
-use super::{baked_colors, sample_bilinear};
-use crate::write::MeshWriteOptions;
 use occluview_core::{Mesh, MeshTexture, Vertex};
+
+use crate::write::MeshWriteOptions;
+use super::{baked_colors, sample_bilinear};
 
 /// A UV outside the atlas clamps to the edge, matching the renderer.
 #[test]

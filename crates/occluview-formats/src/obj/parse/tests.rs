@@ -247,3 +247,45 @@ fn a_file_of_face_corners_cannot_outgrow_itself_without_limit() {
         "unexpected error: {error}"
     );
 }
+
+#[test]
+fn a_face_with_fewer_than_three_corners_is_malformed() {
+    for face in ["f", "f 1", "f 1 2"] {
+        let source = format!("v 0 0 0\nv 1 0 0\nv 0 1 0\n{face}\n");
+        assert!(
+            matches!(
+                obj::read(source.as_bytes()),
+                Err(FormatError::Malformed { format: "OBJ", .. })
+            ),
+            "face {face:?} must be malformed"
+        );
+    }
+}
+
+#[test]
+fn vertex_colors_clamp_and_round_out_of_range_channels() {
+    let m = read_obj(
+        "v 0 0 0 300 -5 128\nv 1 0 0 2.0 -1.0 0.5\nv 0 1 0 0 0 0\nf 1 2 3\n",
+    );
+    assert_eq!(m.vertices()[0].color, [255, 0, 128, 255]);
+    assert_eq!(m.vertices()[1].color, [255, 0, 128, 255]);
+}
+
+#[test]
+fn non_finite_vertex_and_normal_coordinates_are_refused() {
+    for source in ["v NaN 0 0\n", "v 0 inf 0\n", "vn 0 0 -inf\n"] {
+        assert!(
+            matches!(
+                obj::read(source.as_bytes()),
+                Err(FormatError::Malformed { format: "OBJ", .. })
+            ),
+            "source {source:?} must be refused"
+        );
+    }
+}
+
+#[test]
+fn inline_comments_after_directives_are_ignored() {
+    let m = read_obj("v 0 0 0 # origin\nv 1 0 0 # x\nv 0 1 0 # y\nf 1 2 3 # triangle\n");
+    assert_eq!(m.triangle_count(), 1);
+}

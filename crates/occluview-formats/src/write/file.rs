@@ -1,3 +1,11 @@
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use std::path::Path;
+
+use occluview_core::Mesh;
+
+use crate::error::FormatError;
+
 use super::publish::{
     create_export_temp, publish_new_export_file, replace_export_file,
     resolve_overwrite_destination,
@@ -6,11 +14,6 @@ use super::{
     ensure_format_can_represent, write_mesh_unchecked, MeshWriteFormat, MeshWriteOptions,
     MeshWriteReport,
 };
-use crate::error::FormatError;
-use occluview_core::Mesh;
-use std::fs::File;
-use std::io::{BufWriter, Write};
-use std::path::Path;
 
 /// Write a mesh to a newly created file; an existing path is an error.
 /// # Errors
@@ -62,7 +65,7 @@ fn write_via_temp(
     };
     #[cfg(not(unix))]
     let destination_permissions: Option<std::fs::Permissions> = None;
-    let (temporary, file) = create_export_temp(&destination, destination_permissions.clone())?;
+    let (temporary, file) = create_export_temp(&destination, destination_permissions)?;
     let report = match write_mesh_to_sink(file, mesh, format, options) {
         Ok(report) => report,
         Err(error) => {
@@ -70,13 +73,6 @@ fn write_via_temp(
             return Err(error);
         }
     };
-    #[cfg(unix)]
-    if let Some(permissions) = destination_permissions {
-        if let Err(error) = std::fs::set_permissions(&temporary, permissions) {
-            let _ = std::fs::remove_file(&temporary);
-            return Err(error.into());
-        }
-    }
     let published = if create_new {
         publish_new_export_file(&temporary, path)
     } else {

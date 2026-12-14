@@ -1,6 +1,7 @@
-use super::*;
-use crate::write::{MeshWriteWarning, write_mesh_to_new_file};
 use occluview_core::{MeshTexture, Vertex};
+
+use crate::write::{MeshWriteWarning, write_mesh_to_new_file};
+use super::*;
 
 fn sample_point_cloud() -> Mesh {
     let mut mesh = Mesh::point_cloud(

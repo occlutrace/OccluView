@@ -1,6 +1,8 @@
-use super::*;
-use occluview_core::test_support::binary_stl_with_header as build_binary_stl;
 use proptest::prelude::*;
+
+use occluview_core::test_support::binary_stl_with_header as build_binary_stl;
+
+use super::*;
 
 /// Build an 80-byte header: ASCII `text` left-aligned, zero-padded.
 fn header_with_text(text: &str) -> [u8; 80] {
