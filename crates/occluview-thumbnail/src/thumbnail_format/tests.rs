@@ -55,6 +55,20 @@ fn binary_stl_magic_wins_over_wrong_extension() {
 }
 
 #[test]
+fn binary_stl_magic_wins_over_deferred_extension() {
+    let bytes = occluview_core::test_support::binary_stl(&[[0.0; 12]]);
+    for extension in ["3mf", "gltf"] {
+        assert!(
+            matches!(
+                infer_thumbnail_format(Some(extension), &bytes),
+                Ok(FormatKind::Stl)
+            ),
+            "{extension} must not defer a binary STL"
+        );
+    }
+}
+
+#[test]
 fn obj_text_is_detected_without_extension() {
     let obj = b"# scan export\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
     assert!(matches!(

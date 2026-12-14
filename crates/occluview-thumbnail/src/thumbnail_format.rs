@@ -12,18 +12,6 @@ pub fn infer_thumbnail_format(
     let extension = extension
         .map(normalize_extension)
         .filter(|ext| !ext.is_empty());
-    if bytes.starts_with(b"glTF") {
-        return Ok(FormatKind::Gltf);
-    }
-    if is_zip_magic(bytes) {
-        return unsupported("3mf");
-    }
-    if matches!(extension.as_deref(), Some("3mf")) {
-        return unsupported("3mf");
-    }
-    if matches!(extension.as_deref(), Some("gltf")) {
-        return unsupported("gltf");
-    }
     match probe(extension.as_deref(), bytes) {
         Ok(FormatKind::Threemf) => unsupported("3mf"),
         Ok(FormatKind::Gltf) if !bytes.starts_with(b"glTF") => unsupported("gltf"),
@@ -45,10 +33,6 @@ fn unsupported(extension: &str) -> Result<FormatKind, FormatError> {
     Err(FormatError::Unsupported {
         extension: extension.to_string(),
     })
-}
-
-fn is_zip_magic(bytes: &[u8]) -> bool {
-    bytes.len() >= 4 && bytes[..4] == [0x50, 0x4B, 0x03, 0x04]
 }
 
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
