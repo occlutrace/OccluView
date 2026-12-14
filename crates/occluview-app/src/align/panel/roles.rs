@@ -8,6 +8,7 @@ use crate::ui::ui_theme;
 
 const NAME_BUDGET: usize = 13;
 
+#[derive(Clone)]
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
     pub(crate) fixed: String,

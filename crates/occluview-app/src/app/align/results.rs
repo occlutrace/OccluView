@@ -199,7 +199,7 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale, paint its colours, and report the summary.
+    /// Adopt the measurement's scale, paint its colors, and report the summary.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -211,7 +211,7 @@ impl SceneContext<'_> {
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
         }
-        // The brush owns the per-vertex colour channel while open.
+        // The brush owns the per-vertex color channel while open.
         if self.tools.align.brush.is_armed() {
             self.tools.align.status = Some(
                 self.ui
@@ -266,7 +266,7 @@ impl SceneContext<'_> {
     /// Re-run the measurement when the map is enabled, the fit is authorized, and
     /// the brush is closed.
     pub(super) fn measure_if_shown(&mut self) {
-        // Not while the brush is open: markings and map share vertex colours.
+        // Not while the brush is open: markings and map share vertex colors.
         if self.tools.align.brush.is_armed() {
             return;
         }
@@ -311,7 +311,7 @@ impl SceneContext<'_> {
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
-        // A partial update can leave a colour cache or ghost alive.
+        // A partial update can leave a color cache or ghost alive.
         let had_derived_overlay = self.tools.align.overlay != AlignOverlay::Nothing
             || self.align_overlay_is_up()
             || !self.tools.align.ghosted.is_empty();
@@ -325,7 +325,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the pose as one undo step; false if the layer left or history is busy.
+    /// Commit the pose as one history step; true also when it already matches.
+    /// False when the scene or moving layer is gone, or another edit owns history.
     pub(super) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
@@ -350,7 +351,7 @@ impl SceneContext<'_> {
     }
 
     /// Forget the fit: outlier marks, map, and in-flight jobs.
-    /// Rejected marks index pairs by position, so they cannot outlive the fit.
+    /// Rejected marks hold pair positions, so a pair change invalidates them.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
         self.invalidate_deviation_map(reason);
@@ -572,4 +573,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "fit_tests.rs"]
-pub(super) mod fit_tests;
+mod fit_tests;

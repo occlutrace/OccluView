@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use super::*;
 
@@ -54,9 +54,11 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
         ],
     ));
 
-    let Some(drag) = app.workspace.scenes[0].tools.align.drag else {
-        panic!("a Ctrl-drag over the surface must open a drag");
-    };
+    let drag = app.workspace.scenes[0]
+        .tools
+        .align
+        .drag
+        .expect("a Ctrl-drag over the surface must open a drag");
     let scene = app.workspace.scenes[0]
         .document
         .scene
@@ -166,15 +168,7 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
         .expect("jaw")
         .transform = pose;
     app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
-    let camera = Camera::default().frame_occlusal(
-        app.workspace.scenes[0]
-            .document
-            .scene
-            .as_ref()
-            .expect("scene")
-            .bbox(),
-        45.0_f32.to_radians(),
-    );
+    let camera = frame_camera(&app);
     app.workspace.scenes[0].render.camera = Some(camera);
 
     let target_local = Vec3::new(12.0, 12.0, 0.0);

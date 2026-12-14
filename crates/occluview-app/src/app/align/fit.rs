@@ -32,7 +32,8 @@ impl SceneContext<'_> {
     }
 
     /// Apply the pending fit's correction as one undo step. False when none is
-    /// pending, the key is stale, the rotation is not unit length, or the edit is refused.
+    /// pending, the key is stale, the correction or resulting pose is not finite,
+    /// the rotation is not unit length, or the edit is refused.
     pub(super) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;

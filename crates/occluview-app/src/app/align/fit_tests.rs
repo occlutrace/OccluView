@@ -1,10 +1,9 @@
 //! Outcome application and fit invalidation, using synthetic meshes.
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used)]
 
-use glam::{Affine3A, DAffine3, DQuat, DVec3, Mat3, Vec3};
+use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 use occluview_align::{
-    search_alignment, AlignmentInput, AlignmentInputError, AlignmentSearchResult, Confidence,
-    FitRejection, InputField, MeshInput, Orientation, Rigid, SearchControl, SearchSettings, Soup,
+    AlignmentInputError, Confidence, FitRejection, InputField, Orientation, Rigid,
 };
 use occluview_core::SceneMeshId;
 
@@ -12,33 +11,7 @@ use crate::align::worker::{AlignFailure, AlignOutcome};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 
-/// A search result whose best pose is `pose`.
-pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
-    let soup = Soup {
-        positions: &[],
-        indices: &[],
-        mask: None,
-    };
-    let mesh = MeshInput {
-        soup,
-        world_from_local: DAffine3::IDENTITY,
-        revision: 1,
-    };
-    let input = AlignmentInput {
-        moving: mesh,
-        fixed: mesh,
-        landmarks: &[],
-        seeds: &[],
-    };
-    let mut result = search_alignment(
-        &input,
-        &SearchSettings::default(),
-        &SearchControl::default(),
-    )
-    .unwrap();
-    result.candidates[0].pose = pose;
-    result
-}
+use super::super::test_support::candidate_result;
 
 fn fixture(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);

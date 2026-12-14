@@ -1,9 +1,10 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
 
 use super::region_color;
 use crate::align::brush::{AlignBrush, BrushTarget};
 use crate::align::markings::MARKED_OUT_COLOR;
 use crate::app::align::display::AlignOverlay;
+use crate::app::align::test_support::candidate_result;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
@@ -140,7 +141,7 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
     );
     scene.align_worker_mut().publish_for_tests(
         generation,
-        AlignOutcome::Candidates(crate::app::align::results::fit_tests::candidate_result(
+        AlignOutcome::Candidates(candidate_result(
             Rigid::new(DQuat::IDENTITY, DVec3::X),
         )),
     );
