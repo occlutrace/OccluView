@@ -1,4 +1,4 @@
-//! Platform-neutral thumbnail pipeline: load, frame occlusally, render offscreen RGBA8.
+//! Platform-neutral thumbnail pipeline: load, frame, render offscreen RGBA8.
 
 use std::sync::{Arc, Mutex, OnceLock};
 

@@ -223,7 +223,7 @@ vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n";
 #[test]
 fn byte_backed_fast_path_detects_binary_stl_without_extension() {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
-    bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
+    bytes[STL_HEADER_SIZE..STL_FIRST_TRIANGLE_OFFSET].copy_from_slice(&1u32.to_le_bytes());
     let floats: [f32; 12] = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     occluview_core::test_support::append_binary_stl_triangle(&mut bytes, &floats);
 
