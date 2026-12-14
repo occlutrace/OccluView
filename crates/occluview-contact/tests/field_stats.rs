@@ -50,7 +50,7 @@ fn a_gap_above_the_touch_tolerance_contributes_no_area() {
 
 #[test]
 fn two_contacts_four_millimetres_apart_stay_two() {
-    // Half-millimetre cells spread cluster points a fraction of a cell past a contact edge.
+    // Half-millimeter cells spread cluster points a fraction of a cell past a contact edge.
     let subject = plate(5.0, 5.0, 20, 20, 0.0, false);
     let left = quad(-5.0, -2.0, -5.0, 5.0, -0.01, false);
     let right = quad(2.0, 5.0, -5.0, 5.0, -0.01, false);

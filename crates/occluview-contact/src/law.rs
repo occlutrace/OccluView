@@ -21,7 +21,7 @@ pub const MAX_CONTACT_STOPS: usize = 16;
 pub struct ContactLaw {
     /// Stable short identifier, such as `"clinical"`.
     pub id: &'static str,
-    /// Widest gap in the paint gate, mm; farther gaps are unpainted.
+    /// Far edge of the paint gate, in millimeters; gaps beyond it are unpainted, and a positive feather reaches zero opacity here.
     pub paint_far_mm: f64,
     /// Width over which paint fades in from the far edge, in millimeters.
     pub far_fade_mm: f64,

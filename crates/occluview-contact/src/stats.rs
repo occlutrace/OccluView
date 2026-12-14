@@ -28,7 +28,7 @@ pub struct ContactStats {
 }
 
 /// Contact statistics for the subject surface; `values` holds one signed millimeter entry per whole xyz triple in `positions`. A shape mismatch,
-/// fewer than three vertices, or fewer than one triangle returns the default; non-finite positions are excluded from the X mean and skip their triangles.
+/// fewer than three vertices, or fewer than one triangle returns the default; non-finite positions are excluded from the X mean and skip their triangles, as do missing or out-of-range corner indices.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],
