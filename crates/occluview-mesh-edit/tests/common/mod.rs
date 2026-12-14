@@ -41,8 +41,9 @@ pub fn extruded_u_bridge() -> Mesh {
     Mesh::new(Some("U bridge".to_string()), vertices, indices).expect("closed U bridge")
 }
 
-/// Closed octahedron of radius 10 mm subdivided three times, plus a closed tetrahedron with
-/// 0.01 mm edges from (50, 0, 0) along the positive axes; two disconnected components.
+/// Closed octahedron with vertices at radius 10 mm, each face subdivided three times, plus a
+/// closed right tetrahedron with 0.01 mm legs from (50, 0, 0) along the positive axes; two
+/// disconnected components.
 pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     let mut vertices = vec![
         Vertex::at([0.0, 0.0, 10.0].into()),

@@ -224,6 +224,8 @@ fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError>
     ))
 }
 
+/// Union overlapping positive-volume shells and subtract contained negative-volume voids.
+/// Fails with `InvalidInput`, `AmbiguousShellWinding` or `Kernel`.
 pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, RobustCsgError> {
     let mut additives = Vec::new();
     let mut voids = Vec::new();

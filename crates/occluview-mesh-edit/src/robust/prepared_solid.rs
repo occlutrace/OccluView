@@ -9,7 +9,8 @@ use super::native_mesh::{
 use super::placement::{checked_placement_determinant, transform_mesh};
 use super::shell_recovery::{build_oriented_solids, recover_shells};
 use super::{
-    invalid_input, kernel_error, position_bounds, RobustCsgError, RobustMesh, SeparatorDisc,
+    invalid_input, kernel_error, position_bounds, RobustCsgError, RobustMesh, RobustSplit,
+    SeparatorDisc,
 };
 
 /// Opaque local-space solid prepared for repeated separator placements.
@@ -99,7 +100,7 @@ impl PreparedRobustSolid {
         &self,
         transform: &[f64; 12],
         disc: SeparatorDisc,
-    ) -> Result<super::RobustSplit, RobustCsgError> {
+    ) -> Result<RobustSplit, RobustCsgError> {
         split_prepared_with_separator_disc(self, transform, disc)
     }
 
@@ -108,6 +109,7 @@ impl PreparedRobustSolid {
         transform: &[f64; 12],
     ) -> Result<Vec<Manifold>, RobustCsgError> {
         let determinant = checked_placement_determinant(transform)?;
+        // A negative determinant mirrors the mesh; rebuild from reversed-winding local meshes.
         let transformed = if determinant < 0.0 {
             self.inner
                 .local_meshes
