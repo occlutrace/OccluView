@@ -22,8 +22,6 @@ pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
             reason: "fast thumbnail path requires vertex element first".to_string(),
         });
     }
-    // This fast reader emits point clouds only. Defer surface PLYs to the full
-    // reader so their faces are triangulated before rendering.
     if parsed.elements.iter().any(|element| element.name == "face") {
         return Err(FormatError::Deferred {
             format: "PLY",
@@ -194,13 +192,13 @@ fn parse_ply_ascii_color(
     let Some(blue) = layout.blue else {
         return Ok(None);
     };
-    let r = parse_color_field(tokens.get(red.property_index).copied())?;
-    let g = parse_color_field(tokens.get(green.property_index).copied())?;
-    let b = parse_color_field(tokens.get(blue.property_index).copied())?;
+    let r = parse_color_field(tokens.get(red.property_index).copied(), red.ty)?;
+    let g = parse_color_field(tokens.get(green.property_index).copied(), green.ty)?;
+    let b = parse_color_field(tokens.get(blue.property_index).copied(), blue.ty)?;
     Ok(Some([r, g, b, 255]))
 }
 
-fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
+fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatError> {
     let Some(token) = token else {
         return Err(FormatError::Malformed {
             format: "PLY",
@@ -208,7 +206,15 @@ fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
             reason: "vertex line ended before color field".to_string(),
         });
     };
-    parse_color_channel(token).ok_or_else(|| FormatError::Malformed {
+    let channel = if matches!(ty, ScalarType::Float | ScalarType::Double) {
+        token
+            .parse::<f32>()
+            .ok()
+            .map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u8)
+    } else {
+        parse_color_channel(token)
+    };
+    channel.ok_or_else(|| FormatError::Malformed {
         format: "PLY",
         offset: 0,
         reason: format!("bad color field {token:?}"),

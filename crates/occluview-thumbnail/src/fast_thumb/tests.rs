@@ -223,7 +223,7 @@ vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n";
 #[test]
 fn byte_backed_fast_path_detects_binary_stl_without_extension() {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
-    bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
+    bytes[STL_HEADER_SIZE..STL_FIRST_TRIANGLE_OFFSET].copy_from_slice(&1u32.to_le_bytes());
     let floats: [f32; 12] = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     occluview_core::test_support::append_binary_stl_triangle(&mut bytes, &floats);
 
@@ -301,6 +301,18 @@ fn obj_point_cloud_fast_path_skips_non_finite_positions() {
 }
 
 #[test]
+fn fast_obj_refuses_non_finite_vertex_color_channels() {
+    for channel in ["nan", "inf"] {
+        let text = format!("v 0 0 0 {channel} 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        assert!(matches!(
+            fast_obj_thumbnail_mesh(text.as_bytes()),
+            Err(FormatError::Malformed { .. })
+        ));
+        assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Obj, text.as_bytes()).is_none());
+    }
+}
+
+#[test]
 fn obj_fast_path_declines_a_point_cloud_with_no_finite_vertex() {
     let bytes = b"v nan 0 0\nv inf 0 0\n";
 
@@ -342,6 +354,26 @@ end_header
     assert!(mesh.is_point_cloud());
     assert_eq!(mesh.vertices().len(), 3);
     assert_eq!(mesh.vertices()[1].color, [200, 180, 120, 255]);
+}
+
+#[test]
+fn ply_ascii_float_color_scales_an_integer_token() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property float red
+property float green
+property float blue
+end_header
+0 0 0 1 0 0
+";
+
+    let mesh = fast_ply_thumbnail_mesh(bytes).expect("fast float-color PLY");
+
+    assert_eq!(mesh.vertices()[0].color, [255, 0, 0, 255]);
 }
 
 #[test]

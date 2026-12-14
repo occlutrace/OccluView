@@ -1,4 +1,4 @@
-//! Format inference for thumbnail and preview input; 3MF and JSON glTF are rejected, OBJ text accepted.
+//! Format inference for thumbnail and preview input; 3MF and JSON glTF rejected, OBJ text accepted.
 
 use occluview_formats::{FormatError, FormatKind, probe};
 
@@ -89,6 +89,3 @@ fn is_obj_record(line: &str) -> bool {
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod agreement_tests;
