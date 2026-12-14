@@ -33,7 +33,7 @@ pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
 }
 
 /// Up to `budget` vertex indices at a fixed stride, skipping masked and
-/// non-finite vertices. Empty exactly when nothing is usable.
+/// non-finite vertices. Empty when `budget` is zero or no vertex is usable.
 #[must_use]
 pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     let count = soup.vertex_count();
@@ -64,8 +64,8 @@ pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     out
 }
 
-/// Bounding-box centre and diagonal in millimetres, in the soup's own frame.
-/// `None` when no finite vertex is available.
+/// Bounding-box center and diagonal in millimeters, in the soup's own frame.
+/// `None` when no finite included vertex is available.
 #[must_use]
 pub fn bounds_of(soup: Soup<'_>) -> Option<(DVec3, f64)> {
     let mut min = DVec3::splat(f64::INFINITY);
