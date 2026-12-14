@@ -95,7 +95,8 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated memory for layers and rendering; a shared mesh counts once per layer.
+    /// Estimated CPU and GPU memory for the layers. Geometry shared between layers is
+    /// counted for every layer, so the total over-counts shared meshes.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self
