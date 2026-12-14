@@ -168,3 +168,19 @@ fn an_empty_cloud_has_zero_bounds() {
     let cloud = CloudBuilder::new(1.).finish();
     assert_eq!(cloud.bounds(), (DVec3::ZERO, DVec3::ZERO));
 }
+
+#[test]
+fn an_authored_normal_replaces_the_winding_normal() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add_triangle_with_normal(
+        [
+            DVec3::new(0., 0., 0.),
+            DVec3::new(0.4, 0., 0.),
+            DVec3::new(0., 0.4, 0.),
+        ],
+        Some(-DVec3::Z),
+    );
+    let cloud = gather.finish();
+    assert_eq!(cloud.points.len(), 1);
+    assert!(cloud.points[0].normal.dot(-DVec3::Z) > 0.999);
+}

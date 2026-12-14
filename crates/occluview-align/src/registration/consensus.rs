@@ -6,12 +6,16 @@ use rayon::prelude::*;
 use super::solve::rigid_from_pairs;
 use crate::Rigid;
 
+/// Smallest accepted moving and fixed pair separation, in cloud spacings.
 const MIN_APART: f64 = 4.;
 
+/// Largest accepted change in pair separation, in cloud spacings.
 const LENGTH_TOLERANCE: f64 = 1.2;
 
+/// Largest accepted difference between corresponding normal cosines, unitless.
 const ANGLE_TOLERANCE: f64 = 0.35;
 
+/// Most partners beyond the seed that may join its group.
 const SUPPORTERS: usize = 16;
 
 const FOLLOW: f64 = 1.5;
