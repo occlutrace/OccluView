@@ -16,7 +16,7 @@ fn contains_triangle(triangles: &[[usize; 3]], wanted: [usize; 3]) -> bool {
     })
 }
 
-/// Hole rim in `z = 0` with a scan corner standing up at vertex 1.
+/// Hole rim with a spike at vertex 1; the other vertices lie in `z = 0`.
 const SPIKED_RIM: [Vec3; 5] = [
     Vec3::new(0.0, 0.0, 0.0),
     Vec3::new(1.0, 0.2, 1.0),
@@ -72,13 +72,14 @@ fn the_cover_does_not_lie_back_over_a_spike_of_the_scan() {
 
 #[test]
 fn the_cover_goes_round_a_triangle_the_surface_already_has() {
-    let free =
-        min_weight_triangulation_hierarchical(&SPIKED_RIM, &[], &TakenTriangles::new()).expect("cover");
+    let free = min_weight_triangulation_hierarchical(&SPIKED_RIM, &[], &TakenTriangles::new())
+        .expect("cover");
     let mut wanted = free[0];
     wanted.sort_unstable();
 
     let taken = TakenTriangles::from([wanted]);
-    let round = min_weight_triangulation_hierarchical(&SPIKED_RIM, &[], &taken).expect("a cover exists");
+    let round = min_weight_triangulation_hierarchical(&SPIKED_RIM, &[], &taken)
+        .expect("a cover exists");
     assert_eq!(round.len(), SPIKED_RIM.len() - 2);
     assert!(
         !contains_triangle(&round, wanted),
@@ -135,7 +136,9 @@ fn hierarchical_membrane_is_deterministic() {
             Vec3::new(10.0 * a.cos(), 10.0 * a.sin(), (a * 6.0).sin())
         })
         .collect();
-    let a = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap a");
-    let b = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap b");
+    let a = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
+        .expect("cap a");
+    let b = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
+        .expect("cap b");
     assert_eq!(a, b, "the membrane triangulation must be deterministic");
 }
