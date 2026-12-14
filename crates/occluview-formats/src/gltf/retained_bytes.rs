@@ -559,6 +559,8 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
     }
 }
 
+/// Largest node count for `entries` keys, counting every non-root node as
+/// minimally filled.
 fn btree_node_count(entries: u64) -> u64 {
     if entries == 0 {
         0
@@ -567,6 +569,7 @@ fn btree_node_count(entries: u64) -> u64 {
     }
 }
 
+/// Largest byte size of one node, with every key and child slot occupied.
 fn btree_node_upper_bytes() -> u64 {
     let key_value_slots = BTREE_MAX_KEYS.saturating_mul(byte_count(
         size_of::<String>().saturating_add(size_of::<serde_json::Value>()),

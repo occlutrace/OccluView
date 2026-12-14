@@ -34,7 +34,7 @@ pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
             got: bytes.len(),
         });
     }
-    if total_len < 12 || total_len != bytes.len() {
+    if total_len != bytes.len() {
         return Err(malformed("GLB length does not match the complete file"));
     }
 
