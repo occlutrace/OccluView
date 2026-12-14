@@ -68,7 +68,7 @@ help-hint-navigation-pan-the-camera-2 = Kamera schwenken
 help-hint-navigation-zoom-toward-the-pointer = Zum Zeiger zoomen
 help-hint-navigation-recenter-on-the-surface = Auf Oberfläche zentrieren
 help-hint-navigation-recenter-on-the-surface-when-enabled = Auf Oberfläche zentrieren, wenn aktiviert
-help-hint-navigation-open-the-layer-or-scene-menu-when-stationary = Ebenen- oder Szenenmenü per ruhigem Klick öffnen
+help-hint-navigation-open-the-layer-or-scene-menu-when-stationary = Ebenen- oder Szenenmenü durch Klicken ohne Ziehen öffnen
 help-hint-tools-open-a-file = Datei öffnen
 help-hint-tools-open-cut-view = Schnittansicht öffnen
 help-hint-tools-arm-the-ruler = Lineal aktivieren
@@ -98,8 +98,8 @@ help-hint-align-measure-switch-between-any-angle-and-90 = Zwischen beliebigem Wi
 help-hint-align-measure-rotate-a-scan-in-align-s-manual-mode = Scan im manuellen Modus drehen
 help-hint-align-measure-erase-an-align-exclusion-region = Ausschlussbereich löschen
 help-hint-align-measure-change-align-exclusion-brush-size = Ausschlusspinselgröße ändern
-help-hint-align-measure-undo-the-last-alignment-point-when-stationary = Letzten Punkt per ruhigem Klick rückgängig
-help-hint-align-measure-clear-measurements-when-stationary = Messungen per ruhigem Klick löschen
+help-hint-align-measure-undo-the-last-alignment-point-when-stationary = Letzten Ausrichtungspunkt durch Klicken ohne Ziehen rückgängig machen
+help-hint-align-measure-clear-measurements-when-stationary = Messungen durch Klicken ohne Ziehen löschen
 help-hint-align-measure-close-the-active-measurement-tool = Aktives Messwerkzeug schließen
 help-hint-cut-view-plant-or-move-the-cut-disc = Schnittscheibe setzen oder verschieben
 help-hint-cut-view-change-disc-size = Scheibengröße ändern
@@ -259,8 +259,8 @@ repair-open-rims = { $count ->
    *[other] { $grouped } offene Ränder (Scangrenze)
 }
 repair-skipped-rims = { $count ->
-    [one] { $grouped } Rand nicht gefüllt (nicht simpel)
-   *[other] { $grouped } Ränder nicht gefüllt (nicht simpel)
+    [one] { $grouped } Rand nicht gefüllt (nicht einfach)
+   *[other] { $grouped } Ränder nicht gefüllt (nicht einfach)
 }
 repair-copy-title = Reparaturbericht — { $layer }
 repair-copy-before = Vorher: { $vertices } Vertices, { $triangles } Dreiecke
@@ -277,7 +277,7 @@ repair-copy-debris-faces = Trümmerflächen entfernt
 repair-copy-pinholes = Pinholes geschlossen
 repair-copy-unused = Ungenutzte Vertices entfernt
 repair-copy-open-rims = Offene Ränder übrig (Scangrenze)
-repair-copy-skipped-rims = Ränder übersprungen (nicht simpel)
+repair-copy-skipped-rims = Ränder übersprungen (nicht einfach)
 repair-toast-welded = { $count ->
     [one] { $count } Vertex verschweißt
    *[other] { $count } Vertices verschweißt
@@ -319,8 +319,8 @@ repair-toast-unused = { $count ->
    *[other] { $count } Vertices entfernt
 }
 repair-toast-skipped = { $count ->
-    [one] { $count } Rand übersprungen (nicht simpel)
-   *[other] { $count } Ränder übersprungen (nicht simpel)
+    [one] { $count } Rand übersprungen (nicht einfach)
+   *[other] { $count } Ränder übersprungen (nicht einfach)
 }
 repair-toast-done = Repariert { $layer }: { $parts }
 repair-toast-clean-rims = Netz bereits sauber: { $layer }, { $count ->
@@ -464,7 +464,7 @@ align-fit-perform-hint = Netz auf die Pfeile bewegen — braucht mindestens zwei
 align-fit-refine = Best-Fit-Matching
 align-fit-refine-hint = Die aktuelle grobe Position an nahen passenden Flächen verfeinern. Zuerst die Scans grob mit Punkten platzieren oder diesen Schritt überspringen, wenn sie schon nahe beieinander liegen. Ergebnis vor dem Bestätigen prüfen.
 align-max-influence = max. Einfluss
-align-max-influence-hint = Nur Oberfläche unterhalb dieser Distanz beeinflusst das Matching. Großer Wert kann verschlechtern
+align-max-influence-hint = Nur Oberfläche unterhalb dieser Distanz beeinflusst das Matching. Ein großer Wert kann das Ergebnis verschlechtern.
 align-orientation-title = Flächenorientierung muss übereinstimmen
 align-orientation-match = Flächenorientierung muss übereinstimmen
 align-orientation-inverted = Flächenorientierung muss invertiert übereinstimmen
@@ -555,7 +555,7 @@ align-status-map-elsewhere = Heatmap entfernt: hier kann sich die Lage ändern �
 align-status-measured = Heatmap aktualisiert
 align-status-aligned-points = Auf Punkten ausgerichtet
 align-status-aligned = Nach Punkten ausgerichtet — zuerst „Best-Fit-Matching“ ausführen.
-align-status-refined = Best fit bereit
+align-status-refined = Best-Fit-Matching bereit
 align-status-remeasure = { $reason } — Best-Fit-Matching erneut laufen lassen
 align-status-settings-changed = Matching-Einstellungen geändert
 align-status-visibility-changed = Sichtbarkeit eines ausgewählten Scans geändert
@@ -691,7 +691,7 @@ sculpt-failure-vertex-count-changed = Das Sculpt-Ergebnis hat die Vertex-Anzahl 
 sculpt-failure-topology-rebuild = Wiederherstellung der Sculpt-Topologie fehlgeschlagen: { $detail }
 sculpt-worker-unavailable = Sculpt-Worker nicht verfügbar
 sculpt-input-overflow = Sculpt-Strich abgebrochen: Zu viele schnelle Pinseländerungen. Bitte Strich wiederholen.
-sculpt-finishing = Stroke wird fertiggestellt…
+sculpt-finishing = Strich wird fertiggestellt…
 sculpt-finishing-history = Sculpting vor Historienwechsel fertigstellen…
 sculpt-lasso-armed = Lasso aktiv: Klick oder Ziehen umreißt; Enter, Doppelklick oder Startklick schließt
 sculpt-lasso-off = Lasso aus

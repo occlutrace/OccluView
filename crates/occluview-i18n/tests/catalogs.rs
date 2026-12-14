@@ -474,6 +474,65 @@ fn german_refine_hint_describes_refining_the_current_pose() {
 }
 
 #[test]
+fn german_refined_status_uses_the_best_fit_control_name() {
+    assert_eq!(
+        Catalog::build("de")
+            .expect("de catalog builds")
+            .text("align-status-refined")
+            .as_deref(),
+        Some("Best-Fit-Matching bereit")
+    );
+}
+
+#[test]
+fn german_skipped_rim_reason_uses_the_topology_term() {
+    assert_eq!(
+        german_catalog()
+            .text("repair-copy-skipped-rims")
+            .as_deref(),
+        Some("Ränder übersprungen (nicht einfach)")
+    );
+    assert!(
+        !embedded_source("de")
+            .expect("de catalog is embedded")
+            .contains("nicht simpel")
+    );
+}
+
+#[test]
+fn german_max_influence_hint_is_a_complete_sentence() {
+    let text = german_catalog()
+        .text("align-max-influence-hint")
+        .expect("message is present");
+    assert_eq!(
+        text,
+        "Nur Oberfläche unterhalb dieser Distanz beeinflusst das Matching. Ein großer Wert kann das Ergebnis verschlechtern."
+    );
+}
+
+#[test]
+fn german_stationary_hints_name_a_click_without_drag() {
+    let catalog = german_catalog();
+    for id in [
+        "help-hint-navigation-open-the-layer-or-scene-menu-when-stationary",
+        "help-hint-align-measure-undo-the-last-alignment-point-when-stationary",
+        "help-hint-align-measure-clear-measurements-when-stationary",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("ohne Ziehen"), "{id}: {text}");
+        assert!(!text.contains("ruhigem Klick"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn german_sculpt_finishing_names_the_stroke_in_german() {
+    assert_eq!(
+        german_catalog().text("sculpt-finishing").as_deref(),
+        Some("Strich wird fertiggestellt…")
+    );
+}
+
+#[test]
 fn english_orientation_labels_name_surface_orientation() {
     let catalog = Catalog::build("en").expect("en catalog builds");
     for (id, expected) in [
