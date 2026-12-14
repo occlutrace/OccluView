@@ -98,6 +98,14 @@ const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
 fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     let _gpu = gpu_test_lock();
     for uploaded in [DEVIATION_ZERO, DEVIATION_MAX, [24, 200, 64, 255]] {
+        // One shade factor must explain all three channels.
+        let (slot, brightest) = (0..3)
+            .map(|slot| (slot, uploaded[slot]))
+            .max_by_key(|(_, value)| *value)
+            .expect("a brightest channel");
+        // Shader clamp 0.96..=1.05: lower bound less one 8-bit level, upper
+        // plus one level and 0.01.
+        let step = 1.0 / f64::from(brightest);
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
         for px in pixels.as_chunks::<4>().0 {
@@ -106,15 +114,7 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
                 continue;
             }
             covered += 1;
-            // One shade factor must explain all three channels.
-            let (slot, brightest) = (0..3)
-                .map(|slot| (slot, uploaded[slot]))
-                .max_by_key(|(_, value)| *value)
-                .expect("a brightest channel");
             let shade = f64::from(px[slot]) / f64::from(brightest);
-            // Shader clamp 0.96..=1.05: lower bound less one 8-bit level, upper
-            // plus one level and 0.01.
-            let step = 1.0 / f64::from(brightest);
             assert!(
                 (0.96 - step..=1.06 + step).contains(&shade),
                 "pixel {px:?} is not {uploaded:?} under any legal shading (factor {shade:.3})"

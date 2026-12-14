@@ -73,6 +73,8 @@ fn golden_triangle_matches_baseline() {
         "rendered size differs from baseline"
     );
     let mut max_diff = 0u8;
+    // Count differing channel samples, not pixels: fewer than one sample per
+    // twenty pixels may exceed `TOLERANCE`.
     let mut diffs_above = 0usize;
     for (a, b) in pixels.iter().zip(baseline.iter()) {
         let d = a.abs_diff(*b);

@@ -2,7 +2,7 @@
 //! the hard clip and the cut-away side is faint; with the plane disabled the
 //! ghost path renders bit-identically to the plain viewport.
 
-// Test-only casts and short vertex names.
+// Test-only casts, expect calls, short vertex names and six-argument probes.
 #![allow(
     clippy::expect_used,
     clippy::cast_precision_loss,
