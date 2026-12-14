@@ -101,6 +101,7 @@ pub enum Metric<T> {
     /// Why the value is absent.
     Missing(MissingReason),
 }
+
 impl<T> Default for Metric<T> {
     fn default() -> Self {
         Self::Missing(MissingReason::NotEvaluated)
@@ -390,6 +391,7 @@ impl SearchSettings {
         }
     }
 }
+
 impl Default for SearchSettings {
     fn default() -> Self {
         Self::for_profile(SearchProfile::Standard)
@@ -406,6 +408,7 @@ pub struct MeshInput<'a> {
     /// Caller revision counter for this geometry.
     pub revision: u64,
 }
+
 /// One landmark correspondence in the two local frames.
 #[derive(Clone, Copy, Debug)]
 pub struct PointPair {
@@ -416,6 +419,7 @@ pub struct PointPair {
     /// Optional outward normals in each local frame, moving then fixed.
     pub normals_local: Option<[DVec3; 2]>,
 }
+
 /// Complete immutable registration input. Empty seed list starts at identity.
 #[derive(Clone, Copy, Debug)]
 pub struct AlignmentInput<'a> {
