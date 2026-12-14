@@ -1,3 +1,22 @@
+<#
+.SYNOPSIS
+    Install, upgrade and uninstall the Windows MSI on this machine.
+
+.DESCRIPTION
+    Requires an elevated 64-bit Windows host. Installs the MSI named by
+    -MsiPath, or the newest *.msi in dist/, then checks the installed payload,
+    the machine-wide shell registration and the thumbnail and preview smokes.
+    Optional paths add a pinned legacy migration, a major upgrade with a live
+    preview holder, and a downgrade that Windows Installer must block.
+
+    The run removes any OccluView product registered on this machine, including
+    one installed before it started, and the failure path uninstalls whatever
+    OccluView product is registered.
+
+.PARAMETER Diagnostic
+    Expects a diagnostic MSI: checks the symbol and helper payload and that the
+    per-user ShellEventLogEnabled switch is not changed.
+#>
 [CmdletBinding()]
 param(
     [string]$MsiPath = "",
@@ -9,6 +28,11 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+# The package is x64: a 32-bit host reads Program Files (x86) and the WOW6432Node registry view.
+if (-not [Environment]::Is64BitProcess) {
+    throw "Run this smoke in 64-bit PowerShell: a 32-bit host reads Program Files (x86) and the WOW6432Node registry view."
+}
 
 $supportedExtensions = @("stl", "ply", "obj", "glb", "off")
 # Extensions whose associations and ShellEx keys the installer owns machine-wide.
@@ -52,20 +76,8 @@ $appExe = Join-Path $installDir "occluview.exe"
 $shellDll = Join-Path $installDir "occluview_shell.dll"
 $diagnosticDir = Join-Path $installDir "Diagnostics"
 $diagnosticRegistryPath = "HKCU:\Software\OccluTrace\OccluView\Diagnostics"
-$formatIconFiles = @{
-    stl = Join-Path $installDir "occluview-3d.ico"
-    ply = Join-Path $installDir "occluview-3d.ico"
-    obj = Join-Path $installDir "occluview-3d.ico"
-    glb = Join-Path $installDir "occluview-3d.ico"
-    off = Join-Path $installDir "occluview-3d.ico"
-}
-$formatDefaultIcons = @{
-    stl = Join-Path $installDir "occluview-3d.ico"
-    ply = Join-Path $installDir "occluview-3d.ico"
-    obj = Join-Path $installDir "occluview-3d.ico"
-    glb = Join-Path $installDir "occluview-3d.ico"
-    off = Join-Path $installDir "occluview-3d.ico"
-}
+# Every format uses the same installed icon file.
+$formatIconPath = Join-Path $installDir "occluview-3d.ico"
 $startMenuDir = Join-Path ${env:ProgramData} "Microsoft\Windows\Start Menu\Programs\OccluView"
 
 function Resolve-MsiPath {
@@ -398,7 +410,9 @@ function Assert-InstalledRegistry {
     Assert-PathExists (Join-Path $installDir "LICENSE")
     Assert-PathExists (Join-Path $installDir "NOTICE")
     Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES.md")
+    Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES-NATIVE.md")
     Assert-PathExists (Join-Path $startMenuDir "$productName.lnk")
+    Assert-Equals (Get-RegistryNamedValue "HKCU:\Software\OccluTrace\OccluView" "StartMenuShortcut") "1" "StartMenuShortcut"
 
     Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\CLSID\$shellClsid") "OccluView Thumbnail Provider" "CLSID friendly name"
     Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\CLSID\$shellClsid\InprocServer32") $shellDll "CLSID InprocServer32"
@@ -424,10 +438,9 @@ function Assert-InstalledRegistry {
 
     foreach ($ext in $supportedExtensions) {
         $progid = $formatProgIds[$ext]
-        $formatIcon = $formatIconFiles[$ext]
-        $defaultIcon = $formatDefaultIcons[$ext]
+        $defaultIcon = $formatIconPath
         $friendlyName = $formatFriendlyNames[$progid]
-        Assert-PathExists $formatIcon
+        Assert-PathExists $formatIconPath
         Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\$progid") $friendlyName "$progid friendly name"
         Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\Classes\$progid" "ThumbnailCutoff") "1" "$progid thumbnail cutoff"
         Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\Classes\$progid" "TypeOverlay") "" "$progid thumbnail overlay"
@@ -444,6 +457,9 @@ function Assert-InstalledRegistry {
             Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\.$ext\ShellEx\$previewCategory") $previewClsid ".$ext preview handler"
             Assert-Equals (Get-RegistryDefault "$systemFileAssociationsPath\.$ext\ShellEx\$thumbnailCategory") $shellClsid "SystemFileAssociations .$ext thumbnail provider"
             Assert-Equals (Get-RegistryDefault "$systemFileAssociationsPath\.$ext\ShellEx\$previewCategory") $previewClsid "SystemFileAssociations .$ext preview handler"
+            $editKey = "$systemFileAssociationsPath\.$ext\shell\OccluView.Edit"
+            Assert-Equals (Get-RegistryDefault $editKey) "Edit in OccluView" "SystemFileAssociations .$ext edit verb"
+            Assert-Equals (Get-RegistryDefault "$editKey\command") "`"$appExe`" `"%1`"" "SystemFileAssociations .$ext edit command"
         } elseif ($offeredOnlyExtensions -contains $ext) {
             # Offered-only extensions must stay unclaimed on a fresh install.
             Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext" $progid ".$ext extension ProgID"
@@ -494,15 +510,14 @@ function Assert-UninstalledRegistry {
     foreach ($progid in $formatProgIds.Values) {
         Assert-PathAbsent "HKLM:\Software\Classes\$progid"
     }
-    foreach ($formatIcon in $formatIconFiles.Values) {
-        Assert-PathAbsent $formatIcon
-    }
+    Assert-PathAbsent $formatIconPath
     Assert-PathAbsent $applicationsPath
     Assert-RegistryNamedValueAbsent $approvedShellExtensionsPath $shellClsid "approved shell extension"
     Assert-RegistryNamedValueAbsent $approvedShellExtensionsPath $previewClsid "approved preview shell extension"
     Assert-RegistryNamedValueAbsent $previewHandlersPath $previewClsid "PreviewHandlers entry"
     Assert-RegistryNamedValueAbsent "HKLM:\Software\RegisteredApplications" "OccluView" "RegisteredApplications entry"
     Assert-PathAbsent "HKLM:\Software\OccluTrace\OccluView"
+    Assert-RegistryNamedValueAbsent "HKCU:\Software\OccluTrace\OccluView" "StartMenuShortcut" "StartMenuShortcut"
 
     foreach ($ext in $supportedExtensions) {
         $progid = $formatProgIds[$ext]
@@ -510,8 +525,11 @@ function Assert-UninstalledRegistry {
         Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext\ShellEx\$previewCategory" $previewClsid ".$ext preview handler"
         Assert-RegistryDefaultNotEquals "$systemFileAssociationsPath\.$ext\ShellEx\$thumbnailCategory" $shellClsid "SystemFileAssociations .$ext thumbnail provider"
         Assert-RegistryDefaultNotEquals "$systemFileAssociationsPath\.$ext\ShellEx\$previewCategory" $previewClsid "SystemFileAssociations .$ext preview handler"
+        Assert-PathAbsent "$systemFileAssociationsPath\.$ext\shell\OccluView.Edit"
+        Assert-RegistryNamedValueAbsent "HKLM:\Software\Classes\.$ext" "ThumbnailCutoff" ".$ext thumbnail cutoff"
+        Assert-RegistryNamedValueAbsent "HKLM:\Software\Classes\.$ext" "TypeOverlay" ".$ext thumbnail overlay"
         Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext" $progid ".$ext extension ProgID"
-        Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext\DefaultIcon" $formatDefaultIcons[$ext] ".$ext extension default icon"
+        Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext\DefaultIcon" $formatIconPath ".$ext extension default icon"
         $openWithPath = "HKLM:\Software\Classes\.$ext\OpenWithProgids"
         if (Test-Path $openWithPath) {
             $value = Get-RegistryNamedValue $openWithPath $progid
@@ -563,6 +581,8 @@ try {
         Assert-DiagnosticPayload
         Assert-DiagnosticSwitchUnchanged $diagnosticSwitchBefore
         Assert-DiagnosticCollectionCoversEveryRegisteredExtension
+    } else {
+        Assert-PathAbsent $diagnosticDir
     }
     & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
     & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
