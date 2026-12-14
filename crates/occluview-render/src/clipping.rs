@@ -3,8 +3,9 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane in 32-byte `std140` layout; geometry on the negative side of
-/// `dot(p, normal) - distance` is cut away.
+/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3: a 32-byte buffer
+/// with `normal` at byte 0, `distance` at 12 and `enabled` at 16. Fragments with
+/// `dot(p, normal) - distance < 0` are cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
@@ -14,7 +15,7 @@ pub struct ClipPlane {
     pub distance: f32,
     /// `0` disables clipping; `1` clips.
     pub enabled: u32,
-    /// Padding to the 32-byte `std140` layout; unused.
+    /// Trailing bytes that no shader reads; keeps the buffer at 32 bytes.
     pub pad: [u32; 3],
 }
 

@@ -1,7 +1,7 @@
 //! GPU mesh: vertex and index buffers from `occluview_core::Mesh`. The CPU
 //! `Vertex` is `#[repr(C)]` and cast directly to the WGSL layout.
 
-use occluview_core::{Mesh, Vertex};
+use occluview_core::{Mesh, MeshKind, Vertex};
 
 pub(crate) mod sculpt_buffers;
 
@@ -142,14 +142,14 @@ impl GpuMesh {
     }
 
     /// Issue the draw: indexed for triangle meshes, plain for point clouds.
-    pub(crate) fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, kind: occluview_core::MeshKind) {
+    pub(crate) fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, kind: MeshKind) {
         rpass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         match kind {
-            occluview_core::MeshKind::TriangleMesh => {
+            MeshKind::TriangleMesh => {
                 rpass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
                 rpass.draw_indexed(0..self.index_count, 0, 0..1);
             }
-            occluview_core::MeshKind::PointCloud => {
+            MeshKind::PointCloud => {
                 rpass.draw(0..self.vertex_count, 0..1);
             }
         }
@@ -186,12 +186,36 @@ fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::wireframe_indices_for_triangle_mesh;
+    use super::{wireframe_indices_for_triangle_mesh, GpuMesh, Vertex};
+
+    use core::mem::{offset_of, size_of};
 
     #[test]
     fn wireframe_indices_expand_triangles_to_line_pairs() {
         let indices = wireframe_indices_for_triangle_mesh(&[0, 1, 2, 2, 1, 3]);
 
         assert_eq!(indices, vec![0, 1, 1, 2, 2, 0, 2, 1, 1, 3, 3, 2]);
+    }
+
+    #[test]
+    fn vertex_layout_matches_the_cpu_vertex() {
+        let layout = GpuMesh::vertex_layout();
+        assert_eq!(layout.array_stride, size_of::<Vertex>() as u64);
+
+        let expected = [
+            (offset_of!(Vertex, position), 0, wgpu::VertexFormat::Float32x3),
+            (offset_of!(Vertex, normal), 1, wgpu::VertexFormat::Float32x3),
+            (offset_of!(Vertex, color), 2, wgpu::VertexFormat::Uint8x4),
+            (offset_of!(Vertex, uv), 3, wgpu::VertexFormat::Float32x2),
+        ];
+        assert_eq!(layout.attributes.len(), expected.len());
+        for (attribute, (offset, shader_location, format)) in
+            layout.attributes.iter().zip(expected)
+        {
+            assert_eq!(
+                (attribute.offset, attribute.shader_location, attribute.format),
+                (offset as u64, shader_location, format)
+            );
+        }
     }
 }

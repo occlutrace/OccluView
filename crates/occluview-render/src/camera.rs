@@ -6,7 +6,6 @@ use glam::{Mat4, Vec3};
 /// GPU uniform filled by `Renderer::set_camera`; `pad0` and `pad1` carry the point-splat viewport size.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-#[allow(clippy::struct_field_names, dead_code)]
 pub struct GpuCamera {
     /// Column-major world-to-view matrix.
     pub view: [f32; 16],

@@ -1,4 +1,4 @@
-// OccluView mesh shader: studio-lit vertex-colour, texture, and measured-map
+// OccluView mesh shader: studio-lit vertex-color, texture, and measured-map
 // shading with an optional per-fragment occlusal-contact ramp.
 //
 // Vertex format matches occluview_core::Vertex (#[repr(C)], 36 bytes):
@@ -27,7 +27,7 @@ const BACKFACE_INSPECTION_TINT: vec3<f32> = vec3<f32>(0.52, 0.60, 0.66);
 // `neutral_material_matches_the_core_untextured_tint` in `mesh_uniform/tests.rs`).
 const NEUTRAL_MATERIAL_RGB: vec3<f32> = vec3<f32>(0.82, 0.68, 0.42);
 
-// How much studio lighting a measured colour map keeps, so most of the uploaded
+// How much studio lighting a measured color map keeps, so most of the uploaded
 // hue reaches the screen: the heatmap is metrology, not a clay material.
 const MEASURED_MAP_SHADE: f32 = 0.42;
 // Extra form for a measured map, folded into the shared shading factor so the
@@ -59,7 +59,7 @@ struct MeshUniform {
     show_vertex_colors: u32,
     // 0 = do not sample an attached texture; vertex colors remain independent.
     show_texture: u32,
-    // 1 = this layer shows a measured colour map (deviation heatmap).
+    // 1 = this layer shows a measured color map (deviation heatmap).
     measured_map: u32,
     // 1 = this layer paints the occlusal contact field from `contact_stops`.
     contact_map: u32,
@@ -73,8 +73,8 @@ struct MeshUniform {
     contact_stops: array<vec4<f32>, 16>,
     // Stops in use; at least 1, so the `stop_count - 1` walk stays in range.
     contact_stop_count: u32,
-    // 1 = this layer's overlay colours are paint, not a measurement. The RGB is
-    // the paint colour and the alpha is the weight over the surface's own
+    // 1 = this layer's overlay colors are paint, not a measurement. The RGB is
+    // the paint color and the alpha is the weight over the surface's own
     // material, so alpha 0 leaves the scan exactly as it renders.
     overlay_paint: u32,
     contact_padding_0: u32,
@@ -125,7 +125,7 @@ struct VertexOut {
     @location(6) contact_mm: f32,
 };
 
-/// Decode this vertex's signed contact field, in millimetres, from the packed
+/// Decode this vertex's signed contact field, in millimeters, from the packed
 /// field texture.
 ///
 /// One f32 per texel, stored as the little-endian byte pattern across the RGBA
@@ -271,11 +271,11 @@ fn linear_to_srgb_contact(linear: vec3<f32>) -> vec3<f32> {
     return clamp(select(hi, lo, c <= vec3<f32>(0.0031308)), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-/// The ramp's colour at a signed field value, in display sRGB.
+/// The ramp's color at a signed field value, in display sRGB.
 ///
 /// Walks the descending stop table, clamps outside it to the end stops, and
 /// treats a zero-width span as its upper stop. A duplicate stop is a caller's
-/// choice (the articulating-paper law carries its touch colour flat across a
+/// choice (the articulating-paper law carries its touch color flat across a
 /// 10 um measurement tolerance), not a division by zero.
 fn contact_ramp_color(signed_mm: f32) -> vec3<f32> {
     let count = max(mesh_uniform.contact_stop_count, 1u);
@@ -366,12 +366,12 @@ fn fs_main(
     var base_a: f32 = base.a;
 
     // Paint overlays use in.color alpha as weight so an unmarked surface keeps
-    // its own colour, texture and tint.
+    // its own color, texture and tint.
     if (mesh_uniform.overlay_paint != 0u) {
         base_rgb = mix(base_rgb, in.color.rgb, clamp(in.color.a, 0.0, 1.0));
     }
 
-    // Contact paint goes into the base colour before lighting, so the studio
+    // Contact paint goes into the base color before lighting, so the studio
     // light and the highlight act on the ramp like they do on enamel.
     let form_contrast = 0.96 + 0.055 * view_form + 0.018 * fresnel;
     var paint_srgb = base_rgb;
@@ -383,7 +383,7 @@ fn fs_main(
         let weight = t * t * (3.0 - 2.0 * t);
         if (weight > 0.0) {
             // Divide the light back out so the ramp arrives at the legend
-            // colour; one scalar on all three channels keeps the hue.
+            // color; one scalar on all three channels keeps the hue.
             let ramp = contact_ramp_color(in.contact_mm)
                 / max(lit * form_contrast, CONTACT_LIGHT_FLOOR);
             paint_srgb = mix(paint_srgb, min(ramp, vec3<f32>(1.0)), weight);

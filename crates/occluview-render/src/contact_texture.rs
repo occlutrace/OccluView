@@ -67,7 +67,7 @@ impl ContactFieldTexels {
 
     /// One-texel field holding the far sentinel, so nothing paints.
     #[must_use]
-    pub fn inert() -> Self {
+    pub(crate) fn inert() -> Self {
         Self {
             rgba: FIELD_FAR_SENTINEL_MM.to_le_bytes().to_vec(),
             width: 1,
@@ -353,15 +353,16 @@ mod tests {
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
     }
 
-    /// Wider than any law's paint edge.
-    const WIDEST_LAW_PAINT_FAR_MM: f32 = 0.2;
-    const _: () = assert!(FIELD_FAR_SENTINEL_MM > WIDEST_LAW_PAINT_FAR_MM);
-
     #[test]
-    fn the_sentinel_survives_its_own_byte_pattern() {
-        assert_eq!(
-            f32::from_le_bytes(FIELD_FAR_SENTINEL_MM.to_le_bytes()),
-            FIELD_FAR_SENTINEL_MM
-        );
+    fn the_sentinel_lies_past_every_law_paint_gate() {
+        for law in [&occluview_contact::TIGHTNESS, &occluview_contact::CLINICAL] {
+            assert!(
+                f64::from(FIELD_FAR_SENTINEL_MM) > law.paint_far_mm,
+                "{} paints to {} mm, at or past the {} mm sentinel",
+                law.id,
+                law.paint_far_mm,
+                FIELD_FAR_SENTINEL_MM
+            );
+        }
     }
 }

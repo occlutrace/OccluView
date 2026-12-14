@@ -77,7 +77,7 @@ fn vs_main(in: VertexIn) -> VertexOut {
     return out;
 }
 
-// Blend the brush colour over the surface; only RGB is written, so the
+// Blend the brush color over the surface; only RGB is written, so the
 // material opacity and untouched pixels stay as they were.
 @fragment
 fn fs_sculpt_feedback(in: VertexOut) -> @location(0) vec4<f32> {
