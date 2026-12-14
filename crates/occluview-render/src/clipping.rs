@@ -11,7 +11,7 @@ pub struct ClipPlane {
     pub normal: [f32; 3],
     /// Signed offset from the origin along `normal`.
     pub distance: f32,
-    /// `0` disables clipping; `1` clips.
+    /// `0` disables clipping; nonzero clips.
     pub enabled: u32,
     /// Trailing bytes that no shader reads; keeps the buffer at 32 bytes.
     pub pad: [u32; 3],
@@ -223,6 +223,28 @@ mod tests {
 
         for v in &verts {
             assert!((v[2] - 5.0).abs() < 1e-5, "vert not on the z = 5 plane: {v:?}");
+        }
+    }
+
+    #[test]
+    fn cap_quad_is_centered_on_the_plane_projection_of_center() {
+        let plane = ClipPlane::new([0.0, 0.0, 1.0], 2.0);
+        let (verts, _indices) = cap_quad(&plane, [1.0, 2.0, 5.0], 3.0);
+        let center = [
+            verts.iter().map(|v| v[0]).sum::<f32>() / 4.0,
+            verts.iter().map(|v| v[1]).sum::<f32>() / 4.0,
+            verts.iter().map(|v| v[2]).sum::<f32>() / 4.0,
+        ];
+        for (got, expected) in center.iter().zip([1.0_f32, 2.0, 2.0]) {
+            assert!((got - expected).abs() < 1e-5, "cap center {center:?}");
+        }
+        let corner = (3.0_f32 * 3.0 + 3.0_f32 * 3.0).sqrt();
+        for v in &verts {
+            let d = ((v[0] - center[0]).powi(2)
+                + (v[1] - center[1]).powi(2)
+                + (v[2] - center[2]).powi(2))
+            .sqrt();
+            assert!((d - corner).abs() < 1e-5, "corner distance {d}, want {corner}");
         }
     }
 

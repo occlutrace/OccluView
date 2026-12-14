@@ -6,7 +6,7 @@ use thiserror::Error;
 /// GPU surface, readback, and adapter failures.
 #[derive(Debug, Error)]
 pub enum RenderError {
-    /// Surface creation or configuration failed.
+    /// A GPU device, surface or buffer operation failed; carries a human-readable message.
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
