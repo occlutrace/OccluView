@@ -1,9 +1,5 @@
 //! PLY header parser.
-//!
-//! The header must begin with the bytes `ply` and declare a `format`; it ends at
-//! the first `end_header` line. Element and property lines are kept in
-//! declaration order, `comment` and `obj_info` lines fill [`TextureComments`],
-//! and a line with any other keyword is ignored. A leading UTF-8 BOM is accepted.
+//! Header lines are kept in declaration order; a leading UTF-8 BOM is accepted.
 
 use std::str::FromStr;
 
@@ -132,8 +128,7 @@ pub struct TextureComments {
 /// Parsed header fields and the payload that follows `end_header`.
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
-    /// `true` when V is flipped to the renderer's top-left convention. An origin comment
-    /// wins; otherwise an embedded payload implies top-left and a plain file bottom-left.
+    /// Whether V is flipped to the renderer's top-left convention.
     pub flip_uv_v: bool,
     /// Byte layout used for the payload.
     pub format: Format,
@@ -143,14 +138,11 @@ pub struct ParsedHeader<'a> {
     pub texture: TextureComments,
     /// Bytes after `end_header`.
     pub data: &'a [u8],
-    /// Whether face `texcoord` lists are kept. `parse` sets `true`; the loader
-    /// clears it when no image can be sampled.
+    /// Whether face `texcoord` lists are kept.
     pub keep_corner_uvs: bool,
 }
 
-/// Parse the PLY header from `bytes`. A leading UTF-8 BOM is accepted and
-/// stripped; the returned `data` slice starts after the `end_header` line.
-///
+/// Parse the PLY header from `bytes`, accepting a leading UTF-8 BOM.
 /// # Errors
 /// [`FormatError::BadSignature`], [`FormatError::Malformed`] or [`FormatError::Truncated`].
 pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
@@ -247,7 +239,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     })
 }
 
-/// Offset of the `e` in the first `end_header` line, or `None` when no line ends the header.
 fn end_header_offset(bytes: &[u8]) -> Option<usize> {
     let needle = b"\nend_header";
     let mut search_from = 0usize;

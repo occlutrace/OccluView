@@ -1,5 +1,5 @@
-//! Session construction, accessors, scratch helpers, the wall-thickness memo, and dab reach and
-//! apply-safety checks. Stroke and undo logic live in `history.rs`.
+//! Session construction, accessors, scratch helpers, the wall-thickness memo and dab safety
+//! checks; stroke and undo logic live in `history.rs`.
 
 use super::*;
 use crate::TopologyRevision;
@@ -452,7 +452,7 @@ impl SculptSession {
     }
 
     /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at most
-    /// `budget` uncached groups. Returns the number of fresh readings.
+    /// `budget` uncached groups and returning the number of fresh readings.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -483,7 +483,6 @@ impl SculptSession {
         computed
     }
 
-    /// Build the wall probe on first use; later calls are a no-op.
     pub(super) fn ensure_wall_probe(&mut self) {
         if self.wall_probe.is_none() {
             let opening_verts = std::mem::take(&mut self.opening_verts);

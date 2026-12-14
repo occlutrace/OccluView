@@ -100,6 +100,7 @@ pub struct GpuTexture {
     contact_field: wgpu::Texture,
     #[allow(dead_code)]
     contact_field_view: wgpu::TextureView,
+    /// Group-2 bindings: base color texture, sampler, and contact-field sentinel.
     pub bind_group: wgpu::BindGroup,
 }
 

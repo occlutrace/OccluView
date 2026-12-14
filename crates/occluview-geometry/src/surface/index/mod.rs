@@ -17,7 +17,6 @@ pub use samples::{feature_voxel_key, FeaturePoint, SurfaceSample, FEATURE_VOXEL_
 
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
-/// Grid cell edge relative to the mean longest triangle edge.
 const CELL_EDGE_FACTOR: f64 = 2.0;
 
 /// Cell ceiling; the cell doubles until the count fits.

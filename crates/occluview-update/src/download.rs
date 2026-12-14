@@ -286,7 +286,6 @@ fn is_connection_reset(error: &ureq::Error) -> bool {
     )
 }
 
-/// Fetch `url` and return at most `limit` bytes; a larger body is refused.
 pub(super) fn fetch_bytes(
     agent: &ureq::Agent,
     url: &str,

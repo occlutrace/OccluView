@@ -16,6 +16,7 @@ pub const INCLUDED: u8 = 0;
 pub struct MaskEdit {
     /// Brush center in the posed (world) frame; a non-finite value makes the dab a no-op.
     pub center: DVec3,
+    /// Brush radius in millimeters.
     pub radius_mm: f64,
     /// True includes vertices inside the brush, false excludes them.
     pub erase: bool,

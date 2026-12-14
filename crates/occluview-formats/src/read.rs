@@ -19,7 +19,7 @@ use crate::error::FormatError;
 /// Default file-size limit for the path-based readers, in bytes (1 GiB).
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
-/// Byte budget used to group one import batch; a batch always takes its first file.
+/// Byte budget for grouping one import batch; a batch always takes its first file.
 pub const IMPORT_BATCH_BUDGET_BYTES: u64 = 512 << 20;
 
 /// Maximum files in one import batch, parsed in parallel.

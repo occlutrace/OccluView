@@ -19,8 +19,7 @@ pub(super) enum PreviewTheme {
 }
 
 impl PreviewTheme {
-    /// Clear color as sRGB-encoded RGBA in 0..1; the same 8-bit color as
-    /// `canvas_rgba`, stored by the frame target without gamma conversion.
+    /// Clear color as sRGB-encoded RGBA in 0..1.
     pub(super) const fn background_srgb(self) -> [f64; 4] {
         match self {
             Self::Light => PREVIEW_LIGHT_BACKGROUND_SRGB,
@@ -36,7 +35,7 @@ impl PreviewTheme {
     }
 }
 
-/// Pane theme from the Windows personalization registry; a missing or unreadable value means `Light`.
+/// Pane theme from the Windows registry; missing or unreadable means `Light`.
 pub(super) fn preview_theme() -> PreviewTheme {
     preview_theme_from_apps_use_light_theme(windows_apps_use_light_theme())
 }

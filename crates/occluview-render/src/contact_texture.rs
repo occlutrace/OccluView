@@ -13,7 +13,9 @@ pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
     pub rgba: Vec<u8>,
+    /// Texture width in texels.
     pub width: u32,
+    /// Texture height in texels.
     pub height: u32,
 }
 

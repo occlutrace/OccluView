@@ -40,7 +40,7 @@ const DIAGNOSTIC_QUEUE_CAPACITY: usize = 16;
 const DIAGNOSTIC_REGISTRY_KEY: PCWSTR = w!("Software\\OccluTrace\\OccluView\\Diagnostics");
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("ShellEventLogEnabled");
-/// Older switch name, still read for installations that set only this value.
+/// Alternate switch name, read when only it is set.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const LEGACY_DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("PreviewFailureLogEnabled");
 #[cfg(all(windows, feature = "diagnostic-logs"))]

@@ -5,7 +5,6 @@ use glam::DVec3;
 
 use crate::components::connected_components;
 
-/// Chaining radius for per-patch flattening, in millimeters.
 const FLATTEN_CHAIN_RADIUS_MM: f64 = 0.75;
 
 /// Collapses every connected penetration patch to its peak depth; fewer than two penetrating

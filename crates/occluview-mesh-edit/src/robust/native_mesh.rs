@@ -37,8 +37,7 @@ pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCs
         .map_err(kernel_error)
 }
 
-/// Builds a manifold from a closed shell and its bounds. Shells smaller than
-/// 1e-6 mm are built at unit scale and mapped back for kernel precision.
+/// Builds a manifold from a closed shell; shells under 1e-6 mm are scaled to unit size and mapped back.
 pub(super) fn manifold_from_closed_shell(
     mesh: &RobustMesh,
     bounds_min: [f64; 3],

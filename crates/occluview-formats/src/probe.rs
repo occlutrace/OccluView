@@ -8,7 +8,9 @@ pub enum FormatKind {
     Stl,
     Ply,
     Obj,
+    /// glTF JSON or the GLB binary container.
     Gltf,
+    /// Recognized but not read by this build.
     Threemf,
     Off,
 }

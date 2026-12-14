@@ -1,11 +1,9 @@
-//! Bake an attached texture into per-vertex color for the PLY and OBJ writers, whose
-//! exports carry no image file.
+//! Bakes an attached texture into per-vertex color for the PLY and OBJ writers, which store no image.
 
 use super::{MeshWriteOptions, Rgba8};
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 
-/// One RGBA per vertex in mesh order, sampled bilinearly from the attached atlas.
-/// `None` unless vertex colors and texture are requested and the mesh has UVs and indices.
+/// One RGBA per vertex in mesh order, bilinear from the atlas; `None` unless colors and texture are requested.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<Rgba8>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;

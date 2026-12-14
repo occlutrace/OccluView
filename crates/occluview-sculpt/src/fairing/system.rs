@@ -8,8 +8,8 @@ pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
     radius_mm * SMOOTH_SCALE_FRACTION
 }
 
-/// Surface geometry the fairing solve reads. Indices passed to `position`,
-/// `vertex_area` and `neighbors` are below [`FairingSurface::vertex_count`].
+/// Surface geometry the fairing solve reads; indices are below
+/// [`FairingSurface::vertex_count`].
 pub trait FairingSurface {
     /// Number of vertices addressable by index.
     fn vertex_count(&self) -> usize;
@@ -17,14 +17,12 @@ pub trait FairingSurface {
     fn position(&self, vertex: u32) -> DVec3;
     /// Area in mm²; the solve floors it before using it as the mass diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
-    /// One-ring neighbor indices of `vertex`; each is below `vertex_count` and
-    /// appears once.
+    /// One-ring neighbor indices of `vertex`, each below `vertex_count` and unique.
     fn neighbors(&self, vertex: u32) -> &[u32];
 }
 
 /// Reusable buffers for repeated fairing solves. A full solve warm-starts from the
-/// previous one when `feature_size_mm` matches bit for bit; pass fresh scratch for an
-/// independent result.
+/// previous one when `feature_size_mm` matches bit for bit.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,
@@ -34,7 +32,6 @@ pub struct FairingScratch {
     pub(super) recycled: Option<FairingSystem>,
 }
 
-/// Sparse symmetric system for one selection; held rows fold into the right-hand side.
 #[derive(Default)]
 pub(super) struct FairingSystem {
     row_start: Vec<u32>,
@@ -136,9 +133,8 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x.dot(*y)).sum()
 }
 
-/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that
-/// moves. Non-finite or numerically unchanged targets are omitted; invalid input
-/// leaves `out` empty.
+/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that moves.
+/// Non-finite or unchanged targets are omitted; invalid input leaves `out` empty.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -202,8 +198,7 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
         })
 }
 
-/// Canonical reverse breadth-first order per component, so the summation order does
-/// not depend on selection order.
+/// Canonical reverse breadth-first order per component, independent of selection order.
 pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

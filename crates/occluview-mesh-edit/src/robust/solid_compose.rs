@@ -5,8 +5,7 @@ use manifold_csg::Manifold;
 use super::disjoint_set::DisjointSet;
 use super::{invalid_input, kernel_error, RobustCsgError};
 
-/// Unions shells whose intersection has positive volume; inconsistent inventory
-/// and non-finite overlap volumes are refused.
+/// Unions shells that overlap with positive volume; refuses inconsistent inventory or non-finite volumes.
 pub(super) fn union_overlapping_clusters(
     manifolds: &[Manifold],
     bounds: &[([f64; 3], [f64; 3])],

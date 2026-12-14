@@ -1,5 +1,4 @@
-//! Size caps on thumbnail input, and the `FormatError::TooLarge` value reported when a
-//! cap is exceeded.
+//! Size caps on thumbnail input.
 
 use occluview_formats::FormatError;
 

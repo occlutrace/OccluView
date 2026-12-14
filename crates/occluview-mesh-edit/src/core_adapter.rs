@@ -29,7 +29,6 @@ enum RebuildPolicy {
 }
 
 impl RebuildPolicy {
-    /// Whether the rebuild keeps the source texture even when every UV is zero.
     fn keeps_texture_without_uvs(self) -> bool {
         matches!(self, Self::PreserveTexture)
     }
@@ -61,7 +60,6 @@ impl From<&EditVertex> for Vertex {
     }
 }
 
-/// Whether any output vertex carries a non-zero UV; `[0.0, 0.0]` is the absent sentinel.
 fn mesh_has_uvs(buffers: &MeshEditBuffers) -> bool {
     buffers
         .vertices

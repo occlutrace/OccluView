@@ -15,8 +15,7 @@ use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 /// Tuning for one contact measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
-    /// Largest gap reported, in millimeters; non-positive or non-finite values use
-    /// [`SEARCH_RADIUS_MM`]. A value above it also widens the penetration search.
+    /// Largest gap reported, in millimeters; non-positive or non-finite values use [`SEARCH_RADIUS_MM`].
     pub search_radius_mm: f64,
     /// Replace each penetration patch with its deepest vertex value.
     pub flatten_patches: bool,

@@ -62,8 +62,7 @@ impl PreparedScene {
         Self { entries }
     }
 
-    /// Updates uniforms, visibility, wireframe and contact paint without re-uploading mesh buffers.
-    /// Returns `false` when the caller must rebuild the scene.
+    /// Updates uniforms, visibility, wireframe and contact paint without re-uploading; `false` means rebuild.
     pub fn update(&mut self, renderer: &Renderer, updates: &[PreparedSceneUpdate]) -> bool {
         if self.entries.len() != updates.len() {
             return false;
@@ -106,7 +105,7 @@ impl PreparedScene {
         self.entries.len()
     }
 
-    /// Whether this prepared scene contains no layers.
+    /// Whether the scene holds no layers.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
