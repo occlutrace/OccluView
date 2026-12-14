@@ -1,9 +1,11 @@
-//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains, then drop their triangles.
+//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains, then drop
+//! their triangles.
+
+use glam::Vec3;
 
 use crate::holes_region::MarkedFaces;
 use crate::holes_walk::DirectedEdgeOwners;
 use crate::MeshEditBuffers;
-use glam::Vec3;
 
 /// `mesh` without the `gone` faces (ascending); `mark` follows.
 pub(super) fn mesh_without_faces(

@@ -22,8 +22,9 @@ pub(crate) struct RimHealOutcome {
     pub(crate) healed: usize,
 }
 
-/// Heal dangling needle/lone triangles and near-coincident boundary vertices.
-/// `None` when nothing was healed.
+/// Heal dangling needle/lone triangles and near-coincident boundary vertices. With
+/// `selection`, only selected triangles are removed and a boundary vertex used by a
+/// surviving unselected face is not welded. `None` when nothing was healed.
 pub(crate) fn heal_boundary_rims(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -38,6 +39,7 @@ pub(crate) fn heal_boundary_rims(
     let mut rounds = 0_usize;
     loop {
         rounds += 1;
+        // Each round removes at least one triangle, so the count bounds the rounds.
         if rounds > triangle_count + 1 {
             break;
         }
@@ -126,7 +128,8 @@ fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     doomed
 }
 
-/// Whether the shortest altitude is under the needle fraction of the longest edge; non-finite or zero-length counts as a needle.
+/// Whether the shortest altitude is under the needle fraction of the longest edge; a
+/// non-finite or zero-length triangle counts as a needle.
 fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     let p: [Vec3; 3] = [
         Vec3::from_array(mesh.vertices[tri[0] as usize].position),

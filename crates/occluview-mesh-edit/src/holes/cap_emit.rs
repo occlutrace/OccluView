@@ -215,7 +215,7 @@ fn settle_cap(
 ) -> Option<Vec<Vec3>> {
     let rim_len = rim.vertices.len();
     let mut gave_way = vec![false; interior.len()];
-    // Built lazily: most caps never run into anything.
+    // Built lazily: only a cap that pierces needs them.
     let mut neighbours: Vec<Vec<usize>> = Vec::new();
     for round in 0..=MAX_RELAX_ROUNDS {
         let piercing = piercing_cap_triangles(
@@ -332,7 +332,8 @@ fn rim_edit_vertices(
         .collect::<Result<_, _>>()
 }
 
-/// Refine, shape, settle and emit a rim-only cap; `false` when it is refused.
+/// Refine, shape, settle and emit a rim-only cap; `false` when it is refused. Tries
+/// tangent continuity first, then position only.
 fn emit_shaped_cap(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -349,6 +350,7 @@ fn emit_shaped_cap(
         &rim.taken,
         options.attribute_policy.generated_vertex_policy,
     );
+    // A space membrane without interior vertices is the plain membrane below.
     if cap.generated.is_empty() && domain == CapDomain::Space {
         return Ok(false);
     }
