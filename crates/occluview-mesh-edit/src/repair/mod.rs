@@ -29,7 +29,7 @@ pub struct RepairOptions {
     pub weld_epsilon: f32,
     /// Merge only bit-identical positions instead of quantizing by `weld_epsilon`.
     pub exact_weld_only: bool,
-    /// Largest rim, in edges, that gets filled; larger rims stay open.
+    /// Largest rim, in edges, that gets filled; this count is inclusive and longer rims stay open.
     pub tiny_hole_max_edges: usize,
     /// Debris test: face count below this fraction of the largest component.
     pub debris_face_fraction: f32,
@@ -113,7 +113,7 @@ pub struct RepairReport {
     pub removed_debris_triangles: usize,
     /// Boundary rims closed by filling.
     pub filled_holes: usize,
-    /// Rims left open for exceeding the edge cap or touching the scan border.
+    /// Rims left open because they exceed the edge cap of the fill pass.
     pub open_rims_left: usize,
     /// Vertices removed because no triangle referenced them.
     pub removed_unreferenced_vertices: usize,
@@ -122,7 +122,7 @@ pub struct RepairReport {
 }
 
 impl RepairReport {
-    /// True when any pass changed geometry; warnings alone do not count.
+    /// True when any pass altered the mesh buffers; warnings alone do not count.
     #[must_use]
     pub fn changed_content(&self) -> bool {
         self.welded_vertices > 0

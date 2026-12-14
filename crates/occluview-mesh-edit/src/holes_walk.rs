@@ -1,5 +1,6 @@
-//! Boundary-loop discovery and planar ear-clip capping; orchestration stays in
-//! `holes.rs`.
+//! Boundary-loop discovery: directed-edge owners, successor maps and rim walking,
+//! including the split of loops that touch themselves at bit-identical positions.
+//! Ear-clip capping lives in `holes::earclip` and `holes::cap_emit`; orchestration in `holes.rs`.
 
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
@@ -132,14 +133,14 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a rim at two indices with identical positions, so overlapping rims cap separately.
+/// Split a rim at two bit-identical positions, so overlapping rims cap separately.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
 ) -> Vec<Vec<usize>> {
     let mut pending = vec![boundary_loop];
     let mut finished = Vec::new();
-    // Both parts are strictly shorter; the round cap bounds pathological loops.
+    // Both parts are strictly shorter; past 10,000 splits the remaining loop is kept unsplit.
     let mut rounds = 0_usize;
     while let Some(current) = pending.pop() {
         rounds += 1;
@@ -162,8 +163,8 @@ pub(crate) fn split_loop_at_coincident_positions(
     finished
 }
 
-/// Smallest pair of equal positions that are adjacent in sorted slot order and at least
-/// three loop positions apart on both sides.
+/// Smallest pair of slots whose positions have equal `f32` bits, adjacent within a run of
+/// equal positions and at least three edges apart on both sides.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
