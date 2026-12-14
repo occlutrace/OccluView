@@ -184,6 +184,8 @@ impl DocumentState {
         self.scene = Some(Arc::new(scene));
     }
 
+    /// Install a scene rebuilt from the current one for a presentation-only
+    /// change; measured overlays and unsaved tracking stay as they are.
     pub(super) fn replace_scene_handle(&mut self, scene: Scene) {
         self.scene = Some(Arc::new(scene));
     }

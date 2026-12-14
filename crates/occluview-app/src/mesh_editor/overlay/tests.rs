@@ -1,13 +1,14 @@
 #![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::{
     close_holes_limit_id, close_holes_limit_mm, scoped_id, sculpt_radius_mm, sculpt_strength,
     sculpt_tip, set_close_holes_limit_enabled, set_sculpt_radius_mm, set_sculpt_strength,
     set_sculpt_tip, CLOSE_HOLES_LIMIT_DEFAULT_MM,
 };
+use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use eframe::egui;
 
 fn panel_frame(
@@ -163,7 +164,6 @@ fn the_window_opens_clear_of_the_status_row() {
 
 #[test]
 fn edit_mesh_buttons_emit_their_actions_on_pointer_clicks() {
-    use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
     let state = MeshEditorPanelState {
         selected_face_count: 1,
         can_undo: true,
@@ -217,7 +217,6 @@ fn edit_mesh_buttons_emit_their_actions_on_pointer_clicks() {
 
 #[test]
 fn edit_mesh_controls_respect_busy_and_sculpt_pending_gates() {
-    use super::{MeshEditorAction, MeshEditorPanelState};
     for state in [
         MeshEditorPanelState {
             selected_face_count: 1,
@@ -291,7 +290,6 @@ fn edit_mesh_controls_respect_busy_and_sculpt_pending_gates() {
 
 #[test]
 fn sculpt_buttons_emit_their_actions_on_pointer_clicks() {
-    use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
     let state = MeshEditorPanelState {
         active_tab: EditorTab::Sculpt,
         ..Default::default()

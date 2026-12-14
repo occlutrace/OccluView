@@ -254,6 +254,7 @@ impl FaceSelectionSet {
     }
 
     /// Cached selection for `layer_id`, whatever its topology.
+    #[cfg(test)]
     fn layer_entry_mut(
         &mut self,
         layer_id: Option<SceneMeshId>,

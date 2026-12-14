@@ -6,10 +6,9 @@ use eframe::egui;
 use super::controls::{tool_cell, ROW_H};
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
-use crate::mesh_editor::icons::CELL_ROUNDING;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 const TAB_H: f32 = 28.0;
 
@@ -107,7 +106,7 @@ fn close_button(
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect.shrink(1.0),
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
@@ -536,7 +535,7 @@ fn sculpt_slider_row(
     if response.has_focus() {
         ui.painter().rect_stroke(
             response.rect.shrink(1.0),
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(1.25_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
@@ -563,7 +562,7 @@ fn close_holes_limit_control(
     if checkbox.has_focus() {
         ui.painter().rect_stroke(
             checkbox.rect.shrink(1.0),
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(1.25_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );

@@ -24,7 +24,7 @@ pub(super) struct RenderState {
     pub(super) offscreen: Option<Offscreen>,
     /// Latches a terminal offscreen failure, so it is not retried every repaint.
     pub(super) offscreen_failed: bool,
-    /// When the last retryable offscreen failure happened; one retry per deadline.
+    /// Deadline for the next retry after a retryable offscreen failure.
     pub(super) offscreen_retry_after: Option<Instant>,
     pub(super) prepared_scene: Option<PreparedScene>,
     pub(super) prepared_selection_overlay: Option<PreparedScene>,
@@ -48,8 +48,8 @@ impl RenderState {
         self.invalidation.reset();
     }
 
-    /// The texture edge the device grants, not the requested one. Sizing against
-    /// the request exceeds the adapter limit and freezes the viewport.
+    /// Texture edge the active device grants, live viewport first, then offscreen;
+    /// without either, the app-wide `MAX_RENDER_TEXTURE_DIMENSION` cap.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         if let Some(viewport) = self.live_viewport.as_ref() {
             if let Ok(viewport) = viewport.lock() {

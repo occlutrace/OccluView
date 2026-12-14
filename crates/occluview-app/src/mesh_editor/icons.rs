@@ -3,16 +3,13 @@
 use eframe::egui::{self, FontId, Pos2, Rect, Response, Sense, Ui, Vec2};
 
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
-
-/// Shared corner radius for tool cells and commit buttons.
-pub(crate) const CELL_ROUNDING: f32 = 4.0;
+use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 /// Draw one icon-over-caption cell and return its response.
 ///
 /// A disabled cell keeps hover feedback and its tooltip but ignores clicks.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn icon_button(
+#[expect(clippy::too_many_arguments, reason = "the cell needs its glyph, accessible label, tooltip, size and two flags")]
+pub(super) fn icon_button(
     ui: &mut Ui,
     size: Vec2,
     icon: AppIcon,
@@ -40,14 +37,14 @@ pub(crate) fn icon_button(
     if active {
         painter.rect_filled(
             rect,
-            CELL_ROUNDING,
+            RADIUS_CELL,
             ui_theme::ThemeTokens::from_ui(ui)
                 .accent()
                 .gamma_multiply(0.20),
         );
         painter.rect_stroke(
             rect,
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(
                 1.2_f32,
                 ui_theme::ThemeTokens::from_ui(ui)
@@ -59,14 +56,14 @@ pub(crate) fn icon_button(
     } else if enabled && response.hovered() {
         painter.rect_filled(
             rect,
-            CELL_ROUNDING,
+            RADIUS_CELL,
             ui_theme::ThemeTokens::from_ui(ui)
                 .accent()
                 .gamma_multiply(0.12),
         );
         painter.rect_stroke(
             rect,
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(
                 1.0_f32,
                 ui_theme::ThemeTokens::from_ui(ui)
@@ -99,7 +96,7 @@ pub(crate) fn icon_button(
     if response.has_focus() {
         painter.rect_stroke(
             rect.shrink(1.0),
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
