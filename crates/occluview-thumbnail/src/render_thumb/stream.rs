@@ -23,23 +23,20 @@ use super::{
 };
 
 /// A stream job lane reserved before shell bytes are copied into memory.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub struct ThumbnailJobReservation {
     permit: ThumbnailJobPermit,
     /// Deadline set at reservation time; slot wait, stream copy and rendering share it.
     request: ThumbnailRenderRequest,
 }
 
-#[must_use]
-#[cfg_attr(not(windows), allow(dead_code))]
 /// Reserve one bounded stream thumbnail job before copying shell bytes.
+#[must_use]
 pub fn reserve_thumbnail_stream_job(timeout: Duration) -> Option<ThumbnailJobReservation> {
     reserve_thumbnail_stream_job_for_request(ThumbnailRenderRequest::new(timeout))
 }
 
 /// Reserve one bounded stream thumbnail job for a prepared render request.
 #[must_use]
-#[cfg_attr(not(windows), allow(dead_code))]
 pub fn reserve_thumbnail_stream_job_for_request(
     request: ThumbnailRenderRequest,
 ) -> Option<ThumbnailJobReservation> {
@@ -78,8 +75,8 @@ pub fn render_thumbnail_or_placeholder_with_timeout(
     render_thumbnail_shared_or_placeholder_with_timeout(extension, bytes, spec, timeout)
 }
 
-#[must_use]
 /// Render shared stream bytes with a bounded wait and placeholder fallback.
+#[must_use]
 pub fn render_thumbnail_shared_or_placeholder_with_timeout(
     extension: Option<String>,
     bytes: Arc<[u8]>,
@@ -95,8 +92,8 @@ pub fn render_thumbnail_shared_or_placeholder_with_timeout(
     .into_pixels_or_placeholder(spec)
 }
 
-#[must_use]
 /// Render shared bytes with a bounded wait, reporting transient failures instead of placeholder pixels.
+#[must_use]
 pub fn try_render_thumbnail_shared(
     extension: Option<String>,
     bytes: Arc<[u8]>,
@@ -126,7 +123,6 @@ pub fn try_render_thumbnail_shared_with_request(
 /// Render shared bytes on a job lane reserved for the same request, reporting
 /// transient failures instead of placeholder pixels.
 #[must_use]
-#[cfg_attr(not(windows), allow(dead_code))]
 pub fn try_render_thumbnail_shared_with_reservation(
     extension: Option<String>,
     bytes: Arc<[u8]>,
