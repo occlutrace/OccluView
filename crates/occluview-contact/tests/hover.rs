@@ -66,6 +66,18 @@ fn a_triangle_blends_its_corners_the_way_the_shader_does() {
 }
 
 #[test]
+fn a_nonfinite_barycentric_weight_is_skipped() {
+    let values = [-0.2_f32, -0.1, 0.0];
+    let indices = [0_u32, 1, 2];
+    let blended = interpolate_field_at_triangle(&values, &indices, 0, [f64::NAN, 0.5, 0.5])
+        .expect("two corners are measured");
+    assert!(
+        (blended + 0.05).abs() < 1e-6,
+        "the NaN weight must not enter the blend: {blended}"
+    );
+}
+
+#[test]
 fn a_triangle_with_nothing_measured_reports_nothing() {
     let values = [NO_CONTACT_MM, NO_CONTACT_MM, NO_CONTACT_MM];
     let indices = [0_u32, 1, 2];

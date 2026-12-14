@@ -147,3 +147,26 @@ fn to_f64(value: usize) -> f64 {
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shape_mismatch_returns_the_default() {
+        let positions = [0.0; 9];
+        let indices = [0, 1, 2];
+        assert_eq!(
+            compute_contact_stats(&positions, &indices, &[0.0; 2]),
+            ContactStats::default()
+        );
+        assert_eq!(
+            compute_contact_stats(&positions, &[0, 1], &[0.0; 3]),
+            ContactStats::default()
+        );
+        assert_eq!(
+            compute_contact_stats(&[0.0; 8], &indices, &[0.0; 3]),
+            ContactStats::default()
+        );
+    }
+}
