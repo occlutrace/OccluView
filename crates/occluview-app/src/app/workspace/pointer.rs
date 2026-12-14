@@ -303,8 +303,8 @@ impl OccluViewApp {
             | GestureKind::Click
             | GestureKind::UiControl
             | GestureKind::WorkspaceControl
-            | GestureKind::DividerResize => {}
-            GestureKind::LayerDrag => *scene.layer_drag = None,
+            | GestureKind::DividerResize
+            | GestureKind::LayerDrag => {}
         }
     }
     fn queue_focus_cycle(&mut self, backwards: bool) {

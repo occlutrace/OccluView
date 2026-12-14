@@ -5,7 +5,7 @@ use eframe::egui;
 
 use super::commands::{LayerDragPayload, LayerDropTarget, WorkspaceCommand};
 use super::history::{WorkspaceHistory, WorkspaceHistoryHandle};
-use super::id::{IdAllocator, SceneId, SceneKey};
+use super::id::{IdAllocator, PaneId, SceneId, SceneKey};
 use super::input::{InputArbiter, PaneTarget};
 use super::layout::WorkspaceLayout;
 use super::session::{SceneSession, SceneSummary};
@@ -100,5 +100,20 @@ impl WorkspaceState {
             summaries.sort_by_key(|scene| scene.pane != left);
         }
         summaries
+    }
+
+    /// Split showing the first two scenes, or single when fewer exist.
+    pub(in crate::app) fn default_split(&self) -> WorkspaceLayout {
+        let Some(left) = self.scenes.first() else {
+            return WorkspaceLayout::single(PaneId::INITIAL);
+        };
+        let Some(right) = self.scenes.get(1) else {
+            return WorkspaceLayout::single(left.pane);
+        };
+        WorkspaceLayout::SideBySide {
+            left: left.pane,
+            right: right.pane,
+            ratio: 0.5,
+        }
     }
 }

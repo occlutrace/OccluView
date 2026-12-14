@@ -2,10 +2,7 @@
 
 use eframe::egui::{pos2, Rect};
 
-use super::pane_geometry::{
-    collapse_single_layout_to_active, divider_rect, pane_header_rect, pane_is_visible,
-    PANE_HEADER_HEIGHT,
-};
+use super::pane_geometry::{divider_rect, pane_header_rect, pane_is_visible, PANE_HEADER_HEIGHT};
 use super::pointer::{VisiblePane, WorkspaceInputFrame};
 use crate::app::app_loading::native_drop_paths;
 use crate::app::workspace::id::SceneKey;
@@ -193,9 +190,8 @@ impl OccluViewApp {
             .collect()
     }
     fn ensure_single_layout_matches_active(&mut self) -> bool {
-        collapse_single_layout_to_active(
-            &mut self.workspace.layout,
-            self.workspace.input.active().pane,
-        )
+        self.workspace
+            .layout
+            .collapse_to_active_pane(self.workspace.input.active().pane)
     }
 }
