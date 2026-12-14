@@ -10,6 +10,8 @@ use super::{
 };
 
 impl WorkspaceHistory {
+    /// Reserves a pending layer or scene edit; `None` for other kinds, a disabled
+    /// history, or an exhausted id space. Admission is not budget-checked; commit evicts.
     pub(crate) fn push_pending_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,

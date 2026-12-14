@@ -1,4 +1,4 @@
-//! Edit checkpoints: the baseline an Edit session can cancel back to.
+//! Edit checkpoints: the scene baseline and timeline heads an Edit session restores on Cancel.
 
 use std::collections::HashSet;
 
@@ -8,6 +8,7 @@ use super::journal::EditCheckpoint;
 use super::{EditCheckpointId, SceneKey, WorkspaceHistory};
 
 impl WorkspaceHistory {
+    /// Whether an Edit checkpoint is open for `scope`.
     pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
         self.checkpoints
             .values()
@@ -21,7 +22,7 @@ impl WorkspaceHistory {
         baseline: Scene,
         baseline_bytes: usize,
     ) -> Option<EditCheckpointId> {
-        // Cancel must retain the entry scene even when the retention target is full.
+        // One checkpoint per scope; a second Edit session cannot start here.
         if self
             .checkpoints
             .values()
@@ -51,6 +52,7 @@ impl WorkspaceHistory {
         Some(id)
     }
 
+    /// Close the checkpoint, discarding any parked pre-session redo branch; `false` if the id is unknown.
     pub(crate) fn finish_edit_checkpoint(&mut self, checkpoint_id: EditCheckpointId) -> bool {
         let Some(checkpoint) = self.checkpoints.remove(&checkpoint_id) else {
             return false;
@@ -94,7 +96,8 @@ impl WorkspaceHistory {
         Some(checkpoint.baseline)
     }
 
-    /// Park the pre-session redo branch on the first session edit; later edits discard it.
+    /// The first session edit parks the pre-session redo branch for Cancel.
+    /// Later edits discard the session's own redo branch.
     pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
         let checkpoint_id = self
             .checkpoints
