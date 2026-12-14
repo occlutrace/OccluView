@@ -113,7 +113,8 @@ impl CapMesh {
         }
     }
 
-    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`.
+    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`, a fresh
+    /// vertex, with `owners` its two triangle slots. New edges join `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -224,6 +225,8 @@ impl CapMesh {
             let flip = match verdict {
                 CircleVerdict::Inside => true,
                 CircleVerdict::Tie => {
+                    // A tie flips only when the other diagonal is clearly shorter, so equal
+                    // lengths do not flip back and forth.
                     let old_len = quad[0].distance_squared(quad[1]);
                     let new_len = quad[2].distance_squared(quad[3]);
                     new_len < old_len * 0.999

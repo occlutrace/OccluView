@@ -1,4 +1,5 @@
-//! Minimum-weight cap triangulation over a cyclic rim, ear-clipping long rims first.
+//! Minimum-weight cap triangulation over a cyclic rim: ear-clip long rims down to the DP
+//! limit and split the rest into arcs. A cap built this way is the membrane.
 
 mod dp;
 mod ear_clip;
@@ -12,11 +13,17 @@ pub(super) use self::simple::rim_is_simple_3d;
 use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
 
+/// Largest rim the cubic DP accepts; longer rims are ear-clipped toward this size and
+/// any remaining arc is split.
 pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
 
+/// Largest rim the hierarchical path accepts; alias of the gate's edge ceiling.
 pub(super) const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
-/// Cover a rim at minimum weight; `None` when invalid or uncoverable.
+/// Cover the closed rim `points` (ring order) at minimum weight; `support[i]` is the scan
+/// hinge across edge `i -> i + 1`. Triangles index `points`; `None` when the rim is outside
+/// `3..=MAX_RIM_EDGES_HIERARCHICAL`, is degenerate, or no cover avoids `taken`. The caller
+/// checks rim simplicity.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -26,7 +33,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     if !(3..=MAX_RIM_EDGES_HIERARCHICAL).contains(&n) {
         return None;
     }
-    // The scan triangle lies in the edge's plane and conormal.
+    // Normal of the scan triangle across each rim edge, from the edge and its conormal.
     let scan: Vec<Vec3> = (0..n)
         .map(|index| {
             let conormal = support
@@ -48,6 +55,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     // Work items are contiguous arcs of the core, each closed by an implicit chord.
     let mut stack: Vec<Vec<usize>> = vec![(0..m).collect()];
     let mut rounds = 0_usize;
+    // Each split shortens its arc; the bound only stops a pathological loop.
     let round_budget = 8 * m;
     while let Some(arc) = stack.pop() {
         rounds += 1;
@@ -78,10 +86,10 @@ pub(super) fn min_weight_triangulation_hierarchical(
             }
             continue;
         }
-        let (first, second) = far_split_second(&points_f64, &arc);
-        let inner: Vec<usize> = arc[first..=second].to_vec();
-        let mut outer: Vec<usize> = arc[second..].to_vec();
-        outer.extend_from_slice(&arc[..=first]);
+        let split = far_split_slot(&points_f64, &arc);
+        let inner: Vec<usize> = arc[..=split].to_vec();
+        let mut outer: Vec<usize> = arc[split..].to_vec();
+        outer.extend_from_slice(&arc[..=0]);
         stack.push(inner);
         stack.push(outer);
     }
@@ -91,8 +99,8 @@ pub(super) fn min_weight_triangulation_hierarchical(
     Some(triangles)
 }
 
-/// Split `arc` into two near-balanced sub-arcs at a far vertex from `arc[0]`.
-fn far_split_second(points: &[DVec3], arc: &[usize]) -> (usize, usize) {
+/// Farthest slot of `arc` from `arc[0]`, clamped to the middle half.
+fn far_split_slot(points: &[DVec3], arc: &[usize]) -> usize {
     let m = arc.len();
     let p0 = points[arc[0]];
     let mut best_slot = m / 2;
@@ -106,8 +114,7 @@ fn far_split_second(points: &[DVec3], arc: &[usize]) -> (usize, usize) {
     }
     let low = (m / 4).max(1);
     let high = (3 * m / 4).min(m - 1);
-    let second = best_slot.clamp(low, high);
-    (0, second)
+    best_slot.clamp(low, high)
 }
 
 #[cfg(test)]
