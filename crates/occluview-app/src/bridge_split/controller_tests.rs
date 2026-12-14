@@ -2,8 +2,8 @@
 //! a restart replaces it, and cancelled or restarted sessions reject stale results.
 
 use super::test_fixtures::{
-    poll_controller_until, poll_controller_until_job_started, sample_entry, sample_guard,
-    sample_pose, sample_result, submit_scene_entry,
+    poll_controller_until, poll_controller_until_job_started, sample_entry, sample_pose,
+    sample_result, submit_scene_entry,
 };
 use super::state::{next_nonzero_session_id, BridgeSplitGuard};
 use super::{
@@ -18,6 +18,7 @@ use std::time::Duration;
 fn submits_share_snapshot_until_direct_restart_replaces_it() {
     let timeout = Duration::from_secs(5);
     let entry = sample_entry();
+    let other_entry = sample_entry();
     let target = BridgeSplitTarget::capture(&entry);
     let (started_tx, started_rx) = mpsc::channel::<Arc<Mesh>>();
     let (release_tx, release_rx) = mpsc::channel::<()>();
@@ -34,20 +35,20 @@ fn submits_share_snapshot_until_direct_restart_replaces_it() {
             }
         }));
     controller.start(&entry);
-    let _ = controller
-        .session_mut()
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    assert!(
+        controller.session_mut().plant(sample_pose(8.0)).is_some(),
+        "a following session must plant the disc"
+    );
 
     assert!(submit_scene_entry(&mut controller, &entry));
     let first_snapshot = started_rx.recv_timeout(timeout);
     assert!(release_tx.send(()).is_ok());
     assert!(poll_controller_until(&mut controller, Some(target)));
 
-    let _ = controller
-        .session_mut()
-        .update_pose(sample_pose(9.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    assert!(
+        controller.session_mut().update_pose(sample_pose(9.0)).is_some(),
+        "a planted session must accept a new pose"
+    );
     assert!(submit_scene_entry(&mut controller, &entry));
     let second_snapshot = started_rx.recv_timeout(timeout);
     assert!(matches!(
@@ -58,21 +59,26 @@ fn submits_share_snapshot_until_direct_restart_replaces_it() {
     assert!(release_tx.send(()).is_ok());
     assert!(poll_controller_until(&mut controller, Some(target)));
 
-    controller.start(&entry);
-    let _ = controller
-        .session_mut()
-        .plant(sample_pose(10.0))
-        .unwrap_or(sample_guard(1, 0, target));
-    assert!(submit_scene_entry(&mut controller, &entry));
-    // Restart reuses the same mesh Arc; only the session id changes.
+    controller.start(&other_entry);
+    assert!(
+        controller.session_mut().plant(sample_pose(10.0)).is_some(),
+        "a following session must plant the disc"
+    );
+    assert!(submit_scene_entry(&mut controller, &other_entry));
+    // A restart on a different layer must submit the new layer's mesh.
     let restarted_snapshot = started_rx.recv_timeout(timeout);
     assert!(matches!(
         &restarted_snapshot,
-        Ok(restarted) if Arc::ptr_eq(restarted, &entry.mesh)
+        Ok(restarted)
+            if Arc::ptr_eq(restarted, &other_entry.mesh)
+                && !Arc::ptr_eq(&other_entry.mesh, &entry.mesh)
     ));
 
     assert!(release_tx.send(()).is_ok());
-    assert!(poll_controller_until(&mut controller, Some(target)));
+    assert!(poll_controller_until(
+        &mut controller,
+        Some(BridgeSplitTarget::capture(&other_entry))
+    ));
 }
 
 #[test]
@@ -81,10 +87,9 @@ fn cancel_drops_pending_and_product_visible_state() {
     let target = BridgeSplitTarget::capture(&entry);
     let mut controller = BridgeSplitController::default();
     controller.start(&entry);
-    let guard = controller
-        .session_mut()
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(guard) = controller.session_mut().plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
     assert!(controller.session_mut().apply_job_output(
         Some(target),
         BridgeSplitJobOutput {
@@ -128,10 +133,9 @@ fn cancel_restart_same_target_rejects_prior_session_result() {
         }));
 
     controller.start(&entry);
-    let prior_guard = controller
-        .session_mut()
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(prior_guard) = controller.session_mut().plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
     assert!(controller.submit_current_request(&entry));
     assert_eq!(started_rx.recv_timeout(timeout), Ok(prior_guard));
     let prior_snapshot = snapshot_rx.recv_timeout(timeout);
@@ -147,10 +151,9 @@ fn cancel_restart_same_target_rejects_prior_session_result() {
         references_before_cancel
     );
     controller.start(&entry);
-    let latest_guard = controller
-        .session_mut()
-        .plant(sample_pose(12.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(latest_guard) = controller.session_mut().plant(sample_pose(12.0)) else {
+        panic!("a following session must plant the disc");
+    };
     assert_eq!(prior_guard.generation, latest_guard.generation);
     assert_eq!(
         latest_guard.session_id,

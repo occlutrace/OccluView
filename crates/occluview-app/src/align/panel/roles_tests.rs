@@ -1,4 +1,5 @@
-use super::{shorten_tail, AlignRoles, NAME_BUDGET};
+use super::AlignRoles;
+use crate::ui::text::{shorten_tail, NAME_BUDGET};
 
 fn test_locale() -> crate::i18n::LocaleManager {
     crate::i18n::LocaleManager::for_tests()

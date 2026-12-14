@@ -4,9 +4,8 @@ use eframe::egui;
 
 use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
+use crate::ui::text::shorten_tail;
 use crate::ui::ui_theme;
-
-const NAME_BUDGET: usize = 13;
 
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
@@ -45,19 +44,6 @@ impl AlignRoles {
             AlignSide::Fixed => shorten_tail(&self.fixed),
         }
     }
-}
-
-/// Cut to the budget, keeping the tail where scan names differ.
-pub(crate) fn shorten_tail(name: &str) -> String {
-    let name = name.trim();
-    let characters: Vec<char> = name.chars().collect();
-    if characters.len() <= NAME_BUDGET {
-        return name.to_owned();
-    }
-    let tail: String = characters[characters.len() - (NAME_BUDGET - 1)..]
-        .iter()
-        .collect();
-    format!("…{tail}")
 }
 
 /// Draw the row; returns whether the operator asked to swap.
