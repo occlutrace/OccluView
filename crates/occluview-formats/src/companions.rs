@@ -2,11 +2,13 @@
 //! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment.
 //! A missing image leaves the mesh usable.
 
+use std::path::{Path, PathBuf};
+
+use occluview_core::{Mesh, MeshTexture};
+
 use crate::error::FormatError;
 use crate::read::read_file_bytes_with_limit;
 use crate::texture_decode::decode_embedded_raster;
-use occluview_core::{Mesh, MeshTexture};
-use std::path::{Path, PathBuf};
 
 /// Largest material library read, in bytes.
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;

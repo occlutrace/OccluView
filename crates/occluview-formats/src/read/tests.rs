@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
 
 pub(crate) fn one_triangle_binary_stl() -> Vec<u8> {
     one_triangle_binary_stl_with_x_offset(0.0)
@@ -193,4 +194,19 @@ fn read_files_reports_the_path_whose_bytes_fail_to_parse() {
 
     assert_eq!(path, bad);
     assert!(matches!(error, FormatError::Truncated { got: 10, .. }));
+}
+
+#[test]
+fn scene_admission_includes_memory_retained_by_existing_layers() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let path = directory.path().join("tri.stl");
+    std::fs::write(&path, one_triangle_binary_stl()).expect("write STL");
+
+    let error = read_files_with_memory_budget(
+        std::slice::from_ref(&path),
+        SCENE_IMPORT_MEMORY_BUDGET_BYTES - 1,
+    )
+    .expect_err("the existing scene and source buffer exceed the budget");
+
+    assert!(matches!(error.1, FormatError::MemoryBudgetExceeded { .. }));
 }
