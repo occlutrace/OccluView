@@ -50,7 +50,10 @@ def require(condition, message):
 
 
 def asset_path(folder, name):
-    require(name == Path(name).name and name not in {"", ".", ".."}, "Release asset name is not a file name.")
+    require(
+        name == Path(name).name and "\\" not in name and name not in {"", ".", ".."},
+        "Release asset name is not a file name.",
+    )
     return folder / name
 
 

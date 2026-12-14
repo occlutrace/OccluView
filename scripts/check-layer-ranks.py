@@ -5,38 +5,62 @@ Ranks live in [workspace.metadata.layer-ranks] in the root manifest. Every
 workspace member must be ranked and every normal, dev, and build dependency
 between members must point from a higher rank to a lower one.
 
+Ranks are non-negative integers.
+
 Run from the repository root.
 """
 import json
 import subprocess
 import sys
 
-metadata = json.loads(
-    subprocess.run(
-        ["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-)
-ranks = (metadata.get("metadata") or {}).get("layer-ranks", {})
-members = {package["name"] for package in metadata["packages"]}
-problems = []
-for name in sorted(members - set(ranks)):
-    problems.append(f"{name}: no layer rank")
-for name in sorted(set(ranks) - members):
-    problems.append(f"{name}: rank for a crate that is not a workspace member")
-for package in metadata["packages"]:
-    dependent = package["name"]
-    for dependency in package["dependencies"]:
-        name = dependency["name"]
-        if name not in ranks or dependent not in ranks:
-            continue
-        if ranks[name] >= ranks[dependent]:
-            kind = dependency.get("kind") or "normal"
-            problems.append(
-                f"{dependent} ({ranks[dependent]}) depends on {name} ({ranks[name]}, {kind})"
-            )
-for problem in problems:
-    print(problem, file=sys.stderr)
-sys.exit(1 if problems else 0)
+
+def check_ranks(metadata):
+    """Return the layer-rank problems in cargo metadata, empty when ranks are sound."""
+    ranks = (metadata.get("metadata") or {}).get("layer-ranks", {})
+    members = {package["name"] for package in metadata["packages"]}
+    problems = []
+    for name in sorted(members - set(ranks)):
+        problems.append(f"{name}: no layer rank")
+    for name in sorted(set(ranks) - members):
+        problems.append(f"{name}: rank for a crate that is not a workspace member")
+    for name in sorted(ranks):
+        rank = ranks[name]
+        if type(rank) is not int or rank < 0:
+            problems.append(f"{name}: layer rank must be a non-negative integer")
+    valid_ranks = {
+        name: rank
+        for name, rank in ranks.items()
+        if type(rank) is int and rank >= 0
+    }
+    for package in metadata["packages"]:
+        dependent = package["name"]
+        for dependency in package["dependencies"]:
+            name = dependency["name"]
+            if name not in valid_ranks or dependent not in valid_ranks:
+                continue
+            if valid_ranks[name] >= valid_ranks[dependent]:
+                kind = dependency.get("kind") or "normal"
+                problems.append(
+                    f"{dependent} ({valid_ranks[dependent]}) depends on {name} ({valid_ranks[name]}, {kind})"
+                )
+    return problems
+
+
+def main():
+    """Check workspace layer ranks from cargo metadata and return the exit status."""
+    metadata = json.loads(
+        subprocess.run(
+            ["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )
+    problems = check_ranks(metadata)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

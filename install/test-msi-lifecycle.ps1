@@ -647,6 +647,14 @@ function Assert-PreviewSmokeReentry {
     }
 }
 
+# A second thumbnail smoke in the same session must reuse the compiled type.
+function Assert-ThumbnailSmokeReentry {
+    $output = & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1") 6>&1 | Out-String
+    if ($output -notmatch "corrupt stream placeholder") {
+        throw "Second thumbnail smoke in one session reported no corrupt stream placeholder."
+    }
+}
+
 function Assert-UninstalledRegistry {
     Assert-PathAbsent $installDir
     Assert-PathAbsent $startMenuDir
@@ -759,7 +767,7 @@ try {
         }
         Assert-InstalledRegistry
         Assert-InstalledExecutableStarts
-        & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
+        Assert-ThumbnailSmokeReentry
         & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
         $productCode = Assert-OneInstalledProduct
         Assert-InstalledArpMetadata $productCode
