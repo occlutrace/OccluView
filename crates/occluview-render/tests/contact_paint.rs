@@ -18,20 +18,29 @@ use common::{test_render_deadline, DARK_TEST_BACKGROUND, SIZE};
 
 const WIDTH: usize = 64;
 const HEIGHT: usize = 64;
+
 const QUAD_HALF: f32 = 0.9;
+
 /// Signed field at the quad's left and right edge, mm.
 const FIELD_LEFT_MM: f32 = -0.30;
+
 const FIELD_RIGHT_MM: f32 = 0.10;
+
 /// Far gap edge in millimeters, wider than the tightness law so the fade
 /// spans several columns.
 const PAINT_FAR_MM: f32 = 0.04;
+
 /// Width of that fade, in millimeters.
 const FAR_FADE_MM: f32 = 0.04;
 
 const PAINTED_PX: usize = 4;
+
 const MID_RAMP_PX: usize = 26;
+
 const FEATHER_PX: usize = 49;
+
 const BARE_PX: usize = 59;
+
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
 // The render crate has no runtime dependency on `occluview-contact`, so this
@@ -39,12 +48,15 @@ const SAMPLE_ROW: usize = HEIGHT / 2;
 
 /// A stop is `(position mm, Oklab L, a, b)`; index 0 is the signed field position.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
+
 /// Expected sRGB of `TOUCH_STOP_OKLAB`.
 const TOUCH_STOP_SRGB: [u8; 3] = [29, 78, 216];
 
 const LOAD_STOP_OKLAB: [f32; 4] = [-0.22, 0.629_783_1, 0.189_664_2, 0.100_125_4];
+
 /// Expected sRGB of `LOAD_STOP_OKLAB`.
 const LOAD_STOP_SRGB: [u8; 3] = [239, 62, 54];
+
 const TIGHTENED_LOAD_STOP_OKLAB: [f32; 4] = [-0.10, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {

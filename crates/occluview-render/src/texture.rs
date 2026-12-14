@@ -149,7 +149,7 @@ impl GpuTexture {
         &self.sampler
     }
 
-    /// 1x1 white fallback material; the shader always requires group-2 bindings.
+    /// 1x1 white fallback material; the mesh shader requires group-2 bindings.
     #[must_use]
     pub fn fallback(renderer: &Renderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let (texture, view, sampler) = white_base(device, queue);

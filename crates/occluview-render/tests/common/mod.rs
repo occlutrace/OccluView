@@ -13,6 +13,7 @@ use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec}
 
 /// Edge length of the test render targets, in pixels.
 pub(crate) const SIZE: u16 = 64;
+
 /// Dark test background as RGBA components in `0.0..=1.0`.
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
@@ -35,7 +36,7 @@ pub(crate) fn ensure_test_runtime_dir() {
     }
 }
 
-/// Refuse a symlink at `dir` so the create and chmod below cannot follow it.
+/// Refuse a symlink at `dir` before it is created or chmodded.
 #[cfg(unix)]
 fn refuse_symlinked_runtime_dir(dir: &Path) {
     if std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
@@ -164,8 +165,9 @@ pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8]
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
     use std::os::unix::fs::PermissionsExt;
+
+    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
 
     #[test]
     fn a_symlinked_test_runtime_dir_is_refused_without_touching_the_target() {
