@@ -3,12 +3,12 @@
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use occluview_geometry::surface::{BuildOutcome, GeometryControl};
+use occluview_geometry::surface::{BuildOutcome, GeometryControl, Soup};
 
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
-use crate::{MeshInput, RegionPolicy, SurfaceIndex};
+use crate::{MeshInput, SurfaceIndex};
 
 /// Work-frame origin and cloud spacings shared by both scans.
 #[derive(Clone, Copy, Debug)]
@@ -20,8 +20,13 @@ pub(super) struct Layout {
     pub fine_mm: f64,
     /// Coarse cloud spacing in millimeters.
     pub coarse_mm: f64,
-    /// Triangle eligibility for both scans.
-    pub regions: RegionPolicy,
+}
+
+/// Whether every corner index lies inside `soup` and is unmasked.
+fn triangle_eligible(soup: Soup<'_>, corners: [u32; 3]) -> bool {
+    corners.iter().all(|&corner| {
+        (corner as usize) < soup.vertex_count() && !soup.is_excluded(corner as usize)
+    })
 }
 
 /// Eligible triangles in world with `origin` subtracted. An out-of-range vertex
@@ -29,7 +34,6 @@ pub(super) struct Layout {
 /// without counting.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
-    regions: RegionPolicy,
     origin: DVec3,
     omitted: &'a mut usize,
     normal_matrix: Option<DMat3>,
@@ -47,7 +51,9 @@ fn world_triangles<'a>(
                 *omitted += 1;
                 return None;
             }
-            crate::mask::eligible_region(mesh.soup, *ids, regions)?;
+            if !triangle_eligible(mesh.soup, *ids) {
+                return None;
+            }
             let local = [
                 vertex_at(mesh.soup.positions, ids[0] as usize)?,
                 vertex_at(mesh.soup.positions, ids[1] as usize)?,
@@ -89,11 +95,9 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
 
 /// Eligible area in square millimeters and its area-weighted center in world
 /// millimeters; masked and non-finite triangles are skipped.
-pub(super) fn area_and_centre(mesh: MeshInput<'_>, regions: RegionPolicy) -> (f64, DVec3) {
+pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
-    for ([first, second, third], _) in
-        world_triangles(mesh, regions, DVec3::ZERO, &mut omitted, None)
-    {
+    for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {
         let piece = (second - first).cross(third - first).length() * 0.5;
         if piece.is_finite() && piece > 0. {
             area += piece;
@@ -125,7 +129,7 @@ impl ReadScan {
         let mut gather = CloudBuilder::new(layout.fine_mm);
         let normal_matrix = authored_normal_matrix(mesh.world_from_local.matrix3);
         for (corners, normal) in
-            world_triangles(mesh, layout.regions, layout.origin, &mut omitted, normal_matrix)
+            world_triangles(mesh, layout.origin, &mut omitted, normal_matrix)
         {
             gather.add_triangle_with_normal(corners, normal);
         }
@@ -201,7 +205,6 @@ mod tests {
             origin: DVec3::new(1., 2., 3.),
             fine_mm: 0.3,
             coarse_mm: 1.,
-            regions: RegionPolicy::AllEligible,
         }
     }
 
@@ -246,7 +249,7 @@ mod tests {
             world_from_local: DAffine3::from_translation(DVec3::new(10., 0., 0.)),
             revision: 0,
         };
-        let (area, centre) = area_and_centre(mesh, RegionPolicy::AllEligible);
+        let (area, centre) = area_and_centre(mesh);
         assert!((area - 0.5).abs() < 1e-12);
         assert!(centre.distance(DVec3::new(10. + 1. / 3., 1. / 3., 0.)) < 1e-12);
         let admission = SearchControl::default().surface_control(&SearchSettings::default());
