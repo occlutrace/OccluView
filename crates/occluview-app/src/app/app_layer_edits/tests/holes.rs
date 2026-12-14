@@ -55,9 +55,8 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
     let before = scene.meshes()[0].mesh.triangle_count();
 
-    let no_selection = super::super::whole_mesh::apply_layer_mesh_edit(
-        &mut scene, request, None, None,
-    );
+    let no_selection =
+        super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None);
     assert!(no_selection.is_ok());
     let Ok((no_selection_apply, no_selection_report)) = no_selection else {
         panic!("required test setup or expected result was missing");
@@ -74,7 +73,6 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
         &mut scene,
         request,
         Some(&selection),
-        None,
     );
     assert!(selected.is_ok());
     let Ok((selected_apply, selected_report)) = selected else {
@@ -96,7 +94,7 @@ fn close_holes_without_selection_is_a_noop() {
     };
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
     let before = scene.meshes()[0].mesh.indices().to_vec();
-    let result = apply_layer_mesh_edit_action(&mut scene, request, None);
+    let result = super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None);
     assert!(result.is_ok());
     let Ok((apply, report)) = result else {
         panic!("required test setup or expected result was missing");
@@ -228,7 +226,11 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
             };
             assert_eq!(restored.meshes()[0].mesh.triangle_count(), 5);
         } else {
-            let (apply, _) = apply_layer_mesh_edit_action(&mut scene, request, Some(&selection))?;
+            let (apply, _) = super::super::whole_mesh::apply_layer_mesh_edit(
+                &mut scene,
+                request,
+                Some(&selection),
+            )?;
             assert!(
                 apply.scene_changed,
                 "healing cannot be discarded because no hole closed"
