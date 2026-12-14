@@ -12,7 +12,10 @@
 - [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked`
 - [ ] `cargo deny check`
 - [ ] `python3 scripts/check-layer-ranks.py`
+- [ ] `python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v`
+- [ ] `for test in scripts/tests/test-*.sh; do bash "$test"; done`
 
 ## Checklist
 
 - [ ] No new `unwrap`/`expect`/`panic`/`todo`/`unimplemented`/`dbg_macro` (workspace lints)
+- [ ] Any skipped GPU or platform check is marked skipped, not passed.

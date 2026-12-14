@@ -9,7 +9,7 @@ updates:
     commit-message:
       prefix: "build(deps)"
     # These groups cover version updates only; security updates arrive as
-    # separate PRs and are filtered by the same ignore rules.
+    # separate PRs and are not grouped.
     groups:
       cargo-minor-patch:
         patterns:
@@ -22,13 +22,6 @@ updates:
           - "*"
         update-types:
           - "major"
-    ignore:
-      - dependency-name: "image"
-        # Hold image 0.25.10+ until decoder-graph, golden-thumbnail and
-        # allocation-bound coverage exists. The ignore also suppresses security
-        # updates to those versions; review image advisories by hand until the
-        # hold is lifted.
-        versions: [">=0.25.10"]
 
   # The excluded fuzz crate has its own lockfile.
   - package-ecosystem: "cargo"
