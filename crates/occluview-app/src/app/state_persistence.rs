@@ -11,10 +11,14 @@ use eframe::egui;
 
 use crate::app_files::{load_recent_files, save_recent_files};
 use crate::app_settings::{Settings, SettingsPersistence, RECENT_FILES_LIMIT};
+use crate::desktop::app_paths::app_state_dir;
 use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateNotice;
+use crate::i18n::preference::{save as save_language_preference, UiLanguagePreference};
 use crate::mesh_editor::overlay;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
+
+use super::workspace::id::SceneKey;
 
 /// How long the sculpt sliders must stay still before settings are marked dirty.
 const SCULPT_SETTINGS_PERSIST_DELAY: Duration = Duration::from_secs(1);
@@ -104,12 +108,12 @@ impl PersistenceState {
     pub(super) fn persist_language_if_due(
         &mut self,
         ctx: &egui::Context,
-        preference: &crate::i18n::preference::UiLanguagePreference,
+        preference: &UiLanguagePreference,
     ) {
         let now = Instant::now();
         if self.language_persistence.should_attempt(now) {
-            match crate::desktop::app_paths::app_state_dir() {
-                Some(dir) => match crate::i18n::preference::save(&dir, preference) {
+            match app_state_dir() {
+                Some(dir) => match save_language_preference(&dir, preference) {
                     Ok(()) => self.language_persistence.record_success(),
                     Err(error) => {
                         tracing::warn!(%error, "could not persist language preference");
@@ -137,7 +141,7 @@ impl PersistenceState {
     pub(super) fn sync_sculpt_preferences(
         &mut self,
         ctx: &egui::Context,
-        scene_key: super::workspace::id::SceneKey,
+        scene_key: SceneKey,
     ) {
         if !self.settings.remember_sculpt_brush {
             self.sculpt_settings_dirty_since = None;
@@ -241,7 +245,7 @@ mod tests {
     #[test]
     fn brush_preferences_wait_for_the_last_slider_change_before_saving() {
         let ctx = egui::Context::default();
-        let key = super::super::workspace::id::SceneKey::INITIAL;
+        let key = SceneKey::INITIAL;
         let mut persistence = empty_persistence();
         persistence.sync_sculpt_preferences(&ctx, key);
         let Some(aged_timestamp) = Instant::now().checked_sub(Duration::from_secs(2)) else {
@@ -273,7 +277,7 @@ mod tests {
     #[test]
     fn brush_preferences_flush_a_first_change_on_window_close() {
         let ctx = egui::Context::default();
-        let key = super::super::workspace::id::SceneKey::INITIAL;
+        let key = SceneKey::INITIAL;
         let mut persistence = empty_persistence();
         let mut input = egui::RawInput::default();
         let Some(viewport) = input.viewports.get_mut(&egui::ViewportId::ROOT) else {
@@ -299,17 +303,17 @@ mod tests {
         let share = 0.123_456_7_f32;
         overlay::set_sculpt_tip(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Cylinder,
         );
         overlay::set_sculpt_radius_share(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             share,
         );
         let mut persistence = empty_persistence();
 
-        persistence.sync_sculpt_preferences(&ctx, super::super::workspace::id::SceneKey::INITIAL);
+        persistence.sync_sculpt_preferences(&ctx, SceneKey::INITIAL);
 
         assert_eq!(
             persistence.settings.last_sculpt_tip,
@@ -323,17 +327,17 @@ mod tests {
         let expected_radii = [
             overlay::sculpt_radius_mm(
                 &ctx,
-                crate::app::workspace::id::SceneKey::INITIAL,
+                SceneKey::INITIAL,
                 SculptTip::Ball,
             ),
             overlay::sculpt_radius_mm(
                 &ctx,
-                crate::app::workspace::id::SceneKey::INITIAL,
+                SceneKey::INITIAL,
                 SculptTip::Knife,
             ),
             overlay::sculpt_radius_mm(
                 &ctx,
-                crate::app::workspace::id::SceneKey::INITIAL,
+                SceneKey::INITIAL,
                 SculptTip::Cylinder,
             ),
         ];

@@ -219,4 +219,18 @@ mod tests {
             .expect_err("a mesh index past the document must be rejected");
         assert!(error.to_string().contains("mesh out of range"), "{error}");
     }
+
+    #[test]
+    fn a_zero_rotation_quaternion_leaves_the_node_unrotated() {
+        let node: schema::Node = serde_json::from_value(serde_json::json!({
+            "rotation": [0.0, 0.0, 0.0, 0.0],
+            "translation": [1.0, 2.0, 3.0]
+        }))
+        .expect("node with a zero quaternion");
+        let transform = node_transform(&node).expect("zero rotation");
+        assert_eq!(
+            transform.transform_point3(Vec3::new(1.0, 0.0, 0.0)),
+            Vec3::new(2.0, 2.0, 3.0)
+        );
+    }
 }

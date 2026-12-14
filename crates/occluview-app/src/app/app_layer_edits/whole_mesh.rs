@@ -1,4 +1,5 @@
-//! Layer mesh ops (Close Holes / Invert Normals) and their operator status lines.
+//! Close Holes and Invert Normals layer actions, the shared Close Holes kernel,
+//! and the action and status text shared with the selection batch editor.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -40,7 +41,7 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
     } else {
         None
     };
-    // Close Holes is selection-scoped here; whole-mesh repair stays internal.
+    // Close Holes needs a face selection here; Repair Mesh handles whole-mesh repair.
     if request.action == LayerContextAction::CloseHoles && selection.is_none() {
         app.scene_ui.status_message = Some(
             app.ui
@@ -164,7 +165,8 @@ pub(super) fn close_holes_in_mesh(
     fill_selected_holes_in_mesh(mesh, selection, close_holes_options(close_holes_limit_mm))
 }
 
-/// Interactive options; the mm perimeter gates rims when set.
+/// Close Holes options: compacts output and heals cut rims; a millimeter limit
+/// caps rim perimeters and raises max_boundary_loop to the ceiling.
 fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
     match close_holes_limit_mm {
         Some(limit_mm) => MeshEditOptions {
@@ -183,7 +185,7 @@ fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
     }
 }
 
-/// Status for a layer edit.
+/// Close Holes gets its rim-category status; other actions report applied or unchanged.
 fn edit_status(
     layer_label: &str,
     action: LayerContextAction,
@@ -239,7 +241,7 @@ pub(super) fn close_holes_status(
                     ("n", &oversize.to_string()),
                     (
                         "limit",
-                        &locale.number_format().decimal(f64::from(limit_mm), 0),
+                        &locale.number_format().decimal(f64::from(limit_mm), limit_decimals(limit_mm)),
                     ),
                 ],
             ),
@@ -297,6 +299,23 @@ pub(super) fn close_holes_status(
                 ("layer", layer_label),
             ],
         )
+    }
+}
+
+/// Decimals needed to print a finite millimeter limit without rounding it.
+fn limit_decimals(limit_mm: f32) -> usize {
+    if !limit_mm.is_finite() {
+        return 0;
+    }
+    let value = f64::from(limit_mm);
+    if (value - value.round()).abs() < 1.0e-4 {
+        0
+    } else if (value * 10.0 - (value * 10.0).round()).abs() < 1.0e-4 {
+        1
+    } else if (value * 100.0 - (value * 100.0).round()).abs() < 1.0e-4 {
+        2
+    } else {
+        3
     }
 }
 

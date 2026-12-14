@@ -69,4 +69,13 @@ mod tests {
         assert_eq!(root_of(&mut parent, 3), 3);
         assert_eq!(sizes[3], 2);
     }
+
+    #[test]
+    fn join_components_keeps_the_left_root_on_equal_sizes() {
+        let mut parent = [0, 1];
+        let mut sizes = [1, 1];
+        join_components(&mut parent, &mut sizes, 0, 1);
+        assert_eq!(parent, [0, 0]);
+        assert_eq!(sizes[0], 2);
+    }
 }

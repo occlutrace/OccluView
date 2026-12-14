@@ -224,7 +224,7 @@ fn run_fill_pass(
     *work = result.mesh;
     report.filled_holes += stats.filled;
     report.open_rims_left += stats.skipped_oversize + stats.skipped_border;
-    for _ in 0..stats.skipped_degenerate {
+    for _ in 0..stats.skipped_damaged {
         report.warnings.push(MeshEditWarning::DegenerateGeometry);
     }
     Ok(())

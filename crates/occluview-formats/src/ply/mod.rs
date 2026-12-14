@@ -1,8 +1,8 @@
 //! PLY reader: ASCII and binary (little- and big-endian). An embedded PNG or JPEG attaches
 //! when the mesh has UVs.
 
-pub(crate) mod ascii;
-pub(crate) mod binary;
+mod ascii;
+mod binary;
 mod base64;
 pub mod header;
 mod plan;

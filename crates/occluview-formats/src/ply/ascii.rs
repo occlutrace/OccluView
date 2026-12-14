@@ -1,5 +1,6 @@
 //! PLY ASCII data reader: reads the data section into a [`Mesh`]; face `texcoord`
 //! lists become [`FaceTexCoords`].
+// The color value is clamped to 0..=255 before narrowing to u8.
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;
@@ -10,7 +11,7 @@ use super::plan::FieldPlan;
 use super::FaceTexCoords;
 use crate::error::FormatError;
 
-/// Read an ASCII PLY, choosing how vertex normals are produced.
+/// Read an ASCII PLY using the requested vertex shading mode.
 pub(super) fn read_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -76,9 +77,7 @@ where
     I: Iterator<Item = &'a str>,
 {
     let plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
-    let has_uvs = plan
-        .iter()
-        .any(|(field, _)| matches!(field, FieldPlan::Uv(_)));
+    let has_uvs = super::plan::has_texture_coordinates(&plan);
     for _ in 0..element.count {
         let mut fields = VertexFields::default();
         for (route, ty) in &plan {
@@ -208,7 +207,6 @@ where
                     coords.push(read_texcoord_token(tokens, *elem_ty, data_len)?);
                 }
             } else {
-                let _ = elem_ty;
                 for _ in 0..n {
                     if tokens.next().is_none() {
                         return Err(truncated(data_len));

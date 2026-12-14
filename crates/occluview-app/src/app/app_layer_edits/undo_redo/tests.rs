@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use glam::Vec3;
 use occluview_core::test_support::two_triangle_mesh;
-use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};
+use occluview_core::{Mesh, SceneMesh, ScenePickHit, UnitConfidence, UnitInterpretation, Vertex};
 
 use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
 use super::*;
@@ -129,4 +129,57 @@ fn layer_edit_redo_installs_the_undone_mesh_and_marks_the_layer_unsaved() {
     );
     assert_eq!(context.document.edit_mode.redo_layer_id(), None);
     assert!(context.scene_ui.status_message.is_some());
+}
+
+#[test]
+fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
+    let Ok(mesh) = Mesh::new(
+        Some("ambiguous scan".into()),
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
+        ],
+        vec![0, 1, 2],
+    ) else {
+        panic!("valid mesh");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh).with_import_units(UnitInterpretation::ambiguous_gltf()));
+    let layer_id = scene.meshes()[0].id();
+    let original_transform = scene.meshes()[0].transform;
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id,
+        action: LayerContextAction::ConfirmMillimeters,
+    };
+
+    assert!(
+        context
+            .confirm_layer_units(&mut scene, request)
+            .scene_changed
+    );
+    assert_eq!(scene.meshes()[0].transform, original_transform);
+    assert!(context.document.unsaved_edit_layer_ids.contains(&layer_id));
+
+    context.document.clear_unsaved_mesh_edits();
+    assert!(apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(
+        scene.meshes()[0].import_units().confidence,
+        UnitConfidence::Ambiguous
+    );
+    assert!(context.document.unsaved_edit_layer_ids.contains(&layer_id));
+
+    context.document.clear_unsaved_mesh_edits();
+    assert!(apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(
+        scene.meshes()[0].import_units().confidence,
+        UnitConfidence::ConfirmedByOperator
+    );
+    assert!(context.document.unsaved_edit_layer_ids.contains(&layer_id));
 }
