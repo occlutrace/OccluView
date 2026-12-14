@@ -142,6 +142,8 @@ fn cancel_restart_same_target_rejects_prior_session_result() {
     assert!(controller.submit_current_request(&entry));
     assert_eq!(started_rx.recv_timeout(timeout), Ok(prior_guard));
     let prior_snapshot = snapshot_rx.recv_timeout(timeout);
+    // `cancel` releases the controller's handle on the mesh and nothing else:
+    // the count after plus that one handle equals the count before.
     let references_before_cancel = prior_snapshot.as_ref().ok().map(Arc::strong_count);
     assert!(matches!(references_before_cancel, Some(count) if count >= 3));
 
