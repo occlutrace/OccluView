@@ -76,7 +76,7 @@ impl SceneContext<'_> {
     /// Patch the `touched` vertices of one layer's overlay and upload only those.
     /// `touched` must be strictly increasing, in range, and one entry per color.
     /// Returns false when the layer, its buffers or the renderer are unavailable.
-    pub(in crate::app) fn patch_overlay_colors(
+    pub(super) fn patch_overlay_colors(
         &mut self,
         layer: SceneMeshId,
         touched: &[u32],
@@ -176,7 +176,7 @@ impl SceneContext<'_> {
     }
 
     /// Take one layer's overlay off and restore its own vertex colors.
-    pub(in crate::app) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
+    pub(super) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align
             .overlay_colors
@@ -299,7 +299,7 @@ impl SceneContext<'_> {
     }
 
     /// Fade the other scan while the map is up. The layer's own opacity is untouched.
-    pub(in crate::app) fn ghost_other_layer(&mut self) {
+    fn ghost_other_layer(&mut self) {
         if !self.tools.align.ghosted.is_empty() {
             return;
         }
@@ -318,7 +318,8 @@ impl SceneContext<'_> {
         self.mark_scene_materials_changed();
     }
 
-    pub(in crate::app) fn unghost_layers(&mut self) {
+    /// Stop fading the companion scan and redraw materials.
+    fn unghost_layers(&mut self) {
         if self.tools.align.ghosted.is_empty() {
             return;
         }

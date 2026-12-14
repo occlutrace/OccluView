@@ -80,10 +80,6 @@ pub(crate) struct AlignDrag {
 }
 
 impl SceneContext<'_> {
-    pub(in crate::app) fn abandon_align_drag(&mut self) {
-        self.finish_align_drag();
-    }
-
     /// Drop the open drag and its per-frame state; the layer keeps the drawn pose.
     pub(in crate::app) fn discard_align_drag(&mut self) {
         self.tools.align.drag = None;
@@ -94,7 +90,7 @@ impl SceneContext<'_> {
     }
 
     /// Begin, continue, or finish a hand drag; any layer under the press moves, fixed scan included.
-    pub(in crate::app) fn handle_align_drag(
+    pub(super) fn handle_align_drag(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -273,7 +269,7 @@ impl SceneContext<'_> {
     }
 
     /// The grabbed point now and the frame a Ctrl-drag turns in, both read through the live pose.
-    pub(in crate::app) fn align_turn_frame(
+    fn align_turn_frame(
         &self,
         drag: AlignDrag,
         camera: &occluview_core::Camera,
@@ -301,7 +297,8 @@ impl SceneContext<'_> {
         ))
     }
 
-    pub(in crate::app) fn paint_align_turn_ball(
+    /// Draw the turn ball while a Ctrl-drag has a resolved pivot.
+    pub(super) fn paint_align_turn_ball(
         &self,
         painter: &egui::Painter,
         viewport: egui::Rect,
