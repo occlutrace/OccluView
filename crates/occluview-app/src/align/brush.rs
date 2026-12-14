@@ -1,4 +1,5 @@
-//! Exclusion-brush state: open flag, radius, erase mode, and target scan.
+//! Exclusion-brush state: open flag, stroke and automatic-mark radii, erase mode, and target
+//! scan.
 
 use crate::align::markings::AlignSide;
 
@@ -62,7 +63,7 @@ impl Default for AlignBrush {
 }
 
 impl AlignBrush {
-    /// Whether the Brush tool window is open and pointer drags are painting.
+    /// Whether the exclusion brush panel is open and pointer drags are painting.
     pub(crate) fn is_armed(self) -> bool {
         self.armed
     }

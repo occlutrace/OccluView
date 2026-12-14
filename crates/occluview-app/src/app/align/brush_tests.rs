@@ -54,7 +54,7 @@ fn closing_an_unmarked_brush_requests_the_authorized_map_again() {
     assert!(scene.apply_deviation_colors(vec![[40, 90, 160, 255]; 3]));
     scene.tools.align.brush.set_armed(true);
     scene.refresh_marks_overlay();
-    assert!(!scene.tools.align.markings.any());
+    assert!(!scene.tools.align.markings.has_any_mask());
     assert_eq!(scene.tools.align.overlay, AlignOverlay::Nothing);
     assert!(scene.tools.align.fitted.is_some());
     assert!(scene.tools.align.settings.show_deviation);
@@ -136,7 +136,7 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
     let mut scene = app.active_context().expect("live scene");
     assert!(ctx.input(|input| input.pointer.primary_down()));
     assert!(
-        scene.tools.align.markings.any(),
+        scene.tools.align.markings.has_any_mask(),
         "the held brush must paint a region"
     );
     scene.align_worker_mut().publish_for_tests(
@@ -152,7 +152,7 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
         "the fit with the old mask cannot move the scan while painting"
     );
     assert_eq!(scene.document.edit_mode.undo_len(), 0);
-    assert!(scene.tools.align.markings.any());
+    assert!(scene.tools.align.markings.has_any_mask());
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn a_coalesced_brush_tap_paints_without_placing_a_landmark() {
     let scene = app.active_context().expect("live scene");
     assert!(!ctx.input(|input| input.pointer.primary_down()));
     assert!(
-        scene.tools.align.markings.any(),
+        scene.tools.align.markings.has_any_mask(),
         "a complete brush tap must paint a region"
     );
     assert!(
@@ -410,7 +410,7 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
         "the fit the map described is revoked with it"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.markings.any(),
+        app.workspace.scenes[0].tools.align.markings.has_any_mask(),
         "the operator's markings survive the map's removal"
     );
     assert!(
