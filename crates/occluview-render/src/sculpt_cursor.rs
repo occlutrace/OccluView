@@ -88,7 +88,7 @@ pub struct SculptBrushUniform {
 
 impl SculptBrushUniform {
     /// A no-op value used when the pointer has no valid surface hit.
-    // Shared field math stays f64; only the display uniform is quantized.
+    // The geometry crate stores this constant as f64; the display uniform carries f32.
     #[allow(clippy::cast_possible_truncation)]
     #[must_use]
     pub const fn hidden() -> Self {
