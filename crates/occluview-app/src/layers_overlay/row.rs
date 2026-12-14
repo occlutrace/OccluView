@@ -198,7 +198,10 @@ pub(super) fn show_layer_row(
             if warning_width > 0.0 {
                 ui.add_sized(
                     [warning_width, LAYER_ROW_CONTROL_HEIGHT_PX],
-                    egui::Label::new(egui::RichText::new("?").color(ui_theme::ThemeTokens::from_ui(ui).warning())),
+                    egui::Label::new(
+                        egui::RichText::new("?")
+                            .color(ui_theme::ThemeTokens::from_ui(ui).warning()),
+                    ),
                 ).on_hover_text(locale.tr(crate::i18n::message_id!("layer-units-unverified")));
             }
             let label_width = (layer_name_width(row_width) - warning_width).max(0.0);
@@ -443,7 +446,10 @@ fn tint_swatch(
                                     ui.painter().rect_stroke(
                                         swatch_rect,
                                         3.0,
-                                        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(ui).hairline()),
+                                        egui::Stroke::new(
+                                            1.0_f32,
+                                            ui_theme::ThemeTokens::from_ui(ui).hairline(),
+                                        ),
                                         egui::StrokeKind::Middle,
                                     );
                                     ui.selectable_label(is_current, label)
