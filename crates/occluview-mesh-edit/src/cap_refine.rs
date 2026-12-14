@@ -12,10 +12,13 @@ use crate::numeric::{basis_from_normal, count_as_f32};
 
 /// Split an edge once it is longer than this multiple of its target length.
 const BISECT_LENGTH_FACTOR: f32 = std::f32::consts::SQRT_2;
+
 /// Refinement passes per cap; each pass bisects over-long interior edges and repairs.
 const MAX_REFINE_PASSES: usize = 16;
+
 /// Runaway cap on generated vertices per hole, as a multiple of the rim length.
 const MAX_GENERATED_PER_RIM: usize = 32;
+
 /// Interior-vertex budget per hole; above it the target scale is raised.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
@@ -149,6 +152,7 @@ fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
 struct CapPatch {
     uv: Option<Vec<Vec2>>,
     positions: Vec<Vec3>,
+    /// Target edge length at each vertex, in the measuring frame.
     scale: Vec<f32>,
     vertices: Vec<EditVertex>,
     parents: Vec<[usize; 2]>,
@@ -224,7 +228,8 @@ impl CapPatch {
         split_any
     }
 
-    /// Raise the target edge scale to keep the interior count within [`CAP_INTERIOR_BUDGET`].
+    /// Raise the target edge scale when the estimated interior count exceeds
+    /// [`CAP_INTERIOR_BUDGET`].
     fn rescale_for_budget(&mut self, rim_len: usize, initial: &[[usize; 3]]) {
         if rim_len < 3 {
             return;

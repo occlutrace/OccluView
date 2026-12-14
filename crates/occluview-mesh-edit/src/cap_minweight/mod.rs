@@ -62,6 +62,8 @@ pub(super) fn min_weight_triangulation_hierarchical(
     // Work items are contiguous arcs of the core, each closed by an implicit chord.
     let mut stack: Vec<Vec<usize>> = vec![(0..m).collect()];
     let mut rounds = 0_usize;
+    // Every split shortens both parts, so the stack holds O(m) arcs; the budget
+    // refuses a pathological input instead of trusting that bound.
     let round_budget = 8 * m;
     while let Some(arc) = stack.pop() {
         rounds += 1;

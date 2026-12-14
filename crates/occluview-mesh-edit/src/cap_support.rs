@@ -110,6 +110,7 @@ pub(super) fn rim_neighbourhood(
 }
 
 /// For each rim edge, the scan triangle across it as `RimSupport`; default when missing.
+/// A directed edge used by several faces takes the first in triangle order.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

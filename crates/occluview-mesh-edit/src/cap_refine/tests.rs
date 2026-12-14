@@ -157,3 +157,22 @@ fn the_refined_cap_is_a_triangulated_disc_over_the_original_rim() {
         }
     }
 }
+
+#[test]
+fn a_generated_midpoint_averages_the_color_and_uv_of_its_endpoints() {
+    let mut lower = EditVertex::at([0.0, 0.0, 0.0]);
+    lower.color = [10, 20, 30, 40];
+    lower.uv = [0.25, 0.5];
+    let mut upper = EditVertex::at([2.0, 0.0, 0.0]);
+    upper.color = [30, 40, 50, 60];
+    upper.uv = [0.75, 0.25];
+    let midpoint = midpoint_vertex(
+        Vec3::new(1.0, 0.0, 0.0),
+        &[lower, upper],
+        [0, 1],
+        GeneratedVertexPolicy::InterpolateBoundary,
+    );
+    assert_eq!(midpoint.position, [1.0, 0.0, 0.0]);
+    assert_eq!(midpoint.color, [20, 30, 40, 50]);
+    assert_eq!(midpoint.uv, [0.5, 0.375]);
+}
