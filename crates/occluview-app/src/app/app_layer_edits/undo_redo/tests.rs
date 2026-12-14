@@ -1,9 +1,12 @@
-use super::*;
-use crate::app::OccluViewApp;
-use glam::Vec3;
-use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+
+use glam::Vec3;
+use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};
+
+use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
+use super::*;
+use crate::app::OccluViewApp;
 
 #[test]
 fn scene_history_marks_every_restored_mesh_unsaved() {
@@ -49,7 +52,7 @@ fn scene_history_marks_every_restored_mesh_unsaved() {
                 },
             ));
         }
-        let Ok(apply) = super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit(
+        let Ok(apply) = apply_visible_selected_face_mesh_edit_action_with_limit(
             &mut scene,
             &mut context.document.edit_mode,
             action,

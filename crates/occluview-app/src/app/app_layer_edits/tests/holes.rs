@@ -1,5 +1,4 @@
 //! Close-Holes tests.
-#![allow(clippy::panic)]
 
 use super::*;
 use occluview_core::CoreError;

@@ -1,134 +1,22 @@
-//! Structural-op tests: Separate/Cut, the component cap, and a Separate perf harness.
+//! Structural-op tests: Separate, Cut, Delete and Crop, and the component cap.
 #![allow(
     clippy::expect_used,
-    clippy::print_stdout,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
     // Spawned parts must not reuse the source tint; exact float compare is intended.
     clippy::float_cmp
 )]
 
-use super::super::super::{EditModeController, LayerContextAction, LayerContextRequest, Scene};
-use super::super::selection_ops::apply_selection_action;
-use super::super::cut_separate::{apply_separate_selected_components, MAX_SEPARATE_COMPONENTS};
-use super::super::SelectedFaceEditContext;
-use crate::edit_mode::EditModeCommand;
+use super::super::{
+    cut_separate::{apply_separate_selected_components, MAX_SEPARATE_COMPONENTS},
+    selection_ops::apply_selection_action,
+    SelectedFaceEditContext,
+};
+use super::structural_perf::separate_directly;
+use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh};
+use crate::edit_mode::{EditModeCommand, EditModeController};
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use glam::Vec3;
-use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};
+use occluview_core::{Mesh, Scene, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
-
-/// Triangulated `cols`x`rows` quad grid on a gentle paraboloid.
-fn grid_mesh(cols: usize, rows: usize) -> Mesh {
-    let mut vertices = Vec::with_capacity((cols + 1) * (rows + 1));
-    for y in 0..=rows {
-        for x in 0..=cols {
-            let fx = x as f32;
-            let fy = y as f32;
-            let fz = 0.01 * (fx * fx + fy * fy);
-            vertices.push(Vertex::at(Vec3::new(fx, fy, fz)));
-        }
-    }
-    let stride = cols + 1;
-    let mut indices = Vec::with_capacity(2 * cols * rows * 3);
-    for y in 0..rows {
-        for x in 0..cols {
-            let a = (y * stride + x) as u32;
-            let b = a + 1;
-            let c = a + stride as u32;
-            let d = c + 1;
-            indices.extend_from_slice(&[a, b, c, b, d, c]);
-        }
-    }
-    Mesh::new(Some("grid".into()), vertices, indices).expect("valid grid mesh")
-}
-
-/// Select the even grid rows; returns `rows.div_ceil(2)` components.
-fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) {
-    let tris_per_row = 2 * cols;
-    let mut mask = vec![false; tris_per_row * rows];
-    let mut components = 0;
-    for y in (0..rows).step_by(2) {
-        for i in 0..tris_per_row {
-            mask[y * tris_per_row + i] = true;
-        }
-        components += 1;
-    }
-    (FaceSelection::new(mask), components)
-}
-
-fn scene_with_mesh(mesh: Mesh) -> Scene {
-    let mut scene = Scene::new();
-    scene.add(SceneMesh::new(mesh));
-    scene
-}
-
-fn separate_directly(
-    scene: &mut Scene,
-    selection: &FaceSelection,
-    edit_mode: &mut EditModeController,
-) -> usize {
-    let layer_id = scene.meshes()[0].id();
-    let token = edit_mode
-        .begin_scene_edit(scene, layer_id, EditModeCommand::SeparateSelectedComponents)
-        .expect("scene edit token");
-    let context = SelectedFaceEditContext {
-        index: 0,
-        layer_id,
-        token,
-    };
-    let apply = apply_separate_selected_components(scene, context, selection, edit_mode)
-        .expect("separate ok");
-    let _ = apply;
-    scene.meshes().len()
-}
-
-/// Ceiling well above the expected time, for CI variance.
-fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
-    let ceiling = std::time::Duration::from_secs(10);
-    assert!(
-        elapsed < ceiling,
-        "{case} took {elapsed:?}, past the {ceiling:?} regression ceiling"
-    );
-}
-
-#[test]
-#[ignore = "perf harness: run with --ignored --nocapture"]
-fn perf_separate_fragmented_half() {
-    let (cols, rows) = (300, 500); // 300k triangles
-    let mesh = grid_mesh(cols, rows);
-    let tri_count = mesh.triangle_count();
-    let (selection, components) = even_row_strip_selection(cols, rows);
-    let mut scene = scene_with_mesh(mesh);
-    let mut edit_mode = EditModeController::new(4, usize::MAX);
-
-    let start = std::time::Instant::now();
-    let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
-    let elapsed = start.elapsed();
-
-    println!(
-        "SEPARATE {tri_count} tris, {components} components -> {layers} layers in {elapsed:?}"
-    );
-    assert_eq!(layers, components + 1);
-    assert_perf_ceiling(elapsed, "perf_separate_fragmented_half");
-}
-
-#[test]
-#[ignore = "perf harness: run with --ignored --nocapture"]
-fn perf_label_1m() {
-    let (cols, rows) = (1000, 500); // 1M triangles
-    let mesh = grid_mesh(cols, rows);
-    let (selection, components) = even_row_strip_selection(cols, rows);
-    let start = std::time::Instant::now();
-    let labelled = occluview_mesh_edit::selected_connected_components_in_mesh(&mesh, &selection)
-        .expect("label");
-    let elapsed = start.elapsed();
-    let tris = mesh.triangle_count();
-    let found = labelled.len();
-    println!("LABEL {tris} tris -> {found} components (expected {components}) in {elapsed:?}");
-    // A label per triangle would fail here, not just print a wrong number.
-    assert_eq!(found, components);
-    assert_perf_ceiling(elapsed, "perf_label_1m");
-}
 
 fn request(scene: &Scene, action: LayerContextAction) -> LayerContextRequest {
     LayerContextRequest {
@@ -173,6 +61,7 @@ fn separate_two_strips_yields_two_layers_and_deterministic_order() {
 }
 
 #[test]
+#[expect(clippy::cast_possible_truncation)]
 fn separate_preserves_vertex_attributes_on_components() {
     let mut mesh = grid_mesh(4, 1);
     let colored: Vec<Vertex> = mesh
@@ -202,6 +91,7 @@ fn separate_preserves_vertex_attributes_on_components() {
 }
 
 /// `n` pairwise-disconnected triangles, so a full selection has `n` components.
+#[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 fn isolated_triangles_mesh(n: usize) -> Mesh {
     let mut vertices = Vec::with_capacity(n * 3);
     let mut indices = Vec::with_capacity(n * 3);
@@ -324,62 +214,6 @@ fn cut_moves_selection_to_a_new_layer_preserving_presentation() {
     assert_eq!(scene.meshes()[1].mesh.triangle_count(), 2);
     assert_eq!(scene.meshes()[1].transform, before_transform);
     assert!(scene.meshes()[1].show_orientation);
-}
-
-#[test]
-#[ignore = "perf harness: run with --ignored --nocapture"]
-fn perf_separate_soup_500k() {
-    let (cols, rows) = (500, 500); // 500k triangles, 1.5M soup vertices
-    let welded = grid_mesh(cols, rows);
-    let soup = explode_mesh_to_soup(&welded);
-    let tri_count = soup.triangle_count();
-    let vtx_count = soup.vertices().len();
-    let (selection, components) = even_row_strip_selection(cols, rows);
-    let mut scene = scene_with_mesh(soup);
-    let mut edit_mode = EditModeController::new(4, usize::MAX);
-
-    let start = std::time::Instant::now();
-    let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
-    let elapsed = start.elapsed();
-    println!(
-        "SEPARATE-SOUP-500K {tri_count} tris, {vtx_count} soup verts, \
-         {components} selected strips -> {layers} layers in {elapsed:?}"
-    );
-    // One layer per selected strip plus the remainder, not one per triangle.
-    assert_eq!(layers, components + 1);
-    assert_perf_ceiling(elapsed, "perf_separate_soup_500k");
-}
-
-#[test]
-#[ignore = "perf harness: run with --ignored --nocapture"]
-fn perf_separate_1m() {
-    let (cols, rows) = (1000, 500); // 1M triangles
-    let mesh = grid_mesh(cols, rows);
-    let tri_count = mesh.triangle_count();
-    let (selection, components) = even_row_strip_selection(cols, rows);
-    let mut scene = scene_with_mesh(mesh);
-    let mut edit_mode = EditModeController::new(4, usize::MAX);
-
-    let start = std::time::Instant::now();
-    let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
-    let elapsed = start.elapsed();
-    println!(
-        "SEPARATE-1M {tri_count} tris, {components} components -> {layers} layers in {elapsed:?}"
-    );
-    assert_eq!(layers, components + 1);
-    assert_perf_ceiling(elapsed, "perf_separate_1m");
-}
-
-/// Expand a mesh into STL-style soup: three fresh vertices per triangle.
-/// Separate must weld it back to the true island count before splitting.
-fn explode_mesh_to_soup(mesh: &Mesh) -> Mesh {
-    let mut vertices = Vec::with_capacity(mesh.indices().len());
-    let mut indices = Vec::with_capacity(mesh.indices().len());
-    for &vi in mesh.indices() {
-        indices.push(vertices.len() as u32);
-        vertices.push(mesh.vertices()[vi as usize]);
-    }
-    Mesh::new(Some("soup".into()), vertices, indices).expect("valid soup mesh")
 }
 
 #[test]

@@ -1,6 +1,9 @@
 //! Operator confirmation of ambiguous source units, recorded as one undo step.
 
-use super::{LayerContextAction, LayerContextApply, LayerContextRequest, Scene, SceneContext};
+use super::{
+    with_undoable_note, LayerContextAction, LayerContextApply, LayerContextRequest, Scene,
+    SceneContext,
+};
 use crate::app::state_document::DocumentState;
 use crate::edit_mode::EditModeCommand;
 use occluview_core::{SceneMeshId, SourceUnit, UnitConfidence};
@@ -38,9 +41,15 @@ impl SceneContext<'_> {
         if !confirm_source_units(self.document, scene, source, request.layer_id, interpretation) {
             return LayerContextApply::default();
         }
-        self.scene_ui.status_message = Some(
-            self.ui.locale.tr(crate::i18n::message_id!("layer-units-confirmed")),
-        );
+        let status = self
+            .ui
+            .locale
+            .tr(crate::i18n::message_id!("layer-units-confirmed"));
+        self.scene_ui.status_message = Some(with_undoable_note(
+            &self.document.edit_mode,
+            &self.ui.locale,
+            status,
+        ));
         LayerContextApply {
             scene_changed: true,
             structural_scene_change: true,
@@ -104,7 +113,7 @@ mod tests {
 
     use super::*;
     use crate::app::app_test_support::test_app;
-    use crate::edit_mode::StructuralHistoryStep;
+    use crate::edit_mode::{EditModeController, StructuralHistoryStep};
     use glam::{Affine3A, Vec3};
     use occluview_core::{Mesh, SceneMesh, UnitInterpretation, Vertex};
 
@@ -227,5 +236,41 @@ mod tests {
         let extracted = super::super::clone_layer_with_mesh(&layer, Mesh::empty());
         assert_eq!(extracted.import_bbox(), original);
         assert_eq!(extracted.import_units(), layer.import_units());
+    }
+
+    #[test]
+    fn unit_confirmation_without_history_discloses_that_it_cannot_be_undone() {
+        let mut app = test_app("unit-confirmation-without-history");
+        let mut scene = Scene::new();
+        scene.add(ambiguous_layer());
+        let mut context = app.active_context().expect("scene");
+        context.document.edit_mode = EditModeController::new(0, 0);
+        let request = LayerContextRequest {
+            index: 0,
+            layer_id: scene.meshes()[0].id(),
+            action: LayerContextAction::ConfirmMeters,
+        };
+
+        assert!(context.confirm_layer_units(&mut scene, request).scene_changed);
+        assert_eq!(
+            scene.meshes()[0].import_units().confidence,
+            UnitConfidence::ConfirmedByOperator
+        );
+        assert!(!context.document.edit_mode.last_edit_undoable());
+        let locale = crate::i18n::LocaleManager::for_tests();
+        assert_eq!(
+            context.scene_ui.status_message.as_deref(),
+            Some(
+                locale
+                    .tr_with(
+                        crate::i18n::message_id!("edit-locked-status"),
+                        &[(
+                            "status",
+                            &locale.tr(crate::i18n::message_id!("layer-units-confirmed")),
+                        )],
+                    )
+                    .as_str()
+            )
+        );
     }
 }
