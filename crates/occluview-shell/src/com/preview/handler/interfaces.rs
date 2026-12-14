@@ -244,6 +244,9 @@ impl IInitializeWithItem_Impl for PreviewHandler_Impl {
                 let item = psi.ok()?;
                 // SAFETY: `GetDisplayName(SIGDN_FILESYSPATH)` returns a CoTaskMem path.
                 let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
+                if path_ptr.is_null() {
+                    return Err(e_fail());
+                }
                 // SAFETY: GetDisplayName returned a live NUL-terminated path; copy it.
                 let path = std::ffi::OsString::from_wide(unsafe { path_ptr.as_wide() });
                 // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
@@ -275,6 +278,9 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                 }
                 // SAFETY: ppvobject is a checked non-null out-param owned by the caller.
                 unsafe { *ppvobject = std::ptr::null_mut() };
+                if riid.is_null() {
+                    return Err(e_pointer());
+                }
                 if !punkouter.is_null() {
                     return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
                 }
