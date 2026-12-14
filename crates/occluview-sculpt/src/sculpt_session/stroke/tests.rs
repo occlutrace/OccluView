@@ -454,6 +454,47 @@ fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
 }
 
 #[test]
+fn changed_near_with_an_infinite_far_restarts_the_sweep() {
+    let planes = SculptRayConstraints {
+        near: 0.0,
+        far: f64::INFINITY,
+        clip_planes: &[],
+    };
+    let mut session = cancellable_path_grid();
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let centre = 12;
+    let centre_before = session.group_v(centre);
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(-1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        planes,
+    );
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints {
+            near: 1.0,
+            far: f64::INFINITY,
+            clip_planes: &[],
+        },
+    );
+    assert!(
+        session.group_v(centre) == centre_before,
+        "a near change with an infinite far must restart as a press"
+    );
+}
+
+#[test]
 fn tip_spacing_scales_with_the_radius_magnitude() {
     assert_eq!(tip_dab_spacing_mm(TipStamp::Knife, 10.0), 1.0);
     assert_eq!(tip_dab_spacing_mm(TipStamp::Ball, 10.0), 1.5);
