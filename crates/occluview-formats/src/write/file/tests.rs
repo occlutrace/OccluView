@@ -30,6 +30,16 @@ fn overwrite_resolves_eight_links_and_rejects_a_ninth() {
     }
 }
 
+// A component longer than the platform allows cannot be inspected, which is not absence.
+#[cfg(unix)]
+#[test]
+fn an_uninspectable_destination_is_an_error_not_a_missing_file() {
+    let path = std::path::PathBuf::from("x".repeat(300));
+    let error = resolve_overwrite_destination(&path)
+        .expect_err("a path the platform cannot inspect must not be treated as absent");
+    assert!(error.raw_os_error().is_some(), "the platform error must survive");
+}
+
 #[test]
 fn overwrite_semantics_truncate_existing_file() {
     let mesh = colored_uv_triangle_mesh(Some("sample")).expect("sample mesh");
