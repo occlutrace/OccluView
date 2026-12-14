@@ -189,6 +189,13 @@ fn the_embedded_keys_are_matched_case_insensitively() {
 }
 
 #[test]
+fn a_header_without_an_end_header_line_reports_the_file_length() {
+    let header = b"ply\nformat ascii 1.0\nelement vertex 0\n";
+    let error = parse(header).expect_err("no end_header line");
+    assert!(matches!(error, FormatError::Truncated { expected, got, .. } if got == header.len() && expected == got + 1));
+}
+
+#[test]
 fn bom_prefixed_header_parses() {
     let header = "\u{feff}ply\nformat ascii 1.0\nelement vertex 0\nend_header\n";
     let parsed = parse(header.as_bytes()).expect("a leading BOM is accepted");

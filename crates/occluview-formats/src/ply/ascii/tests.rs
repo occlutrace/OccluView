@@ -187,6 +187,17 @@ fn uv_route_populates_uv_field() {
 }
 
 #[test]
+fn ascii_row_truncation_reports_the_data_length() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n";
+    let parsed = header::parse(ply).expect("header");
+
+    let error = read_shaded(&parsed, crate::MeshShading::Reconstructed)
+        .expect_err("declares two rows and provides one");
+
+    assert!(matches!(error, FormatError::Truncated { expected, got, .. } if got == parsed.data.len() && expected == got + 1));
+}
+
+#[test]
 fn ply_with_st_vertex_properties_reads_uvs() {
     let ply = b"ply
 format ascii 1.0
@@ -262,6 +273,15 @@ fn an_ascii_face_element_with_no_property_is_refused() {
         format!("{error}").contains("no property"),
         "unexpected refusal: {error}"
     );
+}
+
+#[test]
+fn an_ascii_face_without_vertex_indices_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement face 1\nproperty list uchar float texcoord\nend_header\n1 0.5\n";
+
+    let error = crate::ply::read(ply).expect_err("a face list that is not vertex_indices");
+
+    assert!(error.to_string().contains("no vertex_indices"));
 }
 
 #[test]
