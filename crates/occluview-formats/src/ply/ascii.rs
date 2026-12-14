@@ -1,24 +1,25 @@
 //! PLY ASCII data reader.
 //!
 //! Reads the data section of an ASCII-format header into a [`Mesh`]. Face
-//! `texcoord` lists become [`FaceTexCoords`]; unknown elements are skipped.
+//! `texcoord` lists become [`FaceTexCoords`]; unknown elements with only scalar
+//! properties are skipped, one that declares a list is refused.
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
-use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::FaceTexCoords;
-use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
+use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
+use super::FaceTexCoords;
+use crate::error::FormatError;
 
 /// Read an ASCII PLY into a [`Mesh`].
-pub fn read(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+pub(super) fn read(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
     read_shaded(parsed, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read`], choosing how vertex normals are produced.
-pub fn read_shaded(
+pub(super) fn read_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
