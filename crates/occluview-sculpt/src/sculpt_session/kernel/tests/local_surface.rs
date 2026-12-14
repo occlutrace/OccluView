@@ -1,8 +1,8 @@
 use super::super::*;
+use super::super::remesh::LocalSurface;
 
 #[test]
 fn local_surface_accepts_a_flat_retriangulation_but_not_a_cut_across_a_ridge() {
-    use super::super::remesh::LocalSurface;
     let (a, b) = (DVec3::new(0.0, 0.0, 0.0), DVec3::new(1.0, 1.0, 0.0));
     let (c, d) = (DVec3::new(1.0, 0.0, 0.0), DVec3::new(0.0, 1.0, 0.0));
     let tolerance = 0.01;
@@ -26,7 +26,6 @@ fn local_surface_accepts_a_flat_retriangulation_but_not_a_cut_across_a_ridge() {
 
 #[test]
 fn local_surface_refuses_a_face_after_its_capacity_is_full() {
-    use super::super::remesh::LocalSurface;
     let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
     let mut patch = LocalSurface::new();
     assert!(
