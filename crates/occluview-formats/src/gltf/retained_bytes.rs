@@ -588,4 +588,11 @@ mod tests {
             .expect_err("a retained materials array value must be charged");
         assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
     }
+
+    #[test]
+    fn trailing_bytes_after_the_document_are_rejected() {
+        let error = estimate_heap_bytes(b"{} x", 1024)
+            .expect_err("trailing data after the JSON document must be rejected");
+        assert!(matches!(error, MetadataAdmissionError::Json(_)));
+    }
 }

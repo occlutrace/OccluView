@@ -71,7 +71,7 @@ pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
         }
         match chunk_type {
             JSON_CHUNK_TYPE => {
-                if json_chunk.is_some() || chunk_index != 0 {
+                if chunk_index != 0 {
                     return Err(malformed(
                         "GLB contains a duplicate or misplaced JSON chunk",
                     ));
@@ -79,7 +79,7 @@ pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
                 json_chunk = Some(&bytes[payload_start..payload_end]);
             }
             BIN_CHUNK_TYPE => {
-                if bin_chunk.is_some() || chunk_index != 1 {
+                if chunk_index != 1 {
                     return Err(malformed("GLB contains a duplicate or misplaced BIN chunk"));
                 }
                 bin_chunk = Some(&bytes[payload_start..payload_end]);
@@ -161,7 +161,8 @@ mod tests {
         let mut reordered = bytes[..12].to_vec();
         reordered.extend_from_slice(&bytes[24..]);
         reordered.extend_from_slice(&bytes[12..24]);
-        assert!(split(&reordered).is_err());
+        let error = split(&reordered).expect_err("the first chunk must be JSON");
+        assert!(error.to_string().contains("JSON chunk"), "{error}");
     }
 
     #[test]
@@ -178,7 +179,9 @@ mod tests {
     fn rejects_unaligned_chunk_lengths() {
         let mut bytes = build_glb(b"{}  ", &[]);
         bytes[12..16].copy_from_slice(&2u32.to_le_bytes());
-        assert!(split(&bytes).is_err());
+        let error = split(&bytes).expect_err("a two-byte chunk length is unaligned");
+        assert!(matches!(error, FormatError::Malformed { .. }), "{error}");
+        assert!(error.to_string().contains("aligned"), "{error}");
     }
 
     #[test]
@@ -209,7 +212,9 @@ mod tests {
 
     #[test]
     fn rejects_bad_magic() {
-        assert!(split(b"XXXX....").is_err());
+        let error = split(b"XXXX\x02\x00\x00\x00\x0c\x00\x00\x00")
+            .expect_err("a 12-byte header with wrong magic must be a bad signature");
+        assert!(matches!(error, FormatError::BadSignature { .. }), "{error}");
     }
 
     #[test]
@@ -217,7 +222,9 @@ mod tests {
         let mut bytes = MAGIC.to_vec();
         bytes.extend_from_slice(&1u32.to_le_bytes());
         bytes.extend_from_slice(&12u32.to_le_bytes());
-        assert!(split(&bytes).is_err());
+        let error = split(&bytes).expect_err("version 1 is unsupported");
+        assert!(matches!(error, FormatError::Malformed { offset: 4, .. }), "{error}");
+        assert!(error.to_string().contains("version"), "{error}");
     }
 
     #[test]

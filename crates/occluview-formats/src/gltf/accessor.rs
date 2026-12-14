@@ -511,4 +511,17 @@ mod tests {
             vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
         );
     }
+
+    #[test]
+    fn non_scalar_index_accessors_are_refused() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":1,"type":"VEC3","componentType":5121}],
+                "bufferViews":[{"buffer":0,"byteLength":12}],
+                "buffers":[{"byteLength":12}]}"#,
+        )
+        .expect("document");
+        let error = read_indices(&doc, 0, &[0; 12])
+            .expect_err("a VEC3 index accessor must be refused");
+        assert!(error.to_string().contains("SCALAR"), "{error}");
+    }
 }

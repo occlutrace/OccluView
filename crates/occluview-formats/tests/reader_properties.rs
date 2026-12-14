@@ -1,7 +1,7 @@
 //! Contract every format must keep: a parsed mesh has in-range indices and finite
 //! attributes, a second read of the same bytes yields the same positions, normals
-//! and indices, malformed input returns an error without a panic or a hang, and
-//! writer output parses back to the same geometry.
+//! and indices, mutated input either errors or yields a consistent mesh without a
+//! panic or a hang, and writer output parses back to the same geometry.
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
@@ -322,9 +322,10 @@ fn a_pathological_element_count_terminates_for_every_ply_variant() {
 }
 
 mod seeded_round_trips {
-    use super::support::{files, read, seeded_mesh, EncodedSample, TestRng};
     use occluview_core::MeshTexture;
     use occluview_formats::{MeshWriteFormat, MeshWriteOptions};
+
+    use super::support::{files, read, seeded_mesh, EncodedSample, TestRng};
 
     #[test]
     fn seeded_meshes_round_trip_through_every_writer_and_reader() {

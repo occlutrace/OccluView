@@ -623,7 +623,7 @@ fn rejects_a_node_chain_deeper_than_the_bound() {
 
 #[test]
 fn rejects_a_chain_one_node_past_the_bound() {
-    // The exact boundary, so the bound cannot be raised to an overflowing depth.
+    // The bound is exclusive: a node at `MAX_NODE_DEPTH` is rejected.
     let past = usize::try_from(scene::MAX_NODE_DEPTH).expect("bound fits") + 1;
     let error = read(&chain_glb(past)).expect_err("one node past the bound is malformed");
     assert!(format!("{error}").contains("nested too deeply"), "{error}");
