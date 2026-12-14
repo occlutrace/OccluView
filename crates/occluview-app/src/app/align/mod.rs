@@ -162,9 +162,7 @@ impl SceneContext<'_> {
         self.tools.align.fitted = None;
         self.tools.align.geometry.clear();
         self.tools.align.tool.disarm();
-        if let Some(worker) = self.tools.align.worker.as_ref() {
-            worker.bump_generation();
-        }
+        self.abandon_align_jobs();
         self.tools.align.status = None;
         self.tools.align.rejected.clear();
         self.tools.align.session_poses.clear();
@@ -351,7 +349,10 @@ impl SceneContext<'_> {
     }
 
     /// Build and queue one job.
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Job preconditions, surface keys, and submission must read one scene snapshot."
+    )]
     fn submit_align_job(&mut self, kind: AlignJobKind, pairs: Vec<WorldPair>) {
         let Some(scene) = self.document.scene.clone() else {
             return;
