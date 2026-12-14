@@ -244,7 +244,6 @@ fn localized_catalogs_name_localized_controls() {
         ("fr", "Ajustement fin", "Sculpture"),
     ] {
         let catalog = Catalog::build(tag).expect("catalog builds");
-        let mut texts = String::new();
         for id in ids {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
@@ -252,11 +251,15 @@ fn localized_catalogs_name_localized_controls() {
                 text.split_whitespace().all(|word| word != "Sculpt"),
                 "{tag} {id}: {text}"
             );
-            texts.push_str(&text);
-            texts.push('\n');
         }
-        assert!(texts.contains(fit), "{tag}: {texts}");
-        assert!(texts.contains(sculpt), "{tag}: {texts}");
+        let refined = catalog
+            .text("align-status-refined")
+            .expect("message is present");
+        assert!(refined.contains(fit), "{tag}: {refined}");
+        let sculpt_failure = catalog
+            .text("sculpt-failure-worker-state-poisoned")
+            .expect("message is present");
+        assert!(sculpt_failure.contains(sculpt), "{tag}: {sculpt_failure}");
     }
 }
 
@@ -668,8 +671,7 @@ fn german_refine_hint_describes_refining_the_current_pose() {
 #[test]
 fn german_refined_status_uses_the_best_fit_control_name() {
     assert_eq!(
-        Catalog::build("de")
-            .expect("de catalog builds")
+        german_catalog()
             .text("align-status-refined")
             .as_deref(),
         Some("Best-Fit-Matching bereit")
@@ -1103,8 +1105,7 @@ fn german_smooth_shortcut_uses_the_strengthen_verb() {
 #[test]
 fn german_mesh_selection_uses_netz() {
     assert_eq!(
-        Catalog::build("de")
-            .expect("de catalog builds")
+        german_catalog()
             .text("align-brush-mesh-selection")
             .as_deref(),
         Some("Netzauswahl")
