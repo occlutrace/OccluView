@@ -387,9 +387,17 @@ mod seeded_round_trips {
             std::fs::write(directory.path().join("atlas.png"), png).expect("PNG file");
             let restored = occluview_formats::read_file(&obj_path).expect("textured OBJ");
             assert_eq!(restored.texture().expect("OBJ atlas").rgba, rgba);
+            assert_eq!(restored.vertices().len(), source.vertices().len());
             for (actual, expected) in restored.vertices().iter().zip(source.vertices()) {
                 assert_eq!(actual.position, expected.position);
-                assert_eq!(actual.uv, expected.uv);
+                assert!(
+                    actual
+                        .uv
+                        .iter()
+                        .zip(expected.uv)
+                        .all(|(a, b)| (*a - b).abs() <= 1e-6),
+                    "UV changed across the OBJ vertical flip: {actual:?} vs {expected:?}"
+                );
             }
 
             let mut textured = source.clone();
