@@ -23,7 +23,8 @@ use support::{
     alignment_input, arch, identity::request_sha256, metrics, operators, SyntheticMesh,
 };
 
-/// Triangle-count lower bound and expected `original_surface_exact` per case.
+/// Triangle-count lower bound and expected `original_surface_exact` per case;
+/// the larger scan exceeds the surface memory allowance and is searched on sampled clouds.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
 /// Wall allowance for every search in this target. A safety timeout, not a performance budget.
@@ -260,6 +261,9 @@ fn print_benchmark_header(
 }
 
 /// Manual whole-scan benchmark over the correctness corpora.
+/// `OCCLUVIEW_BENCH_CONTEXT` is JSON with the exact fields `machine` (`cpu`,
+/// `ram_bytes`), `build` (`profile`, `toolchain`, `features`), `source_sha` and
+/// `target` (`arch`, `os`), checked by `read_context` with unknown fields denied.
 /// ```text
 /// cargo test -p occluview-align --release --test search_large -- --ignored --nocapture large_scan_search_benchmark
 /// ```
