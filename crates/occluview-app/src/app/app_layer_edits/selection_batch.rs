@@ -6,8 +6,7 @@ use super::super::{
 };
 use super::selection_ops::run_face_edit;
 use super::cut_separate::{
-    clone_layer_with_mesh, cut_selection_meshes, split_selection_into_meshes,
-    structural_apply, MAX_SEPARATE_COMPONENTS,
+    cut_selection_meshes, split_selection_into_meshes, structural_apply, MAX_SEPARATE_COMPONENTS,
 };
 use super::whole_mesh::{
     close_holes_changes_content, close_holes_in_mesh, edit_command_for_layer_action,
@@ -393,7 +392,7 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
             scene.meshes_mut()[index].mesh = Arc::new(remainder);
             scene.insert(
                 index + 1,
-                clone_layer_with_mesh(&source, extracted)
+                crate::layer_actions::clone_layer_with_mesh(&source, extracted)
                     .with_tint(crate::layer_actions::next_layer_tint(source.tint)),
             );
         }
@@ -408,7 +407,8 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
                 part_tint = crate::layer_actions::next_layer_tint(part_tint);
                 scene.insert(
                     index + 1 + offset,
-                    clone_layer_with_mesh(&source, mesh).with_tint(part_tint),
+                    crate::layer_actions::clone_layer_with_mesh(&source, mesh)
+                        .with_tint(part_tint),
                 );
             }
         }

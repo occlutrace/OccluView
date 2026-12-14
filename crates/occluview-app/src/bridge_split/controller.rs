@@ -1,6 +1,7 @@
+use std::sync::Arc;
+
 use glam::Affine3A;
 use occluview_core::{Mesh, SceneMesh};
-use std::sync::Arc;
 
 use super::job::{BridgeSplitJobInput, BridgeSplitJobOutput, BridgeSplitWorker};
 use super::state::{BridgeSplitSession, BridgeSplitTarget};

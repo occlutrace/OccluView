@@ -1,4 +1,4 @@
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
 /// Model tints: warm neutrals for reading a scan's shading.
 pub(crate) const LAYER_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 10] = [
@@ -265,6 +265,21 @@ pub(crate) fn tint_matches(lhs: [f32; 4], rhs: [f32; 4]) -> bool {
     lhs.into_iter()
         .zip(rhs)
         .all(|(left, right)| left.to_bits() == right.to_bits())
+}
+
+pub(crate) fn clone_layer_with_mesh(source: &SceneMesh, mesh: Mesh) -> SceneMesh {
+    let mut cloned = SceneMesh::new(mesh)
+        .with_source_layer_id(source.export_source_layer_id())
+        .with_import_provenance(source)
+        .with_transform(source.transform)
+        .with_tint(source.tint)
+        .with_opacity(source.opacity)
+        .with_wireframe(source.wireframe)
+        .with_show_vertex_colors(source.show_vertex_colors)
+        .with_show_texture(source.show_texture);
+    cloned.visible = source.visible;
+    cloned.show_orientation = source.show_orientation;
+    cloned
 }
 
 #[cfg(test)]

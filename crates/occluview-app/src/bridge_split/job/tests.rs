@@ -1,9 +1,18 @@
-use super::*;
-use crate::bridge_split::{BridgeSplitController, BridgeSplitMode, BridgeSplitTarget};
-use glam::Vec3;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
+
+use glam::{Affine3A, Vec3};
+use occluview_core::{Mesh, SceneMesh};
+use occluview_mesh_edit::BridgeSplitRequest;
+
+use crate::bridge_split::state::BridgeSplitGuard;
+use crate::bridge_split::{BridgeSplitController, BridgeSplitMode, BridgeSplitTarget};
+
+use super::{
+    lock_recover, BridgeSplitJobInput, BridgeSplitScheduler, BridgeSplitToolError,
+    BridgeSplitWarmGuard, BridgeSplitWorker, MAX_ACTIVE_BRIDGE_JOBS,
+};
 
 fn isolated_scheduler() -> Arc<BridgeSplitScheduler> {
     Arc::new(BridgeSplitScheduler::default())
@@ -12,7 +21,7 @@ fn isolated_scheduler() -> Arc<BridgeSplitScheduler> {
 fn test_input(
     session_id: u64,
     generation: u64,
-    entry: &occluview_core::SceneMesh,
+    entry: &SceneMesh,
 ) -> BridgeSplitJobInput {
     BridgeSplitJobInput {
         mesh: Arc::clone(&entry.mesh),
@@ -106,10 +115,10 @@ fn process_admission_caps_jobs_and_keeps_only_latest_pending_per_worker() {
         Arc::clone(&active),
         Arc::clone(&maximum),
     );
-    let first_entry = occluview_core::SceneMesh::new(Mesh::empty());
-    let second_entry = occluview_core::SceneMesh::new(Mesh::empty());
-    let waiting_entry = occluview_core::SceneMesh::new(Mesh::empty());
-    let fair_entry = occluview_core::SceneMesh::new(Mesh::empty());
+    let first_entry = SceneMesh::new(Mesh::empty());
+    let second_entry = SceneMesh::new(Mesh::empty());
+    let waiting_entry = SceneMesh::new(Mesh::empty());
+    let fair_entry = SceneMesh::new(Mesh::empty());
 
     let _ = first.submit(test_input(1, 1, &first_entry));
     let first_started = started_rx.recv_timeout(timeout);
@@ -187,7 +196,7 @@ fn canceled_compute_keeps_its_slot_while_replacement_uses_the_second() {
         active,
         maximum.clone(),
     );
-    let entry = occluview_core::SceneMesh::new(Mesh::empty());
+    let entry = SceneMesh::new(Mesh::empty());
     let (wake_tx, wake_rx) = mpsc::channel();
 
     let _ = worker.submit(test_input(10, 1, &entry));
@@ -256,10 +265,10 @@ fn dropping_worker_releases_pending_input_but_keeps_active_slot_until_return() {
         Arc::clone(&active),
         Arc::clone(&maximum),
     );
-    let first_entry = occluview_core::SceneMesh::new(Mesh::empty());
-    let second_entry = occluview_core::SceneMesh::new(Mesh::empty());
-    let waiting_entry = occluview_core::SceneMesh::new(Mesh::empty());
-    let replacement_entry = occluview_core::SceneMesh::new(Mesh::empty());
+    let first_entry = SceneMesh::new(Mesh::empty());
+    let second_entry = SceneMesh::new(Mesh::empty());
+    let waiting_entry = SceneMesh::new(Mesh::empty());
+    let replacement_entry = SceneMesh::new(Mesh::empty());
 
     let _ = first.submit(test_input(31, 1, &first_entry));
     let first_started = started_rx.recv_timeout(timeout);
@@ -323,7 +332,7 @@ fn dropping_worker_releases_pending_input_but_keeps_active_slot_until_return() {
 fn entry_warming_uses_a_slot_before_its_preview_and_wakes_the_app() {
     let timeout = Duration::from_secs(5);
     let scheduler = isolated_scheduler();
-    let entry = occluview_core::SceneMesh::new(Mesh::empty());
+    let entry = SceneMesh::new(Mesh::empty());
     let mesh = Arc::clone(&entry.mesh);
     let (warm_started_tx, warm_started_rx) = mpsc::channel();
     let (preview_started_tx, preview_started_rx) = mpsc::channel();
@@ -416,7 +425,7 @@ fn stale_warm_failure_is_fenced_and_current_failure_reaches_the_session() {
         Arc::clone(&scheduler),
     );
     let mut controller = BridgeSplitController::with_worker(worker);
-    let entry = occluview_core::SceneMesh::new(Mesh::empty());
+    let entry = SceneMesh::new(Mesh::empty());
     let target = BridgeSplitTarget::capture(&entry);
     let (wake_tx, wake_rx) = mpsc::channel();
     let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
