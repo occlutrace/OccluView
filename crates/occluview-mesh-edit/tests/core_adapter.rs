@@ -271,6 +271,26 @@ fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
 }
 
 #[test]
+fn core_edit_keeps_texture_when_one_surviving_uv_is_non_zero() {
+    let mut mesh = Mesh::new(
+        Some("mixed-uv".into()),
+        vec![
+            Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 0.0)).with_uv([0.5, 0.5]),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    mesh.set_texture(MeshTexture::new(1, 1, vec![7, 8, 9, 255]));
+
+    let output = invert_mesh_orientation(&mesh, None).expect("invert through core");
+
+    let texture = output.mesh.texture().expect("one non-zero UV keeps the texture");
+    assert_eq!(texture.rgba, [7, 8, 9, 255]);
+}
+
+#[test]
 fn core_invert_orientation_is_an_app_facing_mesh_edit() {
     let mesh = Mesh::new(
         Some("islands".into()),
