@@ -1,9 +1,11 @@
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
 use anyhow::{Context, Result, anyhow};
+
 use occluview_core::{SourceUnit, UnitInterpretation};
 use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{read_file_loaded, read_files};
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
 
 use crate::print_usage;
 
