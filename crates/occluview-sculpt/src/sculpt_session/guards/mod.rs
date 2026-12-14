@@ -8,13 +8,16 @@ mod layer;
 mod step;
 mod triangle;
 
+/// Maximum rollback retry waves before the fallback restores every proposal.
 const MAX_ROLLBACK_WAVES: usize = 24;
 
+/// Smallest doubled-area share of a reference face that a face may keep.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 
 /// One-sided draw floor, in mm squared of doubled area.
 pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 
+/// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
 pub(super) const EDGE_ON_COS: f64 = 0.15;
 
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;

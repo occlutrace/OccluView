@@ -114,9 +114,10 @@ impl SceneMesh {
     /// Confirm an explicit source unit and rescale the placement; `false` leaves the layer untouched.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
-        if !matches!(self.import_units.confidence,
-            UnitConfidence::Ambiguous | UnitConfidence::ConfirmedByOperator)
-        {
+        if !matches!(
+            self.import_units.confidence,
+            UnitConfidence::Ambiguous | UnitConfidence::ConfirmedByOperator
+        ) {
             return false;
         }
         let Some(scale_to_mm) = interpreted.millimeters_per_unit() else {

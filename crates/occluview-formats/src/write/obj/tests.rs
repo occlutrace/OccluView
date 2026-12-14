@@ -3,8 +3,7 @@ use std::str;
 use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{MeshTexture, Vertex};
 
-use crate::MeshWriteFormat;
-use crate::write::MeshWriteWarning;
+use crate::write::{MeshWriteFormat, MeshWriteWarning};
 use super::*;
 
 fn sample_triangle_mesh() -> Mesh {

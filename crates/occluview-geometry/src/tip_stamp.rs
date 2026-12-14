@@ -38,8 +38,9 @@ pub const KNIFE_CROSS_RADIUS_SHARE: f64 = 0.55;
 /// Axis length at or below which the knife falls back to a ball.
 pub const KNIFE_AXIS_MIN_LENGTH: f64 = 1e-12;
 
-/// Ball falloff `(1 - distance_mm / radius_mm)^2` clamped to `[0, 1]`; zero at or
-/// beyond the radius, or for a non-finite distance or radius.
+/// Ball falloff `(1 - distance_mm / radius_mm)^2` clamped to `[0, 1]`; zero for a
+/// non-positive or non-finite radius, at or beyond the radius, or for a non-finite
+/// distance.
 #[must_use]
 pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -53,9 +54,9 @@ pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     t * t
 }
 
-/// Oriented knife falloff; zero for a non-finite `offset` or at or beyond the elliptic
-/// radius. Without a finite-length axis above `KNIFE_AXIS_MIN_LENGTH` it falls
-/// back to an equal-area ball.
+/// Oriented knife falloff; zero for a non-finite `offset`, a non-positive or
+/// non-finite radius, or at or beyond the elliptic radius. Without a finite-length
+/// axis above `KNIFE_AXIS_MIN_LENGTH` it falls back to an equal-area ball.
 #[must_use]
 pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     if !offset.is_finite() {
@@ -95,8 +96,9 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Weight of the selected tip at `offset`, zero at or beyond the tip radius.
-/// `distance_mm` must equal `offset.length()`; knife uses `offset` and `axis` instead.
+/// Weight of the selected tip at `offset`; zero at or beyond the tip radius or for a
+/// non-positive or non-finite radius. `distance_mm` must equal `offset.length()`;
+/// knife uses `offset` and `axis` instead.
 #[must_use]
 pub fn stamp_weight(
     tip: TipStamp,
@@ -139,7 +141,23 @@ mod tests {
         assert!(close(cylinder_weight(0.0, 2.0), 1.0));
         assert!(close(cylinder_weight(2.0 * CYLINDER_PLATEAU, 2.0), 1.0));
         assert!(close(cylinder_weight(2.0, 2.0), 0.0));
-        assert_eq!(TipStamp::from_u32(3), None);
+    }
+
+    #[test]
+    fn tip_weights_are_zero_for_a_non_positive_or_non_finite_radius() {
+        assert_eq!(ball_weight(0.0, 0.0), 0.0);
+        assert_eq!(ball_weight(0.0, -1.0), 0.0);
+        assert_eq!(cylinder_weight(0.0, 0.0), 0.0);
+        assert_eq!(cylinder_weight(0.0, -1.0), 0.0);
+        assert_eq!(cylinder_weight(0.0, f64::INFINITY), 0.0);
+        assert_eq!(knife_weight(DVec3::ZERO, None, 0.0), 0.0);
+        assert_eq!(knife_weight(DVec3::X, Some(DVec3::X), -2.0), 0.0);
+        assert_eq!(knife_weight(DVec3::ZERO, None, f64::INFINITY), 0.0);
+        assert_eq!(knife_weight(DVec3::X, Some(DVec3::X), f64::INFINITY), 0.0);
+        assert_eq!(
+            stamp_weight(TipStamp::Cylinder, DVec3::ZERO, 0.0, None, -1.0),
+            0.0
+        );
     }
 
     #[test]
@@ -243,6 +261,7 @@ mod tests {
         assert_eq!(TipStamp::Ball as u32, 0);
         assert_eq!(TipStamp::Knife as u32, 1);
         assert_eq!(TipStamp::Cylinder as u32, 2);
+        assert_eq!(TipStamp::from_u32(3), None);
         assert_eq!(TipStamp::from_u32(u32::MAX), None);
     }
 }

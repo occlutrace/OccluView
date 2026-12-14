@@ -1,6 +1,7 @@
+use std::io::Write;
+
 use super::*;
 use crate::read::tests::one_triangle_binary_stl;
-use std::io::Write;
 
 fn zip_with_file(path: &str, bytes: &[u8]) -> Vec<u8> {
     let mut cursor = std::io::Cursor::new(Vec::new());
@@ -130,4 +131,15 @@ fn dispatch_by_kind_reads_binary_stl() {
     let bytes = one_triangle_binary_stl();
     let mesh = dispatch_by_kind(FormatKind::Stl, &bytes).expect("STL should read");
     assert_eq!(mesh.triangle_count(), 1);
+}
+
+#[test]
+fn dispatch_by_kind_defers_json_gltf_with_a_glb_export_hint() {
+    let json = br#"{"asset":{"version":"2.0"}}"#;
+    let error = dispatch_by_kind(FormatKind::Gltf, json).expect_err(".gltf (JSON) has no reader");
+    assert!(matches!(error, FormatError::Deferred { .. }));
+    assert!(
+        error.to_string().contains(".glb"),
+        "the operator message must offer the .glb export: {error}"
+    );
 }

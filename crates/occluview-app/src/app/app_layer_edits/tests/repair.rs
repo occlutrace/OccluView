@@ -1,9 +1,15 @@
-use super::super::repair::{
-    apply_layer_repair_action, clean_mesh_status, repaired_status, LayerRepairOutcome,
-};
+use std::sync::Arc;
+
 use occluview_mesh_edit::{MeshEditWarning, RepairReport};
+
+use crate::app::OccluViewApp;
+
+use super::super::repair::{
+    apply_layer_repair_action, apply_layer_repair_action_with_status, clean_mesh_status,
+    repaired_status, LayerRepairOutcome,
+};
 use super::*;
-use super::commit::{commit_scene, owners};
+use super::commit::commit_scene;
 
 fn test_locale() -> crate::i18n::LocaleManager {
     crate::i18n::LocaleManager::for_tests()
@@ -184,11 +190,23 @@ fn repair_status_lines_report_only_what_happened() {
 
 #[test]
 fn repair_stale_index_resolves_without_touching_undo() {
-    let Some(scene) = commit_scene() else {
+    let Some(mut scene) = commit_scene() else {
         panic!("commit fixture builds");
     };
-    let (document, _, _, _) = owners();
-    let mut scene = scene;
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let Some(token) = context
+        .document
+        .edit_mode
+        .begin_layer_edit(&scene.meshes()[0], EditModeCommand::RepairMesh)
+    else {
+        panic!("the layer edit starts");
+    };
+    let _ = context.document.edit_mode.finish_layer_edit_success(token);
+    assert_eq!(context.document.edit_mode.undo_len(), 1);
     let stale_request = LayerContextRequest {
         index: 7,
         layer_id: scene.meshes()[0].id(),
@@ -199,6 +217,13 @@ fn repair_stale_index_resolves_without_touching_undo() {
         matches!(outcome, Ok(LayerRepairOutcome::Stale)),
         "a missing entry must resolve stale, never as an edit"
     );
-    assert_eq!(document.edit_mode.undo_len(), 0);
-    assert!(!document.has_unsaved_mesh_edits());
+    let apply = apply_layer_repair_action_with_status(
+        &mut context,
+        &mut scene,
+        &[],
+        stale_request,
+    );
+    assert!(!apply.scene_changed);
+    assert_eq!(context.document.edit_mode.undo_len(), 1);
+    assert!(!context.document.has_unsaved_mesh_edits());
 }

@@ -27,9 +27,9 @@ pub fn write_mesh_to_new_file(
     write_via_temp(path, mesh, format, options, true)
 }
 
-/// Write a mesh over the file at `path`, creating it when absent; a symlink is followed to its target.
+/// Write a mesh over the file at `path`, creating it when absent; a symlink chain of up to eight links is followed.
 /// # Errors
-/// Returns [`FormatError`] when the format cannot represent the mesh or the destination cannot be resolved, written, or replaced.
+/// Returns [`FormatError`] when the format cannot represent the mesh, the symlink chain does not resolve, or the destination cannot be written or replaced.
 pub fn write_mesh_overwrite(
     path: &Path,
     mesh: &Mesh,

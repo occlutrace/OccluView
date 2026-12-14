@@ -15,6 +15,7 @@ const MAX_REFINE_PASSES: usize = 16;
 
 const MAX_GENERATED_PER_RIM: usize = 32;
 
+/// Estimated cap triangle budget used to enlarge ring target lengths on large rims.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -45,7 +46,8 @@ impl RefinedCap {
     }
 }
 
-/// Refine a rim-only cap over `rim`, in ring order; no flip produces a `taken` triangle.
+/// Refine a rim-only cap over `rim`, which must be in ring order with at least three vertices;
+/// `initial` indexes rim-local vertices and no flip produces a `taken` triangle.
 pub(super) fn refine_cap(
     rim: &[EditVertex],
     initial: Vec<[usize; 3]>,

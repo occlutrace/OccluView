@@ -29,7 +29,9 @@ pub enum GlbScaleRecommendation {
     Unclear,
 }
 
-/// Suggest a glTF scale from the largest raw extent, in file units; other extents are [`GlbScaleRecommendation::Unclear`].
+/// Suggest a glTF scale from the largest raw extent, in file units: a positive extent
+/// below 1.0 suggests meters, above 10.0 suggests millimeters, and every other value
+/// returns [`GlbScaleRecommendation::Unclear`].
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {

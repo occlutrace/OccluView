@@ -8,8 +8,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;
 
-pub(super) fn test_app(name: &str) -> OccluViewApp {
-    let _ = name;
+pub(super) fn test_app(_name: &str) -> OccluViewApp {
     std::env::set_var("OCCLUVIEW_NO_UPDATE_CHECK", "1");
     std::env::set_var(
         crate::desktop::app_paths::TEST_STATE_DIR_ENV,
@@ -50,11 +49,8 @@ pub(super) fn push_named_layer(scene: &mut Scene, name: &str, x_offset: f32) -> 
     id
 }
 
-pub(super) fn scene_names(app: &OccluViewApp) -> Vec<String> {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
+fn scene_mesh_names(scene: Option<&Scene>) -> Vec<String> {
+    scene
         .map(|scene| {
             scene
                 .meshes()
@@ -65,19 +61,12 @@ pub(super) fn scene_names(app: &OccluViewApp) -> Vec<String> {
         .unwrap_or_default()
 }
 
+pub(super) fn scene_names(app: &OccluViewApp) -> Vec<String> {
+    scene_mesh_names(app.workspace.scenes[0].document.scene.as_deref())
+}
+
 pub(super) fn scene_names_for_context(context: &SceneContext<'_>) -> Vec<String> {
-    context
-        .document
-        .scene
-        .as_ref()
-        .map(|scene| {
-            scene
-                .meshes()
-                .iter()
-                .map(|entry| entry.mesh.name().unwrap_or_default().to_string())
-                .collect()
-        })
-        .unwrap_or_default()
+    scene_mesh_names(context.document.scene.as_deref())
 }
 
 pub(super) fn delivered_load(

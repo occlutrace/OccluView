@@ -1,5 +1,11 @@
-use super::{egui, Camera, ScaleBar};
+use eframe::egui;
+use occluview_core::Camera;
+
+use crate::align::drag::mm_per_pixel;
 use crate::app_settings::{UnitDisplay, ViewportBackground};
+use crate::i18n::LocaleManager;
+use crate::ui::scale_bar::ScaleBar;
+use crate::ui::ui_theme::{viewport_ink, viewport_ink_halo};
 
 /// Draw the camera-scaled scale bar in the viewport's bottom-left corner.
 #[allow(clippy::too_many_arguments)]
@@ -9,10 +15,10 @@ pub(super) fn paint_scale_bar(
     camera: &Camera,
     unit: UnitDisplay,
     background: ViewportBackground,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     let mm_per_px =
-        crate::align::drag::mm_per_pixel(camera.orthographic_height, image_rect.height());
+        mm_per_pixel(camera.orthographic_height, image_rect.height());
     let Some(bar) = ScaleBar::for_mm_per_px(mm_per_px) else {
         return;
     };
@@ -31,9 +37,9 @@ pub(super) fn paint_scale_bar(
     let viewport_is_dark = background.is_dark();
     let halo = egui::Stroke::new(
         4.0_f32,
-        crate::ui::ui_theme::viewport_ink_halo(viewport_is_dark),
+        viewport_ink_halo(viewport_is_dark),
     );
-    let line = egui::Stroke::new(2.0_f32, crate::ui::ui_theme::viewport_ink(viewport_is_dark));
+    let line = egui::Stroke::new(2.0_f32, viewport_ink(viewport_is_dark));
     for stroke in [halo, line] {
         painter.line_segment([egui::pos2(x0, y), egui::pos2(x1, y)], stroke);
         painter.line_segment([egui::pos2(x0, y - tick), egui::pos2(x0, y + tick)], stroke);
@@ -44,6 +50,6 @@ pub(super) fn paint_scale_bar(
         egui::Align2::LEFT_TOP,
         bar.label(unit, locale.number_format()),
         egui::FontId::proportional(13.0),
-        crate::ui::ui_theme::viewport_ink(viewport_is_dark),
+        viewport_ink(viewport_is_dark),
     );
 }

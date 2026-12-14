@@ -1,14 +1,27 @@
 //! Mutable sculpt session over one welded triangle mesh.
 //!
 //! Owns live positions in millimeters (`f32` storage), normals, stroke undo and the
-//! topology journal. Brush counters are thread-local.
+//! topology journal. Brush counters are thread-local and shared by every session on
+//! the thread.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
 use glam::DVec3;
 
+use grid::GroupGrid;
+use live_trace::LiveKinematics;
+use ray_buckets::TriBuckets;
+use sheet::SpineSample;
+use wall::WallProbe;
+
 pub use crate::TipStamp;
+pub use crate::{RemeshPolicy, SurfacePoint, SurfaceTopology, TopologyRevision};
+pub use history::StrokeRecord;
+pub use kernel::{TopoJournal, TopoSlice};
+pub use live_trace::{LiveTrace, SCULPT_LIVE_KERNEL};
+pub use stroke::tip_dab_spacing_mm;
+pub use visible_ray::SculptRayConstraints;
 
 /// Brush time one full dab dose stands for, in milliseconds.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
@@ -16,25 +29,14 @@ pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 /// Same dose expressed in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
+/// Smallest item count that takes a rayon-parallel path with the `parallel` feature.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
 
-mod grid;
-mod guards;
-mod history;
-mod kernel;
-mod live_trace;
-mod material;
-mod ray_buckets;
-mod wall;
-mod session;
-mod sheet;
-use ray_buckets::TriBuckets;
-use wall::WallProbe;
-use sheet::SpineSample;
 mod diag {
-    use super::DabDiagnostics;
     use std::cell::Cell;
+
+    use super::DabDiagnostics;
 
     thread_local! {
         static DAB: Cell<DabDiagnostics> = const { Cell::new(DabDiagnostics::new()) };
@@ -64,6 +66,19 @@ mod diag {
         DAB.with(Cell::get)
     }
 }
+
+mod grid;
+mod guards;
+mod history;
+mod kernel;
+mod live_trace;
+mod material;
+mod ray_buckets;
+mod session;
+mod sheet;
+mod stroke;
+mod visible_ray;
+mod wall;
 
 /// Per-stroke dab counters; slots 4, 5 and 7 are reserved for wire compatibility.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -124,18 +139,6 @@ impl DabDiagnostics {
     }
 }
 
-use live_trace::LiveKinematics;
-pub use live_trace::{LiveTrace, SCULPT_LIVE_KERNEL};
-pub use history::StrokeRecord;
-mod stroke;
-pub use stroke::tip_dab_spacing_mm;
-mod visible_ray;
-pub use visible_ray::SculptRayConstraints;
-
-pub use crate::{RemeshPolicy, SurfacePoint, SurfaceTopology, TopologyRevision};
-use grid::GroupGrid;
-pub use kernel::{TopoJournal, TopoSlice};
-
 /// Brush modes. The discriminants are part of the wire contract.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BrushMode {
@@ -176,7 +179,6 @@ pub struct Dab {
     pub strength: f64,
     /// View direction in mesh-local space; sets the seed ray and facing.
     pub view: DVec3,
-    /// Deformation to apply.
     pub mode: BrushMode,
 }
 
@@ -230,7 +232,8 @@ impl Ord for RegionQueueEntry {
 
 /// Outcome of one pointer step along a stroke.
 pub struct StrokePathResult {
-    /// Endpoint position and surface normal in mesh-local millimeters; `None` on a miss or break.
+    /// Endpoint position and surface normal in mesh-local millimeters; `None` on
+    /// a miss, a missing hit face or a break.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,

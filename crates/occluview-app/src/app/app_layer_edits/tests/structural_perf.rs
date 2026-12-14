@@ -1,9 +1,7 @@
 #![allow(clippy::expect_used, clippy::print_stdout)]
 
-use super::super::{cut_separate::apply_separate_selected_components, SelectedFaceEditContext};
-use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh};
-use crate::edit_mode::{EditModeCommand, EditModeController};
-use occluview_core::Scene;
+use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh, separate_directly};
+use crate::edit_mode::EditModeController;
 use occluview_mesh_edit::FaceSelection;
 
 /// Select the even grid rows; returns `rows.div_ceil(2)` components.
@@ -18,24 +16,6 @@ fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) 
         components += 1;
     }
     (FaceSelection::new(mask), components)
-}
-
-pub(super) fn separate_directly(
-    scene: &mut Scene,
-    selection: &FaceSelection,
-    edit_mode: &mut EditModeController,
-) -> usize {
-    let layer_id = scene.meshes()[0].id();
-    let token = edit_mode
-        .begin_scene_edit(scene, layer_id, EditModeCommand::SeparateSelectedComponents)
-        .expect("scene edit token");
-    let context = SelectedFaceEditContext {
-        index: 0,
-        layer_id,
-        token,
-    };
-    apply_separate_selected_components(scene, context, selection, edit_mode).expect("separate ok");
-    scene.meshes().len()
 }
 
 /// Upper bound for a manual perf run; `#[ignore]` keeps it out of the normal test run.
