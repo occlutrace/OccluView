@@ -10,12 +10,13 @@
 mod ascii;
 mod binary;
 
+use std::mem::size_of;
+
+use occluview_core::Mesh;
+
 use self::ascii::read_ascii;
 use self::binary::read_binary;
-
 use crate::error::FormatError;
-use occluview_core::Mesh;
-use std::mem::size_of;
 
 /// Cap a file-declared element count at what the remaining bytes can hold.
 fn bounded_capacity<T>(declared: usize, remaining_bytes: usize) -> usize {

@@ -1,7 +1,8 @@
 //! PLY header parser. Produces a [`ParsedHeader`] for the ASCII and binary readers.
 
-use crate::error::FormatError;
 use std::str::FromStr;
+
+use crate::error::FormatError;
 
 /// Byte layout of the element data that follows the header.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

@@ -54,6 +54,9 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     }
 
     let output_vertices = if has_faces { face_corners } else { positions };
+    // Element sizes in bytes: 16 per position, 12 per normal, 8 per texcoord,
+    // 4 per face corner, 36 per output Vertex, 12 per triangle. The doubled sum
+    // is a safety margin.
     let parser_bytes = positions
         .saturating_mul(16)
         .saturating_add(normals.saturating_mul(12))
@@ -101,7 +104,11 @@ pub(crate) fn read_admitted(
     let mut active_material: Option<&str> = None;
     let mut used_material: Option<Option<&str>> = None;
 
-    for (line_no, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+    let bom_len = text.len() - text.trim_start_matches('\u{feff}').len();
+    let mut cursor = bom_len;
+    for line in text.trim_start_matches('\u{feff}').split_inclusive('\n') {
+        let line_offset = cursor;
+        cursor += line.len();
         let line = line.split('#').next().unwrap_or(line).trim();
         if line.is_empty() {
             continue;
@@ -113,7 +120,7 @@ pub(crate) fn read_admitted(
 
         match tag {
             "v" => {
-                let (pos, color) = parse::vertex_line(&mut tokens, line_no, line)?;
+                let (pos, color) = parse::vertex_line(&mut tokens, line_offset, line)?;
                 positions.push(pos);
                 if let Some(c) = color {
                     colors.push(c);
@@ -122,11 +129,11 @@ pub(crate) fn read_admitted(
                 }
             }
             "vn" => {
-                let n = parse::normal_line(&mut tokens, line_no, line)?;
+                let n = parse::normal_line(&mut tokens, line_offset, line)?;
                 normals.push(n);
             }
             "vt" => {
-                texcoords.push(parse::texcoord_line(&mut tokens, line_no, line)?);
+                texcoords.push(parse::texcoord_line(&mut tokens, line_offset, line)?);
             }
             #[allow(clippy::match_same_arms)]
             "g" | "o" | "s" | "mtllib" | "newmtl" | "bevel" | "cstype" | "deg" | "curv"
@@ -142,7 +149,7 @@ pub(crate) fn read_admitted(
                 if used_material.is_some_and(|used| used != active_material) {
                     return Err(FormatError::Malformed {
                         format: "OBJ",
-                        offset: line_no,
+                        offset: line_offset,
                         reason: "multiple face materials cannot be represented by one mesh; export separate material meshes".to_string(),
                     });
                 }
@@ -154,7 +161,7 @@ pub(crate) fn read_admitted(
                     colors: &colors,
                     texcoords: &texcoords,
                 };
-                parse::face_line(&mut tokens, &data, &mut builder, line_no, line)?;
+                parse::face_line(&mut tokens, &data, &mut builder, line_offset, line)?;
             }
             _ => {}
         }

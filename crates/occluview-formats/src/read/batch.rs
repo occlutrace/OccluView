@@ -10,7 +10,7 @@ use crate::memory::{
 use crate::probe::FormatKind;
 use occluview_core::{Scene, SceneMesh};
 use rayon::prelude::*;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
 
@@ -91,7 +91,7 @@ pub fn read_files_with_memory_budget(
         }
         let batch_paths = &paths[batch.clone()];
         let inputs = read_batch_inputs(batch_paths, current_scene_bytes)?;
-        let admitted = admit_batch(inputs, current_scene_bytes, &batch_paths[0])?;
+        let admitted = admit_batch(inputs, current_scene_bytes)?;
         let meshes = parse_batch(admitted);
         for result in meshes {
             let loaded = result?;
@@ -168,14 +168,14 @@ fn read_batch_inputs(
 fn admit_batch(
     inputs: Vec<(PathBuf, FileBytes)>,
     current_scene_bytes: u64,
-    fallback_path: &Path,
 ) -> PathResult<Vec<AdmittedInput>> {
     let raw_batch_bytes = inputs.iter().fold(0_u64, |total, (_, bytes)| {
         total.saturating_add(u64::try_from(bytes.as_slice().len()).unwrap_or(u64::MAX))
     });
-    let first_path = inputs
-        .first()
-        .map_or_else(|| fallback_path.to_path_buf(), |(path, _)| path.clone());
+    let Some((first_path, _)) = inputs.first() else {
+        return Ok(Vec::new());
+    };
+    let first_path = first_path.clone();
     let mut admitted = Vec::with_capacity(inputs.len());
     let mut estimated_batch_bytes = 0_u64;
     for (path, bytes) in inputs {

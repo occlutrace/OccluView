@@ -1,7 +1,9 @@
 //! OBJ line parsers, one helper per directive, used by `super::read`; each
-//! returns a value or a `FormatError` carrying the source line number.
+//! returns a value or a `FormatError` carrying the byte offset of the offending
+//! line.
 
-// OBJ indices are i64; narrowing casts are unavoidable.
+// OBJ indices are i64 and color channels parse as i32 or f32; the narrowing
+// casts are unavoidable.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -13,19 +15,20 @@ use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::MeshBuilder;
 
-/// Parse a `v` line into a position and an optional RGB colour. Three extra
-/// tokens are read as channels: integers `0..=255` or floats `0.0..=1.0`.
+/// Parse a `v` line into a position and an optional RGB color. Three extra
+/// tokens are channels: integers `0..=255` or floats `0.0..=1.0`, clamped to
+/// that range; one or two extra tokens are ignored.
 pub(super) fn vertex_line<'a, I>(
     tokens: &mut I,
-    line_no: usize,
+    offset: usize,
     raw: &str,
 ) -> Result<(Vec3, Option<[u8; 4]>), FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
-    let px = next_finite_coordinate(tokens, line_no, raw)?;
-    let py = next_finite_coordinate(tokens, line_no, raw)?;
-    let pz = next_finite_coordinate(tokens, line_no, raw)?;
+    let px = next_finite_coordinate(tokens, offset, raw)?;
+    let py = next_finite_coordinate(tokens, offset, raw)?;
+    let pz = next_finite_coordinate(tokens, offset, raw)?;
     let pos = Vec3::new(px, py, pz);
 
     let cr = tokens.next();
@@ -33,9 +36,9 @@ where
     let cb = tokens.next();
     let color = match (cr, cg, cb) {
         (Some(rk), Some(gk), Some(bk)) => {
-            let r = parse_color_channel(rk, line_no, raw)?;
-            let g = parse_color_channel(gk, line_no, raw)?;
-            let b = parse_color_channel(bk, line_no, raw)?;
+            let r = parse_color_channel(rk, offset, raw)?;
+            let g = parse_color_channel(gk, offset, raw)?;
+            let b = parse_color_channel(bk, offset, raw)?;
             Some([r, g, b, 255])
         }
         _ => None,
@@ -45,32 +48,33 @@ where
 
 pub(super) fn normal_line<'a, I>(
     tokens: &mut I,
-    line_no: usize,
+    offset: usize,
     raw: &str,
 ) -> Result<Vec3, FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
-    let nx = next_finite_coordinate(tokens, line_no, raw)?;
-    let ny = next_finite_coordinate(tokens, line_no, raw)?;
-    let nz = next_finite_coordinate(tokens, line_no, raw)?;
+    let nx = next_finite_coordinate(tokens, offset, raw)?;
+    let ny = next_finite_coordinate(tokens, offset, raw)?;
+    let nz = next_finite_coordinate(tokens, offset, raw)?;
     Ok(Vec3::new(nx, ny, nz))
 }
 
-/// Parse a `vt` line into `[u, v]`; one component defaults v to 0. A bad entry
-/// is refused because dropping it would renumber later texcoords.
+/// Parse a `vt` line into `[u, 1 - v]`, flipping OBJ's bottom-left origin to the
+/// mesh's top-left origin; a missing V defaults to 0 before the flip. A bad
+/// entry is refused because dropping it would renumber later texcoords.
 pub(super) fn texcoord_line<'a, I>(
     tokens: &mut I,
-    line_no: usize,
+    offset: usize,
     raw: &str,
 ) -> Result<[f32; 2], FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
     let mut tokens = tokens.peekable();
-    let u = next_finite_coordinate(&mut tokens, line_no, raw)?;
+    let u = next_finite_coordinate(&mut tokens, offset, raw)?;
     let v = if tokens.peek().is_some() {
-        next_finite_coordinate(&mut tokens, line_no, raw)?
+        next_finite_coordinate(&mut tokens, offset, raw)?
     } else {
         0.0
     };
@@ -92,7 +96,7 @@ pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,
     builder: &mut MeshBuilder,
-    line_no: usize,
+    offset: usize,
     raw: &str,
 ) -> Result<(), FormatError>
 where
@@ -104,7 +108,7 @@ where
     let texcoords = data.texcoords;
 
     let mut face_vertices: Vec<u32> = Vec::with_capacity(4);
-    for tok in tokens {
+    for (corner, tok) in tokens.enumerate() {
         let mut parts = tok.split('/');
         let v_str = parts.next().unwrap_or("");
         let texcoord_idx_str = parts.next();
@@ -112,21 +116,21 @@ where
         if parts.next().is_some() {
             return Err(FormatError::Malformed {
                 format: "OBJ",
-                offset: line_no,
+                offset,
                 reason: format!("too many components in face reference {tok:?}"),
             });
         }
 
-        let v_idx = resolve_obj_index(v_str, positions.len(), line_no, raw)?;
+        let v_idx = resolve_obj_index(v_str, positions.len(), offset, corner, raw)?;
         let normal = match normal_idx_str {
             Some(s) if !s.is_empty() => {
-                Some(normals[resolve_obj_index(s, normals.len(), line_no, raw)?])
+                Some(normals[resolve_obj_index(s, normals.len(), offset, corner, raw)?])
             }
             _ => None,
         };
         let uv = match texcoord_idx_str {
             Some(s) if !s.is_empty() => {
-                Some(texcoords[resolve_obj_index(s, texcoords.len(), line_no, raw)?])
+                Some(texcoords[resolve_obj_index(s, texcoords.len(), offset, corner, raw)?])
             }
             _ => None,
         };
@@ -151,7 +155,7 @@ where
     if face_vertices.len() < 3 {
         return Err(FormatError::Malformed {
             format: "OBJ",
-            offset: line_no,
+            offset,
             reason: format!("face with < 3 vertices: {raw:?}"),
         });
     }
@@ -165,10 +169,16 @@ where
 
 /// Resolve an OBJ index (1-based, or negative relative to the end) to a 0-based
 /// index into a `len`-sized array.
-fn resolve_obj_index(s: &str, len: usize, line_no: usize, raw: &str) -> Result<usize, FormatError> {
+fn resolve_obj_index(
+    s: &str,
+    len: usize,
+    offset: usize,
+    corner: usize,
+    raw: &str,
+) -> Result<usize, FormatError> {
     let n: i64 = s.parse().map_err(|_| FormatError::Malformed {
         format: "OBJ",
-        offset: line_no,
+        offset,
         reason: format!("bad index {s:?} in: {raw:?}"),
     })?;
     let idx = match n.cmp(&0) {
@@ -177,14 +187,14 @@ fn resolve_obj_index(s: &str, len: usize, line_no: usize, raw: &str) -> Result<u
             len.checked_sub(n.unsigned_abs() as usize)
                 .ok_or_else(|| FormatError::Malformed {
                     format: "OBJ",
-                    offset: line_no,
+                    offset,
                     reason: format!("negative index {n} underflows (len={len}): {raw:?}"),
                 })?
         }
         std::cmp::Ordering::Equal => {
             return Err(FormatError::Malformed {
                 format: "OBJ",
-                offset: line_no,
+                offset,
                 reason: format!("zero is not a valid OBJ index: {raw:?}"),
             });
         }
@@ -192,7 +202,7 @@ fn resolve_obj_index(s: &str, len: usize, line_no: usize, raw: &str) -> Result<u
     if idx >= len {
         return Err(FormatError::Core(
             occluview_core::CoreError::IndexOutOfRange {
-                at_index: line_no,
+                at_index: corner,
                 value: idx as u32,
                 vertex_count: len as u32,
             },
@@ -201,35 +211,39 @@ fn resolve_obj_index(s: &str, len: usize, line_no: usize, raw: &str) -> Result<u
     Ok(idx)
 }
 
-fn next_finite_coordinate<'a, I>(tokens: &mut I, line_no: usize, raw: &str) -> Result<f32, FormatError>
+fn next_finite_coordinate<'a, I>(
+    tokens: &mut I,
+    offset: usize,
+    raw: &str,
+) -> Result<f32, FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
     let tok = tokens.next().ok_or_else(|| FormatError::Malformed {
         format: "OBJ",
-        offset: line_no,
+        offset,
         reason: format!("missing number in: {raw:?}"),
     })?;
     let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
         format: "OBJ",
-        offset: line_no,
+        offset,
         reason: format!("bad number {tok:?} in: {raw:?}"),
     })?;
-    crate::finite_coordinate(value, "OBJ", line_no)
+    crate::finite_coordinate(value, "OBJ", offset)
 }
 
-fn parse_color_channel(s: &str, line_no: usize, raw: &str) -> Result<u8, FormatError> {
+fn parse_color_channel(s: &str, offset: usize, raw: &str) -> Result<u8, FormatError> {
     // Integer `0..=255`, otherwise a float `0..=1` scaled to `0..=255`.
     if let Ok(v) = s.parse::<i32>() {
         return Ok(v.clamp(0, 255) as u8);
     }
     if let Ok(f) = s.parse::<f32>() {
-        let f = crate::finite_coordinate(f, "OBJ", line_no)?;
+        let f = crate::finite_coordinate(f, "OBJ", offset)?;
         return Ok((f.clamp(0.0, 1.0) * 255.0).round() as u8);
     }
     Err(FormatError::Malformed {
         format: "OBJ",
-        offset: line_no,
+        offset,
         reason: format!("bad color channel {s:?} in: {raw:?}"),
     })
 }
