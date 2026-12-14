@@ -239,6 +239,41 @@ fn a_named_pipe_is_refused_rather_than_opened() {
     let _ = fs::remove_dir(&dir);
 }
 
+#[cfg(unix)]
+#[test]
+fn blocking_file_render_refuses_a_named_pipe_instead_of_hanging() {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-blocking-fifo-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = fs::create_dir_all(&dir);
+    let path = dir.join("pipe.stl");
+    let _ = fs::remove_file(&path);
+    let made = std::process::Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .expect("Unix test hosts provide mkfifo");
+    assert!(made.success(), "mkfifo creates the named pipe");
+
+    let spec = ThumbnailSpec {
+        size_px: 32,
+        ..Default::default()
+    };
+    let render_path = path.clone();
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = done_tx.send(render_thumbnail_file(&render_path, spec));
+    });
+    assert!(matches!(
+        done_rx.recv_timeout(Duration::from_secs(3)),
+        Ok(Err(ThumbnailError::Format(FormatError::Io(error))))
+            if error.kind() == std::io::ErrorKind::InvalidInput
+    ));
+    let _ = fs::remove_file(&path);
+    let _ = fs::remove_dir(&dir);
+}
+
 #[test]
 fn a_file_that_changed_since_it_was_measured_is_transient_not_corrupt() {
     let mut truncated = fixtures::binary_stl_cube();

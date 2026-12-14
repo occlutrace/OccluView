@@ -9,6 +9,9 @@ use occluview_formats::FormatKind;
 
 use super::*;
 
+/// Fixture size for the interior-byte hash tests.
+const LARGE_CONTENT_FIXTURE_BYTES: u64 = 64 * 1024 * 1024;
+
 fn file_content_key_from_path(path: &Path) -> ThumbnailFileContentKey {
     let bytes = fs::read(path).expect("read file fixture bytes");
     thumbnail_file_content_key(path, &bytes)
@@ -96,7 +99,7 @@ fn stream_thumbnail_cache_key_changes_when_kind_or_bytes_change() {
 #[test]
 fn large_streams_with_different_interior_bytes_have_distinct_cache_keys() {
     let length =
-        usize::try_from(cache::LARGE_CONTENT_FIXTURE_BYTES).expect("hash budget fits usize") + 1;
+        usize::try_from(LARGE_CONTENT_FIXTURE_BYTES).expect("hash budget fits usize") + 1;
     let mut bytes = vec![0u8; length];
     let first = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, &bytes);
     bytes[length / 4] = 1;
@@ -115,7 +118,7 @@ fn large_file_keys_include_interior_bytes_even_when_metadata_matches() {
         .write(true)
         .open(&path)
         .expect("file");
-    let length = cache::LARGE_CONTENT_FIXTURE_BYTES + 1;
+    let length = LARGE_CONTENT_FIXTURE_BYTES + 1;
     file.set_len(length).expect("sparse file");
     let first = file_content_key_from_path(&path);
     file.seek(SeekFrom::Start(length / 4)).expect("interior");
@@ -123,6 +126,33 @@ fn large_file_keys_include_interior_bytes_even_when_metadata_matches() {
     let second = file_content_key_from_path(&path);
     assert_ne!(first, second, "different scans must not share pixels");
     drop(file);
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
+    let path = fixtures::write_temp_fixture("seeded-path-cache.stl", &fixtures::binary_stl_cube());
+    let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
+    let spec = ThumbnailSpec {
+        size_px: 64,
+        ..Default::default()
+    };
+    let seeded = vec![0xAB_u8; usize::from(spec.size_px).pow(2) * 4];
+    thumbnail_file_cache()
+        .lock()
+        .expect("file cache lock")
+        .insert_with_background(
+            ThumbnailFileCacheKey::new(&path, &metadata),
+            spec.size_px,
+            thumbnail_background_key(spec.background),
+            &seeded,
+        );
+
+    assert_eq!(
+        try_render_thumbnail_file(&path, spec, Duration::from_secs(2)),
+        ThumbnailAttempt::Bitmap(seeded),
+        "an unchanged path must be answered from the path cache, not read and rendered again"
+    );
     let _ = fs::remove_file(path);
 }
 
@@ -392,7 +422,7 @@ fn large_content_keys_track_geometry_across_moments_and_copies() {
         .write(true)
         .open(&path)
         .expect("file");
-    let length = cache::LARGE_CONTENT_FIXTURE_BYTES + 1;
+    let length = LARGE_CONTENT_FIXTURE_BYTES + 1;
     file.set_len(length).expect("large file");
     let morning = file_content_key_from_path(&path);
     file.seek(SeekFrom::Start(length / 4)).expect("interior");

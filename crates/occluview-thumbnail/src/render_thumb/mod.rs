@@ -72,7 +72,8 @@ static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new(
 static THUMBNAIL_JOB_GATE: OnceLock<concurrency::ThumbnailJobGate> = OnceLock::new();
 
 /// Render `bytes` with format hint `extension` (case-insensitive, optional leading dot) to a
-/// `spec`-sized RGBA8 image, blocking for at most [`DEFAULT_THUMBNAIL_TIMEOUT`].
+/// `spec`-sized RGBA8 image on the calling thread. Parsing is bounded only by the input cap;
+/// the GPU render stops at [`DEFAULT_THUMBNAIL_TIMEOUT`].
 ///
 /// # Errors
 /// See [`ThumbnailError`].

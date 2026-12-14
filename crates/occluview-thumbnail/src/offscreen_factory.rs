@@ -6,11 +6,11 @@ use crate::ThumbnailError;
 use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 
 /// Production policy: hardware first, software fallback.
-pub(crate) const fn shell_adapter_policy() -> AdapterPolicy {
+const fn shell_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::HardwareThenFallback
 }
 
-pub(crate) const fn test_adapter_policy() -> AdapterPolicy {
+const fn test_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::FallbackOnly
 }
 
