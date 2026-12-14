@@ -14,9 +14,10 @@ use std::sync::Arc;
 mod naming;
 
 pub(in crate::app) use self::naming::{
-    default_layer_export_stem, normalize_layer_export_path, sanitize_filename_stem,
-    unique_layer_export_paths,
+    default_layer_export_stem, normalize_layer_export_path, unique_layer_export_paths,
 };
+#[cfg(test)]
+pub(in crate::app) use self::naming::sanitize_filename_stem;
 use self::naming::default_layer_export_name;
 
 pub(in crate::app) enum PendingLayerExports {
@@ -234,7 +235,7 @@ fn moved_from_source(scene: &Scene, request: LayerContextRequest) -> bool {
         .meshes()
         .get(request.index)
         .filter(|entry| entry.id() == request.layer_id)
-        .is_some_and(|entry| entry.transform != glam::Affine3A::IDENTITY)
+        .is_some_and(|entry| entry.transform != Affine3A::IDENTITY)
 }
 
 fn write_layer_export_to_path(

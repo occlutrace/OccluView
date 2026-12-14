@@ -1,11 +1,14 @@
-use super::super::selection_overlay::selection_overlay_for_scene;
-use super::super::{
-    build_proj_matrix, build_view_matrix, camera_studio_light_dir, egui, AppErrorAction,
-    AppErrorDialog, GpuCamera, SceneContext,
-};
+use eframe::egui;
+
+use occluview_render::GpuCamera;
+
+use crate::app::selection_overlay::selection_overlay_for_scene;
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
+use crate::viewer::{build_proj_matrix, build_view_matrix, camera_studio_light_dir};
 
 impl SceneContext<'_> {
-    pub(in crate::app) fn sync_live_viewport(&mut self) {
+    pub(super) fn sync_live_viewport(&mut self) {
         // A rebuild re-uploads scan colors, so the deviation map must be pushed again.
         let restore_deviation = self.align_overlay_is_up();
         let Some(live_viewport) = self.render.live_viewport.clone() else {
@@ -84,7 +87,7 @@ impl SceneContext<'_> {
             }
         }
         if repush_deviation {
-            // A push needs a prepared scene. Keep the request pending until one exists.
+            // A failed push leaves the request pending for the next frame that can write it.
             self.tools.align.deviation_push_pending = !self.push_deviation_colors();
         }
     }
@@ -98,7 +101,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Clear the latched graphics fault and request a repaint. The latch can survive a driver reset.
+    /// Clear the latched graphics fault and request a repaint. Only this call clears the latch,
+    /// so a new device does not resume drawing by itself.
     pub(in crate::app) fn retry_gpu_after_fault(&mut self, ctx: &egui::Context) {
         self.render.offscreen_failed = false;
         self.render.offscreen_retry_after = None;
