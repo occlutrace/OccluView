@@ -13,12 +13,12 @@ use super::loading::{
     load_thumbnail_mesh_from_file, load_thumbnail_mesh_from_opened_file,
     thumbnail_format_kind_from_file_bytes,
 };
-#[cfg(test)]
-use super::notify_thumbnail_file_cache_changed;
 use super::outcome::{
     thumbnail_attempt_for_file_worker_outcome, thumbnail_attempt_for_job_outcome,
 };
 use super::preflight::{path_has_supported_thumbnail_extension, prepare_file_thumbnail_render};
+#[cfg(test)]
+use super::tests::support::notify_thumbnail_file_cache_changed;
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, FileThumbnailPreflightError, MAX_THUMBNAIL_FILE_BYTES,
     ThumbnailAttempt, ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,

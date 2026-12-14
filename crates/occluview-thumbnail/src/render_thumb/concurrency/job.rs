@@ -68,6 +68,7 @@ where
         .spawn(move || {
             // The read cannot be cancelled. Releasing the slot early would leak burst slots.
             let _permit = permit;
+            // A panic drops the sender without a finished message; the caller reports Failed.
             let _ = panic::catch_unwind(AssertUnwindSafe(|| work(tx)));
             if timed_out_worker.load(Ordering::Relaxed) {
                 tracing::debug!(

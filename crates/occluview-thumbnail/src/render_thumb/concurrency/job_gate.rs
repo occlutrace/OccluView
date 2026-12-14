@@ -8,7 +8,7 @@ use std::time::Duration;
 use super::lock_recover;
 use super::super::THUMBNAIL_JOB_GATE;
 
-// About twelve explorer files arrive at once; jobs mostly wait on the renderer.
+// Explorer asks for about twelve thumbnails at once; jobs mostly wait on the renderer.
 const MAX_THUMBNAIL_JOB_LANES: usize = 12;
 
 pub(in crate::render_thumb) struct ThumbnailJobGate {

@@ -3,7 +3,25 @@ use std::fmt::Write as _;
 use std::fs;
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use occluview_formats::FormatError;
+use occluview_render::AdapterPolicy;
+
+use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
+
+use super::concurrency::{ThumbnailJobGate, render_coalesced_thumbnail};
+use super::file::{
+    FileThumbnailCacheKeys, file_thumbnail_can_share_primary_bytes, render_file_thumbnail_job,
+};
+use super::loading::{
+    load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file,
+    load_thumbnail_mesh_from_opened_file, thumbnail_format_kind_from_file_bytes,
+};
+use super::outcome::thumbnail_attempt_for_job_outcome;
+use super::preflight::{prepare_file_thumbnail_render, prepare_stream_thumbnail_render};
+use super::stream::render_stream_thumbnail_worker;
+use support::wait_for_thumbnail_file_cache;
 
 mod api;
 mod attempts;
@@ -13,6 +31,7 @@ mod fixtures;
 mod framing;
 mod placeholder_ladder;
 mod robustness;
+pub(super) mod support;
 
 // Large fixtures pin rendered output; caller timeouts are tested at the shell boundary.
 const LARGE_FIXTURE_RENDER_TIMEOUT: Duration = Duration::from_secs(30);
