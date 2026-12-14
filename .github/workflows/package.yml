@@ -372,6 +372,9 @@ jobs:
             bash install/macos/build-pkg.sh --no-build
             echo "notarized=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Verify the notarized app carries a stapled ticket
+        if: steps.package.outputs.notarized == 'true'
+        run: xcrun stapler validate target/macos/OccluView.app
       - name: Verify the packages
         run: |
           version="$(sed -n '/^\[workspace\.package\]/,/^\[/p' Cargo.toml \

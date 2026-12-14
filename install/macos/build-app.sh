@@ -74,7 +74,7 @@ resources="$contents/Resources"
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$resources/Legal"
 install -m 0755 "$app_binary" "$contents/MacOS/occluview"
 install -m 0755 "$cli_binary" "$contents/Helpers/occluview-cli"
-cp install/macos/README.txt "$resources/README.txt"
+cp install/macos/app-README.txt "$resources/README.txt"
 sed "s/@VERSION@/$version/g" install/macos/Info.plist.in > "$contents/Info.plist"
 printf 'APPL????' > "$contents/PkgInfo"
 sips -s format icns install/assets/icons/hicolor/512x512/apps/occluview.png \
