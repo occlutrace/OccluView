@@ -1,4 +1,4 @@
-//! Canonical weld keys and topology recovery for STL-style triangle soups.
+//! Canonical weld keys and topology recovery for triangle meshes, including STL-style soups.
 //!
 //! A weld key is the position bits, with `-0.0` folded to `+0.0`, plus the sRGBA
 //! color for full-payload keys. `canonical_topology` maps every vertex to the
