@@ -260,3 +260,21 @@ fn large_layer_commit_is_bit_identical_across_worker_counts() {
     assert_eq!(one, four);
 }
 
+#[test]
+fn same_cycle_collapse_skips_split_faces() {
+    let verts = vec![
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.1, 0.0, 0.5, -0.1, 0.0,
+    ];
+    let tris = vec![0, 1, 2, 1, 0, 3];
+    let mut session = SculptSession::new(verts, tris).expect("valid mesh fixture");
+    session.start_stroke();
+    select_all(&mut session);
+    let dab = centered_dab(3.0, BrushMode::Smooth, 0.0);
+    session.isotropic_cycle(&dab, &RemeshPolicy::standard(), 0.5);
+    assert!(!session.topo_journal.added_tris.is_empty());
+    assert!(
+        session.topo_journal.collapsed.is_empty(),
+        "the split cycle must not collapse faces appended by split"
+    );
+}
+

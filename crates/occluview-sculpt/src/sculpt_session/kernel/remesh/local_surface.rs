@@ -18,7 +18,7 @@ impl LocalSurface {
         }
     }
 
-    pub(in crate::sculpt_session::kernel) fn clear(&mut self) {
+    fn clear(&mut self) {
         self.len = 0;
     }
 

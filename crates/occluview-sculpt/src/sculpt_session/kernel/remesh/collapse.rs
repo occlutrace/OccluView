@@ -295,6 +295,7 @@ impl SculptSession {
         Some(CollapseEdge { t0, t1, c, d, sheet })
     }
 
+    /// Rewire surviving faces that contain the retired corner and reject folded, sliver or duplicate results; reads only.
     fn plan_collapse_rewires(
         &self,
         site: &CollapseSite,

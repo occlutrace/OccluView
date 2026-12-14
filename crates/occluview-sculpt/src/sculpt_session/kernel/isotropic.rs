@@ -24,9 +24,9 @@ impl SculptSession {
         let tolerance = Self::tolerance_for_target_mm(target);
         let share = policy.max_operations_per_dab / 3;
         let mut journal = std::mem::take(&mut self.topo_journal);
+        let append_base = self.live_tris;
         self.begin_op_stage(share);
         self.split_footprint_edges(dab, policy, &mut journal);
-        let append_base = self.live_tris;
         let region = std::mem::take(&mut self.region_points);
         self.begin_op_stage(share);
         self.collapse_footprint(

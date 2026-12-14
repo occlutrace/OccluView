@@ -485,6 +485,22 @@ fn non_positive_radius_or_strength_is_refused_without_geometry_changes() {
 }
 
 #[test]
+fn rejected_dab_clears_previous_footprint() {
+    let mut session = grid_session(4, 1.0, 0.0);
+    let moved = session.dab(&centered_dab(2.0, BrushMode::Deposit, 1.0));
+    assert!(!moved.is_empty(), "the setup dab must move the surface");
+    assert!(!session.region_points.is_empty());
+    assert!(!session.dab_groups.is_empty());
+    let invalid = Dab {
+        radius: 0.0,
+        ..centered_dab(2.0, BrushMode::Deposit, 1.0)
+    };
+    assert!(session.dab(&invalid).is_empty());
+    assert!(session.region_points.is_empty(), "a rejected dab must clear the previous footprint");
+    assert!(session.dab_groups.is_empty(), "a rejected dab must clear the previous group list");
+}
+
+#[test]
 fn add_dose_tracks_elapsed_brush_time_and_caps_a_stall() {
     let center = grid_vertex(8, 0, 0);
     let dab = centered_dab(1.0, BrushMode::Deposit, 0.25);

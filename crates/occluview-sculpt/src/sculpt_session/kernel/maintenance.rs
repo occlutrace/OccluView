@@ -79,6 +79,7 @@ impl SculptSession {
         dirty_vertices
     }
 
+    /// Update ray spans for triangles incident to `changed` whose cell span moved; returns the changed triangle ids.
     fn respan_changed_triangles(&mut self, changed: &[u32]) -> Vec<u32> {
         let tri_generation = self.next_tri_stamp();
         let mut respan_triangles = std::mem::take(&mut self.normal_scope);
@@ -135,6 +136,7 @@ impl SculptSession {
         scope
     }
 
+    /// Recompute face, brush and display normals for `scope` and clear the normal face slots again.
     pub(in crate::sculpt_session) fn refresh_scope_normals(&mut self, scope: &[u32]) {
         if scope.is_empty() {
             return;

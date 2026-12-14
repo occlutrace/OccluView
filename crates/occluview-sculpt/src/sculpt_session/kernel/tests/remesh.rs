@@ -18,3 +18,8 @@ fn link_edges_form_one_fan_above_the_inline_capacity() {
     branched.push((0, 20));
     assert!(!link_edges_are_one_fan(&branched));
 }
+
+#[test]
+fn link_edges_are_one_fan_rejects_self_loops() {
+    assert!(!link_edges_are_one_fan(&[(0, 0)]));
+}

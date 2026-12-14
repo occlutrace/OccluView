@@ -267,7 +267,7 @@ impl SculptSession {
                 self.group_v(groups1[1]),
                 self.group_v(groups1[2]),
             );
-            // Valence decides; quality is a veto with the same epsilon.
+            // Valence can accept unless shape falls past the epsilon; shape can also accept outright.
             let valence_improves = valence_after + FLIP_GATE_EPSILON < valence_before;
             let quality_holds = q0.min(q1) + FLIP_GATE_EPSILON >= old_quality;
             let quality_improves = q0.min(q1) > old_quality + FLIP_GATE_EPSILON;

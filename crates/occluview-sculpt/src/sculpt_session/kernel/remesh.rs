@@ -60,7 +60,7 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
     node
 }
 
-/// Whether `edges` form one connected path or cycle, so a vertex link is a single fan.
+/// Whether `edges` form one connected simple path or cycle, so a vertex link is a single fan.
 pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
@@ -90,6 +90,9 @@ pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u
     }
     canonical.sort_unstable();
     if canonical.windows(2).any(|pair| pair[0] == pair[1]) {
+        return false;
+    }
+    if canonical.iter().any(|&(a, b)| a == b) {
         return false;
     }
     for (index, &(a, b)) in canonical.iter().enumerate() {
@@ -158,12 +161,13 @@ impl SculptSession {
         )
     }
 
-    /// Sum of the two face normals at an interior edge; `None` if missing, degenerate or opposed.
+    /// Normalized bisector of the two face normals; `None` when either face is missing or degenerate or the normals cancel.
     pub(super) fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
         let sum = self.triangle_normal(face0)? + self.triangle_normal(face1)?;
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
     }
 
+    /// Whether `group` has fewer incident faces than neighbors, which marks an open boundary on a manifold fan.
     pub(super) fn group_is_boundary(&self, group: u32) -> bool {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
     }
@@ -296,7 +300,7 @@ impl SculptSession {
         inside_stamp
     }
 
-    /// Whether another edit fits the per-dab op budget and journal byte caps.
+    /// Whether another edit fits the per-dab op budget and the per-dab and per-stroke journal byte caps.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,
