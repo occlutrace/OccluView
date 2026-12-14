@@ -8,6 +8,10 @@
 //! the software fallback, and the `_with_deadline` methods bound the render and
 //! readback with a [`RenderDeadline`].
 
+use glam::Vec3;
+use occluview_core::{MeshBuilder, Vertex};
+
+use crate::camera::GpuCamera;
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::pipeline::Renderer;
@@ -23,9 +27,6 @@ mod targets;
 
 pub use adapter::{AdapterPolicy, AdapterResult};
 pub(crate) use adapter::adapter_result_for_device_type;
-pub use crate::gpu::sculpt_buffers::{
-    SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
-};
 pub use deadline::RenderDeadline;
 pub use scene_types::{
     ClippedMeshRequest, ContactPaintSource, CutMeshRequest, PreparedScene,
@@ -146,9 +147,6 @@ impl Offscreen {
     /// is non-transparent. Returns `false` when the render fails.
     #[must_use]
     pub async fn can_draw_with_deadline(&self, deadline: RenderDeadline) -> bool {
-        use glam::Vec3;
-        use occluview_core::{MeshBuilder, Vertex};
-
         let mut builder = MeshBuilder::new();
         let a = builder.push_vertex(Vertex::at(Vec3::new(-0.8, -0.8, 0.0)).with_normal(Vec3::Z));
         let b = builder.push_vertex(Vertex::at(Vec3::new(0.8, -0.8, 0.0)).with_normal(Vec3::Z));
@@ -157,7 +155,7 @@ impl Offscreen {
         let Ok(mesh) = builder.build() else {
             return false;
         };
-        let camera = crate::GpuCamera::new(
+        let camera = GpuCamera::new(
             glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 3.0), Vec3::ZERO, Vec3::Y),
             glam::camera::rh::proj::directx::orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 10.0),
             Vec3::new(0.0, 0.0, 1.0),

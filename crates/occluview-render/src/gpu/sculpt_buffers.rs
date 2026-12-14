@@ -3,7 +3,7 @@
 //! count. `GpuMesh` validates it against the live buffer counts before any bytes
 //! move, and a stale, unsorted or out-of-range delta is rejected.
 //! The delta types themselves are the input contract and are re-exported by
-//! `offscreen` beside the prepared-scene API.
+//! `gpu` beside `GpuMesh`.
 
 use std::mem::size_of;
 

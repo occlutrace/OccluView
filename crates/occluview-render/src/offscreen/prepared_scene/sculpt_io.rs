@@ -2,11 +2,9 @@ use std::mem::size_of;
 
 use occluview_core::{MeshKind, Vertex};
 
-use crate::offscreen::{
-    PreparedScene, PreparedSceneTopology, SculptBufferUpdateStats, SculptTopologyDelta,
-};
+use crate::offscreen::{PreparedScene, PreparedSceneTopology};
 use crate::offscreen::scene_types::PreparedSceneEntry;
-use crate::gpu::SculptGeometry;
+use crate::gpu::{SculptBufferUpdateStats, SculptGeometry, SculptTopologyDelta};
 use crate::pipeline::Renderer;
 
 /// Above this many touched vertices a sparse update writes the whole buffer.

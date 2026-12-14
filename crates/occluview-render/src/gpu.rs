@@ -6,6 +6,9 @@ use occluview_core::{Mesh, MeshKind, Vertex};
 pub(crate) mod sculpt_buffers;
 
 pub(crate) use sculpt_buffers::SculptGeometry;
+pub use sculpt_buffers::{
+    SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
+};
 
 /// Vertex and index buffers for one uploaded mesh, plus optional wireframe indices.
 pub struct GpuMesh {

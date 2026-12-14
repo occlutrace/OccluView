@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(clippy::expect_used)]
 
 use std::mem::offset_of;
 
@@ -186,7 +186,7 @@ fn sculpt_feedback_reads_the_same_uniform_prefix() {
 #[test]
 fn identity_is_400_bytes_and_aligned() {
     assert_eq!(size_of::<GpuMeshUniform>(), 400);
-    // WGSL uniform structs need a 16-byte size; Rust aligns this one to 4.
+    // A uniform struct is rounded up to a 16-byte array stride, so its size must be a multiple of 16; Rust aligns this struct to 4.
     assert_eq!(size_of::<GpuMeshUniform>() % 16, 0);
     assert_eq!(align_of::<GpuMeshUniform>(), 4);
 }
@@ -219,7 +219,6 @@ fn a_ramp_wider_than_the_table_keeps_the_stops_that_fit() {
     let mut u = GpuMeshUniform::identity();
     let stops: Vec<[f32; 4]> = (0..20)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
             let mm = -(i as f32);
             [mm, 0.5, 0.0, 0.0]
         })
