@@ -630,3 +630,41 @@ fn healing_reports_the_triangles_it_actually_deleted() {
         "cannot remove more triangles than went in"
     );
 }
+
+#[test]
+fn refused_hole_with_a_floating_piece_counts_both_open_rims() {
+    // A lone triangle whose cap would double its only face, plus a smaller
+    // floating quad inside its box; every face is marked.
+    let mesh = tri_mesh(
+        vec![
+            v([0.0, 0.0, 0.0]),
+            v([10.0, 0.0, 0.0]),
+            v([0.0, 10.0, 0.0]),
+            v([1.0, 1.0, 0.0]),
+            v([2.0, 1.0, 0.0]),
+            v([2.0, 2.0, 0.0]),
+            v([1.0, 2.0, 0.0]),
+        ],
+        vec![0, 1, 2, 3, 4, 5, 3, 5, 6],
+    );
+    let selection = crate::FaceSelection::new(vec![true; 3]);
+    let result =
+        crate::fill_selected_holes(&mesh, &selection, MeshEditOptions::default())
+            .expect("a marked triangle and quad are valid");
+
+    assert_eq!(result.report.filled_holes, 0, "neither rim can close");
+    assert_eq!(
+        result.report.skipped_damaged_rims, 2,
+        "the refused hole and the piece's own open rim both count"
+    );
+    assert_eq!(
+        result.report.warnings.len(),
+        result.report.skipped_damaged_rims,
+        "one warning per open rim"
+    );
+    assert_eq!(
+        boundary_edge_count(&result.mesh.indices),
+        7,
+        "the triangle rim and the quad rim both stay open"
+    );
+}

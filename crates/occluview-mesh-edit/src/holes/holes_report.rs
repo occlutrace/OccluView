@@ -1,9 +1,12 @@
+//! Fill result assembly: report counts, skip warnings, vertex compaction and normals.
+
 use crate::adjacency::vertex_index;
-use super::{FillInputCounts, FillLoopStats, FillRun};
 use crate::{
     MeshEditBuffers, MeshEditError, MeshEditReport, MeshEditResult, MeshEditWarning, MeshTopology,
     copy_surviving_vertices, recompute_all_normals, remap_triangle_indices,
 };
+
+use super::{FillInputCounts, FillLoopStats, FillRun};
 
 /// Result that preserves every input buffer and reports the run's counts.
 pub(super) fn unchanged_fill_result(
@@ -25,13 +28,13 @@ pub(super) fn unchanged_fill_result(
             skipped_damaged_rims: stats.skipped_degenerate,
             skipped_partial_rims: stats.skipped_partial,
             healed_rims: 0,
-            warnings: skip_warnings(stats),
+            warnings: skipped_loop_warnings(stats),
         },
     }
 }
 
 /// One [`MeshEditWarning::DegenerateGeometry`] per loop skipped as border, oversize or damaged.
-fn skip_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
+fn skipped_loop_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     vec![
         MeshEditWarning::DegenerateGeometry;
         stats.skipped_border + stats.skipped_oversize + stats.skipped_degenerate
@@ -51,7 +54,7 @@ pub(super) fn finalize_fill_result(
         stats,
         healed_rims,
     } = filled;
-    let warnings = skip_warnings(stats);
+    let warnings = skipped_loop_warnings(stats);
     let removed_triangles = surface
         .kept
         .as_ref()
@@ -96,6 +99,7 @@ pub(super) fn finalize_fill_result(
     })
 }
 
+/// Indices referenced by `indices`, each listed at its first use; `MalformedMesh` on a bad index.
 pub(super) fn surviving_vertex_indices(
     indices: &[u32],
     vertex_count: usize,

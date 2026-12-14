@@ -1,7 +1,9 @@
+use std::collections::HashSet;
+
+use glam::{Vec3, Vec4};
+
 use super::MIN_WEIGHT_MAX_RIM;
 use crate::cap_support::TakenTriangles;
-use glam::{Vec3, Vec4};
-use std::collections::HashSet;
 
 /// What a cover of part of a rim weighs (Liepa 2003).
 #[derive(Copy, Clone)]

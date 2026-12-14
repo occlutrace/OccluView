@@ -1,5 +1,6 @@
 //! The reviewable search: the input is checked, the search runs, and every pose
-//! is classed by its evidence. A finite request always yields at least one pose.
+//! is classed by its evidence. A request that passes validation returns at least
+//! one pose.
 
 use crate::registration::{register, SearchResult};
 use crate::search_result::{
@@ -15,14 +16,22 @@ const MAX_TRIANGLES: usize = 8_000_000;
 const MAX_VERTICES: usize = 12_000_000;
 const MAX_SEEDS: usize = 32;
 const MAX_LANDMARKS: usize = 128;
+/// Scalars between cancellation checks while positions are validated.
 const CHECK_BLOCK: usize = 4_096;
-/// Relative size mismatch that suggests different units.
+/// Relative size change that flags suspected units or deformation.
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
 ///
+/// `settings.top_k` is clamped to one through five. Inputs over the triangle,
+/// vertex, seed, or landmark limits skip validation and search: the pose is the
+/// first seed when it is finite, with its rotation canonicalized, and identity
+/// otherwise. The result also carries `Completion::ResourceLimit` and
+/// `InputCheck::Partial` coverage.
+///
 /// # Errors
-/// Returns the field and index of a non-finite scalar.
+/// Returns the field and index of a non-finite scalar when the input is within
+/// the size limits.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -124,44 +133,15 @@ fn classify_candidates(
     result: &mut AlignmentSearchResult,
 ) {
     let mut reasons = result.candidates[0].reasons.clone();
-    if registration.omitted != [0; 2] {
-        reasons.push(EvidenceReason::InvalidTopology);
-    }
-    if registration.coherent.contains(&Some(false)) {
-        reasons.push(EvidenceReason::MissingNormals);
-    }
-    if let Some(rejection) = registration.landmark_rejection {
-        reasons.push(EvidenceReason::LandmarkRejected(rejection));
-    }
+    append_registration_reasons(&registration, &mut reasons);
     result.completion = registration.stopped.unwrap_or(Completion::Complete);
-    if matches!(
-        registration.stopped,
-        Some(Completion::Deadline | Completion::Cancelled)
-    ) {
-        reasons.push(EvidenceReason::BudgetExhausted);
-    }
     result.work.iterations = registration.rounds;
     result.work.examined_poses = registration
         .examined
         .iter()
         .map(|&(_, count)| u64::from(count))
         .sum();
-    result.work.families = registration
-        .examined
-        .iter()
-        .map(|&(family, examined)| FamilyEvidence {
-            family,
-            examined,
-            retained: u32::try_from(
-                registration
-                    .found
-                    .iter()
-                    .filter(|found| found.origin == family)
-                    .count(),
-            )
-            .unwrap_or(u32::MAX),
-        })
-        .collect();
+    result.work.families = worked_families(&registration);
     if registration.found.is_empty() {
         let first = &mut result.candidates[0];
         first.evidence.eligible_area_mm2 = Metric::Measured(registration.areas);
@@ -186,12 +166,7 @@ fn classify_candidates(
         })
         .collect();
     for candidate in &mut result.candidates {
-        if matches!(candidate.evidence.size_trend, Metric::Measured(trend) if trend.abs() > SIZE_CONFLICT)
-        {
-            candidate
-                .reasons
-                .push(EvidenceReason::SuspectedUnitsOrDeformation);
-        }
+        flag_size_conflict(candidate);
         crate::confidence::classify_candidate(
             candidate,
             result.completion,
@@ -200,6 +175,52 @@ fn classify_candidates(
         );
     }
     result.work.retained_poses = u32::try_from(result.candidates.len()).unwrap_or(u32::MAX);
+}
+
+fn append_registration_reasons(registration: &SearchResult, reasons: &mut Vec<EvidenceReason>) {
+    if registration.omitted != [0; 2] {
+        reasons.push(EvidenceReason::InvalidTopology);
+    }
+    if registration.coherent.contains(&Some(false)) {
+        reasons.push(EvidenceReason::MissingNormals);
+    }
+    if let Some(rejection) = registration.landmark_rejection {
+        reasons.push(EvidenceReason::LandmarkRejected(rejection));
+    }
+    if matches!(
+        registration.stopped,
+        Some(Completion::Deadline | Completion::Cancelled)
+    ) {
+        reasons.push(EvidenceReason::BudgetExhausted);
+    }
+}
+
+fn worked_families(registration: &SearchResult) -> Vec<FamilyEvidence> {
+    registration
+        .examined
+        .iter()
+        .map(|&(family, examined)| FamilyEvidence {
+            family,
+            examined,
+            retained: u32::try_from(
+                registration
+                    .found
+                    .iter()
+                    .filter(|found| found.origin == family)
+                    .count(),
+            )
+            .unwrap_or(u32::MAX),
+        })
+        .collect()
+}
+
+fn flag_size_conflict(candidate: &mut AlignmentCandidate) {
+    if matches!(candidate.evidence.size_trend, Metric::Measured(trend) if trend.abs() > SIZE_CONFLICT)
+    {
+        candidate
+            .reasons
+            .push(EvidenceReason::SuspectedUnitsOrDeformation);
+    }
 }
 
 fn scalar_count(input: &AlignmentInput<'_>) -> usize {
@@ -225,7 +246,7 @@ fn scalar_count(input: &AlignmentInput<'_>) -> usize {
         .saturating_add(landmarks)
 }
 
-/// Check every supplied scalar; coverage is recorded when the search ends early.
+/// Check every supplied scalar for finiteness; an early stop records partial coverage.
 fn validate(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -304,7 +325,9 @@ fn validate(
     Ok(None)
 }
 
-/// A seed with a unit rotation of fixed sign; a zero rotation becomes identity.
+/// Normalize a seed rotation to unit length with a fixed sign, leaving
+/// translation unchanged; a zero rotation becomes identity and a non-finite
+/// rotation is returned for validation to reject.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     let max = q.into_iter().map(f64::abs).fold(0., f64::max);

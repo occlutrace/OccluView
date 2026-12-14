@@ -1,6 +1,7 @@
+use glam::DVec3;
+
 use crate::bridge_split::planar_cap::triangulate_regions;
 use crate::{BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology};
-use glam::DVec3;
 
 #[test]
 fn many_disjoint_cut_loops_are_refused_by_the_containment_budget() {
@@ -34,6 +35,7 @@ fn many_disjoint_cut_loops_are_refused_by_the_containment_budget() {
 
     assert!(matches!(
         triangulate_regions(&mesh, &loops, DVec3::Z),
-        Err(BridgeSplitError::CapFailed { .. })
+        Err(BridgeSplitError::CapFailed { reason })
+            if reason == "cut loop containment analysis exceeded its work budget"
     ));
 }

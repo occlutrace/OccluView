@@ -48,6 +48,21 @@ fn a_builder_with_no_source_has_no_budget() {
     assert_eq!(mesh.vertices().len(), 10_000);
 }
 
+#[test]
+fn preview_build_keeps_authored_normals_and_skips_the_principal_frame() {
+    let mut builder = MeshBuilder::new();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position).with_normal(Vec3::Y));
+    }
+    builder.push_triangle(0, 1, 2);
+    let mesh = builder.build_for_preview().expect("valid preview mesh");
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.normal == [0.0, 1.0, 0.0]));
+    assert!(mesh.principal_frame_cached().is_none());
+}
+
 fn corner_mesh() -> MeshBuilder {
     let mut builder = MeshBuilder::new();
     for position in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE] {
@@ -123,4 +138,20 @@ fn a_list_out_of_step_with_the_indices_changes_nothing() {
     let mesh = builder.build().expect("valid mesh");
     assert_eq!(mesh.vertices().len(), 4);
     assert!(mesh.vertices().iter().all(|vertex| vertex.uv == [0.0, 0.0]));
+}
+
+#[test]
+fn a_declared_uv_channel_counts_even_when_every_coordinate_is_zero() {
+    let mut marked = corner_mesh();
+    marked.mark_texture_coordinates();
+    assert!(marked.build().expect("valid mesh").has_uvs());
+
+    let mut cornered = corner_mesh();
+    cornered.set_corner_uvs(&[[0.0, 0.0]; 6]);
+    let mesh = cornered.build().expect("valid mesh");
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.uv == [0.0, 0.0]));
+    assert!(mesh.has_uvs());
 }

@@ -1,0 +1,464 @@
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use occluview_i18n::{Catalog, args, embedded_source};
+
+fn german_catalog() -> Catalog {
+    Catalog::build("de").expect("de catalog builds")
+}
+
+#[test]
+fn german_control_modifier_is_always_strg_with_command_glyph() {
+    let catalog = german_catalog();
+    for id in [
+        "help-hintline-align",
+        "help-hint-sculpt-gentle-relax",
+        "meshedit-sculpt-addremove-hint",
+        "sculpt-armed-addremove",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Strg/⌘"), "{id}: {text}");
+        assert!(!text.contains("Ctrl/"), "{id}: {text}");
+        assert!(!text.contains("Cmd"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn german_sculpt_error_uses_netz_with_correct_gender() {
+    let text = german_catalog()
+        .text("sculpt-nonuniform-scale")
+        .expect("message is present");
+    assert_eq!(text, "Sculpting benötigt ein gleichmäßig skaliertes Netz");
+}
+
+#[test]
+fn german_ui_scale_uses_a_decimal_comma() {
+    let text = german_catalog()
+        .text("settings-scale-hint")
+        .expect("message is present");
+    assert!(text.contains("1,0"), "{text}");
+    assert!(!text.contains("1.0"), "{text}");
+}
+
+#[test]
+fn german_calls_a_layer_ebene() {
+    let catalog = german_catalog();
+    for id in [
+        "layer-units-confirmed",
+        "measure-units-unverified",
+        "load-units-multiple",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(
+            text.contains("Ebene") || text.contains("Ebenen"),
+            "{id}: {text}"
+        );
+        assert!(!text.contains("Schicht"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn german_align_hints_use_the_button_name() {
+    let catalog = german_catalog();
+    for id in [
+        "align-map-requires-refine",
+        "align-status-measure-unavailable",
+        "align-status-aligned",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Best-Fit-Matching"), "{id}: {text}");
+        assert!(!text.contains("Best fit matching"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn german_no_overlap_hint_names_either_surface() {
+    let text = german_catalog()
+        .text("contact-status-no-overlap-hint")
+        .expect("message is present");
+    assert!(text.contains("Auf keiner der beiden Flächen"), "{text}");
+    assert!(!text.contains("Nichts auf beiden"), "{text}");
+}
+
+#[test]
+fn contact_copy_describes_depth_not_force() {
+    let english = Catalog::build("en").expect("en catalog builds");
+    let german = german_catalog();
+
+    let marks = english
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("contact depth"), "{marks}");
+    assert!(!marks.contains("how hard"), "{marks}");
+
+    let flatten = english
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("depth distribution"), "{flatten}");
+    assert!(!flatten.contains("force"), "{flatten}");
+
+    let marks = german
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("Kontakttiefe"), "{marks}");
+    assert!(!marks.contains("Stärke"), "{marks}");
+
+    let flatten = german
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("Tiefenverteilung"), "{flatten}");
+    assert!(!flatten.contains("Kraft"), "{flatten}");
+}
+
+#[test]
+fn spanish_navigation_hints_use_one_mouse_button_vocabulary() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    for id in [
+        "help-hintline-navigation",
+        "help-hintline-navigation-macos-pan",
+        "help-hintline-navigation-macos-zoom",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("BCM"), "{id}: {text}");
+        assert!(!text.contains("MMB"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn spanish_names_the_wireframe_consistently() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    for id in [
+        "layer-menu-hide-wireframe",
+        "layer-menu-show-wireframe",
+        "help-hint-layers-preview-toggle-preview-wireframe",
+        "shell-preview-wireframe",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.to_lowercase().contains("malla de alambre"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn french_uses_calque_for_a_layer() {
+    let catalog = Catalog::build("fr").expect("fr catalog builds");
+    for id in [
+        "contact-antagonist-pick-hint",
+        "layer-units-confirmed",
+        "measure-units-unverified",
+        "load-units-multiple",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("calque"), "{id}: {text}");
+        assert!(!text.contains("couche"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn french_messages_use_typographic_apostrophes() {
+    let source = embedded_source("fr").expect("fr catalog is embedded");
+    for line in source.lines() {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        assert!(!line.contains('\''), "{line}");
+    }
+}
+
+#[test]
+fn catalogs_translate_the_off_state() {
+    for tag in ["es", "fr"] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for id in [
+            "meshedit-limit-drag-hint",
+            "sculpt-off",
+            "sculpt-object-off",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            assert!(!text.contains("Off"), "{tag} {id}: {text}");
+            assert!(!text.contains(" off"), "{tag} {id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn localized_catalogs_name_localized_controls() {
+    let ids = [
+        "align-map-requires-refine",
+        "align-status-measure-unavailable",
+        "align-status-aligned",
+        "align-status-refined",
+        "sculpt-failure-worker-state-poisoned",
+    ];
+    for (tag, fit, sculpt) in [
+        ("es", "Ajuste fino", "Esculpido"),
+        ("fr", "Ajustement fin", "Sculpture"),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let mut texts = String::new();
+        for id in ids {
+            let text = catalog.text(id).expect("message is present");
+            assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
+            assert!(
+                text.split_whitespace().all(|word| word != "Sculpt"),
+                "{tag} {id}: {text}"
+            );
+            texts.push_str(&text);
+            texts.push('\n');
+        }
+        assert!(texts.contains(fit), "{tag}: {texts}");
+        assert!(texts.contains(sculpt), "{tag}: {texts}");
+    }
+}
+
+#[test]
+fn refine_hint_describes_refining_the_current_pose() {
+    for tag in ["es", "fr"] {
+        let text = Catalog::build(tag)
+            .expect("catalog builds")
+            .text("align-fit-refine-hint")
+            .expect("message is present");
+        assert!(text.contains("pose"), "{tag}: {text}");
+        assert!(!text.contains("modelo original"), "{tag}: {text}");
+        assert!(!text.contains("modèle initial"), "{tag}: {text}");
+    }
+}
+
+#[test]
+fn spanish_imperative_copy_uses_tu() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    for (id, tu, usted) in [
+        ("cut-blocked-by-edit", "Termina la edición", "Termine la edición"),
+        ("sculpt-input-overflow", "Repite el trazo.", "Repita el trazo."),
+        (
+            "gpu-retry-status",
+            "guarda tu trabajo y reinicia OccluView",
+            "guarde su trabajo y reinicie OccluView",
+        ),
+        ("contact-antagonist-pick-hint", "Elige otra capa", "Elija otra capa"),
+        (
+            "contact-status-needs-second-hint",
+            "Abre el escaneo antagonista o muéstralo de nuevo y empieza la lectura",
+            "Abra el escaneo antagonista o muéstrelo de nuevo y empiece la lectura",
+        ),
+        (
+            "contact-status-subject-unusable-hint",
+            "Muéstralo de nuevo o déjalo",
+            "Muéstrelo de nuevo o déjelo",
+        ),
+        (
+            "contact-status-antagonist-unusable-hint",
+            "Muéstralo de nuevo o déjalo",
+            "Muéstrelo de nuevo o déjelo",
+        ),
+        (
+            "contact-status-no-overlap-hint",
+            "Comprueba que estén en oclusión",
+            "Compruebe que estén en oclusión",
+        ),
+        ("contact-status-failed-hint", "Lee de nuevo", "Lea de nuevo"),
+        ("help-hintline-contacts", "mueve «carga a»", "mueva «carga a»"),
+        ("layer-menu-contacts-unavailable", "muestra o abre antes", "muestre o abra antes"),
+        ("load-units-unclear", "compruébalo", "compruébelo"),
+        ("load-superseded-parked-open", "responde primero", "responda primero"),
+        ("workspace-wait-edit", "Primero termina o cancela", "Primero termine o cancele"),
+        ("workspace-wait-load", "Espera a que terminen", "Espere a que terminen"),
+        ("workspace-wait-gesture", "Primero termina el gesto", "Primero termine el gesto"),
+        ("workspace-history-order", "Primero deshaz los cambios", "Primero deshaga los cambios"),
+        ("workspace-close-dialog", "Primero cierra el diálogo", "Primero cierre el diálogo"),
+        ("measure-units-unverified", "revisa la capa marcada", "revise la capa marcada"),
+        ("load-units-multiple", "Revisa el menú", "Revise el menú"),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains(tu), "{id}: {text}");
+        assert!(!text.contains(usted), "{id}: {text}");
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_name_the_refine_control() {
+    for (tag, refined) in [("it", "Matching preciso pronto"), ("pt-BR", "Ajuste fino pronto")] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for id in [
+            "align-map-requires-refine",
+            "align-status-measure-unavailable",
+            "align-status-aligned",
+            "align-status-refined",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
+        }
+        let text = catalog.text("align-status-refined").expect("message is present");
+        assert_eq!(text, refined, "{tag}");
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_name_the_sculpt_tool() {
+    for (tag, restart) in [("it", "riavvia Scultura"), ("pt-BR", "reinicie a Escultura")] {
+        let text = Catalog::build(tag)
+            .expect("catalog builds")
+            .text("sculpt-failure-worker-state-poisoned")
+            .expect("message is present");
+        assert!(!text.contains("Sculpt"), "{tag}: {text}");
+        assert!(text.contains(restart), "{tag}: {text}");
+    }
+}
+
+#[test]
+fn italian_interactive_copy_uses_one_second_person_register() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    for (id, phrase) in [
+        ("help-hint-align-measure-end-a-ruler-on-a-ruler-line", "termina il righello"),
+        ("help-hint-align-measure-switch-between-any-angle-and-90", "Passa da angolo libero"),
+        ("contact-status-needs-second-hint", "Apri la scansione antagonista"),
+        ("contact-status-no-overlap-hint", "Verifica che siano in occlusione"),
+        ("load-units-unclear", "verifica con una misura nota"),
+        ("load-superseded-parked-open", "rispondi prima al suo avviso"),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains(phrase), "{id}: {text}");
+        for wrong in ["terminare", "Passare", "Aprite", "Verificate", "verifichi", "risponda"] {
+            assert!(!text.contains(wrong), "{id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
+    let name = [("name", "Layer")];
+    for tag in ["it", "pt-BR"] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let mut ids = vec![
+            "align-brush-both-hint",
+            "align-mask-fit-nowhere-report-one",
+        ];
+        if tag == "pt-BR" {
+            ids.push("contact-antagonist-pick-hint");
+        }
+        for id in ids {
+            let text = catalog
+                .format(id, Some(&args(&name)))
+                .expect("message is present");
+            let lower = text.to_lowercase();
+            for token in lower.split(|c: char| !c.is_alphabetic()) {
+                assert!(token != "scan" && token != "scans", "{tag} {id}: {text}");
+            }
+            assert!(!lower.contains("digitaliza"), "{tag} {id}: {text}");
+            let names_a_scan = if tag == "it" {
+                lower.contains("scansioni") || lower.contains("scansione")
+            } else {
+                lower.contains("escaneamento")
+            };
+            assert!(names_a_scan, "{tag} {id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn italian_gpu_failure_reports_a_problem_without_slang() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("gpu-failed-summary")
+        .expect("message is present");
+    assert!(
+        text.contains("ha segnalato un problema durante il disegno"),
+        "{text}"
+    );
+    assert!(!text.contains("toppato"), "{text}");
+}
+
+#[test]
+fn brazilian_hole_hint_is_a_complete_sentence() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("meshedit-cell-close-holes-hint")
+        .expect("message is present");
+    assert!(text.contains("ficam abertas."), "{text}");
+    assert!(!text.contains("Bordas abertas."), "{text}");
+}
+
+#[test]
+fn italian_messages_use_typographic_apostrophes() {
+    let source = embedded_source("it").expect("it catalog is embedded");
+    for line in source.lines() {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        assert!(!line.contains('\''), "{line}");
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_translate_the_off_state() {
+    for (tag, translated) in [("it", "disattivat"), ("pt-BR", "desativad")] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for id in [
+            "meshedit-limit-drag-hint",
+            "sculpt-off",
+            "sculpt-object-off",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            let lower = text.to_lowercase();
+            for token in lower.split(|c: char| !c.is_alphabetic()) {
+                assert!(token != "off", "{tag} {id}: {text}");
+            }
+            assert!(lower.contains(translated), "{tag} {id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn russian_layer_units_confirmation_translates_undo() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("layer-units-confirmed")
+        .expect("renders");
+    assert!(text.contains("Отмена возвращает"), "{text}");
+    assert!(!text.contains("Undo"), "{text}");
+}
+
+#[test]
+fn russian_bridge_side_failure_is_grammatical() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .format(
+            "bridge-err-invalid-side",
+            Some(&args(&[("side", "Part A")])),
+        )
+        .expect("renders");
+    assert!(text.contains("проверка для"), "{text}");
+    assert!(text.contains("Part A"), "{text}");
+    assert!(text.contains("не прошла"), "{text}");
+}
+
+#[test]
+fn russian_sculpt_failure_names_the_localized_tool() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("sculpt-failure-worker-state-poisoned")
+        .expect("renders");
+    assert!(text.contains("перезапустите скульптинг"), "{text}");
+    assert!(!text.contains("Sculpt"), "{text}");
+}
+
+#[test]
+fn russian_smooth_shortcut_uses_one_verb() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("sculpt-armed-smooth")
+        .expect("renders");
+    assert!(text.contains("Shift усиливает сглаживание"), "{text}");
+    assert!(!text.contains("форсирует"), "{text}");
+}
+
+#[test]
+fn russian_selection_split_count_is_grammatical() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .format(
+            "select-splits",
+            Some(&args(&[("parts", "261"), ("layer", "L")])),
+        )
+        .expect("renders");
+    assert!(text.contains("несколько частей"), "{text}");
+    assert!(text.contains("261"), "{text}");
+}

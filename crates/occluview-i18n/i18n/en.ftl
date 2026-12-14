@@ -37,7 +37,7 @@ error-open-title = Cannot open file
 error-add-title = Cannot add file
 
 ## Help surface: section titles, control actions, contextual lines, dialog chrome.
-## Gesture names (key/mouse vocabulary) stay invariant by contract.
+## Gesture names here are the reference; translations may localize key and button names.
 
 help-title = Keyboard and mouse controls
 help-subtitle = The reference below matches the controls currently available in OccluView.
@@ -916,7 +916,7 @@ contact-against = { $subject } against { $antagonist }
 contact-unknown-layer = a scan that is no longer open
 
 contact-mode-marks = Contacts
-contact-mode-marks-hint = Where the surfaces meet, coloured by how hard — the rest stays bare, as articulating paper leaves it
+contact-mode-marks-hint = Where the surfaces meet, coloured by contact depth — the rest stays bare, as articulating paper leaves it
 contact-mode-approach = Approach
 contact-mode-approach-hint = How close the other scan is everywhere, load included
 
@@ -924,7 +924,7 @@ contact-load-label = heavy at
 contact-load-suffix = mm
 contact-load-hint = The depth this ramp reads as fully loaded. Moving it recolours the map already measured — no re-measurement.
 contact-flatten = One colour per contact
-contact-flatten-hint = Flatten every contact patch to its deepest point. Off keeps the force distribution inside each mark.
+contact-flatten-hint = Flatten every contact patch to its deepest point. Off keeps the depth distribution inside each mark.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Measured against
 contact-antagonist-pick-hint = The nearest scan is chosen for you. Pick another layer to read against it instead.

@@ -5,8 +5,8 @@ use crate::texture_decode::decode_embedded_raster;
 use occluview_core::MeshTexture;
 
 /// Decode a material's base-color texture from the GLB binary chunk, or `None`.
-/// An unsupported color factor, UV transform or external image is an error.
-/// The declared image mimeType is not consulted; the raster bytes must carry a PNG or JPEG signature.
+/// A non-default color factor, an alternate UV set or texture extension, or an
+/// external image is an error; the PNG/JPEG signature decides, not the mimeType.
 pub(super) fn resolve_material_texture(
     doc: &schema::Document,
     material_idx: usize,
@@ -124,6 +124,23 @@ mod tests {
         let (mut doc, png) = image_document();
         doc.buffer_views[0].buffer = 1;
         assert!(resolve_material_texture(&doc, 0, &png).is_err());
+    }
+
+    #[test]
+    fn an_image_buffer_other_than_the_bin_chunk_is_refused() {
+        let (mut doc, png) = image_document();
+        doc.buffers.push(schema::Buffer {
+            uri: None,
+            byte_length: u32::try_from(png.len()).expect("fixture size"),
+        });
+        doc.buffer_views[0].buffer = 1;
+        let Err(error) = resolve_material_texture(&doc, 0, &png) else {
+            panic!("only the BIN chunk may carry image bytes");
+        };
+        assert!(
+            format!("{error}").contains("GLB only"),
+            "the refusal must name the GLB-only policy: {error}"
+        );
     }
 
     #[test]

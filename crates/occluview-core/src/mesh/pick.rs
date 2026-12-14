@@ -9,7 +9,8 @@ impl Mesh {
     /// `direction` need not be normalized. `keep` sees each hit point and can
     /// reject it; the nearest accepted hit wins. Returns the triangle index (a
     /// chunk of three entries in [`Mesh::indices`]) and the hit point, or `None`
-    /// for a point cloud, an empty index list, or a miss.
+    /// for a point cloud, an empty index list, or a miss. A non-finite origin or
+    /// a zero or non-finite direction returns `None`.
     pub fn pick_ray_local<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
@@ -29,7 +30,7 @@ impl Mesh {
     /// The picking tree must already be warm; this never builds it.
     /// `query.vertices` must be at least as long as [`Mesh::vertices`], and
     /// `query.indices`, when supplied, must hold three entries per triangle.
-    /// Returns as [`Mesh::pick_ray_local`], or `None` when the mesh cannot be picked.
+    /// Returns the same as [`Mesh::pick_ray_local`], or `None` when the mesh cannot be picked.
     pub fn pick_ray_local_with_vertices<K>(
         &self,
         query: LiveRayPick<'_>,
@@ -108,3 +109,6 @@ impl Mesh {
         self.bvh.get().is_some()
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,11 @@
+//! Planar ear-clipping of one boundary loop, in local ring indices. Rims above
+//! `MAX_SMALL_EARCLIP_EDGES` use the linked-ring path with a bounded work budget; an
+//! empty result means the rim was refused.
+
+use glam::Vec3;
+
 use crate::numeric::basis_from_normal;
 use crate::{MeshEditBuffers, MeshEditError};
-use glam::Vec3;
 
 /// Rims up to this many edges use the quadratic ear-clip; longer rims use the linked ring.
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
@@ -232,6 +237,7 @@ fn centroid_denominator(loop_len: usize) -> f64 {
     f64::from(u16::try_from(loop_len).unwrap_or(u16::MAX))
 }
 
+/// Doubly linked ring over the live rim vertices; unlinked vertices keep stale links.
 struct LinkedRing {
     prev: Vec<usize>,
     next: Vec<usize>,
@@ -244,6 +250,7 @@ impl LinkedRing {
         Self { prev, next }
     }
 
+    /// Remove `index`; its own links go stale.
     fn unlink(&mut self, index: usize) {
         let (p, n) = (self.prev[index], self.next[index]);
         self.next[p] = n;
@@ -283,6 +290,7 @@ fn is_ear_reflex(
         if index == i0 || index == i1 || index == i2 {
             continue;
         }
+        // An unlinked vertex is no longer its predecessor's successor.
         if ring.next[ring.prev[index]] != index {
             continue;
         }

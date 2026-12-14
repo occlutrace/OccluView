@@ -1,6 +1,9 @@
 use super::*;
 use crate::triangle_quality_3d as tri_quality;
 
+/// Comparison tolerance for the valence gain and the quality gate of a flip.
+const FLIP_GATE_EPSILON: f64 = 1e-6;
+
 /// A validated flip: the shared edge, its two faces and the corner triples before and after.
 struct FlipPlan {
     a: u32,

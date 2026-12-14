@@ -25,9 +25,12 @@ pub(super) fn decoded_element_bytes(channel: DecodedChannel) -> usize {
 
 /// Estimated peak bytes for the source, metadata and largest decoded primitive.
 ///
-/// reserved_bytes is already held by the caller; it is checked against the
+/// `reserved_bytes` is already held by the caller; it is checked against the
 /// scene budget but not added to the return value. Non-GLB input returns its raw
-/// length without a budget check. Returns [`FormatError::MemoryBudgetExceeded`]
+/// length without a budget check. A decoded base-color texture is not included.
+///
+/// # Errors
+/// Returns any GLB split or JSON scan error, and [`FormatError::MemoryBudgetExceeded`]
 /// when the total exceeds the budget.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u64, FormatError> {
     estimate_peak_bytes_with_limit(
@@ -51,6 +54,9 @@ pub(super) fn estimate_peak_bytes_with_limit(
     let source_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     let json_bytes = u64::try_from(json_chunk.len()).unwrap_or(u64::MAX);
     let bin_bytes = u64::try_from(bin_chunk.len()).unwrap_or(u64::MAX);
+    // Peak decode is one primitive's streams plus the mesh, which the builder
+    // caps at 12 bytes per BIN byte (`MeshBuilder::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE`);
+    // `json * 4` is spare room for the typed document.
     let base_estimate = source_bytes
         .saturating_add(json_bytes.saturating_mul(4))
         .saturating_add(bin_bytes.saturating_mul(12));
@@ -144,5 +150,14 @@ mod tests {
         let error = estimate_peak_bytes_with_limit(&glb, 0, 64 * 1024)
             .expect_err("a decoded primitive larger than the budget must be refused");
         assert!(matches!(error, FormatError::MemoryBudgetExceeded { .. }));
+    }
+
+    #[test]
+    fn invalid_json_in_a_glb_is_malformed() {
+        let glb = super::glb::build_glb(b"{", &[]);
+        let error = estimate_peak_bytes_with_limit(&glb, 0, 1024)
+            .expect_err("invalid JSON must be refused");
+        assert!(matches!(error, FormatError::Malformed { .. }), "{error}");
+        assert!(error.to_string().contains("invalid JSON"), "{error}");
     }
 }
