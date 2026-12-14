@@ -909,11 +909,11 @@ contact-unknown-layer = una scansione non più aperta
 contact-mode-marks = Contatti
 contact-mode-marks-hint = Dove le superfici si incontrano, colorato per profondità del contatto — il resto resta pulito, come lo lascia la carta di articolazione
 contact-mode-approach = Avvicinamento
-contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, carico compreso
+contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, compresa la profondità del contatto
 
-contact-load-label = carico a
+contact-load-label = rosso a
 contact-load-suffix = mm
-contact-load-hint = La profondità a cui questa scala si legge come carico pieno. Spostarla ricolora la mappa già misurata, senza rimisurare.
+contact-load-hint = La profondità a cui questa scala raggiunge il rosso. Spostarla ricolora la mappa già misurata, senza rimisurare.
 contact-flatten = Un colore per contatto
 contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della profondità dentro ogni segno.
 # Label above the list of layers a contact reading can be measured against.
@@ -927,7 +927,7 @@ contact-stats-contacts = Contatti
 contact-stats-deepest = Più profondo
 
 contact-readout-gap = gioco
-contact-readout-load = carico
+contact-readout-load = profondità
 
 contact-status-measuring = Misurazione…
 contact-status-measuring-hint = Le due superfici vengono lette una contro l’altra
@@ -949,10 +949,10 @@ contact-retry = Leggi di nuovo
 contact-opened = Lettura dei contatti su { $label }
 contact-closed = Lettura dei contatti chiusa
 help-section-contacts = Contatti occlusali
-help-hintline-contacts = Clic destro su un livello · Mostra i contatti · il cursore «carico a» ricolora · Esc chiude
+help-hintline-contacts = Clic destro su un livello · Mostra i contatti · il cursore «rosso a» ricolora · Esc chiude
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Leggere i contatti occlusali contro la scansione antagonista
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Leggere la profondità del contatto sotto il puntatore, su entrambe le arcate
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Spostare la profondità che la scala legge come carico pieno
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Spostare la profondità in cui la scala raggiunge il rosso
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Passare tra soli segni e tutto l’avvicinamento
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Chiudere la lettura e togliere i segni da entrambe le scansioni
 contact-legend-gap = gioco fino a { $mm } mm

@@ -910,11 +910,11 @@ contact-unknown-layer = um escaneamento que não está mais aberto
 contact-mode-marks = Contatos
 contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel de articular deixa
 contact-mode-approach = Aproximação
-contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, carga incluída
+contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, incluindo a profundidade do contato
 
-contact-load-label = carga em
+contact-load-label = vermelho em
 contact-load-suffix = mm
-contact-load-hint = A profundidade em que esta escala é lida como carga total. Movê-la recolore o mapa já medido, sem medir de novo.
+contact-load-hint = A profundidade em que esta escala atinge o vermelho. Movê-la recolore o mapa já medido, sem medir de novo.
 contact-flatten = Uma cor por contato
 contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição da profundidade dentro de cada marca.
 # Label above the list of layers a contact reading can be measured against.
@@ -928,7 +928,7 @@ contact-stats-contacts = Contatos
 contact-stats-deepest = Mais profundo
 
 contact-readout-gap = folga
-contact-readout-load = carga
+contact-readout-load = profundidade
 
 contact-status-measuring = Medindo…
 contact-status-measuring-hint = As duas superfícies estão sendo lidas uma contra a outra
@@ -950,10 +950,10 @@ contact-retry = Ler novamente
 contact-opened = Lendo contatos em { $label }
 contact-closed = Leitura de contatos encerrada
 help-section-contacts = Contatos oclusais
-help-hintline-contacts = Clique com o botão direito em uma camada · Mostrar contatos · o controle «carga em» recolore · Esc fecha
+help-hintline-contacts = Clique com o botão direito em uma camada · Mostrar contatos · o controle «vermelho em» recolore · Esc fecha
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Ler os contatos oclusais contra o escaneamento antagonista
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Ler a profundidade do contato sob o ponteiro, em qualquer das arcadas
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Mover a profundidade que a escala lê como carga total
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Mover a profundidade em que a escala atinge o vermelho
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Alternar entre apenas marcas e toda a aproximação
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Fechar a leitura e retirar as marcas dos dois escaneamentos
 contact-legend-gap = folga até { $mm } mm

@@ -94,6 +94,30 @@ fn german_align_hints_use_the_button_name() {
 }
 
 #[test]
+fn german_names_the_best_fit_operation_matching() {
+    let catalog = german_catalog();
+    let name = [("name", "L")];
+    for id in [
+        "align-mask-fit-nowhere-report-one",
+        "align-mask-automatic-report-one",
+    ] {
+        let text = catalog
+            .format(id, Some(&args(&name)))
+            .expect("message is present");
+        assert!(text.contains("Matching"), "{id}: {text}");
+    }
+    for id in ["align-fit-outdated", "align-fit-unsure"] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Matching"), "{id}: {text}");
+    }
+    assert!(
+        !embedded_source("de")
+            .expect("de is embedded")
+            .contains("Abgleich")
+    );
+}
+
+#[test]
 fn german_no_overlap_hint_names_either_surface() {
     let text = german_catalog()
         .text("contact-status-no-overlap-hint")
@@ -308,7 +332,7 @@ fn spanish_imperative_copy_uses_tu() {
             "Compruebe que estén en oclusión",
         ),
         ("contact-status-failed-hint", "Lee de nuevo", "Lea de nuevo"),
-        ("help-hintline-contacts", "mueve «carga a»", "mueva «carga a»"),
+        ("help-hintline-contacts", "mueve «rojo en»", "mueva «rojo en»"),
         ("layer-menu-contacts-unavailable", "muestra o abre antes", "muestre o abra antes"),
         ("load-units-unclear", "compruébalo", "compruébelo"),
         ("load-superseded-parked-open", "responde primero", "responda primero"),
@@ -704,6 +728,56 @@ fn spanish_contact_copy_names_depth_not_intensity() {
 }
 
 #[test]
+fn spanish_contact_ramp_copy_names_red_not_load() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    for id in [
+        "contact-load-label",
+        "contact-load-hint",
+        "help-hintline-contacts",
+        "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+    ] {
+        let text = catalog.text(id).expect("message is present").to_lowercase();
+        assert!(text.contains("rojo"), "{id}: {text}");
+        assert!(!text.contains("carga"), "{id}: {text}");
+    }
+    let approach = catalog
+        .text("contact-mode-approach-hint")
+        .expect("message is present")
+        .to_lowercase();
+    assert!(approach.contains("profundidad de contacto"), "{approach}");
+    assert!(!approach.contains("carga"), "{approach}");
+    assert_eq!(
+        catalog.text("contact-readout-load").as_deref(),
+        Some("profundidad")
+    );
+}
+
+#[test]
+fn french_contact_ramp_copy_names_red_not_load() {
+    let catalog = Catalog::build("fr").expect("fr catalog builds");
+    for id in [
+        "contact-load-label",
+        "contact-load-hint",
+        "help-hintline-contacts",
+        "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+    ] {
+        let text = catalog.text(id).expect("message is present").to_lowercase();
+        assert!(text.contains("rouge"), "{id}: {text}");
+        assert!(!text.contains("charge"), "{id}: {text}");
+    }
+    let approach = catalog
+        .text("contact-mode-approach-hint")
+        .expect("message is present")
+        .to_lowercase();
+    assert!(approach.contains("profondeur de contact"), "{approach}");
+    assert!(!approach.contains("charge"), "{approach}");
+    assert_eq!(
+        catalog.text("contact-readout-load").as_deref(),
+        Some("profondeur")
+    );
+}
+
+#[test]
 fn french_contact_copy_names_depth_not_force() {
     let catalog = Catalog::build("fr").expect("fr catalog builds");
     let marks = catalog
@@ -827,6 +901,36 @@ fn italian_and_brazilian_lasso_hint_names_the_start_click() {
         .text("sculpt-lasso-armed")
         .expect("message is present");
     assert!(brazilian.contains("clique no início"), "{brazilian}");
+}
+
+#[test]
+fn italian_and_brazilian_contact_copy_names_depth_not_load() {
+    for (tag, depth, red) in [
+        ("it", "profondità", "rosso"),
+        ("pt-BR", "profundidade", "vermelho"),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for (id, expected) in [
+            ("contact-mode-approach-hint", depth),
+            ("contact-load-label", red),
+            ("contact-load-hint", red),
+            ("contact-readout-load", depth),
+            ("help-hintline-contacts", red),
+            (
+                "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+                red,
+            ),
+        ] {
+            let text = catalog
+                .text(id)
+                .expect("message is present")
+                .to_lowercase();
+            assert!(text.contains(expected), "{tag} {id}: {text}");
+            for banned in ["carico", "carga", "load"] {
+                assert!(!text.contains(banned), "{tag} {id}: {text}");
+            }
+        }
+    }
 }
 
 #[test]
