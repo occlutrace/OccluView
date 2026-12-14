@@ -36,7 +36,7 @@ use ray_buckets::TriBuckets;
 use sdf::WallProbe;
 use sheet::SpineSample;
 /// Thread-local dab counters, so `SculptSession` stays `Sync` under `&self`.
-pub(super) mod diag {
+mod diag {
     use super::DabDiagnostics;
     use std::cell::Cell;
 

@@ -77,7 +77,9 @@ pub(crate) struct LiveKinematics {
 }
 
 impl SculptSession {
-    // One packed evidence record is built from its counters in one place.
+    /// Build the fixed wire record for one pointer call.
+    /// `before` is the counter snapshot taken at entry; `dabs_in_call` counts the
+    /// applied dabs; the journal arguments count this call's entries.
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::too_many_lines)]
     pub(crate) fn capture_live_trace(

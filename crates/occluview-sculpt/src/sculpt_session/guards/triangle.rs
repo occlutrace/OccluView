@@ -32,6 +32,7 @@ impl SculptSession {
                 < -0.5 * candidate.double_area * baseline.double_area
     }
 
+    /// Whether a face collapsed to a small fraction of its pre-dab area or reversed winding.
     pub(super) fn triangle_flipped(pre: TriangleMeasure, now: TriangleMeasure) -> bool {
         let pre_area_squared = pre.cross.dot(pre.cross);
         let collapsed = pre_area_squared > 1e-24
@@ -60,10 +61,12 @@ impl SculptSession {
         true
     }
 
+    /// Area, quality and shortest-edge floors shared by the final-face and editable checks.
     pub(super) fn triangle_shape_is_safe_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
     ) -> bool {
+        // Quality is a 0..1 fraction, lengths are millimeters, double areas mm^2.
         const MIN_QUALITY: f64 = 0.01;
         const MIN_EDGE_MM: f64 = 1e-6;
         const MIN_DOUBLE_AREA_MM2: f64 = 1e-10;
