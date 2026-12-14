@@ -36,7 +36,7 @@ fn move_to_new_scene(
     app: &mut OccluViewApp,
     source: SceneKey,
     layer: SceneMeshId,
-) -> (SceneKey, PaneId) {
+) -> SceneKey {
     let (destination, pane) = reserved_destination(app);
     app.transfer_layers(
         source,
@@ -48,7 +48,7 @@ fn move_to_new_scene(
         LayerIds::one(layer),
     )
     .unwrap();
-    (destination, pane)
+    destination
 }
 
 mod history;

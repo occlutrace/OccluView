@@ -15,6 +15,7 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
     source_document
         .translucent_layer_restore
         .insert(layer_id, 0.35);
+    // A popup open at frame start does not block the transfer.
     app.ui.popup_open_at_frame_start = true;
 
     app.transfer_layers(
