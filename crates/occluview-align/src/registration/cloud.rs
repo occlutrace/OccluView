@@ -191,7 +191,7 @@ impl Cloud {
         clippy::cast_sign_loss,
         clippy::cast_precision_loss
     )]
-    pub(super) fn new(points: Vec<Point>, spacing: f64) -> Self {
+    fn new(points: Vec<Point>, spacing: f64) -> Self {
         let mut min = DVec3::splat(f64::INFINITY);
         let mut max = DVec3::splat(f64::NEG_INFINITY);
         for point in &points {
