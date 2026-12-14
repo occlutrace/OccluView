@@ -54,6 +54,7 @@ fn gpu_fault_stays_fail_closed_after_its_message_is_drained() {
 #[test]
 #[allow(clippy::expect_used)]
 fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -113,6 +114,7 @@ fn gpu_error_latch_poison_is_ignored_not_fatal() {
 #[test]
 #[allow(clippy::expect_used)]
 fn a_recorded_gpu_fault_fails_the_readback_instead_of_returning_a_blank_frame() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let offscreen = pollster::block_on(Offscreen::new()).expect("an offscreen adapter");
 
     let mut builder = MeshBuilder::new();
@@ -137,7 +139,8 @@ fn a_recorded_gpu_fault_fails_the_readback_instead_of_returning_a_blank_frame() 
         &camera,
         spec,
         RenderDeadline::after(Duration::from_secs(2)),
-    ));
+    ))
+    .map(|pixels| pixels.len());
     assert!(clean.is_ok(), "a triangle renders: {clean:?}");
 
     record_gpu_fault(

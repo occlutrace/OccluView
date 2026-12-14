@@ -133,7 +133,7 @@ pub(super) struct EntryContact {
     pub(super) revision: u64,
 }
 
-/// Output size and clear color for an offscreen thumbnail.
+/// Square output size and clear color for an offscreen render.
 #[derive(Clone, Copy, Debug)]
 pub struct ThumbnailSpec {
     /// Square output side length in pixels; must be at least 1.
