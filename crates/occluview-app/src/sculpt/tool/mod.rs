@@ -8,7 +8,7 @@ use std::thread;
 
 use eframe::egui;
 use glam::Affine3A;
-use occluview_core::{Scene, SceneMeshId};
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
@@ -71,6 +71,11 @@ struct PendingSculptPreparation {
     cancel: Arc<AtomicBool>,
     receiver: mpsc::Receiver<Result<SculptSession, String>>,
     thread: thread::JoinHandle<()>,
+}
+
+/// Whether a layer is a visible triangle mesh a sculpt session can prepare.
+pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
+    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
 
 impl SculptTool {
@@ -146,7 +151,7 @@ impl SculptTool {
         let Some(entry) = scene.meshes().get(index) else {
             return false;
         };
-        if !entry.visible || entry.mesh.is_point_cloud() || entry.mesh.triangle_count() == 0 {
+        if !is_sculptable(entry) {
             return false;
         }
         // A scalar brush radius needs a rigid or uniform-scale transform.

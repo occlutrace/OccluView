@@ -142,7 +142,7 @@ fn collect_sculpt_wheel_notches(
     })
 }
 
-/// Exact local ray and visible interval for the kernel; the clip plane is transformed as a covector.
+/// One viewport ray with the layer transform and brush settings that localize it.
 pub(super) struct LocalBrushRayInput<'a> {
     pub(super) camera: &'a Camera,
     pub(super) viewport_rect: egui::Rect,

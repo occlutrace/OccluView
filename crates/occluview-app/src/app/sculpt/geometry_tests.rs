@@ -1,7 +1,9 @@
 use eframe::egui;
 use glam::{Affine3A, Vec3};
 use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
+
 use crate::sculpt::tool::SculptToolKind;
+
 use super::geometry::sculpt_target;
 use super::input::{SculptRaySample, SculptTargetRaySample};
 

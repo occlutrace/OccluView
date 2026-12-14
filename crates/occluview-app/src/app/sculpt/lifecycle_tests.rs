@@ -1,9 +1,12 @@
 #![allow(clippy::expect_used)]
 
-use super::test_support::{
-    app_with_a_live_stroke, densifying_stroke, layer_mesh, pump_sculpt_worker_until_idle,
-    wait_for_worker_idle,
-};
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+use glam::Vec3;
+use occluview_core::test_support::coarse_ridge_mesh;
+use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
+
 use crate::app::app_test_support::delivered_load;
 use crate::app::mesh_edit::export::PendingLayerExports;
 use crate::app::OccluViewApp;
@@ -12,12 +15,11 @@ use crate::scene_loading::SceneLoadMode;
 use crate::sculpt::kernel::{BrushMode, BrushRayStep};
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::sculpt::worker::SculptWorker;
-use eframe::egui;
-use glam::Vec3;
-use occluview_core::Camera;
-use occluview_core::test_support::coarse_ridge_mesh;
-use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
-use std::time::{Duration, Instant};
+
+use super::test_support::{
+    app_with_a_live_stroke, densifying_stroke, layer_mesh, pump_sculpt_worker_until_idle,
+    wait_for_worker_idle,
+};
 
 #[test]
 fn sculpt_press_on_another_layer_is_ignored_after_hiding_the_edit_target() {
