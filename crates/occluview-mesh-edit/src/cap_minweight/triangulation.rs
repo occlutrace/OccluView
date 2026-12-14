@@ -27,9 +27,12 @@ impl CoverWeight {
     /// two that fold alike the smaller. A cover that does not exist is never
     /// the better one.
     fn beats(self, other: Self) -> bool {
-        // Exactly alike is the common case: the sharpest fold of a cover is
-        // one number, carried up unchanged through every part that holds it.
-        #[allow(clippy::float_cmp)]
+        // Exact equality is expected: the cosine of a cover's sharpest fold is
+        // carried up unchanged through every part that holds it.
+        #[expect(
+            clippy::float_cmp,
+            reason = "equal cover straightness arrives by construction"
+        )]
         let alike = self.straightness == other.straightness;
         self.straightness > other.straightness || (alike && self.area < other.area)
     }

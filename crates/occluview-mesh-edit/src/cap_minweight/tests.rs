@@ -185,3 +185,27 @@ fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
         "a real self-crossing must still be refused"
     );
 }
+
+#[test]
+fn a_split_cover_avoids_a_taken_triangle() {
+    let n = 600;
+    let points: Vec<Vec3> = (0..n)
+        .map(|k| {
+            let a = k as f32 / n as f32 * std::f32::consts::TAU;
+            let r = 10.0 + 0.4 * (a * 7.0).sin();
+            Vec3::new(r * a.cos(), r * a.sin(), 1.5 * (a * 5.0).cos())
+        })
+        .collect();
+    let free = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
+        .expect("a cover exists");
+    let mut blocked = free[0];
+    blocked.sort_unstable();
+    let cover =
+        min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::from([blocked]))
+            .expect("a cover exists without the taken triangle");
+    assert_eq!(cover.len(), n - 2);
+    assert!(
+        !contains_triangle(&cover, blocked),
+        "the cover reuses a taken triangle: {cover:?}"
+    );
+}

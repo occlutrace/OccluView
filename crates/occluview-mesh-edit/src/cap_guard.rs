@@ -9,6 +9,7 @@ use glam::{DVec3, Vec3};
 use super::cap_support::TakenTriangles;
 use super::MeshEditBuffers;
 
+/// Parameter margin that keeps edge or endpoint contact out of the interior test (dimensionless).
 const PIERCE_EPSILON: f64 = 1e-9;
 
 /// Vertex-to-triangle incidence in compressed row form: `offsets[v]..offsets[v + 1]`
@@ -69,7 +70,7 @@ pub(super) struct CapCandidate<'a> {
     pub(super) triangles: &'a [[usize; 3]],
 }
 
-/// Whether the cap pierces itself or the surface within two rings of its rim.
+/// Whether the cap pierces itself or the surface around `ring_set`.
 pub(super) fn candidate_pierces(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,
@@ -355,5 +356,38 @@ mod tests {
                 "piercing is symmetric at scale {scale}"
             );
         }
+    }
+
+    #[test]
+    fn piercing_cap_triangles_reports_cap_slots_only() {
+        use crate::{EditVertex, MeshTopology};
+
+        let mesh = MeshEditBuffers {
+            vertices: vec![
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([1.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 1.0, 0.0]),
+                EditVertex::at([0.25, 0.25, -1.0]),
+                EditVertex::at([0.25, 0.25, 1.0]),
+                EditVertex::at([0.25, 1.0, 1.0]),
+            ],
+            indices: vec![3, 4, 5],
+            topology: MeshTopology::TriangleMesh,
+        };
+        let incidence = VertexTriangleIncidence::build(&mesh);
+        let ring_set: std::collections::HashSet<usize> = [3].into_iter().collect();
+        let rim_positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+        let candidate = CapCandidate {
+            rim: &[0, 1, 2],
+            rim_positions: &rim_positions,
+            generated: &[],
+            generated_base: 6,
+            triangles: &[[0, 1, 2]],
+        };
+        assert_eq!(
+            piercing_cap_triangles(&mesh, &incidence, &ring_set, &candidate),
+            vec![0],
+            "only the cap slot is reported, not the surrounding triangle"
+        );
     }
 }

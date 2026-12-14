@@ -2,12 +2,15 @@
 
 use glam::{Vec2, Vec3};
 
+/// The vertex of `triangle` that is neither `u` nor `v`; `None` when there is none.
 pub(super) fn apex_of(triangle: [usize; 3], u: usize, v: usize) -> Option<usize> {
     triangle
         .into_iter()
         .find(|&vertex| vertex != u && vertex != v)
 }
 
+/// Replace the `edge.1` corner of `triangle` with `new_apex`; unchanged when that
+/// corner is absent.
 pub(super) fn replace_edge_apex(
     triangle: [usize; 3],
     edge: (usize, usize),
@@ -65,7 +68,7 @@ pub(super) fn circumcircle_verdict(
 }
 
 /// Project the quad `u -> apex1 -> v -> apex2` into its own tangent plane.
-/// `None` when an edge, the normal, or the basis is degenerate.
+/// `None` when an edge, the quad normal, the basis, or the projected extent is degenerate.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,
