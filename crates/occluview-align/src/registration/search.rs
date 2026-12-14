@@ -2,11 +2,13 @@
 //! landmarks and surface shape, seat every start, and rank the seated poses by
 //! read evidence.
 
+use std::time::Instant;
+
 use super::evidence;
 use super::seat;
 use super::seat::{seat, Meet, Probe, Schedule, Target};
-use super::starts;
 use super::solve;
+use super::starts;
 use super::starts::{apart, shortlist, Described, Start, Starts};
 use super::surface::{self, Layout, ReadScan};
 use super::{SeatedPose, SearchResult};
@@ -14,7 +16,6 @@ use crate::{
     AlignmentInput, CandidateEvidence, Completion, Metric, MissingReason, NormalPolicy,
     RefinementTermination, Rigid, SearchControl, SearchProfile, SearchSettings, SeedOrigin,
 };
-use std::time::Instant;
 
 /// Fine spacing floor in millimeters; a larger surface gets a wider one.
 const FINE_MM: f64 = 0.3;
@@ -399,7 +400,8 @@ impl Search<'_> {
             start.pose.inverse(),
             meet,
         );
-        let mut found = evidence::combine_readings(&forward, &backward, [self.moving.area, self.fixed.area]);
+        let mut found =
+            evidence::combine_readings(&forward, &backward, [self.moving.area, self.fixed.area]);
         if let Some(trend) =
             evidence::size_trend(&self.moving_seat, fixed, start.pose, SIZE_REACH, meet)
         {

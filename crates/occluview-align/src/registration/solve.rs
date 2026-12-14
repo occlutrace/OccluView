@@ -1,7 +1,8 @@
 //! Dense rigid and point-to-plane solves used by the search.
 
-use crate::Rigid;
 use glam::{DMat3, DQuat, DVec3};
+
+use crate::Rigid;
 
 /// First diagonal load, added as a share of each diagonal entry.
 const DAMPING: f64 = 1e-9;

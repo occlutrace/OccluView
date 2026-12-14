@@ -43,4 +43,10 @@ pub use rigid::Rigid;
 pub use sample::bounds_of;
 pub use search::search_alignment;
 pub use search_control::SearchControl;
-pub use search_result::*;
+pub use search_result::{
+    AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
+    CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason, FamilyEvidence,
+    InputCheck, InputField, MeshInput, Metric, MissingReason, NormalPolicy, PointPair,
+    RefinementTermination, RegionPolicy, ResidualSummary, SearchProfile, SearchProvenance,
+    SearchSettings, SearchWork, SeedOrigin,
+};

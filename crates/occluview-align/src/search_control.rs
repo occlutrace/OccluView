@@ -30,7 +30,7 @@ impl SearchControl {
         self.cancel.cancel();
     }
 
-    /// Cancellation first, then the lesser of this lifetime's allowance and `wall_limit`.
+    /// Cancellation first, then `min(wall_limit, caller_limit)`.
     pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)
@@ -60,7 +60,6 @@ impl SearchControl {
                 memory_bytes: SURFACE_MEMORY_BYTES,
                 input_triangles: usize::MAX,
                 input_vertices: usize::MAX,
-                ..GeometryLimits::default()
             },
         )
     }

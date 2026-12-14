@@ -1,6 +1,6 @@
-//! Result types for scan-to-scan registration, in millimetres.
+//! Input and result types for scan-to-scan registration, in millimetres.
 //!
-//! A pose corrects the snapshotted moving frame; missing evidence is never zero.
+//! A pose corrects the snapshotted moving frame; missing evidence is explicit, never zero.
 
 use crate::{FitRejection, Rigid, Soup};
 use glam::{DAffine3, DVec3};
@@ -31,7 +31,7 @@ pub enum Completion {
     Cancelled,
     /// One scan had no eligible area.
     NoUsableSurface,
-    /// Input exceeded a size limit, so validation stopped.
+    /// Input exceeded a size limit; validation and search did not run.
     ResourceLimit,
 }
 
@@ -112,9 +112,9 @@ impl<T> Default for Metric<T> {
 pub enum InputCheck {
     /// Every scalar was checked.
     Complete,
-    /// Validation stopped early.
+    /// Validation did not finish.
     Partial {
-        /// Scalars checked before the search ended.
+        /// Scalars checked before validation stopped.
         checked: usize,
         /// Scalars supplied in total.
         total: usize,
@@ -216,7 +216,8 @@ pub struct ResidualSummary {
 pub struct CandidateEvidence {
     /// Eligible surface area of each scan in square mm, moving then fixed.
     pub eligible_area_mm2: Metric<[f64; 2]>,
-    /// Whether each scan was read on its triangles or an even cloud, moving then fixed.
+    /// Whether each scan was measured on its triangles (true) or an even cloud
+    /// (false), moving then fixed.
     pub original_surface_exact: [bool; 2],
     /// Share of each eligible area seated within 0.2 mm, moving then fixed.
     pub coverage_02: Metric<[f64; 2]>,
@@ -246,7 +247,7 @@ pub struct CandidateEvidence {
     pub rival_gap: Metric<f64>,
     /// RMS over probes that did not seat the pose over those that did, floored at 0.02 mm.
     pub holdout_ratio: Metric<f64>,
-    /// Largest centre drift (mm) and turn (degrees) when each eighth of the surface is left out.
+    /// Largest center drift (mm) and turn (degrees) when each eighth of the surface is left out.
     pub jackknife_mm_deg: Metric<[f64; 2]>,
     /// Common area of both directions with a falloff by standoff; the ranking objective.
     pub score: Metric<f64>,
@@ -268,17 +269,19 @@ pub enum SearchProfile {
     /// All seed families with full verification.
     #[default]
     Standard,
-    /// The neighbourhood of the given placements only; never Verified.
+    /// Only the caller's seeds and landmarks (identity when no seed is given),
+    /// with no look-alike or principal-frame starts; never Verified.
     Local,
 }
 
-/// Which surface may match.
+/// Which triangles may match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum RegionPolicy {
     /// Every unmasked triangle.
     #[default]
     AllEligible,
-    /// Only the caller's reference region.
+    /// Currently selects every unmasked triangle, like `AllEligible`; there is
+    /// no separate region input.
     ReferenceRoi,
 }
 
@@ -291,7 +294,7 @@ pub struct SearchSettings {
     pub profile: SearchProfile,
     /// Returned pose cap, effective range 1 through 5.
     pub top_k: usize,
-    /// Which surface may match.
+    /// Which triangles may match.
     pub reference_regions: RegionPolicy,
     /// Wall allowance including validation.
     pub wall_limit: Duration,
@@ -308,7 +311,7 @@ pub struct FamilyEvidence {
     pub retained: u32,
 }
 
-/// Completed work; elapsed wall time is not part of the deterministic result.
+/// Completed work counts; elapsed wall time is reported but not reproducible.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SearchWork {
     /// Counts per seed family.
