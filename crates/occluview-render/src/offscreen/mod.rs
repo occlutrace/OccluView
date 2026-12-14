@@ -42,7 +42,7 @@ pub struct Offscreen {
     renderer: Renderer,
     adapter_result: AdapterResult,
     mesh_bind_group: wgpu::BindGroup,
-    /// Cached group-2 fallback: white 1x1 base plus the inert contact texel.
+    /// Cached group-2 fallback: white 1x1 base, its sampler and the inert contact-field texel.
     texture_bind_group: wgpu::BindGroup,
 }
 
@@ -57,11 +57,12 @@ impl Offscreen {
         Err(RenderError::Surface(message))
     }
 
-    /// Create a headless fallback renderer; [`RenderError::NoAdapter`] without an adapter.
+    /// Create a headless renderer on the forced fallback adapter.
     ///
     /// # Errors
     ///
-    /// Returns an error when no adapter is available or the renderer cannot be initialized.
+    /// Returns [`RenderError::NoAdapter`] when no fallback adapter is available and
+    /// [`RenderError::Surface`] when the device or pipelines cannot be created.
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))

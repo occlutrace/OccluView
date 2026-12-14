@@ -42,8 +42,8 @@ impl PreparedScene {
                     .mesh
                     .texture()
                     .map(|texture| GpuTexture::upload(renderer, device, queue, texture));
-                let contact = source.contact.as_ref().map(|source| {
-                    EntryContact::upload(renderer, device, queue, source, texture.as_ref())
+                let contact = source.contact.as_ref().map(|paint| {
+                    EntryContact::upload(renderer, device, queue, paint, texture.as_ref())
                 });
                 PreparedSceneEntry {
                     mesh,
