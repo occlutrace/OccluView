@@ -10,7 +10,7 @@ use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::error::RenderError;
 use crate::sculpt_cursor::{
-    cylinder_geometry, SculptBrushUniform, SculptToolUniform, SculptToolVertex,
+    unit_tube_geometry, SculptBrushUniform, SculptToolUniform, SculptToolVertex,
 };
 
 use super::{
@@ -345,7 +345,7 @@ impl Renderer {
 
         // Every tool shape draws this unit-cylinder profile; the tool shader
         // derives the visible shape from `tool.shape`.
-        let (tool_vertices, tool_indices) = cylinder_geometry();
+        let (tool_vertices, tool_indices) = unit_tube_geometry();
         let (sculpt_tool_cone_buffer, sculpt_tool_cone_vertex_bytes) = upload_sculpt_tool_buffer(
             &device,
             &queue,

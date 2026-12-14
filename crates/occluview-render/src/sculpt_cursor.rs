@@ -175,8 +175,8 @@ const IDENTITY: [f32; 16] = [
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct SculptToolVertex {
-    pub(crate) position: [f32; 3],
-    pub(crate) normal: [f32; 3],
+    position: [f32; 3],
+    normal: [f32; 3],
 }
 
 pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
@@ -198,7 +198,8 @@ pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
-pub(crate) fn cylinder_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
+/// Vertices and indices of the open unit tube shared by every tool profile.
+pub(crate) fn unit_tube_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
     let mut vertices = Vec::with_capacity(SEGMENTS * 4);
     let mut indices = Vec::with_capacity(SEGMENTS * 6);
     for segment in 0..SEGMENTS {
