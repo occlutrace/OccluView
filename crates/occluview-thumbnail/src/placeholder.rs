@@ -1,6 +1,6 @@
 //! Deterministic fallback thumbnails: a neutral, CPU-only studio cube on a
 //! transparent background when a file cannot be rendered.
-//! [`PlaceholderKind::Corrupt`] adds a "!" badge for a recognised format that
+//! [`PlaceholderKind::Corrupt`] adds a "!" badge for a recognized format that
 //! failed to decode. No GPU, filesystem, fonts, or platform APIs.
 
 // Bounded pixel-math casts and conventional short coordinate names.
@@ -31,8 +31,10 @@ const FACE_LEFT: [u8; 3] = [140, 146, 153];
 const BADGE_DISC: [u8; 3] = [84, 90, 99];
 const BADGE_GLYPH: [u8; 3] = [228, 231, 235];
 
+/// Horizontal half-width of the isometric hexagon at unit radius (sqrt(3)/2).
 const SQRT3_OVER_2: f32 = 0.866_025_4;
 
+/// Samples per axis for coverage antialiasing.
 const SUPERSAMPLE: usize = 3;
 
 /// RGBA placeholder with an opaque body and transparent background: the

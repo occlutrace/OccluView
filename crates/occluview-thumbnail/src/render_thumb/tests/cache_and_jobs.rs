@@ -459,13 +459,18 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
 
 #[test]
 fn stream_preflight_returns_only_format_and_cache_identity() {
-    let plan =
-        prepare_stream_thumbnail_render(Some("obj"), b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
-            .expect("supported thumbnail stream should produce a render plan");
+    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let plan = prepare_stream_thumbnail_render(Some("obj"), bytes)
+        .expect("supported thumbnail stream should produce a render plan");
     assert_eq!(
         plan.kind,
         occluview_formats::FormatKind::Obj,
         "preflight owns format inference; the request object owns the deadline"
+    );
+    assert_eq!(
+        plan.cache_key,
+        cache::ThumbnailStreamCacheKey::new(occluview_formats::FormatKind::Obj, bytes),
+        "preflight owns cache identity; the request object owns the deadline"
     );
 }
 
@@ -487,20 +492,20 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
     let mut paths = Vec::new();
 
     for index in 0..24 {
-        paths.push(write_mixed_folder_fixture(
+        paths.push(fixtures::write_mixed_folder_fixture(
             &format!("noise-{index}.txt"),
             b"not a mesh",
         ));
     }
-    paths.push(write_mixed_folder_fixture(
+    paths.push(fixtures::write_mixed_folder_fixture(
         "scan-a.obj",
         fixtures::colored_obj_cube().as_bytes(),
     ));
-    paths.push(write_mixed_folder_fixture(
+    paths.push(fixtures::write_mixed_folder_fixture(
         "scan-b.stl",
         &fixtures::binary_stl_cube(),
     ));
-    paths.push(write_mixed_folder_fixture(
+    paths.push(fixtures::write_mixed_folder_fixture(
         "scan-c.ply",
         fixtures::colored_ply_cube(),
     ));
@@ -540,30 +545,10 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
     assert_eq!(supported_count, 3);
 }
 
-pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
-    fs::write(&path, bytes).expect("write mixed folder fixture");
-    path
-}
-
-pub(super) fn assert_burst_thumbnail_visible(path: &Path, pixels: &[u8], spec: ThumbnailSpec) {
+fn assert_burst_thumbnail_visible(path: &Path, pixels: &[u8], spec: ThumbnailSpec) {
     let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);
-    assert_eq!(pixels.len(), pixel_count * 4);
-    let transparent = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] == 0)
-        .count();
-    let opaque = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] == 255)
-        .count();
+    let (transparent, opaque, _visible) = thumbnail_alpha_counts(pixels, spec);
+
     assert!(
         transparent > pixel_count / 16,
         "thumbnail should keep transparent background pixels for {} (transparent={transparent}, opaque={opaque})",

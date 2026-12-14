@@ -1,5 +1,3 @@
-use super::lock_recover;
-use super::super::{THUMBNAIL_INFLIGHT, ThumbnailAttempt, ThumbnailRequestKey};
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex};
@@ -7,6 +5,9 @@ use std::time::Instant;
 
 #[cfg(test)]
 use std::time::Duration;
+
+use super::lock_recover;
+use super::super::{THUMBNAIL_INFLIGHT, ThumbnailAttempt, ThumbnailRequestKey};
 
 pub(in crate::render_thumb) struct InflightThumbnail {
     state: Mutex<InflightThumbnailState>,
