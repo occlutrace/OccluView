@@ -15,6 +15,7 @@ pub struct MeshBuilder {
 
 /// Bytes charged per pushed vertex; must equal size_of::<Vertex>().
 const BYTES_PER_VERTEX: u64 = 36;
+
 /// Bytes charged per pushed index; must equal size_of::<u32>().
 const BYTES_PER_INDEX: u64 = 4;
 
@@ -30,7 +31,7 @@ impl MeshBuilder {
         Self::default()
     }
 
-    /// Finalize as a point cloud, ignoring any pushed indices.
+    /// Configure the builder to produce a point cloud, ignoring any pushed indices.
     #[inline]
     #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {
@@ -51,7 +52,8 @@ impl MeshBuilder {
         self
     }
 
-    /// Bound the geometry by the source size; over-budget pushes are dropped and `build` fails.
+    /// Bound the geometry by the source size; over-budget pushes are dropped and
+    /// finalization fails.
     #[inline]
     #[must_use]
     pub const fn from_input_of(mut self, input_bytes: usize) -> Self {
@@ -73,7 +75,8 @@ impl MeshBuilder {
     }
 
     /// Reserve space for `vertices` vertices and `indices` indices. The reservation
-    /// is not charged against the budget set by [`Self::from_input_of`].
+    /// is not charged against the budget set by [`Self::from_input_of`]; a caller
+    /// that derives the counts from file data must bound them itself.
     #[inline]
     #[must_use]
     pub fn reserve(mut self, vertices: usize, indices: usize) -> Self {
@@ -83,7 +86,7 @@ impl MeshBuilder {
     }
 
     /// Push a vertex and return its index. Over budget the vertex is dropped, the
-    /// last stored index is returned (0 when none is stored), and `build` fails.
+    /// last stored index is returned (0 when none is stored), and finalization fails.
     #[inline]
     pub fn push_vertex(&mut self, v: Vertex) -> u32 {
         if !self.within_budget(BYTES_PER_VERTEX) {
@@ -118,7 +121,8 @@ impl MeshBuilder {
                 continue;
             };
             let Some(slot) = first.get_mut(at) else {
-                // A triangle index the builder never produced; `Mesh::new` refuses it.
+                // A vertex index the builder did not produce; `build` and
+                // `build_for_preview` refuse it.
                 continue;
             };
             let wanted = key(*uv);
@@ -150,7 +154,7 @@ impl MeshBuilder {
         }
     }
 
-    /// Append one triangle; over the byte budget it is dropped and `build` fails.
+    /// Append one triangle; over the byte budget it is dropped and finalization fails.
     #[inline]
     pub fn push_triangle(&mut self, a: u32, b: u32, c: u32) {
         if !self.within_budget(BYTES_PER_INDEX * 3) {
