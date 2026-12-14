@@ -28,7 +28,7 @@ pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatEr
 pub struct LoadedMesh {
     /// Mesh geometry including any attached texture.
     pub mesh: Mesh,
-    /// Format detected from the extension and bytes.
+    /// Format kind the bytes were dispatched as.
     pub kind: FormatKind,
     /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,

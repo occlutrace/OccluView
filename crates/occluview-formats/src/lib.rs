@@ -1,7 +1,8 @@
 //! 3D file format readers and writers for OccluView meshes.
 //!
-//! Readers cover STL, PLY, OBJ, OFF and GLB; `.gltf` and 3MF are deferred. Units are
-//! reported, not applied. STL, PLY and OBJ honor [`MeshShading`].
+//! Readers cover STL, PLY, OBJ, OFF and GLB; `.gltf` and 3MF are deferred with
+//! [`FormatError::Deferred`]. Writers produce binary STL, binary little-endian PLY, OBJ
+//! and textured GLB. Units are reported, not applied. STL, PLY and OBJ honor [`MeshShading`].
 
 #![deny(unsafe_code)]
 // Test-only lint relaxation.

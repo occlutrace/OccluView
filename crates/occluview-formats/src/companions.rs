@@ -1,6 +1,7 @@
-//! Companion images for a mesh file: the image an OBJ reaches through `mtllib`/`map_Kd`, or the
-//! one a PLY names in a `TextureFile` comment; without one, a unique same-stem PNG or JPEG beside
-//! the mesh. A missing or undecodable image leaves the mesh usable.
+//! Companion images for a mesh file: the image an OBJ reaches through `mtllib`/`map_Kd`, or
+//! the one a PLY names in a `TextureFile` comment. Without a named image, one unique PNG or
+//! JPEG whose stem is the mesh stem, optionally followed by `_texture`, is read inside the mesh
+//! folder. A missing or undecodable image leaves the mesh usable.
 
 use std::path::{Path, PathBuf};
 
@@ -21,7 +22,8 @@ pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
-/// Find and decode the texture this mesh names beside itself; absent or undecodable images yield `Ok(None)`.
+/// Find and decode the texture this mesh names beside itself; an absent, unreadable,
+/// oversized, or undecodable image yields `Ok(None)`.
 /// # Errors
 /// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
 pub(crate) fn find(

@@ -1,4 +1,5 @@
-//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces.
+//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces. Tokens carry
+//! no byte position, so `FormatError::Malformed` reports offset 0.
 
 use glam::Vec3;
 
