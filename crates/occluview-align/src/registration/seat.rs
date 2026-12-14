@@ -151,8 +151,8 @@ pub(super) struct Seated {
 /// Probe under a pose: position, surface normal, offset along it, weight.
 type Pair = (DVec3, DVec3, f64, f64);
 
-/// Tukey biweight of `area` at `ratio` of the reach from the surface.
-fn tukey_weight(area: f64, ratio: f64) -> f64 {
+/// Tukey biweight of `area` at `ratio` of the cutoff distance.
+pub(super) fn tukey_weight(area: f64, ratio: f64) -> f64 {
     area * (1. - ratio * ratio).max(0.).powi(2)
 }
 
