@@ -172,7 +172,7 @@ impl SculptSession {
         })
     }
 
-    /// Whether the surviving faces cover the patch and every edge from the landing point is under `limit`.
+    /// Whether the surviving faces cover the patch and every edge from the landing point is at most `limit`.
     fn collapse_survivors_cover(&self, site: &CollapseSite, limit: f64, tolerance: f64) -> bool {
         let a = site.a;
         let b = site.b;
@@ -226,6 +226,8 @@ impl SculptSession {
             && merged.within(self.group_v(b), tolerance, None)
     }
 
+    /// Two faces and opposite corners `c` and `d` across `(a, b)` when the edge is two-face, both groups are
+    /// single-member live groups on one sheet component with common neighbors `{c, d}` and a manifold collapse.
     fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
         let a = site.a;
         let b = site.b;

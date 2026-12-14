@@ -8,7 +8,7 @@ use occluview_geometry::{average_duplicate_normal_group, facet_contributes_norma
 const NO_FACE_SLOT: u32 = u32::MAX;
 
 impl SculptSession {
-    /// Post-dab upkeep bounded to the dab footprint; returns the sorted dirty vertices.
+    /// Post-dab upkeep for the dab footprint and its one-ring normal neighbors; returns the sorted dirty vertices.
     pub(super) fn after_dab_maintenance(&mut self) -> Vec<u32> {
         let mut changed = std::mem::take(&mut self.region_candidates);
         changed.clear();
@@ -27,7 +27,7 @@ impl SculptSession {
             self.region_candidates = changed;
             return Vec::new();
         }
-        // Merges shorten the face list, so the ids past its end leave the grid first.
+        // Collapses shorten the face list, so the ids past its end leave the grid first.
         if self.rays.triangle_cells.len() > self.live_tris as usize {
             self.rays.drop_triangles(self.live_tris);
         }
@@ -109,7 +109,7 @@ impl SculptSession {
         }
         if !respan_triangles.is_empty() {
             respan_triangles.sort_unstable();
-            // Re-stamp only the triangles whose span changed; the cell size stays fixed for the stroke.
+            // Re-stamp only the triangles whose span changed; the cell size stays fixed for the session.
             self.rays
                 .update_triangles(&self.verts, &self.tris, &respan_triangles);
         }
@@ -322,7 +322,7 @@ impl SculptSession {
                     display_normals[offset + 2],
                 )
                 .normalize_or_zero();
-                // All faces filtered out leaves a zero normal, which shades as a spike.
+                // A zero display normal has no shading direction; fall back to the brush normal.
                 let normal = if normal.length_squared() > f32::EPSILON {
                     normal
                 } else {

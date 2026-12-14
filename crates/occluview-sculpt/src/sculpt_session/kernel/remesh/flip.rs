@@ -46,7 +46,7 @@ impl SculptSession {
         self.commit_flip_edge(plan, journal)
     }
 
-    /// Whether the four links stay one fan with `new_faces` replacing `t0` and `t1`.
+    /// Whether the four links stay one fan, the new diagonal `(c, d)` is unused, and `new_faces` replace `t0` and `t1`.
     #[expect(clippy::too_many_arguments, reason = "four corners, two face slots and the two replacement faces")]
     fn flip_result_is_manifold(
         &self,
@@ -358,7 +358,7 @@ impl SculptSession {
         true
     }
 
-    /// Flip every admissible footprint edge within the budget.
+    /// Flip admissible footprint edges up to `max_candidates_per_dab` within the budget.
     #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn flip_footprint(
         &mut self,
