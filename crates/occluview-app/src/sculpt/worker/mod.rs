@@ -27,6 +27,7 @@ use worker_loop::{panic_message, run_worker};
 mod queue;
 use queue::SculptCommandQueue;
 
+/// Ray samples admitted per open stroke; further samples are refused.
 const MAX_RAY_STEPS_PER_STROKE: usize = 4;
 /// Bound on queued commands; the last slot is reserved for Finish.
 const MAX_QUEUED_COMMANDS: usize = 64;
@@ -67,7 +68,7 @@ pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.clip_plane == b.clip_plane
 }
 
-// Rays coalesce within 1e-6 mm² origin distance and 1e-6 unit-direction dot.
+// Rays coalesce when local origins are within 1e-3 mm and normalized directions have a dot product of at least 1 - 1e-6.
 pub(crate) fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
@@ -103,6 +104,7 @@ enum SculptCommand {
     Finish,
 }
 
+/// State shared between the frame thread and the worker thread.
 struct WorkerState {
     shadow: Arc<RwLock<Vec<Vertex>>>,
     pick: Arc<RwLock<SculptPickState>>,
@@ -214,7 +216,7 @@ impl WorkerState {
         }
     }
 
-    /// Publish one local vertex and face patch to the UI thread.
+    /// Validate and queue one local vertex and face patch for the next frame.
     fn record_topology(&self, delta: SculptTopologyDelta) {
         let Ok(_publish) = self.publish_boundary.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -281,6 +283,7 @@ impl WorkerState {
         self.geometry_dirty.store(true, Ordering::Release);
     }
 
+    /// Queue touched vertex ids and dirty pick triangles; a touched overflow forces a full sync.
     fn record_touched(&self, touched: Vec<usize>, dirty_triangles: Vec<usize>) {
         let has_touched = !touched.is_empty();
         let Ok(_publish) = self.publish_boundary.lock() else {
@@ -343,6 +346,7 @@ impl WorkerState {
         }
     }
 
+    /// Block while the completion buffer is full; `false` when stopping or a lock is poisoned.
     fn push_completion(&self, completion: SculptCompletion) -> bool {
         let Ok(mut completions) = self.completions.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -434,7 +438,7 @@ impl WorkerState {
         self.full_sync.store(true, Ordering::Release);
     }
 
-    /// Non-blocking snapshot of the output queues; `Err` when a lock is busy.
+    /// Non-blocking drain of all output queues; `Err` when a lock is busy or poisoned (poison latches `WorkerStatePoisoned`).
     fn take_ordered_outputs(&self) -> Result<SculptOutputSnapshot, ()> {
         let _publish = match self.publish_boundary.try_lock() {
             Ok(publish) => publish,

@@ -30,7 +30,8 @@ impl Camera {
     /// Zoom around a screen point in pixels, keeping the point under the cursor
     /// fixed on screen; returns whether the height changed. Moves `target` only
     /// and leaves `orbit_pivot` in place. Non-positive or non-finite factors,
-    /// non-finite points and non-positive viewport sizes return `false`.
+    /// non-finite points and viewport sizes at or below `f32::EPSILON` return
+    /// `false`.
     #[expect(
         clippy::float_cmp,
         reason = "exact stored orthographic_height identity, not a tolerance check"

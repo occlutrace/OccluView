@@ -19,16 +19,21 @@ pub(crate) use search::register;
 pub(crate) struct SeatedPose {
     /// Correction of the moving scan's authored placement.
     pub pose: Rigid,
+    /// Seed family that proposed the start.
     pub origin: SeedOrigin,
     /// Ordinal of the start within its seed family.
     pub proposal: u32,
+    /// Evidence measured for the seated pose.
     pub evidence: CandidateEvidence,
+    /// Why seating ended.
     pub termination: RefinementTermination,
 }
 
+/// Outcome of one registration search.
 #[derive(Default)]
 pub(crate) struct SearchResult {
-    /// Best first; never empty when both surfaces are usable and the search reached its starts.
+    /// Best first; empty only when a scan has no usable surface or the search
+    /// stopped before its starts.
     pub found: Vec<SeatedPose>,
     /// Why the search stopped early; `None` when every stage ran.
     pub stopped: Option<Completion>,
@@ -40,7 +45,8 @@ pub(crate) struct SearchResult {
     pub examined: Vec<(SeedOrigin, u32)>,
     /// Seating rounds taken over all starts.
     pub rounds: u64,
-    /// Whether each scan's triangles face one way across shared edges, moving then fixed; unknown when unindexed.
+    /// Whether each scan's indexed triangles have coherent winding and a usable
+    /// normal frame, moving then fixed; unknown when unindexed.
     pub coherent: [Option<bool>; 2],
     /// Why the landmark fit was refused, when landmarks were given.
     pub landmark_rejection: Option<FitRejection>,

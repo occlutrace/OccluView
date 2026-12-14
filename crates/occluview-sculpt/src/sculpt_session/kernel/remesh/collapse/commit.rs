@@ -2,39 +2,45 @@ use super::*;
 
 impl SculptSession {
     /// Apply a validated collapse; the plan passed every geometry check.
-    #[allow(clippy::too_many_lines)]
     pub(super) fn commit_collapse_edge(
         &mut self,
         plan: CollapsePlan,
         journal: &mut TopoJournal,
     ) -> bool {
-        let CollapsePlan {
-            survivor,
-            retired,
-            survivor_raw,
-            retired_raw,
-            survivor_target,
-            survivor_material,
-            rewires,
-            removals,
-        } = plan;
+        self.relocate_collapsed_groups(&plan, journal);
+        self.rewrite_collapsed_faces(&plan.rewires, journal);
+        self.remove_collapsed_faces(&plan.removals, journal);
+        let scope = self.collapsed_affected_groups(&plan);
+        self.rebuild_collapsed_rows(&plan, &scope);
+        self.retire_collapsed_group(&plan, &scope, journal);
+        true
+    }
+
+    fn relocate_collapsed_groups(&mut self, plan: &CollapsePlan, journal: &mut TopoJournal) {
         // Relocate both slots in the brush grid first: later maintenance and undo
         // read these cells.
-        self.record_stroke_vertex(survivor_raw);
-        self.record_stroke_vertex(retired_raw);
-        self.set_v(survivor_raw, survivor_target);
-        self.set_v(retired_raw, survivor_target);
-        if let Some(material) = survivor_material {
-            self.set_group_material(journal, survivor, material);
-            if self.reference_wall_mm[retired as usize].is_nan() {
-                self.reference_wall_mm[survivor as usize] = f32::NAN;
+        self.record_stroke_vertex(plan.survivor_raw);
+        self.record_stroke_vertex(plan.retired_raw);
+        self.set_v(plan.survivor_raw, plan.survivor_target);
+        self.set_v(plan.retired_raw, plan.survivor_target);
+        if let Some(material) = plan.survivor_material {
+            self.set_group_material(journal, plan.survivor, material);
+            if self.reference_wall_mm[plan.retired as usize].is_nan() {
+                self.reference_wall_mm[plan.survivor as usize] = f32::NAN;
             } else {
-                self.inherit_wall_reading(survivor, survivor, retired);
+                self.inherit_wall_reading(plan.survivor, plan.survivor, plan.retired);
             }
         }
-        self.brush_grid.relocate(survivor, survivor_target);
-        self.brush_grid.relocate(retired, survivor_target);
-        for (face, before, after) in &rewires {
+        self.brush_grid.relocate(plan.survivor, plan.survivor_target);
+        self.brush_grid.relocate(plan.retired, plan.survivor_target);
+    }
+
+    fn rewrite_collapsed_faces(
+        &mut self,
+        rewires: &[(u32, [u32; 3], [u32; 3])],
+        journal: &mut TopoJournal,
+    ) {
+        for (face, before, after) in rewires {
             let offset = *face as usize * 3;
             self.tris[offset..offset + 3].copy_from_slice(after);
             self.topology.rewrite_triangle(
@@ -51,7 +57,10 @@ impl SculptSession {
                 after: *after,
             });
         }
-        for removal in &removals {
+    }
+
+    fn remove_collapsed_faces(&mut self, removals: &[CollapseRemoval], journal: &mut TopoJournal) {
+        for removal in removals {
             let rem_off = removal.slot as usize * 3;
             journal.push_rewire(topology_journal::TopoRewire {
                 tri: removal.slot,
@@ -81,43 +90,52 @@ impl SculptSession {
             self.live_tris = removal.last;
             journal.live_tris = removal.last;
         }
+    }
+
+    fn corner_groups(&self, corners: &[u32; 3]) -> [u32; 3] {
+        [
+            self.topology.group_of(corners[0]),
+            self.topology.group_of(corners[1]),
+            self.topology.group_of(corners[2]),
+        ]
+    }
+
+    fn collapsed_affected_groups(&self, plan: &CollapsePlan) -> Vec<u32> {
         // Retire the group: consumers gate on the bitmap and emptied rows, not the
         // grid. Rows are not journaled, replay derives them.
-        let group_triple = |session: &Self, raw: &[u32; 3]| -> [u32; 3] {
-            [
-                session.topology.group_of(raw[0]),
-                session.topology.group_of(raw[1]),
-                session.topology.group_of(raw[2]),
-            ]
-        };
-        let mut affected: Vec<u32> = vec![retired];
-        for (_, before, after) in &rewires {
-            for &group in group_triple(self, before)
+        let mut affected: Vec<u32> = vec![plan.retired];
+        for (_, before, after) in &plan.rewires {
+            for &group in self
+                .corner_groups(before)
                 .iter()
-                .chain(group_triple(self, after).iter())
+                .chain(self.corner_groups(after).iter())
             {
                 if !affected.contains(&group) {
                     affected.push(group);
                 }
             }
         }
-        for removal in &removals {
-            for &group in group_triple(self, &removal.removed_corners)
+        for removal in &plan.removals {
+            for &group in self
+                .corner_groups(&removal.removed_corners)
                 .iter()
-                .chain(group_triple(self, &removal.tail_corners).iter())
+                .chain(self.corner_groups(&removal.tail_corners).iter())
             {
                 if !affected.contains(&group) {
                     affected.push(group);
                 }
             }
         }
+        affected
+    }
+
+    fn rebuild_collapsed_rows(&mut self, plan: &CollapsePlan, scope: &[u32]) {
         // Every affected corner needs new neighbor and edge rows, retired group included.
-        let scope = affected;
-        for &group in &scope {
+        for &group in scope {
             let mut row = self.topology.incident_or_empty(group);
-            for (face, before, after) in &rewires {
-                let before_groups = group_triple(self, before);
-                let after_groups = group_triple(self, after);
+            for (face, before, after) in &plan.rewires {
+                let before_groups = self.corner_groups(before);
+                let after_groups = self.corner_groups(after);
                 if before_groups.contains(&group) && !after_groups.contains(&group) {
                     row.retain(|&t| t != *face);
                 } else if after_groups.contains(&group)
@@ -127,12 +145,12 @@ impl SculptSession {
                     row.push(*face);
                 }
             }
-            for removal in &removals {
+            for removal in &plan.removals {
                 if removal.slot == removal.last {
                     row.retain(|&t| t != removal.slot);
                     continue;
                 }
-                let in_moved = group_triple(self, &removal.tail_corners).contains(&group);
+                let in_moved = self.corner_groups(&removal.tail_corners).contains(&group);
                 // Drop both slots: the removed slot takes new content, the tail dies.
                 row.retain(|&t| t != removal.slot && t != removal.last);
                 if in_moved && !row.contains(&removal.slot) {
@@ -141,11 +159,18 @@ impl SculptSession {
             }
             Self::set_incident_row(&mut self.topology, group, row);
         }
-        Self::refresh_neighbor_rows(&mut self.topology, &scope);
-        self.group_retired[retired as usize] = true;
+        Self::refresh_neighbor_rows(&mut self.topology, scope);
+    }
+
+    fn retire_collapsed_group(
+        &mut self,
+        plan: &CollapsePlan,
+        scope: &[u32],
+        journal: &mut TopoJournal,
+    ) {
+        self.group_retired[plan.retired as usize] = true;
         self.retired_groups += 1;
-        journal.push_retired(retired);
-        self.topo_touched.extend_from_slice(&scope);
-        true
+        journal.push_retired(plan.retired);
+        self.topo_touched.extend_from_slice(scope);
     }
 }

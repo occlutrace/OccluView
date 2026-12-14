@@ -1,8 +1,17 @@
-//! Mutable sculpt session over one mesh: brush topology, raycast, sparse undo, rollback, wall reserve.
+//! Mutable sculpt session over one welded triangle mesh.
+//!
+//! A session owns live vertex positions in millimeters (`f32` storage, `f64`
+//! evaluation), brush and display normals, the brush and ray indices, and the
+//! stroke undo record with its topology journal. One stroke is
+//! [`SculptSession::start_stroke`], any number of dabs, then
+//! [`SculptSession::end_stroke`]; [`SculptSession::restore_topo`] replays or
+//! inverts the returned record. Brush counters are thread-local and shared by
+//! every session on a thread; `&self` readers see only that thread's values.
 
-use glam::DVec3;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
+
+use glam::DVec3;
 
 pub use crate::TipStamp;
 
@@ -12,6 +21,10 @@ pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 /// Same dose expressed in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
+/// Minimum item count before a loop switches to the parallel path.
+#[cfg(feature = "parallel")]
+pub(crate) const PAR_FLOOR: usize = 8192;
+
 mod grid;
 mod guards;
 mod history;
@@ -19,16 +32,14 @@ mod kernel;
 mod live_trace;
 mod material;
 mod ray_buckets;
-mod sdf;
+mod wall;
 mod session;
 mod sheet;
-#[cfg(feature = "parallel")]
-pub(crate) use kernel::PAR_FLOOR;
 use ray_buckets::TriBuckets;
-use sdf::WallProbe;
+use wall::WallProbe;
 use sheet::SpineSample;
 /// Thread-local dab counters, so `SculptSession` stays `Sync` under `&self`.
-pub(super) mod diag {
+mod diag {
     use super::DabDiagnostics;
     use std::cell::Cell;
 
@@ -120,9 +131,9 @@ impl DabDiagnostics {
     }
 }
 
-pub(crate) use live_trace::LiveKinematics;
+use live_trace::LiveKinematics;
 pub use live_trace::{LiveTrace, SCULPT_LIVE_KERNEL};
-pub use session::StrokeRecord;
+pub use history::StrokeRecord;
 mod stroke;
 pub use stroke::tip_dab_spacing_mm;
 mod visible_ray;
@@ -164,9 +175,9 @@ impl BrushMode {
 /// One brush dab and the parameters that shape it.
 #[derive(Clone, Copy)]
 pub struct Dab {
-    /// Brush center in mesh-local millimetres.
+    /// Brush center in mesh-local millimeters.
     pub center: DVec3,
-    /// Falloff radius in mesh-local millimetres.
+    /// Falloff radius in mesh-local millimeters.
     pub radius: f64,
     /// Requested intensity from 0 to 1; each brush clamps it.
     pub strength: f64,
@@ -214,6 +225,7 @@ impl PartialOrd for RegionQueueEntry {
     }
 }
 
+// Min-heap on `distance`; equal distances pop the lower group id first.
 impl Ord for RegionQueueEntry {
     fn cmp(&self, other: &Self) -> Ordering {
         other
@@ -225,32 +237,17 @@ impl Ord for RegionQueueEntry {
 
 /// Outcome of one pointer step along a stroke.
 pub struct StrokePathResult {
-    /// Endpoint position and surface normal in mesh-local millimetres; `None` on a miss.
+    /// Endpoint position and surface normal in mesh-local millimeters; `None` on
+    /// a miss, a broken sweep or a missing hit face.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,
-    /// Whether the call reached the pointer's end rather than breaking early.
+    /// Always `true`; a cancelled call returns `None` from the cancellable entry point instead of a result.
     pub complete: bool,
     /// Topology edits committed during this step.
     pub topo: TopoSlice,
     /// Counters and measurements for this step.
     pub live: LiveTrace,
-}
-
-/// Hermite smoothstep from 0 to 1 as `t` goes 0 to `edge`; a non-positive edge returns 1 for positive `t`.
-fn smoothstep(edge: f64, t: f64) -> f64 {
-    if edge <= 0.0 {
-        return if t > 0.0 { 1.0 } else { 0.0 };
-    }
-    let s = (t / edge).clamp(0.0, 1.0);
-    s * s * (3.0 - 2.0 * s)
-}
-
-fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
-    match sheet {
-        Some(normal) if normal.dot(view) > 0.0 => -1.0,
-        _ => 1.0,
-    }
 }
 
 fn triangle_cross(points: [DVec3; 3]) -> DVec3 {
@@ -280,37 +277,10 @@ fn stored_position(position: DVec3) -> DVec3 {
     )
 }
 
-/// Möller–Trumbore, front and back faces; returns t along the ray.
-fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
-    let e1 = b - a;
-    let e2 = c - a;
-    let pv = dir.cross(e2);
-    let det = e1.dot(pv);
-    if det.abs() < 1e-12 {
-        return None;
-    }
-    let inv = 1.0 / det;
-    let tv = orig - a;
-    let u = tv.dot(pv) * inv;
-    if !(-1e-9..=1.0 + 1e-9).contains(&u) {
-        return None;
-    }
-    let qv = tv.cross(e1);
-    let v = dir.dot(qv) * inv;
-    if v < -1e-9 || u + v > 1.0 + 1e-9 {
-        return None;
-    }
-    let t = e2.dot(qv) * inv;
-    if t > 1e-9 {
-        Some(t)
-    } else {
-        None
-    }
-}
-
 /// Kernel state for sculpting one welded mesh, including undo and topology.
 pub struct SculptSession {
-    /// Live vertex positions, interleaved xyz in millimetres.
+    /// Live vertex positions, interleaved xyz in millimeters. Direct writes bypass
+    /// undo and the brush grid; use the session methods.
     pub verts: Vec<f32>,
     /// Material coordinate each vertex stands for; safety is measured from it.
     reference_verts: Vec<f32>,
@@ -433,22 +403,15 @@ pub struct SculptSession {
     dab_added_parents: Vec<(u32, u32, u32)>,
 }
 
-impl SculptSession {
-    fn rebuild_brush_grid(&mut self, cell_size: f64) {
-        let origin = self.brush_grid.origin();
-        let topology = &self.topology;
-        let verts = &self.verts;
-        self.brush_grid = GroupGrid::build_with_cell_size(
-            (0..topology.group_count() as u32).map(|group| {
-                let vertex = topology.representative(group) as usize * 3;
-                DVec3::new(
-                    verts[vertex] as f64,
-                    verts[vertex + 1] as f64,
-                    verts[vertex + 2] as f64,
-                )
-            }),
-            origin,
-            cell_size,
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_starts_the_gain_floor_at_one_thousand_permille() {
+        assert_eq!(
+            DabDiagnostics::new().encode(),
+            [0, 0, 0, 0, 0, 1000, 0, 0, 0, 0]
         );
     }
 }

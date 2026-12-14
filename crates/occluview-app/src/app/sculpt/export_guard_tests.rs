@@ -1,12 +1,7 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
 use super::super::*;
-use super::lifecycle_tests::app_with_a_live_stroke;
+use super::test_support::app_with_a_live_stroke;
 
 #[test]
 fn every_export_path_refuses_while_a_stroke_is_in_flight() {

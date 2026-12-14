@@ -1,10 +1,11 @@
+use std::mem::size_of;
+
 use crate::clipping::ClipPlane;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::sculpt_cursor::{SculptBrushUniform, SculptToolUniform};
-use std::mem::size_of;
 
 /// Camera uniform layout (group 0, binding 0).
-pub(crate) fn camera_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+pub(super) fn camera_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview camera layout"),
         entries: &[wgpu::BindGroupLayoutEntry {
@@ -19,6 +20,7 @@ pub(crate) fn camera_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout
         }],
     })
 }
+
 /// Per-mesh uniform layout (group 1).
 pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -36,6 +38,7 @@ pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     })
 }
 
+/// Sculpt brush uniform layout; group 3 of the Sculpt feedback pass.
 pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview sculpt brush layout"),
@@ -52,6 +55,7 @@ pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     })
 }
 
+/// Sculpt tool uniform layout; group 1 of the Sculpt tool pass.
 pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview sculpt tool layout"),
@@ -68,7 +72,8 @@ pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupL
     })
 }
 
-/// Clip plane uniform layout (group 3).
+/// Clip plane uniform layout; group 3 in the mesh pass and group 2 in the
+/// Sculpt feedback and Sculpt tool passes.
 pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview clip plane layout"),

@@ -1,3 +1,10 @@
+//! Load the mesh for one preview scene from a file or a byte slice.
+//!
+//! Inputs at or below the format's full-fidelity byte budget go to the canonical
+//! reader first and larger inputs try the fast thumbnail surrogate first. When
+//! the preferred reader yields no mesh, the other reader runs before the error
+//! surfaces.
+
 use super::PreviewSceneState;
 use super::render::prepared_scene_sources;
 use crate::ShellError;
@@ -14,9 +21,12 @@ use occluview_thumbnail::fidelity::{
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
 use std::path::Path;
 
+/// Vertical field of view used to frame a new preview scene, in radians.
 const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
 
 impl PreviewSceneState {
+    /// Load `path` into a scene; the file length chooses the reader. Returns
+    /// `ShellError::Platform` when the metadata cannot be read.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
@@ -29,6 +39,7 @@ impl PreviewSceneState {
         Self::from_scene(single_mesh_scene(mesh))
     }
 
+    /// Load `bytes`, inferring the format from `extension` and the leading content.
     pub(crate) fn from_bytes(extension: Option<&str>, bytes: &[u8]) -> Result<Self, ShellError> {
         let kind = infer_thumbnail_format(extension, bytes)?;
         let mesh = load_preview_mesh_from_bytes_kind(kind, bytes)?;
@@ -58,44 +69,38 @@ fn single_mesh_scene(mesh: Mesh) -> Scene {
     scene
 }
 
+/// Try the preferred reader first and fall back to the other one on failure or miss.
+fn load_preview_mesh(
+    prefer_full_fidelity: bool,
+    read_full: impl FnOnce() -> Result<Mesh, ShellError>,
+    read_fast: impl FnOnce() -> Option<Mesh>,
+) -> Result<Mesh, ShellError> {
+    if prefer_full_fidelity {
+        return match read_full() {
+            Ok(mesh) => Ok(mesh),
+            Err(error) => read_fast().ok_or(error),
+        };
+    }
+    match read_fast() {
+        Some(mesh) => Ok(mesh),
+        None => read_full(),
+    }
+}
+
 fn load_preview_mesh_from_file(path: &Path, byte_len: u64) -> Result<Mesh, ShellError> {
-    if preview_prefers_full_fidelity_parse(path, byte_len) {
-        match read_file(path) {
-            Ok(mesh) => return Ok(mesh),
-            Err(error) => {
-                if let Some(mesh) = try_read_fast_thumbnail_mesh_from_file(path) {
-                    return Ok(mesh);
-                }
-                return Err(error.into());
-            }
-        }
-    }
-
-    if let Some(mesh) = try_read_fast_thumbnail_mesh_from_file(path) {
-        return Ok(mesh);
-    }
-
-    Ok(read_file(path)?)
+    load_preview_mesh(
+        preview_prefers_full_fidelity_parse(path, byte_len),
+        || read_file(path).map_err(ShellError::from),
+        || try_read_fast_thumbnail_mesh_from_file(path),
+    )
 }
 
 fn load_preview_mesh_from_bytes_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, ShellError> {
-    if preview_prefers_full_fidelity_kind(kind, bytes.len() as u64) {
-        match dispatch_by_kind(kind, bytes) {
-            Ok(mesh) => return Ok(mesh),
-            Err(error) => {
-                if let Some(mesh) = try_read_fast_thumbnail_mesh_for_kind(kind, bytes) {
-                    return Ok(mesh);
-                }
-                return Err(error.into());
-            }
-        }
-    }
-
-    if let Some(mesh) = try_read_fast_thumbnail_mesh_for_kind(kind, bytes) {
-        return Ok(mesh);
-    }
-
-    Ok(dispatch_by_kind(kind, bytes)?)
+    load_preview_mesh(
+        preview_prefers_full_fidelity_kind(kind, bytes.len() as u64),
+        || dispatch_by_kind(kind, bytes).map_err(ShellError::from),
+        || try_read_fast_thumbnail_mesh_for_kind(kind, bytes),
+    )
 }
 
 fn preview_prefers_full_fidelity_parse(path: &Path, byte_len: u64) -> bool {
@@ -166,6 +171,10 @@ f 1 2 3
             "fixture should cover an 800 KiB OBJ; got {} bytes",
             obj.len()
         );
+        assert!(
+            dispatch_by_kind(FormatKind::Obj, &obj).is_err(),
+            "fixture must be beyond the canonical OBJ reader so the surrogate path runs"
+        );
 
         let state = PreviewSceneState::from_bytes(Some("obj"), &obj);
 
@@ -182,6 +191,10 @@ f 1 2 3
             obj.len() >= 800 * 1024,
             "fixture should cover an 800 KiB OBJ; got {} bytes",
             obj.len()
+        );
+        assert!(
+            dispatch_by_kind(FormatKind::Obj, &obj).is_err(),
+            "fixture must be beyond the canonical OBJ reader so the surrogate path runs"
         );
 
         let state = PreviewSceneState::from_bytes(None, &obj);

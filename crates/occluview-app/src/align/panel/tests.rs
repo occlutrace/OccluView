@@ -75,7 +75,7 @@ fn panel_controls(
 ) -> Vec<(String, bool)> {
     use crate::align::align_drag::DragConstraint;
     use crate::align::align_tool::AlignTool;
-    use crate::align::align_worker::AlignSettings;
+    use crate::align::settings::AlignSettings;
 
     let tool = AlignTool::default();
     let mut settings = AlignSettings::default();

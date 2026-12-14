@@ -55,11 +55,15 @@ const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9
 
 /// Largest edge in pixels that a thumbnail or preview frame may render.
 pub(super) const MAX_OFFSCREEN_EDGE: u32 = 2048;
+
 const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
+
 const ERROR_SUCCESS: u32 = 0;
 const ERROR_FILE_NOT_FOUND: u32 = 2;
+
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
 static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
+
 static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
@@ -125,12 +129,17 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
     }
 
     fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
-        if flock.as_bool() {
-            SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
-        } else {
-            SERVER_LOCKS.fetch_sub(1, Ordering::AcqRel);
-        }
+        lock_server(flock.as_bool());
         Ok(())
+    }
+}
+
+/// Add or remove one server lock.
+fn lock_server(flock: bool) {
+    if flock {
+        SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
+    } else {
+        SERVER_LOCKS.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -208,3 +217,6 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
         S_FALSE
     }
 }
+
+#[cfg(test)]
+mod tests;

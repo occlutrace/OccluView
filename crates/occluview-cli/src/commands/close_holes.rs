@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use crate::export;
 use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
 
+/// Parse `--limit-mm` as a finite, positive rim perimeter cap in millimeters.
 pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
     let limit: f32 = arguments.parse().context("--limit-mm must be a number")?;
     if !limit.is_finite() || limit <= 0.0 {
@@ -13,8 +14,9 @@ pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
     Ok(limit)
 }
 
-/// `close-holes <file> -o out.stl [--limit-mm N]` - run Close Holes headlessly
-/// and print the resulting edit report.
+/// `close-holes <file> -o out.stl [--limit-mm N]`: close holes over the whole
+/// mesh, write the repaired mesh in the output extension's format, and print the
+/// edit report. An existing output is replaced; a symlink at the output is followed.
 pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
     let Some(input) = take_file_or_usage(args, "close-holes")? else {
         return Ok(());
@@ -23,8 +25,8 @@ pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Resu
     let mut limit_mm: Option<f32> = None;
     while let Some(arg) = args.next() {
         match arg.to_str() {
-            Some("-o" | "--output") => {
-                output = Some(take_path_argument(args, "-o")?);
+            Some(flag @ ("-o" | "--output")) => {
+                output = Some(take_path_argument(args, flag)?);
             }
             Some("--limit-mm") => {
                 limit_mm = Some(parse_limit_mm(&take_utf8_argument(args, "--limit-mm")?)?);

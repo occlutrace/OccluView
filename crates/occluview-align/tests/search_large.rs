@@ -9,16 +9,21 @@
     clippy::print_stdout
 )]
 mod support;
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
 use glam::{DQuat, DVec3};
+use serde::Deserialize;
+use serde_json::json;
+
 use occluview_align::{
     search_alignment, CancelFlag, Completion, Confidence, Rigid, SearchControl, SearchSettings,
 };
-use serde::Deserialize;
-use serde_json::json;
-use std::collections::HashMap;
-use std::time::{Duration, Instant};
-use support::identity::request_sha256;
-use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
+
+use support::{
+    alignment_input, arch, identity::request_sha256, metrics, operators, SyntheticMesh,
+};
 
 /// Lower bounds on the triangle count of each case, and the
 /// `original_surface_exact` value expected for both scans; `grow_to`

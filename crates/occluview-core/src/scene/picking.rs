@@ -1,5 +1,6 @@
-use super::{Scene, SceneMesh, SceneMeshId};
 use glam::Vec3;
+
+use super::{Scene, SceneMesh, SceneMeshId};
 
 /// Triangle hit by a world-space ray.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,7 +18,7 @@ pub struct ScenePickHit {
 }
 
 impl Scene {
-    /// Nearest visible triangle along a world-space ray.
+    /// Hit point on the nearest visible triangle along a world-space ray.
     #[must_use]
     pub fn pick_ray(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
@@ -25,13 +26,21 @@ impl Scene {
 
     /// Nearest visible triangle along a world-space ray, with hit details.
     ///
-    /// Returns `None` for a non-finite origin or direction, a zero-length direction, or no visible triangle.
+    /// Returns `None` for a non-finite origin or direction, a zero-length
+    /// direction, or no visible triangle.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
-        self.pick_ray_hit_with(origin, direction, |_| true)
+        let direction = normalized_ray(origin, direction)?;
+        self.meshes
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.visible && !entry.mesh.is_point_cloud())
+            .filter_map(|(layer_index, entry)| pick_mesh_ray(layer_index, entry, origin, direction))
+            .min_by(|left, right| left.distance.total_cmp(&right.distance))
     }
 
-    /// Pick a visible triangle on one layer, ignoring every other layer, so a nearer scan cannot steal the placement.
+    /// Pick a visible triangle on one layer, ignoring every other layer, so a
+    /// nearer scan cannot steal the placement.
     ///
     /// Returns `None` for an unknown layer id, a hidden or point-cloud layer, a
     /// non-finite origin or direction, or a zero-length direction.
@@ -42,10 +51,7 @@ impl Scene {
         direction: Vec3,
         layer_id: SceneMeshId,
     ) -> Option<ScenePickHit> {
-        let direction = direction.normalize_or_zero();
-        if !origin.is_finite() || direction.length_squared() <= f32::EPSILON {
-            return None;
-        }
+        let direction = normalized_ray(origin, direction)?;
         let (layer_index, entry) = self
             .meshes
             .iter()
@@ -54,50 +60,33 @@ impl Scene {
         if !entry.visible || entry.mesh.is_point_cloud() {
             return None;
         }
-        pick_mesh_ray(layer_index, entry, origin, direction, &|_| true)
-    }
-
-    fn pick_ray_hit_with<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<ScenePickHit>
-    where
-        K: Fn(Vec3) -> bool,
-    {
-        let direction = direction.normalize_or_zero();
-        if !origin.is_finite() || direction.length_squared() <= f32::EPSILON {
-            return None;
-        }
-
-        self.meshes
-            .iter()
-            .enumerate()
-            .filter(|(_, entry)| entry.visible && !entry.mesh.is_point_cloud())
-            .filter_map(|(layer_index, entry)| {
-                pick_mesh_ray(layer_index, entry, origin, direction, &keep)
-            })
-            .min_by(|left, right| left.distance.total_cmp(&right.distance))
+        pick_mesh_ray(layer_index, entry, origin, direction)
     }
 }
 
-fn pick_mesh_ray<K>(
+/// Unit ray direction, or `None` for a non-finite origin or a zero or non-finite direction.
+fn normalized_ray(origin: Vec3, direction: Vec3) -> Option<Vec3> {
+    let direction = direction.normalize_or_zero();
+    if !origin.is_finite() || direction.length_squared() <= f32::EPSILON {
+        return None;
+    }
+    Some(direction)
+}
+
+fn pick_mesh_ray(
     layer_index: usize,
     entry: &SceneMesh,
     origin: Vec3,
     direction: Vec3,
-    keep: &K,
-) -> Option<ScenePickHit>
-where
-    K: Fn(Vec3) -> bool,
-{
+) -> Option<ScenePickHit> {
     let inverse = entry.transform.inverse();
     let local_origin = inverse.transform_point3(origin);
     let local_direction = inverse.transform_vector3(direction);
-    let transform = entry.transform;
     let (triangle_index, local_point) =
         entry
             .mesh
-            .pick_ray_local(local_origin, local_direction, |local| {
-                keep(transform.transform_point3(local))
-            })?;
-    let point = transform.transform_point3(local_point);
+            .pick_ray_local(local_origin, local_direction, |_| true)?;
+    let point = entry.transform.transform_point3(local_point);
     let distance = (point - origin).dot(direction);
     Some(ScenePickHit {
         layer_index,

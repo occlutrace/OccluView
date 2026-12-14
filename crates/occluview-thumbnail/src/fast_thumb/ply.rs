@@ -308,7 +308,11 @@ fn read_scalar_f32(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<
 
 fn read_scalar_u8(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<u8, FormatError> {
     let value = read_scalar_f32(row, field, endian)?;
-    Ok(value.round().clamp(0.0, 255.0) as u8)
+    Ok(if matches!(field.ty, ScalarType::Float | ScalarType::Double) {
+        (value.clamp(0.0, 1.0) * 255.0).round() as u8
+    } else {
+        value.round().clamp(0.0, 255.0) as u8
+    })
 }
 
 fn scalar_bytes(row: &[u8], field: PlyScalarField) -> Result<&[u8], FormatError> {

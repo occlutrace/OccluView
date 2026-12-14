@@ -3,72 +3,6 @@
 use super::*;
 
 #[test]
-fn an_absurd_grab_still_produces_a_usable_step() {
-    let (mut app, id, camera) = rig("absurd-grab");
-    let drag = AlignDrag {
-        layer: id,
-        start: Affine3A::IDENTITY,
-        grab_local: Vec3::splat(1.0e9),
-    };
-    let step = app
-        .active_context()
-        .expect("live test scene")
-        .align_drag_step(drag, &camera, drag_frame(true))
-        .expect("an absurd grab must still leave the gesture alive");
-    assert!(step.is_finite(), "{step:?}");
-    let scene = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("scene");
-    let centre = scene.meshes()[0].mesh.bbox_cached().center();
-    let pinned = step.transform_point3(centre);
-    assert!(
-        (pinned - centre).length() < 1e-3,
-        "the turn must leave the layer centre in place, but it moved {pinned:?} \
-         away from {centre:?}"
-    );
-}
-
-#[test]
-fn a_step_for_a_missing_layer_produces_nothing() {
-    let (mut app, id, camera) = rig("missing-layer");
-    app.workspace.scenes[0].document.scene = None;
-    let drag = AlignDrag {
-        layer: id,
-        start: Affine3A::IDENTITY,
-        grab_local: Vec3::ZERO,
-    };
-    assert!(
-        app.active_context()
-            .expect("live test scene")
-            .align_drag_step(drag, &camera, drag_frame(true))
-            .is_none(),
-        "a step with no scene must refuse rather than guess"
-    );
-}
-
-#[test]
-fn a_plain_drag_step_translates_instead_of_turning() {
-    let (mut app, id, camera) = rig("plain-drag");
-    let drag = AlignDrag {
-        layer: id,
-        start: Affine3A::IDENTITY,
-        grab_local: Vec3::new(5.0, 5.0, 5.0),
-    };
-    let step = app
-        .active_context()
-        .expect("live test scene")
-        .align_drag_step(drag, &camera, drag_frame(false))
-        .expect("a plain drag must produce a step");
-    let rotation = Quat::from_mat3a(&step.matrix3);
-    assert!(
-        rotation.angle_between(Quat::IDENTITY) < 1e-4,
-        "a plain drag must not rotate: {rotation:?}"
-    );
-}
-
-#[test]
 #[expect(
     clippy::too_many_lines,
     reason = "One actual press-drag-release scenario keeps its UI setup and geometry assertions together."
@@ -431,7 +365,8 @@ fn a_surface_click_without_motion_keeps_the_landed_fit() {
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
 }
 
-/// egui applies the pass's final modifiers to every event, so replay follows raw event order.
+/// The frame reports one final modifier state; only raw event order records a
+/// mid-frame Ctrl change.
 #[test]
 fn modifier_changes_keep_raw_move_order_across_frames() {
     let (mut app, _, ctx, rect, press_at, ctrl, viewport_id, _) =

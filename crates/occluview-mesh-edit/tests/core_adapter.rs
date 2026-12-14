@@ -1,6 +1,7 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits, repair, and sculpt commits.
 
-// Fixtures use expect for setup; exact float comparisons pin bit-preserving buffer round trips.
+// Fixtures use expect for setup and result checks; vertex equality compares
+// f32 positions, normals and UVs without tolerance.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use glam::Vec3;
@@ -316,6 +317,38 @@ fn core_invert_orientation_is_an_app_facing_mesh_edit() {
 }
 
 #[test]
+fn core_fill_holes_closes_a_tetrahedron_and_keeps_the_name() {
+    // The only rim is a real triangular hole; disable the scan-border guard.
+    let mesh = Mesh::new(
+        Some("open tetrahedron".into()),
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 1.0),
+        ],
+        vec![0, 2, 1, 0, 1, 3, 1, 2, 3],
+    )
+    .expect("a tetrahedron with one face missing");
+
+    let output = fill_holes_in_mesh(
+        &mesh,
+        None,
+        MeshEditOptions {
+            compact_vertices: true,
+            protect_scan_border: false,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("whole-mesh fill through core");
+
+    assert_eq!(output.report.input_triangles, 3);
+    assert_eq!(output.report.filled_holes, 1);
+    assert_eq!(output.report.output_triangles, 4);
+    assert_eq!(output.mesh.name(), Some("open tetrahedron"));
+}
+
+#[test]
 fn core_face_edit_wrappers_reject_point_clouds() {
     let cloud = Mesh::point_cloud(Some("cloud".into()), vec![vertex_at(0.0, 0.0, 0.0)]);
     let selection = FaceSelection::new(Vec::new());
@@ -444,6 +477,8 @@ fn sculpt_commit_preserves_authored_vertex_rows_at_coincident_positions() {
     .expect("valid source preserves imported normals");
     source.set_texture(MeshTexture::new(1, 1, vec![12, 34, 56, 255]));
 
+    // Control: the generic constructor averages normals at coincident positions;
+    // only the sculpt path keeps the authored rows.
     let generic = Mesh::new(None, authored.clone(), indices.clone())
         .expect("generic mesh repair remains available");
     assert_eq!(generic.vertices()[0].normal, generic.vertices()[1].normal);

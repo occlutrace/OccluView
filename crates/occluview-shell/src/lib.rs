@@ -13,8 +13,6 @@ mod preview_canvas;
 mod preview_menu;
 mod preview_scene;
 mod shell_contract;
-#[cfg(test)]
-mod shell_contract_tests;
 #[cfg(any(test, all(windows, feature = "diagnostic-logs")))]
 mod shell_diagnostics;
 #[cfg(windows)]

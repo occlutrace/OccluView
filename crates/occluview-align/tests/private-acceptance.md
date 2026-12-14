@@ -21,8 +21,8 @@ patient identifiers, dates, or other case metadata. IDs must be unique.
 Each case declares `moving` and `fixed` assets. An asset has a corpus-relative
 `file` and an explicit positive `scale_to_mm`. Paths cannot be absolute, use
 parent traversal, contain symlinks, or resolve outside the corpus. The scale is
-an explicit corpus-owner decision; the harness never infers units from the
-scene size or changes coordinates automatically. The production format reader
+an explicit corpus-owner decision; the harness applies it to every vertex and
+never infers units from the scene size. The production format reader
 parses each file from the same owned byte buffer whose SHA-256 contributes to
 the receipt.
 
@@ -62,7 +62,8 @@ The exact keys are `truth.rotation_xyzw`, `truth.translation_mm`,
 requires 3 to 128 control landmarks. `truth` is the correction that maps the
 moving scan onto the fixed scan, in the same sense as `AlignmentCandidate::pose`.
 For `not_verified`, the keys are `maximum_confidence` and `required_reason`.
-`validate_manifest` enforces the 3..=128 range at private_acceptance.rs:333 and the direction in `pose_result` at lines 533-543.
+`validate_manifest` enforces the landmark range, and `pose_result` applies the
+pose to every moving control landmark.
 
 Confidence values are `weak`, `ambiguous`, `probable`, and `verified`. A
 `not_verified` case names one manifest `required_reason` from
