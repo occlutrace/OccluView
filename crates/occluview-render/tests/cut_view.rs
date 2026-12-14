@@ -82,6 +82,15 @@ fn green_cap_pixels(pixels: &[u8]) -> usize {
         .count()
 }
 
+fn count_lit_pixels(pixels: &[u8]) -> usize {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count()
+}
+
 /// Clips a triangle with plane normal `+Y` at distance 0.
 #[test]
 fn cut_triangle_discard_removes_pixels() {
@@ -98,12 +107,7 @@ fn cut_triangle_discard_removes_pixels() {
         test_render_deadline(),
     ))
     .expect("full render");
-    let full_visible = full_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let full_visible = count_lit_pixels(&full_pixels);
 
     // Fragments below the plane (world Y < 0) are discarded.
     let clip = ClipPlane::new([0.0, 1.0, 0.0], 0.0);
@@ -116,12 +120,7 @@ fn cut_triangle_discard_removes_pixels() {
             deadline: test_render_deadline(),
         }))
         .expect("cut render");
-    let cut_visible = cut_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let cut_visible = count_lit_pixels(&cut_pixels);
 
     assert!(
         cut_visible < full_visible * 3 / 4,
@@ -142,12 +141,7 @@ fn cut_triangle_discard_removes_pixels() {
             deadline: test_render_deadline(),
         }))
         .expect("identity");
-    let identity_visible = identity_pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let identity_visible = count_lit_pixels(&identity_pixels);
     assert_eq!(
         identity_visible, full_visible,
         "disabled clip plane did not match unclipped render"
@@ -173,12 +167,7 @@ fn cut_triangle_capped_renders() {
     }))
     .expect("cut render");
 
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(non_bg > 0, "capped cut rendered nothing visible");
 }
 
@@ -337,11 +326,6 @@ fn render_cut_view_end_to_end() {
         test_render_deadline(),
     ))
     .expect("render_cut_view");
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(non_bg > 0, "render_cut_view produced nothing visible");
 }

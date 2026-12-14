@@ -130,6 +130,19 @@ pub(crate) fn camera_looking_at_origin() -> GpuCamera {
     )
 }
 
+/// Perspective camera on the z axis, aspect matching the 96x64 test viewport.
+pub(crate) fn camera_at(eye_z: f32) -> GpuCamera {
+    let eye = Vec3::new(0.0, 0.0, eye_z);
+    let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let proj = glam::camera::rh::proj::directx::perspective(
+        45.0_f32.to_radians(),
+        96.0 / 64.0,
+        0.1,
+        100.0,
+    );
+    GpuCamera::new(view, proj, Vec3::new(0.0, 0.0, eye_z.signum()), eye)
+}
+
 /// Identity model with `tint` and `opacity` applied.
 pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     GpuMeshUniform {
