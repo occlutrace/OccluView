@@ -367,6 +367,7 @@ fn constructor_populates_read_only_bbox_cache() {
     )
     .expect("valid");
 
+    assert!(mesh.bbox_is_cached(), "the constructor must fill the cache");
     assert_eq!(mesh.bbox(), mesh.bbox_uncached());
 }
 
