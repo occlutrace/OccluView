@@ -333,7 +333,10 @@ impl SculptSession {
                     }
                     let mut mean = 0.0;
                     for &neighbor in ring {
-                        mean += amount[neighbor as usize];
+                        // Groups outside this dab's footprint carry no amount for it.
+                        if self.snapshot_stamp[neighbor as usize] == self.snapshot_generation {
+                            mean += amount[neighbor as usize];
+                        }
                     }
                     mean /= ring.len() as f64;
                     let here = amount[group as usize];
