@@ -235,7 +235,7 @@ fn near_plane_source_vertex_is_snapped_to_one_rim_identity() {
 #[test]
 fn miss_and_tangent_contact_are_typed_failures() {
     let mut miss = request();
-    miss.center.x = 3.0;
+    miss.center.x = -3.0;
     assert!(matches!(
         clip_bridge_open(&closed_cube(), miss),
         Err(BridgeSplitError::NoIntersection)
@@ -252,7 +252,7 @@ fn miss_and_tangent_contact_are_typed_failures() {
 #[test]
 fn plane_past_the_positive_side_of_the_mesh_is_reported_as_a_miss() {
     let mut miss = request();
-    miss.center.x = -3.0;
+    miss.center.x = 3.0;
     assert!(matches!(
         clip_bridge_open(&closed_cube(), miss),
         Err(BridgeSplitError::NoIntersection)

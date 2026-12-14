@@ -152,6 +152,11 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
         "an invalid inner contour cannot disappear into an outer lid"
     );
     assert_eq!(result.triangle_count(), source_faces + 2);
+    let new_cap_faces = &result.indices.as_chunks::<3>().0[source_faces..];
+    assert_eq!(new_cap_faces.len(), 2);
+    assert!(new_cap_faces.iter().flatten().all(|&index| {
+        result.vertices[index as usize].position[0] >= 8.0
+    }));
     let alias_after_index = result
         .vertices
         .iter()
