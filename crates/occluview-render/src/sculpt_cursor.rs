@@ -132,11 +132,11 @@ pub(crate) fn sculpt_footprint_field(
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptToolUniform {
-    /// Column-major model matrix that places and scales the tube.
+    /// Column-major model matrix that places, scales and rotates the tube.
     pub model: [f32; 16],
     /// Body color; only RGB is read.
     pub color: [f32; 4],
-    /// Peak shell opacity in `0.0..=1.0`; `0` discards every fragment.
+    /// Shell opacity; `0` or less discards every fragment.
     pub opacity: f32,
     /// Profile code: `0` cone, `1` cylinder, `2` knife.
     pub shape: u32,
