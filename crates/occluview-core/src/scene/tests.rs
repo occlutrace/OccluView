@@ -1,6 +1,6 @@
 use super::*;
 use crate::mesh::{Mesh, MeshTexture, Vertex};
-use crate::test_support::{simple_triangle_mesh, two_triangle_mesh};
+use crate::test_support::{quad_mesh, simple_triangle_mesh, two_triangle_mesh};
 use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
 use glam::{Affine3A, Vec3};
 use std::sync::Arc;
@@ -215,6 +215,33 @@ fn scene_bbox_empty_scene() {
 }
 
 #[test]
+fn scene_bbox_covers_rotated_layer_corners() {
+    let mut scene = Scene::new();
+    scene.add(
+        SceneMesh::new(quad_mesh(None).expect("valid square mesh"))
+            .with_transform(Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_4)),
+    );
+
+    let bbox = scene.bbox();
+
+    assert!(
+        (bbox.max.x - std::f32::consts::SQRT_2).abs() < 1e-5,
+        "max.x = {}",
+        bbox.max.x
+    );
+    assert!(
+        (bbox.max.y - std::f32::consts::SQRT_2).abs() < 1e-5,
+        "max.y = {}",
+        bbox.max.y
+    );
+    assert!(
+        (bbox.min.x + std::f32::consts::SQRT_2).abs() < 1e-5,
+        "min.x = {}",
+        bbox.min.x
+    );
+}
+
+#[test]
 fn pick_ray_hits_visible_triangle_surface() {
     let mut s = Scene::new();
     s.add(SceneMesh::new(
@@ -324,6 +351,62 @@ fn pick_ray_ignores_hidden_meshes() {
 
     let hit = hit.expect("expected visible hit");
     assert!(hit.z.abs() < 1e-5, "hit={hit}");
+}
+
+#[test]
+fn picking_rejects_non_finite_or_zero_length_rays() {
+    let mut scene = Scene::new();
+    let layer = scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
+    let layer_id = scene.meshes()[layer].id();
+    let origin = Vec3::new(0.25, 0.25, 10.0);
+
+    for direction in [
+        Vec3::ZERO,
+        Vec3::new(f32::INFINITY, 0.0, 0.0),
+        Vec3::new(f32::NAN, 0.0, -1.0),
+    ] {
+        assert!(
+            scene.pick_ray_hit(origin, direction).is_none(),
+            "direction={direction:?}"
+        );
+        assert!(
+            scene
+                .pick_layer_ray_hit(origin, direction, layer_id)
+                .is_none(),
+            "direction={direction:?}"
+        );
+    }
+
+    let origin = Vec3::new(f32::NAN, 0.25, 10.0);
+    assert!(scene.pick_ray_hit(origin, Vec3::NEG_Z).is_none());
+    assert!(scene
+        .pick_layer_ray_hit(origin, Vec3::NEG_Z, layer_id)
+        .is_none());
+}
+
+#[test]
+fn picking_ignores_point_cloud_layers() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
+    let cloud = SceneMesh::new(Mesh::point_cloud(
+        None,
+        vec![Vertex::at(Vec3::new(0.25, 0.25, 5.0))],
+    ));
+    let cloud_id = cloud.id();
+    scene.add(cloud);
+
+    let origin = Vec3::new(0.25, 0.25, 10.0);
+    let hit = scene
+        .pick_ray_hit(origin, Vec3::NEG_Z)
+        .expect("the triangle layer is pickable");
+    assert_eq!(hit.layer_index, 0);
+    assert!(scene
+        .pick_layer_ray_hit(origin, Vec3::NEG_Z, cloud_id)
+        .is_none());
 }
 
 #[test]
