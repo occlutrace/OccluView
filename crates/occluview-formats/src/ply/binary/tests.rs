@@ -411,3 +411,17 @@ fn face_unknown_list_properties_are_consumed() {
     let mesh = read_le(&parsed).expect("valid");
     assert_eq!(mesh.triangle_count(), 2);
 }
+
+#[test]
+fn binary_non_finite_vertex_coordinate_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n".to_vec();
+    bytes.extend_from_slice(&f32::NAN.to_le_bytes());
+    bytes.extend_from_slice(&0.0_f32.to_le_bytes());
+    bytes.extend_from_slice(&0.0_f32.to_le_bytes());
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a non-finite coordinate");
+    assert!(
+        error.to_string().contains("not finite"),
+        "unexpected refusal: {error}"
+    );
+}
