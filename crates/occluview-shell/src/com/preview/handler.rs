@@ -102,6 +102,9 @@ pub struct PreviewHandler {
 }
 
 impl PreviewHandler {
+    /// Create a handler with no staged source.
+    ///
+    /// The object counts toward `DllCanUnloadNow` until it is dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {

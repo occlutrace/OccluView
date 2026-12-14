@@ -92,3 +92,21 @@ fn query_registry_dword(hkey: HKEY, value_name: PCWSTR) -> Option<u32> {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{preview_theme_from_apps_use_light_theme, PreviewTheme};
+
+    #[test]
+    fn a_missing_apps_use_light_theme_value_means_light() {
+        assert_eq!(
+            preview_theme_from_apps_use_light_theme(Some(true)),
+            PreviewTheme::Light
+        );
+        assert_eq!(preview_theme_from_apps_use_light_theme(None), PreviewTheme::Light);
+        assert_eq!(
+            preview_theme_from_apps_use_light_theme(Some(false)),
+            PreviewTheme::Dark
+        );
+    }
+}

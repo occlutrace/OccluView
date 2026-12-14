@@ -14,9 +14,9 @@ fn pixel_byte_len(width: u32, height: u32) -> Option<u32> {
     width.checked_mul(height)?.checked_mul(4)
 }
 
-/// Build a 32bpp top-down BGRA `HBITMAP` from straight RGBA8 pixels; the caller
-/// owns the handle. Returns a failure `HRESULT` for a zero dimension or a pixel
-/// length that does not match the dimensions.
+/// Build a 32bpp top-down BGRA `HBITMAP` from RGBA8 pixels; the caller owns the
+/// handle. Alpha is copied unchanged. Returns a failure `HRESULT` for a zero
+/// dimension or a pixel length that does not match the dimensions.
 pub(super) fn pixels_to_hbitmap(
     pixels: &[u8],
     width: u32,

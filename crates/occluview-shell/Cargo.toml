@@ -3,7 +3,7 @@
 # x86_64-pc-windows-msvc.
 [package]
 name = "occluview-shell"
-description = "Windows COM shell extension for OccluView — out-of-process 3D thumbnails."
+description = "Windows COM shell extension for OccluView: Explorer thumbnails and preview pane."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
