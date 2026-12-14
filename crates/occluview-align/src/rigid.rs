@@ -226,4 +226,19 @@ mod tests {
         let broken = Rigid::new(DQuat::IDENTITY, DVec3::new(f64::NAN, 0.0, 0.0));
         assert!(!broken.is_finite());
     }
+
+    #[test]
+    fn a_non_finite_rotation_component_is_reported() {
+        for component in 0..4 {
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                let mut values = [0.0; 4];
+                values[component] = bad;
+                let broken = Rigid {
+                    rotation: DQuat::from_array(values),
+                    translation: DVec3::ZERO,
+                };
+                assert!(!broken.is_finite());
+            }
+        }
+    }
 }

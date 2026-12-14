@@ -12,14 +12,19 @@ use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
 
+/// Descriptor radii of the two scales, in cloud spacings.
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
 
+/// Most points per cloud whose nearest description is searched.
 const ASKED_PER_SIDE: usize = 4_000;
 
+/// Most matches kept from a description comparison.
 const MATCH_LIMIT: usize = 6_000;
 
+/// Most look-alike motions returned for seating.
 const MOTION_LIMIT: usize = 12;
 
+/// Largest number of probes compared when measuring the distance between poses.
 const COMPARED: usize = 512;
 
 /// A motion to seat, in the work frame.
@@ -360,5 +365,12 @@ mod tests {
         shortlist(&mut starts, &probes, 1., 2);
         let kept: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
         assert_eq!(kept, [30., 20.]);
+    }
+
+    #[test]
+    fn apart_is_zero_without_probes() {
+        let first = Rigid::new(DQuat::IDENTITY, DVec3::ZERO);
+        let second = Rigid::new(DQuat::IDENTITY, DVec3::new(1., 0., 0.));
+        assert_eq!(apart(&first, &second, &[]), 0.);
     }
 }
