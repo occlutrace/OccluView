@@ -39,6 +39,20 @@ fn flip_uses_group_ids_then_journals_raw_vertices() {
 }
 
 #[test]
+fn a_stood_down_dab_reports_zero_remesh_ops() {
+    let mut session = grid_session(8, 0.5, 0.0);
+    session.start_stroke();
+    select_all(&mut session);
+    let cycle_dab = centered_dab(2.4, BrushMode::Smooth, 0.0);
+    session.isotropic_cycle(&cycle_dab, &RemeshPolicy::standard(), 0.3);
+    assert!(session.dab_topo_ops > 0, "the setup cycle must split");
+    session.topo_budget_open = false;
+    session.dab(&centered_dab(2.4, BrushMode::Smooth, 0.2));
+    assert_eq!(session.live_kin.remesh_ops, 0);
+    assert_eq!(session.dab_topo_ops, 0);
+}
+
+#[test]
 fn split_and_collapse_keep_rows_and_exact_history() {
     let (verts, tris) = four_by_four_grid_mesh();
     let mut session = SculptSession::new(verts.clone(), tris.clone()).expect("valid mesh fixture");
