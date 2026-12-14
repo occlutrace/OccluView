@@ -66,7 +66,8 @@ impl SculptSession {
             .fold(f64::INFINITY, f64::min)
     }
 
-    /// Length-weighted mean stamp weight along the swept path; zero when the path has no length.
+    /// Length-weighted mean stamp weight at `point` over the swept path; zero when the
+    /// path has no length.
     pub(super) fn path_mean_stamp(&self, point: DVec3, radius: f64) -> f64 {
         let mut stamped = 0.0;
         let mut length = 0.0;
