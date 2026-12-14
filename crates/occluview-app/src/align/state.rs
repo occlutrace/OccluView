@@ -1,4 +1,5 @@
-//! Per-scene state for Align Scans: tool, worker, settings, caches, markings, overlay and drag.
+//! Per-scene state for Align Scans: tool, worker, settings, fit bookkeeping, caches,
+//! markings, overlay and drag.
 
 use crate::align::brush::AlignBrush;
 use crate::align::drag::DragConstraint;
@@ -49,7 +50,8 @@ pub(crate) struct AlignState {
     pub(crate) ghosted: Vec<SceneMeshId>,
 }
 
-/// Scene inputs one fit depends on; a result is applied only while they still match.
+/// Scene inputs a fit and the map it authorizes depend on; a result is applied
+/// only while they still match.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FitKey {
     /// Document content revision.

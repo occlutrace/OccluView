@@ -31,20 +31,29 @@ pub(crate) struct WorldPair {
 }
 
 /// Inputs a measurement depends on; equal keys may reuse a cached map.
+/// The job's settings must agree with `influence_radius_bits` and `orientation`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MeasureKey {
+    /// Moving mesh geometry id and pose key.
     pub(crate) moving: (u64, u64),
+    /// Identity of the fixed surface.
     pub(crate) fixed: SurfaceKey,
+    /// Markings revision that shaped the moving-side mask.
     pub(crate) mask: u64,
     /// The reach, in raw bits so the key compares exactly.
     pub(crate) influence_radius_bits: u64,
+    /// Sign convention of the measured deviation.
     pub(crate) orientation: Orientation,
 }
 
+/// Identity of the fixed surface: mesh geometry id, pose key, and markings revision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SurfaceKey {
+    /// Mesh geometry id.
     pub(crate) geometry: u64,
+    /// Hash of the world pose.
     pub(crate) pose: u64,
+    /// Markings revision that shaped the fixed mask.
     pub(crate) markings: u64,
 }
 
@@ -489,10 +498,15 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
 /// Results kept between Measure jobs, each tagged with the inputs it depends on.
 #[derive(Default)]
 struct WorkerCache {
+    /// Fixed surface index, rebuilt when its key changes.
     surface: Option<(SurfaceKey, SurfaceIndex)>,
+    /// Raw deviation map; the statistics come from it.
     measured: Option<(MeasureKey, DeviationMap)>,
+    /// Softened display copy; the colors come from it.
     shown: Option<(MeasureKey, DeviationMap)>,
+    /// Statistics with the tolerance bits they were computed for.
     summary: Option<(MeasureKey, u64, DeviationStats)>,
+    /// Observability estimate for the cached map.
     seen: Option<(MeasureKey, Option<Observability>)>,
 }
 

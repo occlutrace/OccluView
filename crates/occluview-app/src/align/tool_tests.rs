@@ -76,9 +76,9 @@ fn a_click_on_another_layer_completes_the_first_pair() {
 fn a_completed_pair_keeps_each_half_on_its_own_layer() {
     let [a, b, _] = ids();
     let mut tool = armed();
-    // Click the fixed side first; the pair must still store moving-first.
     tool.click(point(a, Vec3::ZERO));
     tool.click(point(b, Vec3::X));
+    // Start the second pair from the fixed side; it must still store moving-first.
     tool.click(point(b, Vec3::Y));
     tool.click(point(a, Vec3::Z));
 
