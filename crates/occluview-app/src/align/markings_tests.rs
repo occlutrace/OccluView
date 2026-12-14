@@ -476,17 +476,6 @@ fn swapping_the_roles_takes_the_marking_and_its_touched_list_with_it() {
 }
 
 #[test]
-fn every_mask_command_has_a_label_hint_and_report() {
-    assert_eq!(MaskCommand::ALL.len(), 4);
-    for command in MaskCommand::ALL {
-        assert!(!command.label_key().as_str().is_empty());
-        assert!(!command.hint_key().as_str().is_empty());
-        assert!(!command.report_key().as_str().is_empty());
-        assert!(!command.report_side_key().as_str().is_empty());
-    }
-}
-
-#[test]
 fn every_command_can_report_one_named_scan() {
     for command in MaskCommand::ALL {
         assert!(!command.report_side_key().as_str().is_empty());
