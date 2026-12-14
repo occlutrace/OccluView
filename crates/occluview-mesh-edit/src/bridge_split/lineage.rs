@@ -1,5 +1,4 @@
-//! Source lineage for clipped bridge parts; each emitted triangle corner maps to the
-//! canonical corner or edge it came from.
+//! Source lineage for clipped bridge parts; each corner maps to its canonical corner or edge.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,8 +17,7 @@ pub(super) enum LineageKey {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) struct VertexLineage {
     pub(super) key: LineageKey,
-    /// True when the corner fan or edge lineage is unreliable: a duplicate face
-    /// or a non-manifold edge.
+    /// True when the corner fan or edge lineage is unreliable: duplicate face or non-manifold edge.
     pub(super) ambiguous: bool,
 }
 
@@ -35,6 +33,9 @@ pub(super) struct SourceLineage<'a> {
     pub(super) edge_lineages: Vec<VertexLineage>,
 }
 
+/// Build source lineage for every corner and edge of `topology`. Duplicate faces mark
+/// corner fans ambiguous; edges with an incident duplicate face or over two incident
+/// faces are ambiguous, and non-manifold edges mark the corner fans at both endpoints.
 pub(super) fn build_source_lineage(
     topology: &CanonicalTopology,
 ) -> Result<SourceLineage<'_>, BridgeSplitError> {
@@ -70,7 +71,8 @@ pub(super) fn build_source_lineage(
         {
             ambiguous_edges.insert(edge);
         }
-        // A fan cluster can span a non-manifold edge, so mark the corner fans at both edge endpoints ambiguous.
+        // A fan cluster can span a non-manifold edge, so mark the corner fans at both
+        // edge endpoints ambiguous.
         if incident_faces.len() > 2 {
             for &(_, face) in incident_faces {
                 for corner in 0..3 {

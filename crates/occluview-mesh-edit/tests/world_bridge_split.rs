@@ -11,12 +11,14 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
-    bridge_split_mesh_in_world, mesh_edit_buffers_from_mesh, normalize_bridge_split_input,
-    validate_bridge_split_part, BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError,
-    CoreBridgeSplitResult,
+    bridge_split_mesh_in_world, bridge_split_prepared_mesh_in_world, mesh_edit_buffers_from_mesh,
+    normalize_bridge_split_input, prepare_bridge_split_source, validate_bridge_split_part,
+    BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult,
 };
 
 use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
@@ -175,6 +177,7 @@ fn large_translation_is_recentered_before_f32_kernel_storage() {
         .expect("translated split");
     assert!(result.report.parts_closed);
 
+    // One f32 ULP at the 2_000_000 mm translation magnitude.
     assert!((world_gap(&result, transform, center, Vec3::X) - 0.05).abs() <= 0.125);
     let local_positive_min = result
         .part_a
@@ -235,6 +238,7 @@ fn large_well_conditioned_uniform_scale_does_not_degenerate_normals() {
         .expect("large uniform scale split");
     assert!(result.report.parts_closed);
 
+    // One f32 ULP at the 100_000_000 mm coordinate magnitude.
     assert!((world_gap(&result, transform, Vec3::ZERO, Vec3::X) - 32.0).abs() <= 8.0);
     assert_winding_matches_normals(&result.part_a);
     assert_winding_matches_normals(&result.part_b);
@@ -404,6 +408,33 @@ fn explicit_texture_is_preserved_even_when_every_uv_is_zero() {
     assert!(result.report.parts_closed);
     assert!(result.part_a.texture().is_some());
     assert!(result.part_b.texture().is_some());
+}
+
+#[test]
+fn prepared_source_is_reusable_for_a_second_placement() {
+    let source = Arc::new(textured_cube());
+    let prepared =
+        prepare_bridge_split_source(Arc::clone(&source)).expect("prepared bridge source");
+    let first = bridge_split_prepared_mesh_in_world(
+        &prepared,
+        Affine3A::IDENTITY,
+        request(Vec3::ZERO, Vec3::X),
+    )
+    .expect("first placement");
+    let transform = Affine3A::from_rotation_translation(
+        Quat::from_rotation_z(0.4),
+        Vec3::new(3.0, -2.0, 1.0),
+    );
+    let center = transform.transform_point3(Vec3::ZERO);
+    let normal = transform.transform_vector3(Vec3::X).normalize();
+    let second =
+        bridge_split_prepared_mesh_in_world(&prepared, transform, request(center, normal))
+            .expect("second placement");
+
+    assert!(first.report.parts_closed);
+    assert!(second.report.parts_closed);
+    assert!((world_gap(&first, Affine3A::IDENTITY, Vec3::ZERO, Vec3::X) - 0.05).abs() < 1e-4);
+    assert!((world_gap(&second, transform, center, normal) - 0.05).abs() < 1e-4);
 }
 
 #[test]

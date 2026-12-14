@@ -2,8 +2,7 @@ use glam::{DVec2, DVec3};
 
 use crate::EditVertex;
 
-/// Vertex payload key of normal, color and UV; normal and UV compare by bit pattern, so
-/// `0.0` and `-0.0` produce distinct keys.
+/// Vertex payload key for normal, color and UV; normal and UV compare by bit pattern, not value.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(super) struct VertexAttributeKey {
     normal: [u32; 3],
