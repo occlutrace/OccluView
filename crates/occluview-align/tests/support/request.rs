@@ -1,11 +1,9 @@
 use glam::DAffine3;
+
 use occluview_align::{AlignmentInput, MeshInput, Soup};
 
 /// Moving revision 1, fixed revision 2.
-pub fn alignment_input<'a>(
-    moving: Soup<'a>,
-    fixed: Soup<'a>,
-) -> AlignmentInput<'a> {
+pub fn alignment_input<'a>(moving: Soup<'a>, fixed: Soup<'a>) -> AlignmentInput<'a> {
     AlignmentInput {
         moving: MeshInput {
             soup: moving,

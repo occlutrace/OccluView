@@ -137,9 +137,9 @@ fn stroke_ray_uses_welded_normals_while_public_ray_keeps_the_crease() {
         session.group_v(corners[2]),
     );
     let face = (b - a).cross(c - a);
-    let area = face.length_squared();
-    let wa = (c - b).cross(display_hit - b).dot(face) / area;
-    let wb = (a - c).cross(display_hit - c).dot(face) / area;
+    let area_squared = face.length_squared();
+    let wa = (c - b).cross(display_hit - b).dot(face) / area_squared;
+    let wb = (a - c).cross(display_hit - c).dot(face) / area_squared;
     let wc = 1.0 - wa - wb;
     let expected_display = (session.display_n(corners[0]) * wa
         + session.display_n(corners[1]) * wb

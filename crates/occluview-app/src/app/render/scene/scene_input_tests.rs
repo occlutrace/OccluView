@@ -42,7 +42,8 @@ fn sized_frame(
     };
     let mut native_frame = eframe::Frame::_new_kittest();
     let _ = ctx.run_logic(&input, |ctx| app.logic(ctx, &mut native_frame));
-    // Input tests supply a cached image instead of creating a GPU device.
+    // Keep the UI pass off the offscreen path and give it a cached image
+    // instead of creating a GPU device.
     for scene in &mut app.workspace.scenes {
         if scene.document.scene.is_some() {
             scene.render.offscreen_retry_after =
@@ -164,7 +165,8 @@ fn click_control(
     Ok(())
 }
 
-/// Pump frames until the mesh editor's `label` control is clickable.
+/// Pump frames until the mesh editor's `label` control stops moving and the
+/// sculpt worker is idle.
 fn rest_editor_control(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
@@ -609,7 +611,7 @@ fn entering_a_viewport_tool_finishes_edit_selection_except_cut_view() -> anyhow:
         }
         let scene = &app.workspace.scenes[0];
         if tool == "cut" {
-            // Cut View is refused while an edit is open; the pending selection stays.
+            // Cut View is refused while an edit is open; the face selection stays.
             assert!(
                 scene.document.edit_mode.has_active_session(),
                 "Edit -> cut: the refused Cut View must leave the session open"
@@ -617,6 +619,11 @@ fn entering_a_viewport_tool_finishes_edit_selection_except_cut_view() -> anyhow:
             assert!(
                 !scene.tools.cut_view.is_active(),
                 "Edit -> cut: Cut View must not enter over an open session"
+            );
+            assert_eq!(
+                scene.document.edit_mode.visible_selected_face_count(&model),
+                1,
+                "Edit -> cut: the refused Cut View must keep the face selection"
             );
             continue;
         }

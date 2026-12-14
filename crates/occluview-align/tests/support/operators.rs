@@ -177,8 +177,10 @@ pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     arch::dental_arch(&spec)
 }
 
-/// Clipped Gaussian normal displacement, correlated over a trilinear lattice;
-/// each value is clamped to three sigma.
+/// Gaussian displacement along the analytic normal from `mesh.spec`, or +z
+/// without one; each sample is clamped to three sigma before scaling by
+/// `sigma_mm`. `mesh.parameters` and region tags must describe `spec`; appended
+/// geometry can mix in another surface.
 pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     let mut out = mesh.clone();
     let mut rng = Rng(noise.seed ^ mesh.positions.len() as u64);
@@ -209,6 +211,8 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     out
 }
 
+/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`,
+/// normalized to unit variance. `length` must be positive.
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;
     let base = p.floor();
@@ -253,7 +257,9 @@ pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     out
 }
 
-/// Exclusion mask (1 = keep) from the selected reference regions.
+/// Per-vertex mask in the `Soup` polarity: zero includes a vertex, nonzero
+/// excludes it. Every vertex is nonzero except those touched by a triangle in
+/// `regions`, so a vertex shared with another region is included.
 pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     let mut mask = vec![1; mesh.positions.len() / 3];
     for (t, r) in mesh

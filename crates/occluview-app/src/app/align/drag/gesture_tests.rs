@@ -130,8 +130,16 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
 
 #[test]
 fn a_coalesced_ctrl_press_move_release_turns_and_records_one_drag() {
-    let (mut app, id, ctx, rect, press_at, modifiers, viewport_id, target) =
-        drag_fixture("coalesced-ctrl-drag");
+    let DragFixture {
+        mut app,
+        layer,
+        ctx,
+        viewport: rect,
+        press_at,
+        modifiers,
+        viewport_id,
+        target,
+    } = drag_fixture("coalesced-ctrl-drag");
     let moved_at = press_at + egui::vec2(60.0, 20.0);
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
 
@@ -160,7 +168,7 @@ fn a_coalesced_ctrl_press_move_release_turns_and_records_one_drag() {
         .expect("scene")
         .meshes()
         .iter()
-        .find(|entry| entry.id() == id)
+        .find(|entry| entry.id() == layer)
         .expect("jaw");
     assert!(
         (entry.transform.transform_point3(target) - target).length() > 0.1,
@@ -176,8 +184,15 @@ fn a_coalesced_ctrl_press_move_release_turns_and_records_one_drag() {
 
 #[test]
 fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
-    let (mut app, id, ctx, rect, _, modifiers, viewport_id, _) =
-        drag_fixture("transformed-ctrl-ray-pick");
+    let DragFixture {
+        mut app,
+        layer,
+        ctx,
+        viewport: rect,
+        modifiers,
+        viewport_id,
+        ..
+    } = drag_fixture("transformed-ctrl-ray-pick");
     let pose = Affine3A::from_translation(Vec3::new(11.0, -7.0, 5.0))
         * Affine3A::from_quat(Quat::from_rotation_y(0.34) * Quat::from_rotation_x(-0.21));
     let mut scene = app.workspace.scenes[0]
@@ -190,7 +205,7 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
     scene
         .meshes_mut()
         .iter_mut()
-        .find(|entry| entry.id() == id)
+        .find(|entry| entry.id() == layer)
         .expect("jaw")
         .transform = pose;
     app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
@@ -227,7 +242,7 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
         .align
         .drag
         .expect("the press ray opens a drag");
-    assert_eq!(drag.layer, id);
+    assert_eq!(drag.layer, layer);
     assert!(
         (drag.grab_local - target_local).length() < 1e-2,
         "the press ray must recover the known local point: {:?} vs {:?}",
@@ -253,7 +268,7 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
         .expect("scene")
         .meshes()
         .iter()
-        .find(|entry| entry.id() == id)
+        .find(|entry| entry.id() == layer)
         .expect("jaw");
     assert_ne!(moved.transform, pose, "the Ctrl gesture must turn the scan");
     let centre = moved.mesh.bbox_cached().center();
@@ -266,8 +281,15 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
 
 #[test]
 fn a_surface_drag_can_release_outside_the_viewport() {
-    let (mut app, id, ctx, rect, press_at, _modifiers, viewport_id, _) =
-        drag_fixture("outside-release-drag");
+    let DragFixture {
+        mut app,
+        layer,
+        ctx,
+        viewport: rect,
+        press_at,
+        viewport_id,
+        ..
+    } = drag_fixture("outside-release-drag");
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
     assert!(drive_frame(
         &mut app,
@@ -313,14 +335,20 @@ fn a_surface_drag_can_release_outside_the_viewport() {
             .expect("scene")
             .meshes()[0]
             .id(),
-        id
+        layer
     );
 }
 
 #[test]
 fn a_surface_click_without_motion_keeps_the_landed_fit() {
-    let (mut app, _, ctx, rect, press_at, _modifiers, viewport_id, _) =
-        drag_fixture("align-grab-without-move");
+    let DragFixture {
+        mut app,
+        ctx,
+        viewport: rect,
+        press_at,
+        viewport_id,
+        ..
+    } = drag_fixture("align-grab-without-move");
     let mut scene = app.workspace.scenes[0]
         .document
         .scene
@@ -369,8 +397,15 @@ fn a_surface_click_without_motion_keeps_the_landed_fit() {
 /// mid-frame Ctrl change.
 #[test]
 fn modifier_changes_keep_raw_move_order_across_frames() {
-    let (mut app, _, ctx, rect, press_at, ctrl, viewport_id, _) =
-        drag_fixture("translate-before-ctrl-same-batch");
+    let DragFixture {
+        mut app,
+        ctx,
+        viewport: rect,
+        press_at,
+        modifiers: ctrl,
+        viewport_id,
+        ..
+    } = drag_fixture("translate-before-ctrl-same-batch");
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
     assert!(drive_frame(
         &mut app,
@@ -420,8 +455,15 @@ fn modifier_changes_keep_raw_move_order_across_frames() {
     );
     assert_ne!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
 
-    let (mut app, _, ctx, rect, press_at, ctrl, viewport_id, _) =
-        drag_fixture("ctrl-before-translation-same-batch");
+    let DragFixture {
+        mut app,
+        ctx,
+        viewport: rect,
+        press_at,
+        modifiers: ctrl,
+        viewport_id,
+        ..
+    } = drag_fixture("ctrl-before-translation-same-batch");
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
     assert!(drive_frame(
         &mut app,
@@ -474,8 +516,16 @@ fn modifier_changes_keep_raw_move_order_across_frames() {
 
 #[test]
 fn cancel_discards_an_open_ctrl_drag_and_records_only_the_restore() {
-    let (mut app, id, ctx, rect, press_at, modifiers, viewport_id, _) =
-        drag_fixture("cancel-open-ctrl-drag");
+    let DragFixture {
+        mut app,
+        layer,
+        ctx,
+        viewport: rect,
+        press_at,
+        modifiers,
+        viewport_id,
+        ..
+    } = drag_fixture("cancel-open-ctrl-drag");
     app.active_context()
         .expect("live test scene")
         .arm_align_tool(&ctx);
@@ -502,7 +552,7 @@ fn cancel_discards_an_open_ctrl_drag_and_records_only_the_restore() {
         .expect("scene")
         .meshes()
         .iter()
-        .find(|entry| entry.id() == id)
+        .find(|entry| entry.id() == layer)
         .expect("jaw")
         .transform;
     assert_ne!(moved_pose, Affine3A::IDENTITY);
@@ -539,7 +589,7 @@ fn cancel_discards_an_open_ctrl_drag_and_records_only_the_restore() {
             .expect("scene")
             .meshes()
             .iter()
-            .find(|entry| entry.id() == id)
+            .find(|entry| entry.id() == layer)
             .expect("jaw")
             .transform,
         moved_pose,

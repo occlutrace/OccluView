@@ -519,7 +519,7 @@ align-mask-fit-everywhere-report-one = { $name }: Markierungen gelöscht
 align-mask-fit-nowhere = Nirgends fitten
 align-mask-fit-nowhere-hint = Ganzes Netz markieren — Matching ohne Wirkung
 align-mask-fit-nowhere-report = Ganzes Netz markiert — Matching ohne Wirkung
-align-mask-fit-nowhere-report-one = { $name }: ganzer Scan vom Abgleich ausgenommen
+align-mask-fit-nowhere-report-one = { $name }: ganzer Scan vom Matching ausgenommen
 align-mask-invert = Markierungen invertieren
 align-mask-invert-hint = Unmarkierte Bereiche markieren und umgekehrt
 align-mask-invert-report = Markierungen invertiert
@@ -527,7 +527,7 @@ align-mask-invert-report-one = { $name }: Markierungen umgekehrt
 align-mask-automatic = Automatisch markieren
 align-mask-automatic-hint = Nur kleine Bereiche an den Pfeilenden matchen
 align-mask-automatic-report = Matching nur an den Pfeilenden
-align-mask-automatic-report-one = { $name }: Abgleich nur um die Pfeilenden
+align-mask-automatic-report-one = { $name }: Matching nur um die Pfeilenden
 align-mask-automatic-empty = Überall zuordnen: der Bereich bedeckte den ganzen Scan, es wurde nichts ausgeschlossen
 
 align-status-half-dropped = Halb gesetzter Pfeil verworfen
@@ -1009,8 +1009,8 @@ workspace-close-dialog = Schließen Sie zuerst den geöffneten Dialog.
 workspace-import-cancelled = Ausstehende Importe wurden beim Schließen ihrer Szene abgebrochen.
 
 ## Align fit outcome messages.
-align-fit-outdated = Die Scans haben sich während des Abgleichs geändert — bitte erneut starten
-align-fit-unsure = Der Abgleich ist unsicher — auf der Heatmap prüfen
+align-fit-outdated = Die Scans haben sich während des Matchings geändert — bitte erneut starten
+align-fit-unsure = Das Matching ist unsicher — auf der Heatmap prüfen
 align-input-nonfinite = Ungültige Zahl: { $field } an Position { $index }.
 
 layer-units-unverified = Einheiten nicht bestätigt

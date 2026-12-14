@@ -1,4 +1,16 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(
+    clippy::expect_used,
+    reason = "test lookups panic when an embedded catalog or message is missing"
+)]
+
+//! Copy checks for the embedded Fluent catalogs.
+//!
+//! These tests pin the wording that a key-parity check does not cover: terminology,
+//! grammatical agreement, second-person register, keyboard and mouse names,
+//! decimal separators, and typographic apostrophes. Expected phrases are
+//! literals from the `.ftl` files. Change a message and its test together.
+//! `en.ftl` is canonical, and the app build script rejects a catalog whose keys
+//! differ from English.
 
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
@@ -40,12 +52,23 @@ fn german_ui_scale_uses_a_decimal_comma() {
 }
 
 #[test]
+fn english_ui_scale_uses_a_decimal_point() {
+    let text = Catalog::build("en")
+        .expect("en catalog builds")
+        .text("settings-scale-hint")
+        .expect("message is present");
+    assert!(text.contains("1.0"), "{text}");
+    assert!(!text.contains("1,0"), "{text}");
+}
+
+#[test]
 fn german_calls_a_layer_ebene() {
     let catalog = german_catalog();
     for id in [
         "layer-units-confirmed",
         "measure-units-unverified",
         "load-units-multiple",
+        "contact-antagonist-pick-hint",
     ] {
         let text = catalog.text(id).expect("message is present");
         assert!(
@@ -68,6 +91,30 @@ fn german_align_hints_use_the_button_name() {
         assert!(text.contains("Best-Fit-Matching"), "{id}: {text}");
         assert!(!text.contains("Best fit matching"), "{id}: {text}");
     }
+}
+
+#[test]
+fn german_names_the_best_fit_operation_matching() {
+    let catalog = german_catalog();
+    let name = [("name", "L")];
+    for id in [
+        "align-mask-fit-nowhere-report-one",
+        "align-mask-automatic-report-one",
+    ] {
+        let text = catalog
+            .format(id, Some(&args(&name)))
+            .expect("message is present");
+        assert!(text.contains("Matching"), "{id}: {text}");
+    }
+    for id in ["align-fit-outdated", "align-fit-unsure"] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Matching"), "{id}: {text}");
+    }
+    assert!(
+        !embedded_source("de")
+            .expect("de is embedded")
+            .contains("Abgleich")
+    );
 }
 
 #[test]
@@ -165,7 +212,7 @@ fn french_messages_use_typographic_apostrophes() {
 
 #[test]
 fn catalogs_translate_the_off_state() {
-    for tag in ["es", "fr"] {
+    for (tag, translated) in [("es", "desactivad"), ("fr", "désactiv")] {
         let catalog = Catalog::build(tag).expect("catalog builds");
         for id in [
             "meshedit-limit-drag-hint",
@@ -175,6 +222,10 @@ fn catalogs_translate_the_off_state() {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Off"), "{tag} {id}: {text}");
             assert!(!text.contains(" off"), "{tag} {id}: {text}");
+            assert!(
+                text.to_lowercase().contains(translated),
+                "{tag} {id}: {text}"
+            );
         }
     }
 }
@@ -193,7 +244,6 @@ fn localized_catalogs_name_localized_controls() {
         ("fr", "Ajustement fin", "Sculpture"),
     ] {
         let catalog = Catalog::build(tag).expect("catalog builds");
-        let mut texts = String::new();
         for id in ids {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
@@ -201,11 +251,15 @@ fn localized_catalogs_name_localized_controls() {
                 text.split_whitespace().all(|word| word != "Sculpt"),
                 "{tag} {id}: {text}"
             );
-            texts.push_str(&text);
-            texts.push('\n');
         }
-        assert!(texts.contains(fit), "{tag}: {texts}");
-        assert!(texts.contains(sculpt), "{tag}: {texts}");
+        let refined = catalog
+            .text("align-status-refined")
+            .expect("message is present");
+        assert!(refined.contains(fit), "{tag}: {refined}");
+        let sculpt_failure = catalog
+            .text("sculpt-failure-worker-state-poisoned")
+            .expect("message is present");
+        assert!(sculpt_failure.contains(sculpt), "{tag}: {sculpt_failure}");
     }
 }
 
@@ -281,7 +335,7 @@ fn spanish_imperative_copy_uses_tu() {
             "Compruebe que estén en oclusión",
         ),
         ("contact-status-failed-hint", "Lee de nuevo", "Lea de nuevo"),
-        ("help-hintline-contacts", "mueve «carga a»", "mueva «carga a»"),
+        ("help-hintline-contacts", "mueve «rojo en»", "mueva «rojo en»"),
         ("layer-menu-contacts-unavailable", "muestra o abre antes", "muestre o abra antes"),
         ("load-units-unclear", "compruébalo", "compruébelo"),
         ("load-superseded-parked-open", "responde primero", "responda primero"),
@@ -363,13 +417,11 @@ fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
     let name = [("name", "Layer")];
     for tag in ["it", "pt-BR"] {
         let catalog = Catalog::build(tag).expect("catalog builds");
-        let mut ids = vec![
+        let ids = [
             "align-brush-both-hint",
             "align-mask-fit-nowhere-report-one",
+            "contact-antagonist-pick-hint",
         ];
-        if tag == "pt-BR" {
-            ids.push("contact-antagonist-pick-hint");
-        }
         for id in ids {
             let text = catalog
                 .format(id, Some(&args(&name)))
@@ -485,6 +537,25 @@ fn russian_bridge_side_failure_is_grammatical() {
 }
 
 #[test]
+fn russian_bridge_copy_uses_setka_for_mesh() {
+    let source = embedded_source("ru").expect("ru catalog is embedded");
+    assert!(!source.contains("меш"));
+    let catalog = Catalog::build("ru").expect("ru catalog builds");
+    let no_result = catalog
+        .text("bridge-err-no-result")
+        .expect("message is present");
+    assert!(no_result.contains("Исходная сетка сохранена"), "{no_result}");
+    let needs_mesh = catalog
+        .text("bridge-needs-mesh")
+        .expect("message is present");
+    assert!(needs_mesh.contains("видимая треугольная сетка"), "{needs_mesh}");
+    let changed = catalog
+        .text("bridge-canceled-changed")
+        .expect("message is present");
+    assert!(changed.contains("исходная сетка изменилась"), "{changed}");
+}
+
+#[test]
 fn russian_sculpt_failure_names_the_localized_tool() {
     let text = Catalog::build("ru")
         .expect("ru builds")
@@ -579,6 +650,15 @@ fn russian_ui_scale_uses_a_decimal_comma() {
 }
 
 #[test]
+fn russian_ui_scale_hint_names_the_system_scale() {
+    let text = Catalog::build("ru")
+        .expect("ru catalog builds")
+        .text("settings-scale-hint")
+        .expect("message is present");
+    assert!(text.contains("системный масштаб"), "{text}");
+}
+
+#[test]
 fn german_refine_hint_describes_refining_the_current_pose() {
     let text = german_catalog()
         .text("align-fit-refine-hint")
@@ -591,8 +671,7 @@ fn german_refine_hint_describes_refining_the_current_pose() {
 #[test]
 fn german_refined_status_uses_the_best_fit_control_name() {
     assert_eq!(
-        Catalog::build("de")
-            .expect("de catalog builds")
+        german_catalog()
             .text("align-status-refined")
             .as_deref(),
         Some("Best-Fit-Matching bereit")
@@ -676,6 +755,56 @@ fn spanish_contact_copy_names_depth_not_intensity() {
         .expect("message is present");
     assert!(flatten.contains("distribución de profundidad"), "{flatten}");
     assert!(!flatten.contains("fuerza"), "{flatten}");
+}
+
+#[test]
+fn spanish_contact_ramp_copy_names_red_not_load() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    for id in [
+        "contact-load-label",
+        "contact-load-hint",
+        "help-hintline-contacts",
+        "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+    ] {
+        let text = catalog.text(id).expect("message is present").to_lowercase();
+        assert!(text.contains("rojo"), "{id}: {text}");
+        assert!(!text.contains("carga"), "{id}: {text}");
+    }
+    let approach = catalog
+        .text("contact-mode-approach-hint")
+        .expect("message is present")
+        .to_lowercase();
+    assert!(approach.contains("profundidad de contacto"), "{approach}");
+    assert!(!approach.contains("carga"), "{approach}");
+    assert_eq!(
+        catalog.text("contact-readout-load").as_deref(),
+        Some("profundidad")
+    );
+}
+
+#[test]
+fn french_contact_ramp_copy_names_red_not_load() {
+    let catalog = Catalog::build("fr").expect("fr catalog builds");
+    for id in [
+        "contact-load-label",
+        "contact-load-hint",
+        "help-hintline-contacts",
+        "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+    ] {
+        let text = catalog.text(id).expect("message is present").to_lowercase();
+        assert!(text.contains("rouge"), "{id}: {text}");
+        assert!(!text.contains("charge"), "{id}: {text}");
+    }
+    let approach = catalog
+        .text("contact-mode-approach-hint")
+        .expect("message is present")
+        .to_lowercase();
+    assert!(approach.contains("profondeur de contact"), "{approach}");
+    assert!(!approach.contains("charge"), "{approach}");
+    assert_eq!(
+        catalog.text("contact-readout-load").as_deref(),
+        Some("profondeur")
+    );
 }
 
 #[test]
@@ -802,6 +931,36 @@ fn italian_and_brazilian_lasso_hint_names_the_start_click() {
         .text("sculpt-lasso-armed")
         .expect("message is present");
     assert!(brazilian.contains("clique no início"), "{brazilian}");
+}
+
+#[test]
+fn italian_and_brazilian_contact_copy_names_depth_not_load() {
+    for (tag, depth, red) in [
+        ("it", "profondità", "rosso"),
+        ("pt-BR", "profundidade", "vermelho"),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for (id, expected) in [
+            ("contact-mode-approach-hint", depth),
+            ("contact-load-label", red),
+            ("contact-load-hint", red),
+            ("contact-readout-load", depth),
+            ("help-hintline-contacts", red),
+            (
+                "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+                red,
+            ),
+        ] {
+            let text = catalog
+                .text(id)
+                .expect("message is present")
+                .to_lowercase();
+            assert!(text.contains(expected), "{tag} {id}: {text}");
+            for banned in ["carico", "carga", "load"] {
+                assert!(!text.contains(banned), "{tag} {id}: {text}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -946,8 +1105,7 @@ fn german_smooth_shortcut_uses_the_strengthen_verb() {
 #[test]
 fn german_mesh_selection_uses_netz() {
     assert_eq!(
-        Catalog::build("de")
-            .expect("de catalog builds")
+        german_catalog()
             .text("align-brush-mesh-selection")
             .as_deref(),
         Some("Netzauswahl")
@@ -1212,4 +1370,73 @@ fn french_installer_verification_names_the_installer() {
         .expect("message is present");
     assert!(text.contains("Installateur vérifié"), "{text}");
     assert!(!text.contains("Programme vérifié"), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_name_the_wireframe_consistently() {
+    for tag in ["it", "pt-BR"] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for id in [
+            "layer-menu-hide-wireframe",
+            "layer-menu-show-wireframe",
+            "help-hint-layers-preview-toggle-preview-wireframe",
+            "shell-preview-wireframe",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            assert!(text.to_lowercase().contains("wireframe"), "{tag} {id}: {text}");
+            if id == "shell-preview-wireframe" {
+                assert!(!text.to_lowercase().contains("reticolo"), "{tag} {id}: {text}");
+                assert!(
+                    !text.to_lowercase().contains("estrutura de arame"),
+                    "{tag} {id}: {text}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn italian_and_brazilian_align_failure_names_the_heatmap() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("align-fail-unobservable")
+        .expect("message is present");
+    assert!(italian.contains("mappa di calore"), "{italian}");
+    assert!(!italian.contains("scostamenti"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("align-fail-unobservable")
+        .expect("message is present");
+    assert!(brazilian.contains("mapa de calor"), "{brazilian}");
+    assert!(!brazilian.contains("desvios"), "{brazilian}");
+}
+
+#[test]
+fn italian_contact_details_hint_links_the_rule() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("contact-details-hint")
+        .expect("message is present");
+    assert!(text.contains("la regola di un colore per contatto"), "{text}");
+    assert!(!text.contains("la regola un colore"), "{text}");
+}
+
+#[test]
+fn brazilian_names_articulating_paper() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(text.contains("papel articular"), "{text}");
+    assert!(!text.contains("papel de articular"), "{text}");
+}
+
+#[test]
+fn brazilian_sculpt_kernel_pool_keeps_kernel() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .format("sculpt-failure-kernel-pool", Some(&args(&[("detail", "D")])))
+        .expect("message is present");
+    assert!(text.contains("kernels de escultura"), "{text}");
+    assert!(!text.contains("núcleos"), "{text}");
 }

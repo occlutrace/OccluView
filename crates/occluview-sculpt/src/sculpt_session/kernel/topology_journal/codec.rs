@@ -1,6 +1,31 @@
 use super::slice::{TopoSliceBase, TopoSliceMark};
 use super::*;
 
+fn push_rewire_words(out: &mut Vec<u32>, rewire: &TopoRewire) {
+    out.push(rewire.tri);
+    out.extend_from_slice(&rewire.before);
+    out.extend_from_slice(&rewire.after);
+}
+
+fn push_collapsed_slot_words(out: &mut Vec<u32>, slot: &TopoCollapsedSlot) {
+    out.push(slot.removed);
+    out.push(slot.last);
+    out.extend_from_slice(&slot.at_removed_corners);
+    out.push(slot.at_removed_origin);
+    out.extend_from_slice(&slot.at_last_corners);
+    out.push(slot.at_last_origin);
+}
+
+fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert) {
+    out.extend_from_slice(&added.pos);
+    out.extend_from_slice(&added.nrm);
+    out.extend_from_slice(&added.ref_nrm);
+    out.extend_from_slice(&added.reference);
+    out.push(added.budget);
+    out.push(added.area);
+    out.push(added.component as f32);
+}
+
 impl TopoJournal {
     /// Encoded size of the full journal in 32-bit words, equal to
     /// `encode_u32().len() + encode_f32().len()`.
@@ -46,9 +71,7 @@ impl TopoJournal {
             self.next_revision,
         ];
         for rewire in &self.rewired {
-            out.push(rewire.tri);
-            out.extend_from_slice(&rewire.before);
-            out.extend_from_slice(&rewire.after);
+            push_rewire_words(&mut out, rewire);
         }
         for corners in &self.added_tris {
             out.extend_from_slice(corners);
@@ -58,12 +81,7 @@ impl TopoJournal {
         }
         out.push(self.collapsed.len() as u32);
         for slot in &self.collapsed {
-            out.push(slot.removed);
-            out.push(slot.last);
-            out.extend_from_slice(&slot.at_removed_corners);
-            out.push(slot.at_removed_origin);
-            out.extend_from_slice(&slot.at_last_corners);
-            out.push(slot.at_last_origin);
+            push_collapsed_slot_words(&mut out, slot);
         }
         out.push(self.retired.len() as u32);
         out.extend_from_slice(&self.retired);
@@ -84,13 +102,7 @@ impl TopoJournal {
     pub fn encode_f32(&self) -> Vec<f32> {
         let mut out = Vec::with_capacity(self.added_verts.len() * 15 + self.material.len() * 6);
         for added in &self.added_verts {
-            out.extend_from_slice(&added.pos);
-            out.extend_from_slice(&added.nrm);
-            out.extend_from_slice(&added.ref_nrm);
-            out.extend_from_slice(&added.reference);
-            out.push(added.budget);
-            out.push(added.area);
-            out.push(added.component as f32);
+            push_added_vert_floats(&mut out, added);
         }
         for edit in &self.material {
             out.extend_from_slice(&edit.before);
@@ -133,9 +145,7 @@ impl TopoJournal {
             next_revision,
         ];
         for rewire in &self.rewired[mark.rewired.min(self.rewired.len())..] {
-            out.push(rewire.tri);
-            out.extend_from_slice(&rewire.before);
-            out.extend_from_slice(&rewire.after);
+            push_rewire_words(&mut out, rewire);
         }
         for corners in &self.added_tris[mark.added_tris.min(self.added_tris.len())..] {
             out.extend_from_slice(corners);
@@ -145,12 +155,7 @@ impl TopoJournal {
         }
         out.push(collapsed as u32);
         for slot in &self.collapsed[mark.collapsed.min(self.collapsed.len())..] {
-            out.push(slot.removed);
-            out.push(slot.last);
-            out.extend_from_slice(&slot.at_removed_corners);
-            out.push(slot.at_removed_origin);
-            out.extend_from_slice(&slot.at_last_corners);
-            out.push(slot.at_last_origin);
+            push_collapsed_slot_words(&mut out, slot);
         }
         out.push(retired as u32);
         out.extend_from_slice(&self.retired[mark.retired.min(self.retired.len())..]);
@@ -181,13 +186,7 @@ impl TopoJournal {
         let start = mark.added_verts.min(self.added_verts.len());
         let mut out = Vec::with_capacity((self.added_verts.len() - start) * 15);
         for added in &self.added_verts[start..] {
-            out.extend_from_slice(&added.pos);
-            out.extend_from_slice(&added.nrm);
-            out.extend_from_slice(&added.ref_nrm);
-            out.extend_from_slice(&added.reference);
-            out.push(added.budget);
-            out.push(added.area);
-            out.push(added.component as f32);
+            push_added_vert_floats(&mut out, added);
         }
         out
     }
@@ -209,6 +208,7 @@ impl TopoJournal {
             return None;
         }
         let (base_verts, base_tris, base_groups) = (words[0] as usize, words[1] as usize, words[2]);
+        // Vertex and group ids are u32 on the wire; refuse counts that would wrap them.
         if words[0].checked_add(words[5]).is_none() || base_groups.checked_add(words[5]).is_none() {
             return None;
         }

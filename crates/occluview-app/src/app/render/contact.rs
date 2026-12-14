@@ -4,8 +4,9 @@ use super::uniform::scene_mesh_uniform;
 use occluview_core::SceneMesh;
 use occluview_render::GpuMeshUniform;
 
-/// Per-mesh uniform for one layer with its contact paint; stops ride along.
-pub(in crate::app) fn uniform_with_contact(
+/// Per-mesh uniform for one layer. `field_width` is the contact field's row
+/// stride in texels; `None` leaves the layer unpainted.
+pub(in crate::app) fn scene_mesh_uniform_with_contact(
     scene_mesh: &SceneMesh,
     contact: Option<&occluview_contact::ContactScale>,
     field_width: u32,
@@ -23,8 +24,6 @@ pub(in crate::app) fn uniform_with_contact(
     }
     uniform
 }
-
-pub(in crate::app) use self::uniform_with_contact as scene_mesh_uniform_with_contacts;
 
 #[cfg(test)]
 mod tests {
@@ -61,7 +60,7 @@ mod tests {
             "a layer without a reading paints none"
         );
 
-        let painted = super::scene_mesh_uniform_with_contacts(&entry, Some(&scale), 1024);
+        let painted = super::scene_mesh_uniform_with_contact(&entry, Some(&scale), 1024);
         assert_eq!(painted.contact_map, 1);
         assert_eq!(
             painted.measured_map, plain.measured_map,
@@ -92,7 +91,7 @@ mod tests {
         let entry = triangle_entry();
         let scale = ContactScale::new(&occluview_contact::TIGHTNESS, 0.22);
 
-        let uniform = super::scene_mesh_uniform_with_contacts(&entry, Some(&scale), 37);
+        let uniform = super::scene_mesh_uniform_with_contact(&entry, Some(&scale), 37);
         assert_eq!(
             uniform.contact_field_width, 37.0,
             "the row stride the field was packed with must reach the uniform"

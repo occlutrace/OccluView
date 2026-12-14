@@ -20,7 +20,10 @@ impl SculptSession {
     ///
     /// # Errors
     /// Returns [`crate::SculptInputError`] for malformed mesh buffers.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one constructor fills every session field in one place"
+    )]
     pub fn new(verts: Vec<f32>, tris: Vec<u32>) -> Result<SculptSession, crate::SculptInputError> {
         let nv = verts.len() / 3;
         let triangle_count = tris.len() / 3;
@@ -222,7 +225,7 @@ impl SculptSession {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
-    /// Arm the Ctrl shape-preserve skirt for the next dab; not reset here.
+    /// Enable the shape-preserve skirt; the flag stays set until the next call.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
@@ -374,8 +377,8 @@ impl SculptSession {
         }
     }
 
-    /// Pointer time the next dab stands for, milliseconds. Non-finite means no
-    /// dose; delayed input is capped at one full interval.
+    /// Elapsed time since the previous dab, in milliseconds. The dose is
+    /// clamped to one full interval; non-finite input gives no dose.
     pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
         self.dab_dose = if elapsed_ms.is_finite() {
             (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)

@@ -38,18 +38,18 @@ fn drag_frame(rotating: bool) -> DragFrame {
     }
 }
 
-fn drag_fixture(
-    name: &str,
-) -> (
-    OccluViewApp,
-    SceneMeshId,
-    egui::Context,
-    egui::Rect,
-    egui::Pos2,
-    egui::Modifiers,
-    egui::Id,
-    Vec3,
-) {
+struct DragFixture {
+    app: OccluViewApp,
+    layer: SceneMeshId,
+    ctx: egui::Context,
+    viewport: egui::Rect,
+    press_at: egui::Pos2,
+    modifiers: egui::Modifiers,
+    viewport_id: egui::Id,
+    target: Vec3,
+}
+
+fn drag_fixture(name: &str) -> DragFixture {
     use crate::align::align_panel::AlignTab;
     use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
     use std::sync::Arc;
@@ -93,7 +93,16 @@ fn drag_fixture(
         ..Default::default()
     };
     let viewport_id = egui::Id::new("align-raw-gesture-viewport");
-    (app, id, ctx, rect, press_at, modifiers, viewport_id, target)
+    DragFixture {
+        app,
+        layer: id,
+        ctx,
+        viewport: rect,
+        press_at,
+        modifiers,
+        viewport_id,
+        target,
+    }
 }
 
 const FIXTURE_CENTRE: Vec3 = Vec3::new(20.0, 20.0, 0.0);

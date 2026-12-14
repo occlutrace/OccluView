@@ -46,7 +46,8 @@ pub(super) fn rewind_and_read_until(
 fn read_inner(stream: &IStream, deadline: Option<Instant>) -> windows::core::Result<StreamRead> {
     // SAFETY: zeroed valid STATSTG; `stat` is a writable out-parameter.
     let mut stat: STATSTG = unsafe { std::mem::zeroed() };
-    // STATFLAG_NONAME: skip the stream name.
+    // SAFETY: `stream` is a live COM IStream reference and `stat` is a
+    // writable STATSTG out-parameter; STATFLAG_NONAME skips the name buffer.
     unsafe { stream.Stat(&mut stat, STATFLAG(1))? };
     let declared = if stat.cbSize > 0 { stat.cbSize } else { 0 };
     let bounds = StreamReadBounds {
