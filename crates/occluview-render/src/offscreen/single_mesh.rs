@@ -14,7 +14,9 @@ impl Offscreen {
     /// the identity model matrix, so the camera must frame it.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -91,7 +93,9 @@ impl Offscreen {
     /// Render `mesh` with an active clip plane.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -203,7 +207,9 @@ impl Offscreen {
     /// Render a cut view with an auto-framed orthographic camera.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
     #[allow(clippy::unused_async)]
     pub async fn render_cut_view_with_deadline(
         &self,
@@ -229,7 +235,9 @@ impl Offscreen {
     /// Render `mesh` with a cut cross-section, stencil-capped unless `cut.show_hollow`.
     ///
     /// # Errors
-    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
