@@ -19,6 +19,9 @@ const BORDER_BBOX_FRACTION: f64 = 0.5;
 
 const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 
+/// Smallest triangle count at which [`ensure_weldable_soup`] inspects corner sharing.
+const SOUP_MIN_TRIANGLES: usize = 20_000;
+
 pub(super) struct MarkedCorners {
     pub(super) marked_corners: Vec<bool>,
     pub(super) edge_corners: Vec<bool>,
@@ -204,7 +207,6 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
 /// Refuse a large unshared-corner triangle soup: filling it is quadratic.
 pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
     let triangles = mesh.triangle_count();
-    const SOUP_MIN_TRIANGLES: usize = 20_000;
 
     if triangles < SOUP_MIN_TRIANGLES {
         return Ok(());
