@@ -26,6 +26,18 @@ pub(crate) fn edge_faces(incidence: &[EdgeIncidence], edge: (u32, u32)) -> &[Edg
     &incidence[start..end]
 }
 
+/// Sorted `(vertex, triangle)` incidence, one entry per triangle corner.
+pub(crate) fn vertex_incidence(indices: &[u32]) -> Vec<(u32, usize)> {
+    let mut incidence = Vec::with_capacity(indices.len());
+    for (triangle, face) in indices.as_chunks::<3>().0.iter().enumerate() {
+        for &vertex in face {
+            incidence.push((vertex, triangle));
+        }
+    }
+    incidence.sort_unstable();
+    incidence
+}
+
 pub(crate) struct Components {
     pub(crate) component_of: Vec<usize>,
     pub(crate) members: Vec<Vec<usize>>,
@@ -113,13 +125,7 @@ fn triangle_uses_edge_forward(indices: &[u32], triangle: usize, edge: (u32, u32)
 }
 
 fn count_non_manifold_vertices(indices: &[u32]) -> usize {
-    let mut vertex_faces: Vec<(u32, usize)> = Vec::with_capacity(indices.len());
-    for (triangle, face) in indices.as_chunks::<3>().0.iter().enumerate() {
-        for &vertex in face {
-            vertex_faces.push((vertex, triangle));
-        }
-    }
-    vertex_faces.sort_unstable();
+    let vertex_faces = vertex_incidence(indices);
 
     let mut count = 0;
     let mut run_start = 0;

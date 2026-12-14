@@ -3,6 +3,7 @@ use super::*;
 #[test]
 fn translated_closed_components_keep_outward_winding() {
     let mut seed = 0x9e37_79b9_u32;
+    // Translations up to about 4.3e9 mm, where the f32 step reaches 512 mm: the volume test in `repair` still has to choose the outward side.
     for _ in 0..64 {
         let mut translation = [0.0; 3];
         for lane in &mut translation {

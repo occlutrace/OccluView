@@ -2,6 +2,7 @@
 
 use super::{edge_incidence, triangle_area_f64, RepairReport};
 use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
+use crate::topology_analysis::vertex_incidence;
 use crate::{MeshEditBuffers, MeshEditError};
 
 /// Split each edge with more than two faces, keeping the two largest.
@@ -62,13 +63,7 @@ pub(super) fn split_bowties(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {
-    let mut incidence: Vec<(u32, usize)> = Vec::with_capacity(mesh.indices.len());
-    for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-        for &vertex in tri {
-            incidence.push((vertex, triangle));
-        }
-    }
-    incidence.sort_unstable();
+    let incidence = vertex_incidence(&mesh.indices);
 
     let mut run_start = 0;
     while run_start < incidence.len() {

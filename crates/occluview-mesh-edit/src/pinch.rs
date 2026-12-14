@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::holes_walk::DirectedEdgeOwners;
-use crate::topology_analysis::vertex_fan_clusters;
+use crate::topology_analysis::{vertex_fan_clusters, vertex_incidence};
 use crate::{MeshEditBuffers, MeshEditError};
 
 /// Append an exact copy of `vertex` and return its index.
@@ -65,13 +65,7 @@ pub(crate) fn split_boundary_pinch_vertices(
     }
 
     let mut work = mesh.clone();
-    let mut incidence: Vec<(u32, usize)> = Vec::with_capacity(work.indices.len());
-    for (triangle, tri) in work.indices.as_chunks::<3>().0.iter().enumerate() {
-        for &vertex in tri {
-            incidence.push((vertex, triangle));
-        }
-    }
-    incidence.sort_unstable();
+    let incidence = vertex_incidence(&work.indices);
 
     let mut split_count = 0_usize;
     let mut run_start = 0;

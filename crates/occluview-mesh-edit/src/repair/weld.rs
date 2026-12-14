@@ -1,8 +1,12 @@
-//! Pass 1: weld duplicate vertices by position, color and UV.
+//! Pass 1: weld vertices with the same position key plus sRGBA color and UV
+//! bits. `weld_epsilon` quantizes the position key unless `exact_weld_only`
+//! is set. Normals are excluded and recomputed after the pipeline changes the
+//! mesh.
 
 use glam::DVec3;
 
 use super::RepairReport;
+use crate::topology::canonical_position_key;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -11,6 +15,8 @@ enum WeldKey {
     Quantized([u64; 3], [u8; 4], [u32; 2]),
 }
 
+/// Merge vertices that share a [`WeldKey`]: the lowest index of a run survives,
+/// indices are remapped, and `report.welded_vertices` gains the removed count.
 pub(super) fn merge_vertices(
     mesh: &mut MeshEditBuffers,
     weld_epsilon: f32,
@@ -74,7 +80,8 @@ pub(super) fn merge_vertices(
     Ok(())
 }
 
-/// `weld_epsilon` capped at `1e-3` of the bounding-box diagonal.
+/// `weld_epsilon` in mm, capped at `1e-3` of the bounding-box diagonal; a
+/// degenerate or non-finite diagonal keeps `weld_epsilon`.
 fn effective_epsilon(vertices: &[EditVertex], weld_epsilon: f32) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
@@ -97,11 +104,7 @@ fn weld_key(vertex: &EditVertex, epsilon: f64, exact_only: bool) -> WeldKey {
         [vertex.uv[0].to_bits(), vertex.uv[1].to_bits()],
     );
     if exact_only {
-        return WeldKey::Exact(
-            vertex.position.map(exact_position_key),
-            payload.0,
-            payload.1,
-        );
+        return WeldKey::Exact(canonical_position_key(vertex.position), payload.0, payload.1);
     }
     WeldKey::Quantized(
         [
@@ -112,14 +115,6 @@ fn weld_key(vertex: &EditVertex, epsilon: f64, exact_only: bool) -> WeldKey {
         payload.0,
         payload.1,
     )
-}
-
-fn exact_position_key(value: f32) -> u32 {
-    if value == 0.0 {
-        0
-    } else {
-        value.to_bits()
-    }
 }
 
 fn axis_key(value: f32, epsilon: f64) -> u64 {
