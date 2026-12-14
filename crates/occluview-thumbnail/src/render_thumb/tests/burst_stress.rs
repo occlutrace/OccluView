@@ -2,7 +2,6 @@ use std::thread;
 
 use crate::placeholder::PlaceholderKind;
 
-use super::attempts::write_verdict_fixture;
 use super::fixtures::write_mixed_folder_fixture;
 use super::*;
 
@@ -206,7 +205,8 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
         size_px: 64,
         ..Default::default()
     };
-    let bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
+    let mut bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
+    fixtures::tag_stl_header(&mut bytes, b"progr001");
     let path = write_mixed_folder_fixture("progressive.stl", &bytes);
     let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
     let key = ThumbnailFileCacheKey::new(&path, &metadata);
@@ -257,12 +257,13 @@ fn mixed_format_burst_resolves_every_verdict_concurrently() {
         size_px: 48,
         ..Default::default()
     };
-    let stl_path = write_verdict_fixture("burst-real.stl", &fixtures::binary_stl_cube());
-    let obj_path = write_verdict_fixture("burst-real.obj", fixtures::colored_obj_cube().as_bytes());
+    let stl_path = fixtures::write_temp_fixture("burst-real.stl", &fixtures::binary_stl_cube());
+    let obj_path =
+        fixtures::write_temp_fixture("burst-real.obj", fixtures::colored_obj_cube().as_bytes());
     let corrupt_path = {
         let mut bytes = vec![0u8; 84];
         bytes[80..84].copy_from_slice(&5000u32.to_le_bytes());
-        write_verdict_fixture("burst-corrupt.stl", &bytes)
+        fixtures::write_temp_fixture("burst-corrupt.stl", &bytes)
     };
 
     let mut requests = Vec::new();

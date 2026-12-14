@@ -62,8 +62,8 @@ fn an_unrepresentable_request_timeout_expires_at_start() {
 fn expired_shell_request_never_starts_a_fresh_file_render_budget() {
     let spec = spec_64();
     let mut bytes = fixtures::binary_stl_cube();
-    bytes[..8].copy_from_slice(b"deadline");
-    let path = write_verdict_fixture("deadline-file-request.stl", &bytes);
+    fixtures::tag_stl_header(&mut bytes, b"deadline");
+    let path = fixtures::write_temp_fixture("deadline-file-request.stl", &bytes);
     let started_at = expired_request_start();
     let request = ThumbnailRenderRequest::from_started_at(
         started_at,
@@ -81,8 +81,8 @@ fn expired_shell_request_never_starts_a_fresh_file_render_budget() {
 fn expired_file_request_does_not_return_a_content_cache_hit() {
     let spec = spec_64();
     let mut bytes = fixtures::binary_stl_cube();
-    bytes[..8].copy_from_slice(b"latefile");
-    let path = write_verdict_fixture("deadline-file-cache-hit.stl", &bytes);
+    fixtures::tag_stl_header(&mut bytes, b"latefile");
+    let path = fixtures::write_temp_fixture("deadline-file-cache-hit.stl", &bytes);
     let file_bytes = fs::read(&path).expect("fixture bytes");
     let content_key = cache::thumbnail_file_content_key(&path, &file_bytes);
     let cached_pixels = vec![31_u8; usize::from(spec.size_px).pow(2) * 4];
@@ -121,7 +121,7 @@ fn expired_shell_stream_request_cannot_reserve_a_new_lane() {
 #[test]
 fn expired_shell_stream_request_never_starts_a_fresh_render_budget() {
     let mut bytes = fixtures::binary_stl_cube();
-    bytes[..8].copy_from_slice(b"deadline");
+    fixtures::tag_stl_header(&mut bytes, b"deadline");
     let request = ThumbnailRenderRequest::from_started_at(
         expired_request_start(),
         Duration::from_millis(1),
@@ -142,7 +142,7 @@ fn expired_shell_stream_request_never_starts_a_fresh_render_budget() {
 fn expired_stream_request_does_not_return_a_stream_cache_hit() {
     let spec = spec_64();
     let mut bytes = fixtures::binary_stl_cube();
-    bytes[..8].copy_from_slice(b"latstm01");
+    fixtures::tag_stl_header(&mut bytes, b"latstm01");
     let plan =
         prepare_stream_thumbnail_render(Some("stl"), &bytes).expect("fixture stream preflight");
     let cached_pixels = vec![47_u8; usize::from(spec.size_px).pow(2) * 4];
@@ -175,7 +175,7 @@ fn expired_stream_request_does_not_return_a_stream_cache_hit() {
 fn blocked_stream_preflight_stays_bounded_and_a_late_cache_hit_is_fenced() {
     let spec = spec_64();
     let mut bytes = fixtures::binary_stl_cube();
-    bytes[..8].copy_from_slice(b"lateprep");
+    fixtures::tag_stl_header(&mut bytes, b"lateprep");
     let plan =
         prepare_stream_thumbnail_render(Some("stl"), &bytes).expect("fixture stream preflight");
     let cached_pixels = vec![53_u8; usize::from(spec.size_px).pow(2) * 4];
@@ -321,8 +321,8 @@ fn contended_deadline_is_transient_for_the_shell_but_placeholder_for_the_cli() {
     let spec = spec_64();
     let shell_bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
     let cli_bytes = fixtures::large_binary_stl_tessellated_plane(5 * 1024 * 1024);
-    let shell_path = write_verdict_fixture("verdict-contended-shell.stl", &shell_bytes);
-    let cli_path = write_verdict_fixture("verdict-contended-cli.stl", &cli_bytes);
+    let shell_path = fixtures::write_temp_fixture("verdict-contended-shell.stl", &shell_bytes);
+    let cli_path = fixtures::write_temp_fixture("verdict-contended-cli.stl", &cli_bytes);
 
     let shell = try_render_thumbnail_file(&shell_path, spec, Duration::ZERO);
     assert_eq!(shell, ThumbnailAttempt::TransientFailure);
@@ -337,8 +337,9 @@ fn contended_deadline_is_transient_for_the_shell_but_placeholder_for_the_cli() {
 #[test]
 fn transient_failure_still_heals_from_the_background_render_on_retry() {
     let spec = spec_64();
-    let bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
-    let path = write_verdict_fixture("verdict-heals.stl", &bytes);
+    let mut bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
+    fixtures::tag_stl_header(&mut bytes, b"heal0001");
+    let path = fixtures::write_temp_fixture("verdict-heals.stl", &bytes);
     let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
     let key = ThumbnailFileCacheKey::new(&path, &metadata);
 
@@ -411,8 +412,4 @@ fn inflight_followers_inherit_the_leaders_transient_failure() {
         ThumbnailAttempt::TransientFailure
     );
     assert_eq!(follower, ThumbnailAttempt::TransientFailure);
-}
-
-pub(super) fn write_verdict_fixture(name: &str, bytes: &[u8]) -> PathBuf {
-    fixtures::write_temp_fixture(name, bytes)
 }
