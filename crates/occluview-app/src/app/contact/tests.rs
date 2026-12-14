@@ -1,7 +1,6 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
 use super::super::*;
-use super::bar::contact_bar_rect;
 use super::details::contact_details_rect;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
@@ -16,7 +15,7 @@ use occluview_render::ContactFieldTexels;
 use std::sync::Arc;
 use std::time::Duration;
 
-fn triangle(x: f32, z: f32) -> Mesh {
+pub(super) fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(
         None,
         vec![
@@ -38,7 +37,7 @@ fn three_layer_scene() -> (Scene, SceneMeshId, SceneMeshId, SceneMeshId) {
     (scene, ids[first], ids[second], ids[third])
 }
 
-fn open_contacts_on(app: &mut OccluViewApp, layer: SceneMeshId) -> bool {
+pub(super) fn open_contacts_on(app: &mut OccluViewApp, layer: SceneMeshId) -> bool {
     app.workspace.scenes[0].tools.align.settings.show_deviation = false;
     let scene = app.workspace.scenes[0]
         .document
@@ -655,59 +654,54 @@ fn the_shader_is_told_the_width_the_field_was_packed_with() {
     );
 }
 
-#[test]
-fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
-    for width in [600.0, 1024.0, 1600.0] {
-        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 768.0));
-        let layers = crate::layers_overlay::layer_overlay_rect(viewport, 4);
-        let bar = contact_bar_rect(viewport, 4);
-        assert!(
-            viewport.contains_rect(bar),
-            "bar outside {width}px viewport: {bar:?}"
-        );
-        assert!(
-            !layers.intersects(bar),
-            "bar overlaps layers at {width}px: {bar:?}"
-        );
-    }
+fn press_escape(app: &mut OccluViewApp) {
+    let ctx = egui::Context::default();
+    let raw = egui::RawInput {
+        events: vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(raw, |_ui| {
+        app.active_context()
+            .expect("live test scene")
+            .handle_contact_escape(&ctx);
+    })
+    .drop_without_applying_deltas();
 }
 
 #[test]
-fn contact_details_popover_stays_inside_a_short_viewport() {
-    let mut app = test_app("contact-details-short-viewport");
-    let mut scene = Scene::new();
-    for step in 0_u8..11 {
-        scene.add(SceneMesh::new(triangle(0.0, f32::from(step) * 0.1)));
-    }
-    let first = scene.meshes()[0].id();
+fn escape_closes_the_details_popover_before_the_reading() {
+    let mut app = test_app("contact-escape-order");
+    let (scene, first, _second, _third) = three_layer_scene();
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
-    assert!(open_contacts_on(&mut app, first));
+    open_contacts_on(&mut app, first);
     app.workspace.scenes[0].tools.contacts.toggle_details();
-    let ctx = egui::Context::default();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 320.0));
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_response(ui.available_size(), egui::Sense::drag());
-            let _ = app
-                .active_context()
-                .expect("live test scene")
-                .show_contact_bar(ui, response.rect, &ctx);
-        },
-    )
-    .drop_without_applying_deltas();
-
-    let details = contact_details_rect(&ctx, super::super::workspace::id::SceneKey::INITIAL)
-        .expect("details drawn");
     assert!(
-        viewport.contains_rect(details),
-        "the details popover must stay inside the viewport: {details:?}"
+        app.workspace.scenes[0].tools.contacts.details_open(),
+        "fixture: the popover is open"
     );
-    assert!(details.height() > 0.0, "the popover must still draw");
+
+    press_escape(&mut app);
+    assert!(
+        !app.workspace.scenes[0].tools.contacts.details_open(),
+        "the popover goes first"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.contacts.is_open(),
+        "the first Escape closes only the popover"
+    );
+
+    press_escape(&mut app);
+    assert!(
+        !app.workspace.scenes[0].tools.contacts.is_open(),
+        "the second Escape closes the reading"
+    );
 }
 
 #[test]

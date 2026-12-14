@@ -13,8 +13,7 @@ pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 
 /// Shares Cut's disc radius bound.
-const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
-    crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
+const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 = crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
 /// Clamps a requested kerf, in millimeters, to the inclusive range
 /// `MIN_BRIDGE_SPLIT_KERF_MM..=MAX_BRIDGE_SPLIT_KERF_MM`; a non-finite value
@@ -258,14 +257,14 @@ impl BridgeSplitSession {
     }
 
     pub(crate) fn set_kerf_mm(&mut self, value: f32) -> Option<BridgeSplitGuard> {
+        if self.warm_failure {
+            return None;
+        }
         let clamped = clamp_bridge_split_kerf_mm(value);
         if self.kerf_mm.to_bits() == clamped.to_bits() {
             return None;
         }
         self.kerf_mm = clamped;
-        if self.warm_failure {
-            return None;
-        }
         if self.planted_or_failed() {
             return self.bump_generation_pending();
         }

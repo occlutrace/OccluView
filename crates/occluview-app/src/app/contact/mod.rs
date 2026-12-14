@@ -1,10 +1,16 @@
 //! Application integration for contact readings and their viewport display.
 
-pub(super) mod bar;
-pub(super) mod details;
+mod bar;
+mod details;
 mod hover;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "layout_tests.rs"]
+mod layout_tests;
+
+pub(in crate::app) use bar::occupied_contact_bar_rect;
+pub(in crate::app) use details::contact_details_rect;
 
 use eframe::egui;
 use occluview_contact::ContactLengthUnit;
