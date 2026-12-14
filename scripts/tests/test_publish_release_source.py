@@ -23,6 +23,27 @@ class ReleaseSourceTests(unittest.TestCase):
                 )
             )
 
+    def test_validate_source_accepts_bare_source_url(self):
+        body = f"Source SHA: https://github.com/occlutrace/OccluView/commit/{SHA}"
+        with mock.patch.object(publish_release, "api", return_value={"sha": SHA}):
+            self.assertIsNone(
+                publish_release.validate_source(
+                    "occlutrace/OccluView", release(body=body), "v1.2.3", SHA
+                )
+            )
+            other = "b" * 40
+            with self.assertRaises(SystemExit) as raised:
+                publish_release.validate_source(
+                    "occlutrace/OccluView",
+                    release(
+                        body="Source SHA: "
+                        f"https://github.com/occlutrace/OccluView/commit/{other}"
+                    ),
+                    "v1.2.3",
+                    SHA,
+                )
+        self.assertEqual(str(raised.exception), "The draft names a different source.")
+
     def test_published_release_is_not_finalized(self):
         with mock.patch.object(publish_release, "api", return_value={"sha": SHA}):
             with self.assertRaises(SystemExit) as raised:

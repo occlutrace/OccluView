@@ -6,7 +6,7 @@ use super::registry::{
     key_default_matches, set_dword, set_string,
 };
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
-use crate::{PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
+use crate::{APP_EXE_NAME, PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
 
 pub(super) const LEGACY_OCCLUVIEW_PROGID: &str = "OccluView.Mesh";
 
@@ -141,6 +141,7 @@ pub(super) fn register_extension_fallback(
 pub(super) fn unregister_extension_fallback(
     ext: &str,
     app_path: Option<&HSTRING>,
+    dll_path: &HSTRING,
 ) -> windows::core::Result<()> {
     let dot_ext = HSTRING::from(format!(".{ext}"));
     let progid = HSTRING::from(format_progid(ext));
@@ -155,7 +156,7 @@ pub(super) fn unregister_extension_fallback(
         let icon_val = format_icon_value(app_path);
         delete_value_if_matches(&icon_key, None, &icon_val)?;
     } else {
-        delete_default_icon_if_occluview(&icon_key)?;
+        delete_default_icon_if_occluview(&icon_key, dll_path)?;
     }
     Ok(())
 }
@@ -227,8 +228,13 @@ fn format_open_command(app_path: &HSTRING) -> HSTRING {
     HSTRING::from_wide(&command)
 }
 
-fn delete_default_icon_if_occluview(subkey: &HSTRING) -> windows::core::Result<()> {
-    delete_default_value_if(subkey, is_occluview_default_icon_value)
+fn delete_default_icon_if_occluview(
+    subkey: &HSTRING,
+    dll_path: &HSTRING,
+) -> windows::core::Result<()> {
+    delete_default_value_if(subkey, |value| {
+        is_occluview_default_icon_value(value) || is_registered_icon_value(value, dll_path)
+    })
 }
 
 fn is_occluview_default_icon_value(value: &HSTRING) -> bool {
@@ -238,6 +244,22 @@ fn is_occluview_default_icon_value(value: &HSTRING) -> bool {
     let path_without_index = normalized.strip_suffix(",0").unwrap_or(&normalized);
     path_without_index.ends_with("\\occluview\\occluview-3d.ico")
         || path_without_index.ends_with("\\occluview\\occluview.exe")
+}
+
+/// True when `value` is an icon or executable path this DLL's own directory registers.
+fn is_registered_icon_value(value: &HSTRING, dll_path: &HSTRING) -> bool {
+    let normalized = utf16_to_string(value)
+        .replace('/', "\\")
+        .to_ascii_lowercase();
+    let executable = normalized.strip_suffix(",0").unwrap_or(&normalized);
+    ["occluview-3d.ico", APP_EXE_NAME].iter().any(|name| {
+        sibling_path(dll_path, name).is_some_and(|expected| {
+            let expected = utf16_to_string(&expected)
+                .replace('/', "\\")
+                .to_ascii_lowercase();
+            normalized == expected || executable == expected
+        })
+    })
 }
 
 #[cfg(test)]

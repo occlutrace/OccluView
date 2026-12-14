@@ -17,7 +17,7 @@ const LEGEND_HEIGHT: f32 = 10.0;
 const LEGEND_LABEL_HEIGHT: f32 = 11.0;
 /// Narrowest ramp that can show both end labels without them meeting.
 const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
-const LEGEND_MIN_WIDTH: f32 = 100.0;
+pub(super) const LEGEND_MIN_WIDTH: f32 = 100.0;
 const LEGEND_MAX_WIDTH: f32 = 260.0;
 /// Samples along the ramp; 96 keeps band edges off a visible step.
 const LEGEND_STEPS: usize = 96;
@@ -34,6 +34,8 @@ const BAR_LAYERS_GAP: f32 = 12.0;
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
 /// Horizontal inner margin of `ui_theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
+/// Horizontal spacing between controls in the strip.
+const BAR_ITEM_SPACING: f32 = 8.0;
 
 /// Actions the strip collects for the caller to apply after its closure.
 #[derive(Default)]
@@ -212,21 +214,14 @@ fn paint_strip(
     request: &mut ContactBarRequest,
 ) {
     let locale = view.locale;
-    ui.spacing_mut().item_spacing = egui::vec2(8.0, 0.0);
+    ui.spacing_mut().item_spacing = egui::vec2(BAR_ITEM_SPACING, 0.0);
     ui.horizontal_centered(|ui| {
         paint_identity(ui, view.title);
         ui.add_space(2.0);
         paint_mode_pair(ui, locale, view.mode, request);
         ui_theme::vertical_divider(ui, CHIP_HEIGHT - 8.0);
 
-        let reserved = MODE_BUTTON_WIDTH * 2.0 + SLIDER_WIDTH + DETAILS_BUTTON_WIDTH + 78.0 + 24.0;
-        let bar_width = rect.width() - FRAME_PADDING_X * 2.0;
-        let legend_width = (bar_width - reserved).clamp(0.0, LEGEND_MAX_WIDTH);
-        if legend_width >= LEGEND_MIN_WIDTH {
-            paint_legend(ui, view.scale, legend_width, locale);
-            ui.add_space(2.0);
-        }
-
+        // Reserve the action group at the right edge.
         let actions_width = DETAILS_BUTTON_WIDTH
             + CLOSE_BUTTON_WIDTH
             + ui.spacing().item_spacing.x * 2.0
@@ -236,6 +231,14 @@ fn paint_strip(
                 0.0
             }
             + if view.busy { 22.0 } else { 0.0 };
+        let bar_width = rect.width() - FRAME_PADDING_X * 2.0;
+        let legend_left = ui.cursor().min.x - (rect.left() + FRAME_PADDING_X);
+        let legend_width = contact_bar_legend_width(bar_width, legend_left, actions_width);
+        if legend_width >= LEGEND_MIN_WIDTH {
+            paint_legend(ui, view.scale, legend_width, locale);
+            ui.add_space(2.0);
+        }
+
         let used = (ui.min_rect().right() - rect.left() - FRAME_PADDING_X).max(0.0)
             + ui.spacing().item_spacing.x;
         let load_width = (bar_width - used - actions_width).clamp(120.0, SLIDER_WIDTH);
@@ -311,6 +314,16 @@ fn paint_strip(
             });
         });
     });
+}
+
+/// Width the legend may take before it crowds the depth slider and pinned actions.
+pub(super) fn contact_bar_legend_width(
+    bar_width: f32,
+    legend_left: f32,
+    actions_width: f32,
+) -> f32 {
+    let reserved = legend_left + BAR_ITEM_SPACING + SLIDER_WIDTH + actions_width + 2.0;
+    (bar_width - reserved).clamp(0.0, LEGEND_MAX_WIDTH)
 }
 
 /// Keep the bar beside Layers when it fits, otherwise below.

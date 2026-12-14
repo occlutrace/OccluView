@@ -157,3 +157,43 @@ fn pointer_mapping_uses_the_render_cap_for_an_oversized_pane() {
     };
     assert_eq!(handler.preview_size_u16(), [2048, 1000]);
 }
+
+#[test]
+fn an_oversized_pane_fills_the_strips_the_render_cap_leaves() {
+    let rects = uncovered_preview_rects(3000, 2500, 2048, 2048);
+    let uncovered: u32 = rects
+        .iter()
+        .map(|rect| {
+            (rect.right - rect.left).unsigned_abs() * (rect.bottom - rect.top).unsigned_abs()
+        })
+        .sum();
+    assert_eq!(
+        uncovered,
+        3000 * 2500 - 2048 * 2048,
+        "every pixel outside the capped frame must be filled"
+    );
+    assert!(
+        uncovered_preview_rects(800, 600, 800, 600).is_empty(),
+        "a frame that covers the pane leaves nothing to fill"
+    );
+    assert_eq!(
+        uncovered_preview_rects(3000, 1000, 2048, 1000),
+        vec![windows::Win32::Foundation::RECT {
+            left: 2048,
+            top: 0,
+            right: 3000,
+            bottom: 1000
+        }],
+        "a width-capped frame leaves only the right strip"
+    );
+    assert_eq!(
+        uncovered_preview_rects(1000, 3000, 1000, 2048),
+        vec![windows::Win32::Foundation::RECT {
+            left: 0,
+            top: 2048,
+            right: 1000,
+            bottom: 3000
+        }],
+        "a height-capped frame leaves only the bottom strip"
+    );
+}

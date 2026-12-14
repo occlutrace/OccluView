@@ -377,6 +377,41 @@ fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
 }
 
 #[test]
+fn a_sparse_overlay_write_edits_the_retained_colors_in_place() {
+    let (mut app, moving, _fixed) = app_with_a_pair("align-sparse-in-place");
+    assert!(app
+        .active_context()
+        .expect("live test scene")
+        .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 3], AlignOverlay::Marks));
+
+    let scene = &mut app.workspace.scenes[0];
+    let slot = scene
+        .tools
+        .align
+        .overlay_colors
+        .iter_mut()
+        .find(|(id, _)| *id == moving)
+        .expect("the retained colors");
+    let before = std::sync::Arc::as_ptr(&slot.1);
+
+    let shared =
+        write_overlay_colors(&mut scene.document, moving, &mut slot.1, &[1], &[[9, 9, 9, 255]]);
+    assert_eq!(
+        std::sync::Arc::as_ptr(&shared),
+        before,
+        "a sparse write must edit the retained colors, not copy the whole array"
+    );
+    assert_eq!(shared[1], [9, 9, 9, 255]);
+    assert_eq!(
+        layer_entry(&app, moving)
+            .overlay_colors()
+            .map(|colors| colors.as_slice()),
+        Some(&[[1, 2, 3, 255], [9, 9, 9, 255], [1, 2, 3, 255]][..]),
+        "the live entry keeps the full array and the patched vertex"
+    );
+}
+
+#[test]
 fn the_map_fade_is_drawn_not_written_into_the_scene() {
     let (mut app, moving, fixed) = app_with_a_pair("align-fade-is-display");
     let own = layer_entry(&app, fixed).opacity;

@@ -678,3 +678,17 @@ fn linux_window_identity_matches_the_installed_appstream_entry() {
         "the entry has to launch the desktop file that carries that id"
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn linux_appstream_newest_release_matches_the_package_version() {
+    let metainfo = installed_shell_entry("ai.occlutrace.OccluView.metainfo.xml");
+    let xml = Document::parse(&metainfo).expect("AppStream metadata is well-formed XML");
+
+    let newest = xml
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "release")
+        .and_then(|node| node.attribute("version"))
+        .expect("the metadata lists a release");
+    assert_eq!(newest, env!("CARGO_PKG_VERSION"));
+}
