@@ -154,7 +154,8 @@ pub(super) fn clean_mesh_status(
     }
 }
 
-/// One phrase per non-zero pass count. Debris triangles are counted with the debris components.
+/// One phrase per non-zero pass count. Debris triangles are counted with the
+/// debris components, so `removed_debris_triangles` has no separate phrase.
 fn repair_parts(report: &RepairReport, locale: &LocaleManager) -> Vec<String> {
     let entries: [(usize, crate::i18n::MessageId); 10] = [
         (

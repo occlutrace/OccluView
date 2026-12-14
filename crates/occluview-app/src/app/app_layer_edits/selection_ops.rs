@@ -1,4 +1,5 @@
-//! Selection-scoped layer actions: visible-batch entry point, selection guards, and status text.
+//! Selection-scoped layer actions: the visible-batch entry point, whole-mesh
+//! and component guards, and the status text for an outcome or refusal.
 
 use super::super::{
     AppErrorAction, AppErrorDialog, EditModeController, LayerContextAction, LayerContextApply,
@@ -29,7 +30,8 @@ pub(crate) struct SelectionActionOptions {
     pub(crate) close_holes_limit_mm: Option<f32>,
 }
 
-/// Status line for a batch outcome: the refusal, the Close Holes reports, or the change count.
+/// Status line for a batch outcome: the refusal, the per-layer Close Holes
+/// reports, or the count of changed and removed layers.
 pub(crate) fn selection_batch_status(
     outcome: &SelectionBatchOutcome,
     scene: &Scene,
