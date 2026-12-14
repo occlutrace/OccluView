@@ -291,6 +291,7 @@ fn unsupported_poses_are_not_certified_and_say_why() {
     let plane = arch::plane();
     let fixed = arch::sphere();
     let result = search(&input(plane.soup(), fixed.soup()));
+    assert_eq!(result.completion, Completion::Complete);
     assert_well_formed(&result);
     assert_ne!(result.candidates[0].confidence, Confidence::Verified);
     assert_ne!(result.candidates[0].confidence, Confidence::Probable);
@@ -300,6 +301,7 @@ fn unsupported_poses_are_not_certified_and_say_why() {
         Rigid::new(DQuat::IDENTITY, DVec3::new(100., 0., 0.)),
     );
     let result = search(&input(far.soup(), plane.soup()));
+    assert_eq!(result.completion, Completion::Complete);
     assert!(result
         .candidates
         .iter()
@@ -318,6 +320,7 @@ fn negative_controls_remain_uncertified() {
         for b in 0..3 {
             if a != b {
                 let r = search(&input(shapes[a].soup(), shapes[b].soup()));
+                assert_eq!(r.completion, Completion::Complete);
                 assert_well_formed(&r);
                 assert!(r
                     .candidates
@@ -329,13 +332,18 @@ fn negative_controls_remain_uncertified() {
     for seed in 0..10 {
         let (a, b) = arch::negative_arch_pair(seed);
         for profile in [SearchProfile::Local, SearchProfile::Standard] {
+            let settings = SearchSettings {
+                wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
+                ..SearchSettings::for_profile(profile)
+            };
             let r = search_alignment(
                 &input(a.soup(), b.soup()),
-                &SearchSettings::for_profile(profile),
-                &SearchControl::default(),
+                &settings,
+                &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
             )
             .unwrap();
             assert_well_formed(&r);
+            assert_eq!(r.completion, Completion::Complete);
             assert!(
                 r.candidates
                     .iter()
@@ -416,11 +424,11 @@ fn an_ended_search_returns_what_it_has() {
         Rigid::new(DQuat::from_rotation_x(0.6), DVec3::new(5., 2., -3.)),
     );
     let request = input(moving.soup(), fixed.soup());
-    let late = SearchSettings {
-        wall_limit: Duration::from_millis(40),
+    let expired = SearchSettings {
+        wall_limit: Duration::ZERO,
         ..SearchSettings::default()
     };
-    let result = search_alignment(&request, &late, &SearchControl::default()).unwrap();
+    let result = search_alignment(&request, &expired, &SearchControl::default()).unwrap();
     assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Deadline);
     assert!(result
