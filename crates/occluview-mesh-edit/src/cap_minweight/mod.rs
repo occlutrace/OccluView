@@ -15,10 +15,10 @@ use super::cap_support::TakenTriangles;
 
 /// Largest rim the cubic DP accepts; longer rims are ear-clipped toward this size and
 /// any remaining arc is split.
-pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
+const MIN_WEIGHT_MAX_RIM: usize = 512;
 
 /// Largest rim the hierarchical path accepts; alias of the gate's edge ceiling.
-pub(super) const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
+const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
 /// Cover the closed rim `points` (ring order) at minimum weight; `support[i]` is the scan
 /// hinge across edge `i -> i + 1`. Triangles index `points`; `None` when the rim is outside
