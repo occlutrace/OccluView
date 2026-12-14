@@ -49,10 +49,10 @@ pub struct Observability {
     /// Translation part of the least visible mode, in millimeters; scaled as
     /// [`Self::blind_rotation`].
     pub blind_translation: DVec3,
-    /// Centroid of the sampled moving points that reached the fixed surface, in
-    /// world millimeters.
+    /// Centroid of the sampled moving points with a measured deviation, in world
+    /// millimeters.
     pub pivot: DVec3,
-    /// Sampled vertices that reached the fixed surface within the influence radius.
+    /// Sampled vertices with a measured deviation.
     pub samples: u32,
 }
 
