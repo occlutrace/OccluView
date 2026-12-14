@@ -1,5 +1,6 @@
-use super::*;
 use occluview_core::{Mesh, MeshTexture, Vertex};
+
+use super::*;
 
 #[test]
 fn writes_unit_normals_at_small_and_large_coordinate_scales() {

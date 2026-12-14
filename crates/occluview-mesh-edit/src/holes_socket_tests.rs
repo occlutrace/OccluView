@@ -1,14 +1,16 @@
 //! Socket capping end to end: lasso delete, interpolated caps, and rim healing.
 
-// Grid fixtures use conventional axis names (i, j, u, v, x, y).
+// Grid, dome, and polygon fixtures use conventional single-letter coordinates and indices.
 #![allow(clippy::many_single_char_names)]
+
+use std::collections::{HashMap, HashSet};
+
+use glam::Vec3;
 
 use crate::delete_crop::delete_selected_faces;
 use crate::holes::fill_holes;
 use crate::holes_cleanup::heal_boundary_rims;
 use crate::{EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology};
-use glam::Vec3;
-use std::collections::{HashMap, HashSet};
 
 #[test]
 fn selected_rim_cleanup_preserves_an_unmarked_degenerate_face() {

@@ -1,4 +1,5 @@
-//! Readout formatting for contact gap values: micrometer and millimeter thresholds, inch conversion, and placeholders for missing values.
+//! Readout formatting for contact magnitudes: the micrometer and millimeter
+//! thresholds, inch conversion, and placeholders for missing values.
 
 use occluview_contact::{format_contact_value, format_contact_value_in, ContactLengthUnit};
 

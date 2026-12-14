@@ -1,4 +1,9 @@
-//! Format detection by extension + magic bytes.
+//! Format detection from the optional extension and the leading bytes.
+//!
+//! [`probe`] checks content first: a UTF-8 BOM is ignored; an exact binary STL length,
+//! `glTF` or ZIP magic, a PLY signature, `OFF`, a `solid` prefix, or a leading JSON object
+//! give the kind without the extension. The extension is consulted only when no signature
+//! matches, and [`FormatKind::Threemf`] is recognized but not read by this build.
 
 use crate::error::FormatError;
 
@@ -62,7 +67,10 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
     if magic.starts_with(b"OFF") {
         return Ok(FormatKind::Off);
     }
-    if magic.starts_with(b"solid") {
+    if magic
+        .get(..5)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"solid"))
+    {
         // A binary header may also start with `solid`; the reader disambiguates.
         return Ok(FormatKind::Stl);
     }
@@ -199,5 +207,13 @@ mod tests {
         let mut bad = vec![0u8; 84];
         bad[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(!crate::stl::binary_layout_matches(&bad));
+    }
+
+    #[test]
+    fn probe_recognizes_uppercase_ascii_stl_solid_magic() {
+        assert_eq!(
+            probe(None, b"SOLID name\nfacet normal 0 0 1\n").unwrap(),
+            FormatKind::Stl
+        );
     }
 }

@@ -2,7 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
-use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, MAX_CONTACT_STOPS, TIGHTNESS};
+use occluview_contact::{
+    ContactScale, CLINICAL, LOAD_MAX_MM, MAX_CONTACT_STOPS, SEARCH_RADIUS_MM, TIGHTNESS,
+};
 
 #[test]
 fn the_table_is_the_shape_the_shader_reads() {
@@ -81,6 +83,35 @@ fn only_penetration_stops_move_with_the_slider() {
             );
         }
     }
+}
+
+#[test]
+fn scaled_penetration_stops_share_the_reach_cap() {
+    let table = ContactScale::new(&TIGHTNESS, LOAD_MAX_MM).stop_table();
+    let count = table.count as usize;
+    for pair in table.stops[..count].windows(2) {
+        assert!(
+            pair[0][0] >= pair[1][0],
+            "stops must be non-increasing: {} then {}",
+            pair[0][0],
+            pair[1][0]
+        );
+    }
+    let cap = table.stops[count - 1][0];
+    assert!(
+        (f64::from(cap) + SEARCH_RADIUS_MM).abs() < 1e-6,
+        "the deepest stop sits on the reach cap: {cap}"
+    );
+    assert_eq!(
+        table.stops[count - 2][0],
+        cap,
+        "scaled stops that reach the cap share its position"
+    );
+    assert_eq!(
+        table.stops[count - 3][0],
+        cap,
+        "scaled stops that reach the cap share its position"
+    );
 }
 
 #[test]

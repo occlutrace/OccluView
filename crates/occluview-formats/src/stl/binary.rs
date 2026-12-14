@@ -1,10 +1,12 @@
 //! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records; refuses trailing or partial data and tolerates an overstated count.
 
+use glam::Vec3;
+use rayon::prelude::*;
+
+use occluview_core::{Mesh, Vertex};
+
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
-use glam::Vec3;
-use occluview_core::{Mesh, Vertex};
-use rayon::prelude::*;
 
 const HEADER_SIZE: usize = 80;
 const COUNT_SIZE: usize = 4;

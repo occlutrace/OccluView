@@ -6,7 +6,7 @@ use crate::surface::{
     BuildOutcome, CancelFlag, GeometryControl, GeometryLimits, GeometryStop, QueryOutcome,
     SurfaceIndex, SurfaceQueryScratch,
 };
-use super::super::samples::radical_inverse;
+use crate::surface::index::samples::radical_inverse;
 use super::support::{awkward_mesh, brute_nearest, plane, soup};
 
 #[test]
@@ -252,7 +252,7 @@ fn query_local_numerical_stop_does_not_poison_attached_control() {
     ));
 }
 
-/// A dense bucket's upper bound is not exact nearest evidence.
+/// An expired deadline yields no hit; a per-query test cap yields the best hit found.
 #[test]
 fn deadline_and_work_caps_are_honest_in_dense_queries() {
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];

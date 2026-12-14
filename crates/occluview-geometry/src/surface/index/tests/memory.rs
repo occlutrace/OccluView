@@ -1,7 +1,6 @@
 use glam::{DAffine3, DVec3, Vec3};
 
-use crate::surface::{BuildOutcome, GeometryControl};
-use super::super::SurfaceIndex;
+use crate::surface::{BuildOutcome, GeometryControl, SurfaceIndex};
 use super::support::{plane, soup};
 
 #[test]

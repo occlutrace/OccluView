@@ -27,7 +27,9 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit the near and far planes around `bbox`, padded by 35% of its radius.
+    /// Refit the near and far planes around `bbox`, padded by 35% of its radius
+    /// (1 mm floor, 10 mm minimum span). An invalid box, view or range leaves
+    /// the planes unchanged.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
             return;

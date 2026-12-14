@@ -1,6 +1,8 @@
 //! Deviation statistics tests.
 #![allow(clippy::expect_used)]
 
+use occluview_geometry::surface::Soup;
+
 use super::test_support::{
     all_measured, lifted, many_positions, map_of, offset_profile_grid, settings,
 };
@@ -8,7 +10,7 @@ use super::{
     deviation_colors, deviation_stats, DeviationMap, RampSettings, Validity, MIN_MEASURED,
     NO_DATA_COLOR,
 };
-use crate::{display_map, Soup};
+use crate::display_map;
 
 #[test]
 fn statistics_count_only_measured_vertices() {

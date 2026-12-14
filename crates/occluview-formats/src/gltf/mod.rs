@@ -35,6 +35,7 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_admitted(bytes)
 }
 
+/// Decode a GLB without a budget check; the caller must admit its peak estimate first.
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if !bytes.starts_with(b"glTF") {
         return Err(FormatError::BadSignature {

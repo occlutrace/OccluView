@@ -177,30 +177,22 @@ impl TriangleBvh {
                     {
                         continue;
                     }
-                    let base = triangle as usize * 3;
-                    let Some(corners) = ray.indices.get(base..base + 3) else {
+                    let Some((distance, point)) = hit_triangle(
+                        ray.query.vertices,
+                        ray.indices,
+                        triangle as usize,
+                        ray.query.origin,
+                        direction,
+                    ) else {
                         continue;
                     };
-                    if corners
-                        .iter()
-                        .any(|&vertex| vertex as usize >= ray.query.vertices.len())
-                    {
-                        continue;
-                    }
-                    let a = vertex_position(ray.query.vertices, corners[0]);
-                    let b = vertex_position(ray.query.vertices, corners[1]);
-                    let c = vertex_position(ray.query.vertices, corners[2]);
-                    if let Some((distance, point)) =
-                        ray_triangle(ray.query.origin, direction, a, b, c)
-                    {
-                        let nearer = best.as_ref().is_none_or(|hit| distance < hit.distance);
-                        if nearer && keep(point) {
-                            best = Some(BvhHit {
-                                triangle_index: triangle as usize,
-                                point,
-                                distance,
-                            });
-                        }
+                    let nearer = best.as_ref().is_none_or(|hit| distance < hit.distance);
+                    if nearer && keep(point) {
+                        best = Some(BvhHit {
+                            triangle_index: triangle as usize,
+                            point,
+                            distance,
+                        });
                     }
                 }
             } else if depth + 2 <= stack.len() {
@@ -226,25 +218,13 @@ impl TriangleBvh {
             return best;
         }
         for &triangle in ray.query.dirty_triangles {
-            let Some(base) = triangle.checked_mul(3) else {
-                continue;
-            };
-            let Some(end) = base.checked_add(3) else {
-                continue;
-            };
-            let Some(corners) = ray.indices.get(base..end) else {
-                continue;
-            };
-            if corners
-                .iter()
-                .any(|&vertex| vertex as usize >= ray.query.vertices.len())
-            {
-                continue;
-            }
-            let a = vertex_position(ray.query.vertices, corners[0]);
-            let b = vertex_position(ray.query.vertices, corners[1]);
-            let c = vertex_position(ray.query.vertices, corners[2]);
-            let Some((distance, point)) = ray_triangle(ray.query.origin, direction, a, b, c) else {
+            let Some((distance, point)) = hit_triangle(
+                ray.query.vertices,
+                ray.indices,
+                triangle,
+                ray.query.origin,
+                direction,
+            ) else {
                 continue;
             };
             if keep(point) && best.as_ref().is_none_or(|hit| distance < hit.distance) {
@@ -257,6 +237,28 @@ impl TriangleBvh {
         }
         best
     }
+}
+
+fn hit_triangle(
+    vertices: &[Vertex],
+    indices: &[u32],
+    triangle: usize,
+    origin: Vec3,
+    direction: Vec3,
+) -> Option<(f32, Vec3)> {
+    let base = triangle.checked_mul(3)?;
+    let end = base.checked_add(3)?;
+    let corners = indices.get(base..end)?;
+    if corners
+        .iter()
+        .any(|&vertex| vertex as usize >= vertices.len())
+    {
+        return None;
+    }
+    let a = vertex_position(vertices, corners[0]);
+    let b = vertex_position(vertices, corners[1]);
+    let c = vertex_position(vertices, corners[2]);
+    ray_triangle(origin, direction, a, b, c)
 }
 
 struct TriangleBounds {

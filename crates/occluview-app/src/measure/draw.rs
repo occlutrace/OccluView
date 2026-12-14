@@ -6,8 +6,8 @@ use eframe::egui;
 
 use crate::ui::ui_theme;
 
-pub(crate) const ANCHOR_HALO_PX: f32 = 4.5;
-pub(crate) const ANCHOR_DOT_PX: f32 = 2.75;
+const ANCHOR_HALO_PX: f32 = 4.5;
+const ANCHOR_DOT_PX: f32 = 2.75;
 const SEGMENT_STROKE_PX: f32 = 1.4;
 const SEGMENT_HALO_PX: f32 = 3.2;
 const LABEL_TEXT_PX: f32 = 11.0;

@@ -12,8 +12,18 @@ pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
     eprintln!("SKIPPED ({reason}): {test_name}");
 }
 
-/// Serialize renderer tests behind one process-wide lock; `runtime_name` is one path component.
+/// Serialize renderer tests behind one process-wide lock. The first call per process creates
+/// the private (0700) runtime directory named from `runtime_name`; later calls reuse it, and
+/// each call sets `XDG_RUNTIME_DIR` when it is unset. A poisoned lock is recovered.
+/// `runtime_name` must be one path component without path separators.
 pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> {
+    assert!(
+        !runtime_name.is_empty()
+            && !runtime_name.contains(['/', '\\'])
+            && runtime_name != "."
+            && runtime_name != "..",
+        "runtime_name must be one path component"
+    );
     static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     let guard = RENDER_TEST_LOCK
         .get_or_init(|| Mutex::new(()))
@@ -103,6 +113,17 @@ mod tests {
 
         assert!(result.is_err(), "a symlinked runtime dir must be refused");
         assert_eq!(mode, 0o750, "the symlink target permissions must not change");
+    }
+
+    #[test]
+    fn runtime_name_with_a_path_separator_is_rejected() {
+        let escaped = std::env::temp_dir().join("escape-wgpu-runtime");
+        let result = std::panic::catch_unwind(|| acquire_render_test_guard("../escape"));
+        assert!(result.is_err(), "a separator in runtime_name must be rejected");
+        assert!(
+            !escaped.exists(),
+            "no runtime directory may be created outside the temp directory"
+        );
     }
 
     #[test]

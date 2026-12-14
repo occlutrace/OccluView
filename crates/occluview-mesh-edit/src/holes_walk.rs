@@ -1,12 +1,14 @@
 //! Boundary maps and rim walking over validated triangle indices, including coincident-rim splitting.
 
-use super::adjacency::vertex_index;
-use super::{MeshEditBuffers, MeshEditError};
 use std::collections::{HashMap, HashSet};
 
+use super::adjacency::vertex_index;
+use super::{MeshEditBuffers, MeshEditError};
+
+/// Boundary successor by vertex for one-in-one-out boundary vertices.
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
-/// Directed edge to owning triangle, sorted; duplicate faces keep the highest owner.
+/// Directed edge to owning triangle index, sorted by edge; repeated directed edges keep the highest triangle index.
 pub(crate) struct DirectedEdgeOwners {
     edges: Vec<(u64, u32)>,
 }
@@ -36,6 +38,7 @@ impl DirectedEdgeOwners {
         Ok(Self { edges: deduped })
     }
 
+    /// Owning triangle index of the directed edge `from -> to`, if present.
     pub(crate) fn owner(&self, from: usize, to: usize) -> Option<usize> {
         let key = Self::key(from, to);
         self.edges
@@ -106,7 +109,8 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a rim at every pair of bit-identical positions, so overlapping rims cap separately.
+/// Split a rim at vertex slots with bit-identical f32 positions when both sides keep
+/// at least three edges, so overlapping rims cap separately. Parts are sorted by first slot.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
@@ -174,6 +178,7 @@ fn first_valid_coincident_pair(
     best
 }
 
+/// Boundary successor map, directed edge owners, and sorted unique boundary start vertices.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {

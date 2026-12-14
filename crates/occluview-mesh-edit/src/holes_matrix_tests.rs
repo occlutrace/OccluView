@@ -1,6 +1,6 @@
 //! Fill-holes scenarios: pinches, shared rims, seams, pinholes, blending, termination.
 
-use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology, fill_holes};
+use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology, fill_holes};
 use glam::Vec3;
 use std::collections::HashSet;
 
@@ -640,4 +640,16 @@ fn refused_hole_with_a_floating_piece_counts_both_open_rims() {
         7,
         "the triangle rim and the quad rim both stay open"
     );
+}
+
+#[test]
+fn unwelded_soup_of_twenty_thousand_triangles_is_refused() {
+    let triangles = 20_000_usize;
+    let vertices: Vec<EditVertex> = (0..triangles * 3)
+        .map(|index| v([index as f32, 0.0, 0.0]))
+        .collect();
+    let indices: Vec<u32> = (0..vertices.len() as u32).collect();
+    let mesh = tri_mesh(vertices, indices);
+    let result = fill_holes(&mesh, None, guard_off());
+    assert!(matches!(result, Err(MeshEditError::InvalidOptions { .. })));
 }

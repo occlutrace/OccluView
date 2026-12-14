@@ -1,7 +1,6 @@
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::surface::{BuildOutcome, GeometryControl};
-use super::super::SurfaceIndex;
+use crate::surface::{BuildOutcome, GeometryControl, SurfaceIndex};
 use super::support::{
     assert_same, awkward_mesh, brute_nearest, plane, sheet_3_4_5, soup, Xorshift,
 };
