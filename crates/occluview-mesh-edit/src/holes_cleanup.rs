@@ -23,7 +23,8 @@ pub(crate) struct RimHealOutcome {
 }
 
 /// Heal dangling needle/lone triangles and near-coincident boundary vertices.
-/// `None` when nothing was healed.
+/// `selection`, when given, has one entry per triangle; only its triangles are dropped
+/// and vertices of unselected faces are protected. `None` when nothing was healed.
 pub(crate) fn heal_boundary_rims(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -146,7 +147,8 @@ fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     }
 }
 
-/// Weld boundary vertices within the median-edge fraction; returns the remap and merge count.
+/// Weld boundary vertices within the median-edge fraction; vertices of unselected faces
+/// are left in place. Returns the remap and merge count.
 fn weld_boundary_vertices(
     mesh: &MeshEditBuffers,
     alive: &[bool],

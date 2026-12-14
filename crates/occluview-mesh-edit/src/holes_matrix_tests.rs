@@ -424,7 +424,7 @@ fn fifty_pinholes_in_a_plane_all_close_while_the_border_stays() {
     for y in 0..side {
         for x in 0..side {
             let (a, b, c, d) = (at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1));
-            // Punch the lower triangle of every 5th interior cell along a diagonal.
+            // Punch the lower triangle of up to 50 interior cells, five cells apart in x and y.
             let interior = x > 1 && x < side - 2 && y > 1 && y < side - 2;
             let punch = interior && punched < 50 && x % 5 == 2 && y % 5 == 2;
             if punch {
@@ -539,7 +539,7 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
 
     let mut vertices = Vec::new();
     for ring in 0..RINGS {
-        // Rim perimeter is over the half-diagonal threshold but still a hole.
+        // A sole rim faces the full bbox diagonal, not the half used when several rims exist.
         let phi = std::f32::consts::FRAC_PI_6
             + (std::f32::consts::PI - std::f32::consts::FRAC_PI_6) * ring as f32 / RINGS as f32;
         for segment in 0..SEGMENTS {

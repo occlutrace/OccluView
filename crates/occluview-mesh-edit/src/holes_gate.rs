@@ -1,5 +1,5 @@
 //! Fill gating: loop collection with pinch splitting, the scan-border guard, size caps,
-//! and rim ownership.
+//! rim ownership, and the triangle-soup guard.
 
 use std::collections::{HashMap, HashSet};
 
@@ -56,6 +56,8 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
+                // Chains that end on a vertex already mapped to a rim share that rim's
+                // slot, so the partial rim is counted once however many chains reach it.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {
