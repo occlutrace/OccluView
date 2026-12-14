@@ -5,10 +5,8 @@
 //! the preferred reader yields no mesh, the other reader runs before the error
 //! surfaces.
 
-use super::PreviewSceneState;
-use super::render::prepared_scene_sources;
-use crate::ShellError;
-use crate::offscreen_factory::shared_shell_offscreen;
+use std::path::Path;
+
 use occluview_core::{Camera, Mesh, Scene, SceneMesh};
 use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{dispatch_by_kind, read_file};
@@ -19,7 +17,12 @@ use occluview_thumbnail::fidelity::{
     FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension,
 };
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
-use std::path::Path;
+
+use crate::ShellError;
+use crate::offscreen_factory::shared_shell_offscreen;
+
+use super::PreviewSceneState;
+use super::render::prepared_scene_sources;
 
 /// Vertical field of view used to frame a new preview scene, in radians.
 const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();

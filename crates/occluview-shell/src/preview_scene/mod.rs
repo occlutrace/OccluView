@@ -10,9 +10,10 @@ mod render;
 #[cfg(test)]
 mod test_support;
 
+use std::sync::Arc;
+
 use occluview_core::{Camera, Scene};
 use occluview_render::{Offscreen, PreparedScene};
-use std::sync::Arc;
 
 /// One preview pane's scene, camera and GPU-prepared frame data.
 ///

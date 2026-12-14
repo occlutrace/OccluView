@@ -1,8 +1,10 @@
-use super::PreviewSceneState;
-use crate::ShellError;
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene, SceneMesh};
 use occluview_render::{GpuCamera, GpuMeshUniform, PreparedSceneSource, ViewportSpec};
+
+use crate::ShellError;
+
+use super::PreviewSceneState;
 
 #[cfg(test)]
 const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
