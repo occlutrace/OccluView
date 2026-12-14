@@ -173,6 +173,40 @@ fn vertex_colours_alone_are_written_without_a_warning() {
 }
 
 #[test]
+fn vertex_color_alpha_survives_a_ply_round_trip() {
+    let mut mesh = textured_triangle();
+    mesh.clear_texture();
+    let mut vertices = mesh.vertices().to_vec();
+    vertices[0].color = [10, 20, 30, 128];
+    let mesh =
+        Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
+
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        MeshWriteOptions::default(),
+    )
+    .expect("write ply");
+
+    assert!(
+        !written
+            .warnings
+            .contains(&MeshWriteWarning::VertexColorsNotWritten),
+        "alpha makes the color non-default, so it must be written: {:?}",
+        written.warnings
+    );
+    let header = header_text(&bytes);
+    assert!(
+        header.contains("property uchar alpha\n"),
+        "alpha is part of the vertex color:\n{header}"
+    );
+    let read = crate::ply::read(&bytes).expect("read back");
+    assert_eq!(read.vertices()[0].color, [10, 20, 30, 128]);
+}
+
+#[test]
 fn coordinates_survive_without_an_image() {
     let mut mesh = textured_triangle();
     mesh.clear_texture();

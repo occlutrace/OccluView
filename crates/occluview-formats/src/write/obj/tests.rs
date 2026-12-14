@@ -262,3 +262,44 @@ fn obj_omits_normals_and_coordinates_when_the_options_exclude_them() {
         written.warnings
     );
 }
+
+#[test]
+fn obj_reports_vertex_alpha_it_cannot_write() {
+    let mut mesh = sample_triangle_mesh();
+    mesh.clear_texture();
+    let mut vertices = mesh.vertices().to_vec();
+    vertices[0].color = [10, 20, 30, 128];
+    let mesh = Mesh::new(Some("sample".to_string()), vertices, vec![0, 1, 2]).expect("mesh");
+
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect("write obj");
+
+    assert_eq!(written.warnings, vec![MeshWriteWarning::VertexAlphaNotWritten]);
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(text.contains("v 0 0 0 10 20 30\n"), "only RGB is written:\n{text}");
+}
+
+#[test]
+fn obj_omits_vertex_colors_when_the_options_exclude_them() {
+    let mut mesh = sample_triangle_mesh();
+    mesh.clear_texture();
+    let options = MeshWriteOptions {
+        include_vertex_colors: false,
+        ..MeshWriteOptions::default()
+    };
+
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
+        .expect("write obj");
+
+    assert_eq!(written.warnings, vec![MeshWriteWarning::VertexColorsNotWritten]);
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(text.contains("v 0 0 0\n"), "vertices carry positions only:\n{text}");
+    assert!(!text.contains("210 180 120"), "the excluded colors are not written:\n{text}");
+}

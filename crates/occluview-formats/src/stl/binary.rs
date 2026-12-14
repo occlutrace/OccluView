@@ -30,6 +30,7 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
+/// Read a binary STL whose memory estimate the caller has already checked.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,

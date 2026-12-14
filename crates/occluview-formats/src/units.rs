@@ -1,5 +1,9 @@
-//! Import-unit policy: the scale that brings each format to millimeters.
-//! glTF stays ambiguous; [`recommend_glb_scale`] is advisory only.
+//! Import units: the initial [`UnitInterpretation`] per [`FormatKind`], and an
+//! advisory scale suggestion for glTF.
+//!
+//! Unitless formats are assumed millimeters and are not scaled. glTF is marked
+//! ambiguous and kept unscaled; the operator confirms the final factor.
+//! [`recommend_glb_scale`] only reports which reading fits the extent.
 
 use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
@@ -18,15 +22,14 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
     }
 }
 
-/// Scale suggestion from the raw largest bounding-box extent, in file units:
-/// below 1.0 reads as meters; above 10.0 reads as millimeters.
+/// Advisory scale suggestion for an ambiguous glTF import.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
-    /// Extent under 1.0 suggests meters; scale by 1000 to reach millimeters.
+    /// The extent reads as meters.
     MetersToMillimeters,
-    /// Extent over 10.0 already reads as millimeters; keep the values.
+    /// The extent reads as millimeters.
     KeepAsMillimeters,
-    /// Extent from 1.0 through 10.0, or non-positive or non-finite, so either reading fits.
+    /// No reading is convincing for this extent.
     Unclear,
 }
 

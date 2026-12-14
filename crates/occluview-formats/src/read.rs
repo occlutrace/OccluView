@@ -29,6 +29,9 @@ pub const IMPORT_PARALLELISM: usize = 2;
 
 /// Read one file into a mesh using reconstructed shading.
 ///
+/// A companion image beside the file is attached when the mesh has texture
+/// coordinates. A missing image is not an error.
+///
 /// # Errors
 ///
 /// Returns [`FormatError`] when the format is unsupported or deferred, the file
@@ -74,7 +77,7 @@ pub fn read_file_loaded_shaded(
     read_file_loaded_shaded_with_limit(path, shading, MAX_IMPORT_BYTES)
 }
 
-/// Read one file under the chosen shading where supported, plus companion textures, bounding the primary file read.
+/// As [`read_file_loaded_shaded`], with `limit` bounding the primary file read.
 ///
 /// # Errors
 ///
