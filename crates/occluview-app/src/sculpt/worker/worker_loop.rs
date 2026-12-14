@@ -1,12 +1,9 @@
-#![cfg_attr(test, allow(clippy::panic))]
-
 use super::{
     Arc, DabDispatchClock, DabFailure, DabOutcome, Ordering, SculptCommand, SculptCommandQueue,
     SculptCompletion, SculptFailure, SculptSession, WorkerState,
 };
 use std::time::Instant;
 
-#[allow(clippy::too_many_lines)]
 pub(super) fn run_worker(
     mut session: SculptSession,
     queue: Arc<SculptCommandQueue>,
@@ -92,75 +89,87 @@ pub(super) fn run_worker(
             SculptCommand::Finish => {
                 #[cfg(test)]
                 state.record_input(super::SculptWorkerInput::Finish);
-                state.begin_geometry_update();
-                session.session.finish_stroke();
-                let dirty = session.dirty_stroke;
-                session.dirty_stroke = false;
-                let topology_dirty = session.topology_dirty_stroke;
-                session.topology_dirty_stroke = false;
-                let start_mesh = session.stroke_start_mesh.take();
-                if dirty {
-                    let Some(before) = start_mesh else {
-                        state.set_error(SculptFailure::MissingUndoBaseline);
-                        state.finish_geometry_update();
-                        queue.mark_idle();
-                        // A missing undo baseline is terminal: stop rather than publish past a lost boundary.
-                        break;
-                    };
-                    let Ok(shadow) = session.shadow.read() else {
-                        state.set_error(SculptFailure::ShadowPoisoned);
-                        state.finish_geometry_update();
-                        queue.mark_idle();
-                        break;
-                    };
-                    let vertices = shadow.clone();
-                    let mesh = if topology_dirty {
-                        occluview_mesh_edit::mesh_from_sculpt_session_like(
-                            &session.base_mesh,
-                            &session.session,
-                        )
-                        .map(Arc::new)
-                        .map_err(|error| SculptFailure::TopologyRebuild {
-                            detail: error.to_string(),
-                        })
-                    } else {
-                        session
-                            .base_mesh
-                            .with_sculpted_vertices(vertices)
-                            .map(Arc::new)
-                            .ok_or(SculptFailure::VertexCountChanged)
-                    };
-                    let mesh = match mesh {
-                        Ok(mesh) => mesh,
-                        Err(failure) => {
-                            state.set_error(failure);
-                            state.finish_geometry_update();
-                            queue.mark_idle();
-                            break;
-                        }
-                    };
-                    mesh.warm_bvh();
-                    session.base_mesh = Arc::clone(&mesh);
-                    session.topology = occluview_render::PreparedSceneTopology::from_mesh(&mesh);
-                    session.topology_id = mesh.topology_id();
-                    state
-                        .reset_pick_geometry(Arc::clone(&mesh), session.session.indices().to_vec());
-                    state.finish_geometry_update();
-                    let geometry_revision = state.geometry_revision.load(Ordering::Acquire);
-                    if !state.push_completion(SculptCompletion {
-                        before,
-                        mesh,
-                        geometry_revision,
-                    }) {
-                        queue.mark_idle();
-                        break;
-                    }
-                } else {
-                    state.finish_geometry_update();
+                if !finish_stroke(&mut session, &state, &queue) {
+                    break;
                 }
             }
         }
         queue.mark_idle();
+    }
+}
+
+/// Commit the finished stroke as one undoable mesh; `false` means stop.
+fn finish_stroke(
+    session: &mut SculptSession,
+    state: &WorkerState,
+    queue: &SculptCommandQueue,
+) -> bool {
+    state.begin_geometry_update();
+    session.session.finish_stroke();
+    let dirty = session.dirty_stroke;
+    session.dirty_stroke = false;
+    let topology_dirty = session.topology_dirty_stroke;
+    session.topology_dirty_stroke = false;
+    let start_mesh = session.stroke_start_mesh.take();
+    if dirty {
+        let Some(before) = start_mesh else {
+            state.set_error(SculptFailure::MissingUndoBaseline);
+            state.finish_geometry_update();
+            queue.mark_idle();
+            // A missing undo baseline is terminal: stop rather than publish past a lost boundary.
+            return false;
+        };
+        let Ok(shadow) = session.shadow.read() else {
+            state.set_error(SculptFailure::ShadowPoisoned);
+            state.finish_geometry_update();
+            queue.mark_idle();
+            return false;
+        };
+        let vertices = shadow.clone();
+        let mesh = if topology_dirty {
+            occluview_mesh_edit::mesh_from_sculpt_session_like(
+                &session.base_mesh,
+                &session.session,
+            )
+            .map(Arc::new)
+            .map_err(|error| SculptFailure::TopologyRebuild {
+                detail: error.to_string(),
+            })
+        } else {
+            session
+                .base_mesh
+                .with_sculpted_vertices(vertices)
+                .map(Arc::new)
+                .ok_or(SculptFailure::VertexCountChanged)
+        };
+        let mesh = match mesh {
+            Ok(mesh) => mesh,
+            Err(failure) => {
+                state.set_error(failure);
+                state.finish_geometry_update();
+                queue.mark_idle();
+                return false;
+            }
+        };
+        mesh.warm_bvh();
+        session.base_mesh = Arc::clone(&mesh);
+        session.topology = occluview_render::PreparedSceneTopology::from_mesh(&mesh);
+        session.topology_id = mesh.topology_id();
+        state.reset_pick_geometry(Arc::clone(&mesh), session.session.indices().to_vec());
+        state.finish_geometry_update();
+        let geometry_revision = state.geometry_revision.load(Ordering::Acquire);
+        if !state.push_completion(SculptCompletion {
+            before,
+            mesh,
+            geometry_revision,
+        }) {
+            queue.mark_idle();
+            return false;
+        }
+        return true;
+    } else {
+        state.finish_geometry_update();
+        return true;
     }
 }
 

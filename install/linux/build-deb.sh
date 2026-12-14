@@ -153,7 +153,8 @@ for mime_icon in \
   model-stl \
   model-obj \
   model-gltf-binary \
-  application-x-ply
+  application-x-ply \
+  application-x-off
 do
   install -m 0644 install/assets/file-icons/occluview-3d.svg \
     "$pkg_root/usr/share/icons/hicolor/scalable/mimetypes/${mime_icon}.svg"

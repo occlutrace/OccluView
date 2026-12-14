@@ -1,5 +1,7 @@
 //! Live displacement and triangle safety; Flatten has no layer rollback.
 
+use glam::DVec3;
+
 use super::*;
 
 mod layer;
@@ -78,6 +80,8 @@ impl SculptSession {
     }
 }
 
+/// Estimate of the doubled-area error from `f32` position storage, for both
+/// measures, in square millimeters.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

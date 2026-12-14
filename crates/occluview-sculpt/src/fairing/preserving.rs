@@ -9,12 +9,15 @@ use crate::hash::FxHashMap;
 
 /// Relative residual tolerance for one brush pass; looser than a full solve.
 const BRUSH_TOLERANCE: f64 = 1e-2;
+
 /// Bound on each solve; later calls start from the latest live surface.
 const BRUSH_SOLVE_STEPS: usize = 48;
 
 /// Two bounded solves combined into one correction; `out` gets `(vertex, target)`
 /// for selected vertices whose weight is positive and whose target moves.
-/// Both passes use unit shares, and refusal matches [`fair_selection`].
+/// `feature_size_mm` is the detail size removed, in millimeters; each vertex's
+/// weight scales its final correction. Both passes use unit shares, and refusal
+/// matches [`fair_selection`].
 pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

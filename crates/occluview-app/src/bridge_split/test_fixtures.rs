@@ -37,12 +37,11 @@ pub(super) fn planted_controller(entry: &SceneMesh) -> BridgeSplitController {
         BridgeSplitController::with_worker(BridgeSplitWorker::spawn_with_compute(|input| {
             Ok(sample_result(input.request.max_disc_radius_mm))
         }));
-    let target = BridgeSplitTarget::capture(entry);
     controller.start(entry);
-    let _ = controller
-        .session_mut()
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    assert!(
+        controller.session_mut().plant(sample_pose(8.0)).is_some(),
+        "a following session must plant the disc"
+    );
     controller
 }
 

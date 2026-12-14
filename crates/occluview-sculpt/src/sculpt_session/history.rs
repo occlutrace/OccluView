@@ -3,6 +3,25 @@
 use super::*;
 use crate::hash::FxHashSet as HashSet;
 
+/// Kernel state on both sides of a completed stroke.
+#[derive(Default)]
+pub struct StrokeRecord {
+    /// Vertices this stroke moved, ascending.
+    pub indices: Vec<u32>,
+    /// Positions before the stroke, xyz per `indices` entry, millimetres.
+    pub before: Vec<f32>,
+    /// Positions after the stroke, xyz per `indices` entry, millimetres.
+    pub after: Vec<f32>,
+    /// Vertex ids paired with `normal_values`; a copy of `indices`.
+    pub normal_indices: Vec<u32>,
+    /// Display normals for `normal_indices`, xyz each.
+    pub normal_values: Vec<f32>,
+    /// Reversible topology edits made during the stroke.
+    pub journal: TopoJournal,
+    /// Dab counters accumulated over the stroke.
+    pub dab: DabDiagnostics,
+}
+
 impl SculptSession {
     /// Open a stroke: arm remeshing and start a fresh undo record.
     pub fn start_stroke(&mut self) {

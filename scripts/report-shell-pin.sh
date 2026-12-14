@@ -40,6 +40,13 @@ for crate in "${pin_fields[@]:2}"; do
   [[ -n "$crate" ]] && paths+=("crates/$crate")
 done
 
+for crate in "${paths[@]}"; do
+  if [[ ! -f "$crate/Cargo.toml" ]]; then
+    echo "report-shell-pin: shell_crates names $crate, which is not a workspace member" >&2
+    exit 1
+  fi
+done
+
 # If the pin is not an ancestor of HEAD, measure from the HEAD commit with the
 # same tree; without one, the pin itself is the base.
 pin_tree="$(git rev-parse "${revision}^{tree}" 2>/dev/null || true)"

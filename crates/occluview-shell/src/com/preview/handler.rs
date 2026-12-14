@@ -38,8 +38,8 @@ use crate::preview_scene::PreviewSceneState;
 use crate::ShellError;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
-    elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
-    ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticOutcome, ShellDiagnosticStage,
+    elapsed_ms_since, prepare_writer, record_event, record_shell_error, Adapter, Component, Outcome,
+    Stage,
 };
 use super::theme::preview_theme;
 use super::window::ensure_preview_window_class;
@@ -47,10 +47,10 @@ use super::window::ensure_preview_window_class;
 mod interfaces;
 
 #[cfg(feature = "diagnostic-logs")]
-const fn diagnostic_adapter(result: AdapterResult) -> ShellDiagnosticAdapter {
+const fn diagnostic_adapter(result: AdapterResult) -> Adapter {
     match result {
-        AdapterResult::Hardware => ShellDiagnosticAdapter::Hardware,
-        AdapterResult::Fallback => ShellDiagnosticAdapter::Fallback,
+        AdapterResult::Hardware => Adapter::Hardware,
+        AdapterResult::Fallback => Adapter::Fallback,
     }
 }
 
@@ -224,7 +224,7 @@ impl PreviewHandler {
 
         #[cfg(feature = "diagnostic-logs")]
         let (scene_was_loaded, started) = {
-            prepare_shell_diagnostics();
+            prepare_writer();
             (self.preview_scene.borrow().is_some(), Instant::now())
         };
         let load_result = self.ensure_preview_scene_loaded();
@@ -235,13 +235,13 @@ impl PreviewHandler {
                     if let Some(state) = self.preview_scene.borrow().as_ref() {
                         let adapter = diagnostic_adapter(state.adapter_result());
                         for stage in [
-                            ShellDiagnosticStage::SceneLoad,
-                            ShellDiagnosticStage::Adapter,
+                            Stage::SceneLoad,
+                            Stage::Adapter,
                         ] {
                             record_event(
-                                ShellDiagnosticComponent::Preview,
+                                Component::Preview,
                                 stage,
-                                ShellDiagnosticOutcome::Completed,
+                                Outcome::Completed,
                                 adapter,
                                 elapsed_ms_since(started),
                             );
@@ -250,9 +250,9 @@ impl PreviewHandler {
                 }
                 Err(error) => record_shell_error(
                     error,
-                    ShellDiagnosticComponent::Preview,
-                    ShellDiagnosticStage::SceneLoad,
-                    ShellDiagnosticAdapter::NotObserved,
+                    Component::Preview,
+                    Stage::SceneLoad,
+                    Adapter::NotObserved,
                     elapsed_ms_since(started),
                 ),
             }
@@ -267,8 +267,8 @@ impl PreviewHandler {
         if let Err(error) = &rendered {
             record_shell_error(
                 error,
-                ShellDiagnosticComponent::Preview,
-                ShellDiagnosticStage::Render,
+                Component::Preview,
+                Stage::Render,
                 diagnostic_adapter(state.adapter_result()),
                 elapsed_ms_since(started),
             );

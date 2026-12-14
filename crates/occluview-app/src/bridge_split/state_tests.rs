@@ -7,7 +7,7 @@ use super::{
     BridgeSplitTarget, BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
 use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, SceneMesh};
+use occluview_core::{Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::BridgeSplitError;
 use std::sync::Arc;
 
@@ -53,9 +53,10 @@ fn session_request_uses_the_current_operator_disc_radius() {
     let target = sample_target();
     let mut session = BridgeSplitSession::default();
     session.start(target);
-    let _ = session
-        .plant(sample_pose(4.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    assert!(
+        session.plant(sample_pose(4.0)).is_some(),
+        "a following session must plant the disc"
+    );
 
     assert_eq!(
         session
@@ -64,9 +65,10 @@ fn session_request_uses_the_current_operator_disc_radius() {
         Some(4.0_f32.to_bits())
     );
 
-    let _ = session
-        .update_pose(sample_pose(12.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    assert!(
+        session.update_pose(sample_pose(12.0)).is_some(),
+        "a planted session must accept a pose change"
+    );
     assert_eq!(
         session
             .current_request()
@@ -125,9 +127,9 @@ fn submit_and_result_reject_position_edits_with_unchanged_topology() {
     let Ok(mesh) = Mesh::new(
         None,
         vec![
-            occluview_core::Vertex::at(Vec3::ZERO),
-            occluview_core::Vertex::at(Vec3::X),
-            occluview_core::Vertex::at(Vec3::Y),
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
         ],
         vec![0, 1, 2],
     ) else {
@@ -177,15 +179,15 @@ fn direct_restart_same_target_rejects_prior_session_result() {
     let target = sample_target();
     let mut session = BridgeSplitSession::default();
     session.start(target);
-    let prior_guard = session
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(prior_guard) = session.plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
     assert!(session.current_request().is_some());
 
     session.start(target);
-    let latest_guard = session
-        .plant(sample_pose(12.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(latest_guard) = session.plant(sample_pose(12.0)) else {
+        panic!("a following session must plant the disc");
+    };
     assert_eq!(prior_guard.generation, latest_guard.generation);
     assert_eq!(
         latest_guard.session_id,
@@ -218,9 +220,9 @@ fn pose_and_thickness_changes_increment_generation_and_invalidate_apply() {
     let mut session = BridgeSplitSession::default();
     session.start(target);
 
-    let first_guard = session
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(first_guard) = session.plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
     assert_eq!(first_guard.generation, 1);
     assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
 
@@ -233,18 +235,18 @@ fn pose_and_thickness_changes_increment_generation_and_invalidate_apply() {
     ));
     assert!(session.can_apply());
 
-    let second_guard = session
-        .update_pose(sample_pose(10.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(second_guard) = session.update_pose(sample_pose(10.0)) else {
+        panic!("a planted session must accept a pose change");
+    };
     assert_eq!(second_guard.session_id, first_guard.session_id);
     assert_eq!(second_guard.generation, 2);
     assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
     assert!(!session.can_apply());
     assert!(session.preview().is_none());
 
-    let third_guard = session
-        .set_kerf_mm(2.5)
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(third_guard) = session.set_kerf_mm(2.5) else {
+        panic!("a planted session must accept a kerf change");
+    };
     assert_eq!(third_guard.session_id, first_guard.session_id);
     assert_eq!(third_guard.generation, 3);
     assert_eq!(
@@ -259,12 +261,12 @@ fn only_latest_generation_becomes_ready() {
     let target = sample_target();
     let mut session = BridgeSplitSession::default();
     session.start(target);
-    let stale_guard = session
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
-    let latest_guard = session
-        .update_pose(sample_pose(11.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(stale_guard) = session.plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
+    let Some(latest_guard) = session.update_pose(sample_pose(11.0)) else {
+        panic!("a planted session must accept a pose change");
+    };
 
     assert!(!session.apply_job_output(
         Some(target),
@@ -292,9 +294,9 @@ fn stale_generation_layer_topology_and_transform_results_are_discarded() {
     let target = sample_target();
     let mut session = BridgeSplitSession::default();
     session.start(target);
-    let active_guard = session
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(active_guard) = session.plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
 
     let layer_mismatch = BridgeSplitTarget {
         layer_id: sample_entry().id(),
@@ -346,9 +348,9 @@ fn preview_report_never_overwrites_the_placed_disc_radius() {
     let target = sample_target();
     let mut session = BridgeSplitSession::default();
     session.start(target);
-    let guard = session
-        .plant(sample_pose(6.0))
-        .unwrap_or(sample_guard(1, 0, target));
+    let Some(guard) = session.plant(sample_pose(6.0)) else {
+        panic!("a following session must plant the disc");
+    };
 
     assert!(session.apply_job_output(
         Some(target),

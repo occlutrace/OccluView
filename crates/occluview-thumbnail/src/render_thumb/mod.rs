@@ -1,13 +1,13 @@
 //! Platform-neutral thumbnail pipeline: load through `occluview-formats`, frame with the
-//! occlusal preset, and render offscreen RGBA8 through `occluview-render`.
+//! occlusal preset (switching to a side preset when the mesh projects nearly edge-on), and
+//! render offscreen RGBA8 through `occluview-render`.
 //!
 //! [`render_thumbnail`] and [`render_thumbnail_bytes`] render blocking on the calling
 //! thread. The file and stream entry points run on a worker under a shared job gate and
 //! renderer pool; their request carries a response deadline and a longer cache-warm
-//! deadline. Reproducible failures become placeholder pixels, transient failures stay
+//! deadline. A reproducible decode failure becomes placeholder pixels; render failures,
+//! I/O errors during decode, and missed deadlines stay
 //! [`ThumbnailAttempt::TransientFailure`] and must not be cached.
-
-#![cfg_attr(test, allow(clippy::cast_possible_wrap, clippy::cast_precision_loss))]
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -38,6 +38,7 @@ mod request;
 mod stream;
 
 #[cfg(test)]
+#[allow(clippy::cast_possible_wrap, clippy::cast_precision_loss)]
 mod tests;
 
 pub use fallback::placeholder_for_oversize_input;
@@ -50,10 +51,9 @@ pub use outcome::ThumbnailAttempt;
 pub use request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest, prewarm_thumbnail_renderer};
 pub use stream::{
     ThumbnailJobReservation, render_thumbnail_or_placeholder,
-    render_thumbnail_or_placeholder_with_timeout,
-    render_thumbnail_shared_or_placeholder_with_timeout, reserve_thumbnail_stream_job,
-    reserve_thumbnail_stream_job_for_request, try_render_thumbnail_shared,
-    try_render_thumbnail_shared_with_request, try_render_thumbnail_shared_with_reservation,
+    render_thumbnail_or_placeholder_with_timeout, reserve_thumbnail_stream_job_for_request,
+    try_render_thumbnail_shared, try_render_thumbnail_shared_with_request,
+    try_render_thumbnail_shared_with_reservation,
 };
 
 /// Largest in-memory thumbnail input accepted from the shell, in bytes.
@@ -71,8 +71,8 @@ static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<cache::ThumbnailStreamCache>> = On
 static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new();
 static THUMBNAIL_JOB_GATE: OnceLock<concurrency::ThumbnailJobGate> = OnceLock::new();
 
-/// Render `bytes` with format hint `extension` (lowercase, no dot) to a `spec`-sized
-/// RGBA8 image; blocking.
+/// Render `bytes` with format hint `extension` (case-insensitive, optional leading dot) to a
+/// `spec`-sized RGBA8 image, blocking for at most [`DEFAULT_THUMBNAIL_TIMEOUT`].
 ///
 /// # Errors
 /// See [`ThumbnailError`].

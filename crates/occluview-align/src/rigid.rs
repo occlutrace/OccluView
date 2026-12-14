@@ -11,7 +11,7 @@ const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 pub struct Rigid {
     /// Unit quaternion.
     pub rotation: DQuat,
-    /// In millimetres.
+    /// In millimeters.
     pub translation: DVec3,
 }
 
@@ -221,6 +221,12 @@ mod tests {
             Rigid::from_affine(&sheared).is_none(),
             "axes 10 mrad apart are not orthogonal"
         );
+    }
+
+    #[test]
+    fn from_affine_rejects_a_non_finite_translation() {
+        let broken = Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0));
+        assert!(Rigid::from_affine(&broken).is_none());
     }
 
     #[test]
