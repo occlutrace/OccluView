@@ -36,6 +36,29 @@ struct CollapseRemoval {
     tail_groups: [u32; 3],
 }
 
+/// A collapsing edge after its landing point and survivor are chosen.
+struct CollapseSite {
+    a: u32,
+    b: u32,
+    survivor: u32,
+    retired: u32,
+    survivor_raw: u32,
+    retired_raw: u32,
+    /// The midpoint, or the survivor's own position when pinned.
+    survivor_target: DVec3,
+    /// None when the survivor is pinned.
+    survivor_material: Option<DVec3>,
+}
+
+/// The two faces across a collapsing edge and its opposite corners.
+struct CollapseEdge {
+    t0: u32,
+    t1: u32,
+    c: u32,
+    d: u32,
+    sheet: DVec3,
+}
+
 impl SculptSession {
     /// Collapse a short welded edge; a boundary survivor stays pinned.
     #[allow(clippy::too_many_arguments)]
@@ -80,7 +103,6 @@ impl SculptSession {
 
     /// Decide whether `(a, b)` may be collapsed and describe how. Reads only.
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_lines)]
     fn plan_collapse_edge(
         &self,
         a: u32,
@@ -98,6 +120,30 @@ impl SculptSession {
         if length >= policy.collapse_threshold(target) {
             return None;
         }
+        let site = self.plan_collapse_site(a, b)?;
+        // No surviving edge may exceed the split threshold, or the next pass would split it again.
+        let limit = target * policy.split_hysteresis;
+        if !self.collapse_survivors_cover(&site, limit, tolerance) {
+            return None;
+        }
+        let edge = self.collapse_site_faces(&site, append_base)?;
+        let rewires = self.plan_collapse_rewires(&site, &edge)?;
+        let removals =
+            self.plan_removals([edge.t0, edge.t1], append_base, self.live_tris, &rewires)?;
+        Some(CollapsePlan {
+            survivor: site.survivor,
+            retired: site.retired,
+            survivor_raw: site.survivor_raw,
+            retired_raw: site.retired_raw,
+            survivor_target: site.survivor_target,
+            survivor_material: site.survivor_material,
+            rewires,
+            removals,
+        })
+    }
+
+    /// Choose the survivor, its material point and the landing point for `(a, b)`.
+    fn plan_collapse_site(&self, a: u32, b: u32) -> Option<CollapseSite> {
         // A midpoint can lengthen the survivor's other edges; check them at the landing point.
         let mid = stored_position((self.group_v(a) + self.group_v(b)) * 0.5);
         if !mid.is_finite() {
@@ -125,22 +171,39 @@ impl SculptSession {
         } else {
             stored_position(mid)
         };
-        {
-            // Bound edges from the landing point, which differs for a pinned survivor.
-            let limit = target * policy.split_hysteresis;
-            for &group in &[a, b] {
-                for &neighbor in self.topology.neighbors(group) {
-                    if neighbor == a || neighbor == b {
-                        continue;
-                    }
-                    if (self.group_v(neighbor) - survivor_target).length() > limit {
-                        return None;
-                    }
+        Some(CollapseSite {
+            a,
+            b,
+            survivor,
+            retired,
+            survivor_raw,
+            retired_raw,
+            survivor_target,
+            survivor_material,
+        })
+    }
+
+    /// Whether the surviving faces cover the patch and every edge from the landing point stays
+    /// inside `limit`.
+    fn collapse_survivors_cover(&self, site: &CollapseSite, limit: f64, tolerance: f64) -> bool {
+        let a = site.a;
+        let b = site.b;
+        let survivor_target = site.survivor_target;
+        // Bound edges from the landing point, which differs for a pinned survivor.
+        for &group in &[a, b] {
+            for &neighbor in self.topology.neighbors(group) {
+                if neighbor == a || neighbor == b {
+                    continue;
+                }
+                if (self.group_v(neighbor) - survivor_target).length() > limit {
+                    return false;
                 }
             }
         }
         // Surviving faces keep orientation and quality; the fan stays on both stars.
-        let before = self.local_surface(&[a, b])?;
+        let Some(before) = self.local_surface(&[a, b]) else {
+            return false;
+        };
         let mut merged = LocalSurface::new();
         let mut checked: Vec<u32> = Vec::new();
         for &group in &[a, b] {
@@ -170,15 +233,18 @@ impl SculptSession {
                     || !before.covers(candidate, tolerance, Some(tri))
                     || !merged.push(tri, candidate)
                 {
-                    return None;
+                    return false;
                 }
             }
         }
-        if !merged.within(self.group_v(a), tolerance, None)
-            || !merged.within(self.group_v(b), tolerance, None)
-        {
-            return None;
-        }
+        merged.within(self.group_v(a), tolerance, None)
+            && merged.within(self.group_v(b), tolerance, None)
+    }
+
+    /// The two faces across the edge and the opposite corners bounding the collapse patch.
+    fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
+        let a = site.a;
+        let b = site.b;
         for &group in &[a, b] {
             if self.topology.members(group).len() != 1 {
                 return None;
@@ -231,7 +297,7 @@ impl SculptSession {
         if common != expected {
             return None;
         }
-        // Full link condition on the virtual result, not just the common-neighbour test.
+        // Full link condition on the virtual result, not just the common-neighbor test.
         if !self.collapse_result_is_manifold(a, b) {
             return None;
         }
@@ -242,6 +308,26 @@ impl SculptSession {
                 return None;
             }
         }
+        Some(CollapseEdge { t0, t1, c, d, sheet })
+    }
+
+    /// Rewire every surviving face that loses the retired corner and reject duplicate triples.
+    fn plan_collapse_rewires(
+        &self,
+        site: &CollapseSite,
+        edge: &CollapseEdge,
+    ) -> Option<Vec<(u32, [u32; 3], [u32; 3])>> {
+        let a = site.a;
+        let b = site.b;
+        let survivor = site.survivor;
+        let retired = site.retired;
+        let survivor_raw = site.survivor_raw;
+        let survivor_target = site.survivor_target;
+        let t0 = edge.t0;
+        let t1 = edge.t1;
+        let c = edge.c;
+        let d = edge.d;
+        let sheet = edge.sheet;
         // Surviving faces keep area, orientation and baseline safety after substitution.
         let mut rewires: Vec<(u32, [u32; 3], [u32; 3])> = Vec::new();
         let mut seen_faces: Vec<u32> = vec![t0, t1];
@@ -271,11 +357,9 @@ impl SculptSession {
                 if after[0] == after[1] || after[1] == after[2] || after[2] == after[0] {
                     return None;
                 }
-                // Both collapsed corners land on `survivor_target`; validate both.
+                // The survivor corner lands on survivor_target; the retired corner was rewritten to it in after.
                 let moved_pts = after.map(|v| {
-                    if v == retired_raw {
-                        survivor_target
-                    } else if v == survivor_raw {
+                    if v == survivor_raw {
                         survivor_target
                     } else {
                         self.v(v)
@@ -323,18 +407,7 @@ impl SculptSession {
             }
             live_sets.push(sorted);
         }
-        // Capture removals before mutation so rejection leaves the journal unchanged.
-        let removals = self.plan_removals([t0, t1], append_base, self.live_tris, &rewires)?;
-        Some(CollapsePlan {
-            survivor,
-            retired,
-            survivor_raw,
-            retired_raw,
-            survivor_target,
-            survivor_material,
-            rewires,
-            removals,
-        })
+        Some(rewires)
     }
 
     /// Capture the two swap deletions across the edge, reading predicted state because an
