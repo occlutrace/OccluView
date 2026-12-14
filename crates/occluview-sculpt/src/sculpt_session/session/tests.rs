@@ -63,5 +63,6 @@ fn prime_wall_region_computes_nothing_for_invalid_bounds() {
         0
     );
     assert_eq!(session.prime_wall_region(glam::DVec3::ZERO, -1.0, 8), 0);
+    assert_eq!(session.prime_wall_region(glam::DVec3::ZERO, f64::INFINITY, 8), 0);
     assert_eq!(session.prime_wall_region(glam::DVec3::ZERO, 1.0, 0), 0);
 }
