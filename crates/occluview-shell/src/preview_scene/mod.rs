@@ -1,4 +1,10 @@
-//! Preview-pane scene controller: mesh loading, camera, rendering; Win32 in the COM layer.
+//! Preview-pane scene: one mesh from a file or stream, its camera and the GPU
+//! sources for each frame.
+//!
+//! `load` chooses between the full-fidelity reader and the fast thumbnail
+//! surrogate, `interaction` maps pointer and wheel input, and `render` uploads
+//! the scene and draws a frame. Win32 windows and COM interfaces stay in
+//! `com::preview`.
 
 #![cfg_attr(not(windows), allow(dead_code))]
 #![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::expect_used))]
@@ -16,8 +22,6 @@ use occluview_core::{Camera, Scene};
 use occluview_render::{Offscreen, PreparedScene};
 
 /// One preview pane's scene, camera and GPU-prepared frame data.
-///
-/// `prepared_scene` mirrors `scene` for the next frame.
 pub(crate) struct PreviewSceneState {
     scene: Scene,
     camera: Camera,
