@@ -9,13 +9,8 @@ use occluview_render::AdapterPolicy;
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
 
 use super::concurrency::render_coalesced_thumbnail;
-use super::file::{
-    FileThumbnailCacheKeys, file_thumbnail_can_share_primary_bytes, render_file_thumbnail_job,
-};
-use super::loading::{
-    load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file,
-    load_thumbnail_mesh_from_opened_file,
-};
+use super::file::{FileThumbnailCacheKeys, render_file_thumbnail_job};
+use super::loading::{load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file};
 use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
 use super::preflight::{
     FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,

@@ -7,6 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use occluview_formats::FormatKind;
 
+use crate::render_thumb::file::file_thumbnail_can_share_primary_bytes;
+use crate::render_thumb::loading::load_thumbnail_mesh_from_opened_file;
+
 use super::*;
 
 /// Fixture size for the interior-byte hash tests.
