@@ -1,5 +1,7 @@
 // Brush falloff field for the sculpt feedback pass. `tip` codes: 0 = ball,
 // 1 = knife, 2 = cylinder.
+// Tip codes differ from the tool `shape` codes in sculpt_tool.wgsl (0 cone, 1 cylinder, 2 knife).
+// `knife_cross_share` must be positive; a non-positive or NaN `radius` returns 0.
 fn sculpt_brush_field(
     tip: u32,
     offset: vec3<f32>,

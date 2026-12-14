@@ -5,6 +5,7 @@ use occluview_core::{MeshKind, Vertex};
 use crate::offscreen::{
     PreparedScene, PreparedSceneTopology, SculptBufferUpdateStats, SculptTopologyDelta,
 };
+use crate::offscreen::scene_types::PreparedSceneEntry;
 use crate::gpu::SculptGeometry;
 use crate::pipeline::Renderer;
 
@@ -12,18 +13,25 @@ use crate::pipeline::Renderer;
 const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
 
 impl PreparedScene {
-    /// Overwrite the matching entry's vertex buffer; `false` if no match or count differs.
+    /// First entry whose topology equals `topology`.
+    fn entry(&self, topology: &PreparedSceneTopology) -> Option<&PreparedSceneEntry> {
+        self.entries.iter().find(|entry| entry.topology == *topology)
+    }
+
+    /// First entry whose topology equals `topology`.
+    fn entry_mut(&mut self, topology: &PreparedSceneTopology) -> Option<&mut PreparedSceneEntry> {
+        self.entries.iter_mut().find(|entry| entry.topology == *topology)
+    }
+
+    /// Overwrite the vertex buffer of the first entry matching `topology`; `false`
+    /// if no match or count differs.
     pub fn write_entry_vertices(
         &self,
         renderer: &Renderer,
         topology: &PreparedSceneTopology,
         vertices: &[Vertex],
     ) -> bool {
-        let Some(entry) = self
-            .entries
-            .iter()
-            .find(|entry| entry.topology == *topology)
-        else {
+        let Some(entry) = self.entry(topology) else {
             return false;
         };
         if u32::try_from(vertices.len()) != Ok(entry.mesh.vertex_count) {
@@ -35,7 +43,7 @@ impl PreparedScene {
         true
     }
 
-    /// Overwrite the entry matching `topology` at the vertex ids in `touched`,
+    /// Overwrite the first entry matching `topology` at the vertex ids in `touched`,
     /// which must be strictly ascending. Contiguous ids coalesce into one write;
     /// more than `SPARSE_WRITE_MAX_TOUCHED_VERTICES` ids writes the whole buffer.
     /// Returns `false` when `touched` is not strictly ascending, an id is out of
@@ -53,11 +61,7 @@ impl PreparedScene {
         {
             return false;
         }
-        let Some(entry) = self
-            .entries
-            .iter()
-            .find(|entry| entry.topology == *topology)
-        else {
+        let Some(entry) = self.entry(topology) else {
             return false;
         };
         if u32::try_from(vertices.len()) != Ok(entry.mesh.vertex_count) {
@@ -97,7 +101,7 @@ impl PreparedScene {
     }
 
     /// Apply appended and moved vertices and rewired faces from `delta` to the
-    /// entry matching `topology`. Returns `None` when no entry matches, the entry
+    /// first entry matching `topology`. Returns `None` when no entry matches, the entry
     /// is not a triangle mesh, or the delta is rejected by the buffer validation.
     pub fn write_entry_sculpt_delta(
         &mut self,
@@ -105,10 +109,7 @@ impl PreparedScene {
         topology: &PreparedSceneTopology,
         delta: &SculptTopologyDelta,
     ) -> Option<SculptBufferUpdateStats> {
-        let entry = self
-            .entries
-            .iter_mut()
-            .find(|entry| entry.topology == *topology)?;
+        let entry = self.entry_mut(topology)?;
         if entry.kind != MeshKind::TriangleMesh {
             return None;
         }
@@ -117,10 +118,11 @@ impl PreparedScene {
             .write_sculpt_delta(renderer.device(), renderer.queue(), delta, entry.wireframe)
     }
 
-    /// Replace the matching triangle entry's vertex and index buffers from the
-    /// live sculpt arrays, and rebuild its wireframe rows when the entry draws
-    /// wireframe. Returns `None` when no entry matches, the entry is not a
-    /// triangle mesh, or the geometry is rejected by the buffer validation.
+    /// Replace the vertex and index buffers of the first entry matching
+    /// `topology` from the live sculpt arrays, and rebuild its wireframe rows
+    /// when the entry draws wireframe. Returns `None` when no entry matches, the
+    /// entry is not a triangle mesh, or the geometry is rejected by the buffer
+    /// validation.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,
@@ -128,10 +130,7 @@ impl PreparedScene {
         vertices: &[Vertex],
         indices: &[u32],
     ) -> Option<SculptBufferUpdateStats> {
-        let entry = self
-            .entries
-            .iter_mut()
-            .find(|entry| entry.topology == *topology)?;
+        let entry = self.entry_mut(topology)?;
         if entry.kind != MeshKind::TriangleMesh {
             return None;
         }

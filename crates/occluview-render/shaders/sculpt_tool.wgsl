@@ -15,7 +15,8 @@ struct SculptToolUniform {
     model: mat4x4<f32>,
     color: vec4<f32>,
     opacity: f32,
-    // 0 = cone, 1 = cylinder, 2 = knife.
+    // 0 = cone, 1 = cylinder, 2 = knife. Not the brush tip codes of
+    // sculpt_field.wgsl.
     shape: u32,
     // x = invert (0..1), y = flatten (0..1).
     action: vec2<f32>,

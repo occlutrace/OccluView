@@ -173,6 +173,8 @@ impl GpuMesh {
     }
 }
 
+/// Expand each triangle into its three edges; trailing indices that do not fill a
+/// triangle are ignored.
 fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
     let mut lines = Vec::with_capacity(indices.len() * 2);
     for tri in indices.as_chunks::<3>().0 {
