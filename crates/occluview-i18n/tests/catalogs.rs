@@ -518,6 +518,67 @@ fn russian_selection_split_count_is_grammatical() {
 }
 
 #[test]
+fn russian_contact_copy_names_depth_not_load_or_force() {
+    let catalog = Catalog::build("ru").expect("ru catalog builds");
+
+    let marks = catalog
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("глубине контакта"), "{marks}");
+    assert!(!marks.contains("силе"), "{marks}");
+
+    let flatten = catalog
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("распределение глубины"), "{flatten}");
+    assert!(!flatten.contains("силы"), "{flatten}");
+
+    let approach = catalog
+        .text("contact-mode-approach-hint")
+        .expect("message is present");
+    assert!(approach.contains("глубину контакта"), "{approach}");
+    assert!(!approach.contains("нагруз"), "{approach}");
+
+    assert_eq!(
+        catalog.text("contact-load-label").as_deref(),
+        Some("красный при")
+    );
+
+    let load_hint = catalog
+        .text("contact-load-hint")
+        .expect("message is present");
+    assert!(load_hint.contains("достигает красного"), "{load_hint}");
+    assert!(!load_hint.contains("нагруз"), "{load_hint}");
+
+    assert_eq!(
+        catalog.text("contact-readout-load").as_deref(),
+        Some("глубина")
+    );
+
+    let hintline = catalog
+        .text("help-hintline-contacts")
+        .expect("message is present");
+    assert!(hintline.contains("«красный при»"), "{hintline}");
+    assert!(!hintline.contains("нагруз"), "{hintline}");
+
+    let move_hint = catalog
+        .text("help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded")
+        .expect("message is present");
+    assert!(move_hint.contains("достигает красного"), "{move_hint}");
+    assert!(!move_hint.contains("нагруз"), "{move_hint}");
+}
+
+#[test]
+fn russian_ui_scale_uses_a_decimal_comma() {
+    let text = Catalog::build("ru")
+        .expect("ru catalog builds")
+        .text("settings-scale-hint")
+        .expect("message is present");
+    assert!(text.contains("1,0"), "{text}");
+    assert!(!text.contains("1.0"), "{text}");
+}
+
+#[test]
 fn german_refine_hint_describes_refining_the_current_pose() {
     let text = german_catalog()
         .text("align-fit-refine-hint")
