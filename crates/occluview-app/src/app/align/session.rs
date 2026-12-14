@@ -57,7 +57,7 @@ impl SceneContext<'_> {
         });
     }
 
-    pub(in crate::app) fn align_session_moved(&self) -> bool {
+    pub(super) fn align_session_moved(&self) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;
         };
@@ -131,3 +131,7 @@ impl SceneContext<'_> {
         Some(true)
     }
 }
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod session_tests;

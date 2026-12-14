@@ -1,11 +1,13 @@
 //! Assembled test meshes and primitive negative controls.
 
-use super::super::SyntheticMesh;
-use super::surface::{band, palate, ArchSpec};
-use glam::DVec3;
 use std::collections::BTreeMap;
 
-/// Triangulate the band and optional palate, clamping the grid.
+use glam::DVec3;
+
+use super::super::SyntheticMesh;
+use super::surface::{band, palate, ArchSpec};
+
+/// Triangulate the band and optional palate; theta and v cell counts are clamped to 2..=300 and 2..=60.
 pub fn dental_arch(spec: &ArchSpec) -> SyntheticMesh {
     let [nt, nv] = spec.grid;
     let nt = nt.clamp(2, 300);
@@ -80,6 +82,7 @@ pub fn dental_arch(spec: &ArchSpec) -> SyntheticMesh {
     }
     mesh
 }
+
 fn triangle(mesh: &mut SyntheticMesh, mut t: [u32; 3], region: u16, invert: bool) {
     if invert {
         t.swap(1, 2);
@@ -88,8 +91,11 @@ fn triangle(mesh: &mut SyntheticMesh, mut t: [u32; 3], region: u16, invert: bool
     mesh.region_ids.push(region);
 }
 
-/// Closed prosthesis shell around `gum`: reversed intaglio plus an outer surface
-/// offset `thickness_mm` along +z. Panics if `outer_spec` mismatches `gum`.
+/// Closed shell around `gum`: `gum` reversed as the intaglio, an outer surface
+/// built from `outer_spec` and shifted `thickness_mm` along +z, and two rim
+/// triangles along each boundary edge of `gum`. Panics if `outer_spec` gives a
+/// different vertex or triangle count than `gum`. The returned `spec` and
+/// `analytic_surface_id` describe `gum`, not the outer surface.
 pub fn prosthesis_shell(
     gum: &SyntheticMesh,
     thickness_mm: f64,
@@ -130,12 +136,15 @@ pub fn prosthesis_shell(
 pub fn plane() -> SyntheticMesh {
     primitive(0)
 }
+
 pub fn cylinder() -> SyntheticMesh {
     primitive(1)
 }
+
 pub fn sphere() -> SyntheticMesh {
     primitive(2)
 }
+
 fn primitive(kind: u8) -> SyntheticMesh {
     let mut mesh = SyntheticMesh {
         positions: Vec::new(),
@@ -175,6 +184,7 @@ fn primitive(kind: u8) -> SyntheticMesh {
     }
     mesh
 }
+
 /// Frozen, independently specified pair with different width, depth and cusp layout.
 pub fn negative_arch_pair(seed: u64) -> (SyntheticMesh, SyntheticMesh) {
     let a = ArchSpec {

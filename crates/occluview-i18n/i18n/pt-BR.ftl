@@ -40,7 +40,6 @@ error-add-title = Não dá para adicionar o arquivo
 ## Help surface. Gesture names stay invariant by contract.
 
 help-title = Controles de teclado e mouse
-help-subtitle = A referência corresponde aos controles do OccluView.
 help-close = Fechar
 
 help-basic-tools = Editar / Alinhar / Vista de corte
@@ -201,8 +200,8 @@ export-layers-saved-failed-renamed = { $written ->
 }
 mesh-exported-aligned = { $name } exportado alinhado como { $format }: { $path }
 mesh-exported-aligned-warnings = { $name } exportado alinhado como { $format } (avisos: { $warnings }): { $path }
-mesh-exported-unmoved = { $name } exportado (parado) como { $format }: { $path }
-mesh-exported-unmoved-warnings = { $name } exportado (parado) como { $format } (avisos: { $warnings }): { $path }
+mesh-exported-unmoved = { $name } exportado (não movido) como { $format }: { $path }
+mesh-exported-unmoved-warnings = { $name } exportado (não movido) como { $format } (avisos: { $warnings }): { $path }
 mesh-warning-vertex-colors = cores de vértice não incluídas
 mesh-warning-uvs = UVs não incluídos
 mesh-warning-texture-image = imagem de textura não incluída
@@ -214,8 +213,6 @@ mesh-export-failed-summary = Não deu para exportar a camada: { $detail }
 
 repair-title = Reparo de malhas
 repair-clean-headline = Nada para reparar — malha limpa
-repair-copy-details = Copiar detalhes
-repair-copy-tooltip = Copiar o relatório completo
 repair-line-welded = { $count ->
     [one] Soldado { $grouped } vértice duplicado
    *[other] Soldados { $grouped } vértices duplicados
@@ -373,7 +370,6 @@ scene-menu-fit = Enquadrar vista
 meshedit-tab-edit = Edição de malhas
 meshedit-tab-sculpt = Escultura
 meshedit-cancel-session = Cancelar a sessão (reverte as edições)
-meshedit-header-edit = Edição de malhas
 meshedit-section-selection = Seleção
 meshedit-section-edit-selection = Editar seleção
 meshedit-section-close-holes = Fechar buracos
@@ -420,7 +416,7 @@ meshedit-slider-force = força
 meshedit-slider-force-hint = Força do pincel (Ctrl + roda)
 meshedit-limit-value = Perímetro máximo
 meshedit-limit-label = limite
-meshedit-limit-checkbox-hint = Limitar o reparo a bordas menores que este perímetro
+meshedit-limit-checkbox-hint = Limitar o reparo a bordas com perímetro até este valor
 meshedit-limit-drag-hint = Desativado fecha todo buraco seguro da área; a borda fica aberta
 meshedit-status-unsaved = Edições não salvas
 meshedit-status-unsaved-hint = Pendente: Concluir aplica, Cancelar reverte
@@ -439,7 +435,6 @@ meshedit-session-done-hint = Aplicar e fechar o editor
 
 ## Align Scans window.
 
-align-title = Alinhar escaneamentos
 align-tab-auto = Alinhar
 align-tab-manual = Ajustar posição
 align-constraint-free = Mover/girar em todas as direções
@@ -467,7 +462,7 @@ align-clear-hint = Soltar as setas e escolher dois escaneamentos — ficam onde 
 align-fit-perform = Executar alinhamento
 align-fit-perform-hint = Mover a malha para as setas — mínimo duas setas
 align-fit-refine = Ajuste fino
-align-fit-refine-hint = Alinhar as áreas inalteradas do escaneamento preparado ao modelo original. Confira o resultado antes de aceitar
+align-fit-refine-hint = Refine a pose aproximada atual nas superfícies correspondentes próximas. Posicione primeiro os pontos de forma aproximada, ou pule essa etapa se os escaneamentos já estiverem próximos. Confira o resultado antes de aceitar
 align-max-influence = influência máx.
 align-max-influence-hint = Só influi a superfície abaixo desta distância. Valor alto piora
 align-orientation-title = A orientação deve coincidir
@@ -504,7 +499,6 @@ align-pair-swap = Trocar
 align-pair-swap-hint = Ajustar ao contrário — as setas acompanham
 
 align-brush-title = Pincel
-align-brush-close-hint = Fechar o pincel — marcas mantidas
 align-brush-mesh-selection = Seleção de malha
 align-brush-moving = Móvel
 align-brush-fixed = Fixa
@@ -592,7 +586,6 @@ guard-cancel = Cancelar
 
 error-retry-graphics = Tentar de novo
 error-close = Fechar
-error-copy-details = Copiar detalhes
 error-details = Detalhes do erro
 
 about-website = Site
@@ -600,8 +593,6 @@ about-source = Código
 about-licenses = Licenças de terceiros
 about-license-kind = Licença Apache 2.0
 about-graphics = Gráficos: { $adapter }
-about-copy-details = Copiar detalhes do sistema
-about-details-copied = Copiado
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -701,7 +692,7 @@ sculpt-worker-unavailable = Escultura indisponível
 sculpt-input-overflow = Traçado de escultura cancelado: mudanças rápidas demais no pincel. Repita o traçado.
 sculpt-finishing = Terminando o traço…
 sculpt-finishing-history = Terminando escultura antes do histórico…
-sculpt-lasso-armed = Laço armado: clique ou arraste contorna; Enter, duplo-clique ou início fecha
+sculpt-lasso-armed = Laço armado: clique ou arraste contorna; Enter, duplo-clique ou clique no início fecha
 sculpt-lasso-off = Laço desarmado
 sculpt-object-on = Escolher objeto: clique para inteiro
 sculpt-object-off = Escolher objeto desativado
@@ -715,8 +706,8 @@ session-applied = Sessão aplicada
 session-reverted = Sessão revertida
 edit-session-busy = Termine ou cancele a sessão antes
 layers-none-hidden = Sem camadas ocultas para trazer
-layer-opaque-again = Opaco de novo: { $label }
-layer-translucent = Translúcido: { $label } (Shift+clique do meio restaura)
+layer-opaque-again = Opaca de novo: { $label }
+layer-translucent = Translúcida: { $label } (Shift+clique do meio restaura)
 layer-restored = Visível de novo: { $label }
 layer-hidden = Oculta: { $label } (Shift+Ctrl+clique do meio restaura)
 layer-unnamed = camada { $n }
@@ -812,7 +803,7 @@ settings-theme = Tema
 settings-theme-light = Claro
 settings-theme-dark = Escuro
 settings-scale = Escala da interface
-settings-scale-hint = Escala tudo; 1.0 mantém o sistema
+settings-scale-hint = Escala tudo; 1,0 mantém o sistema
 settings-section-mesh = Edição de malhas
 settings-remember-brush = Lembrar pincel
 settings-remember-brush-hint = Manter tamanho e força entre sessões
@@ -917,7 +908,7 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = um escaneamento que não está mais aberto
 
 contact-mode-marks = Contatos
-contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela intensidade — o resto fica limpo, como o papel de articular deixa
+contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel de articular deixa
 contact-mode-approach = Aproximação
 contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, carga incluída
 
@@ -925,7 +916,7 @@ contact-load-label = carga em
 contact-load-suffix = mm
 contact-load-hint = A profundidade em que esta escala é lida como carga total. Movê-la recolore o mapa já medido, sem medir de novo.
 contact-flatten = Uma cor por contato
-contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição de força dentro de cada marca.
+contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição da profundidade dentro de cada marca.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Medido contra
 contact-antagonist-pick-hint = O escaneamento mais próximo é escolhido automaticamente. Escolha outra camada para medir contra ela.
@@ -983,13 +974,8 @@ mesh-warning-vertex-alpha = o alfa dos vértices não foi gravado
 load-superseded-parked-open = Há uma abertura mais recente aguardando: responda primeiro ao aviso dela
 
 shell-preview-open = Abrir no OccluView
-shell-preview-front = Frontal
-shell-preview-top = Superior
-shell-preview-side = Lateral
-shell-preview-isometric = Isométrica
 shell-preview-fit-view = Ajustar visualização
 shell-preview-wireframe = Estrutura de arame
-shell-preview-copy-image = Copiar imagem
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Cena { $number }

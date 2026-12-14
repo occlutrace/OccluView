@@ -1,11 +1,12 @@
-use super::*;
 use std::sync::atomic::AtomicBool;
 
-use super::super::{diag, visible_ray};
+use crate::sculpt_session::{diag, visible_ray};
 
-/// Share of the brush radius one knife dab travels.
+use super::*;
+
+/// Knife dab spacing as a share of the brush radius.
 const KNIFE_SPACING_SHARE: f64 = 0.10;
-/// Share of the brush radius one ball or cylinder dab travels.
+/// Ball and cylinder dab spacing as a share of the brush radius.
 const BALL_SPACING_SHARE: f64 = 0.15;
 /// Floor for dab spacing and path sampling, in millimeters.
 const MIN_SPACING_MM: f64 = 0.03;
@@ -22,8 +23,8 @@ pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     (radius_mm.abs() * share).max(MIN_SPACING_MM)
 }
 
-/// Path sample spacing as a share of the brush radius; half keeps the chord
-/// under the footprint.
+/// Path sample spacing as a share of the brush radius; `join_path` bisects a gap
+/// wider than the continuity window.
 const PATH_SAMPLE_SHARE: f64 = 0.5;
 /// One step's reach cap in millimeters.
 const STEP_TRAVEL_MM: f64 = 3.0;
@@ -40,7 +41,8 @@ enum PathTrace {
     Continuous,
     /// A sample missed the surface or crossed a gap; the prefix stands.
     Broken,
-    /// Travel exceeds the reach; the step restarts at the endpoint as a press.
+    /// Travel exceeds the reach or is not finite; the step restarts at the
+    /// endpoint as a press.
     TooFar,
 }
 
@@ -53,9 +55,9 @@ impl SculptSession {
             .max(radius * MIN_STEP_TRAVEL_SHARE)
     }
 
-    /// Whether the next hit stays in the continuity window: distance at most
-    /// `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and normal cosine at least -0.35;
-    /// a degenerate normal on either side counts as continuous.
+    /// Whether the next hit stays in the continuity window: a finite distance
+    /// at most `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and normal cosine at
+    /// least -0.35; a degenerate normal on either side counts as continuous.
     fn hits_are_continuous(
         previous: (DVec3, DVec3),
         hit: DVec3,
@@ -98,7 +100,10 @@ impl SculptSession {
     /// Every call returns one journal slice, empty on a miss. `radius` is the
     /// falloff radius in millimeters, `strength` runs from 0 to 1, and `hold` skips
     /// the sweep and dabs once at the endpoint.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the public step entry point keeps the brush fields in one call"
+    )]
     pub fn dab_at_ray(
         &mut self,
         origin: DVec3,
@@ -122,7 +127,10 @@ impl SculptSession {
     /// One call is one step and returns at most one journal slice. The sweep path
     /// carries across calls; a changed `clip_planes` slice drops it, as does a near
     /// or far change while the previous or new far bound is infinite.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the public step entry point keeps the brush fields in one call"
+    )]
     pub fn dab_at_ray_visible(
         &mut self,
         origin: DVec3,
@@ -151,7 +159,10 @@ impl SculptSession {
     /// Cancellable form; `None` means a stop was observed and the session must be
     /// discarded. `Some` with `hit == None` covers a miss, a bad triangle or a break.
     /// Visibility constraints apply as in [`Self::dab_at_ray_visible`].
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the public cancellable entry point keeps the brush fields in one call"
+    )]
     pub fn dab_at_ray_visible_cancellable(
         &mut self,
         origin: DVec3,
@@ -176,7 +187,13 @@ impl SculptSession {
         .ok()
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// Core of the public step entry points; `Err` is the stop reported by
+    /// `cancel`. A stop after the dab can leave the mesh edited without a
+    /// published journal slice, so the session must be discarded.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the cancellable core keeps the brush fields in one call"
+    )]
     pub(super) fn dab_at_ray_visible_with_cancel<C: Cancellation>(
         &mut self,
         origin: DVec3,
@@ -260,8 +277,14 @@ impl SculptSession {
 
     /// Raycast, sweep, deform and remesh; returns dirty vertices, endpoint hit and
     /// whether a dab ran.
-    #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the step keeps the brush fields, path scale and constraints in one call"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "trace, dab and journal publish read in one order"
+    )]
     fn stroke_step<C: Cancellation>(
         &mut self,
         origin: DVec3,
@@ -403,7 +426,10 @@ impl SculptSession {
 
     /// Sample the pointer path into `dab_path` with interpolated rays; a long jump
     /// starts at a recent tail.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the sample walk keeps the ray, scale and endpoint in one call"
+    )]
     fn trace_path<C: Cancellation>(
         &mut self,
         previous: StrokePathState,
@@ -522,8 +548,13 @@ impl SculptSession {
         Ok(Some((hit, normal, triangle)))
     }
 
-    /// Append `to` after `from`, bisecting the ray interval while the hits are too far apart.
-    #[allow(clippy::too_many_arguments)]
+    /// Append `to` after `from`, bisecting the ray interval while the hits are
+    /// too far apart. Returns false when a gap stays open; samples appended for
+    /// the reachable prefix are kept.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "recursion carries the same ray and scale context"
+    )]
     fn join_path<C: Cancellation>(
         &mut self,
         previous: StrokePathState,
@@ -571,5 +602,4 @@ impl SculptSession {
             cancel,
         )
     }
-
 }

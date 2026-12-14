@@ -1,23 +1,20 @@
-//! Painting the markings that best-fit matching ignores, on either scan of the pair.
+//! Exclusion marks on either scan: brush input, the brush footprint, and the
+//! whole-mesh mask commands that repaint the mark overlay.
 use glam::DVec3;
 use occluview_align::{MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId};
 
 use super::super::SceneContext;
 use super::display::AlignOverlay;
-use super::layer_of;
-use crate::align::align_markings::{AlignSide, AutomaticKeep, MarkedMesh, MaskIdentity, MaskCommand};
+use super::{layer_of, mask_identity};
+use crate::align::align_brush::AlignBrush;
+use crate::align::align_markings::{
+    AlignSide, AutomaticKeep, MarkedMesh, MaskCommand, MaskCommandOutcome,
+};
 use crate::viewer::pick_layer_hit;
 
-fn mark_identity(entry: &SceneMesh) -> MaskIdentity {
-    MaskIdentity {
-        geometry: entry.mesh.geometry_id(),
-        vertex_count: entry.mesh.vertices().len(),
-    }
-}
-
 fn resize_align_brush_from_wheel(
-    brush: &mut crate::align::align_brush::AlignBrush,
+    brush: &mut AlignBrush,
     ctx: &egui::Context,
 ) -> bool {
     // Shifted wheels arrive as horizontal scroll on some platforms.
@@ -76,7 +73,7 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
             return false;
         }
-        // Drop the scene clone before the preview colours attach, avoiding a vertex copy.
+        // Drop the scene clone before the preview colors attach, avoiding a vertex copy.
         let target = self.tools.align.brush.target();
         let erases = self
             .tools
@@ -156,6 +153,8 @@ impl SceneContext<'_> {
         true
     }
 
+    /// Resize the armed brush by a Shift wheel notch over the bare viewport.
+    /// Returns whether the wheel was consumed.
     pub(in crate::app) fn handle_align_brush_wheel(
         &mut self,
         response: &egui::Response,
@@ -185,6 +184,8 @@ impl SceneContext<'_> {
         true
     }
 
+    /// Draw the brush footprint at the pointer; nothing while it is off the bare
+    /// viewport or the footprint is under two pixels.
     pub(in crate::app) fn paint_align_brush_cursor(
         &self,
         ui: &egui::Ui,
@@ -307,7 +308,7 @@ impl SceneContext<'_> {
         command: MaskCommand,
         side: AlignSide,
         entry: &SceneMesh,
-    ) -> Option<crate::align::align_markings::MaskCommandOutcome> {
+    ) -> Option<MaskCommandOutcome> {
         let pose = Rigid::from_affine(&entry.transform)?;
         let keep: Vec<DVec3> = if command == MaskCommand::MarkAutomatic {
             self.side_arrow_points(side, entry)
@@ -355,6 +356,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Clear every exclusion mark; a mark overlay is dropped with them.
     pub(in crate::app) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
         if self.tools.align.overlay == AlignOverlay::Marks {
@@ -362,6 +364,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Repaint the mark overlay for the current brush state; a closed brush drops
+    /// the marks overlay and re-runs an authorized measurement.
     pub(in crate::app) fn refresh_marks_overlay(&mut self) {
         if !self.tools.align.brush.is_armed() {
             if self.tools.align.overlay == AlignOverlay::Marks {
@@ -395,7 +399,7 @@ impl SceneContext<'_> {
             .scene
             .as_ref()
             .and_then(|scene| layer_of(scene, layer))
-            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mark_identity(entry)));
+            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)));
         if !marked {
             self.detach_marks_overlay(layer);
             return true;
@@ -413,7 +417,7 @@ impl SceneContext<'_> {
             .scene
             .as_ref()
             .and_then(|scene| layer_of(scene, layer))
-            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mark_identity(entry)));
+            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)));
         if !marked {
             self.detach_marks_overlay(layer);
             return;
@@ -429,7 +433,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Compute colours without retaining a scene handle across the in-place edit.
+    /// Compute colors without retaining a scene handle across the in-place edit.
     fn colours_for_touched(
         &mut self,
         layer: SceneMeshId,
@@ -438,7 +442,7 @@ impl SceneContext<'_> {
     ) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.clone()?;
         let entry = layer_of(&scene, layer)?;
-        let mask = self.tools.align.markings.mask_for(side, mark_identity(entry))?;
+        let mask = self.tools.align.markings.mask_for(side, mask_identity(entry))?;
         let vertices = entry.mesh.vertices();
         Some(
             touched
@@ -448,13 +452,13 @@ impl SceneContext<'_> {
         )
     }
 
-    /// One colour per vertex: marked blue where excluded, the scan's own colour elsewhere.
+    /// One color per vertex: marked blue where excluded, the scan's own color elsewhere.
     fn colours_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, layer)?;
         let vertices = entry.mesh.vertices();
         let count = vertices.len();
-        let mask = self.tools.align.markings.mask_for(side, mark_identity(entry));
+        let mask = self.tools.align.markings.mask_for(side, mask_identity(entry));
         let mask = mask.as_ref().map(|mask| mask.as_slice());
         Some(
             (0..count)
@@ -483,4 +487,3 @@ fn region_color(
 #[cfg(test)]
 #[path = "brush_tests.rs"]
 mod brush_tests;
-

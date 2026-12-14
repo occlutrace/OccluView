@@ -1,6 +1,6 @@
 //! Shared surface between two scans and how well it agrees.
 
-use super::seat::{pairs, seat, Meet, Probe, Schedule, Target};
+use super::seat::{pairs, seat, tukey_weight, Meet, Probe, Schedule, Target};
 use super::solve::{eigen, positive, solve_symmetric};
 use crate::{
     CandidateEvidence, Metric, MissingReason, RefinementTermination, ResidualSummary, Rigid,
@@ -79,7 +79,7 @@ pub(super) fn read_pose<T: Target>(
             reading.seated += probe.area;
         }
         let ratio = distance / COMMON_MM;
-        reading.score += probe.area * (1. - ratio * ratio).max(0.).powi(2);
+        reading.score += tukey_weight(probe.area, ratio);
         cells.insert([
             at.x.floor() as i64,
             at.y.floor() as i64,
@@ -122,7 +122,9 @@ fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<Resi
     })
 }
 
-/// Motions the common region holds, about its centre, as eigenvalues and vectors.
+/// Motions the common region holds about its centroid, as eigenvalues and
+/// vectors; `None` when the region has no area, its RMS radius is at most
+/// [`MIN_RADIUS_MM`], or the information matrix is not finite.
 pub(super) struct Hold {
     values: [f64; 6],
     vectors: [[f64; 6]; 6],

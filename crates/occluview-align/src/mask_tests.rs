@@ -10,7 +10,7 @@ fn dab_into(mask: &mut [u8], positions: &[f32], pose: Rigid, edit: &MaskEdit) ->
     apply_brush(mask, positions, pose, edit, &mut Vec::new())
 }
 
-/// Vertices one millimetre apart along x.
+/// Vertices one millimeter apart along x.
 fn line(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {

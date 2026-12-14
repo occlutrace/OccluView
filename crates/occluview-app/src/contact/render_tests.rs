@@ -5,12 +5,13 @@
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use glam::Vec3;
-use occluview_align::Soup;
+use occluview_align::{CancelFlag, Soup};
 use occluview_contact::{
-    compute_contact_field, ContactReading, ContactReadingKind, ContactScale, ContactSettings,
-    TIGHTNESS,
+    compute_contact_field, pack_field_texels, ContactField, ContactReading, ContactReadingKind,
+    ContactScale, ContactSettings, SEARCH_RADIUS_MM, TIGHTNESS,
 };
 use occluview_core::{Mesh, MeshBuilder, SceneMesh, Vertex};
+use occluview_formats::read_files;
 use occluview_render::{
     AdapterPolicy, ContactFieldTexels, ContactPaintSource, GpuCamera, GpuMeshUniform, Offscreen,
     PreparedScene, PreparedSceneSource, RenderDeadline, RenderError, ViewportSpec,
@@ -88,7 +89,7 @@ fn pair_in(dir: &Path, name: &str) -> Option<(String, PathBuf, PathBuf)> {
 }
 
 fn load_layer(path: &Path) -> Option<SceneMesh> {
-    let scene = occluview_formats::read_files(&[path.to_path_buf()]).ok()?;
+    let scene = read_files(&[path.to_path_buf()]).ok()?;
     scene.meshes().first().cloned()
 }
 
@@ -154,7 +155,7 @@ fn render_frame(
             table.ramp[3],
             &table.stops[..usize::try_from(table.count).unwrap_or(0)],
         );
-        // Painted into the base colour; the measured-map path renders flat white.
+        // Painted into the base color; the measured-map path renders flat white.
         uniform
     };
 
@@ -193,7 +194,7 @@ fn render_frame(
 
 /// Pack one field into the texture the vertex stage decodes.
 fn packed_field(signed_mm: &[f32]) -> ContactFieldTexels {
-    let packed = occluview_contact::pack_field_texels(signed_mm, FIELD_TEXTURE_WIDTH);
+    let packed = pack_field_texels(signed_mm, FIELD_TEXTURE_WIDTH);
     ContactFieldTexels::new(packed.rgba, packed.width, packed.height)
         .expect("a packed contact field has non-zero dimensions and complete texels")
 }
@@ -209,7 +210,7 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
         "{id}: both scans must carry triangles"
     );
 
-    let cancel = occluview_align::CancelFlag::new();
+    let cancel = CancelFlag::new();
     let measure = |flatten: bool| {
         compute_contact_field(
             Soup {
@@ -223,7 +224,7 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
                 mask: None,
             },
             ContactSettings {
-                search_radius_mm: occluview_contact::SEARCH_RADIUS_MM,
+                search_radius_mm: SEARCH_RADIUS_MM,
                 flatten_patches: flatten,
             },
             &cancel,
@@ -253,7 +254,7 @@ fn write_renders(
     id: &str,
     subject: &Mesh,
     antagonist: &Mesh,
-    readings: &[(&str, &occluview_contact::ContactField)],
+    readings: &[(&str, &ContactField)],
 ) {
     for (suffix, measured) in readings {
         let frame = match render_frame(
@@ -275,7 +276,7 @@ fn write_renders(
     }
 }
 
-/// The diagonal of the box enclosing both position arrays, in millimetres.
+/// The diagonal of the box enclosing both position arrays, in millimeters.
 fn pair_diagonal_mm(subject: &[f32], antagonist: &[f32]) -> f64 {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
@@ -334,7 +335,7 @@ fn a_pair_that_cannot_meet_paints_nothing() {
         *value += shift;
     }
 
-    let cancel = occluview_align::CancelFlag::new();
+    let cancel = CancelFlag::new();
     let field = compute_contact_field(
         Soup {
             positions: &subject_positions,
@@ -347,7 +348,7 @@ fn a_pair_that_cannot_meet_paints_nothing() {
             mask: None,
         },
         ContactSettings {
-            search_radius_mm: occluview_contact::SEARCH_RADIUS_MM,
+            search_radius_mm: SEARCH_RADIUS_MM,
             flatten_patches: false,
         },
         &cancel,
@@ -392,7 +393,7 @@ fn real_scan_pairs_measure_and_render_a_readable_contact_map() {
 /// Loose clinical checks: a real reading and only measured vertices painted.
 fn check_clinical_sanity(
     id: &str,
-    field: &occluview_contact::ContactField,
+    field: &ContactField,
     subject_positions: &[f32],
     antagonist_positions: &[f32],
 ) {

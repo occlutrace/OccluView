@@ -1,6 +1,7 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits, repair, and sculpt commits.
 
-// Fixtures use expect for setup; exact float comparisons pin bit-preserving buffer round trips.
+// Fixtures use expect for setup and result checks; vertex equality compares
+// f32 positions, normals and UVs without tolerance.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use glam::Vec3;
@@ -28,7 +29,7 @@ impl SculptSessionBuffers for Session {
     }
 }
 
-fn v(x: f32, y: f32, z: f32) -> Vertex {
+fn vertex_at(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
 }
 
@@ -61,6 +62,7 @@ fn colored_and_uv_vertices_round_trip_through_buffers() {
 
     assert_eq!(rebuilt.name(), Some("edit-me"));
     assert_eq!(rebuilt.vertices(), mesh.vertices());
+    assert_eq!(rebuilt.indices(), mesh.indices());
     let rebuilt_texture = rebuilt.texture().expect("texture restored");
     assert_eq!(rebuilt_texture.width, texture.width);
     assert_eq!(rebuilt_texture.height, texture.height);
@@ -127,7 +129,7 @@ fn point_cloud_round_trip_stays_point_cloud() {
 fn invalid_triangle_indices_are_rejected() {
     let source = Mesh::new(
         Some("tri".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -142,7 +144,7 @@ fn invalid_triangle_indices_are_rejected() {
 fn triangle_buffers_with_a_partial_triangle_are_rejected() {
     let source = Mesh::new(
         Some("tri".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -223,10 +225,10 @@ fn core_crop_keeps_only_selected_faces_and_reports_removal() {
     let mesh = Mesh::new(
         Some("croppable".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(1.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(1.0, 1.0, 0.0),
         ],
         vec![0, 1, 2, 1, 3, 2],
     )
@@ -246,6 +248,9 @@ fn core_crop_keeps_only_selected_faces_and_reports_removal() {
     assert_eq!(output.report.output_triangles, 1);
     assert_eq!(output.report.removed_triangles, 1);
     assert_eq!(output.mesh.vertices().len(), 3);
+    assert_eq!(output.mesh.vertices()[0].position, [0.0, 0.0, 0.0]);
+    assert_eq!(output.mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
+    assert_eq!(output.mesh.vertices()[2].position, [0.0, 1.0, 0.0]);
     assert_eq!(output.mesh.indices(), &[0, 1, 2]);
     assert_eq!(output.mesh.name(), Some("croppable"));
 }
@@ -295,10 +300,10 @@ fn core_invert_orientation_is_an_app_facing_mesh_edit() {
     let mesh = Mesh::new(
         Some("islands".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(1.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(1.0, 1.0, 0.0),
         ],
         vec![0, 1, 2, 1, 3, 2],
     )
@@ -312,8 +317,40 @@ fn core_invert_orientation_is_an_app_facing_mesh_edit() {
 }
 
 #[test]
+fn core_fill_holes_closes_a_tetrahedron_and_keeps_the_name() {
+    // The only rim is a real triangular hole; disable the scan-border guard.
+    let mesh = Mesh::new(
+        Some("open tetrahedron".into()),
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 1.0),
+        ],
+        vec![0, 2, 1, 0, 1, 3, 1, 2, 3],
+    )
+    .expect("a tetrahedron with one face missing");
+
+    let output = fill_holes_in_mesh(
+        &mesh,
+        None,
+        MeshEditOptions {
+            compact_vertices: true,
+            protect_scan_border: false,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("whole-mesh fill through core");
+
+    assert_eq!(output.report.input_triangles, 3);
+    assert_eq!(output.report.filled_holes, 1);
+    assert_eq!(output.report.output_triangles, 4);
+    assert_eq!(output.mesh.name(), Some("open tetrahedron"));
+}
+
+#[test]
 fn core_face_edit_wrappers_reject_point_clouds() {
-    let cloud = Mesh::point_cloud(Some("cloud".into()), vec![v(0.0, 0.0, 0.0)]);
+    let cloud = Mesh::point_cloud(Some("cloud".into()), vec![vertex_at(0.0, 0.0, 0.0)]);
     let selection = FaceSelection::new(Vec::new());
 
     assert!(matches!(
@@ -344,10 +381,10 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
     let mesh = Mesh::new(
         Some("dirty scan".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(0.0, 0.0, 1.0),
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 1.0),
         ],
         vec![0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2, 0, 2, 1],
     )
@@ -364,7 +401,7 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
 fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     let source = Mesh::new(
         Some("sculpt-commit".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid source");
@@ -394,7 +431,7 @@ fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
 fn sculpt_commit_rejects_out_of_range_session_indices() {
     let source = Mesh::new(
         Some("sculpt".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -440,6 +477,8 @@ fn sculpt_commit_preserves_authored_vertex_rows_at_coincident_positions() {
     .expect("valid source preserves imported normals");
     source.set_texture(MeshTexture::new(1, 1, vec![12, 34, 56, 255]));
 
+    // Control: the generic constructor averages normals at coincident positions;
+    // only the sculpt path keeps the authored rows.
     let generic = Mesh::new(None, authored.clone(), indices.clone())
         .expect("generic mesh repair remains available");
     assert_eq!(generic.vertices()[0].normal, generic.vertices()[1].normal);

@@ -5,7 +5,7 @@ use crate::gpu::GpuMesh;
 use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
 
-mod draw;
+pub(super) mod draw;
 mod sculpt_io;
 
 use sculpt_io::sync_entry_contact;

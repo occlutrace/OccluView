@@ -4,8 +4,9 @@ use glam::DVec3;
 
 use super::attributes::{interpolate_vertex, VertexAttributeKey};
 pub(super) use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
-use super::lineage::build_source_lineage;
+use super::lineage::{build_source_lineage, SourceLineage};
 use super::validate::{normalize_request, prepare_bridge_split, NormalizedBridgeSplitRequest};
+use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::{
     validate_face_edit_buffers, BridgeSplitError, BridgeSplitReport, BridgeSplitRequest,
@@ -13,14 +14,7 @@ use crate::{
 };
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-enum PlaneSide {
-    PartA,
-    PartB,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct IntersectionKey {
-    plane: PlaneSide,
     edge: (u32, u32),
     endpoint_attributes: (VertexAttributeKey, VertexAttributeKey),
 }
@@ -45,8 +39,23 @@ struct ClipPlaneSpec {
     request: NormalizedBridgeSplitRequest,
     offset: f64,
     keep_positive: bool,
-    side: PlaneSide,
     epsilon: f64,
+}
+
+#[derive(Copy, Clone, Debug)]
+struct CutFrame {
+    request: NormalizedBridgeSplitRequest,
+    half_kerf: f64,
+    epsilon: f64,
+    required_radius: f64,
+}
+
+#[derive(Clone, Copy)]
+struct FaceLineage<'a> {
+    source: &'a [u32],
+    canonical: &'a [u32],
+    corners: &'a [VertexLineage],
+    edges: &'a [VertexLineage],
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -214,12 +223,54 @@ fn clip_with_prepared_topology(
     normalized: NormalizedBridgeSplitRequest,
     topology: CanonicalTopology,
 ) -> Result<OpenBridgeSplit, BridgeSplitError> {
-    let half_kerf = normalized.kerf_mm * 0.5;
-    let epsilon = snap_epsilon(mesh, normalized.kerf_mm);
+    let frame = cut_frame(mesh, normalized)?;
+    let sliver_height_mm = frame.epsilon.max(f64::EPSILON * 64.0);
+    let source_lineage = build_source_lineage(&topology)?;
+    let mut part_a = PartBuilder::new(mesh.vertices.len(), sliver_height_mm);
+    let mut part_b = PartBuilder::new(mesh.vertices.len(), sliver_height_mm);
+    clip_faces(mesh, &frame, &source_lineage, &mut part_a, &mut part_b)?;
+
+    let (positive_mesh, positive_cut_edges, positive_provenance) = part_a.finish();
+    let (negative_mesh, negative_cut_edges, negative_provenance) = part_b.finish();
+    if positive_mesh.indices.is_empty()
+        || negative_mesh.indices.is_empty()
+        || positive_cut_edges.is_empty()
+        || negative_cut_edges.is_empty()
+    {
+        return Err(BridgeSplitError::TangentContact);
+    }
+    let report = BridgeSplitReport {
+        input_triangles: mesh.triangle_count(),
+        part_a_triangles: positive_mesh.triangle_count(),
+        part_b_triangles: negative_mesh.triangle_count(),
+        kerf_mm: finite_f64_to_f32(frame.request.kerf_mm),
+        disc_radius_mm: finite_f64_to_f32(frame.request.disc_radius_mm),
+        required_disc_radius_mm: finite_f64_to_f32(frame.required_radius),
+        part_a_cut_loops: 0,
+        part_b_cut_loops: 0,
+        parts_closed: false,
+    };
+    Ok(OpenBridgeSplit {
+        part_a: positive_mesh,
+        part_b: negative_mesh,
+        part_a_cut_edges: positive_cut_edges,
+        part_b_cut_edges: negative_cut_edges,
+        part_a_provenance: positive_provenance,
+        part_b_provenance: negative_provenance,
+        report,
+    })
+}
+
+fn cut_frame(
+    mesh: &MeshEditBuffers,
+    request: NormalizedBridgeSplitRequest,
+) -> Result<CutFrame, BridgeSplitError> {
+    let half_kerf = request.kerf_mm * 0.5;
+    let epsilon = snap_epsilon(mesh, request.kerf_mm);
     let signed_distances: Vec<f64> = mesh
         .vertices
         .iter()
-        .map(|vertex| signed_distance(vertex.position, normalized))
+        .map(|vertex| signed_distance(vertex.position, request))
         .collect();
     let min_distance = signed_distances
         .iter()
@@ -236,102 +287,76 @@ fn clip_with_prepared_topology(
         return Err(BridgeSplitError::TangentContact);
     }
 
-    let required_radius = required_disc_radius(mesh, normalized, half_kerf, epsilon);
-    if required_radius > normalized.max_disc_radius_mm + epsilon {
+    let required_radius = required_disc_radius(mesh, request, half_kerf, epsilon);
+    if required_radius > request.max_disc_radius_mm + epsilon {
         return Err(BridgeSplitError::DiscLimitExceeded {
             required_radius_mm: finite_f64_to_f32(required_radius),
-            max_radius_mm: finite_f64_to_f32(normalized.max_disc_radius_mm),
+            max_radius_mm: finite_f64_to_f32(request.max_disc_radius_mm),
         });
     }
-    if normalized.disc_radius_mm + epsilon < required_radius {
+    if request.disc_radius_mm + epsilon < required_radius {
         return Err(BridgeSplitError::DiscTooSmall {
-            disc_radius_mm: finite_f64_to_f32(normalized.disc_radius_mm),
+            disc_radius_mm: finite_f64_to_f32(request.disc_radius_mm),
             required_radius_mm: finite_f64_to_f32(required_radius),
         });
     }
 
-    let sliver_height_mm = epsilon.max(f64::EPSILON * 64.0);
-    let source_lineage = build_source_lineage(&topology)?;
-    let mut part_a = PartBuilder::new(mesh.vertices.len(), sliver_height_mm);
-    let mut part_b = PartBuilder::new(mesh.vertices.len(), sliver_height_mm);
+    Ok(CutFrame {
+        request,
+        half_kerf,
+        epsilon,
+        required_radius,
+    })
+}
+
+fn clip_faces(
+    mesh: &MeshEditBuffers,
+    frame: &CutFrame,
+    lineage: &SourceLineage<'_>,
+    part_a: &mut PartBuilder,
+    part_b: &mut PartBuilder,
+) -> Result<(), BridgeSplitError> {
     for (triangle, source_face) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-        let canonical_face = &topology.indices()[triangle * 3..triangle * 3 + 3];
-        let corner_lineages = &source_lineage.corners[triangle * 3..triangle * 3 + 3];
-        let edge_lineages = &source_lineage.edges[triangle * 3..triangle * 3 + 3];
+        let face = FaceLineage {
+            source: source_face,
+            canonical: &lineage.canonical[triangle * 3..triangle * 3 + 3],
+            corners: &lineage.corners[triangle * 3..triangle * 3 + 3],
+            edges: &lineage.edges[triangle * 3..triangle * 3 + 3],
+        };
         let positive = clip_triangle(
             mesh,
-            source_face,
-            canonical_face,
-            corner_lineages,
-            edge_lineages,
+            face,
             ClipPlaneSpec {
-                request: normalized,
-                offset: half_kerf,
+                request: frame.request,
+                offset: frame.half_kerf,
                 keep_positive: true,
-                side: PlaneSide::PartA,
-                epsilon,
+                epsilon: frame.epsilon,
             },
         )?;
         let negative = clip_triangle(
             mesh,
-            source_face,
-            canonical_face,
-            corner_lineages,
-            edge_lineages,
+            face,
             ClipPlaneSpec {
-                request: normalized,
-                offset: -half_kerf,
+                request: frame.request,
+                offset: -frame.half_kerf,
                 keep_positive: false,
-                side: PlaneSide::PartB,
-                epsilon,
+                epsilon: frame.epsilon,
             },
         )?;
         part_a.emit_polygon(&positive)?;
         part_b.emit_polygon(&negative)?;
     }
-
-    let (positive_mesh, positive_cut_edges, positive_provenance) = part_a.finish();
-    let (negative_mesh, negative_cut_edges, negative_provenance) = part_b.finish();
-    if positive_mesh.indices.is_empty()
-        || negative_mesh.indices.is_empty()
-        || positive_cut_edges.is_empty()
-        || negative_cut_edges.is_empty()
-    {
-        return Err(BridgeSplitError::TangentContact);
-    }
-    let report = BridgeSplitReport {
-        input_triangles: mesh.triangle_count(),
-        part_a_triangles: positive_mesh.triangle_count(),
-        part_b_triangles: negative_mesh.triangle_count(),
-        kerf_mm: finite_f64_to_f32(normalized.kerf_mm),
-        disc_radius_mm: finite_f64_to_f32(normalized.disc_radius_mm),
-        required_disc_radius_mm: finite_f64_to_f32(required_radius),
-        part_a_cut_loops: 0,
-        part_b_cut_loops: 0,
-        parts_closed: false,
-    };
-    Ok(OpenBridgeSplit {
-        part_a: positive_mesh,
-        part_b: negative_mesh,
-        part_a_cut_edges: positive_cut_edges,
-        part_b_cut_edges: negative_cut_edges,
-        part_a_provenance: positive_provenance,
-        part_b_provenance: negative_provenance,
-        report,
-    })
+    Ok(())
 }
 
 fn clip_triangle(
     mesh: &MeshEditBuffers,
-    source_face: &[u32],
-    canonical_face: &[u32],
-    corner_lineages: &[VertexLineage],
-    edge_lineages: &[VertexLineage],
+    face: FaceLineage<'_>,
     plane: ClipPlaneSpec,
 ) -> Result<Vec<ClipVertex>, BridgeSplitError> {
     let mut input = Vec::with_capacity(3);
     for corner in 0..3 {
-        let source = source_face[corner];
+        let source = face.source[corner];
         let value =
             *mesh
                 .vertices
@@ -344,10 +369,10 @@ fn clip_triangle(
                 vertex: value,
                 position: DVec3::from_array(value.position.map(f64::from)),
                 origin: VertexOrigin::Source(source),
-                lineage: corner_lineages[corner],
+                lineage: face.corners[corner],
                 on_plane: false,
             },
-            canonical_face[corner],
+            face.canonical[corner],
         ));
     }
 
@@ -379,7 +404,6 @@ fn clip_triangle(
             let residual = plane_distance(position, plane.request, plane.offset);
             position -= plane.request.normal * residual;
             let key = intersection_key(
-                plane.side,
                 first_canonical,
                 second_canonical,
                 first.vertex,
@@ -391,7 +415,7 @@ fn clip_triangle(
                     vertex: interpolate_vertex(first.vertex, second.vertex, t, position),
                     position,
                     origin: VertexOrigin::Intersection(key),
-                    lineage: edge_lineages[edge],
+                    lineage: face.edges[edge],
                     on_plane: true,
                 },
                 plane.epsilon,
@@ -402,10 +426,9 @@ fn clip_triangle(
     Ok(output)
 }
 
-/// Plane side, canonical edge and both endpoint payloads, so intersections that
-/// differ only by side or payload stay distinct and are not welded.
+/// Canonical edge and both endpoint payloads in canonical order, so intersections
+/// that differ only by payload stay distinct within one part.
 fn intersection_key(
-    plane: PlaneSide,
     first_canonical: u32,
     second_canonical: u32,
     first: EditVertex,
@@ -413,13 +436,11 @@ fn intersection_key(
 ) -> IntersectionKey {
     if first_canonical < second_canonical {
         IntersectionKey {
-            plane,
             edge: (first_canonical, second_canonical),
             endpoint_attributes: (first.into(), second.into()),
         }
     } else {
         IntersectionKey {
-            plane,
             edge: (second_canonical, first_canonical),
             endpoint_attributes: (second.into(), first.into()),
         }
@@ -563,7 +584,8 @@ fn push_vertex(vertices: &mut Vec<EditVertex>, vertex: EditVertex) -> Result<u32
 }
 
 /// On-plane snap tolerance in millimeters: the bounding-box diagonal, at least 1,
-/// times `8 * f32::EPSILON`, floored at `64 * f64::EPSILON` and capped at 5 % of the kerf.
+/// times `8 * f32::EPSILON`, raised to at least `64 * f64::EPSILON`, then capped at
+/// 5 % of the kerf; the kerf cap wins when the cap falls below the floor.
 fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
@@ -576,10 +598,4 @@ fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     (scale * (8.0 * f64::from(f32::EPSILON)))
         .max(f64::EPSILON * 64.0)
         .min(kerf_mm * 0.05)
-}
-
-#[expect(clippy::cast_possible_truncation)]
-pub(super) fn finite_f64_to_f32(value: f64) -> f32 {
-    debug_assert!(value.is_finite());
-    value as f32
 }

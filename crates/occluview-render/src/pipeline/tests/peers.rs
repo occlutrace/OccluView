@@ -161,3 +161,27 @@ fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
     );
     assert_eq!(left.take_gpu_error(), None, "the peer draw is valid");
 }
+
+/// A faulted device must not hand out another viewport.
+#[test]
+#[allow(clippy::expect_used)]
+fn new_peer_refuses_a_faulted_device() {
+    let renderer = pollster::block_on(crate::Renderer::new_headless(
+        wgpu::TextureFormat::Rgba8Unorm,
+    ))
+    .expect("a headless renderer");
+    super::record_gpu_fault(
+        &renderer.gpu_error,
+        &renderer.gpu_faulted,
+        "device lost".to_string(),
+    );
+
+    let error = renderer
+        .new_peer()
+        .err()
+        .expect("a faulted device must not create a viewport");
+    assert!(
+        error.to_string().contains("faulted"),
+        "the refusal names the device fault: {error}"
+    );
+}

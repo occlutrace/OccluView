@@ -124,7 +124,8 @@ pub fn download_with(
         .as_ref()
         .ok_or(UpdateError::NoPlatformAsset)?;
 
-    // The artifact name is untrusted: take the last URL segment, a plain name.
+    // The artifact name is untrusted: take the last URL segment, then reject `.`,
+    // `..`, empty names, and the separators Windows treats as a path.
     let file_name = artifact
         .url
         .rsplit('/')

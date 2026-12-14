@@ -46,7 +46,7 @@ pub fn binary_stl(triangles: &[[f32; 12]]) -> Vec<u8> {
 }
 
 /// Binary STL with a caller-supplied 80-byte header and a little-endian triangle count.
-// A binary STL header stores a u32 triangle count; fixtures stay far below it.
+// The count field is a u32; fixtures stay far below `u32::MAX`.
 #[allow(clippy::cast_possible_truncation)]
 pub fn binary_stl_with_header(header: &[u8; 80], triangles: &[[f32; 12]]) -> Vec<u8> {
     let mut out = Vec::with_capacity(84 + triangles.len() * 50);

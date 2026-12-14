@@ -25,21 +25,21 @@ const COLLINEAR_FRACTION: f64 = 1e-6;
 /// Smallest off-line RMS spread, in millimeters, for a non-collinear click set.
 const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
-/// Lower bound of the accepted fixed-to-moving pair distance ratio.
+/// Inclusive lower bound of the accepted fixed-to-moving pair distance ratio.
 const UNIT_RATIO_LOW: f64 = 0.5;
-/// Upper bound of the accepted fixed-to-moving pair distance ratio.
+/// Inclusive upper bound of the accepted fixed-to-moving pair distance ratio.
 const UNIT_RATIO_HIGH: f64 = 2.0;
 
 /// A pair is dropped only when its miss exceeds this multiple of the rest RMS.
 const TRIM_RMS_FACTOR: f64 = 3.0;
 
-/// A pair is never an outlier below this miss, in millimeters.
+/// A pair is never an outlier at or below this miss, in millimeters.
 const TRIM_FLOOR_MM: f64 = 0.05;
 
 /// Absolute cosine at or above which a clicked normal counts as along the segment.
 const NORMAL_ALONG_SEGMENT_LIMIT: f64 = 0.99;
 
-/// Floor for the accepted center separation, in millimeters.
+/// Lower bound on the largest accepted center separation, in millimeters.
 const MIN_OVERLAP_MM: f64 = 1.0;
 
 /// Component share at or above which the click direction marks a world axis as weak.
@@ -100,7 +100,7 @@ pub enum FitRejection {
     },
     /// Transformed bounds are farther apart than the overlap guard accepts.
     Apart {
-        /// Centre-to-centre separation, in mm.
+        /// Center-to-center separation, in mm.
         separation: f64,
         /// Largest accepted center separation, in millimeters.
         allowed: f64,
@@ -119,17 +119,18 @@ const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
     weak_axes: [true, true, true],
 };
 
-/// Overlap guard: each center and diagonal is in its own mesh's frame.
+/// Overlap guard: the moving center and diagonal are in the moving mesh's frame;
+/// the fixed center and diagonal are in the fixed mesh's frame.
 ///
 /// [`fit_pairs`] requires finite centers and finite, non-negative diagonals; a
 /// negative or non-finite value is refused as [`FitRejection::NonFinite`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FitBounds {
-    /// Bounding-box centre of the moving mesh, in millimetres.
+    /// Bounding-box center of the moving mesh, in millimeters.
     pub moving_center: DVec3,
     /// Bounding-box diagonal of the moving mesh, in mm.
     pub moving_extent: f64,
-    /// Bounding-box centre of the fixed mesh, in millimetres.
+    /// Bounding-box center of the fixed mesh, in millimeters.
     pub fixed_center: DVec3,
     /// Bounding-box diagonal of the fixed mesh, in mm.
     pub fixed_extent: f64,

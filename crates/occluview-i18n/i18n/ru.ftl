@@ -40,7 +40,6 @@ error-add-title = Не удаётся добавить файл
 ## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Управление с клавиатуры и мыши
-help-subtitle = Справка соответствует элементам управления, доступным в OccluView.
 help-close = Закрыть
 
 help-basic-tools = Редактирование / Совмещение / Сечение
@@ -170,6 +169,7 @@ load-file-too-large = Файл { $size } GiB — больше, чем { $limit }
 load-memory-budget-exceeded = Текущая сцена и эти файлы займут около { $size } GiB; лимит импорта программы — { $limit } GiB. Закройте слои или загрузите меньше файлов.
 load-action-failed-open = Не удалось открыть: { $detail }
 load-action-failed-add = Не удалось добавить: { $detail }
+load-superseded-parked-open = Ожидает более новый запрос на открытие: сначала ответьте на него
 
 export-nothing-visible = Нет видимого для сохранения
 export-unsupported-format = Неподдерживаемый формат
@@ -228,6 +228,7 @@ mesh-exported-unmoved-warnings = { $name } экспортирован (скан 
 mesh-warning-vertex-colors = цвета вершин не записаны
 mesh-warning-uvs = UV не записаны
 mesh-warning-texture-image = изображение текстуры не записано
+mesh-warning-vertex-alpha = альфа вершин не записана
 mesh-export-warnings = Предупреждения экспорта: { $warnings }
 mesh-export-failed-title = Не удалось экспортировать слой
 mesh-export-failed-summary = Не удалось экспортировать слой: { $detail }
@@ -236,8 +237,6 @@ mesh-export-failed-summary = Не удалось экспортировать с
 
 repair-title = Исправление сетки
 repair-clean-headline = Нечего исправлять — сетка чистая
-repair-copy-details = Копировать детали
-repair-copy-tooltip = Скопировать полный отчёт по проходам в буфер обмена
 repair-line-welded = { $count ->
     [one] Сварена { $grouped } дублирующаяся вершина
     [few] Сварены { $grouped } дублирующиеся вершины
@@ -326,7 +325,6 @@ repair-copy-pinholes = Точечные отверстия закрыты
 repair-copy-unused = Неиспользуемые вершины удалены
 repair-copy-open-rims = Осталось открытых кромок (граница скана)
 repair-copy-skipped-rims = Кромки пропущены (непростой контур)
-measure-open-no-opposite-wall = открыто: нет противоположной стенки
 repair-toast-welded = { $count ->
     [one] Сварена { $count } вершина
     [few] Сварены { $count } вершины
@@ -445,7 +443,6 @@ scene-menu-fit = Вписать вид
 meshedit-tab-edit = Редактирование сетки
 meshedit-tab-sculpt = Скульптинг
 meshedit-cancel-session = Отменить сессию (изменения будут отменены)
-meshedit-header-edit = Редактирование сетки
 meshedit-section-selection = Выбор
 meshedit-section-edit-selection = Правка выбора
 meshedit-section-close-holes = Закрытие отверстий
@@ -511,7 +508,6 @@ meshedit-session-done-hint = Применить правки и закрыть �
 
 ## Align Scans window.
 
-align-title = Сопоставление сканов
 align-tab-auto = Совмещение
 align-tab-manual = Подвинуть
 align-constraint-free = Движение и поворот во всех направлениях
@@ -578,7 +574,6 @@ align-pair-swap = Поменять
 align-pair-swap-hint = Совместить наоборот — стрелки двигаются вместе
 
 align-brush-title = Кисть
-align-brush-close-hint = Закрыть кисть — пометки сохранятся
 align-brush-mesh-selection = Выбор сетки
 align-brush-moving = Подвижная
 align-brush-fixed = Неподвижная
@@ -629,6 +624,7 @@ align-fit-busy = Совмещение уже идёт — окно разбло�
 align-status-measure-dropped = Измерение сброшено — цветами владеет кисть пометок
 align-status-measure-unavailable = Измерение не применено — скан изменился; снова выполните точное совмещение
 align-status-map-elsewhere = Теплокарта убрана: здесь поза может измениться — выполните точное совмещение ещё раз, чтобы вернуть её
+
 ## Align result status lines.
 
 align-status-measured = Теплокарта обновлена
@@ -668,7 +664,6 @@ guard-cancel = Отмена
 
 error-retry-graphics = Попробовать снова
 error-close = Закрыть
-error-copy-details = Копировать детали
 error-details = Сведения об ошибке
 
 about-website = Сайт
@@ -676,8 +671,6 @@ about-source = Исходники
 about-licenses = Сторонние лицензии
 about-license-kind = Apache License 2.0
 about-graphics = Графика: { $adapter }
-about-copy-details = Скопировать сведения о системе
-about-details-copied = Скопировано
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -826,6 +819,7 @@ measure-line-angle-hint = Как линейка встречает линию д
 measure-line-angle-shift = пока зажат — другой вариант
 measure-thickness = Толщина стенки: { $len }
 measure-open-wall = Открытая поверхность: нет встречной стенки вдоль внутренней нормали
+measure-open-no-opposite-wall = открыто: нет противоположной стенки
 measure-cannot-probe = Здесь нельзя измерить: вырожденная геометрия
 measure-cleared = Измерения очищены
 
@@ -905,7 +899,7 @@ settings-theme = Тема
 settings-theme-light = Светлая
 settings-theme-dark = Тёмная
 settings-scale = Масштаб интерфейса
-settings-scale-hint = Масштабирует все элементы; 1.0 оставляет системный
+settings-scale-hint = Масштабирует все элементы; 1,0 оставляет системный
 settings-section-mesh = Редактирование сетки
 settings-remember-brush = Запоминать кисть скульптинга
 settings-remember-brush-hint = Хранить ползунки размера и силы между сессиями
@@ -922,6 +916,7 @@ settings-update-failed = Не удалось проверить
 settings-save-error = Не удалось сохранить настройки. Повторная попытка…
 settings-save-error-hint = Файл настроек сейчас недоступен
 settings-shortcuts = Горячие клавиши
+settings-shortcuts-hint = Справка по клавиатуре и мыши (F1)
 settings-about = Об OccluView
 
 bridge-busy = Сначала завершите или отмените разделение моста
@@ -998,8 +993,8 @@ align-reject-nonfinite = Выбранная точка или поверхнос
 align-status-stepped = Прошлись по истории
 align-status-moving-hand = Двигаем вручную
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Окклюзионные контакты: правый клик по скану показывает, где он встречает антагониста.
+## Режим меток окрашивает только полосу контакта; режим сближения окрашивает более широкое поле зазора и глубины.
 layer-menu-contacts = Показать контакты
 layer-menu-hide-contacts = Скрыть контакты
 
@@ -1009,15 +1004,15 @@ contact-against = { $subject } относительно { $antagonist }
 contact-unknown-layer = скан, который больше не открыт
 
 contact-mode-marks = Контакты
-contact-mode-marks-hint = Где поверхности смыкаются, с цветом по силе — остальное остаётся чистым, как после артикуляционной бумаги
+contact-mode-marks-hint = Где поверхности смыкаются, с цветом по глубине контакта — остальное остаётся чистым, как после артикуляционной бумаги
 contact-mode-approach = Сближение
-contact-mode-approach-hint = Насколько близко встречный скан везде, включая нагрузку
+contact-mode-approach-hint = Насколько близко встречный скан везде, включая глубину контакта
 
-contact-load-label = нагрузка при
+contact-load-label = красный при
 contact-load-suffix = мм
-contact-load-hint = Глубина, при которой шкала читается как полная нагрузка. Сдвиг перекрашивает уже измеренную карту — без повторного измерения.
+contact-load-hint = Глубина, при которой шкала достигает красного. Сдвиг перекрашивает уже измеренную карту — без повторного измерения.
 contact-flatten = Один цвет на контакт
-contact-flatten-hint = Свести каждый отпечаток контакта к его самой глубокой точке. Выключено — сохраняется распределение силы внутри отпечатка.
+contact-flatten-hint = Свести каждый отпечаток контакта к его самой глубокой точке. Выключено — сохраняется распределение глубины внутри отпечатка.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Измеряется относительно
 contact-antagonist-pick-hint = Ближайший скан выбирается автоматически. Выберите другой слой, чтобы измерять относительно него.
@@ -1029,7 +1024,7 @@ contact-stats-contacts = Контакты
 contact-stats-deepest = Самая глубокая
 
 contact-readout-gap = зазор
-contact-readout-load = нагрузка
+contact-readout-load = глубина
 
 contact-status-measuring = Измерение…
 contact-status-measuring-hint = Поверхности читаются одна относительно другой
@@ -1051,37 +1046,29 @@ contact-retry = Прочитать заново
 contact-opened = Чтение контактов на { $label }
 contact-closed = Чтение контактов закрыто
 help-section-contacts = Окклюзионные контакты
-help-hintline-contacts = Правый клик по слою · Показать контакты · ползунок «нагрузка при» перекрашивает карту · Esc закрывает
+help-hintline-contacts = Правый клик по слою · Показать контакты · ползунок «красный при» перекрашивает карту · Esc закрывает
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Прочитать окклюзионные контакты относительно встречного скана
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Прочитать глубину контакта под курсором, на любой из челюстей
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Сдвинуть глубину, которую шкала считает полной нагрузкой
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Сдвинуть глубину, при которой шкала достигает красного
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Переключить между только отпечатками и всей зоной сближения
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Закрыть чтение и снять отметки с обоих сканов
 contact-legend-gap = зазор до { $mm } мм
 contact-stats-balance = Площадь по сторонам
+contact-stats-balance-hover = Площадь контакта по средней линии: до линии / после линии
 layer-menu-contacts-unavailable = Для чтения контактов нужны два видимых полигональных скана — сначала покажите или откройте встречный
 
 contact-details = Подробности
 contact-details-hint = Числа и правило «один цвет на контакт»
 contact-details-close = Скрыть подробности
-settings-shortcuts-hint = Справка по клавиатуре и мыши (F1)
 
 load-units-ambiguous = Единицы не подтверждены: формат объявляет метры, а сканеры обычно пишут миллиметры — { $suggestion }
 load-units-suggest-meters = размер говорит о метрах, то есть модель примерно в 1000 раз меньше нужного
 load-units-suggest-millimeters = размер говорит о миллиметрах — так и прочитано
 load-units-unclear = по размеру не определить; проверьте известным измерением
-contact-stats-balance-hover = Площадь контакта по средней линии: до линии / после линии
-mesh-warning-vertex-alpha = альфа вершин не записана
-load-superseded-parked-open = Ожидает более новый запрос на открытие: сначала ответьте на него
 
 shell-preview-open = Открыть в OccluView
-shell-preview-front = Спереди
-shell-preview-top = Сверху
-shell-preview-side = Сбоку
-shell-preview-isometric = Изометрический вид
 shell-preview-fit-view = Вписать в окно
 shell-preview-wireframe = Каркас
-shell-preview-copy-image = Копировать изображение
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Сцена { $number }

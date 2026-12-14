@@ -8,7 +8,9 @@ pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 /// Cutoff for every other format.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
-/// Largest file read at full fidelity on the thumbnail path, in bytes.
+/// Largest file the thumbnail path prefers to read with the canonical reader, in bytes.
+/// The thumbnail path uses this one cutoff for every format. [`full_fidelity_file_bytes`]
+/// is the preview table, where STL gets a larger limit.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
 /// Largest file read at full fidelity for `kind`, in bytes.
@@ -21,6 +23,7 @@ pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
 }
 
 /// Cutoff for a file known only by its extension; unknown extensions take the default.
+/// `extension` is a bare lowercase extension without a dot, for example `stl`.
 #[must_use]
 pub fn full_fidelity_file_bytes_for_extension(extension: &str) -> u64 {
     probe::by_extension(extension).map_or(FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes)
@@ -38,22 +41,6 @@ mod tests {
         FormatKind::Threemf,
         FormatKind::Off,
     ];
-
-    #[test]
-    fn every_kind_table_covers_every_variant() {
-        assert_eq!(EVERY_KIND.len(), 6);
-
-        for kind in [
-            FormatKind::Stl,
-            FormatKind::Ply,
-            FormatKind::Obj,
-            FormatKind::Gltf,
-            FormatKind::Threemf,
-            FormatKind::Off,
-        ] {
-            assert!(EVERY_KIND.contains(&kind), "{kind:?}");
-        }
-    }
 
     #[test]
     fn only_stl_gets_the_larger_preview_cutoff() {

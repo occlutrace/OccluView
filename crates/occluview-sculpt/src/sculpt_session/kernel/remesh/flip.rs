@@ -4,6 +4,19 @@ use crate::triangle_quality_3d as tri_quality;
 /// Comparison tolerance for the valence gain and the quality gate of a flip.
 const FLIP_GATE_EPSILON: f64 = 1e-6;
 
+/// The edge a flip replaces: its four corners and the two faces across it.
+#[derive(Clone, Copy)]
+struct FlipEdge {
+    a: u32,
+    b: u32,
+    c: u32,
+    d: u32,
+    t0: u32,
+    t1: u32,
+    /// Corner triples of the two faces across the edge, before the flip.
+    faces: [[u32; 3]; 2],
+}
+
 /// A validated flip: the shared edge, its two faces and the corner triples before and after.
 struct FlipPlan {
     a: u32,
@@ -16,8 +29,8 @@ struct FlipPlan {
     before1: [u32; 3],
     after0: [u32; 3],
     after1: [u32; 3],
-    n0: [u32; 3],
-    n1: [u32; 3],
+    groups0: [u32; 3],
+    groups1: [u32; 3],
 }
 
 impl SculptSession {
@@ -49,9 +62,8 @@ impl SculptSession {
         t1: u32,
         new_faces: [[u32; 3]; 2],
     ) -> bool {
-        if !self.topology.edge_triangles(c, d).is_empty()
-            || !self.topology.edge_triangles(d, c).is_empty()
-        {
+        // `edge_triangles` ignores winding, so one lookup covers both directions.
+        if !self.topology.edge_triangles(c, d).is_empty() {
             return false;
         }
         for &v in &[a, b, c, d] {
@@ -89,7 +101,6 @@ impl SculptSession {
     }
 
     /// Plan a flip of `(a, b)`; `None` leaves the surface untouched.
-    #[allow(clippy::too_many_lines)]
     fn plan_flip_edge(
         &self,
         a: u32,
@@ -97,6 +108,58 @@ impl SculptSession {
         diagonal_limit_mm: f64,
         tolerance_mm: f64,
     ) -> Option<FlipPlan> {
+        let edge = self.flip_edge(a, b, diagonal_limit_mm)?;
+        let (groups0, groups1) = self.flip_candidate_faces(&edge)?;
+        if !self.flip_result_is_manifold(
+            a,
+            b,
+            edge.c,
+            edge.d,
+            edge.t0,
+            edge.t1,
+            [groups0, groups1],
+        ) {
+            return None;
+        }
+        let raw = |group: u32| self.topology.members(group)[0];
+        let before0 = edge.faces[0].map(raw);
+        let before1 = edge.faces[1].map(raw);
+        let after0 = [raw(groups0[0]), raw(groups0[1]), raw(groups0[2])];
+        let after1 = [raw(groups1[0]), raw(groups1[1]), raw(groups1[2])];
+        let mut before = LocalSurface::new();
+        before.push(edge.t0, edge.faces[0].map(|group| self.group_v(group)));
+        before.push(edge.t1, edge.faces[1].map(|group| self.group_v(group)));
+        let mut after = LocalSurface::new();
+        for (slot, corners) in [(edge.t0, after0), (edge.t1, after1)] {
+            let candidate = corners.map(|vertex| self.v(vertex));
+            if !Self::triangle_final_is_safe(candidate, candidate)
+                || !before.covers(candidate, tolerance_mm, Some(slot))
+            {
+                return None;
+            }
+            after.push(slot, candidate);
+        }
+        if !after.within((self.group_v(edge.a) + self.group_v(edge.b)) * 0.5, tolerance_mm, None) {
+            return None;
+        }
+        Some(FlipPlan {
+            a: edge.a,
+            b: edge.b,
+            c: edge.c,
+            d: edge.d,
+            t0: edge.t0,
+            t1: edge.t1,
+            before0,
+            before1,
+            after0,
+            after1,
+            groups0,
+            groups1,
+        })
+    }
+
+    /// Resolve the edge `(a, b)` into its four corners and two faces across it.
+    fn flip_edge(&self, a: u32, b: u32, diagonal_limit_mm: f64) -> Option<FlipEdge> {
         if a == b {
             return None;
         }
@@ -105,7 +168,8 @@ impl SculptSession {
             .get(a as usize)
             .copied()
             .unwrap_or(u32::MAX);
-        // A clean interior edge carries one face per direction.
+        // Two distinct faces contain the edge; the winding pair is checked by
+        // `replacement_preserves_boundary` in the candidate selection.
         let mut incident = self.topology.edge_triangles(a, b).to_vec();
         incident.extend_from_slice(&self.topology.edge_triangles(b, a));
         incident.sort_unstable();
@@ -149,6 +213,20 @@ impl SculptSession {
         if (self.group_v(c) - self.group_v(d)).length() > diagonal_limit_mm {
             return None;
         }
+        Some(FlipEdge {
+            a,
+            b,
+            c,
+            d,
+            t0,
+            t1,
+            faces: [f0, f1],
+        })
+    }
+
+    /// Pick the winding pair that improves valence or shape; `None` when neither passes.
+    fn flip_candidate_faces(&self, edge: &FlipEdge) -> Option<([u32; 3], [u32; 3])> {
+        let FlipEdge { a, b, c, d, faces, .. } = *edge;
         let (pa, pb, pc, pd) = (
             self.group_v(a),
             self.group_v(b),
@@ -173,7 +251,7 @@ impl SculptSession {
         let valence_after =
             deviation(a, -1.0) + deviation(b, -1.0) + deviation(c, 1.0) + deviation(d, 1.0);
         // Orientation comes from the two faces this edge carries, not the brush.
-        let sheet = self.edge_sheet_normal(t0, t1)?;
+        let sheet = self.edge_sheet_normal(edge.t0, edge.t1)?;
         let mut accepted: Option<([u32; 3], [u32; 3])> = None;
         let area_floor = {
             let corner = |group: u32| self.group_v(group);
@@ -182,21 +260,21 @@ impl SculptSession {
                 .min(triangle_cross([corner(b), corner(a), corner(d)]).length());
             double_area * guards::MIN_SESSION_AREA_RATIO
         };
-        let old_pair = [f0, f1];
+        let old_pair = faces;
         for candidate in [([c, d, b], [c, a, d]), ([c, b, d], [c, d, a])] {
-            let (n0, n1) = candidate;
-            if !replacement_preserves_raw_boundary(&old_pair, &[n0, n1]) {
+            let (groups0, groups1) = candidate;
+            if !replacement_preserves_boundary(&old_pair, &[groups0, groups1]) {
                 continue;
             }
             let q0 = tri_quality(
-                self.group_v(n0[0]),
-                self.group_v(n0[1]),
-                self.group_v(n0[2]),
+                self.group_v(groups0[0]),
+                self.group_v(groups0[1]),
+                self.group_v(groups0[2]),
             );
             let q1 = tri_quality(
-                self.group_v(n1[0]),
-                self.group_v(n1[1]),
-                self.group_v(n1[2]),
+                self.group_v(groups1[0]),
+                self.group_v(groups1[1]),
+                self.group_v(groups1[2]),
             );
             // Valence decides; quality is a veto with the same epsilon.
             let valence_improves = valence_after + FLIP_GATE_EPSILON < valence_before;
@@ -210,68 +288,32 @@ impl SculptSession {
                     .cross(self.group_v(tri[2]) - self.group_v(tri[0]))
                     .normalize_or_zero()
             };
-            if face_normal(n0).dot(sheet) <= 1e-9 || face_normal(n1).dot(sheet) <= 1e-9 {
+            if face_normal(groups0).dot(sheet) <= 1e-9
+                || face_normal(groups1).dot(sheet) <= 1e-9
+            {
                 continue;
             }
             let smallest = triangle_cross([
-                self.group_v(n0[0]),
-                self.group_v(n0[1]),
-                self.group_v(n0[2]),
+                self.group_v(groups0[0]),
+                self.group_v(groups0[1]),
+                self.group_v(groups0[2]),
             ])
             .length()
             .min(
                 triangle_cross([
-                    self.group_v(n1[0]),
-                    self.group_v(n1[1]),
-                    self.group_v(n1[2]),
+                    self.group_v(groups1[0]),
+                    self.group_v(groups1[1]),
+                    self.group_v(groups1[2]),
                 ])
                 .length(),
             );
             if smallest < area_floor {
                 continue;
             }
-            accepted = Some((n0, n1));
+            accepted = Some((groups0, groups1));
             break;
         }
-        let (n0, n1) = accepted?;
-        if !self.flip_result_is_manifold(a, b, c, d, t0, t1, [n0, n1]) {
-            return None;
-        }
-        let raw = |group: u32| self.topology.members(group)[0];
-        let before0 = f0.map(raw);
-        let before1 = f1.map(raw);
-        let after0 = [raw(n0[0]), raw(n0[1]), raw(n0[2])];
-        let after1 = [raw(n1[0]), raw(n1[1]), raw(n1[2])];
-        let mut before = LocalSurface::new();
-        before.push(t0, f0.map(|group| self.group_v(group)));
-        before.push(t1, f1.map(|group| self.group_v(group)));
-        let mut after = LocalSurface::new();
-        for (slot, corners) in [(t0, after0), (t1, after1)] {
-            let candidate = corners.map(|vertex| self.v(vertex));
-            if !Self::triangle_final_is_safe(candidate, candidate)
-                || !before.covers(candidate, tolerance_mm, Some(slot))
-            {
-                return None;
-            }
-            after.push(slot, candidate);
-        }
-        if !after.within((pa + pb) * 0.5, tolerance_mm, None) {
-            return None;
-        }
-        Some(FlipPlan {
-            a,
-            b,
-            c,
-            d,
-            t0,
-            t1,
-            before0,
-            before1,
-            after0,
-            after1,
-            n0,
-            n1,
-        })
+        accepted
     }
 
     /// Apply a validated flip; the face slots must still match the plan.
@@ -287,8 +329,8 @@ impl SculptSession {
             before1,
             after0,
             after1,
-            n0,
-            n1,
+            groups0,
+            groups1,
         } = plan;
         let offset0 = t0 as usize * 3;
         let offset1 = t1 as usize * 3;
@@ -299,8 +341,8 @@ impl SculptSession {
         }
         self.tris[offset0..offset0 + 3].copy_from_slice(&after0);
         self.tris[offset1..offset1 + 3].copy_from_slice(&after1);
-        self.topology.rewrite_triangle(t0, n0);
-        self.topology.rewrite_triangle(t1, n1);
+        self.topology.rewrite_triangle(t0, groups0);
+        self.topology.rewrite_triangle(t1, groups1);
         journal.push_rewire(topology_journal::TopoRewire {
             tri: t0,
             before: before0,
@@ -315,10 +357,10 @@ impl SculptSession {
         for &group in &[a, b, c, d] {
             let mut row = self.topology.incident_or_empty(group);
             row.retain(|&tri| tri != t0 && tri != t1);
-            if n0.contains(&group) {
+            if groups0.contains(&group) {
                 row.push(t0);
             }
-            if n1.contains(&group) {
+            if groups1.contains(&group) {
                 row.push(t1);
             }
             Self::set_incident_row(&mut self.topology, group, row);

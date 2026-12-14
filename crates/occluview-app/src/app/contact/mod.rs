@@ -135,7 +135,7 @@ impl SceneContext<'_> {
             return;
         }
         // Clear a stale unusable status before deciding on a new measurement.
-        if self.tools.contacts.clear_unusable_override() {
+        if self.tools.contacts.clear_status_override() {
             ctx.request_repaint();
         }
         let Some(keys) = contact_job_keys(&scene, pair, self.tools.contacts.flatten_patches())
@@ -207,7 +207,7 @@ impl SceneContext<'_> {
             return;
         };
 
-        let geometry = &mut self.tools.contacts.geometry;
+        let geometry = self.tools.contacts.geometry_mut();
         let subject_positions = geometry.world_positions(subject);
         let subject_indices = geometry.indices(subject);
         let antagonist_positions = geometry.world_positions(antagonist);

@@ -204,6 +204,34 @@ fn sculpted_vertex_positions_keep_topology_and_mint_geometry_identity() {
 }
 
 #[test]
+fn sculpted_vertices_recompute_the_principal_frame() {
+    let mesh = Mesh::new(
+        Some("tri".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    let moved: Vec<Vertex> = mesh
+        .vertices()
+        .iter()
+        .map(|vertex| Vertex::at(Vec3::from_array(vertex.position) + Vec3::new(0.0, 0.0, 5.0)))
+        .collect();
+
+    let sculpted = mesh
+        .with_sculpted_vertices(moved)
+        .expect("same vertex count");
+    let frame = sculpted
+        .principal_frame_cached()
+        .expect("the moved triangle has a frame");
+
+    assert!(
+        (frame.centroid - Vec3::new(1.0 / 3.0, 1.0 / 3.0, 5.0)).length() < 1e-5,
+        "the frame must describe the new positions: {}",
+        frame.centroid
+    );
+}
+
+#[test]
 fn a_huge_coincident_vertex_group_stays_linear() {
     let group = 20_000usize;
     let mut vertices = Vec::with_capacity(group * 3);

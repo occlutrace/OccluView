@@ -4,7 +4,8 @@ use eframe::egui;
 
 use super::super::SceneContext;
 use crate::align::align_panel::{AlignPanelAction, AlignTab};
-use crate::align::align_worker::{fit_inputs_changed, AlignWorker};
+use crate::align::align_worker::AlignWorker;
+use crate::align::settings::fit_inputs_changed;
 
 fn heatmap_is_authorized(tab: AlignTab, fit_ready: bool) -> bool {
     tab == AlignTab::Automatically && fit_ready
@@ -24,7 +25,7 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 impl SceneContext<'_> {
     /// A stationary right-click removes the last point; empty space opens the
     /// scene menu.
-    pub(in crate::app) fn handle_align_undo_click(
+    pub(super) fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -211,7 +212,7 @@ impl SceneContext<'_> {
         }
     }
 
-    pub(in crate::app) fn align_roles(
+    pub(super) fn align_roles(
         &self,
     ) -> Option<crate::align::align_panel_roles::AlignRoles> {
         Some(crate::align::align_panel_roles::AlignRoles {
@@ -252,7 +253,7 @@ impl SceneContext<'_> {
 
     /// Apply a moving-to-fixed swap: markings and brush follow the surface, and
     /// the map measured one direction is forgotten.
-    pub(in crate::app) fn adopt_swapped_roles(&mut self, reason: String) {
+    pub(super) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();
         self.forget_align_fit(&reason);

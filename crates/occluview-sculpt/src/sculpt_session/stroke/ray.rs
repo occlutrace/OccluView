@@ -1,61 +1,96 @@
 use super::*;
 
-fn test_ray_triangle(
-    triangle: u32,
-    verts: &[f32],
-    tris: &[u32],
-    marks: &mut [u32],
-    test_epoch: u32,
-    orig: DVec3,
-    dir: DVec3,
-    constraints: SculptRayConstraints<'_>,
-    best: &mut Option<(f64, u32)>,
-) {
-    let mark = &mut marks[triangle as usize];
-    if *mark == test_epoch {
-        return;
+/// Mesh-local position of `index` in a flat xyz `f32` buffer.
+fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
+    let offset = index as usize * 3;
+    DVec3::new(
+        verts[offset] as f64,
+        verts[offset + 1] as f64,
+        verts[offset + 2] as f64,
+    )
+}
+
+/// Möller–Trumbore, front and back faces; returns t along the ray.
+fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
+    let e1 = b - a;
+    let e2 = c - a;
+    let pv = dir.cross(e2);
+    let det = e1.dot(pv);
+    if det.abs() < 1e-12 {
+        return None;
     }
-    *mark = test_epoch;
-    let offset = triangle as usize * 3;
-    let vertex = |index: u32| {
-        let offset = index as usize * 3;
-        DVec3::new(
-            verts[offset] as f64,
-            verts[offset + 1] as f64,
-            verts[offset + 2] as f64,
-        )
-    };
-    let (a, b, c) = (
-        vertex(tris[offset]),
-        vertex(tris[offset + 1]),
-        vertex(tris[offset + 2]),
-    );
-    let Some(hit_t) = ray_triangle(orig, dir, a, b, c) else {
-        return;
-    };
-    if hit_t < constraints.near
-        || hit_t > constraints.far
-        || !constraints.contains(orig + dir * hit_t)
-    {
-        return;
+    let inv = 1.0 / det;
+    let tv = orig - a;
+    let u = tv.dot(pv) * inv;
+    if !(-1e-9..=1.0 + 1e-9).contains(&u) {
+        return None;
     }
-    // Equal hit distances resolve to the lower triangle id.
-    if best.is_none_or(|(best_t, best_triangle)| {
-        hit_t < best_t || (hit_t == best_t && triangle < best_triangle)
-    }) {
-        *best = Some((hit_t, triangle));
+    let qv = tv.cross(e1);
+    let v = dir.dot(qv) * inv;
+    if v < -1e-9 || u + v > 1.0 + 1e-9 {
+        return None;
+    }
+    let t = e2.dot(qv) * inv;
+    if t > 1e-9 {
+        Some(t)
+    } else {
+        None
     }
 }
 
+/// One raycast's mesh input, visibility limits and running best hit.
+struct RayTest<'mesh, 'state, 'planes> {
+    verts: &'mesh [f32],
+    tris: &'mesh [u32],
+    constraints: SculptRayConstraints<'planes>,
+    orig: DVec3,
+    dir: DVec3,
+    epoch: u32,
+    marks: &'state mut [u32],
+    best: &'state mut Option<(f64, u32)>,
+}
+
+impl RayTest<'_, '_, '_> {
+    /// Test one triangle once per epoch; ties keep the lower triangle id.
+    fn test(&mut self, triangle: u32) {
+        let mark = &mut self.marks[triangle as usize];
+        if *mark == self.epoch {
+            return;
+        }
+        *mark = self.epoch;
+        let offset = triangle as usize * 3;
+        let (a, b, c) = (
+            mesh_vertex(self.verts, self.tris[offset]),
+            mesh_vertex(self.verts, self.tris[offset + 1]),
+            mesh_vertex(self.verts, self.tris[offset + 2]),
+        );
+        let Some(hit_t) = ray_triangle(self.orig, self.dir, a, b, c) else {
+            return;
+        };
+        if hit_t < self.constraints.near
+            || hit_t > self.constraints.far
+            || !self.constraints.contains(self.orig + self.dir * hit_t)
+        {
+            return;
+        }
+        // Equal hit distances resolve to the lower triangle id.
+        if (*self.best).is_none_or(|(best_t, best_triangle)| {
+            hit_t < best_t || (hit_t == best_t && triangle < best_triangle)
+        }) {
+            *self.best = Some((hit_t, triangle));
+        }
+    }
+}
 
 impl SculptSession {
-    /// Raycast the deformed surface through the triangle buckets: hit point and
-    /// shading normal. Distance ties resolve to the lower triangle id.
+    /// Raycast the live surface: mesh-local hit point and shading normal; `dir` is
+    /// normalized and an invalid ray returns `None`. The normal blends the hit
+    /// face's shading normals, else the face normal; a miss clears the cached face.
     pub fn raycast(&mut self, orig: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
         self.raycast_visible(orig, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to a camera interval and halfspaces.
+    /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces.
     pub fn raycast_visible(
         &mut self,
         orig: DVec3,
@@ -65,6 +100,9 @@ impl SculptSession {
         self.raycast_visible_with_normal(orig, dir, constraints, false)
     }
 
+    /// [`Self::raycast_visible`] whose hit normal is blended from the welded
+    /// brush normals; test-only.
+    #[cfg(test)]
     pub(in crate::sculpt_session) fn raycast_visible_for_brush(
         &mut self,
         orig: DVec3,
@@ -93,6 +131,7 @@ impl SculptSession {
         }
     }
 
+    /// Cancellable [`Self::raycast_visible`] using the welded brush normals.
     pub(super) fn raycast_visible_for_brush_with_cancel<C: Cancellation>(
         &mut self,
         orig: DVec3,
@@ -103,7 +142,11 @@ impl SculptSession {
         self.raycast_visible_with_normal_inner(orig, dir, constraints, true, cancel)
     }
 
-    #[allow(clippy::too_many_lines)]
+    /// Shared raycast; `brush_normal` selects welded normals and the hit face is cached.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the DDA walk, exact fallback and normal reconstruction share one ray setup"
+    )]
     fn raycast_visible_with_normal_inner<C: Cancellation>(
         &mut self,
         orig: DVec3,
@@ -131,29 +174,30 @@ impl SculptSession {
             i64::from(max_cell.1),
             i64::from(max_cell.2),
         );
+        // Epoch 0 marks untouched faces; reset the marks when the counter wraps.
         self.ray_test_epoch = self.ray_test_epoch.wrapping_add(1);
         if self.ray_test_epoch == 0 {
             self.ray_test_marks.fill(0);
             self.ray_test_epoch = 1;
         }
         let test_epoch = self.ray_test_epoch;
-        let verts = &self.verts;
-        let tris = &self.tris;
+        let verts = self.verts.as_slice();
+        let tris = self.tris.as_slice();
         let mut best: Option<(f64, u32)> = None;
+        let mut ray_test = RayTest {
+            verts,
+            tris,
+            constraints,
+            orig,
+            dir,
+            epoch: test_epoch,
+            marks: self.ray_test_marks.as_mut_slice(),
+            best: &mut best,
+        };
         // Spilled triangles may be broad or unrepresentable, so test them outside the walk.
         for &triangle in &self.rays.spilled_triangles {
             ensure_not_cancelled(cancel, CancelCheckpoint::Raycast)?;
-            test_ray_triangle(
-                triangle,
-                verts,
-                tris,
-                &mut self.ray_test_marks,
-                test_epoch,
-                orig,
-                dir,
-                constraints,
-                &mut best,
-            );
+            ray_test.test(triangle);
         }
 
         let mut exact_fallback = false;
@@ -193,6 +237,7 @@ impl SculptSession {
                 intersects_grid = false;
             }
             if intersects_grid {
+                // Nudge past the box entry so the first cell lookup lands inside.
                 let start = orig + (dir * (t0 + 1e-9));
                 let mut cx = ((start.x - lo.x) / cell).floor() as i64;
                 let mut cy = ((start.y - lo.y) / cell).floor() as i64;
@@ -250,21 +295,11 @@ impl SculptSession {
                     if let Some(list) = list {
                         for &triangle in list {
                             ensure_not_cancelled(cancel, CancelCheckpoint::Raycast)?;
-                            test_ray_triangle(
-                                triangle,
-                                verts,
-                                tris,
-                                &mut self.ray_test_marks,
-                                test_epoch,
-                                orig,
-                                dir,
-                                constraints,
-                                &mut best,
-                            );
+                            ray_test.test(triangle);
                         }
                     }
                     // A hit inside this cell ends the walk; later cells are farther.
-                    if let Some((best_t, _)) = best {
+                    if let Some((best_t, _)) = *ray_test.best {
                         let cell_exit = tmx.min(tmy).min(tmz);
                         if best_t < cell_exit {
                             break;
@@ -295,36 +330,23 @@ impl SculptSession {
         if exact_fallback {
             for triangle in 0..self.rays.triangle_cells.len() {
                 ensure_not_cancelled(cancel, CancelCheckpoint::ExactFallback)?;
-                test_ray_triangle(
-                    triangle as u32,
-                    verts,
-                    tris,
-                    &mut self.ray_test_marks,
-                    test_epoch,
-                    orig,
-                    dir,
-                    constraints,
-                    &mut best,
-                );
+                ray_test.test(triangle as u32);
             }
         }
-        let v = |i: u32| {
-            let offset = i as usize * 3;
-            DVec3::new(
-                verts[offset] as f64,
-                verts[offset + 1] as f64,
-                verts[offset + 2] as f64,
-            )
-        };
         let Some((t, ti)) = best else {
             ensure_not_cancelled(cancel, CancelCheckpoint::Finish)?;
             return Ok(None);
         };
         let k = ti as usize * 3;
-        let (a, b, c) = (v(tris[k]), v(tris[k + 1]), v(tris[k + 2]));
+        let (a, b, c) = (
+            mesh_vertex(verts, tris[k]),
+            mesh_vertex(verts, tris[k + 1]),
+            mesh_vertex(verts, tris[k + 2]),
+        );
         let face = (b - a).cross(c - a);
         let face_normal = face.normalize_or_zero();
         let hit = orig + dir * t;
+        // Barycentrics are unstable on a face this small; keep the face normal.
         let normal = if face.length_squared() > 1e-24 {
             let wa = (c - b).cross(hit - b).dot(face) / face.length_squared();
             let wb = (a - c).cross(hit - c).dot(face) / face.length_squared();
@@ -345,6 +367,8 @@ impl SculptSession {
                 + corner_normal(tris[k + 1]) * wb
                 + corner_normal(tris[k + 2]) * wc)
                 .normalize_or_zero();
+            // Reject a zero blend or one whose cosine with the face normal is at
+            // most 0.2.
             if smooth.length() > 0.5 && smooth.dot(face_normal) > 0.2 {
                 smooth
             } else {

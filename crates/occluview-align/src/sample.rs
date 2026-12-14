@@ -1,10 +1,8 @@
-//! Deterministic vertex sampling and bounds shared by the search and deviation map.
+//! Vertex lookup, deterministic sampling, bounds, and query control shared across the crate.
 
 use glam::DVec3;
 
-use occluview_geometry::surface::GeometryControl;
-
-use crate::{CancelFlag, Soup};
+use occluview_geometry::surface::{CancelFlag, GeometryControl, Soup};
 
 /// Query control with unlimited budgets that still stops when `cancel` fires.
 pub(crate) fn surface_query_control(cancel: &CancelFlag) -> GeometryControl {

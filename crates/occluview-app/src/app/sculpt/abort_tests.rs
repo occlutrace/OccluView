@@ -6,7 +6,7 @@
     clippy::unwrap_used
 )]
 
-use super::super::*;
+use crate::app::OccluViewApp;
 use crate::app::app_test_support::test_app;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushSession, BrushStroke};
 use crate::sculpt::sculpt_tool::{SculptSession, StrokeState};

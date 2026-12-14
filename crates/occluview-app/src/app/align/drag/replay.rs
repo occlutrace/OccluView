@@ -6,7 +6,7 @@ use super::{AlignDragInput, DragReplayState};
 use crate::app::SceneContext;
 
 impl SceneContext<'_> {
-    /// Replay the frame's events in order.
+    /// Replay raw events in order, recording drag ownership and modifier changes in `replay`.
     pub(super) fn replay_align_drag_events(
         &mut self,
         response: &egui::Response,
@@ -15,11 +15,11 @@ impl SceneContext<'_> {
         replay: &mut DragReplayState,
     ) {
         for event in events {
-            self.replay_align_drag_event(response, ctx, event, replay);
+            self.dispatch_align_drag_event(response, ctx, event, replay);
         }
     }
 
-    fn replay_align_drag_event(
+    fn dispatch_align_drag_event(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,

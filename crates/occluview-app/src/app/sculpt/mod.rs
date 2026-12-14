@@ -1,4 +1,5 @@
-//! Viewport sculpt input, brush state, and worker integration.
+//! Sculpt editing in the viewport: pointer input and sample retention, surface
+//! picking, cursor painting, tool arming, session preparation, and the worker bridge.
 
 #[cfg(test)]
 mod abort_tests;
@@ -17,12 +18,16 @@ mod export_guard_tests;
 mod geometry;
 mod input;
 #[cfg(test)]
+mod input_tests;
+#[cfg(test)]
 mod lifecycle_tests;
 #[cfg(test)]
-mod ray_tests;
+mod geometry_tests;
 mod samples;
 mod session;
 mod stroke;
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod wheel_tests;
 #[cfg(test)]

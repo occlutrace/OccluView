@@ -5,6 +5,7 @@ use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 };
 
+/// This DLL's handle, pinned for the life of the process.
 pub(crate) fn own_pinned_dll_module() -> windows::core::Result<HMODULE> {
     // Anchor address inside this DLL; `u16` forms an opaque `PCWSTR` without widening.
     static ANCHOR: u16 = 0;
@@ -12,6 +13,7 @@ pub(crate) fn own_pinned_dll_module() -> windows::core::Result<HMODULE> {
     module_from_address(PCWSTR(core::ptr::addr_of!(ANCHOR)), flags)
 }
 
+/// This DLL's handle without incrementing its reference count.
 pub(super) fn own_unpinned_dll_module() -> windows::core::Result<HMODULE> {
     static ANCHOR: u16 = 0;
     let flags =
@@ -19,6 +21,7 @@ pub(super) fn own_unpinned_dll_module() -> windows::core::Result<HMODULE> {
     module_from_address(PCWSTR(core::ptr::addr_of!(ANCHOR)), flags)
 }
 
+/// This DLL's handle, located from the `DllRegisterServer` export address.
 pub(crate) fn own_module_handle() -> windows::core::Result<HMODULE> {
     let flags =
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;

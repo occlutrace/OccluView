@@ -135,9 +135,10 @@ impl ContactScale {
     }
 
     /// Position of stop `index` after scaling, in millimeters; a negative stop
-    /// is clamped no deeper than `-SEARCH_RADIUS_MM`, and an out-of-range
-    /// `index` reads `0.0`.
+    /// is clamped no deeper than `-SEARCH_RADIUS_MM`, and an index past the end
+    /// reads the deepest stop.
     pub fn stop_mm(&self, index: usize) -> f64 {
+        let index = index.min(self.law.stops.len().saturating_sub(1));
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {
             if *mm < 0.0 {
                 (mm * self.load_scale).max(-crate::SEARCH_RADIUS_MM)
@@ -304,5 +305,6 @@ mod tests {
             scale.color_at(-0.16),
             scale.color_at(f64::from(table.stops[15][0]))
         );
+        assert_eq!(scale.stop_mm(17), scale.stop_mm(16));
     }
 }

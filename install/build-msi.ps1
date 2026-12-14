@@ -1,3 +1,22 @@
+<#
+.SYNOPSIS
+Builds, verifies, signs and packages the x64 OccluView MSI.
+
+.DESCRIPTION
+Uses the workspace version unless -Version is given. Builds occluview.exe and
+occluview_shell.dll into target\<Target>\<profile>, checks the static MSVC
+runtime, signs with signtool when a certificate is configured, and runs WiX
+candle/light into -OutputDir. Release builds take the shell DLL from the
+revision in install/shell-pin.json; diagnostic builds add the PDBs and helpers.
+
+.PARAMETER SkipBuild
+Reuse the artifacts already present in the profile directory.
+
+.NOTES
+Windows only. Requires WiX Toolset v3 (candle.exe, light.exe), dumpbin.exe and
+signtool.exe. Signing reads OCCLUVIEW_SIGN_CERT_SHA1, OCCLUVIEW_SIGN_PFX_PATH,
+OCCLUVIEW_SIGN_PFX_PASSWORD and OCCLUVIEW_SIGN_TIMESTAMP_URL.
+#>
 [CmdletBinding()]
 param(
     [ValidateSet("debug", "release", "diagnostic")]
@@ -427,7 +446,7 @@ if (-not $SkipBuild) {
     }
     if ($Target -like "*-pc-windows-msvc") {
         # The MSI runs occluview.exe as a custom action; link the MSVC CRT
-        # statically so a clean workstation never rolls the installation back.
+        # statically so the action does not need a VC++ runtime on the target.
         $rustFlags += @("-C", "target-feature=+crt-static")
     }
     if ($rustFlags.Count -gt 0) {

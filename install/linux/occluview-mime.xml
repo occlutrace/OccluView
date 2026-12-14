@@ -5,13 +5,13 @@
     <glob pattern="*.ply" />
     <glob pattern="*.PLY" />
   </mime-type>
-  <!-- *.obj also matches application/x-tgif at weight 50; weight 60 makes the
-       mesh type win. -->
   <mime-type type="application/x-off">
     <comment>OFF mesh</comment>
     <glob pattern="*.off" />
     <glob pattern="*.OFF" />
   </mime-type>
+  <!-- *.obj also matches application/x-tgif at weight 50; weight 60 makes the
+       mesh type win. -->
   <mime-type type="model/obj">
     <comment>Wavefront OBJ mesh</comment>
     <glob pattern="*.obj" weight="60" />
