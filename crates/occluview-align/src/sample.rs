@@ -6,6 +6,7 @@ pub(crate) fn surface_query_control(cancel: &CancelFlag) -> GeometryControl {
     GeometryControl::cancellable(cancel.clone())
 }
 
+/// Finite xyz triple at `vertex`; `None` on out-of-range, overflowing, or non-finite input.
 pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     let start = vertex.checked_mul(3)?;
     let xyz = positions.get(start..start.checked_add(3)?)?;
