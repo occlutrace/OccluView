@@ -22,13 +22,9 @@ pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
-const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
-const CLAY_AUTOSMOOTH_PASSES: usize = 2;
-const TAUBIN_LAMBDA: f64 = 0.36;
-const TAUBIN_MU: f64 = -0.38;
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
-pub(super) const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
+const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
 /// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
 impl SculptSession {
