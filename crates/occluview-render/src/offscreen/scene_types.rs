@@ -63,7 +63,8 @@ impl ContactPaintSource {
 /// Per-frame material and visibility update for a prepared scene.
 #[derive(Clone, Debug)]
 pub struct PreparedSceneUpdate {
-    /// Topology identity the entry must have, or the scene needs a rebuild.
+    /// Identity the entry must match; a mismatch makes `PreparedScene::update`
+    /// return `false`.
     pub topology: PreparedSceneTopology,
     /// New model transform, tint, opacity, and styling for the layer.
     pub uniform: GpuMeshUniform,
@@ -75,7 +76,10 @@ pub struct PreparedSceneUpdate {
     pub contact: Option<ContactPaintSource>,
 }
 
-/// GPU-uploaded topology identity; a count-changing sculpt delta makes it stale.
+/// Identity of one GPU-resident layer: mesh topology id, mesh kind, vertex
+/// and index counts, and texture presence. A sculpt delta that changes a
+/// vertex or index count makes it stale; any difference from an entry's
+/// identity requires a rebuild.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PreparedSceneTopology {
     mesh_topology_id: u64,
@@ -104,6 +108,8 @@ pub struct PreparedScene {
     pub(super) entries: Vec<PreparedSceneEntry>,
 }
 
+/// GPU buffers and draw state for one prepared layer. `opacity` mirrors the
+/// value written to `uniform_buffer` and selects the opaque or blended pass.
 pub(super) struct PreparedSceneEntry {
     pub(super) mesh: GpuMesh,
     pub(super) uniform_buffer: wgpu::Buffer,

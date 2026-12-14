@@ -229,7 +229,8 @@ impl Offscreen {
         .await
     }
 
-    /// Render `mesh` with a cut cross-section, stencil-capped unless `cut.show_hollow`.
+    /// Render `mesh` with the cut plane applied; the cross-section is capped when
+    /// the plane is enabled and `cut.show_hollow` is false.
     ///
     /// # Errors
     ///

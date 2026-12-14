@@ -6,8 +6,8 @@
 //! 3 clip plane. The Sculpt feedback, Sculpt tool and cap pipelines use their
 //! own layouts. Each [`Renderer`] owns its camera and Sculpt uniforms;
 //! [`Renderer::new_peer`] clones the immutable handles to make a sibling on the
-//! same device. Uncaptured wgpu errors are latched, and the fault flag is
-//! shared by every peer of the device.
+//! same device. Uncaptured wgpu errors are latched; [`Renderer::new_peer`]
+//! siblings share the latch and the fault flag.
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
@@ -154,8 +154,7 @@ pub struct Renderer {
     point_splat_viewport_width_bits: AtomicU32,
     point_splat_viewport_height_bits: AtomicU32,
 
-    /// Cached group-3 bind group for draws that do not clip; the buffer keeps it alive.
-    #[allow(dead_code)]
+    /// Buffer behind `disabled_clip_bind_group`, which applies no clipping.
     pub(crate) disabled_clip_buffer: wgpu::Buffer,
     pub(crate) disabled_clip_bind_group: wgpu::BindGroup,
 
