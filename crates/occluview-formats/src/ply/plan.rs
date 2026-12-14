@@ -14,6 +14,7 @@ pub(super) enum FieldPlan {
 
 impl FieldPlan {
     /// Build a vertex plan, refusing a non-empty element with no scalar property.
+    /// The paired `ScalarType` is a value's type or a list's element type.
     pub(super) fn checked_vertex_plan(
         element: &Element,
         format: &'static str,

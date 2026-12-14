@@ -33,7 +33,9 @@ impl OpenedFileBytes {
         &self.initial_metadata
     }
 
-    /// Re-query the opened handle; fails when its metadata cannot be read.
+    /// Re-query the opened handle.
+    /// # Errors
+    /// [`FormatError::Io`] when the handle's metadata cannot be read.
     pub fn current_metadata(&self) -> Result<std::fs::Metadata, FormatError> {
         self.file.metadata().map_err(FormatError::Io)
     }
@@ -71,6 +73,8 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
 }
 
 /// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].
+/// # Errors
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] or [`FormatError::Io`] on read.
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }

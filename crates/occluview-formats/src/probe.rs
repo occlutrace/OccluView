@@ -38,7 +38,8 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`; `magic` must be the whole file.
+/// Detect the format, preferring `magic` over `extension`; binary STL matches only
+/// when `magic` is the whole file, and `extension` is lowercase without a leading dot.
 ///
 /// # Errors
 /// Returns [`FormatError::Unsupported`] when neither names a known format.
