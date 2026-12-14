@@ -1,5 +1,20 @@
 use super::*;
 
+/// Two triangles with one bit-identical corner pair and one corner pair 2.5e-5 apart.
+fn near_weld_fixture() -> MeshEditBuffers {
+    mesh(
+        vec![
+            v([0.0, 0.0, 0.0]),
+            v([1.0, 0.0, 0.0]),
+            v([0.0, 1.0, 0.0]),
+            v([2.5e-5, 0.0, 0.0]),
+            v([1.0, 0.0, 0.0]),
+            v([0.0, -1.0, 0.0]),
+        ],
+        vec![0, 1, 2, 3, 5, 4],
+    )
+}
+
 #[test]
 fn stl_soup_cube_welds_watertight() {
     let result = repair(&soup(&cube()));
@@ -50,4 +65,29 @@ fn repair_weld_preserves_healthy_tetrahedra_at_tiny_scales() {
         );
         assert!(!result.report.changed_content());
     }
+}
+
+#[test]
+fn vertices_within_the_weld_epsilon_merge() {
+    let result = repair(&near_weld_fixture());
+    assert_eq!(
+        result.report.welded_vertices, 2,
+        "each near pair merges once"
+    );
+}
+
+#[test]
+fn exact_weld_only_merges_only_bit_identical_positions() {
+    let result = repair_mesh(
+        &near_weld_fixture(),
+        RepairOptions {
+            exact_weld_only: true,
+            ..RepairOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        result.report.welded_vertices, 1,
+        "only the bit-identical pair merges"
+    );
 }

@@ -75,6 +75,10 @@ fn seeded_nonmanifold_repairs_preserve_positions_and_valid_topology() {
                 },
             )
             .unwrap();
+            assert!(
+                !result.mesh.indices.is_empty(),
+                "random triangles must survive repair"
+            );
             let mut edges = std::collections::BTreeMap::new();
             let mut faces = std::collections::BTreeSet::new();
             for face in result.mesh.indices.as_chunks::<3>().0 {
@@ -122,7 +126,7 @@ fn minority_flipped_faces_are_reoriented() {
     let result = repair(&flipped);
     assert_eq!(result.report.reoriented_triangles, 3);
     assert_eq!(result.report.flipped_components, 0);
-    assert!(directed_edges_opposed(&result.mesh));
+    assert!(directed_edges_are_unique(&result.mesh));
     assert!(signed_volume(&result.mesh) > 0.0);
 }
 
@@ -145,7 +149,7 @@ fn open_sheet_gets_majority_fix_but_never_volume_flip() {
     let result = repair(&sheet);
     assert_eq!(result.report.reoriented_triangles, 1);
     assert_eq!(result.report.flipped_components, 0);
-    assert!(directed_edges_opposed(&result.mesh));
+    assert!(directed_edges_are_unique(&result.mesh));
     assert_eq!(result.report.filled_holes, 0);
     assert_eq!(result.report.open_rims_left, 1);
 }

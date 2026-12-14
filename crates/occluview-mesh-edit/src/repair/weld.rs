@@ -117,6 +117,7 @@ fn weld_key(vertex: &EditVertex, epsilon: f64, exact_only: bool) -> WeldKey {
     )
 }
 
+/// `value / epsilon` rounded to a cell index; adding `0.0` folds a `-0.0` cell into `0.0`.
 fn axis_key(value: f32, epsilon: f64) -> u64 {
     if !value.is_finite() {
         return 0;

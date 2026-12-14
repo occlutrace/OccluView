@@ -127,7 +127,8 @@ fn edge_runs(buffers: &MeshEditBuffers) -> Vec<usize> {
     runs
 }
 
-fn directed_edges_opposed(buffers: &MeshEditBuffers) -> bool {
+/// True when no directed edge repeats; unpaired boundary edges are allowed.
+fn directed_edges_are_unique(buffers: &MeshEditBuffers) -> bool {
     let mut directed = Vec::with_capacity(buffers.indices.len());
     for tri in buffers.indices.as_chunks::<3>().0 {
         for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {

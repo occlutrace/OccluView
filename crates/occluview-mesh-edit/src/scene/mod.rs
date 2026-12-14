@@ -18,14 +18,14 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 pub struct LayerSection {
     /// Scene layer that produced these contours.
     pub layer_id: SceneMeshId,
-    /// Contours in world space (`f64`), one entry per connected section curve.
+    /// Contours in world space (`f64`); a branch splits a connected curve into separate polylines.
     pub polylines: Vec<SectionPolyline>,
 }
 
 /// Per-layer section contours for a scene, in world space (`f64`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
-    /// Contours per contributing layer; point clouds and hidden layers are omitted.
+    /// Contours per contributing layer; point clouds, hidden layers, and layers with no contour are omitted.
     pub per_layer: Vec<LayerSection>,
 }
 
