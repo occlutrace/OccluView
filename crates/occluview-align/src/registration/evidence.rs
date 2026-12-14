@@ -24,6 +24,9 @@ const MIN_RADIUS_MM: f64 = 0.5;
 /// Directions below this share of the strongest are weak.
 const WEAK_SHARE: f64 = 1e-6;
 
+/// One probe's hit on the target: its work-frame position and the target's unit
+/// normal there, the surface distance in millimeters, the probe's area in square
+/// millimeters, and whether the probe seated the pose.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
     at: DVec3,
@@ -33,6 +36,9 @@ pub(super) struct Shared {
     trained: bool,
 }
 
+/// Areas in square millimeters read from one direction: queried, near, common
+/// and seated, the falloff-weighted score, occupied 1 mm cells, and the hits
+/// behind them.
 #[derive(Default)]
 pub(super) struct Reading {
     queried: f64,
@@ -124,16 +130,20 @@ fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<Resi
     })
 }
 
-/// Motions the common region holds about its centroid, as eigenvalues and
-/// vectors; `None` when the region has no area, its RMS radius is at most
-/// [`MIN_RADIUS_MM`], or the information matrix is not finite.
+/// Twist-space information of the common region: eigenvalues ascending, the
+/// matching eigenvectors, the weak directions, and the area-weighted centroid in
+/// work-frame millimeters.
 pub(super) struct Hold {
     values: [f64; 6],
     vectors: [[f64; 6]; 6],
     weak_twists: Vec<[f64; 6]>,
+    /// Area-weighted centroid of the common region, in work-frame millimeters.
     pub centre: DVec3,
 }
 
+/// Information matrix of `shared` about its centroid, or `None` when the region
+/// has no area, its RMS radius is at most [`MIN_RADIUS_MM`], or the matrix is
+/// not finite.
 pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     let (mut centre, mut total) = (DVec3::ZERO, 0.);
     for s in shared {
