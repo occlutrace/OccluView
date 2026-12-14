@@ -14,11 +14,16 @@ use crate::search_result::{
 use crate::{Rigid, SearchControl};
 
 const MAX_TRIANGLES: usize = 8_000_000;
+
 const MAX_VERTICES: usize = 12_000_000;
+
 const MAX_SEEDS: usize = 32;
+
 const MAX_LANDMARKS: usize = 128;
+
 /// Scalars between cancellation checks while positions are validated.
 const CHECK_BLOCK: usize = 4_096;
+
 /// Relative size change that flags suspected units or deformation.
 const SIZE_CONFLICT: f64 = 0.01;
 
