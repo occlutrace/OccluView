@@ -162,7 +162,14 @@ fn off(mesh: &Mesh, binary: bool) -> Vec<u8> {
 fn ascii_stl(mesh: &Mesh) -> Vec<u8> {
     let mut text = String::from("solid mesh\n");
     for triangle in mesh.indices().as_chunks::<3>().0 {
-        text.push_str("facet normal 0 0 1\nouter loop\n");
+        let first = usize::try_from(triangle[0]).expect("index");
+        let normal = mesh.vertices()[first].normal;
+        writeln!(
+            text,
+            "facet normal {} {} {}\nouter loop",
+            normal[0], normal[1], normal[2]
+        )
+        .expect("text");
         for index in triangle {
             let p = mesh.vertices()[usize::try_from(*index).expect("index")].position;
             writeln!(text, "vertex {} {} {}", p[0], p[1], p[2]).expect("text");
