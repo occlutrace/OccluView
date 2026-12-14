@@ -3,6 +3,7 @@
 //! Units are millimetres and degrees; scores and eigenvalues are unitless.
 
 use glam::DVec3;
+
 use occluview_align::{AlignmentSearchResult, Rigid};
 
 /// Pose error as `[degrees, millimetres]`.
