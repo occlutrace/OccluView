@@ -1,9 +1,9 @@
 # Windows Shell thumbnail provider smoke test. With no -SamplePath it builds
-# STL, PLY and OBJ fixtures, compares provider bitmaps across init routes,
-# checks the corrupt-input placeholder and exercises a mixed-folder burst;
-# with -SamplePath it compares the init routes for that file only.
-# The generated STL case uses every -Sizes value; PLY and OBJ use 96 and 256.
-# Requires the provider registered by the MSI (install it first).
+# STL, PLY and OBJ fixtures, compares the direct, stream, offset-stream,
+# shell-item and Explorer routes, checks the corrupt-input placeholder and
+# exercises a mixed-folder burst; with -SamplePath it compares those routes for
+# that file. The generated STL case uses every -Sizes value; PLY and OBJ use 96
+# and 256. Requires the provider registered by the MSI (install it first).
 # Usage: .\test-thumbnail-provider.ps1 [-SamplePath <file>] [-Sizes 16,32,96,256,1024]
 [CmdletBinding()]
 param(
