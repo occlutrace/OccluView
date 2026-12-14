@@ -496,3 +496,83 @@ fn brazilian_export_failure_reports_files_not_written() {
         }
     }
 }
+
+#[test]
+fn brazilian_exclusion_brush_hint_names_the_size() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("help-hint-align-measure-change-align-exclusion-brush-size")
+        .expect("message is present");
+    assert!(text.contains("Mudar o tamanho do pincel de exclusão"), "{text}");
+}
+
+#[test]
+fn brazilian_object_select_copy_names_the_whole_object() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    for id in ["meshedit-status-hint-object", "sculpt-object-on"] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("selecioná-lo inteiro"), "{id}: {text}");
+        assert!(!text.contains("para inteiro"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn italian_contact_copy_uses_second_person_register() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    for (id, phrase) in [
+        ("contact-close-hint", "Chiudi la lettura"),
+        ("contact-flatten-hint", "Riduci ogni area"),
+        (
+            "help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites",
+            "Leggi i contatti",
+        ),
+        (
+            "help-hint-contacts-read-the-contact-depth-under-the-cursor",
+            "Leggi la profondità",
+        ),
+        (
+            "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+            "Sposta la profondità",
+        ),
+        (
+            "help-hint-contacts-switch-between-marks-only-and-the-whole-approach",
+            "Passa tra",
+        ),
+        (
+            "help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans",
+            "Chiudi la lettura",
+        ),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains(phrase), "{id}: {text}");
+        for infinitive in ["Chiudere", "Ridurre", "Leggere", "Spostare", "Passare"] {
+            assert!(!text.contains(infinitive), "{id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn italian_vertex_alpha_warning_agrees_with_alfa() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("mesh-warning-vertex-alpha")
+        .expect("message is present");
+    assert!(text.contains("stata scritta"), "{text}");
+    assert!(!text.contains("stato scritto"), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_remeasure_status_names_the_refine_control() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .format("align-status-remeasure", Some(&args(&[("reason", "R")])))
+        .expect("message is present");
+    assert!(italian.contains("Matching preciso"), "{italian}");
+    assert!(!italian.contains("il matching"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .format("align-status-remeasure", Some(&args(&[("reason", "R")])))
+        .expect("message is present");
+    assert!(brazilian.contains("Ajuste fino"), "{brazilian}");
+    assert!(!brazilian.contains("o ajuste fino"), "{brazilian}");
+}
