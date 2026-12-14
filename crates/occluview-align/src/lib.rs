@@ -29,6 +29,7 @@ mod rigid;
 mod sample;
 mod search;
 mod search_control;
+mod search_input;
 mod search_result;
 
 pub use deviation::{
@@ -45,10 +46,12 @@ pub use rigid::Rigid;
 pub use sample::bounds_of;
 pub use search::search_alignment;
 pub use search_control::SearchControl;
+pub use search_input::{
+    AlignmentInput, AlignmentInputError, InputField, MeshInput, NormalPolicy, PointPair,
+    RegionPolicy, SearchProfile, SearchSettings,
+};
 pub use search_result::{
-    AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
-    CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason, FamilyEvidence,
-    InputCheck, InputField, MeshInput, Metric, MissingReason, NormalPolicy, PointPair,
-    RefinementTermination, RegionPolicy, ResidualSummary, SearchProfile, SearchProvenance,
-    SearchSettings, SearchWork, SeedOrigin,
+    AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
+    Confidence, EvidenceReason, FamilyEvidence, InputCheck, Metric, MissingReason,
+    RefinementTermination, ResidualSummary, SearchProvenance, SearchWork, SeedOrigin,
 };

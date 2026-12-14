@@ -2,8 +2,9 @@ use glam::Mat4;
 
 use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
 
-/// Draw Sculpt's display-only volume into a pass shaped exactly like the live
-/// one: this renderer's depth format and sample count.
+/// Draw Sculpt's display-only volume into a pass with this renderer's depth format
+/// and sample count and an Rgba8Unorm color target, the same attachment formats
+/// the pipeline declares.
 fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
     let device = renderer.device();
     let size = wgpu::Extent3d {
@@ -94,6 +95,7 @@ fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -110,6 +112,7 @@ fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let single = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -170,4 +173,27 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
     .expect("a multisampled renderer");
     assert_eq!(multisampled.sample_count(), 4);
     draw_sculpt_into_a_live_shaped_pass(&multisampled);
+}
+
+#[test]
+#[allow(clippy::expect_used)]
+fn a_zero_sample_count_is_treated_as_one() {
+    let single = pollster::block_on(crate::Renderer::new_headless(
+        wgpu::TextureFormat::Rgba8Unorm,
+    ))
+    .expect("a headless renderer");
+    let clamped = crate::Renderer::with_shared_device_sample_count(
+        std::sync::Arc::clone(&single.device),
+        std::sync::Arc::clone(&single.queue),
+        wgpu::TextureFormat::Rgba8Unorm,
+        0,
+    )
+    .expect("a single-sample renderer");
+
+    assert_eq!(clamped.sample_count(), 1);
+    assert_eq!(
+        clamped.take_gpu_error(),
+        None,
+        "sample count 0 must be clamped before the pipelines are built"
+    );
 }

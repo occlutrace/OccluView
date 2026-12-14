@@ -22,20 +22,20 @@ pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
 /// The three angles of one point pair, each mapped into `0..=1`; the frame is
 /// chosen so the triple reads the same from either end.
-fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
-    let line = q - p;
+fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -> Option<[f64; 3]> {
+    let line = other - point;
     let length = line.length();
     if !positive(length) {
         return None;
     }
     let mut line = line / length;
-    let (along_first, along_second) = (n.dot(line), m.dot(line));
+    let (along_first, along_second) = (normal.dot(line), other_normal.dot(line));
     // The frame stands on the point whose normal is closer to the line.
     let (first, second, lean) = if along_first.abs() < along_second.abs() {
         line = -line;
-        (m, n, -along_second)
+        (other_normal, normal, -along_second)
     } else {
-        (n, m, along_first)
+        (normal, other_normal, along_first)
     };
     let side = line.cross(first).try_normalize()?;
     let up = first.cross(side);
@@ -138,6 +138,7 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
             let mut histogram = [0f64; PER_SCALE];
             let mut total = 0.;
             for &(other, distance) in found {
+                // The half spacing keeps the weight finite for a neighbor at the same position.
                 let weight = cloud.points[other as usize].area / (distance + cloud.spacing * 0.5);
                 total += weight;
                 for (value, &theirs) in histogram.iter_mut().zip(&own[other as usize]) {

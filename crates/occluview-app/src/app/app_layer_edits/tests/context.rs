@@ -1,4 +1,4 @@
-//! App-level layer-context routing tests: stale requests are refused.
+//! Layer-context routing tests: stale requests, hidden or replaced meshes, and pending Sculpt work are refused.
 
 use super::super::{apply_layer_context_action_with_status, LayerContextAction, LayerContextRequest};
 use super::{

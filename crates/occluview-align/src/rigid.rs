@@ -96,8 +96,9 @@ impl Rigid {
 
     /// Read a pose back from a scene transform.
     ///
-    /// Returns `None` for scale, shear, a mirror, or a non-finite value. Axes must
-    /// be unit length and mutually orthogonal to within 1e-3.
+    /// Returns `None` for a left-handed basis (a mirror), an axis whose length
+    /// differs from 1 or whose dot product with another axis exceeds the
+    /// orthonormal tolerance above, or a non-finite value.
     #[must_use]
     pub fn from_affine(transform: &Affine3A) -> Option<Self> {
         let basis: Mat3 = transform.matrix3.into();

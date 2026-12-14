@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 fn wheel_input(modifiers: egui::Modifiers, delta: egui::Vec2) -> egui::RawInput {
     egui::RawInput {

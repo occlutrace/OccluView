@@ -3,8 +3,8 @@
 use eframe::egui;
 use glam::{Quat, Vec3};
 use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
-use crate::sculpt::sculpt_tool::uniform_scale_factor;
-use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
+use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
+use crate::sculpt::worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
 use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
@@ -12,7 +12,8 @@ use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 impl SceneContext<'_> {
     /// World-space hit on the sculpt target under one viewport pointer, with the worker's local
     /// normal when it answered. `None` when the camera, scene, target, ray, or pick source cannot
-    /// resolve a hit; `Err` when the worker reports `Busy` or `Unavailable`.
+    /// resolve a hit, or when the hit lies outside `0..=camera.far - camera.near` along the ray;
+    /// `Err` when the worker reports `Busy` or `Unavailable`.
     pub(super) fn sculpt_surface_query(
         &self,
         viewport_rect: egui::Rect,
@@ -181,8 +182,4 @@ pub(super) fn sculpt_target(
             preferred.is_none_or(|layer_id| entry.id() == layer_id) && is_sculptable(entry)
         })
         .map(|(index, entry)| (index, entry.id()))
-}
-
-pub(super) fn is_sculptable(entry: &occluview_core::SceneMesh) -> bool {
-    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }

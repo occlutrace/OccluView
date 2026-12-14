@@ -1,4 +1,8 @@
+import contextlib
+import io
+import subprocess
 import unittest
+from unittest import mock
 
 from script_under_test import load
 
@@ -107,6 +111,27 @@ class CheckRanksTests(unittest.TestCase):
         self.assertEqual(
             problems, ["a: layer rank must be a non-negative integer"]
         )
+
+    def test_missing_cargo_is_reported(self):
+        with mock.patch.object(
+            check_layer_ranks.subprocess, "run", side_effect=FileNotFoundError
+        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+            status = check_layer_ranks.main()
+        self.assertEqual(status, 2)
+        self.assertEqual(
+            stderr.getvalue().strip(), "layer ranks: cargo was not found on PATH"
+        )
+
+    def test_cargo_metadata_failure_reports_stderr(self):
+        failure = subprocess.CalledProcessError(
+            101, ["cargo"], stderr="error: the lock file needs to be updated"
+        )
+        with mock.patch.object(
+            check_layer_ranks.subprocess, "run", side_effect=failure
+        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+            status = check_layer_ranks.main()
+        self.assertEqual(status, 2)
+        self.assertIn("lock file", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -11,9 +11,9 @@ pub(crate) fn mean_uniform_scale(transform: &Affine3A) -> f32 {
     }
 }
 
-/// Uniform positive scale with orthogonal axes within a relative tolerance, or
-/// `None` for a mirrored, sheared, non-uniform or non-finite transform. A scalar
-/// radius needs no full inverse metric.
+/// Uniform positive scale when the three axes are orthogonal and of equal
+/// length within a relative tolerance; `None` for a mirrored, sheared,
+/// non-uniform or non-finite transform.
 pub(crate) fn uniform_scale_factor(transform: &Affine3A) -> Option<f32> {
     const RELATIVE_TOLERANCE: f32 = 1.0e-4;
     let m = transform.matrix3;
@@ -39,3 +39,7 @@ pub(crate) fn uniform_scale_factor(transform: &Affine3A) -> Option<f32> {
     }
     Some((lengths[0] + lengths[1] + lengths[2]) / 3.0)
 }
+
+#[cfg(test)]
+#[path = "scale_tests.rs"]
+mod scale_tests;

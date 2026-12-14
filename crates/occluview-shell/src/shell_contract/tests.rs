@@ -483,6 +483,37 @@ fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
     }
 }
 
+#[test]
+fn execute_sequence_accepts_the_private_candidate_downgrade() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let sequence = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
+        .expect("the execute sequence is declared");
+    for (action, expected) in [
+        ("AppendPrivateVersionCandidate", "WIX_UPGRADE_DETECTED"),
+        ("AcceptPrivateVersionCandidate", "NOT WIX_UPGRADE_DETECTED"),
+    ] {
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
+        assert!(
+            condition.contains(expected),
+            "{action} must carry {expected} in the execute sequence"
+        );
+    }
+}
+
 fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
     wix_definitions(document)
         .into_iter()

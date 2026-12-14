@@ -106,10 +106,7 @@ fn preview_prefers_full_fidelity_parse(path: &Path, byte_len: u64) -> bool {
     let limit = path
         .extension()
         .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase)
-        .map_or(FULL_FIDELITY_FILE_BYTES, |extension| {
-            full_fidelity_file_bytes_for_extension(&extension)
-        });
+        .map_or(FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes_for_extension);
 
     byte_len <= limit
 }

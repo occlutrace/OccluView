@@ -6,7 +6,7 @@ use super::super::{
 };
 use super::bounds::transformed_bbox;
 use anyhow::Error;
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::worker::SculptWorker;
 use occluview_core::Aabb;
 pub(in crate::app) use occluview_render::RenderError;
 use occluview_render::{

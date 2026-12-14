@@ -7,8 +7,8 @@ use occluview_core::{SceneMesh, SceneMeshId};
 use super::super::SceneContext;
 use super::display::AlignOverlay;
 use super::{layer_of, mask_identity};
-use crate::align::align_brush::AlignBrush;
-use crate::align::align_markings::{
+use crate::align::brush::AlignBrush;
+use crate::align::markings::{
     AlignSide, AutomaticKeep, MarkedMesh, MaskCommand, MaskCommandOutcome,
 };
 use crate::viewer::pick_layer_hit;
@@ -202,7 +202,7 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, viewport_rect, pointer) {
             return;
         }
-        let mm_per_pixel = crate::align::align_drag::mm_per_pixel(
+        let mm_per_pixel = crate::align::drag::mm_per_pixel(
             camera.orthographic_height,
             viewport_rect.height(),
         );
@@ -271,8 +271,8 @@ impl SceneContext<'_> {
             );
             return;
         }
-        let sides: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
-        self.tools.align.status = Some(self.mask_command_report(command, &sides));
+        let reached: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
+        self.tools.align.status = Some(self.mask_command_report(command, &reached));
         self.invalidate_deviation_map(&self.ui.locale.tr(command.report_key()));
     }
 
@@ -404,7 +404,7 @@ impl SceneContext<'_> {
             self.detach_marks_overlay(layer);
             return true;
         }
-        let Some(colors) = self.colours_for_layer(layer, side) else {
+        let Some(colors) = self.colors_for_layer(layer, side) else {
             return false;
         };
         self.attach_overlay_colors(layer, colors, AlignOverlay::Marks)
@@ -424,7 +424,7 @@ impl SceneContext<'_> {
         }
         // Copy, not `mem::take`: the markings need the list for the rest of the frame.
         let touched = self.tools.align.markings.touched(side).to_vec();
-        let Some(patched) = self.colours_for_touched(layer, side, &touched) else {
+        let Some(patched) = self.colors_for_touched(layer, side, &touched) else {
             self.repaint_marks_overlay(layer, side);
             return;
         };
@@ -434,7 +434,7 @@ impl SceneContext<'_> {
     }
 
     /// Compute colors without retaining a scene handle across the in-place edit.
-    fn colours_for_touched(
+    fn colors_for_touched(
         &mut self,
         layer: SceneMeshId,
         side: AlignSide,
@@ -453,7 +453,7 @@ impl SceneContext<'_> {
     }
 
     /// One color per vertex: marked blue where excluded, the scan's own color elsewhere.
-    fn colours_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
+    fn colors_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, layer)?;
         let vertices = entry.mesh.vertices();
@@ -475,7 +475,7 @@ fn region_color(
     vertex: usize,
 ) -> [u8; 4] {
     if mask.and_then(|mask| mask.get(vertex).copied()) == Some(occluview_align::EXCLUDED) {
-        return crate::align::align_markings::MARKED_OUT_COLOR;
+        return crate::align::markings::MARKED_OUT_COLOR;
     }
     let mut color = vertices
         .get(vertex)

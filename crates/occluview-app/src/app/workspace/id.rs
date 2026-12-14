@@ -91,7 +91,7 @@ impl IdAllocator {
         }
     }
 
-    /// Allocates the first scene and view; later ids start at two.
+    /// Allocator plus the initial scene key and pane; the next allocation starts at two.
     #[must_use]
     pub(crate) const fn new_with_initial_scene() -> (Self, SceneKey, PaneId) {
         (
@@ -105,10 +105,11 @@ impl IdAllocator {
         )
     }
 
-    pub(crate) fn allocate_scene_id(&mut self) -> Result<SceneId, IdExhausted> {
+    fn allocate_scene_id(&mut self) -> Result<SceneId, IdExhausted> {
         Self::take_next(&mut self.scene).map(SceneId)
     }
 
+    /// Next scene id without consuming it; names a scene before it is allocated.
     pub(crate) fn peek_scene_id(&self) -> Option<SceneId> {
         self.scene.map(SceneId)
     }
@@ -117,10 +118,11 @@ impl IdAllocator {
         Self::take_next(&mut self.pane).map(PaneId)
     }
 
-    pub(crate) fn allocate_scene_epoch(&mut self) -> Result<SceneEpoch, IdExhausted> {
+    pub(in crate::app) fn allocate_scene_epoch(&mut self) -> Result<SceneEpoch, IdExhausted> {
         Self::take_next(&mut self.epoch).map(SceneEpoch)
     }
 
+    /// New lifetime token for an existing scene id.
     pub(crate) fn allocate_scene_key(&mut self, id: SceneId) -> Result<SceneKey, IdExhausted> {
         Ok(SceneKey::new(id, self.allocate_scene_epoch()?))
     }

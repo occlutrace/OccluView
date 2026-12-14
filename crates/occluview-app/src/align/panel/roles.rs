@@ -2,7 +2,7 @@
 
 use eframe::egui;
 
-use crate::align::align_markings::AlignSide;
+use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
@@ -60,8 +60,6 @@ pub(crate) fn shorten_tail(name: &str) -> String {
     format!("…{tail}")
 }
 
-pub(crate) use self::shorten_tail as shorten;
-
 /// Draw the row; returns whether the operator asked to swap.
 pub(crate) fn show(
     ui: &mut egui::Ui,
@@ -78,7 +76,7 @@ pub(crate) fn show(
         let text_width =
             (ui.available_width() - button_width - ui.spacing().item_spacing.x).max(0.0);
         ui.allocate_ui(
-            egui::vec2(text_width, crate::align::align_panel::CHIP_HEIGHT),
+            egui::vec2(text_width, crate::ui::chip::CHIP_HEIGHT),
             |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
@@ -94,7 +92,7 @@ pub(crate) fn show(
                 });
             },
         );
-        swap = crate::align::align_panel::chip(
+        swap = crate::ui::chip::chip(
             ui,
             button_width,
             Some(AppIcon::Redo),

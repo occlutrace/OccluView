@@ -17,10 +17,7 @@ pub(crate) const SIZE: u16 = 64;
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
 /// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
-/// when unset; other platforms do nothing.
-///
-/// A pre-existing symlink at the path is refused before anything is created or
-/// chmodded.
+/// when that variable is unset; other platforms do nothing.
 pub(crate) fn ensure_test_runtime_dir() {
     #[cfg(unix)]
     {
@@ -51,11 +48,17 @@ fn refuse_symlinked_runtime_dir(dir: &Path) {
 fn create_private_runtime_dir(dir: &Path) {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(dir)
-        .unwrap_or_else(|error| panic!("create test runtime dir: {error}"));
+    match std::fs::DirBuilder::new().mode(0o700).create(dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            // Another test binary of this user created it.
+            refuse_symlinked_runtime_dir(dir);
+            if !std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
+                panic!("{dir:?} exists and is not a directory");
+            }
+        }
+        Err(error) => panic!("create test runtime dir: {error}"),
+    }
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
         .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
 }
@@ -161,7 +164,7 @@ pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8]
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::refuse_symlinked_runtime_dir;
+    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
@@ -175,6 +178,29 @@ mod tests {
         std::os::unix::fs::symlink(&victim, &link).expect("create symlink");
 
         let outcome = std::panic::catch_unwind(|| refuse_symlinked_runtime_dir(&link));
+        let mode = std::fs::metadata(&victim)
+            .expect("read victim metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir(&victim);
+
+        assert!(outcome.is_err(), "a symlinked runtime dir must be refused");
+        assert_eq!(mode, 0o750, "the symlink target must keep its mode");
+    }
+
+    #[test]
+    fn create_private_runtime_dir_refuses_a_symlink_without_chmodding_the_target() {
+        let unique = format!("occluview-runtime-create-symlink-{}", std::process::id());
+        let victim = std::env::temp_dir().join(format!("{unique}-victim"));
+        let link = std::env::temp_dir().join(format!("{unique}-link"));
+        std::fs::create_dir_all(&victim).expect("create victim dir");
+        std::fs::set_permissions(&victim, std::fs::Permissions::from_mode(0o750))
+            .expect("set victim mode");
+        std::os::unix::fs::symlink(&victim, &link).expect("create symlink");
+
+        let outcome = std::panic::catch_unwind(|| create_private_runtime_dir(&link));
         let mode = std::fs::metadata(&victim)
             .expect("read victim metadata")
             .permissions()

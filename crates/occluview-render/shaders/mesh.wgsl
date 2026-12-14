@@ -441,9 +441,9 @@ fn fs_wireframe(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(rgb, clamp(mesh_uniform.opacity * 0.68, 0.32, 0.72));
 }
 
-// Cut-view ghost: the removed side draws as a faint shell so no geometry ever
-// disappears from view. Used only by the ghost pipeline (alpha-blended,
-// depth-tested, no depth write).
+// Cut-view ghost: the removed side draws as a faint shell while the ghost
+// setting is on. Used only by the ghost pipeline (alpha-blended, depth-tested,
+// no depth write).
 const GHOST_ALPHA: f32 = 0.18;
 const GHOST_COOL_TINT: vec3<f32> = vec3<f32>(0.82, 0.92, 1.08);
 

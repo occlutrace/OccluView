@@ -274,6 +274,15 @@ fn a_non_finite_stop_or_gap_edge_is_replaced_not_stored() {
     assert_eq!(u.contact_stops[0], [-0.1, 0.0, 0.0, 0.2]);
 }
 
+/// A negative feather width is stored as zero, not as an inverted ramp.
+#[test]
+fn a_negative_feather_width_becomes_zero() {
+    let mut u = GpuMeshUniform::identity();
+    u.set_contact_paint(8, 0.5, -0.2, &[[0.0, 0.5, 0.0, 0.0]]);
+
+    assert_eq!(u.contact_gap, [0.5, 0.0, 0.0, 0.0]);
+}
+
 #[test]
 fn clearing_the_paint_keeps_the_ramp() {
     let mut u = GpuMeshUniform::identity();

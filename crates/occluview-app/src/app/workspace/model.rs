@@ -68,7 +68,8 @@ impl WorkspaceState {
         self.input.active().scene.id
     }
 
-    /// Whether a native drop still needs a scene choice: one scene receives it, two open the modal chooser.
+    /// Whether a native drop still needs a scene choice: a single scene receives it;
+    /// two or more open the modal chooser.
     pub(in crate::app) fn pending_drop_dialog(&self) -> bool {
         self.pending_drop.is_some() && self.scenes.len() > 1
     }
@@ -81,7 +82,8 @@ impl WorkspaceState {
         self.scenes.iter().map(|scene| scene.key).collect()
     }
 
-    /// Scene summaries ordered by pane: left-pane scenes first, then insertion order within a pane.
+    /// Scene summaries in pane order: the left pane's scenes first, then insertion order
+    /// within a pane. While the layout is single, any saved split supplies that order.
     pub(in crate::app) fn summaries(&self) -> Vec<SceneSummary> {
         let mut summaries: Vec<_> = self
             .scenes

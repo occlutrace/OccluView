@@ -1,8 +1,10 @@
 use eframe::egui;
 use glam::{Affine3A, Vec3};
-use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
-use crate::sculpt::sculpt_tool::SculptToolKind;
-use super::geometry::sculpt_target;
+use occluview_core::{Camera, Mesh, Scene, SceneMesh, ScenePickHit, Vertex};
+
+use crate::sculpt::tool::SculptToolKind;
+
+use super::geometry::{sculpt_face_normal, sculpt_target};
 use super::input::{SculptRaySample, SculptTargetRaySample};
 
 #[test]
@@ -149,5 +151,74 @@ fn sculpt_target_rejects_a_point_cloud_or_empty_preferred_layer() -> anyhow::Res
         None,
         "no fallback target exists"
     );
+    Ok(())
+}
+
+#[test]
+fn sculpt_face_normal_flips_a_local_normal_away_from_the_camera() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )?;
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[index].id();
+    let camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        target: Vec3::ZERO,
+        distance: 10.0,
+        ..Camera::default()
+    };
+    let hit = ScenePickHit {
+        layer_index: 0,
+        layer_id,
+        triangle_index: 0,
+        point: Vec3::ZERO,
+        distance: 10.0,
+    };
+
+    let normal = sculpt_face_normal(&scene, &hit, &camera, Some(Vec3::NEG_Z))
+        .ok_or_else(|| anyhow::anyhow!("a finite normal faces the camera"))?;
+    assert!(normal.z > 0.9);
+    assert!(normal.dot((camera.eye() - hit.point).normalize_or_zero()) > 0.0);
+    Ok(())
+}
+
+#[test]
+fn sculpt_face_normal_rejects_a_hit_past_the_last_triangle() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )?;
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[index].id();
+    let camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        target: Vec3::ZERO,
+        distance: 10.0,
+        ..Camera::default()
+    };
+    let hit = ScenePickHit {
+        layer_index: 0,
+        layer_id,
+        triangle_index: 1,
+        point: Vec3::ZERO,
+        distance: 10.0,
+    };
+
+    assert!(sculpt_face_normal(&scene, &hit, &camera, None).is_none());
     Ok(())
 }

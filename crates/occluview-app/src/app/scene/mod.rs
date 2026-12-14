@@ -4,4 +4,4 @@
 pub(super) mod commit;
 mod export;
 mod lifecycle;
-pub(super) mod menu;
+mod menu;

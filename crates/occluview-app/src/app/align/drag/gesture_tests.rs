@@ -3,99 +3,56 @@
 use super::*;
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "One actual press-drag-release scenario keeps its UI setup and geometry assertions together."
-)]
 fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
-    use crate::align::align_panel::AlignTab;
-    use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
-    use std::sync::Arc;
+    let DragFixture {
+        mut app,
+        layer,
+        ctx,
+        viewport: rect,
+        press_at,
+        modifiers,
+        viewport_id,
+        target,
+    } = drag_fixture("real-ctrl-drag-gesture");
 
-    fn wide_scene() -> (Scene, SceneMeshId) {
-        let mesh = Mesh::new(
-            Some("jaw".to_string()),
-            vec![
-                Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
-                Vertex::at(Vec3::new(40.0, 0.0, 0.0)),
-                Vertex::at(Vec3::new(0.0, 40.0, 0.0)),
-            ],
-            vec![0, 1, 2],
-        )
-        .expect("a triangle is a mesh");
-        let mut scene = Scene::new();
-        scene.add(SceneMesh::new(mesh));
-        let id = scene.meshes()[0].id();
-        (scene, id)
-    }
-
-    let mut app = test_app("real-ctrl-drag-gesture");
-    let (scene, id) = wide_scene();
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let bbox = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("scene")
-        .bbox();
-    let camera = Camera::default().frame_occlusal(bbox, 45.0_f32.to_radians());
-    app.workspace.scenes[0].render.camera = Some(camera);
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
-
-    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
-    let target = Vec3::new(30.0, 5.0, 0.0);
-    let (press_at, _) = crate::viewer::project_world_to_viewport(&camera, rect, target)
-        .expect("a surface point must project into the viewport");
-    let modifiers = egui::Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    let viewport_id = egui::Id::new("gesture-viewport");
-
-    // Frames share one egui Context so interaction state persists.
-    let ctx = egui::Context::default();
-    let mut frame = |events: Vec<egui::Event>| {
-        let raw = egui::RawInput {
-            screen_rect: Some(rect),
-            events,
-            ..Default::default()
-        };
-        ctx.run_ui(raw, |ui| {
-            let response = ui.interact(rect, viewport_id, egui::Sense::click_and_drag());
-            let frame_ctx = ui.ctx().clone();
-            app.active_context()
-                .expect("live test scene")
-                .handle_align_drag(&response, &frame_ctx);
-        })
-        .drop_without_applying_deltas();
-    };
-
-    frame(vec![]);
-    frame(vec![
-        egui::Event::ModifiersChanged(modifiers),
-        egui::Event::PointerMoved(press_at),
-        egui::Event::PointerButton {
-            pos: press_at,
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            modifiers,
-        },
-        egui::Event::PointerMoved(press_at + egui::vec2(60.0, 20.0)),
-    ]);
-    frame(vec![
-        egui::Event::PointerButton {
-            pos: press_at + egui::vec2(-120.0, -60.0),
-            button: egui::PointerButton::Secondary,
-            pressed: true,
-            modifiers,
-        },
-        egui::Event::PointerMoved(press_at + egui::vec2(90.0, 40.0)),
-    ]);
-    frame(vec![
-        egui::Event::ModifiersChanged(modifiers),
-        egui::Event::PointerMoved(press_at + egui::vec2(100.0, 45.0)),
-    ]);
+    drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
+    assert!(drive_frame(
+        &mut app,
+        &ctx,
+        rect,
+        viewport_id,
+        vec![
+            egui::Event::ModifiersChanged(modifiers),
+            egui::Event::PointerMoved(press_at),
+            pointer_button(press_at, true, modifiers),
+            egui::Event::PointerMoved(press_at + egui::vec2(60.0, 20.0)),
+        ],
+    ));
+    assert!(drive_frame(
+        &mut app,
+        &ctx,
+        rect,
+        viewport_id,
+        vec![
+            egui::Event::PointerButton {
+                pos: press_at + egui::vec2(-120.0, -60.0),
+                button: egui::PointerButton::Secondary,
+                pressed: true,
+                modifiers,
+            },
+            egui::Event::PointerMoved(press_at + egui::vec2(90.0, 40.0)),
+        ],
+    ));
+    assert!(drive_frame(
+        &mut app,
+        &ctx,
+        rect,
+        viewport_id,
+        vec![
+            egui::Event::ModifiersChanged(modifiers),
+            egui::Event::PointerMoved(press_at + egui::vec2(100.0, 45.0)),
+        ],
+    ));
 
     let Some(drag) = app.workspace.scenes[0].tools.align.drag else {
         panic!("a Ctrl-drag over the surface must open a drag");
@@ -105,7 +62,7 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
         .scene
         .as_ref()
         .expect("scene");
-    let entry = scene.meshes().iter().find(|e| e.id() == id).expect("layer");
+    let entry = scene.meshes().iter().find(|e| e.id() == layer).expect("layer");
     let centre = entry.mesh.bbox_cached().center();
 
     assert!(
@@ -453,7 +410,11 @@ fn modifier_changes_keep_raw_move_order_across_frames() {
         (moved.transform_point3(FIXTURE_CENTRE) - expected_centre).length() < 1e-2,
         "the first movement must translate before the later Ctrl turn"
     );
-    assert_ne!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
+    assert_eq!(
+        app.workspace.scenes[0].document.edit_mode.undo_len(),
+        1,
+        "the whole gesture is one undo step"
+    );
 
     let DragFixture {
         mut app,
@@ -529,7 +490,7 @@ fn cancel_discards_an_open_ctrl_drag_and_records_only_the_restore() {
     app.active_context()
         .expect("live test scene")
         .arm_align_tool(&ctx);
-    app.workspace.scenes[0].tools.align.tab = crate::align::align_panel::AlignTab::Manually;
+    app.workspace.scenes[0].tools.align.tab = crate::align::panel::AlignTab::Manually;
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
     let moved_at = press_at + egui::vec2(50.0, -16.0);
     assert!(drive_frame(

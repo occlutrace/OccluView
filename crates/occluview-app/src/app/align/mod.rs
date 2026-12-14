@@ -1,5 +1,5 @@
 //! Align Scans: click routing, painting, and worker job submission; heavy
-//! geometry runs in [`crate::align::align_worker`], results apply in [`results`].
+//! geometry runs in [`crate::align::worker`], results apply in [`results`].
 
 mod brush;
 pub(crate) mod display;
@@ -17,10 +17,10 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use self::display::AlignOverlay;
 use super::SceneContext;
-use crate::align::align_geometry::transform_key;
-use crate::align::align_markings::{AlignSide, MaskIdentity};
-use crate::align::align_tool::{AlignPoint, ClickOutcome};
-use crate::align::align_worker::{
+use crate::align::geometry_cache::transform_key;
+use crate::align::markings::{AlignSide, MaskIdentity};
+use crate::align::tool::{AlignPoint, ClickOutcome};
+use crate::align::worker::{
     AlignJob, AlignJobKind, AlignWorker, MeasureKey, SurfaceKey, WorldPair,
 };
 use crate::viewer::pick_scene_hit;
@@ -49,9 +49,9 @@ impl SceneContext<'_> {
 
         let hover = ctx.input(|input| input.pointer.hover_pos());
         if let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) {
-            crate::align::align_overlay::paint_pairs(
+            crate::align::overlay::paint_pairs(
                 ui.painter(),
-                &crate::align::align_overlay::PairPaint {
+                &crate::align::overlay::PairPaint {
                     camera: &camera,
                     viewport_rect: response.rect,
                     scene: &scene,
@@ -169,8 +169,8 @@ impl SceneContext<'_> {
         self.tools.align.session_poses.clear();
         self.tools.align.brush.set_armed(false);
         self.tools.align.brush.reset_target();
-        self.tools.align.tab = crate::align::align_panel::AlignTab::default();
-        self.tools.align.constraint = crate::align::align_drag::DragConstraint::default();
+        self.tools.align.tab = crate::align::panel::AlignTab::default();
+        self.tools.align.constraint = crate::align::drag::DragConstraint::default();
     }
 
     pub(super) fn layer_display_name(&self, layer: SceneMeshId) -> Option<String> {
@@ -214,7 +214,7 @@ impl SceneContext<'_> {
             return false;
         }
         // Arrows exist only on the Automatically tab.
-        if self.tools.align.tab != crate::align::align_panel::AlignTab::Automatically {
+        if self.tools.align.tab != crate::align::panel::AlignTab::Automatically {
             return true;
         }
         let Some(pointer) = response.interact_pointer_pos() else {
@@ -571,4 +571,7 @@ fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
 }
 
 #[cfg(test)]
-mod frame_tests;
+mod test_support;
+
+#[cfg(test)]
+mod click_tests;

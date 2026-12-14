@@ -17,9 +17,9 @@ use occluview_render::PreparedSceneTopology;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
-use crate::sculpt::sculpt_tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
+use crate::sculpt::tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptWorker;
 
 use super::test_support::{densifying_stroke, layer_mesh};
 
@@ -100,7 +100,7 @@ fn app_with_a_sculpt_worker(name: &str) -> (OccluViewApp, SceneMeshId) {
     (app, layer_id)
 }
 
-fn pump_sculpt_worker(app: &mut OccluViewApp) {
+fn pump_worker_until_quiescent(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
@@ -280,7 +280,7 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
         assert!(worker.try_apply(densifying_stroke(), BrushMode::Smooth));
         assert!(worker.finish_stroke());
     }
-    pump_sculpt_worker(&mut app);
+    pump_worker_until_quiescent(&mut app);
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 1);
     let remeshed_topology = layer_mesh(&app, layer_id).topology_id();
     assert_ne!(remeshed_topology, old_topology);
@@ -314,7 +314,7 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
             },
         )
         .drop_without_applying_deltas();
-        pump_sculpt_worker(&mut app);
+        pump_worker_until_quiescent(&mut app);
         assert_eq!(
             app.workspace.scenes[0].document.edit_mode.undo_len(),
             expected_undo_units,
@@ -365,7 +365,7 @@ fn a_sculpt_commit_revokes_the_alignment_measured_against_the_old_mesh() {
         assert!(worker.try_apply(a_stroke_that_moves_geometry(), BrushMode::Add));
         assert!(worker.finish_stroke());
     }
-    pump_sculpt_worker(&mut app);
+    pump_worker_until_quiescent(&mut app);
 
     assert!(
         app.workspace.scenes[0].document.has_unsaved_mesh_edits(),

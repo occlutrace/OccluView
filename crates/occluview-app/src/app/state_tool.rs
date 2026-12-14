@@ -3,14 +3,14 @@
 //! Selection and undo live in `DocumentState`.
 
 use super::{egui, SceneContext};
-use crate::align::align_state::AlignState;
+use crate::align::state::AlignState;
 use crate::bridge_split::{BridgeSplitController, BridgeSplitMode};
 use crate::cut::cut_manipulator::CutManipulator;
 use crate::cut::cut_tool::CutTool;
 use crate::cut::section_view::SectionView;
 use crate::measure::measure_tool::MeasureTool;
 use crate::mesh_editor::overlay::EditorTab;
-use crate::sculpt::sculpt_tool::SculptTool;
+use crate::sculpt::tool::SculptTool;
 use occluview_core::SceneMeshId;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

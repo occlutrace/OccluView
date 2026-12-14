@@ -73,6 +73,17 @@ fn pixel_delta_sum(left: &[u8], right: &[u8]) -> u64 {
         .sum()
 }
 
+/// Source for `mesh` with the studio tint used by most prepared-scene tests.
+fn studio_source(mesh: &Mesh) -> PreparedSceneSource<'_> {
+    PreparedSceneSource {
+        mesh,
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }
+}
+
 #[test]
 fn prepared_scene_camera_projection_matches_its_viewport_shape() {
     let camera = camera_at(2.0);
@@ -95,13 +106,7 @@ fn prepared_scene_rejects_same_length_different_mesh_topology() {
     assert_eq!(original.indices().len(), replacement.indices().len());
 
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &original,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let mut prepared = offscreen.prepare_scene(&[studio_source(&original)]);
 
     let updated = prepared.update(
         offscreen.renderer(),
@@ -125,13 +130,7 @@ fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let topology = PreparedSceneTopology::from_mesh(&mesh);
     let vertices = mesh.vertices().to_vec();
 
@@ -145,7 +144,7 @@ fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
         "a sparse upload must fail closed when any touched id is outside the vertex array"
     );
     assert!(
-        !prepared.write_entry_vertices_sparse(offscreen.renderer(), &topology, &vertices, &[2, 0],),
+        !prepared.write_entry_vertices_sparse(offscreen.renderer(), &topology, &vertices, &[2, 0]),
         "a sparse upload must reject unsorted ids instead of relying on a debug-only assertion"
     );
 }
@@ -155,13 +154,7 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let topology = PreparedSceneTopology::from_mesh(&mesh);
     for count in [2, 4] {
         let vertices = vec![mesh.vertices()[0]; count];
@@ -184,19 +177,44 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
 }
 
 #[test]
+fn prepared_scene_refuses_wireframe_without_stored_wireframe_indices() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }]);
+
+    let updated = prepared.update(
+        offscreen.renderer(),
+        &[PreparedSceneUpdate {
+            topology: PreparedSceneTopology::from_mesh(&mesh),
+            uniform,
+            visible: true,
+            wireframe: true,
+            contact: None,
+        }],
+    );
+
+    assert!(
+        !updated,
+        "enabling wireframe on an entry prepared without line indices must rebuild the scene"
+    );
+}
+
+#[test]
 fn prepared_viewport_can_draw_selection_overlay_after_base_scene() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let overlay = render_triangle_mesh().expect("valid triangle mesh");
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let base = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let base = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let overlay_scene = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &overlay,
         uniform: GpuMeshUniform {
@@ -243,13 +261,7 @@ fn studio_material_lights_opposite_normals_evenly() {
     let mesh = opposite_normal_triangles();
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &prepared,
         &cam,
@@ -279,13 +291,7 @@ fn studio_material_keeps_both_sides_readable_while_orbiting() {
     let _gpu = gpu_test_lock();
     let mesh = opposite_normal_triangles();
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
 
     for (view, pixels) in [
         (
@@ -313,13 +319,7 @@ fn studio_material_draws_reversed_winding_meshes() {
     let mesh = reversed_winding_triangle();
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &prepared,
         &cam,
@@ -344,13 +344,7 @@ fn prepared_scene_point_cloud_uses_readable_splats() {
     let mesh = point_cloud_mesh();
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
+    let prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
     let pixels = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
         &prepared,
         &cam,

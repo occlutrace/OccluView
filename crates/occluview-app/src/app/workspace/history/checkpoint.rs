@@ -8,11 +8,15 @@ use super::journal::EditCheckpoint;
 use super::{EditCheckpointId, SceneKey, WorkspaceHistory};
 
 impl WorkspaceHistory {
+    fn checkpoint_id_for_scope(&self, scope: Option<SceneKey>) -> Option<EditCheckpointId> {
+        self.checkpoints
+            .iter()
+            .find_map(|(id, checkpoint)| (checkpoint.scope == scope).then_some(*id))
+    }
+
     /// Whether an Edit checkpoint is open for `scope`.
     pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
-        self.checkpoints
-            .values()
-            .any(|checkpoint| checkpoint.scope == Some(scope))
+        self.checkpoint_id_for_scope(Some(scope)).is_some()
     }
 
     /// Open a checkpoint at `baseline`; `None` if `scope` has one or ids run out.
@@ -23,11 +27,7 @@ impl WorkspaceHistory {
         baseline_bytes: usize,
     ) -> Option<EditCheckpointId> {
         // One checkpoint per scope; a second Edit session cannot start here.
-        if self
-            .checkpoints
-            .values()
-            .any(|checkpoint| checkpoint.scope == scope)
-        {
+        if self.checkpoint_id_for_scope(scope).is_some() {
             return None;
         }
         let first_session_command = self.next_command_id?;
@@ -99,11 +99,7 @@ impl WorkspaceHistory {
     /// The first session edit parks the pre-session redo branch for Cancel.
     /// Later edits discard the session's own redo branch.
     pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
-        let checkpoint_id = self
-            .checkpoints
-            .iter()
-            .find_map(|(id, checkpoint)| (checkpoint.scope == scope).then_some(*id));
-        let Some(checkpoint_id) = checkpoint_id else {
+        let Some(checkpoint_id) = self.checkpoint_id_for_scope(scope) else {
             self.invalidate_redo_branch(scope);
             return;
         };

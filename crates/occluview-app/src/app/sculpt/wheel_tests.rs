@@ -2,8 +2,8 @@
 
 use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep};
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
+use crate::sculpt::kernel::{BrushMode, BrushRayStep};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 use super::test_support::{
     app_with_a_live_stroke, pump_sculpt_worker_until_idle, sculpt_strength_wheel_frame,

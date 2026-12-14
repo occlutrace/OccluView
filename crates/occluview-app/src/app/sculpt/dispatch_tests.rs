@@ -3,7 +3,7 @@
 use eframe::egui;
 use glam::Vec3;
 use occluview_core::Camera;
-use crate::sculpt::sculpt_tool::SculptToolKind;
+use crate::sculpt::tool::SculptToolKind;
 use super::test_support::{app_with_a_live_stroke, pump_sculpt_worker_until_idle};
 
 #[test]

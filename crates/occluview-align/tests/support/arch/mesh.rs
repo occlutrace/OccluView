@@ -185,7 +185,8 @@ fn primitive(kind: u8) -> SyntheticMesh {
     mesh
 }
 
-/// Frozen, independently specified pair with different width, depth and cusp layout.
+/// Frozen, independently specified pair with larger semi-axes, a different
+/// asymmetry seed and a different tooth count.
 pub fn negative_arch_pair(seed: u64) -> (SyntheticMesh, SyntheticMesh) {
     let a = ArchSpec {
         asymmetry_seed: seed,

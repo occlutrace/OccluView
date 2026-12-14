@@ -8,9 +8,9 @@ use glam::Affine3A;
 use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
-use crate::sculpt::sculpt_kernel::{BrushRayStep, BrushSession, BrushStrokeOutcome};
+use crate::sculpt::kernel::{BrushRayStep, BrushSession, BrushStrokeOutcome};
 #[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
 use super::SculptTip;
 
@@ -61,8 +61,7 @@ pub(crate) struct DabOutcome {
 impl SculptSession {
     #[cfg(test)]
     pub(crate) fn apply_dab(&mut self, stroke: BrushStroke, mode: BrushMode) -> DabOutcome {
-        self.apply_dab_inner(stroke, mode, None, SculptTip::Ball, None, DabDose::FULL_DOSE)
-            .unwrap_or_default()
+        self.apply_dab_tipped(stroke, mode, SculptTip::Ball, None)
     }
 
     #[cfg(test)]
@@ -120,6 +119,9 @@ impl SculptSession {
         Some(self.publish_outcome(outcome))
     }
 
+    /// Apply one ray step; `None` means the stop flag fired, so the worker must
+    /// discard this session because the kernel may have edited the mesh without
+    /// publishing an outcome.
     pub(crate) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
@@ -201,8 +203,9 @@ impl SculptSession {
             })
     }
 
-    /// Copy moved positions and normals into the shadow, appending vertices a
-    /// remesh minted. Color and UV stay untouched.
+    /// Copy moved positions and normals into the shadow; rows a remesh minted are
+    /// appended from the mirror with their color and UV, and existing rows keep
+    /// their color and UV.
     pub(super) fn patch_shadow(
         &mut self,
         moved: &[usize],
@@ -245,7 +248,7 @@ impl SculptSession {
                 live[shadow_count..]
                     .iter()
                     .copied()
-                    .map(crate::sculpt::sculpt_kernel::vertex_from_edit_vertex),
+                    .map(crate::sculpt::kernel::vertex_from_edit_vertex),
             );
         }
         for &vertex_id in moved {

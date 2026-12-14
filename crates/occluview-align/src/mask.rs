@@ -86,7 +86,7 @@ pub fn apply_brush(
     changed
 }
 
-/// Set every vertex to `EXCLUDED` or `INCLUDED`.
+/// Set every vertex to `EXCLUDED` when `excluded` is true, `INCLUDED` otherwise.
 pub fn set_all(mask: &mut [u8], excluded: bool) {
     let value = if excluded { EXCLUDED } else { INCLUDED };
     for slot in mask.iter_mut() {

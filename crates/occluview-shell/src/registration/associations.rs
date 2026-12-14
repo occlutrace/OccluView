@@ -1,3 +1,5 @@
+use windows::core::{h, HSTRING};
+
 use super::paths::{path_exists, sibling_path, utf16_to_string};
 use super::registry::{
     create_key, delete_default_value_if, delete_tree, delete_value, delete_value_if_matches,
@@ -5,7 +7,6 @@ use super::registry::{
 };
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 use crate::{PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
-use windows::core::{h, HSTRING};
 
 /// Legacy ProgID prefix, used only by unregister cleanup.
 pub(super) const LEGACY_OCCLUVIEW_PROGID: &str = "OccluView.Mesh";
@@ -100,8 +101,14 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
 
     let our_clsid = HSTRING::from(OCCLUVIEW_THUMBNAIL_CLSID);
     let preview_clsid = HSTRING::from(OCCLUVIEW_PREVIEW_CLSID);
-    register_progid_thumbnail_handler(&progid_string, &our_clsid)?;
-    register_progid_preview_handler(&progid_string, &preview_clsid)?;
+    set_handler_clsid(
+        HSTRING::from(format!("{progid}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),
+        &our_clsid,
+    )?;
+    set_handler_clsid(
+        HSTRING::from(format!("{progid}\\ShellEx\\{PREVIEW_HANDLER_CATEGORY}")),
+        &preview_clsid,
+    )?;
 
     // Falls back to the exe icon when the .ico is absent, so a raw build still has one.
     let icon_key = HSTRING::from(format!("{progid_string}\\DefaultIcon"));
@@ -111,7 +118,7 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
 
     let cmd_key = HSTRING::from(format!("{progid_string}\\shell\\open\\command"));
     let hk = create_key(&cmd_key)?;
-    let cmd_val = HSTRING::from(format!("\"{}\" \"%1\"", utf16_to_string(app_path)));
+    let cmd_val = format_open_command(app_path);
     set_string(hk.raw(), None, &cmd_val)?;
     Ok(())
 }
@@ -133,26 +140,6 @@ pub(super) fn register_extension_fallback(
     let icon_val = format_icon_value(app_path);
     set_string(hk.raw(), None, &icon_val)?;
     Ok(())
-}
-
-fn register_progid_thumbnail_handler(
-    progid: &str,
-    our_clsid: &HSTRING,
-) -> windows::core::Result<()> {
-    set_handler_clsid(
-        HSTRING::from(format!("{progid}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),
-        our_clsid,
-    )
-}
-
-fn register_progid_preview_handler(
-    progid: &str,
-    preview_clsid: &HSTRING,
-) -> windows::core::Result<()> {
-    set_handler_clsid(
-        HSTRING::from(format!("{progid}\\ShellEx\\{PREVIEW_HANDLER_CATEGORY}")),
-        preview_clsid,
-    )
 }
 
 pub(super) fn unregister_extension_fallback(
@@ -230,14 +217,24 @@ fn format_file_type_name(ext: &str) -> String {
 
 /// Default icon value: the sibling `occluview-3d.ico` if present, else `app.exe,0`.
 fn format_icon_value(app_path: &HSTRING) -> HSTRING {
-    HSTRING::from(
-        sibling_path(app_path, "occluview-3d.ico")
-            .filter(path_exists)
-            .map_or_else(
-                || format!("{},0", utf16_to_string(app_path)),
-                |icon_path| utf16_to_string(&icon_path),
-            ),
-    )
+    if let Some(icon_path) = sibling_path(app_path, "occluview-3d.ico").filter(path_exists) {
+        return icon_path;
+    }
+    let wide: &[u16] = app_path;
+    let mut value = wide.to_vec();
+    value.extend(",0".encode_utf16());
+    HSTRING::from_wide(&value)
+}
+
+/// `"<app_path>" "%1"` with the path kept in UTF-16.
+fn format_open_command(app_path: &HSTRING) -> HSTRING {
+    let wide: &[u16] = app_path;
+    let mut command = Vec::with_capacity(wide.len() + 7);
+    command.push(u16::from(b'"'));
+    command.extend_from_slice(wide);
+    command.push(u16::from(b'"'));
+    command.extend(" \"%1\"".encode_utf16());
+    HSTRING::from_wide(&command)
 }
 
 fn delete_default_icon_if_occluview(subkey: &HSTRING) -> windows::core::Result<()> {

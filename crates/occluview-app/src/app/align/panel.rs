@@ -4,8 +4,8 @@
 use eframe::egui;
 
 use super::super::SceneContext;
-use crate::align::align_panel::{AlignPanelAction, AlignTab};
-use crate::align::align_worker::AlignWorker;
+use crate::align::panel::{AlignPanelAction, AlignTab};
+use crate::align::worker::AlignWorker;
 use crate::align::settings::fit_inputs_changed;
 
 fn heatmap_is_authorized(tab: AlignTab, fit_ready: bool) -> bool {
@@ -91,11 +91,11 @@ impl SceneContext<'_> {
         let moved = self.align_session_moved();
         let panel_roles = self.align_roles();
         let brush_roles = self.align_roles();
-        let action = crate::align::align_panel::show(
+        let action = crate::align::panel::show(
             ctx,
             viewport_rect,
             egui::Id::new(self.scene_key),
-            crate::align::align_panel::AlignPanelView {
+            crate::align::panel::AlignPanelView {
                 tool: &self.tools.align.tool,
                 layer_count: self
                     .document
@@ -130,10 +130,10 @@ impl SceneContext<'_> {
 
         let mut mask_command = None;
         if brush_armed {
-            match crate::align::align_panel_brush::show(
+            match crate::align::panel::brush::show(
                 ctx,
                 egui::Id::new(self.scene_key),
-                crate::align::align_panel_brush::BrushPanelView {
+                crate::align::panel::brush::BrushPanelView {
                     viewport_rect,
                     brush: &mut brush,
                     roles: brush_roles.as_ref(),
@@ -141,10 +141,10 @@ impl SceneContext<'_> {
                     locale: &self.ui.locale,
                 },
             ) {
-                Some(crate::align::align_panel_brush::BrushPanelAction::Mask(command)) => {
+                Some(crate::align::panel::brush::BrushPanelAction::Mask(command)) => {
                     mask_command = Some(command);
                 }
-                Some(crate::align::align_panel_brush::BrushPanelAction::Close) => brush_armed = false,
+                Some(crate::align::panel::brush::BrushPanelAction::Close) => brush_armed = false,
                 None => {}
             }
         }
@@ -217,8 +217,8 @@ impl SceneContext<'_> {
     /// and still in the scene.
     pub(super) fn align_roles(
         &self,
-    ) -> Option<crate::align::align_panel_roles::AlignRoles> {
-        Some(crate::align::align_panel_roles::AlignRoles {
+    ) -> Option<crate::align::panel::roles::AlignRoles> {
+        Some(crate::align::panel::roles::AlignRoles {
             moving: self.layer_display_name(self.tools.align.tool.moving_layer()?)?,
             fixed: self.layer_display_name(self.tools.align.tool.fixed_layer()?)?,
             implied: self.tools.align.tool.roles_are_implied(),
@@ -304,8 +304,8 @@ impl SceneContext<'_> {
 #[cfg(test)]
 mod tests {
     use super::{action_for_tab, worker_needs_poll, heatmap_is_authorized};
-    use crate::align::align_panel::{AlignPanelAction, AlignTab};
-    use crate::align::align_worker::{AlignFailure, AlignOutcome, AlignWorker};
+    use crate::align::panel::{AlignPanelAction, AlignTab};
+    use crate::align::worker::{AlignFailure, AlignOutcome, AlignWorker};
     use eframe::egui;
     use std::sync::mpsc;
 
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn removing_an_arrow_discards_the_fit_that_used_it() -> anyhow::Result<()> {
-        use crate::align::align_tool::AlignPoint;
+        use crate::align::tool::AlignPoint;
         use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
         use glam::{Affine3A, DQuat, DVec3, Vec3};
         use occluview_align::Rigid;

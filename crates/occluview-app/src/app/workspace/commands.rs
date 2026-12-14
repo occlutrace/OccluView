@@ -70,6 +70,7 @@ impl LayerDropTarget {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum WorkspaceCommand {
     RetryGraphics,
+    /// Split `anchor`'s pane toward `side`; `scene` and `pane` are ids allocated for the new scene.
     CreateScene {
         anchor: SceneKey,
         scene: SceneKey,
@@ -82,6 +83,7 @@ pub(crate) enum WorkspaceCommand {
     CloseScene {
         scene: SceneKey,
     },
+    /// Move `layers` out of `source`; a `CreateBeside` destination also creates its scene.
     Transfer {
         source: SceneKey,
         destination: TransferDestination,

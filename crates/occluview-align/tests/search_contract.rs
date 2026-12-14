@@ -6,7 +6,11 @@ use std::time::Duration;
 
 use glam::{DAffine3, DMat3, DQuat, DVec3};
 
-use occluview_align::*;
+use occluview_align::{
+    search_alignment, AlignmentInput, AlignmentInputError, AlignmentSearchResult, CancelFlag,
+    Completion, Confidence, EvidenceReason, FitRejection, InputCheck, InputField, Metric,
+    PointPair, Rigid, SearchControl, SearchProfile, SearchSettings, SeedOrigin, Soup,
+};
 
 use support::{alignment_input as input, arch, metrics, operators};
 
@@ -407,6 +411,7 @@ fn equal_requests_give_equal_results() {
         for family in &result.work.families {
             assert!(family.retained <= family.examined);
         }
+        // Wall time is the only field excluded from the comparison.
         result.work.elapsed = Duration::ZERO;
         if let Some(previous) = &previous {
             assert_eq!(previous, &result);
@@ -465,7 +470,10 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         .enumerate()
         .map(|(k, vertex)| {
             let moved = moving.point(vertex);
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "k is a landmark index below three"
+            )]
             let slip = DVec3::new(0.2, -0.15, 0.1) * (k as f64 - 1.);
             PointPair {
                 moving_local: moved,

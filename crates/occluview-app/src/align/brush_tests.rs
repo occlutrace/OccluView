@@ -2,7 +2,7 @@ use super::{
     AlignBrush, BrushTarget, DEFAULT_AUTO_RADIUS_MM, DEFAULT_RADIUS_MM, MAX_RADIUS_MM,
     MIN_RADIUS_MM,
 };
-use crate::align::align_markings::AlignSide;
+use crate::align::markings::AlignSide;
 
 #[test]
 fn a_new_brush_is_closed_at_a_usable_size_and_aims_both_scans() {

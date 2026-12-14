@@ -13,6 +13,11 @@ use crate::i18n::os::OsLocaleSource;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::ui::modal_surface::show_information_modal;
 
+mod popup;
+mod language;
+mod modal;
+mod screenshot;
+
 struct FixedLocales(&'static [&'static str]);
 
 impl OsLocaleSource for FixedLocales {
@@ -326,8 +331,3 @@ fn responsive_information_modal_frame(
     .drop_without_applying_deltas();
     popup_rect(ctx, id)
 }
-
-mod popup;
-mod language;
-mod modal;
-mod screenshot;

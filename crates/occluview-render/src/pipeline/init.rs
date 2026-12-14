@@ -35,11 +35,13 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a renderer against a headless device. `target_format` must match
-    /// the color attachment of every pass drawn with it.
+    /// Create a renderer on a headless device, forcing the fallback (software or
+    /// virtual) adapter. `target_format` must match the color attachment of every
+    /// pass drawn with it.
     ///
     /// # Errors
-    /// [`RenderError::NoAdapter`] or [`RenderError::Surface`].
+    /// [`RenderError::NoAdapter`] when no fallback adapter is available;
+    /// [`RenderError::Surface`] when the device cannot be created.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
@@ -79,7 +81,7 @@ impl Renderer {
         // Refuse a mismatched adapter before any device or pipeline exists.
         let adapter_result =
             crate::offscreen::adapter_result_for_device_type(adapter.get_info().device_type);
-        if expected.is_some_and(|expected| expected != adapter_result) {
+        if expected.is_some_and(|required| required != adapter_result) {
             return Err(RenderError::NoAdapter);
         }
 
@@ -152,32 +154,7 @@ impl Renderer {
         let sample_count = sample_count.max(1);
         let multisample = multisample_state(sample_count);
 
-        // Record uncaptured wgpu errors instead of letting the default handler
-        // panic, which aborts under the release profile.
-        let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
-        let gpu_faulted = Arc::new(AtomicBool::new(false));
-        {
-            let sink = Arc::clone(&gpu_error);
-            let faulted = Arc::clone(&gpu_faulted);
-            device.on_uncaptured_error(Arc::new(move |error| {
-                super::record_gpu_fault(&sink, &faulted, error.to_string());
-            }));
-        }
-        {
-            // Device-lost is a fault; `Destroyed` is normal teardown.
-            let sink = Arc::clone(&gpu_error);
-            let faulted = Arc::clone(&gpu_faulted);
-            device.set_device_lost_callback(move |reason, message| {
-                if matches!(reason, wgpu::DeviceLostReason::Destroyed) {
-                    return;
-                }
-                super::record_gpu_fault(
-                    &sink,
-                    &faulted,
-                    format!("graphics device lost ({reason:?}): {message}"),
-                );
-            });
-        }
+        let (gpu_error, gpu_faulted) = install_fault_handlers(&device);
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("occluview mesh shader"),
@@ -199,7 +176,7 @@ impl Renderer {
             ],
             immediate_size: 0,
         });
-        let sculpt_feedback_layout =
+        let sculpt_feedback_pipeline_layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("occluview sculpt feedback pipeline layout"),
                 bind_group_layouts: &[
@@ -247,7 +224,7 @@ impl Renderer {
         );
 
         let sculpt_feedback_pipeline = build_sculpt_feedback_pipeline(
-            &device, &sculpt_feedback_layout, target_format, depth_format, multisample,
+            &device, &sculpt_feedback_pipeline_layout, target_format, depth_format, multisample,
         );
         let sculpt_tool_pipeline = build_sculpt_tool_pipeline(
             &device, &sculpt_tool_pipeline_layout, target_format, depth_format, multisample,
@@ -517,6 +494,37 @@ impl Renderer {
             gpu_faulted: Arc::clone(&self.gpu_faulted),
         })
     }
+}
+
+/// Install the uncaptured-error and device-lost handlers. The returned latch and
+/// fault flag receive every fault; the default handler panics, which aborts under
+/// the release profile.
+fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<AtomicBool>) {
+    let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
+    let gpu_faulted = Arc::new(AtomicBool::new(false));
+    {
+        let sink = Arc::clone(&gpu_error);
+        let faulted = Arc::clone(&gpu_faulted);
+        device.on_uncaptured_error(Arc::new(move |error| {
+            super::record_gpu_fault(&sink, &faulted, error.to_string());
+        }));
+    }
+    {
+        // Device-lost is a fault; `Destroyed` is normal teardown.
+        let sink = Arc::clone(&gpu_error);
+        let faulted = Arc::clone(&gpu_faulted);
+        device.set_device_lost_callback(move |reason, message| {
+            if matches!(reason, wgpu::DeviceLostReason::Destroyed) {
+                return;
+            }
+            super::record_gpu_fault(
+                &sink,
+                &faulted,
+                format!("graphics device lost ({reason:?}): {message}"),
+            );
+        });
+    }
+    (gpu_error, gpu_faulted)
 }
 
 /// Camera uniform buffer sized for one `GpuCamera`; `label` distinguishes peer buffers.

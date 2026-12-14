@@ -1,13 +1,13 @@
 //! Layer drag: resolving the drop target, previewing it, and queueing the transfer.
 
-use eframe::egui::{pos2, vec2, Rect};
+use eframe::egui::{self, pos2, vec2, Rect};
 
 use super::layout::edge_drop_band;
 use super::pointer::WorkspaceInputFrame;
 use crate::app::workspace::commands::{
     LayerDragPayload, LayerDropTarget, LayerIds, SplitSide, TransferDestination, WorkspaceCommand,
 };
-use crate::app::{egui, OccluViewApp};
+use crate::app::OccluViewApp;
 
 /// Extra margin an edge target stays active after the pointer leaves its band.
 const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
@@ -345,30 +345,5 @@ fn ghost_icon_ink(tint: egui::Color32) -> egui::Color32 {
         egui::Color32::from_rgb(20, 24, 30)
     } else {
         egui::Color32::WHITE
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_create_bands_cover_the_outer_two_fifths_and_leave_the_middle() {
-        let workspace = Rect::from_min_size(pos2(0.0, 100.0), vec2(1000.0, 600.0));
-        let left = edge_drop_band(workspace, SplitSide::Left);
-        let right = edge_drop_band(workspace, SplitSide::Right);
-
-        assert!(left.contains(pos2(399.0, 400.0)), "inside the left band");
-        assert!(!left.contains(pos2(401.0, 400.0)), "past the left band");
-        assert!(right.contains(pos2(601.0, 400.0)), "inside the right band");
-        assert!(!right.contains(pos2(599.0, 400.0)), "past the right band");
-        assert!(
-            left.right() < right.left(),
-            "the middle must stay a cancellation"
-        );
-        assert!(
-            left.width() >= workspace.width() * 0.35,
-            "the create target must be far wider than a sliver: {left:?}"
-        );
     }
 }

@@ -14,11 +14,14 @@ pub use sculpt_buffers::{
 pub struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
+    /// Index count to draw; may exceed `live_index_count` because collapsed
+    /// triangle rows stay allocated.
     pub(crate) index_count: u32,
     pub(crate) wireframe_index_buffer: Option<wgpu::Buffer>,
     pub(crate) wireframe_index_count: u32,
     /// Vertex count, for point-cloud draws.
     pub(crate) vertex_count: u32,
+    /// Index count of live triangles.
     pub(crate) live_index_count: u32,
     vertex_capacity_bytes: u64,
     index_capacity_bytes: u64,
@@ -138,12 +141,6 @@ impl GpuMesh {
         }
     }
 
-    /// Index count to draw; saturates at `u32::MAX`.
-    #[must_use]
-    pub fn index_count(&self) -> u32 {
-        self.index_count
-    }
-
     /// Issue the draw: indexed for triangle meshes, plain for point clouds.
     pub(crate) fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, kind: MeshKind) {
         rpass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
@@ -200,6 +197,13 @@ mod tests {
         let indices = wireframe_indices_for_triangle_mesh(&[0, 1, 2, 2, 1, 3]);
 
         assert_eq!(indices, vec![0, 1, 1, 2, 2, 0, 2, 1, 1, 3, 3, 2]);
+    }
+
+    #[test]
+    fn a_trailing_index_run_that_cannot_form_a_triangle_is_ignored() {
+        let indices = wireframe_indices_for_triangle_mesh(&[0, 1, 2, 3]);
+
+        assert_eq!(indices, vec![0, 1, 1, 2, 2, 0]);
     }
 
     #[test]

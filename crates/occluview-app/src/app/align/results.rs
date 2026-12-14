@@ -7,7 +7,7 @@ use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
 use super::display::AlignOverlay;
-use crate::align::align_worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
+use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
 
 fn change_affects_pair(
     moving: Option<SceneMeshId>,
@@ -182,7 +182,7 @@ impl SceneContext<'_> {
         // The commit drops derived claims, so record the fit against the landed pose.
         self.tools.align.fitted =
             self.current_fit_key()
-                .map(|key| crate::align::align_state::FittedAlignment {
+                .map(|key| crate::align::state::FittedAlignment {
                     key,
                     confidence: best.confidence,
                 });

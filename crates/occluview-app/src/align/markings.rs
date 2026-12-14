@@ -157,6 +157,7 @@ impl Markings {
         self.revision
     }
 
+    /// Vertices the last dab changed, in ascending order; a whole-mesh command empties it.
     pub(crate) fn touched(&self, side: AlignSide) -> &[u32] {
         &self.side(side).touched
     }
@@ -195,8 +196,8 @@ impl Markings {
         };
         state.mask = Some(owned);
         state.touched = touched;
-        self.stroke_open = true;
         if changed > 0 {
+            self.stroke_open = true;
             self.revision = self.revision.wrapping_add(1);
         }
         changed
@@ -236,8 +237,7 @@ impl Markings {
                 // The mask stores what is ignored, so mark everything then clear the discs.
                 set_all(mask, true);
                 let mut cleared = 0usize;
-                let mut touched = std::mem::take(&mut self.side_mut(side).touched);
-                touched.clear();
+                let mut re_included = Vec::new();
                 for center in keep.centres {
                     cleared += apply_brush(
                         mask,
@@ -248,16 +248,16 @@ impl Markings {
                             radius_mm: keep.radius_mm,
                             erase: true,
                         },
-                        &mut touched,
+                        &mut re_included,
                     );
                 }
-                self.side_mut(side).touched = touched;
                 mesh.vertex_count - cleared
             }
         };
         let state = self.side_mut(side);
         state.marked = marked;
         state.mask = Some(owned);
+        state.touched.clear();
         self.revision = self.revision.wrapping_add(1);
         Some(MaskCommandOutcome {
             marked,

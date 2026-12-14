@@ -53,7 +53,7 @@ impl PreparedScene {
         vertices: &[Vertex],
         touched: &[usize],
     ) -> bool {
-        // Validate in release too: a bad id would leave the GPU shadow stale or panic on a slice.
+        // An unchecked id would leave the GPU copy stale or panic on a slice.
         if !touched.windows(2).all(|pair| pair[0] < pair[1])
             || touched.iter().any(|&id| id >= vertices.len())
         {
