@@ -123,7 +123,7 @@ pub enum BridgeSplitError {
         reason: String,
     },
 
-    /// A capped side failed final manufacturability validation.
+    /// A capped output part failed validation as a non-empty closed oriented manifold.
     #[error("invalid bridge split output {side}: {reason}")]
     InvalidOutput {
         /// Which part failed, such as `Part A` or `Part B`.
