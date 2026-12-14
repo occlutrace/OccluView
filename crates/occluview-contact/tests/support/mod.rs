@@ -14,7 +14,6 @@ pub struct Mesh {
 }
 
 impl Mesh {
-    /// Builds a mesh from `points` in millimeters.
     pub fn new(points: &[[f64; 3]], indices: &[u32]) -> Self {
         let mut positions = Vec::with_capacity(points.len() * 3);
         for point in points {
@@ -120,7 +119,6 @@ pub fn combine(meshes: &[Mesh]) -> Mesh {
     combined
 }
 
-/// Contact field for the pair under the default settings.
 pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     field_with(subject, antagonist, ContactSettings::default())
 }

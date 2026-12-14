@@ -14,7 +14,7 @@ fn close_holes_options() -> MeshEditOptions {
     }
 }
 
-/// A flat `nu` by `nv` quad sheet without the quads `open` selects; returns each
+/// A flat `nu` by `nv` quad sheet without the quads `open` selects, with each
 /// triangle's quad.
 fn sheet(
     nu: usize,
@@ -113,7 +113,6 @@ fn a_hole_the_mark_all_but_covers_closes() {
 fn faces_the_mark_does_not_reach_come_back_untouched() {
     let (welded, quads) = sheet(60, 40, |i, j| (8..12).contains(&i) && (8..12).contains(&j));
     let mut soup = explode_to_soup(&welded);
-    // Normals a fill would never produce, to see which ones it rewrote.
     for vertex in &mut soup.vertices {
         vertex.normal = [0.6, 0.0, 0.8];
     }
@@ -193,7 +192,6 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
     let (sectors, rings, radius, row_height) = (96, 12, 4.0_f32, 0.26_f32);
     let mesh = tube(sectors, rings, radius, row_height);
     let top = rings as f32 * row_height;
-    // The operator marks the wall below the cut, not the tube's other end.
     let mark: Vec<bool> = (0..mesh.triangle_count())
         .map(|triangle| triangle / (2 * sectors) >= rings - 4)
         .collect();
@@ -265,7 +263,6 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
 
 #[test]
 fn the_teeth_of_a_cut_line_go_with_the_cap() {
-    // Every other quad keeps its upper triangle, hanging by one edge on the rim.
     let (mut mesh, _) = sheet(30, 30, |i, j| {
         (10..20).contains(&i) && (10..20).contains(&j)
     });
@@ -345,8 +342,7 @@ fn a_hole_whose_unmarked_rim_lies_inside_the_marks_box_closes() {
     assert_eq!(before - open_edges(&result.mesh), 2 * (40 + 4));
 }
 
-/// A square hole, the faces `extra` added to it, and a mark around it; returns the
-/// sheet's triangle count.
+/// A square hole, the faces `extra` added to it, and a mark around it.
 fn hole_with(extra: &[[u32; 3]], marked: bool) -> (MeshEditBuffers, FaceSelection, usize) {
     let (mut mesh, _) = sheet(30, 30, |i, j| {
         (10..20).contains(&i) && (10..20).contains(&j)
@@ -393,7 +389,6 @@ fn sheet_quad(i: usize, j: usize) -> [[u32; 3]; 2] {
 
 #[test]
 fn a_rag_the_cut_left_hanging_in_the_hole_goes() {
-    // Two quads in a row, joined to the hole's left rim by one edge.
     let rag = [sheet_quad(10, 14), sheet_quad(11, 14)].concat();
     let (mesh, mark, surface) = hole_with(&rag, false);
     let result = fill_selected_holes(
@@ -477,7 +472,6 @@ fn teeth_the_mark_missed_go_with_the_cap() {
         .map(|j| [sheet_vertex(10, j), sheet_vertex(11, j + 1), sheet_vertex(10, j + 1)])
         .collect();
     let (mesh, mark, _) = hole_with(&teeth, false);
-    // The column of the sheet the teeth hang on is not marked either.
     let mark: Vec<bool> = mesh
         .indices
         .as_chunks::<3>()
@@ -553,7 +547,6 @@ fn a_rim_past_the_limit_of_the_cover_closes_without_a_crease() {
         .flat_map(|(_, corners)| *corners)
         .collect();
     mesh.indices = kept;
-    // The mark: the tube round the slit, clear of its two open ends.
     let mark: Vec<bool> = mesh
         .indices
         .as_chunks::<3>()

@@ -28,11 +28,7 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit the near and far planes around `bbox`; orthographic `near` may go
-    /// below zero. Padding is 35% of the box radius, at least 1 mm, and the far
-    /// plane stays at least 10 mm beyond the near plane. An empty or non-finite
-    /// box, a degenerate or non-finite view, or a non-finite depth or near/far
-    /// range leaves the planes unchanged.
+    /// Refit the near and far planes around `bbox`, padded by 35% of its radius.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
             return;
@@ -73,10 +69,8 @@ impl Camera {
         }
     }
 
-    /// Frame `bbox` in the occlusal orientation, raised above the horizontal.
-    /// Sets `target` and `orbit_pivot` to the box center. Returns `self` unchanged
-    /// for an empty or non-finite box, or when the fitted view height or eye
-    /// distance would not be finite.
+    /// Frame `bbox` in the occlusal orientation, raising the eye above the horizontal.
+    /// Sets `target` and `orbit_pivot` to the box center; a bad box or view leaves `self` unchanged.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
@@ -101,8 +95,6 @@ impl Camera {
     }
 }
 
-/// Set the orthographic projection, field of view, view height, eye distance
-/// and clip planes for a box with projected half-extent `radius`.
 pub(super) fn fit_orthographic_view(camera: &mut Camera, bbox: Aabb, radius: f32, fovy: f32) {
     camera.projection = CameraProjection::Orthographic;
     camera.fovy = fovy;

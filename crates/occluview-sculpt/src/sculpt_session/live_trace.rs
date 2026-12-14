@@ -76,8 +76,7 @@ pub(super) struct LiveKinematics {
 }
 
 impl SculptSession {
-    /// Build the fixed wire record for one pointer call.
-    /// `before` is the counter snapshot taken at entry; `dabs_in_call` counts applied dabs.
+    /// Build the fixed wire record for one pointer call; `before` is the counter snapshot.
     // The wire record keeps every per-call measurement in one call.
     #[expect(clippy::too_many_arguments)]
     // One fixed-order write per wire slot.

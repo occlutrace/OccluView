@@ -1,7 +1,5 @@
-//! Sculpt tip kinds and their falloff weights.
-//!
-//! Weights are dimensionless in `[0, 1]` and zero at or beyond the tip radius.
-//! `shaders/sculpt_field.wgsl` evaluates the same falloffs; change both together.
+//! Sculpt tip kinds and their falloff weights. Weights are dimensionless in
+//! `[0, 1]` and zero at or beyond the tip radius. `shaders/sculpt_field.wgsl` mirrors them.
 
 use glam::DVec3;
 

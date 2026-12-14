@@ -43,9 +43,7 @@ use registry::delete_tree;
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID, own_unpinned_dll_module};
 use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
 
-/// Register the shell DLL.
-/// Writes the CLSIDs, handler lists, per-extension keys, ProgIDs and icons; returns `E_FAIL`
-/// if any write fails.
+/// Register the shell DLL; returns `E_FAIL` if any write fails.
 #[no_mangle]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -61,9 +59,7 @@ pub extern "system" fn DllRegisterServer() -> HRESULT {
     )
 }
 
-/// Unregister the shell DLL.
-/// Deletes both handler CLSIDs and then the ProgID trees and per-extension entries, each
-/// best effort. Returns `E_FAIL` when a CLSID removal fails.
+/// Unregister the shell DLL; returns `E_FAIL` when a CLSID removal fails.
 #[no_mangle]
 pub extern "system" fn DllUnregisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -80,7 +76,6 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
 }
 
 /// Write every registry entry in order; a failure leaves earlier writes in place.
-/// Without the app exe beside the DLL, ProgID and Open with registration are skipped.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;

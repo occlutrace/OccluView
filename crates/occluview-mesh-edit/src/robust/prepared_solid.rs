@@ -100,7 +100,6 @@ impl PreparedRobustSolid {
         split_prepared_with_separator_disc(self, transform, disc)
     }
 
-    /// Native solids placed by `transform`; a mirror rebuilds them with reversed winding.
     pub(super) fn transformed_manifolds(
         &self,
         transform: &[f64; 12],

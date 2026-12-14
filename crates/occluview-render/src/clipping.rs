@@ -18,6 +18,7 @@ pub struct ClipPlane {
 }
 
 impl ClipPlane {
+    /// A disabled plane: `+Z` normal, zero distance.
     #[must_use]
     pub const fn disabled() -> Self {
         Self {

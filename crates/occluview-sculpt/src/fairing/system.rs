@@ -8,8 +8,7 @@ pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
     radius_mm * SMOOTH_SCALE_FRACTION
 }
 
-/// Surface geometry the fairing solve reads; indices are below
-/// [`FairingSurface::vertex_count`].
+/// Surface geometry the fairing solve reads; indices are below `vertex_count`.
 pub trait FairingSurface {
     /// Number of vertices addressable by index.
     fn vertex_count(&self) -> usize;
@@ -151,7 +150,7 @@ pub fn fair_selection<S: FairingSurface + ?Sized>(
     job.recycle(scratch);
 }
 
-/// Stop tolerance and iteration cap; `steps` is clamped to `MAX_SOLVE_STEPS`.
+/// Stop tolerance and iteration cap.
 #[derive(Clone, Copy)]
 pub(super) struct FairingSolveBounds {
     pub(super) tolerance: f64,

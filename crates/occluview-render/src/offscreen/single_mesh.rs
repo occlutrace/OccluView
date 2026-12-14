@@ -11,8 +11,7 @@ use crate::gpu::GpuMesh;
 use occluview_core::{Mesh, MeshKind};
 
 impl Offscreen {
-    /// Render `mesh` with the given camera into an RGBA8 buffer. The mesh draws with
-    /// the identity model matrix, so the camera must frame it.
+    /// Render `mesh` with the given camera into an RGBA8 buffer; the camera must frame it.
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(

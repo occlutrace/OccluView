@@ -1,6 +1,5 @@
 //! Orbit camera shared by the app, the shell preview and the thumbnail renderer.
-//!
-//! Positions are millimeters and angles radians; the only projection is orthographic.
+//! Positions are millimeters, angles radians, and the only projection is orthographic.
 
 mod framing;
 mod input;

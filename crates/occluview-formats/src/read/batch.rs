@@ -23,8 +23,6 @@ struct AdmittedInput {
     kind: FormatKind,
 }
 
-/// Group files into parse batches by byte budget and concurrency. A batch always
-/// takes its first file, so one oversized file is parsed alone.
 pub(crate) fn import_batches(
     sizes: &[u64],
     budget: u64,
@@ -106,7 +104,6 @@ pub fn read_files_with_memory_budget(
     Ok(scene)
 }
 
-/// File sizes for batch grouping; an unreadable path counts as zero and fails when the batch is read.
 fn file_sizes(paths: &[PathBuf]) -> Vec<u64> {
     paths
         .iter()
