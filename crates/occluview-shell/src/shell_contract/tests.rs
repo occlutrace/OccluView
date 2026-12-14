@@ -1,10 +1,12 @@
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use roxmltree::{Document, Node};
+
 use super::{
     APP_EXE_NAME, DEDICATED_FILE_ICON_EXTENSIONS, OFFERED_ONLY_EXTENSIONS,
     PREVIEW_HANDLER_CATEGORY, SUPPORTED_EXTENSIONS, THUMBNAIL_PROVIDER_CATEGORY, owns_extension,
 };
-use roxmltree::{Document, Node};
-use std::collections::BTreeSet;
-use std::path::PathBuf;
 
 fn repo_file(path: &str) -> String {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -90,7 +92,7 @@ fn registry_string_value(registry: &str, key: &str, name: &str) -> Option<String
     None
 }
 
-fn progid_extension(extension: &str) -> String {
+fn progid_class(extension: &str) -> String {
     extension.to_ascii_uppercase()
 }
 
@@ -149,7 +151,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         occluview_formats::probe::by_extension(extension).is_some(),
         "Explorer must not advertise an extension without a reader: {extension}"
     );
-    let class = progid_extension(extension);
+    let class = progid_class(extension);
     let progid = format!("MeshFile.{class}");
     let progid_key = format!("Software\\Classes\\{progid}");
     let open_with_key = format!("Software\\Classes\\.{extension}\\OpenWithProgids");
@@ -164,9 +166,13 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         "the registered file type name must describe {extension}"
     );
 
-    for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
+    for (category, expected) in [
+        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
+        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
+    ] {
         let key = format!("{progid_key}\\ShellEx\\{category}");
         assert!(registry_key(wix, &key).is_some());
+        assert_eq!(registry_value(wix, &key, None).as_deref(), Some(expected));
     }
     let dot_extension_key = format!("Software\\Classes\\.{extension}");
     let owned = owns_extension(extension);
@@ -178,13 +184,24 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
     if !owned {
         assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
     }
-    for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
+    for (category, expected) in [
+        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
+        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
+    ] {
         let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
         let system = format!(
             "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
         );
         assert_eq!(registry_key(wix, &direct).is_some(), owned);
         assert_eq!(registry_key(wix, &system).is_some(), owned);
+        assert_eq!(
+            registry_value(wix, &direct, None).as_deref(),
+            owned.then_some(expected)
+        );
+        assert_eq!(
+            registry_value(wix, &system, None).as_deref(),
+            owned.then_some(expected)
+        );
     }
 
     let edit_key =
@@ -290,6 +307,8 @@ fn start_menu_shortcut_component_keypath_is_machine_wide() {
 fn assert_manual_registry_contract(wix: &Document<'_>) {
     let manual = repo_file("install/occluview-shell-registration.reg");
     let preview_app_id = "{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}";
+    let shell_clsid = wix_variable(wix, "ShellClsid").expect("the shell CLSID is defined");
+    let preview_clsid = wix_variable(wix, "PreviewClsid").expect("the preview CLSID is defined");
     assert_eq!(
         wix_variable(wix, "PrevhostAppId").as_deref(),
         Some(preview_app_id)
@@ -313,7 +332,7 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
         let owned = owns_extension(extension);
         assert_eq!(
             registry_string_value(&manual, &dot_extension, "@"),
-            owned.then(|| format!("MeshFile.{}", progid_extension(extension)))
+            owned.then(|| format!("MeshFile.{}", progid_class(extension)))
         );
         if !owned {
             assert!(!registry_section_exists(
@@ -321,13 +340,24 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
                 &format!("{dot_extension}\\DefaultIcon")
             ));
         }
-        for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
+        for (category, expected) in [
+            (THUMBNAIL_PROVIDER_CATEGORY, shell_clsid.as_str()),
+            (PREVIEW_HANDLER_CATEGORY, preview_clsid.as_str()),
+        ] {
             let direct = format!("{dot_extension}\\ShellEx\\{category}");
             let system = format!(
                 "HKEY_CLASSES_ROOT\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
             );
             assert_eq!(registry_section_exists(&manual, &direct), owned);
             assert_eq!(registry_section_exists(&manual, &system), owned);
+            assert_eq!(
+                registry_string_value(&manual, &direct, "@").as_deref(),
+                owned.then_some(expected)
+            );
+            assert_eq!(
+                registry_string_value(&manual, &system, "@").as_deref(),
+                owned.then_some(expected)
+            );
         }
     }
 }
@@ -420,7 +450,7 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
 
     let prog_ids = smoke_script_map(&source, "formatProgIds");
     for extension in SUPPORTED_EXTENSIONS {
-        let prog_id = format!("MeshFile.{}", progid_extension(extension));
+        let prog_id = format!("MeshFile.{}", progid_class(extension));
         let actual = prog_ids
             .iter()
             .find_map(|(key, value)| (key.as_str() == *extension).then_some(value.as_str()));
