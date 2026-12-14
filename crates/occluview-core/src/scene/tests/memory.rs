@@ -2,6 +2,8 @@ use super::*;
 
 use std::sync::Arc;
 
+use glam::Vec3;
+
 use crate::test_support::simple_triangle_mesh;
 
 #[test]

@@ -28,6 +28,13 @@ fn prepare_rejects_empty_non_finite_and_out_of_range_meshes() {
                 indices: vec![0, 1, 2],
             },
         ),
+        (
+            "infinite",
+            RobustMesh {
+                positions: vec![[f64::INFINITY, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+                indices: vec![0, 1, 2],
+            },
+        ),
     ];
 
     for (case, mesh) in cases {

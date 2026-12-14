@@ -4,6 +4,7 @@ use super::triangle::TriangleMeasure;
 use super::*;
 
 impl SculptSession {
+    /// Fill `out` with the distinct faces incident to `groups`.
     fn touched_triangles(&mut self, groups: &[u32], out: &mut Vec<u32>) {
         out.clear();
         let epoch = self.next_tri_stamp();
@@ -17,6 +18,7 @@ impl SculptSession {
         }
     }
 
+    /// Fill `out` with the faces in `triangles` that fail the safety test for `mode`.
     fn unsafe_triangles(
         &self,
         triangles: &[u32],
@@ -51,6 +53,7 @@ impl SculptSession {
         );
     }
 
+    /// Fill `out` with the corners of `triangle` present in the pre-dab snapshot.
     fn snapshot_controls(&self, triangle: u32, out: &mut Vec<u32>) {
         out.clear();
         let Some(corners) = self.topology.triangle(triangle) else {
@@ -63,6 +66,8 @@ impl SculptSession {
         }
     }
 
+    /// Propagate rollback caps from `seeds` through snapshot corners: a neighbor
+    /// is capped at its parent's factor plus `ROLLBACK_FACTOR_STEP`, at most 1.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
 
@@ -101,6 +106,8 @@ impl SculptSession {
         }
     }
 
+    /// Whether moved `triangle` fails the safety rules for `mode`; a missing face
+    /// or one whose three corners kept their coordinates is safe.
     fn layer_triangle_is_unsafe(&self, triangle: u32, mode: BrushMode) -> bool {
         let Some(corners) = self.topology.triangle(triangle) else {
             return false;
@@ -156,7 +163,9 @@ impl SculptSession {
         }
     }
 
-    /// Apply `proposals` at full dose, backing unsafe corners off through an edge-continuous taper.
+    /// Commit `proposals` as full-dose `(group, target)` positions in millimeters;
+    /// unsafe corners back off through an edge-continuous taper, and after the
+    /// wave cap the proposals return to their pre-dab positions.
     pub(in super::super) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],
@@ -171,7 +180,6 @@ impl SculptSession {
         let mut groups = std::mem::take(&mut self.layer_groups);
         groups.clear();
         groups.extend(proposals.iter().map(|&(group, _)| group));
-        // The whole snapped region participates; only proposals start at full dose.
         for &group in &self.dab_groups {
             self.rollback_factor[group as usize] = 0.0;
         }
@@ -207,7 +215,6 @@ impl SculptSession {
         }
 
         diag::bump(|diag| diag.rollback_resets += 1);
-        // Smooth halves a rejected corner and retries; material brushes zero it.
         for _ in 0..MAX_ROLLBACK_WAVES {
             if unsafe_triangles.is_empty() {
                 break;

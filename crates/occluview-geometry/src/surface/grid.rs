@@ -110,6 +110,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn grid_dims_treats_negative_and_non_finite_extent_lanes_as_zero_span() {
+        assert_eq!(grid_dims(DVec3::new(2.0, -3.0, f64::NAN), 1.0), [3, 1, 1]);
+        assert_eq!(
+            grid_dims(DVec3::new(f64::INFINITY, 0.0, 0.0), 1.0),
+            [1, 1, 1]
+        );
+    }
+
+    #[test]
     fn sweep_propagates_chessboard_distance_and_saturates_at_255() {
         let control = GeometryControl::unlimited();
 

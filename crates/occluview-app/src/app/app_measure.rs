@@ -24,8 +24,8 @@ impl SceneContext<'_> {
         if !self.tools.measure.is_active() {
             return false;
         }
-        // An edit session, an interactive cut, or a closed scene blocks the tool.
-        // A probe-linked cut is passive and coexists.
+        // An edit session, an interactive cut, a closed scene, or a missing camera
+        // blocks the tool. A probe-linked cut is passive and coexists.
         if self.document.edit_mode.has_active_session()
             || (self.tools.cut_view.is_active() && !self.tools.cut_view.is_probe_linked())
             || self.document.scene.is_none()
@@ -89,10 +89,17 @@ impl SceneContext<'_> {
     /// Disarm the measure tool and close the cut view its probe opened.
     pub(super) fn disarm_measure_and_probe_cut(&mut self) {
         self.tools.measure.disarm();
-        if self.tools.cut_view.is_probe_linked() {
-            self.tools.cut_view.disable();
-            self.render.invalidation.overlay_tools_changed();
+        self.close_probe_linked_cut_view();
+    }
+
+    /// Close the probe-linked Cut View; returns whether one was closed.
+    fn close_probe_linked_cut_view(&mut self) -> bool {
+        if !self.tools.cut_view.is_probe_linked() {
+            return false;
         }
+        self.tools.cut_view.disable();
+        self.render.invalidation.overlay_tools_changed();
+        true
     }
 
     /// Whether `pos` is over the bare 3D viewport, not over tool chrome.
@@ -172,11 +179,7 @@ impl SceneContext<'_> {
                 );
             }
             // Clearing the measurement also closes the cut view it drove.
-            let probe_linked = self.tools.cut_view.is_probe_linked();
-            if probe_linked {
-                self.tools.cut_view.disable();
-                self.render.invalidation.overlay_tools_changed();
-            }
+            let probe_linked = self.close_probe_linked_cut_view();
             ctx.request_repaint();
             // An unused right-click falls through to the shared scene menu.
             return cleared_anything || probe_linked;
@@ -358,7 +361,7 @@ impl SceneContext<'_> {
 
     /// Open or re-aim the probe-linked Cut View from a thickness reading. A
     /// `Wall` with a buildable plane plants a disc through the chord; any other
-    /// reading closes a view planted earlier.
+    /// outcome closes a view planted earlier.
     fn drive_probe_cut_view(&mut self, scene: &Scene, probe: &ThicknessProbe) {
         let planned = if let ThicknessReading::Wall { exit, thickness_mm } = probe.reading {
             let scale_hint = scene.bbox().half_diagonal();
@@ -385,10 +388,7 @@ impl SceneContext<'_> {
                 self.render.invalidation.overlay_tools_changed();
             }
             None => {
-                if self.tools.cut_view.is_probe_linked() {
-                    self.tools.cut_view.disable();
-                    self.render.invalidation.overlay_tools_changed();
-                }
+                self.close_probe_linked_cut_view();
             }
         }
     }

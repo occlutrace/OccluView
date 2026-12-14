@@ -319,4 +319,15 @@ mod tests {
         let error = split(&bytes).expect_err("the JSON chunk length exceeds the file");
         assert!(matches!(error, FormatError::Truncated { .. }), "{error}");
     }
+
+    #[test]
+    fn rejects_a_declared_length_longer_than_the_file() {
+        let mut bytes = build_glb(b"{}", &[]);
+        bytes[8..12].copy_from_slice(&100u32.to_le_bytes());
+        let error = split(&bytes).expect_err("the header length exceeds the file");
+        assert!(
+            matches!(error, FormatError::Truncated { expected: 100, got: 24, .. }),
+            "{error}"
+        );
+    }
 }

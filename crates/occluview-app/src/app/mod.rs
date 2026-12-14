@@ -109,7 +109,6 @@ use app_layer_edits::{
     apply_visible_selected_face_mesh_edit_action_with_limit,
 };
 use load_errors::{load_error_dialog, load_failure_summary};
-use app_scale_bar::paint_scale_bar;
 pub(crate) use state::{OccluViewApp, SceneContext};
 use state_document::MeshSelectionDrag;
 pub(crate) use state_platform::StartupHandles;

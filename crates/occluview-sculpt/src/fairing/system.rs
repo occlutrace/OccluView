@@ -10,7 +10,6 @@ pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
 
 /// Surface geometry the fairing solve reads; indices are below `vertex_count`.
 pub trait FairingSurface {
-    /// Number of vertices addressable by index.
     fn vertex_count(&self) -> usize;
     /// Vertex position in millimeters.
     fn position(&self, vertex: u32) -> DVec3;

@@ -1,24 +1,29 @@
 //! Document-owned scene state: scene, selection, unsaved tracking, load pipeline.
 //! `scene` is the only content handle; `edit_mode` owns undo and redo.
 
+use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use eframe::egui;
+use occluview_core::{Scene, SceneMeshId};
+
 use crate::edit_mode::EditModeController;
 use crate::scene_loading::{replace_result_requires_guard, LoadQueueCameraReset};
-use occluview_core::{Scene, SceneMeshId};
-use std::sync::Arc;
 
 pub(super) struct DocumentState {
     pub(super) scene: Option<Arc<Scene>>,
-    pub(super) current_paths: Vec<std::path::PathBuf>,
-    pub(super) departed_layer_paths: std::collections::HashMap<SceneMeshId, std::path::PathBuf>,
+    pub(super) current_paths: Vec<PathBuf>,
+    pub(super) departed_layer_paths: HashMap<SceneMeshId, PathBuf>,
     pub(super) focused_layer_id: Option<SceneMeshId>,
     edit_metadata: Option<EditMetadata>,
     /// Bumped when committed scene content or unsaved mesh edits change.
     pub(super) content_revision: u64,
     pub(super) edit_mode: EditModeController,
-    pub(super) unsaved_edit_layer_ids: std::collections::BTreeSet<SceneMeshId>,
+    pub(super) unsaved_edit_layer_ids: BTreeSet<SceneMeshId>,
     pub(super) hidden_layer_stack: Vec<SceneMeshId>,
-    pub(super) translucent_layer_restore: std::collections::HashMap<SceneMeshId, f32>,
+    pub(super) translucent_layer_restore: HashMap<SceneMeshId, f32>,
     pub(super) mesh_selection_drag: Option<MeshSelectionDrag>,
     pub(super) load_queue_camera_reset: LoadQueueCameraReset,
     pub(super) camera_modified_during_load: bool,
@@ -27,10 +32,10 @@ pub(super) struct DocumentState {
 }
 
 struct EditMetadata {
-    paths: Vec<std::path::PathBuf>,
-    dirty_layer_ids: std::collections::BTreeSet<SceneMeshId>,
+    paths: Vec<PathBuf>,
+    dirty_layer_ids: BTreeSet<SceneMeshId>,
     hidden_layer_ids: Vec<SceneMeshId>,
-    translucent_layer_opacity: std::collections::HashMap<SceneMeshId, f32>,
+    translucent_layer_opacity: HashMap<SceneMeshId, f32>,
     focused: Option<SceneMeshId>,
 }
 
@@ -62,8 +67,8 @@ impl MeshSelectionDrag {
 
 /// Report an unexpected shared scene handle once per process.
 fn report_shared_scene_edit(handles: usize) {
-    static REPORTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if REPORTED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+    static REPORTED: AtomicBool = AtomicBool::new(false);
+    if REPORTED.swap(true, Ordering::Relaxed) {
         return;
     }
     tracing::warn!(
@@ -74,8 +79,8 @@ fn report_shared_scene_edit(handles: usize) {
     );
 }
 
-/// The take-edit-restore path; the single-owner rule of `live_scene_mut` applies.
-pub(super) fn taken_scene_mut(scene: &mut Arc<Scene>) -> &mut Scene {
+/// Mutable scene content under the single-owner rule of `live_scene_mut`.
+fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
     let handles = Arc::strong_count(scene);
     debug_assert_eq!(
         handles, 1,
@@ -89,19 +94,25 @@ pub(super) fn taken_scene_mut(scene: &mut Arc<Scene>) -> &mut Scene {
     Arc::make_mut(scene)
 }
 
+/// Mutable access to a scene taken out of `DocumentState`; the caller must put
+/// the same handle back. Debug builds assert that no other handle is alive.
+pub(super) fn taken_scene_mut(scene: &mut Arc<Scene>) -> &mut Scene {
+    scene_content_mut(scene)
+}
+
 impl DocumentState {
     pub(super) fn new() -> Self {
         Self {
             scene: None,
             current_paths: Vec::new(),
-            departed_layer_paths: std::collections::HashMap::new(),
+            departed_layer_paths: HashMap::new(),
             focused_layer_id: None,
             edit_metadata: None,
             content_revision: 0,
             edit_mode: EditModeController::default(),
-            unsaved_edit_layer_ids: std::collections::BTreeSet::new(),
+            unsaved_edit_layer_ids: BTreeSet::new(),
             hidden_layer_stack: Vec::new(),
-            translucent_layer_restore: std::collections::HashMap::new(),
+            translucent_layer_restore: HashMap::new(),
             mesh_selection_drag: None,
             load_queue_camera_reset: LoadQueueCameraReset::Idle,
             camera_modified_during_load: false,
@@ -113,17 +124,7 @@ impl DocumentState {
     /// Mutate the scene, which must hold the only scene handle.
     pub(super) fn live_scene_mut(&mut self) -> Option<&mut Scene> {
         let scene = self.scene.as_mut()?;
-        let handles = Arc::strong_count(scene);
-        debug_assert_eq!(
-            handles, 1,
-            "in-place scene edit while another Arc<Scene> is alive: the edit \
-             would be invisible to that reader, and the scene container plus \
-             its per-layer metadata are copied in the meantime"
-        );
-        if handles != 1 {
-            report_shared_scene_edit(handles);
-        }
-        Some(Arc::make_mut(scene))
+        Some(scene_content_mut(scene))
     }
 
     pub(super) fn mark_mesh_edits_unsaved(&mut self, layer_id: SceneMeshId) {
@@ -138,6 +139,7 @@ impl DocumentState {
             || self.unsaved_sculpt_stroke
     }
 
+    /// Whether replacing the scene would discard an active edit session or unsaved edits.
     pub(super) fn replacement_needs_guard(&self) -> bool {
         self.edit_mode.has_active_session() || self.has_unsaved_mesh_edits()
     }
@@ -149,6 +151,8 @@ impl DocumentState {
             || self.edit_mode.is_busy()
     }
 
+    /// Whether a Replace accepted at `content_revision_at_request` must be parked
+    /// for the unsaved-work guard before it replaces the live scene.
     pub(super) fn replace_request_requires_guard(
         &self,
         content_revision_at_request: u64,
@@ -217,6 +221,7 @@ impl DocumentState {
         self.load_queue_camera_reset = LoadQueueCameraReset::Idle;
         self.camera_modified_during_load = false;
         self.edit_mode.clear();
+        self.discard_edit_metadata();
     }
 
     pub(super) fn forget_unsaved_edits(&mut self, layers: &[SceneMeshId]) {
@@ -299,5 +304,25 @@ mod tests {
         document.mark_mesh_edits_unsaved(layer);
         document.clear_unsaved_mesh_edits();
         assert!(!document.has_unsaved_mesh_edits());
+    }
+
+    #[test]
+    fn scene_clear_discards_captured_edit_metadata() {
+        let mut document = DocumentState::new();
+        document.current_paths = vec![std::path::PathBuf::from("stale.stl")];
+        document.hidden_layer_stack = vec![layer_id()];
+        document.capture_edit_metadata();
+
+        document.clear_scene_content();
+        document.clear_scene_paths();
+        document.finish_scene_clear();
+
+        let fresh_path = std::path::PathBuf::from("fresh.stl");
+        document.current_paths = vec![fresh_path.clone()];
+        document.capture_edit_metadata();
+        document.restore_edit_metadata();
+
+        assert_eq!(document.current_paths, vec![fresh_path]);
+        assert!(document.hidden_layer_stack.is_empty());
     }
 }

@@ -71,6 +71,41 @@ fn packed_element_bytes(channel: DecodedChannel, accessor: &schema::Accessor) ->
     }
 }
 
+fn largest_primitive_bytes(doc: &schema::Document) -> u64 {
+    doc.meshes
+        .iter()
+        .flat_map(|mesh| &mesh.primitives)
+        .fold(0_u64, |largest, primitive| {
+            largest.max(primitive_stream_bytes(doc, primitive))
+        })
+}
+
+fn primitive_stream_bytes(doc: &schema::Document, primitive: &schema::Primitive) -> u64 {
+    [
+        (primitive.attributes.position, DecodedChannel::Position),
+        (primitive.attributes.normal, DecodedChannel::Normal),
+        (primitive.attributes.color_0, DecodedChannel::Color),
+        (primitive.attributes.texcoord_0, DecodedChannel::TexCoord),
+        (primitive.indices, DecodedChannel::Index),
+    ]
+    .into_iter()
+    .fold(0_u64, |total, (accessor, channel)| {
+        accessor
+            .and_then(|index| doc.accessors.get(index))
+            .map_or(total, |accessor| {
+                let count = u64::try_from(accessor.count).unwrap_or(u64::MAX);
+                let decoded = u64::try_from(decoded_element_bytes(channel))
+                    .unwrap_or(u64::MAX);
+                let packed =
+                    u64::try_from(packed_element_bytes(channel, accessor))
+                        .unwrap_or(u64::MAX);
+                total
+                    .saturating_add(count.saturating_mul(decoded))
+                    .saturating_add(count.saturating_mul(packed))
+            })
+    })
+}
+
 /// Estimated peak bytes for a GLB's source, metadata and largest decoded primitive.
 /// `reserved_bytes` counts against the budget and error totals, not the result.
 ///
@@ -125,45 +160,10 @@ pub(super) fn estimate_peak_bytes_with_limit(
             return Err(malformed(&format!("invalid JSON: {error}")));
         }
     };
-    check_estimate_with_limit(
-        reserved_bytes
-            .saturating_add(base_estimate)
-            .saturating_add(metadata_bytes),
-        budget_limit,
-    )?;
 
     let doc: schema::Document = serde_json::from_slice(json_chunk)
         .map_err(|error| malformed(&format!("invalid JSON: {error}")))?;
-    let largest_primitive =
-        doc.meshes
-            .iter()
-            .flat_map(|mesh| &mesh.primitives)
-            .fold(0_u64, |largest, primitive| {
-                let stream_bytes = [
-                    (primitive.attributes.position, DecodedChannel::Position),
-                    (primitive.attributes.normal, DecodedChannel::Normal),
-                    (primitive.attributes.color_0, DecodedChannel::Color),
-                    (primitive.attributes.texcoord_0, DecodedChannel::TexCoord),
-                    (primitive.indices, DecodedChannel::Index),
-                ]
-                .into_iter()
-                .fold(0_u64, |total, (accessor, channel)| {
-                    accessor
-                        .and_then(|index| doc.accessors.get(index))
-                        .map_or(total, |accessor| {
-                            let count = u64::try_from(accessor.count).unwrap_or(u64::MAX);
-                            let decoded = u64::try_from(decoded_element_bytes(channel))
-                                .unwrap_or(u64::MAX);
-                            let packed =
-                                u64::try_from(packed_element_bytes(channel, accessor))
-                                    .unwrap_or(u64::MAX);
-                            total
-                                .saturating_add(count.saturating_mul(decoded))
-                                .saturating_add(count.saturating_mul(packed))
-                        })
-                });
-                largest.max(stream_bytes)
-            });
+    let largest_primitive = largest_primitive_bytes(&doc);
     let estimate = base_estimate
         .saturating_add(metadata_bytes)
         .saturating_add(largest_primitive);
@@ -237,5 +237,46 @@ mod tests {
             matches!(error, FormatError::MemoryBudgetExceeded { limit: 4096, .. }),
             "{error}"
         );
+    }
+
+    #[test]
+    fn packed_element_widths_match_the_supported_accessor_layouts() {
+        let accessor = |element_type: &str, component_type: u32, normalized: Option<bool>| {
+            schema::Accessor {
+                sparse: None,
+                buffer_view: None,
+                byte_offset: None,
+                count: 1,
+                element_type: element_type.to_string(),
+                component_type,
+                normalized,
+            }
+        };
+        let width = |channel: DecodedChannel,
+                     element_type: &str,
+                     component_type: u32,
+                     normalized: Option<bool>| {
+            packed_element_bytes(channel, &accessor(element_type, component_type, normalized))
+        };
+        assert_eq!(width(DecodedChannel::Position, "VEC3", 5126, None), 12);
+        assert_eq!(width(DecodedChannel::Normal, "VEC3", 5126, None), 12);
+        assert_eq!(width(DecodedChannel::Position, "VEC3", 5123, None), 0);
+        assert_eq!(width(DecodedChannel::Color, "VEC3", 5126, None), 12);
+        assert_eq!(width(DecodedChannel::Color, "VEC4", 5126, None), 16);
+        assert_eq!(width(DecodedChannel::Color, "VEC3", 5121, None), 3);
+        assert_eq!(width(DecodedChannel::Color, "VEC4", 5121, None), 4);
+        assert_eq!(width(DecodedChannel::Color, "VEC2", 5121, None), 0);
+        assert_eq!(width(DecodedChannel::Color, "VEC3", 5123, None), 0);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5126, None), 8);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5121, Some(true)), 2);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, Some(true)), 4);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5121, Some(false)), 0);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, None), 0);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC3", 5126, None), 0);
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5125, None), 4);
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5123, None), 2);
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5121, None), 1);
+        assert_eq!(width(DecodedChannel::Index, "VEC2", 5125, None), 0);
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5126, None), 0);
     }
 }
