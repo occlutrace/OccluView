@@ -15,11 +15,11 @@ use occluview_render::{Offscreen, PreparedScene};
 use std::sync::Arc;
 
 pub(crate) struct PreviewSceneState {
-    pub(super) scene: Scene,
-    pub(super) camera: Camera,
+    scene: Scene,
+    camera: Camera,
     /// Process-shared renderer, so successive loads reuse one device.
-    pub(super) offscreen: Arc<Offscreen>,
-    pub(super) prepared_scene: PreparedScene,
+    offscreen: Arc<Offscreen>,
+    prepared_scene: PreparedScene,
 }
 
 impl PreviewSceneState {
