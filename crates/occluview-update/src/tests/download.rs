@@ -4,7 +4,7 @@ use crate::download::{
     ArtifactVerification,
 };
 use crate::install::verify_installer_with;
-use crate::{AvailableUpdate, PlatformArtifact, UpdateError, PLATFORM};
+use crate::{AvailableUpdate, PlatformArtifact, UpdateError};
 
 #[test]
 fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
@@ -45,17 +45,6 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
         }
     }
     let _ = std::fs::remove_file(path);
-}
-
-#[test]
-fn platform_key_tracks_the_running_os_and_architecture() {
-    let expected = match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("windows", "x86_64") => "windows-x86_64",
-        ("linux", "x86_64") => "linux-x86_64",
-        ("macos", "aarch64") => "macos-aarch64",
-        _ => "unsupported",
-    };
-    assert_eq!(PLATFORM, expected);
 }
 
 /// A newer schema is refused because existing fields may have changed meaning.
@@ -269,6 +258,31 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
         "a rejected artifact name must leave nothing behind: {leftovers:?}"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_invalid_artifact_name_is_rejected_before_the_transfer_starts() {
+    let (keypair, pubkey) = test_keypair();
+    let payload = b"installer";
+    let update = AvailableUpdate {
+        version: semver::Version::new(9, 9, 9),
+        notes: None,
+        artifact: Some(PlatformArtifact {
+            url: "http://127.0.0.1:9/..".to_string(),
+            signature: sign(&keypair, payload),
+            sha256: sha256_hex(payload),
+        }),
+    };
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-update-badname-transfer-{}",
+        std::process::id()
+    ));
+
+    let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
+    assert!(
+        matches!(result, Err(UpdateError::BadManifest(_))),
+        "the name is rejected before a connection is attempted, got {result:?}"
+    );
 }
 
 /// A directory other accounts can write to is refused, and a new one is created

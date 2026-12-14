@@ -117,8 +117,6 @@ pub fn download_with(
         .artifact
         .as_ref()
         .ok_or(UpdateError::NoPlatformAsset)?;
-    let agent = agent();
-    let response = call_get(&agent, &artifact.url)?;
 
     // The artifact name is untrusted: take the last URL segment, a plain name.
     let file_name = artifact
@@ -129,6 +127,9 @@ pub fn download_with(
             !name.is_empty() && *name != "." && *name != ".." && !name.contains(['\\', ':'])
         })
         .ok_or_else(|| UpdateError::BadManifest("artifact URL has no file name".to_string()))?;
+    let agent = agent();
+    let response = call_get(&agent, &artifact.url)?;
+
     prepare_download_dir(dest_dir)?;
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));

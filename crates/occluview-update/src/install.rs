@@ -42,8 +42,12 @@ pub fn verify_installer_with(
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
-/// Verify the installer again, then hand it to the OS.
+/// Verify the installer, then hand it to the OS.
+///
+/// Returns after spawning the installer; the process is not waited for.
+///
 /// # Errors
+///
 /// See [`verify_installer`] and [`launch_installer`].
 pub fn verify_and_launch_installer(
     update: &AvailableUpdate,

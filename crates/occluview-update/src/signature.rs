@@ -1,13 +1,15 @@
 //! Detached minisign signature verification shared by the manifest, artifact, and
 //! installer paths. A signature is accepted when any trusted key verifies the
-//! message. A key that cannot be parsed is skipped, so a broken rotation entry
-//! fails closed.
+//! message. A key that cannot be parsed is skipped: it authorizes nothing
+//! and does not stop another trusted key from verifying.
 
 use minisign_verify::{PublicKey, Signature};
 
 use super::UpdateError;
 
 /// Accept `signature` for `message` when any trusted key verifies it.
+///
+/// Signatures from older Minisign releases (the legacy scheme) are refused.
 ///
 /// # Errors
 ///
