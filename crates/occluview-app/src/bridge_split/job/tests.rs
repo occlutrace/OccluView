@@ -1,5 +1,5 @@
-use crate::bridge_split::{BridgeSplitController, BridgeSplitMode};
 use super::*;
+use crate::bridge_split::{BridgeSplitController, BridgeSplitMode, BridgeSplitTarget};
 use glam::Vec3;
 use occluview_core::Vertex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -104,6 +104,57 @@ fn source_cache_remembers_open_surface_preparation() {
     let cache = cache.lock().expect("cache");
     assert!(cache.entries.contains_key(&geometry_id));
     assert!(cache.recency.contains(&geometry_id));
+}
+
+#[test]
+fn source_cache_evicts_the_least_recently_used_source_at_capacity() {
+    let cache = Mutex::new(BridgeSplitSourceCache::default());
+    let sources: Vec<Arc<Mesh>> = (0..=SOURCE_CACHE_CAPACITY)
+        .map(|index| Arc::new(open_triangle(&format!("source-{index}"))))
+        .collect();
+
+    for source in &sources {
+        let Ok(prepared) =
+            BridgeSplitSourceCache::get_or_prepare(&cache, source, prepare_bridge_split_source)
+        else {
+            panic!("fixture must prepare");
+        };
+        drop(prepared);
+    }
+
+    let cache = lock_recover(&cache);
+    assert_eq!(cache.entries.len(), SOURCE_CACHE_CAPACITY);
+    assert_eq!(cache.recency.len(), SOURCE_CACHE_CAPACITY);
+    assert!(!cache.entries.contains_key(&sources[0].geometry_id()));
+    assert!(cache.entries.contains_key(&sources[SOURCE_CACHE_CAPACITY].geometry_id()));
+}
+
+#[test]
+fn source_cache_prepares_again_after_a_vertex_edit_keeps_the_topology() {
+    let source = Arc::new(open_triangle("sculpted"));
+    let cache = Mutex::new(BridgeSplitSourceCache::default());
+    let Ok(first) =
+        BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
+    else {
+        panic!("fixture must prepare");
+    };
+
+    let mut vertices = source.vertices().to_vec();
+    vertices[0].position[2] += 0.5;
+    let Some(sculpted) = source.with_sculpted_vertices(vertices) else {
+        panic!("position-only edit must preserve the vertex count");
+    };
+    assert_eq!(sculpted.topology_id(), source.topology_id());
+    assert_ne!(sculpted.geometry_id(), source.geometry_id());
+    let sculpted = Arc::new(sculpted);
+    let Ok(second) =
+        BridgeSplitSourceCache::get_or_prepare(&cache, &sculpted, prepare_bridge_split_source)
+    else {
+        panic!("fixture must prepare");
+    };
+
+    assert!(!Arc::ptr_eq(&first, &second));
+    assert_eq!(lock_recover(&cache).entries.len(), 2);
 }
 
 #[test]

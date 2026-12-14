@@ -13,12 +13,12 @@ mod controller;
 pub(crate) use controller::BridgeSplitController;
 
 #[cfg(test)]
+mod controller_tests;
+#[cfg(test)]
 mod scene_apply_tests;
 #[cfg(test)]
-mod snapshot_tests;
+mod state_tests;
 #[cfg(test)]
 mod test_fixtures;
-#[cfg(test)]
-mod state_tests;
 #[cfg(test)]
 mod worker_tests;

@@ -250,3 +250,42 @@ fn both_split_parts_are_immediately_valid_mesh_editor_targets() {
     assert!(editor.begin_face_selection(&part_a, &applied.scene));
     assert_eq!(editor.selected_layer_id(), Some(part_a.id()));
 }
+
+#[test]
+fn scene_apply_rejects_a_point_cloud_target() {
+    let Some(result) = split_result() else {
+        panic!("missing preview fixture");
+    };
+    let cloud = Mesh::point_cloud(
+        Some("Scan points".to_string()),
+        vec![Vertex::at(Vec3::new(0.0, 0.0, 0.0))],
+    );
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(cloud));
+    let target = BridgeSplitTarget::capture(&scene.meshes()[index]);
+
+    assert!(matches!(
+        apply_preview_to_scene(&scene, target, &result),
+        Err(BridgeSplitSceneApplyError::TargetUnavailable)
+    ));
+    assert_eq!(scene.meshes().len(), 1);
+}
+
+#[test]
+fn scene_apply_rejects_a_target_layer_that_is_gone() {
+    let Some(bridge) = mesh("Bridge", 0.0) else {
+        panic!("missing bridge fixture");
+    };
+    let Some(result) = split_result() else {
+        panic!("missing preview fixture");
+    };
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(bridge));
+    let target = BridgeSplitTarget::capture(&scene.meshes()[index]);
+    assert!(scene.remove(index).is_some());
+
+    assert!(matches!(
+        apply_preview_to_scene(&scene, target, &result),
+        Err(BridgeSplitSceneApplyError::TargetUnavailable)
+    ));
+}
