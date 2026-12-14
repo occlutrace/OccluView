@@ -674,7 +674,7 @@ sculpt-armed-addremove = Adicionar/Remover: arraste para depositar, Shift escava
 sculpt-armed-smooth = Suavizar: arraste para relaxar, Shift reforça
 sculpt-off = Escultura desativada
 sculpt-applied-undo = Escultura aplicada (Ctrl+Z desfaz)
-sculpt-applied-locked = Escultura aplicada (sem desfazer: snapshot enorme)
+sculpt-applied-locked = Escultura aplicada (sem desfazer: snapshot grande demais)
 sculpt-failed-title = Escultura falhou
 sculpt-failed = Não dá para esculpir esta camada: { $detail }
 sculpt-worker-stopped = Processo de escultura parado: { $detail }
@@ -768,7 +768,7 @@ bridge-err-unusable = Sem resultado útil. Malha original intacta.
 
 align-session-canceled = Alinhamento cancelado — tudo de volta (Ctrl+Z traz)
 align-session-closed = Alinhamento fechado
-align-session-closed-running = Alinhamento fechado — um ajuste rodava e foi solto, tudo como visto
+align-session-closed-running = Alinhamento fechado — um ajuste ainda estava em andamento e foi descartado, tudo exatamente como você viu por último
 align-session-kept = Alinhamento mantido — exporte para gravar
 
 recent-clear = Limpar recentes
@@ -829,7 +829,7 @@ settings-about = Sobre o OccluView
 bridge-busy = Termine ou cancele a divisão antes
 bridge-active = Divisão já ativa
 bridge-target-gone = Alvo perdido
-bridge-needs-mesh = A divisão precisa de malha visível
+bridge-needs-mesh = A divisão precisa de uma malha de triângulos visível
 bridge-place-disc = Divisão: posicione o disco separador
 bridge-canceled-scene = Divisão cancelada: cena fechada
 bridge-canceled-camera = Divisão cancelada: sem câmera
@@ -841,7 +841,7 @@ bridge-preview-stale = Prévia expirada
 bridge-not-applied = Divisão não aplicada
 bridge-complete = Divisão completa
 bridge-complete-surface = Divisão completa (superfície; bordas naturais intactas)
-bridge-complete-locked = Divisão completa (sem desfazer: snapshot enorme)
+bridge-complete-locked = Divisão completa (sem desfazer: snapshot grande demais)
 
 render-failed-title = Não deu para renderizar
 render-failed-summary = O arquivo abriu, mas a vista não renderiza.

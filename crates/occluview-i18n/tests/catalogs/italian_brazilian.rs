@@ -803,3 +803,92 @@ fn brazilian_gpu_failure_reports_a_problem_while_drawing() {
     );
     assert!(!text.contains("falhou ao desenhar"), "{text}");
 }
+
+#[test]
+fn brazilian_closed_running_alignment_says_the_fit_was_discarded() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("align-session-closed-running")
+        .expect("message is present");
+    assert!(text.contains("estava em andamento"), "{text}");
+    assert!(text.contains("foi descartado"), "{text}");
+    assert!(
+        text.contains("exatamente como você viu por último"),
+        "{text}"
+    );
+    assert!(!text.contains("foi solto"), "{text}");
+    assert!(!text.contains("rodava"), "{text}");
+}
+
+#[test]
+fn italian_bridge_gap_error_uses_preserved() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("bridge-err-gap")
+        .expect("message is present");
+    assert!(text.contains("gap non conservato"), "{text}");
+    assert!(!text.contains("gap non tenuto"), "{text}");
+}
+
+#[test]
+fn italian_export_copy_uses_esportazione() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let title = catalog
+        .text("mesh-export-failed-title")
+        .expect("message is present");
+    assert!(title.contains("Esportazione livello fallita"), "{title}");
+    assert!(!title.contains("Export livello"), "{title}");
+    let summary = catalog
+        .format("mesh-export-failed-summary", Some(&args(&[("detail", "D")])))
+        .expect("message is present");
+    assert!(
+        summary.contains("Esportazione livello fallita"),
+        "{summary}"
+    );
+    assert!(!summary.contains("Export livello"), "{summary}");
+    let remember = catalog
+        .text("settings-remember-export")
+        .expect("message is present");
+    assert!(remember.contains("cartella di esportazione"), "{remember}");
+    assert!(!remember.contains("cartella di export"), "{remember}");
+}
+
+#[test]
+fn italian_and_brazilian_bridge_needs_a_triangle_mesh() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("bridge-needs-mesh")
+        .expect("message is present");
+    assert!(italian.contains("mesh di triangoli visibile"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("bridge-needs-mesh")
+        .expect("message is present");
+    assert!(
+        brazilian.contains("malha de triângulos visível"),
+        "{brazilian}"
+    );
+}
+
+#[test]
+fn italian_and_brazilian_locked_status_names_the_snapshot_limit() {
+    for (tag, limit) in [
+        ("it", "snapshot troppo grande"),
+        ("pt-BR", "snapshot grande demais"),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let edit = catalog
+            .format("edit-locked-status", Some(&args(&[("status", "S")])))
+            .expect("message is present");
+        let sculpt = catalog
+            .text("sculpt-applied-locked")
+            .expect("message is present");
+        let bridge = catalog
+            .text("bridge-complete-locked")
+            .expect("message is present");
+        for text in [edit, sculpt, bridge] {
+            assert!(text.contains(limit), "{tag}: {text}");
+            assert!(!text.contains("snapshot enorme"), "{tag}: {text}");
+        }
+    }
+}

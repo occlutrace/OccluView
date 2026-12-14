@@ -207,8 +207,8 @@ mesh-warning-uvs = UV non inclusi
 mesh-warning-texture-image = immagine texture non inclusa
 mesh-warning-vertex-alpha = l’alfa dei vertici non è stata scritta
 mesh-export-warnings = Avvisi di esportazione: { $warnings }
-mesh-export-failed-title = Export livello fallito
-mesh-export-failed-summary = Export livello fallito: { $detail }
+mesh-export-failed-title = Esportazione livello fallita
+mesh-export-failed-summary = Esportazione livello fallita: { $detail }
 
 ## Repair card and toasts.
 
@@ -673,7 +673,7 @@ sculpt-armed-addremove = Aggiungi/Rimuovi: trascina per costruire, Shift scava; 
 sculpt-armed-smooth = Leviga: trascina per rilassare, Shift rafforza
 sculpt-off = Scultura disattivata
 sculpt-applied-undo = Scultura applicata (Ctrl+Z annulla)
-sculpt-applied-locked = Scultura applicata (non annullabile: snapshot enorme)
+sculpt-applied-locked = Scultura applicata (non annullabile: snapshot troppo grande)
 sculpt-failed-title = Scultura non riuscita
 sculpt-failed = Questo livello non si scolpisce: { $detail }
 sculpt-worker-stopped = Worker di scultura fermo: { $detail }
@@ -760,7 +760,7 @@ bridge-err-limit = Questo taglio vuole un disco da { $need } mm, sopra il limite
 bridge-err-no-result = Tentativo a superficie preservata, senza risultato utile. Mesh originale intatta.
 bridge-err-invalid-cut = Tentativo fallito, taglio non validabile. Mesh originale intatta.
 bridge-err-invalid-side = Tentativo fallito, { $side } non validabile. Mesh originale intatta.
-bridge-err-gap = Tentativo fallito, gap non tenuto. Mesh originale intatta.
+bridge-err-gap = Tentativo fallito, gap non conservato. Mesh originale intatta.
 bridge-err-empty = Il livello non ha mesh di triangoli da dividere.
 bridge-err-invalid = Impostazioni disco non valide. Resetta e riprova.
 bridge-err-unusable = Senza risultato utile. Mesh originale intatta.
@@ -779,7 +779,7 @@ scene-positions-reset = Posizioni resettate (Ctrl+Z annulla)
 
 settings-header = Impostazioni
 settings-section-files = File ed esportazione
-settings-remember-export = Ricorda la cartella di export
+settings-remember-export = Ricorda la cartella di esportazione
 settings-remember-export-hint = Stessa cartella dopo il riavvio
 settings-section-scene = Vista e navigazione
 settings-frame-on-open = Inquadra all’apertura
@@ -828,7 +828,7 @@ settings-about = Su OccluView
 bridge-busy = Finisci o annulla prima la divisione
 bridge-active = Divisione già attiva
 bridge-target-gone = Obiettivo perso
-bridge-needs-mesh = La divisione vuole una mesh visibile
+bridge-needs-mesh = La divisione vuole una mesh di triangoli visibile
 bridge-place-disc = Divisione: piazza il disco separatore
 bridge-canceled-scene = Divisione annullata: scena chiusa
 bridge-canceled-camera = Divisione annullata: niente camera
@@ -840,7 +840,7 @@ bridge-preview-stale = Anteprima scaduta
 bridge-not-applied = Divisione non applicata
 bridge-complete = Divisione completa
 bridge-complete-surface = Divisione completa (superficie; bordi naturali intatti)
-bridge-complete-locked = Divisione completa (non annullabile: snapshot enorme)
+bridge-complete-locked = Divisione completa (non annullabile: snapshot troppo grande)
 
 render-failed-title = Render fallito
 render-failed-summary = Il file si apre, ma il viewport non renderizza.
