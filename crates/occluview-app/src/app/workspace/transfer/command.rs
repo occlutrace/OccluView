@@ -12,8 +12,8 @@ use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 
 impl OccluViewApp {
-    /// Moves layers into a scene or an atomically created peer; the one fallible
-    /// history step is reserved before either document changes.
+    /// Moves layers into an existing scene or one created beside `source`.
+    /// Reserves the history budget before either document changes; a rejected commit rolls back.
     #[allow(clippy::too_many_lines)]
     pub(in crate::app) fn transfer_layers(
         &mut self,
