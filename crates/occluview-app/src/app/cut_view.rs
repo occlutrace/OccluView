@@ -43,7 +43,6 @@ pub(super) struct ViewportPointer {
 }
 
 impl SceneContext<'_> {
-    /// Resolve pointer ownership shared by both disc tools.
     pub(super) fn viewport_pointer(
         &self,
         ctx: &egui::Context,

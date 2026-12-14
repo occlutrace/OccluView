@@ -5,7 +5,7 @@ use occluview_render::GpuMeshUniform;
 
 use super::uniform::scene_mesh_uniform;
 
-/// Per-mesh uniform with the contact stops applied; `field_width` is the field row stride in texels.
+/// Per-mesh uniform with the contact stops applied; `field_width` is the field stride in texels.
 pub(in crate::app) fn scene_mesh_uniform_with_contact(
     scene_mesh: &SceneMesh,
     contact: Option<&occluview_contact::ContactScale>,
