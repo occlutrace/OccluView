@@ -58,7 +58,7 @@ pub(crate) fn platform_shortcut_text(text: &str) -> String {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        text.to_owned()
+        text.replace("Strg/⌘", "Strg")
     }
 }
 

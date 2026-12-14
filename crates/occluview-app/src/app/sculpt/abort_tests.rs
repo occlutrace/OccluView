@@ -360,7 +360,6 @@ fn undo_and_redo_a_committed_densifying_stroke() {
     let base = layer_mesh(&app, layer_id);
     let base_vertices = base.vertices().len();
     let base_triangles = base.triangle_count();
-    let base_topology = base.topology_id();
 
     lay_and_release_one_dab(&mut app, &base, densifying_stroke(), BrushMode::Smooth);
     let committed = layer_mesh(&app, layer_id);
@@ -395,7 +394,6 @@ fn undo_and_redo_a_committed_densifying_stroke() {
         "and redo puts the densified result back"
     );
     assert_eq!(redone.triangle_count(), committed_triangles);
-    let _ = base_topology;
 }
 
 #[test]
