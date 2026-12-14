@@ -350,4 +350,12 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_far_sentinel_matches_the_contact_crate() {
+        assert_eq!(
+            FIELD_FAR_SENTINEL_MM.to_bits(),
+            occluview_contact::FIELD_FAR_SENTINEL_MM.to_bits()
+        );
+    }
 }

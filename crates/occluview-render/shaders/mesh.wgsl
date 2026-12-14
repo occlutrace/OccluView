@@ -36,7 +36,7 @@ const MEASURED_MAP_FORM: f32 = 0.42;
 // A scalar gloss term gives cusps a controlled highlight without adding white
 // to the measured RGB channels and corrupting the deviation hue.
 const MEASURED_MAP_GLOSS: f32 = 0.30;
-// Floor for the ramp division, so the diffuse factor cannot reach zero.
+// Floor for the ramp's light divisor; lit * form_contrast stays above 0.46.
 const CONTACT_LIGHT_FLOOR: f32 = 1e-3;
 
 struct Camera {
@@ -352,8 +352,8 @@ fn fs_main(
     let tight_specular = pow(half_dot, 96.0);
     let broad_specular = pow(half_dot, 30.0);
     let view_form = pow(clamp(dot(n, view_dir), 0.0, 1.0), 0.62);
-    // Form-giving studio light: a lit floor keeps every visible face out of cast
-    // shadow, while the key/fill/rim swing gives the side walls depth.
+    // Form-giving studio light: a lit floor keeps every visible face at or above
+    // the 0.48 floor, while the key/fill/rim swing gives the side walls depth.
     let lit = clamp(
         0.50 + 0.36 * wrapped_key + 0.095 * fill_lit + 0.018 * rim_lit,
         0.48,

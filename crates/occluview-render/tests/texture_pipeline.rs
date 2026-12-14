@@ -9,7 +9,7 @@ use common::{
     test_render_deadline, textured_triangle_mesh,
 };
 use occluview_core::MeshTexture;
-use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
+use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen, SceneDrawEntry};
 
 /// A 2x2 checkerboard with two red and two green texels; the test does not depend
 /// on which texel reaches which corner.
@@ -42,7 +42,7 @@ fn textured_triangle_renders_checkerboard() {
         ..identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0)
     };
 
-    let entries = [occluview_render::SceneDrawEntry {
+    let entries = [SceneDrawEntry {
         mesh: &mesh,
         uniform: &uniform,
         texture: Some(&gpu_tex),
@@ -56,6 +56,7 @@ fn textured_triangle_renders_checkerboard() {
     ))
     .expect("render scene");
 
+    // The dark test background clears to 10 in RGBA8.
     let bg = [10, 10, 10, 255];
     let mut non_bg = 0usize;
     let mut red_dominant = 0usize;

@@ -3,8 +3,9 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3: a 32-byte buffer
-/// with `normal` at byte 0, `distance` at 12 and `enabled` at 16. Fragments with
+/// Half-space clip plane mirroring the WGSL `ClipPlane` (group 3 in the mesh pass,
+/// group 2 in the sculpt passes): a 32-byte buffer with `normal` at byte 0,
+/// `distance` at 12 and `enabled` at 16. Fragments with
 /// `dot(p, normal) - distance < 0` are cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
