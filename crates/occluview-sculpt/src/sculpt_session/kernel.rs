@@ -7,6 +7,7 @@
 //! `topology_journal` with `topology_rows` the journal and adjacency rows.
 
 use super::*;
+use super::sheet::smoothstep;
 use occluview_geometry::closest_point_on_triangle;
 
 mod clay;
@@ -34,6 +35,13 @@ const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
 
 /// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
+
+fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
+    match sheet {
+        Some(normal) if normal.dot(view) > 0.0 => -1.0,
+        _ => 1.0,
+    }
+}
 
 impl SculptSession {
     /// Apply one brush dab and return the sorted vertex ids in and around the
@@ -146,6 +154,24 @@ impl SculptSession {
         self.dab_topo_mark = self.topo_mark();
         self.snapshot_region();
         true
+    }
+
+    fn rebuild_brush_grid(&mut self, cell_size: f64) {
+        let origin = self.brush_grid.origin();
+        let topology = &self.topology;
+        let verts = &self.verts;
+        self.brush_grid = GroupGrid::build_with_cell_size(
+            (0..topology.group_count() as u32).map(|group| {
+                let vertex = topology.representative(group) as usize * 3;
+                DVec3::new(
+                    verts[vertex] as f64,
+                    verts[vertex + 1] as f64,
+                    verts[vertex + 2] as f64,
+                )
+            }),
+            origin,
+            cell_size,
+        );
     }
 
     /// Rebuild the brush grid when its cell size no longer suits `radius`. A grid built

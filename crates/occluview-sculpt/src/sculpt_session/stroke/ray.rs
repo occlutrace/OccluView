@@ -10,6 +10,34 @@ fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
     )
 }
 
+/// Möller–Trumbore, front and back faces; returns t along the ray.
+fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
+    let e1 = b - a;
+    let e2 = c - a;
+    let pv = dir.cross(e2);
+    let det = e1.dot(pv);
+    if det.abs() < 1e-12 {
+        return None;
+    }
+    let inv = 1.0 / det;
+    let tv = orig - a;
+    let u = tv.dot(pv) * inv;
+    if !(-1e-9..=1.0 + 1e-9).contains(&u) {
+        return None;
+    }
+    let qv = tv.cross(e1);
+    let v = dir.dot(qv) * inv;
+    if v < -1e-9 || u + v > 1.0 + 1e-9 {
+        return None;
+    }
+    let t = e2.dot(qv) * inv;
+    if t > 1e-9 {
+        Some(t)
+    } else {
+        None
+    }
+}
+
 /// One raycast's mesh input, visibility limits and running best hit.
 struct RayTest<'mesh, 'state, 'planes> {
     verts: &'mesh [f32],

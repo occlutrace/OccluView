@@ -1,3 +1,5 @@
+use glam::DVec3;
+
 use super::*;
 
 /// Share of a group's smallest incident-face altitude one step may travel.
@@ -14,7 +16,7 @@ impl SculptSession {
 
     /// Smallest altitude from `group` to the opposite edge; 1 mm when no incident
     /// triangle yields a positive finite altitude.
-    pub(super) fn step_budget_mm_for(&self, group: u32) -> f64 {
+    fn step_budget_mm_for(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut smallest = f64::MAX;
         for &triangle in self.topology.incident_triangles(group) {
