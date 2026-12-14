@@ -10,6 +10,7 @@ pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
 
 /// Surface geometry the fairing solve reads; indices are below `vertex_count`.
 pub trait FairingSurface {
+    /// Vertex count; every vertex id passed to the other methods is below it.
     fn vertex_count(&self) -> usize;
     /// Vertex position in millimeters.
     fn position(&self, vertex: u32) -> DVec3;
@@ -20,7 +21,8 @@ pub trait FairingSurface {
 }
 
 /// Reusable buffers for repeated fairing solves. A full solve warm-starts from the
-/// previous one when `feature_size_mm` matches bit for bit.
+/// previous full solve when `feature_size_mm` matches bit for bit; brush passes
+/// clear the stored start, and a fresh scratch gives an independent result.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,

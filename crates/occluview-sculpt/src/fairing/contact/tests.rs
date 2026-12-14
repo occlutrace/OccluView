@@ -263,3 +263,36 @@ fn contact_search_is_outside_the_coupled_linear_iterations() {
         "{queries} exact contact queries for {n} rows"
     );
 }
+
+#[test]
+fn constraint_clamps_the_public_solve_and_runs_the_active_set() {
+    let mut out = Vec::new();
+    let stats = fair_selection_with_constraint(
+        &Segment,
+        &[(0, 1.0), (1, 1.0)],
+        1.0,
+        &mut FairingScratch::default(),
+        &mut out,
+        |_, _, proposed| {
+            let mut contact = FairingContact::free(proposed);
+            if proposed.x < 0.5 {
+                contact.position.x = 0.5;
+                contact.block_normal(DVec3::X);
+            }
+            contact
+        },
+    );
+    assert!(stats.outer_steps > 0);
+    let x0 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 0)
+        .expect("the clamped vertex moves")
+        .1;
+    let x1 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the free vertex moves")
+        .1;
+    assert!((x0.x - 0.5).abs() < 1e-12, "{x0:?}");
+    assert!((x1.x - 0.75).abs() < 1e-7, "{x1:?}");
+}
