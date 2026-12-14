@@ -8,19 +8,16 @@
 use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
-use glam::DVec3;
-use occluview_geometry::{
-    stamp_weight, CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
-};
+use occluview_geometry::{CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE};
 
-pub use occluview_geometry::TipStamp as SculptTipStamp;
+pub(crate) use occluview_geometry::TipStamp as SculptTipStamp;
 
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
-#[allow(clippy::cast_possible_truncation)]
-pub const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+pub(crate) const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+
 /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
-#[allow(clippy::cast_possible_truncation)]
-pub const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+pub(crate) const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+
 const SEGMENTS: usize = 32;
 
 pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
@@ -70,7 +67,7 @@ pub struct SculptBrushUniform {
     pub color: [f32; 4],
     /// `0` hides the footprint, any other value draws it.
     pub visible: u32,
-    /// Width of the knife edge across its axis, as a fraction of the radius.
+    /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
     pub knife_cross_share: f32,
     /// Fraction of the radius with full cylinder weight.
     pub cylinder_plateau: f32,
@@ -88,8 +85,6 @@ pub struct SculptBrushUniform {
 
 impl SculptBrushUniform {
     /// A no-op value used when the pointer has no valid surface hit.
-    // The geometry crate stores this constant as f64; the display uniform carries f32.
-    #[allow(clippy::cast_possible_truncation)]
     #[must_use]
     pub const fn hidden() -> Self {
         Self {
@@ -112,16 +107,19 @@ impl SculptBrushUniform {
     }
 }
 
-/// CPU counterpart of the WGSL `sculpt_brush_field`: same value for a finite
-/// radius; returns 0 for a non-finite or non-positive radius.
-#[allow(clippy::cast_possible_truncation)]
+/// CPU counterpart of the WGSL `sculpt_brush_field`, evaluated in `f64`; 0 for
+/// a non-finite or non-positive radius and for a non-finite offset.
 #[must_use]
-pub fn sculpt_footprint_field(
+#[cfg(test)]
+pub(crate) fn sculpt_footprint_field(
     tip: SculptTipStamp,
     offset: [f32; 3],
     radius: f32,
     axis: [f32; 3],
 ) -> f32 {
+    use glam::DVec3;
+    use occluview_geometry::stamp_weight;
+
     if !radius.is_finite() || radius <= 0.0 {
         return 0.0;
     }

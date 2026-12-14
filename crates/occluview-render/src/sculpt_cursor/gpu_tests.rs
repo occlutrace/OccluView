@@ -1,3 +1,5 @@
+//! GPU parity test for the brush falloff against occluview_geometry::stamp_weight.
+
 use std::mem::size_of;
 
 use super::{SculptBrushUniform, SculptTipStamp};
