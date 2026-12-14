@@ -37,11 +37,11 @@ fn frame_camera(app: &OccluViewApp) -> Camera {
     )
 }
 
-fn drag_frame(rotating: bool) -> DragFrame {
+fn drag_frame(turning: bool) -> DragFrame {
     DragFrame {
         viewport: egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0)),
         motion: egui::vec2(40.0, 0.0),
-        rotating,
+        turning,
     }
 }
 
@@ -263,7 +263,7 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
             DragFrame {
                 viewport,
                 motion,
-                rotating: true,
+                turning: true,
             },
         )
         .expect("a Ctrl-drag over a live layer must produce a step");
@@ -412,7 +412,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
             DragFrame {
                 viewport,
                 motion: egui::vec2(12.0, -6.0),
-                rotating: false,
+                turning: false,
             },
         )
         .expect("plain movement step");
@@ -472,7 +472,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
             DragFrame {
                 viewport,
                 motion: egui::vec2(-5.0, 7.0),
-                rotating: false,
+                turning: false,
             },
         )
         .expect("plain movement after Ctrl");

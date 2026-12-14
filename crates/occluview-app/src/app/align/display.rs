@@ -75,9 +75,11 @@ impl SceneContext<'_> {
     }
 
     /// Patch the `touched` vertices of one layer's overlay and upload only those.
-    /// `touched` must be strictly increasing and in range, with one color per
-    /// index. Returns false for malformed input, a layer with no retained
-    /// colors, a missing scratch slot, or an unavailable renderer.
+    /// `touched` must be strictly increasing and in range, with one color per index.
+    /// Returns false when the scene, viewport, layer, retained colors, or scratch
+    /// slot is missing, when the lists disagree, or when the GPU refuses the write.
+    /// The retained array and the live scene take the new colors first, so a caller
+    /// that sees false recovers with a full repaint.
     pub(super) fn patch_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -126,7 +128,7 @@ impl SceneContext<'_> {
         }
         let shared = Arc::clone(&slot.1);
 
-        // Finish reads through the cloned scene before editing the live scene.
+        // Drop the clone before the live edit: a second handle makes that edit copy the scene.
         let topology = PreparedSceneTopology::from_mesh(&entry.mesh);
         let painted = self
             .tools
@@ -202,8 +204,8 @@ impl SceneContext<'_> {
 
     /// Upload the retained overlay colors for every overlaid layer without
     /// touching the CPU meshes. Returns true when no overlay is retained, and
-    /// false when a layer or the renderer is not ready for the write, so the
-    /// caller keeps the request pending.
+    /// false when the scene is gone or a layer or the renderer is not ready for
+    /// the write, so the caller keeps the request pending.
     pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
