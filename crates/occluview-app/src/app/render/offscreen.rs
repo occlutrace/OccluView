@@ -4,13 +4,14 @@ use super::super::{
     AppErrorDialog, Context, CutTool, GpuCamera, Instant, Offscreen, RenderedFrame, Result, Scene,
     SceneContext, ThumbnailSpec, ViewportSpec,
 };
-use super::frame::transformed_bbox;
+use super::bounds::transformed_bbox;
 use anyhow::Error;
+use crate::sculpt::sculpt_worker::SculptWorker;
 use occluview_core::Aabb;
 pub(in crate::app) use occluview_render::RenderError;
 use occluview_render::{
-    AdapterPolicy, PreparedSceneClipRequest, PreparedSceneTopology, PreparedViewportClipRequest,
-    PreparedViewportRequest, RenderDeadline,
+    AdapterPolicy, PreparedScene, PreparedSceneClipRequest, PreparedSceneTopology,
+    PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline, Renderer,
 };
 use std::time::Duration;
 
@@ -26,13 +27,41 @@ fn retryable_offscreen_render_error(error: &RenderError) -> bool {
     matches!(error, RenderError::ReadbackTimeout { .. })
 }
 
+/// Upload the sculpt worker's live geometry and ask for a full sync when the
+/// upload did not happen.
+fn sync_offscreen_sculpt_shadow(
+    worker: Option<&SculptWorker>,
+    prepared: Option<&mut PreparedScene>,
+    renderer: &Renderer,
+    scene_rebuilt: bool,
+) {
+    let pushed = match worker {
+        None => None,
+        Some(worker) if !worker.has_uncommitted_geometry() => Some(true),
+        Some(worker) => match worker.live_geometry() {
+            None => None,
+            Some((vertices, indices)) => prepared.map(|prepared| {
+                prepared
+                    .write_entry_sculpt_geometry(renderer, &worker.topology, &vertices, &indices)
+                    .is_some()
+            }),
+        },
+    };
+    if scene_rebuilt && pushed != Some(true) {
+        if let Some(worker) = worker {
+            worker.request_full_sync();
+        }
+    }
+}
+
 impl SceneContext<'_> {
     /// Whether the selection overlay may draw; hidden while Sculpt is armed or stroking.
     pub(in crate::app) fn selection_overlay_visible(&self) -> bool {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
 
-    /// Scene bounds for what the renderer shows, using the Sculpt worker shadow for its layer.
+    /// Bounds of the visible layers, for camera and clip framing. The Sculpt layer
+    /// uses the worker's shadow when it is readable, finite and not empty.
     pub(in crate::app) fn effective_scene_bbox(&self, scene: &Scene) -> Aabb {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return scene.bbox();
@@ -207,28 +236,12 @@ impl SceneContext<'_> {
             }
             self.render.invalidation.consume_offscreen_scene();
         }
-        let sculpt_shadow_pushed = match self.tools.sculpt.worker.as_ref() {
-            None => None,
-            Some(worker) if !worker.has_uncommitted_geometry() => Some(true),
-            Some(worker) => match worker.live_geometry() {
-                None => None,
-                Some((vertices, indices)) => self.render.prepared_scene.as_mut().map(|prepared| {
-                    prepared
-                        .write_entry_sculpt_geometry(
-                            offscreen.renderer(),
-                            &worker.topology,
-                            &vertices,
-                            &indices,
-                        )
-                        .is_some()
-                }),
-            },
-        };
-        if scene_rebuilt && sculpt_shadow_pushed != Some(true) {
-            if let Some(worker) = self.tools.sculpt.worker.as_ref() {
-                worker.request_full_sync();
-            }
-        }
+        sync_offscreen_sculpt_shadow(
+            self.tools.sculpt.worker.as_ref(),
+            self.render.prepared_scene.as_mut(),
+            offscreen.renderer(),
+            scene_rebuilt,
+        );
         if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
             self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
         }
@@ -385,28 +398,12 @@ impl SceneContext<'_> {
             }
             self.render.invalidation.consume_offscreen_scene();
         }
-        let sculpt_shadow_pushed = match self.tools.sculpt.worker.as_ref() {
-            None => None,
-            Some(worker) if !worker.has_uncommitted_geometry() => Some(true),
-            Some(worker) => match worker.live_geometry() {
-                None => None,
-                Some((vertices, indices)) => self.render.prepared_scene.as_mut().map(|prepared| {
-                    prepared
-                        .write_entry_sculpt_geometry(
-                            offscreen.renderer(),
-                            &worker.topology,
-                            &vertices,
-                            &indices,
-                        )
-                        .is_some()
-                }),
-            },
-        };
-        if scene_rebuilt && sculpt_shadow_pushed != Some(true) {
-            if let Some(worker) = self.tools.sculpt.worker.as_ref() {
-                worker.request_full_sync();
-            }
-        }
+        sync_offscreen_sculpt_shadow(
+            self.tools.sculpt.worker.as_ref(),
+            self.render.prepared_scene.as_mut(),
+            offscreen.renderer(),
+            scene_rebuilt,
+        );
         if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
             self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
         }

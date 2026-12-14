@@ -369,7 +369,7 @@ impl SceneContext<'_> {
             .iter()
             .map(|entry| {
                 let field = self.tools.contacts.field_for(entry.id());
-                let mut uniform = super::render::contact::scene_mesh_uniform_with_contacts(
+                let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
                     entry,
                     field.map(|_| &scale),
                     field_texel_width(field),
@@ -396,7 +396,7 @@ impl SceneContext<'_> {
             .iter()
             .map(|entry| {
                 let field = self.tools.contacts.field_for(entry.id());
-                let mut uniform = super::render::contact::scene_mesh_uniform_with_contacts(
+                let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
                     entry,
                     field.map(|_| &scale),
                     field_texel_width(field),
