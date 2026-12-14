@@ -1,10 +1,10 @@
-use super::support::{serve_once, sha256_hex, sign, test_keypair};
+use super::support::{serve_once, sign, test_keypair};
 use crate::download::{
-    agent, check_with, download_with, fetch_bytes, stream_and_verify, ArtifactVerification,
+    agent, check_with, download_with, fetch_bytes, sha256_hex, stream_and_verify,
+    ArtifactVerification,
 };
 use crate::install::verify_installer_with;
 use crate::{AvailableUpdate, PlatformArtifact, UpdateError, PLATFORM};
-use sha2::{Digest, Sha256};
 
 #[test]
 fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
@@ -13,10 +13,7 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
     let artifact = PlatformArtifact {
         url: "https://example.invalid/installer.bin".to_string(),
         signature: sign(&keypair, payload),
-        sha256: Sha256::digest(payload)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect(),
+        sha256: sha256_hex(payload),
     };
     let path = std::env::temp_dir().join(format!(
         "occluview-artifact-limit-{}.partial",
@@ -240,6 +237,7 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
     let payload = b"fake installer bytes".to_vec();
     let dir = std::env::temp_dir().join(format!("occluview-update-badname-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create the download directory");
 
     for path in ["/", "/..", "/.", "/a:b.msi", "/a\\b.msi"] {
         let update = AvailableUpdate {
@@ -273,8 +271,8 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A download directory other accounts can write to is refused; the verified
-/// installer waits there for a click.
+/// A directory other accounts can write to is refused, and a new one is created
+/// owner-only.
 #[cfg(unix)]
 #[test]
 fn a_group_or_world_writable_download_directory_is_refused() {

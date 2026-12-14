@@ -90,7 +90,9 @@ pub struct StopTable {
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
     /// Number of valid stops in `stops`.
     pub count: u32,
-    /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`.
+    /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`;
+    /// the renderer reads only the paint gate and feather. The first two are
+    /// derived from the end stops.
     pub ramp: [f32; 4],
     /// Reserved; written as zero and not read by the renderer.
     pub gap: [f32; 2],

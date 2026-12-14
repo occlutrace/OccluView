@@ -124,14 +124,17 @@ pub fn combine(meshes: &[Mesh]) -> Mesh {
     combined
 }
 
+/// Contact field for `subject` against `antagonist` under the default settings.
 pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     field_with(subject, antagonist, ContactSettings::default())
 }
 
+/// Contact field for the pair under `settings`, with a fresh cancel flag.
 pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) -> ContactField {
     measure(subject, antagonist, settings, &CancelFlag::new())
 }
 
+/// Contact field for a job whose cancel flag is set before the first vertex.
 pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     let cancel = CancelFlag::new();
     cancel.cancel();

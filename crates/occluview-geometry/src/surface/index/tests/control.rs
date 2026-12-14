@@ -271,7 +271,7 @@ fn deadline_and_work_caps_are_honest_in_builds() {
     }
 }
 
-/// How many times a cancel that arrived too late is repeated.
+/// Attempts allowed for a cancellation to land at one operation boundary.
 const CANCEL_ATTEMPTS: usize = 16;
 
 /// Run `work` while a thread cancels it once `due` holds; returns the delay after cancel.

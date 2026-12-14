@@ -68,7 +68,7 @@ pub(super) fn flat_index(dims: [i64; 3], cell: [i64; 3]) -> Option<usize> {
 }
 
 /// Cell coordinates of a flat index in `dims`; `dims` entries must be positive.
-pub(super) fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
+fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
     let plane = dims[0] * dims[1];
     [flat % dims[0], (flat / dims[0]) % dims[1], flat / plane]
 }
@@ -113,4 +113,26 @@ pub(super) fn sweep(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sweep_propagates_chessboard_distance_and_saturates_at_255() {
+        let control = GeometryControl::unlimited();
+
+        let mut line = [u8::MAX, 0, u8::MAX, u8::MAX, u8::MAX];
+        sweep([5, 1, 1], &mut line, true, &control).unwrap();
+        sweep([5, 1, 1], &mut line, false, &control).unwrap();
+        assert_eq!(line, [1, 0, 1, 2, 3]);
+
+        let mut long = [u8::MAX; 300];
+        long[0] = 0;
+        sweep([300, 1, 1], &mut long, true, &control).unwrap();
+        assert_eq!(long[254], 254);
+        assert_eq!(long[255], 255);
+        assert_eq!(long[299], 255);
+    }
 }

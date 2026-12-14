@@ -1,5 +1,3 @@
-use sha2::{Digest, Sha256};
-
 pub(super) fn test_keypair() -> (minisign::KeyPair, String) {
     let keypair = minisign::KeyPair::generate_unencrypted_keypair().expect("generate test keypair");
     let pubkey = keypair.pk.to_base64();
@@ -30,11 +28,4 @@ pub(super) fn serve_once(body: Vec<u8>, path: &str) -> String {
         }
     });
     format!("http://{address}{path}")
-}
-
-pub(super) fn sha256_hex(payload: &[u8]) -> String {
-    Sha256::digest(payload)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
