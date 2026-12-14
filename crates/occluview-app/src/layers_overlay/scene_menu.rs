@@ -8,6 +8,7 @@ use eframe::egui;
 use super::menu::menu_item;
 use super::CONTEXT_MENU_WIDTH;
 
+/// Command chosen from the empty-viewport context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SceneContextAction {
     SaveScene,
