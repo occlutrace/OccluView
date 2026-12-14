@@ -95,7 +95,7 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
-        // Bits 5 and 10 stay reserved so published flag values keep their meaning.
+        // Bits 5 and 10 stay clear: the reserved counters that would set them are never written.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;
@@ -175,6 +175,7 @@ impl SculptSession {
             1
         };
 
+        // Words 16 and 17 are unused and stay zero; every other slot is fixed.
         let mut words = [0u32; LiveTrace::WORDS];
         words[0] = flags;
         words[1] = dabs_in_call;
@@ -189,6 +190,7 @@ impl SculptSession {
         words[10] = delta(after.clamp_zero, before.clamp_zero);
         words[11] = delta(after.clamp_truncated, before.clamp_truncated);
         words[12] = delta(after.gain_scaled_dabs, before.gain_scaled_dabs);
+        // Word 13 is the absolute permille value, not a delta like its neighbours.
         words[13] = after.gain_min_permille;
         words[14] = delta(after.rollback_resets, before.rollback_resets);
         words[15] = delta(after.already_unsafe_dabs, before.already_unsafe_dabs);
@@ -364,6 +366,8 @@ struct FootprintAudit {
     smallest_area: f64,
 }
 
+/// Counters start at zero; a run that sees no face reports `max_edge_ratio` 0 and
+/// `smallest_area` +inf, both carried into the wire record unchanged.
 impl Default for FootprintAudit {
     fn default() -> Self {
         Self {

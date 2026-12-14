@@ -1,4 +1,12 @@
-//! Mutable sculpt session over one mesh: brush topology, raycast, sparse undo, rollback, wall reserve.
+//! Mutable sculpt session over one welded triangle mesh.
+//!
+//! A session owns live vertex positions in millimeters (`f32` storage, `f64`
+//! evaluation), brush and display normals, the brush and ray indices, and the
+//! stroke undo record with its topology journal. One stroke is
+//! [`SculptSession::start_stroke`], any number of dabs, then
+//! [`SculptSession::end_stroke`]; [`SculptSession::restore_topo`] replays or
+//! inverts the returned record. Brush counters are thread-local, so `&self`
+//! readers see only their own thread's values.
 
 use glam::DVec3;
 use std::cmp::Ordering;
@@ -214,6 +222,7 @@ impl PartialOrd for RegionQueueEntry {
     }
 }
 
+// Min-heap on `distance`; equal distances pop the lower group id first.
 impl Ord for RegionQueueEntry {
     fn cmp(&self, other: &Self) -> Ordering {
         other
@@ -225,11 +234,11 @@ impl Ord for RegionQueueEntry {
 
 /// Outcome of one pointer step along a stroke.
 pub struct StrokePathResult {
-    /// Endpoint position and surface normal in mesh-local millimetres; `None` on a miss.
+    /// Endpoint position and surface normal in mesh-local millimeters; `None` on a miss or when a broken sweep ends the path.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,
-    /// Whether the call reached the pointer's end rather than breaking early.
+    /// Always `true`; a cancelled call returns `None` from the cancellable entry point instead of a result.
     pub complete: bool,
     /// Topology edits committed during this step.
     pub topo: TopoSlice,
