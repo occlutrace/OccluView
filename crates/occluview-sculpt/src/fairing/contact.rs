@@ -67,11 +67,16 @@ pub struct FairingContactStats {
 /// Fair one selection under a caller-owned position constraint; contact removes
 /// forbidden motion only. `constrain` gets `(vertex, original, proposed)`; an
 /// untouched vertex must return its proposed position unchanged. `feature_size_mm`
-/// is the detail size removed, in millimeters. Invalid input leaves `out` empty.
-/// The counters cover the active-set phase only and stay zero when no projection
-/// changes a target; a constraint that yields a non-finite target discards the
-/// whole result.
-#[allow(clippy::too_many_arguments)]
+/// is the detail size removed, in millimeters. A selection or `feature_size_mm`
+/// invalid for [`crate::fair_selection`] leaves `out` empty. The counters cover the
+/// active-set phase only and stay zero when no projection changes a target. A
+/// non-finite target in the initial projection discards the whole result; a
+/// non-finite target during an active-set step stops that solve and keeps the
+/// last accepted positions.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "public entry point mirrors the fair_selection argument list"
+)]
 pub fn fair_selection_with_constraint<S, F>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -273,7 +278,10 @@ impl ContactSolveScratch {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the solve keeps its operator, vectors and budget in one call"
+    )]
     fn solve(
         &mut self,
         operator: &FreeOperator,
