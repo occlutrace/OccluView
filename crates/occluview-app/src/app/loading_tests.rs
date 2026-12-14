@@ -5,7 +5,7 @@ use super::app_test_support::{
     delivered_load_for, named_scene, push_named_layer, scene_names_for_context, test_app,
 };
 use super::layers_overlay::LayerOverlayChanges;
-use super::mesh_edit::export::PendingLayerExports;
+use super::layer_export::PendingLayerExports;
 use super::workspace::commands::SplitSide;
 use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand};

@@ -1,6 +1,5 @@
-//! Viewport integration for the mesh editor and the layer export dialogs.
+//! Viewport integration for the mesh editor: overlay, shortcuts and selection gestures.
 
 mod editor;
-pub(super) mod export;
 mod selection_gestures;
 mod shortcuts;

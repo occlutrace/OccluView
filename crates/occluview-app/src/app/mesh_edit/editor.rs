@@ -46,32 +46,12 @@ impl SceneContext<'_> {
             return;
         };
 
-        if self.handle_mesh_editor_ui_action(action, ctx) {
-            return;
+        if let Some(layer_action) = self.handle_mesh_editor_ui_action(action, ctx) {
+            self.request_edit_session_action(layer_action, ctx);
         }
-
-        let layer_action = match action {
-            MeshEditorAction::Delete => LayerContextAction::DeleteSelectedFaces,
-            MeshEditorAction::Crop => LayerContextAction::CropToSelectedFaces,
-            MeshEditorAction::Cut => LayerContextAction::CutSelectionToNewLayer,
-            MeshEditorAction::Separate => LayerContextAction::SeparateSelectedComponents,
-            MeshEditorAction::CloseHoles => LayerContextAction::CloseHoles,
-            MeshEditorAction::SwitchTab(_)
-            | MeshEditorAction::SelectAll
-            | MeshEditorAction::InvertSelection
-            | MeshEditorAction::ClearSelection
-            | MeshEditorAction::Undo
-            | MeshEditorAction::Redo
-            | MeshEditorAction::ToggleLasso
-            | MeshEditorAction::ToggleObject
-            | MeshEditorAction::ToggleThroughMesh
-            | MeshEditorAction::ToggleSculpt(_)
-            | MeshEditorAction::Done
-            | MeshEditorAction::Cancel => return,
-        };
-        self.request_edit_session_action(layer_action, ctx);
     }
 
+    /// Apply one layer edit to a draft, commit it, mark the changed layers unsaved and report the outcome.
     pub(super) fn request_edit_session_action(
         &mut self,
         layer_action: LayerContextAction,
@@ -227,11 +207,11 @@ impl SceneContext<'_> {
         &mut self,
         action: MeshEditorAction,
         ctx: &egui::Context,
-    ) -> bool {
+    ) -> Option<LayerContextAction> {
         match action {
             MeshEditorAction::SwitchTab(tab) => {
                 self.switch_editor_tab(tab, ctx);
-                true
+                None
             }
             MeshEditorAction::SelectAll => {
                 if self.document.scene.as_ref().is_some_and(|scene| {
@@ -241,7 +221,7 @@ impl SceneContext<'_> {
                     self.update_visible_selection_status();
                     ctx.request_repaint();
                 }
-                true
+                None
             }
             MeshEditorAction::InvertSelection => {
                 if self
@@ -254,7 +234,7 @@ impl SceneContext<'_> {
                     self.update_visible_selection_status();
                     ctx.request_repaint();
                 }
-                true
+                None
             }
             MeshEditorAction::ClearSelection => {
                 if self
@@ -271,19 +251,19 @@ impl SceneContext<'_> {
                     );
                     ctx.request_repaint();
                 }
-                true
+                None
             }
             MeshEditorAction::ToggleLasso => {
                 self.toggle_lasso_mode(ctx);
-                true
+                None
             }
             MeshEditorAction::ToggleObject => {
                 self.toggle_object_select_mode(ctx);
-                true
+                None
             }
             MeshEditorAction::ToggleSculpt(kind) => {
                 self.toggle_sculpt_tool(kind, ctx);
-                true
+                None
             }
             MeshEditorAction::ToggleThroughMesh => {
                 if self
@@ -304,29 +284,29 @@ impl SceneContext<'_> {
                         });
                     ctx.request_repaint();
                 }
-                true
+                None
             }
             MeshEditorAction::Undo => {
                 self.apply_history_navigation(false, ctx);
-                true
+                None
             }
             MeshEditorAction::Redo => {
                 self.apply_history_navigation(true, ctx);
-                true
+                None
             }
             MeshEditorAction::Done => {
                 self.finish_mesh_edit_session(ctx);
-                true
+                None
             }
             MeshEditorAction::Cancel => {
                 self.cancel_mesh_edit_session(ctx);
-                true
+                None
             }
-            MeshEditorAction::Delete
-            | MeshEditorAction::Crop
-            | MeshEditorAction::Cut
-            | MeshEditorAction::Separate
-            | MeshEditorAction::CloseHoles => false,
+            MeshEditorAction::Delete => Some(LayerContextAction::DeleteSelectedFaces),
+            MeshEditorAction::Crop => Some(LayerContextAction::CropToSelectedFaces),
+            MeshEditorAction::Cut => Some(LayerContextAction::CutSelectionToNewLayer),
+            MeshEditorAction::Separate => Some(LayerContextAction::SeparateSelectedComponents),
+            MeshEditorAction::CloseHoles => Some(LayerContextAction::CloseHoles),
         }
     }
 

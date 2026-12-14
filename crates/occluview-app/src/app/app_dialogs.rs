@@ -628,8 +628,8 @@ impl SceneContext<'_> {
         }
         if do_save {
             match self.save_edited_layers_flow() {
-                super::mesh_edit::export::SaveEditedLayersOutcome::AllSaved
-                | super::mesh_edit::export::SaveEditedLayersOutcome::NothingToSave => {
+                super::layer_export::SaveEditedLayersOutcome::AllSaved
+                | super::layer_export::SaveEditedLayersOutcome::NothingToSave => {
                     if let Some(pending) = self.ui.pending_replace_open.take() {
                         self.replace_paths_confirmed(
                             &pending.paths,
@@ -639,7 +639,7 @@ impl SceneContext<'_> {
                     }
                 }
                 // Keep the open parked on abort so the operator can retry.
-                super::mesh_edit::export::SaveEditedLayersOutcome::Aborted => {}
+                super::layer_export::SaveEditedLayersOutcome::Aborted => {}
             }
         }
     }

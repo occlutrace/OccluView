@@ -67,6 +67,7 @@ mod disc_frame;
 mod guard_dialog;
 mod help;
 mod information_dialog;
+mod layer_export;
 mod layer_interaction;
 mod load_errors;
 mod loading;
