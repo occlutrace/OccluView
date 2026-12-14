@@ -154,7 +154,7 @@ fn a_pose_is_refused_while_another_edit_owns_the_transaction() {
     scene
         .document
         .edit_mode
-        .finish_layer_edit_error(token, "Canceled".into());
+        .finish_edit_error(token, "Canceled".into());
 }
 
 #[test]

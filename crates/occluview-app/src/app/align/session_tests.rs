@@ -113,7 +113,7 @@ fn cancel_keeps_the_session_retryable_when_another_edit_is_busy() {
     scene
         .document
         .edit_mode
-        .finish_layer_edit_error(token, "Canceled".into());
+        .finish_edit_error(token, "Canceled".into());
     scene.cancel_align_session(&ctx);
 
     assert!(!scene.tools.align.tool.is_armed());

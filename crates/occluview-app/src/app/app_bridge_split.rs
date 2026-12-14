@@ -479,7 +479,7 @@ impl SceneContext<'_> {
         let undoable = self.document.edit_mode.last_edit_undoable();
         let applied = apply_preview_to_scene(scene, preview.guard.target, &preview.result);
         let Ok(applied) = applied else {
-            let _ = self.document.edit_mode.finish_layer_edit_noop(token);
+            let _ = self.document.edit_mode.finish_edit_noop(token);
             self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-preview-stale"));
             return;
         };

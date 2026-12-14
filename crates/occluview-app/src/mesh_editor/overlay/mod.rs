@@ -20,6 +20,7 @@ pub(in crate::mesh_editor) use super::settings::{
 };
 
 mod controls;
+mod icon_cell;
 mod sections;
 mod session;
 

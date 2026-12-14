@@ -268,7 +268,7 @@ pub(super) fn commit_layer_edit(
             changed: false,
             status,
         } => {
-            let _ = document.edit_mode.finish_layer_edit_noop(token);
+            let _ = document.edit_mode.finish_edit_noop(token);
             scene_ui.status_message = Some(status);
         }
         LayerEditResolution::Failed { error, layer_label } => {
@@ -278,7 +278,7 @@ pub(super) fn commit_layer_edit(
             );
             let _ = document
                 .edit_mode
-                .finish_layer_edit_error(token, error.to_string());
+                .finish_edit_error(token, error.to_string());
             scene_ui.status_message = Some(summary.clone());
             let title = locale.tr(crate::i18n::message_id!("repair-edit-failed-title"));
             *app_error = Some(AppErrorDialog {

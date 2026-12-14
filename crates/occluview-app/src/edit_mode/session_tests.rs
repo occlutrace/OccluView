@@ -85,14 +85,14 @@ fn stale_completion_of_scene_edit_preserves_pending_history() {
 #[test]
 fn stale_completion_error_preserves_pending_history() {
     check_stale_completion(false, |controller, token, _| {
-        controller.finish_layer_edit_error(token, "outdated result".to_string())
+        controller.finish_edit_error(token, "outdated result".to_string())
     });
 }
 
 #[test]
 fn stale_completion_noop_preserves_pending_history() {
     check_stale_completion(false, |controller, token, _| {
-        controller.finish_layer_edit_noop(token)
+        controller.finish_edit_noop(token)
     });
 }
 
@@ -373,7 +373,7 @@ fn noop_finish_discards_snapshot_and_keeps_marks() {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(
-        controller.finish_layer_edit_noop(token),
+        controller.finish_edit_noop(token),
         BusyFinish::Applied
     );
     controller.sync_to_scene(&scene);
@@ -395,7 +395,7 @@ fn noop_finish_clears_busy_state() {
     };
     assert!(controller.is_busy());
     assert_eq!(
-        controller.finish_layer_edit_noop(token),
+        controller.finish_edit_noop(token),
         BusyFinish::Applied
     );
     assert!(!controller.is_busy());
@@ -489,7 +489,7 @@ fn oversized_snapshot_keeps_undo_redo_and_noop_does_not_displace_it() {
         .begin_layer_edit(&layer, EditModeCommand::CloseHoles)
         .expect("edit starts");
     assert_eq!(
-        controller.finish_layer_edit_noop(token),
+        controller.finish_edit_noop(token),
         BusyFinish::Applied
     );
     assert_eq!(controller.undo_layer_id(), Some(layer.id()));

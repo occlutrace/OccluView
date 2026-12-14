@@ -94,7 +94,7 @@ impl EditModeController {
         finish
     }
 
-    pub(crate) fn finish_layer_edit_error(
+    pub(crate) fn finish_edit_error(
         &mut self,
         token: EditSessionToken,
         message: String,
@@ -108,7 +108,7 @@ impl EditModeController {
     }
 
     /// Finish a busy op that changed nothing, discarding the pre-op snapshot.
-    pub(crate) fn finish_layer_edit_noop(&mut self, token: EditSessionToken) -> BusyFinish {
+    pub(crate) fn finish_edit_noop(&mut self, token: EditSessionToken) -> BusyFinish {
         let finish = self.state.finish_busy_success(token, false);
         if finish == BusyFinish::Applied {
             self.discard_pending_snapshot();

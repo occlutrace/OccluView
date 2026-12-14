@@ -69,7 +69,7 @@ pub(in crate::edit_mode) enum EditModeState {
     },
     /// A busy step failed; `layer` is known and the error is recoverable.
     Error {
-        layer: Option<LayerKey>,
+        layer: LayerKey,
         message: String,
         recoverable: bool,
     },
@@ -92,7 +92,7 @@ impl EditModeState {
             Self::ActiveClean { layer }
             | Self::ActiveDirty { layer }
             | Self::Busy { layer, .. } => Some(*layer),
-            Self::Error { layer, .. } => *layer,
+            Self::Error { layer, .. } => Some(*layer),
         }
     }
 
@@ -111,7 +111,7 @@ impl EditModeState {
     }
 
     #[cfg(test)]
-    pub(crate) fn mark_dirty(&mut self) -> bool {
+    pub(super) fn mark_dirty(&mut self) -> bool {
         let layer = match self {
             Self::ActiveClean { layer } | Self::ActiveDirty { layer } => *layer,
             _ => return false,
@@ -190,7 +190,7 @@ impl EditModeState {
         }
 
         *self = Self::Error {
-            layer: Some(layer),
+            layer,
             message,
             recoverable: true,
         };
@@ -198,7 +198,7 @@ impl EditModeState {
     }
 
     #[cfg(test)]
-    pub(crate) fn clear_error(&mut self) -> bool {
+    pub(super) fn clear_error(&mut self) -> bool {
         let Self::Error {
             layer, recoverable, ..
         } = *self
@@ -206,7 +206,7 @@ impl EditModeState {
             return false;
         };
         *self = if recoverable {
-            layer.map_or(Self::Inactive, |layer| Self::ActiveDirty { layer })
+            Self::ActiveDirty { layer }
         } else {
             Self::Inactive
         };

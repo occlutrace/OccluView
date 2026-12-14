@@ -462,7 +462,7 @@ impl SceneContext<'_> {
             let _ = self
                 .document
                 .edit_mode
-                .finish_layer_edit_error(token, "sculpt commit failed".to_string());
+                .finish_edit_error(token, "sculpt commit failed".to_string());
             false
         }
     }

@@ -256,7 +256,7 @@ fn commit_selection_plan(
         return SelectionBatchOutcome::refused(SelectionBatchRefusal::Busy);
     };
     if !edit_mode.last_edit_undoable() {
-        let _ = edit_mode.finish_layer_edit_noop(token);
+        let _ = edit_mode.finish_edit_noop(token);
         return SelectionBatchOutcome::refused(SelectionBatchRefusal::HistoryBudget);
     }
 
@@ -270,7 +270,7 @@ fn commit_selection_plan(
     for edit in planned {
         if !apply_planned_edit(&mut draft, edit) {
             // Stale-plan mismatch; the caller's scene is untouched.
-            let _ = edit_mode.finish_layer_edit_noop(token);
+            let _ = edit_mode.finish_edit_noop(token);
             return SelectionBatchOutcome::refused(SelectionBatchRefusal::StaleSelection);
         }
     }
@@ -344,7 +344,7 @@ fn apply_visible_close_holes(
         return Ok(SelectionBatchOutcome::refused(SelectionBatchRefusal::Busy));
     };
     if !edit_mode.last_edit_undoable() {
-        let _ = edit_mode.finish_layer_edit_noop(token);
+        let _ = edit_mode.finish_edit_noop(token);
         return Ok(SelectionBatchOutcome::refused(
             SelectionBatchRefusal::HistoryBudget,
         ));
@@ -354,7 +354,7 @@ fn apply_visible_close_holes(
     let mut draft = scene.clone();
     for edit in planned {
         if !apply_planned_edit(&mut draft, edit) {
-            let _ = edit_mode.finish_layer_edit_noop(token);
+            let _ = edit_mode.finish_edit_noop(token);
             return Ok(SelectionBatchOutcome::refused(
                 SelectionBatchRefusal::StaleSelection,
             ));

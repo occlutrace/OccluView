@@ -60,7 +60,7 @@ fn busy_failure_enters_recoverable_error_for_matching_token() {
     assert!(matches!(
         state,
         EditModeState::Error {
-            layer: Some(active),
+            layer: active,
             recoverable: true,
             ..
         } if active == layer
