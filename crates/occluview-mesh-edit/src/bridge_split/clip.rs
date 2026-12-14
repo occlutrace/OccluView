@@ -446,8 +446,8 @@ fn intersection_key(
     }
 }
 
-/// Disc radius spanning every clipped slab polygon: the largest radial extent of the
-/// clipped slabs from the disc axis plus half the kerf clamped to a fixed margin range.
+/// Disc radius covering every clipped slab polygon: largest radial distance from the
+/// request center along the separator normal, plus `(kerf_mm / 2).clamp(0.01, 0.25)` millimeters.
 fn required_disc_radius(
     mesh: &MeshEditBuffers,
     request: NormalizedBridgeSplitRequest,
