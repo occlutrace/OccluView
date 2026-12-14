@@ -101,6 +101,7 @@ impl Search<'_> {
         self.control.checkpoint(self.settings.wall_limit)
     }
 
+    /// Seating stop reason for a checkpoint stop: `Cancelled` or `Deadline`.
     fn seating_ended(&self) -> Option<RefinementTermination> {
         self.ended().map(|done| {
             if done == Completion::Cancelled {
@@ -111,6 +112,7 @@ impl Search<'_> {
         })
     }
 
+    /// Express a world-frame pose in the work frame.
     fn to_work(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -119,6 +121,7 @@ impl Search<'_> {
         )
     }
 
+    /// Express a work-frame pose in the world frame.
     fn to_world(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
