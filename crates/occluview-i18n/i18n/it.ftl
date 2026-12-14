@@ -283,8 +283,8 @@ repair-toast-welded = { $count ->
    *[other] saldati { $count } vertici
 }
 repair-toast-slivers = { $count ->
-    [one] rimossa { $count } degenere
-   *[other] rimosse { $count } degeneri
+    [one] rimossa { $count } faccia degenere
+   *[other] rimosse { $count } facce degeneri
 }
 repair-toast-duplicate-faces = { $count ->
     [one] { $count } faccia duplicata
@@ -399,7 +399,7 @@ meshedit-cell-separate-hint = Dividi la zona in una mesh per parte connessa
 meshedit-cell-close-holes = Chiudi i buchi
 meshedit-cell-close-holes-hint = Chiudi solo con le facce vicine marcate. I bordi restano aperti.
 meshedit-sculpt-addremove = Aggiungi / Rimuovi  [1]
-meshedit-sculpt-addremove-hint = Costruisci trascinando; Shift scava. Ctrl/⌘+Shift attenua i piccoli dettagli della superficie. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 1.
+meshedit-sculpt-addremove-hint = Aggiungi materiale trascinando; Shift scava. Ctrl/⌘+Shift attenua i piccoli dettagli della superficie. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 1.
 meshedit-sculpt-smooth = Leviga  [2]
 meshedit-sculpt-smooth-hint = Rilassa trascinando; Shift rafforza la levigatura. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 2.
 meshedit-section-sculpt-tip = Punta
@@ -542,8 +542,8 @@ align-status-moved = Punto spostato
 align-status-wrong-scan = Questa scansione non è della coppia — Pulisci e ricomincia
 align-status-one-scan = Una delle scansioni
 align-status-place-first = Prima un punto per scansione
-align-status-scaled = Questa scansione ha un placement scalato, non allineabile
-align-status-pose-refused = Fit finito, ma la sua scansione non c’è più
+align-status-scaled = Questa scansione ha una posa scalata, non allineabile
+align-status-pose-refused = Adattamento finito, ma la sua scansione non c’è più
 align-status-worker-unavailable = Il worker di allineamento si è fermato — riavvia lo strumento
 align-fit-busy = Un adattamento è già in corso — la finestra si sblocca al termine
 align-status-measure-dropped = Misura scartata — il pennello ha i colori
@@ -767,7 +767,7 @@ bridge-err-unusable = Senza risultato utile. Mesh originale intatta.
 
 align-session-canceled = Allineamento annullato — tutto torna indietro (Ctrl+Z lo riporta)
 align-session-closed = Allineamento chiuso
-align-session-closed-running = Allineamento chiuso — un fit girava ed è stato mollato, tutto come lo vedevi
+align-session-closed-running = Allineamento chiuso — un adattamento era in corso ed è stato scartato, tutto come lo vedevi
 align-session-kept = Allineamento tenuto — esporta la scansione per scriverlo
 
 recent-clear = Pulisci recenti
@@ -883,7 +883,7 @@ align-job-refine = Rifinisco…
 align-job-measure = Misuro…
 align-markings-dropped = Marcature mollate — la superficie è cambiata dopo
 
-## Worker-built align failures.
+## Align failures and status lines.
 
 align-fail-no-surface-fixed = La scansione fissa non ha superficie utile
 align-fail-no-surface-moving = La scansione mobile non ha superficie utile
