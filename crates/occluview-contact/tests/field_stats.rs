@@ -182,6 +182,48 @@ fn flattening_collapses_a_patch_to_its_peak() {
 }
 
 #[test]
+fn flattening_collapses_a_patch_on_the_antagonist_too() {
+    let subject = plate(1.0, 1.0, 4, 4, 0.0, false);
+    let stepped = Mesh::new(
+        &[
+            [-0.5, 0.0, -0.05],
+            [-0.5, 1.0, -0.05],
+            [0.0, 0.0, -0.10],
+            [0.0, 1.0, -0.10],
+            [0.5, 0.0, -0.05],
+            [0.5, 1.0, -0.05],
+        ],
+        &[0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4],
+    );
+    let plain = field(&subject, &stepped);
+    assert_eq!(
+        distinct(&plain.antagonist_signed_mm).len(),
+        2,
+        "two depths before flattening"
+    );
+
+    let flattened = field_with(
+        &subject,
+        &stepped,
+        ContactSettings {
+            flatten_patches: true,
+            ..ContactSettings::default()
+        },
+    );
+    let peaks = distinct(&flattened.antagonist_signed_mm);
+    assert_eq!(
+        peaks.len(),
+        1,
+        "one patch must read one depth on the antagonist: {peaks:?}"
+    );
+    assert!(
+        (peaks[0] + 0.1).abs() < 1e-4,
+        "the antagonist patch collapsed to its deepest vertex, not its shallowest: {}",
+        peaks[0]
+    );
+}
+
+#[test]
 fn flattening_a_lone_vertex_changes_nothing() {
     let subject = Mesh::new(
         &[[-5.0, 0.0, 0.0], [0.0, 0.0, 0.0], [5.0, 0.0, 0.0]],

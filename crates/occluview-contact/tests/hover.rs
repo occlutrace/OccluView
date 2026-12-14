@@ -3,8 +3,8 @@
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use occluview_contact::{
-    format_contact_value, interpolate_field_at_triangle, is_no_contact, ContactReading,
-    ContactReadingKind, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM,
+    interpolate_field_at_triangle, is_no_contact, ContactReading, ContactReadingKind,
+    FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM,
 };
 
 #[test]
@@ -19,11 +19,19 @@ fn penetration_starts_only_deeper_than_the_epsilon() {
 fn a_reading_carries_its_side_of_touch() {
     let penetration = ContactReading::from_signed_mm(-0.082).expect("a measured vertex");
     assert_eq!(penetration.kind, ContactReadingKind::Penetration);
-    assert_eq!(format_contact_value(penetration.magnitude_mm), "82 µm");
+    assert_eq!(
+        penetration.magnitude_mm,
+        f64::from(0.082_f32),
+        "the magnitude is the widened f32 value"
+    );
 
     let gap = ContactReading::from_signed_mm(0.15).expect("a measured vertex");
     assert_eq!(gap.kind, ContactReadingKind::Gap);
-    assert_eq!(format_contact_value(gap.magnitude_mm), "150 µm");
+    assert_eq!(
+        gap.magnitude_mm,
+        f64::from(0.15_f32),
+        "the magnitude is the widened f32 value"
+    );
 
     let touching = ContactReading::from_signed_mm(-0.000_5).expect("a measured vertex");
     assert_eq!(touching.kind, ContactReadingKind::Gap);
@@ -81,6 +89,18 @@ fn a_nonfinite_barycentric_weight_is_skipped() {
     assert!(
         (blended + 0.05).abs() < 1e-6,
         "the NaN weight must not enter the blend: {blended}"
+    );
+}
+
+#[test]
+fn an_unmeasured_corner_with_zero_weight_does_not_enter_the_blend() {
+    let values = [NO_CONTACT_MM, -0.1_f32, 0.0];
+    let indices = [0_u32, 1, 2];
+    let blended = interpolate_field_at_triangle(&values, &indices, 0, [0.0, 0.5, 0.5])
+        .expect("two corners are measured");
+    assert!(
+        (blended + 0.05).abs() < 1e-6,
+        "an unmeasured corner with no weight must not enter as the sentinel: {blended}"
     );
 }
 
