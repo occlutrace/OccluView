@@ -592,9 +592,6 @@ impl SceneContext<'_> {
                 self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
             }
             reset
-        } else if queued_after_current {
-            self.document.load_queue_camera_reset = LoadQueueCameraReset::WhenQueueDrains;
-            self.render.camera.is_none()
         } else {
             self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
             self.persistence.settings.frame_scene_on_open
