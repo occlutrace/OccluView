@@ -1,9 +1,10 @@
 //! Orthographic cut-view cameras fitted to the cross-section; not steerable.
 
-use crate::camera::GpuCamera;
-use crate::clipping::ClipPlane;
 use glam::Vec3;
 use occluview_core::Aabb;
+
+use crate::camera::GpuCamera;
+use crate::clipping::ClipPlane;
 
 /// Orthographic camera along the normal at the bbox center, framed to the section.
 #[must_use]
@@ -24,11 +25,7 @@ pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     let eye_standoff = half_diag * 4.0;
     let eye = center - normal * eye_standoff;
 
-    let up = if normal.dot(Vec3::Y).abs() < 0.9 {
-        Vec3::Y
-    } else {
-        Vec3::Z
-    };
+    let up = slice_up_hint(normal);
 
     let view = glam::camera::rh::view::look_at_mat4(eye, center, up);
     let half_extent = half_diag * 1.2;

@@ -13,7 +13,8 @@ pub enum RenderError {
     /// A GPU readback did not finish before its deadline; retryable under load.
     #[error("offscreen GPU readback timed out after {timeout:?}")]
     ReadbackTimeout {
-        /// The requested wait, not elapsed time; `ZERO` means already passed.
+        /// The requested wait, not elapsed time; `ZERO` for an absolute deadline
+        /// (`RenderDeadline::at`) or a requested wait of zero.
         timeout: Duration,
     },
 
@@ -26,14 +27,6 @@ pub enum RenderError {
 mod tests {
     use super::*;
 
-    fn variant_name(error: &RenderError) -> &'static str {
-        match error {
-            RenderError::Surface(_) => "Surface",
-            RenderError::ReadbackTimeout { .. } => "ReadbackTimeout",
-            RenderError::NoAdapter => "NoAdapter",
-        }
-    }
-
     #[test]
     fn every_render_error_variant_renders_an_operator_message() {
         let variants = [
@@ -44,7 +37,6 @@ mod tests {
             RenderError::NoAdapter,
         ];
         for variant in &variants {
-            assert!(!variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
