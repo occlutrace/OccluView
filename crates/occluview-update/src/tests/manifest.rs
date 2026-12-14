@@ -1,5 +1,5 @@
 use super::support::{serve_once, sign, test_keypair};
-use crate::download::{agent, check_with, fetch_bytes, parse_version};
+use crate::download::{check_with, fetch_bytes, metadata_agent, parse_version};
 use crate::{Manifest, UpdateError, MANIFEST_SCHEMA, PLATFORM, PUBLISHED_PLATFORMS};
 
 #[test]
@@ -124,13 +124,13 @@ fn a_manifest_declaring_a_newer_schema_is_refused() {
 fn manifest_fetch_accepts_the_limit_and_rejects_larger_bodies() {
     let at_limit = serve_once(b"abc".to_vec(), "/at-limit");
     assert_eq!(
-        fetch_bytes(&agent(), &at_limit, 3).expect("body at limit"),
+        fetch_bytes(&metadata_agent(), &at_limit, 3).expect("body at limit"),
         b"abc"
     );
 
     let over_limit = serve_once(b"abcd".to_vec(), "/over-limit");
     assert!(matches!(
-        fetch_bytes(&agent(), &over_limit, 3),
+        fetch_bytes(&metadata_agent(), &over_limit, 3),
         Err(UpdateError::Http(_))
     ));
 }

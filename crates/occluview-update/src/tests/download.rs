@@ -1,7 +1,7 @@
 use super::support::{serve_once, sign, test_keypair};
 use crate::download::{
-    agent, artifact_agent, check_with, download_with, read_artifact, sha256_hex, stream_and_verify,
-    ArtifactVerification,
+    artifact_agent, check_with, download_with, metadata_agent, read_artifact, sha256_hex,
+    stream_and_verify, ArtifactVerification,
 };
 use crate::{AvailableUpdate, PlatformArtifact, UpdateError, MAX_ARTIFACT_BYTES, METADATA_TIMEOUT};
 
@@ -17,7 +17,7 @@ fn artifact_download_is_not_capped_by_the_manifest_timeout() {
         "512 MiB at 300 kB/s is about 30 minutes"
     );
     assert_eq!(
-        agent().config().timeouts().global,
+        metadata_agent().config().timeouts().global,
         Some(METADATA_TIMEOUT),
         "the manifest agent keeps its metadata bound"
     );

@@ -5,8 +5,8 @@
 //! and offers a release only when it has higher semver precedence than the
 //! running build. [`download_update`] streams the artifact for [`PLATFORM`]
 //! under a fixed byte cap, checks its SHA-256 and signature, and renames it into
-//! place only when both match. [`verify_installer`] repeats those checks on the
-//! stored file before [`launch_installer`] hands it to the OS.
+//! place only when both match. [`verify_and_launch_installer`] repeats those
+//! checks on the stored file, then hands it to the OS.
 //!
 //! The shipped agent refuses plain HTTP, including redirect hops, and nothing is
 //! installed without an explicit call to the handoff. The `_with` variants take

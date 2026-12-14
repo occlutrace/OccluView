@@ -44,7 +44,7 @@ pub fn check_with(
     pubkeys: &[&str],
     current_version: &str,
 ) -> Result<Option<AvailableUpdate>, UpdateError> {
-    let agent = agent();
+    let agent = metadata_agent();
     let manifest_bytes = fetch_bytes(&agent, manifest_url, MAX_MANIFEST_BYTES)?;
     let signature = fetch_bytes(&agent, manifest_sig_url, MAX_SIGNATURE_BYTES)?;
     verify_signature(pubkeys, &manifest_bytes, &signature)?;
@@ -286,14 +286,15 @@ fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
         .timeout_connect(Some(METADATA_TIMEOUT))
         .timeout_recv_response(Some(METADATA_TIMEOUT))
         .max_redirects(5)
-        // HTTPS only, including redirect hops, so neither request can be downgraded.
+        // HTTPS only, including redirect hops. Unit tests allow loopback HTTP; the
+        // shipped build is covered by tests/plain_http_refused.rs.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
     ureq::Agent::new_with_config(config)
 }
 
-pub(super) fn agent() -> ureq::Agent {
+pub(super) fn metadata_agent() -> ureq::Agent {
     agent_with_timeout(METADATA_TIMEOUT)
 }
 
