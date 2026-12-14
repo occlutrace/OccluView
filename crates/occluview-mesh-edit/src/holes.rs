@@ -1,4 +1,8 @@
-//! Hole filling: walk boundary rims, cap the admitted ones, and report skips.
+//! Hole filling: walk boundary rims, cap the admitted ones, and report skips. Vocabulary:
+//! boundary loop: closed chain of directed edges with no reverse; rim: loop in ring order;
+//! cap: triangles and vertices added to close one rim; selection: per-triangle mask; scan
+//! border: outer rim kept open by `protect_scan_border`; dangling triangle: no reverse edge
+//! on all three sides, or two sides and a needle triangle.
 
 mod cap_emit;
 mod report;

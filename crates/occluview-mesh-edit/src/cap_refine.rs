@@ -1,4 +1,4 @@
-//! Cap refinement: interior vertices for a rim-only cap; rim vertices and edges never move.
+//! Cap refinement: interior vertices for a rim-only cap; rim vertices and edges do not change.
 
 use std::collections::BTreeSet;
 
@@ -34,7 +34,7 @@ pub(super) struct RefinedCap {
     pub(super) generated: Vec<EditVertex>,
     /// Split endpoints for `generated[i]`, both with a smaller local index.
     pub(super) parents: Vec<[usize; 2]>,
-    /// Level snapshots from the repaired fan to the final triangulation.
+    /// Level snapshots from the repaired cap to the final triangulation.
     pub(super) levels: Vec<CapLevel>,
 }
 
@@ -78,7 +78,7 @@ pub(super) fn refine_cap(
     patch.scale = scale;
     patch.rescale_for_budget(rim_len, &initial);
 
-    // Repair the fan to Delaunay before splitting; the edge map stays live.
+    // Repair the initial cap to Delaunay before splitting; the edge map stays live.
     let mut cap_mesh = CapMesh::with_taken(initial, taken.clone());
     let all_edges: BTreeSet<(usize, usize)> = cap_mesh.edges_sorted().into_iter().collect();
     patch.repair(&mut cap_mesh, all_edges);
@@ -232,7 +232,7 @@ impl CapPatch {
         if !factor.is_finite() {
             return;
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "factor is finite and capped at f32::MAX")]
         let factor = factor.min(f64::from(f32::MAX)) as f32;
         for s in &mut self.scale {
             *s *= factor;

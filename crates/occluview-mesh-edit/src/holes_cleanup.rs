@@ -248,7 +248,7 @@ fn weld_boundary_vertices(
     (remap, welded)
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "grid cell indices saturate to the i64 range")]
 fn grid_cell(p: Vec3, tol: f32) -> [i64; 3] {
     [
         (p.x / tol).floor() as i64,
