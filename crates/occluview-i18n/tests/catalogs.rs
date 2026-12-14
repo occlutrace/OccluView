@@ -1487,3 +1487,27 @@ fn italian_alignment_status_uses_adattamento_not_fit() {
         }
     }
 }
+
+#[test]
+fn brazilian_through_selection_names_hidden_faces() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("meshedit-cell-through-hint")
+        .expect("message is present");
+    assert!(text.contains("faces ocultas"), "{text}");
+    assert!(!text.contains("incluindo ocultos"), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_sculpt_add_remove_hint_names_the_material() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("meshedit-sculpt-addremove-hint")
+        .expect("message is present");
+    assert!(italian.contains("materiale"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("meshedit-sculpt-addremove-hint")
+        .expect("message is present");
+    assert!(brazilian.contains("material"), "{brazilian}");
+}

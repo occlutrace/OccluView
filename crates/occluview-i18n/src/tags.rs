@@ -198,6 +198,14 @@ mod tests {
     }
 
     #[test]
+    fn colon_separated_members_are_tried_in_order() {
+        assert_eq!(resolve(&["pt-PT:de-DE"]), "de");
+        assert_eq!(resolve(&["zh-Hant:ja-JP"]), "ja");
+        assert_eq!(resolve(&["de-DE:ja-JP"]), "de");
+        assert_eq!(resolve(&["pt-PT", "zh-Hant:fr-CA"]), "fr");
+    }
+
+    #[test]
     fn manual_override_validation() {
         assert_eq!(validate_explicit("auto"), None);
         assert_eq!(validate_explicit("ru"), Some("ru"));

@@ -399,7 +399,7 @@ meshedit-cell-separate-hint = Dividi la zona in una mesh per parte connessa
 meshedit-cell-close-holes = Chiudi i buchi
 meshedit-cell-close-holes-hint = Chiudi solo con le facce vicine marcate. I bordi restano aperti.
 meshedit-sculpt-addremove = Aggiungi / Rimuovi  [1]
-meshedit-sculpt-addremove-hint = Costruisci trascinando; Shift scava. Ctrl/⌘+Shift attenua i piccoli dettagli della superficie. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 1.
+meshedit-sculpt-addremove-hint = Aggiungi materiale trascinando; Shift scava. Ctrl/⌘+Shift attenua i piccoli dettagli della superficie. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 1.
 meshedit-sculpt-smooth = Leviga  [2]
 meshedit-sculpt-smooth-hint = Rilassa trascinando; Shift rafforza la levigatura. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 2.
 meshedit-section-sculpt-tip = Punta
@@ -883,7 +883,7 @@ align-job-refine = Rifinisco…
 align-job-measure = Misuro…
 align-markings-dropped = Marcature mollate — la superficie è cambiata dopo
 
-## Worker-built align failures.
+## Align failures and status lines.
 
 align-fail-no-surface-fixed = La scansione fissa non ha superficie utile
 align-fail-no-surface-moving = La scansione mobile non ha superficie utile

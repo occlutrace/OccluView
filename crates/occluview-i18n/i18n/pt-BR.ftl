@@ -382,7 +382,7 @@ meshedit-cell-object-hint = Clique num objeto inteiro de STL multipartes · Shif
 meshedit-cell-surface = Superfície
 meshedit-cell-surface-hint = Marcar só a superfície frontal visível
 meshedit-cell-through = Através
-meshedit-cell-through-hint = Marcar através da malha, incluindo ocultos
+meshedit-cell-through-hint = Marcar através da malha, incluindo as faces ocultas
 meshedit-cell-all = Tudo
 meshedit-cell-all-hint = Marcar todas as faces (Ctrl+A)
 meshedit-cell-none = Nada
@@ -400,7 +400,7 @@ meshedit-cell-separate-hint = Dividir a região em uma malha por parte conexa
 meshedit-cell-close-holes = Fechar buracos
 meshedit-cell-close-holes-hint = Fechar buracos só com as faces vizinhas marcadas. As bordas do escaneamento ficam abertas.
 meshedit-sculpt-addremove = Adicionar / Remover  [1]
-meshedit-sculpt-addremove-hint = Depositar arrastando; Shift escava. Ctrl/⌘+Shift suaviza pequenos detalhes da superfície. Shift+roda redimensiona, Ctrl+roda muda a força. Tecla: 1.
+meshedit-sculpt-addremove-hint = Depositar material arrastando; Shift escava. Ctrl/⌘+Shift suaviza pequenos detalhes da superfície. Shift+roda redimensiona, Ctrl+roda muda a força. Tecla: 1.
 meshedit-sculpt-smooth = Suavizar  [2]
 meshedit-sculpt-smooth-hint = Relaxar arrastando; Shift reforça o alisamento. Shift+roda redimensiona, Ctrl+roda muda a força. Tecla: 2.
 meshedit-section-sculpt-tip = Ponta
@@ -884,7 +884,7 @@ align-job-refine = Refinando…
 align-job-measure = Medindo…
 align-markings-dropped = Marcas soltas — a superfície mudou depois
 
-## Worker-built align failures.
+## Align failures and status lines.
 
 align-fail-no-surface-fixed = O escaneamento fixo não tem superfície útil
 align-fail-no-surface-moving = O escaneamento móvel não tem superfície útil
