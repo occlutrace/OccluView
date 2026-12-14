@@ -184,6 +184,37 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
 }
 
 #[test]
+fn prepared_scene_refuses_wireframe_without_stored_wireframe_indices() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }]);
+
+    let updated = prepared.update(
+        offscreen.renderer(),
+        &[PreparedSceneUpdate {
+            topology: PreparedSceneTopology::from_mesh(&mesh),
+            uniform,
+            visible: true,
+            wireframe: true,
+            contact: None,
+        }],
+    );
+
+    assert!(
+        !updated,
+        "enabling wireframe on an entry prepared without line indices must rebuild the scene"
+    );
+}
+
+#[test]
 fn prepared_viewport_can_draw_selection_overlay_after_base_scene() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
