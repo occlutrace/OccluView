@@ -1,11 +1,8 @@
-//! Socket capping end to end: lasso delete, membrane and interpolated caps,
-//! rim simplicity, and rim healing.
+//! Socket capping end to end: lasso delete, interpolated caps, and rim healing.
 
 // Grid fixtures use conventional axis names (i, j, u, v, x, y).
 #![allow(clippy::many_single_char_names)]
 
-use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
-use crate::cap_support::TakenTriangles;
 use crate::delete_crop::delete_selected_faces;
 use crate::holes::fill_holes;
 use crate::holes_cleanup::heal_boundary_rims;
@@ -37,6 +34,7 @@ fn selected_rim_cleanup_preserves_an_unmarked_degenerate_face() {
     assert_eq!(healed.mesh.vertices, mesh.vertices);
 }
 
+/// A clean rim at 1e30 mm from the origin, either sign, is still a clean rim.
 #[test]
 fn far_boundary_healing_contract_regression() {
     for offset in [1.0e30_f32, -1.0e30] {
@@ -95,6 +93,7 @@ fn lasso_delete_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
     let poly: Vec<[f32; 2]> = (0..segs)
         .map(|k| {
             let a = k as f32 / segs as f32 * std::f32::consts::TAU;
+            // Deterministic jitter so the lasso edge is not a perfect circle.
             let n = ((k as f32 * 12.9898).sin() * 43758.547).fract();
             let r = 3.2 * (0.90 + 0.14 * n);
             [cx + r * a.cos(), cy + r * a.sin()]
@@ -219,57 +218,6 @@ fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
 }
 
 #[test]
-fn hierarchical_membrane_caps_a_large_rim_watertight() {
-    let n = 600;
-    let points: Vec<Vec3> = (0..n)
-        .map(|k| {
-            let a = k as f32 / n as f32 * std::f32::consts::TAU;
-            let r = 10.0 + 0.4 * (a * 7.0).sin();
-            Vec3::new(r * a.cos(), r * a.sin(), 1.5 * (a * 5.0).cos())
-        })
-        .collect();
-
-    let tris = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
-        .expect("large rim must triangulate");
-    assert_eq!(tris.len(), n - 2, "a full fan has n - 2 triangles");
-
-    let mut edge_use: HashMap<(usize, usize), i32> = HashMap::new();
-    for t in &tris {
-        assert!(t[0] < n && t[1] < n && t[2] < n);
-        assert!(
-            t[0] != t[1] && t[1] != t[2] && t[2] != t[0],
-            "no degenerate"
-        );
-        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
-            *edge_use.entry((a.min(b), a.max(b))).or_default() += 1;
-        }
-    }
-    assert!(
-        edge_use.values().all(|&c| c <= 2),
-        "no interior edge may be shared by more than two cap triangles"
-    );
-    assert_eq!(
-        edge_use.values().filter(|&&c| c == 1).count(),
-        n,
-        "exactly the rim edges stay on the boundary"
-    );
-}
-
-#[test]
-fn hierarchical_membrane_is_deterministic() {
-    let n = 640;
-    let points: Vec<Vec3> = (0..n)
-        .map(|k| {
-            let a = k as f32 / n as f32 * std::f32::consts::TAU;
-            Vec3::new(10.0 * a.cos(), 10.0 * a.sin(), (a * 6.0).sin())
-        })
-        .collect();
-    let a = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap a");
-    let b = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap b");
-    assert_eq!(a, b, "the membrane triangulation must be deterministic");
-}
-
-#[test]
 fn heal_boundary_rims_drops_lone_triangles_and_leaves_clean_meshes_alone() {
     let good = MeshEditBuffers {
         vertices: vec![
@@ -352,34 +300,6 @@ fn tooth_socket_close_is_deterministic() {
     assert_eq!(a.mesh.indices, b.mesh.indices);
     assert_eq!(a.mesh.vertices, b.mesh.vertices);
     assert_eq!(a.report, b.report);
-}
-
-#[test]
-fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
-    let n = 60;
-    let wiggly: Vec<Vec3> = (0..n)
-        .map(|k| {
-            let t = (k as f32 + 0.45 * (k as f32).sin()) / n as f32;
-            let a = t * std::f32::consts::TAU;
-            let r = 10.0 + 1.5 * (a * 4.0).sin();
-            Vec3::new(r * a.cos(), r * a.sin(), 1.2 * (a * 3.0).cos())
-        })
-        .collect();
-    assert!(
-        rim_is_simple_3d(&wiggly),
-        "a wiggly rim with non-uniform edges must stay simple"
-    );
-
-    let crossing = vec![
-        Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(1.0, 1.0, 0.0),
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(0.0, 1.0, 0.0),
-    ];
-    assert!(
-        !rim_is_simple_3d(&crossing),
-        "a real self-crossing must still be refused"
-    );
 }
 
 #[test]

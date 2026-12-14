@@ -53,7 +53,7 @@ unsafe extern "system" fn preview_window_proc(
     )
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one arm per window message")]
 unsafe fn preview_window_proc_body(
     hwnd: HWND,
     message: u32,
@@ -229,7 +229,7 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
     }
 }
 
-#[allow(clippy::cast_sign_loss)]
+#[expect(clippy::cast_sign_loss, reason = "LPARAM packs two signed coordinates")]
 fn point_from_lparam(lparam: LPARAM) -> POINT {
     let bits = lparam.0 as u32;
     POINT {

@@ -103,7 +103,10 @@ impl SculptSession {
         self.raycast_visible_with_normal_inner(orig, dir, constraints, true, cancel)
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the DDA walk, exact fallback and normal reconstruction share one ray setup"
+    )]
     fn raycast_visible_with_normal_inner<C: Cancellation>(
         &mut self,
         orig: DVec3,

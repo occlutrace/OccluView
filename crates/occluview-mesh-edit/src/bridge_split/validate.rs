@@ -9,7 +9,7 @@ use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshE
 
 #[derive(Copy, Clone, Debug)]
 pub(super) struct NormalizedBridgeSplitRequest {
-    pub(super) center: glam::DVec3,
+    pub(super) center: DVec3,
     pub(super) normal: glam::DVec3,
     pub(super) kerf_mm: f64,
     pub(super) disc_radius_mm: f64,
@@ -25,7 +25,8 @@ pub(super) struct PreparedBridgeSplit {
 /// Validate that one separator-disc request targets a single closed, oriented, manifold mesh.
 ///
 /// # Errors
-/// Returns [`BridgeSplitError`] for unsupported, malformed, open, non-manifold or disconnected input.
+/// Returns [`BridgeSplitError`] for an invalid request, unsupported, empty, malformed,
+/// degenerate, open, non-manifold or disconnected input.
 pub fn validate_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -46,7 +47,8 @@ pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), 
 /// Returns the edge-connected component count.
 ///
 /// # Errors
-/// Returns [`BridgeSplitError`] for malformed, empty, open, non-manifold or misoriented geometry.
+/// Returns [`BridgeSplitError`] for unsupported, malformed, empty, degenerate, open,
+/// non-manifold or misoriented geometry.
 pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, BridgeSplitError> {
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if mesh.indices.is_empty() {
@@ -57,6 +59,9 @@ pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, Bridg
     Ok(components)
 }
 
+/// Validate a closed target mesh and its request; returns the normalized request
+/// and the canonical topology for clipping (indexed when closed and manifold,
+/// position-welded otherwise).
 pub(super) fn prepare_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -251,6 +256,8 @@ pub(super) fn validate_output(
         })
 }
 
+/// Check that the gap between the two parts reaches `kerf_mm` within a position
+/// tolerance. Precondition: `request` was accepted by `normalize_request`.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,

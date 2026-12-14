@@ -3,7 +3,7 @@ use glam::{DVec3, Vec3};
 const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
 /// Pair comparisons one rim test may spend; exhaustion counts as not simple.
-const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 20_000_000;
+const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 200_000_000;
 
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
@@ -79,4 +79,16 @@ fn segment_distance(a0: DVec3, a1: DVec3, b0: DVec3, b1: DVec3) -> f64 {
         }
     };
     ((a0 + dir_a * param_a) - (b0 + dir_b * param_b)).length()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RIM_SIMPLICITY_PAIR_BUDGET;
+    use super::super::MAX_RIM_EDGES_HIERARCHICAL;
+
+    #[test]
+    fn simplicity_budget_covers_the_hierarchical_rim_ceiling() {
+        let n = MAX_RIM_EDGES_HIERARCHICAL as u64;
+        assert!((n - 1) * (n - 2) / 2 - 1 <= RIM_SIMPLICITY_PAIR_BUDGET);
+    }
 }

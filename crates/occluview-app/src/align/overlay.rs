@@ -13,6 +13,7 @@ use crate::measure::measure_draw;
 use crate::ui::ui_theme;
 use crate::viewer::project_world_to_viewport;
 
+/// Pair marker radius, in pixels.
 const MARKER_RADIUS_PX: f32 = 6.0;
 
 fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
@@ -23,12 +24,15 @@ fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
     }
 }
 
+/// One frame of pair painting: camera, viewport, and the pair state to draw.
 pub(crate) struct PairPaint<'a> {
     pub(crate) camera: &'a Camera,
     pub(crate) viewport_rect: egui::Rect,
     pub(crate) scene: &'a Scene,
     pub(crate) tool: &'a AlignTool,
+    /// Pair indices the fit rejected.
     pub(crate) rejected: &'a [u32],
+    /// Pointer position while the pending point waits for its partner.
     pub(crate) hover: Option<egui::Pos2>,
 }
 
@@ -97,7 +101,12 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
     painter.circle_stroke(
         centre,
         radius_px,
-        egui::Stroke::new(1.1_f32, ui_theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.5)),
+        egui::Stroke::new(
+            1.1_f32,
+            ui_theme::ThemeTokens::from_painter(painter)
+                .accent()
+                .gamma_multiply(0.5),
+        ),
     );
     measure_draw::anchor_dot(painter, centre);
 }
@@ -142,8 +151,12 @@ fn marker(
     );
 }
 
+/// Swatches drawn across the legend bar.
 const LEGEND_STEPS: usize = 64;
 
+/// Value at `step` of `steps` along the legend bar, in mm; `steps` below 2 are read as 2.
+/// Magnitude runs from zero to `scale_mm`, signed from `-scale_mm` to `+scale_mm`. The
+/// painted magnitude bar starts at `min_mm` instead.
 pub(crate) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_mm: f64) -> f64 {
     #[allow(clippy::cast_precision_loss)]
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
@@ -171,6 +184,8 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
+/// Color of one legend step. With a scale at or below zero there is no gradation: each
+/// step takes the exact-zero color or an infinite end.
 pub(crate) fn legend_color_at(
     step: usize,
     steps: usize,
@@ -262,7 +277,7 @@ pub(crate) fn paint_legend(
     no_data_key(ui, locale);
 }
 
-/// Grey swatch and label: no data, a bridge on one arch only.
+/// Grey swatch and label for vertices with no opposing surface within reach.
 fn no_data_key(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) {
     const SWATCH: f32 = 9.0;
 

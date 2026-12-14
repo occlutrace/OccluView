@@ -29,7 +29,11 @@ pub(super) fn seeded_mesh(seed: u64) -> Mesh {
     let triangles = usize::from(rng.next_bytes()[4] % 4) + 1;
     let mut vertices = Vec::new();
     for _ in 0..triangles {
-        let origin = glam::Vec3::new(rng.unit_fraction(), rng.unit_fraction(), rng.unit_fraction()) * scale;
+        let origin = glam::Vec3::new(
+            rng.unit_fraction(),
+            rng.unit_fraction(),
+            rng.unit_fraction(),
+        ) * scale;
         for offset in [glam::Vec3::ZERO, glam::Vec3::X, glam::Vec3::Y] {
             let color = rng.next_bytes();
             vertices.push(

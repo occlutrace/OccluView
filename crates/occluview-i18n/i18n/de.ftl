@@ -39,7 +39,6 @@ error-add-title = Datei kann nicht hinzugefügt werden
 ## Help surface. Mouse buttons keep LMB/RMB/MMB. Key names use this catalog's spelling.
 
 help-title = Tastatur- und Maussteuerung
-help-subtitle = Die Referenz entspricht den derzeit in OccluView verfügbaren Steuerelementen.
 help-close = Schließen
 
 help-basic-tools = Bearbeiten / Ausrichten / Schnittansicht
@@ -213,8 +212,6 @@ mesh-export-failed-summary = Ebene konnte nicht exportiert werden: { $detail }
 
 repair-title = Netzreparatur
 repair-clean-headline = Nichts zu reparieren — Netz ist sauber
-repair-copy-details = Details kopieren
-repair-copy-tooltip = Vollständigen Bericht in die Zwischenablage kopieren
 repair-line-welded = { $count ->
     [one] { $grouped } doppelten Vertex verschweißt
    *[other] { $grouped } doppelte Vertices verschweißt
@@ -372,7 +369,6 @@ scene-menu-fit = Ansicht einpassen
 meshedit-tab-edit = Netzbearbeitung
 meshedit-tab-sculpt = Sculpting
 meshedit-cancel-session = Sitzung abbrechen (Änderungen werden verworfen)
-meshedit-header-edit = Netzbearbeitung
 meshedit-section-selection = Auswahl
 meshedit-section-edit-selection = Auswahl bearbeiten
 meshedit-section-close-holes = Löcher schließen
@@ -438,7 +434,6 @@ meshedit-session-done-hint = Änderungen übernehmen und Editor schließen
 
 ## Align Scans window.
 
-align-title = Scans ausrichten
 align-tab-auto = Ausrichten
 align-tab-manual = Position anpassen
 align-constraint-free = In alle Richtungen bewegen/drehen
@@ -466,7 +461,7 @@ align-clear-hint = Alle Pfeile verwerfen und zwei Scans neu wählen — Scans bl
 align-fit-perform = Ausrichtung durchführen
 align-fit-perform-hint = Netz auf die Pfeile bewegen — braucht mindestens zwei Pfeile
 align-fit-refine = Best-Fit-Matching
-align-fit-refine-hint = Unveränderte Bereiche des präparierten Scans am Originalmodell ausrichten. Ergebnis vor dem Bestätigen prüfen
+align-fit-refine-hint = Die aktuelle grobe Position an nahen passenden Flächen verfeinern. Zuerst die Scans grob mit Punkten platzieren oder diesen Schritt überspringen, wenn sie schon nahe beieinander liegen. Ergebnis vor dem Bestätigen prüfen.
 align-max-influence = max. Einfluss
 align-max-influence-hint = Nur Oberfläche unterhalb dieser Distanz beeinflusst das Matching. Großer Wert kann verschlechtern
 align-orientation-title = Flächenorientierung muss übereinstimmen
@@ -503,7 +498,6 @@ align-pair-swap = Tauschen
 align-pair-swap-hint = Andersherum fitten — Pfeile wandern mit
 
 align-brush-title = Pinsel
-align-brush-close-hint = Pinsel schließen — Markierungen bleiben
 align-brush-mesh-selection = Mesh-Auswahl
 align-brush-moving = Beweglich
 align-brush-fixed = Fest
@@ -591,7 +585,6 @@ guard-cancel = Abbrechen
 
 error-retry-graphics = Erneut versuchen
 error-close = Schließen
-error-copy-details = Details kopieren
 error-details = Fehlerdetails
 
 about-website = Website
@@ -599,8 +592,6 @@ about-source = Quellcode
 about-licenses = Drittlizenzen
 about-license-kind = Apache License 2.0
 about-graphics = Grafik: { $adapter }
-about-copy-details = Systemdetails kopieren
-about-details-copied = Kopiert
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -980,13 +971,8 @@ mesh-warning-vertex-alpha = Vertex-Alpha wurde nicht geschrieben
 load-superseded-parked-open = Eine neuere Datei wartet: beantworten Sie zuerst deren Abfrage
 
 shell-preview-open = In OccluView öffnen
-shell-preview-front = Vorne
-shell-preview-top = Oben
-shell-preview-side = Seite
-shell-preview-isometric = Isometrisch
 shell-preview-fit-view = Ansicht einpassen
 shell-preview-wireframe = Drahtgitter
-shell-preview-copy-image = Bild kopieren
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Szene { $number }

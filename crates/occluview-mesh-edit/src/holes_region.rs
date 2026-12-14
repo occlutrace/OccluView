@@ -1,5 +1,6 @@
-//! Faces of a mesh inside a mark's box, cut out as a mesh with the way back,
-//! plus the unmarked pieces a cut leaves inside a rim about to be capped.
+//! The cut-out region around a face selection: marked faces plus the surface a
+//! cap may read, its map back into the scan, and the unmarked pieces left inside
+//! a rim.
 
 use std::collections::HashMap;
 
@@ -9,11 +10,17 @@ use super::topology::canonical_position_key;
 use super::holes::CappedSurface;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
-/// How far past the box of the marked faces a rim may run, in mean edge lengths.
+/// Rim reach past the marked faces' bounding box, in mean marked edge lengths.
+/// `from_selection` adds [`EDGE_RINGS`] to it so a cap has ring support.
 const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
+/// Face rings counted inward from the region border. Ring 0 crosses the border;
+/// faces at this ring or deeper are wholly inside.
 const EDGE_RINGS: u8 = 3;
 
+/// Flags for the faces of the region mesh a mark was built for: which are
+/// marked and how many rings they sit from the region border. Indexed by
+/// triangle position in that mesh; [`Self::retain_faces`] keeps them aligned.
 pub(super) struct MarkedFaces {
     marked: Vec<bool>,
     from_edge: Vec<u8>,
@@ -24,22 +31,25 @@ impl MarkedFaces {
         FaceSelection::new(self.marked.clone())
     }
 
+    /// Whether the region face at `triangle` is marked.
     pub(super) fn is_marked(&self, triangle: usize) -> bool {
         self.marked.get(triangle) == Some(&true)
     }
 
-    /// Whether everything a cap on this face reads is in the region.
+    /// Whether the face lies at least [`EDGE_RINGS`] rings inside the region border.
     pub(super) fn is_inside(&self, triangle: usize) -> bool {
         self.from_edge
             .get(triangle)
             .is_some_and(|&ring| ring >= EDGE_RINGS)
     }
 
+    /// Whether the face crosses the region border.
     pub(super) fn is_at_edge(&self, triangle: usize) -> bool {
         self.from_edge.get(triangle) == Some(&0)
     }
 
     /// Keep the faces `keep` marks, in triangle order; faces past the slice are kept.
+    /// Keeps `marked` and `from_edge` aligned with the mesh that remains.
     pub(super) fn retain_faces(&mut self, keep: &[bool]) {
         let mut kept = keep.iter();
         self.marked.retain(|_| kept.next().copied().unwrap_or(true));
@@ -48,11 +58,12 @@ impl MarkedFaces {
             .retain(|_| kept.next().copied().unwrap_or(true));
     }
 
+    /// Per vertex of `mesh`, whether it is a corner of a marked face.
     pub(super) fn marked_corners(&self, mesh: &MeshEditBuffers) -> Vec<bool> {
         corners_of(mesh, self.marked.iter().copied())
     }
 
-    /// Per vertex of `mesh`, whether it is a corner of a face at the region's edge.
+    /// Per vertex of `mesh`, whether it is a corner of a face crossing the region border.
     pub(super) fn edge_corners(&self, mesh: &MeshEditBuffers) -> Vec<bool> {
         corners_of(mesh, self.from_edge.iter().map(|&ring| ring == 0))
     }
@@ -77,6 +88,8 @@ fn corners_of(mesh: &MeshEditBuffers, wanted: impl Iterator<Item = bool>) -> Vec
     corners
 }
 
+/// A mesh cut out around a selection: the marked faces and the surface within a
+/// cap's reach, kept with the map back into the source mesh.
 pub(super) struct MarkedRegion {
     pub(super) mesh: MeshEditBuffers,
     scan_triangles: Vec<usize>,
@@ -85,8 +98,12 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut the region around the marked faces of `mesh`; the selection has one entry
-    /// per triangle.
+    /// Cut out the region a selection can cap: every marked face and every face with
+    /// a corner inside the marked faces' bounding box grown by
+    /// [`MARK_REACH_MEAN_EDGES`] plus [`EDGE_RINGS`] mean marked edge lengths. The
+    /// selection has one entry per source triangle. Corners that are not finite do
+    /// not grow the box; when no marked edge has a finite length the box is
+    /// unbounded. Region vertices keep their source order.
     pub(super) fn from_selection(mesh: &MeshEditBuffers, selection: &FaceSelection) -> (Self, MarkedFaces) {
         let corners = mesh.indices.as_chunks::<3>().0;
         let marked = selection.as_slice();

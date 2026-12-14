@@ -4,9 +4,16 @@
 use super::*;
 use crate::hash::FxHashMap;
 
+/// Outer share of the brush radius over which the clay denoise weight fades to zero.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
+
+/// Taubin pass pairs applied after a clay dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
+
+/// Taubin shrink factor for the clay denoise.
 const TAUBIN_LAMBDA: f64 = 0.36;
+
+/// Taubin expand factor for the clay denoise.
 const TAUBIN_MU: f64 = -0.38;
 
 struct LiveGroupSurface<'s> {
@@ -30,6 +37,7 @@ impl crate::KnotSurface for LiveGroupSurface<'_> {
         self.session.topology.neighbors(vertex)
     }
 }
+
 #[derive(Clone, Copy)]
 struct SkirtFrontier {
     order: (u64, u32),
@@ -42,12 +50,15 @@ impl PartialEq for SkirtFrontier {
         self.order == other.order
     }
 }
+
 impl Eq for SkirtFrontier {}
+
 impl PartialOrd for SkirtFrontier {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
+
 impl Ord for SkirtFrontier {
     fn cmp(&self, other: &Self) -> Ordering {
         self.order.cmp(&other.order)
@@ -147,9 +158,16 @@ impl SculptSession {
         }
     }
 
-    /// Add/Remove moves along each group's transported sheet axis; Taubin filters the displacement.
+    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters the
+    /// displacement. `direction` is +1 to deposit and -1 to erode.
     #[allow(clippy::too_many_lines)]
-    pub(super) fn dab_clay(&mut self, dab: &Dab, region: &[SurfacePoint], facing: f64, direction: f64) {
+    pub(super) fn dab_clay(
+        &mut self,
+        dab: &Dab,
+        region: &[SurfacePoint],
+        facing: f64,
+        direction: f64,
+    ) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| self.weight(point, dab));
@@ -390,7 +408,16 @@ impl SculptSession {
                 proposals.push((group, target));
             }
         }
-        self.snapshot_groups(&proposals);
+        // Skirt proposals can lie outside the ray footprint; snapshot them
+        // before any position is written so the post-dab upkeep sees them.
+        for &(group, _) in &proposals {
+            if self.snapshot_stamp[group as usize] != self.snapshot_generation {
+                let p = self.group_v(group);
+                self.pre_pos[group as usize] = [p.x as f32, p.y as f32, p.z as f32];
+                self.snapshot_stamp[group as usize] = self.snapshot_generation;
+                self.dab_groups.push(group);
+            }
+        }
         for &(group, target) in &proposals {
             self.write_group_position(group, target);
         }

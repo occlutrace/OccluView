@@ -5,7 +5,9 @@ use windows::Win32::Graphics::Gdi::{
     HGDIOBJ,
 };
 
-/// Build a 32bpp top-down BGRA HBITMAP from RGBA8 pixels; the caller owns the handle.
+/// Build a 32bpp top-down BGRA `HBITMAP` from straight RGBA8 pixels; the caller
+/// owns the handle. Returns a failure `HRESULT` for a zero dimension or a pixel
+/// length that does not match the dimensions.
 pub(super) fn pixels_to_hbitmap(pixels: &[u8], width: u32, height: u32) -> windows::core::Result<HBITMAP> {
     if width == 0 || height == 0 || pixels.len() != (width * height * 4) as usize {
         return Err(e_fail());
@@ -28,7 +30,8 @@ pub(super) fn pixels_to_hbitmap(pixels: &[u8], width: u32, height: u32) -> windo
     create_top_down_bgra_dib(width, height, &bgra)
 }
 
-/// Allocate a top-down 32bpp BGRA DIB and copy `bgra` into it; caller owns the handle.
+/// Copy `bgra` into a new top-down 32bpp DIB; the caller owns the handle.
+/// Returns a failure `HRESULT` for a zero dimension or a length mismatch.
 pub(super) fn create_top_down_bgra_dib(
     width: u32,
     height: u32,

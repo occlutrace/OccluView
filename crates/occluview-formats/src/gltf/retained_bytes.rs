@@ -10,7 +10,8 @@ use serde::{Deserialize, Deserializer};
 
 use super::schema;
 
-// First Vec growth allocates four slots for elements up to 1 KiB.
+// First Vec growth allocates four slots for element sizes from 2 to 1024 bytes;
+// every element type charged here is in that range.
 const VEC_FIRST_CAPACITY: u64 = 4;
 // std::collections::BTreeMap nodes hold up to 2 * B - 1 key/value pairs and
 // 2 * B children, with B = 6 in the standard library.
@@ -461,47 +462,31 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
     where
         A: SeqAccess<'de>,
     {
-        match self.schema {
-            Schema::Sequence(kind) => {
-                let mut index = 0_u64;
-                while sequence
-                    .next_element_seed(ScanSeed {
-                        budget: &mut *self.budget,
-                        schema: kind.element_schema(),
-                        vector_slot: Some(VectorSlot {
-                            element_bytes: kind.element_bytes(),
-                            index,
-                        }),
-                    })?
-                    .is_some()
-                {
-                    index = index.saturating_add(1);
-                }
-                Ok(())
+        let kind = match self.schema {
+            Schema::Sequence(kind) => kind,
+            Schema::Value => SequenceKind::Value,
+            Schema::Object(_) => {
+                return Err(<A::Error as de::Error>::custom(
+                    "glTF records must use JSON objects",
+                ));
             }
-            Schema::Value => {
-                let kind = SequenceKind::Value;
-                let mut index = 0_u64;
-                while sequence
-                    .next_element_seed(ScanSeed {
-                        budget: &mut *self.budget,
-                        schema: Schema::Value,
-                        vector_slot: Some(VectorSlot {
-                            element_bytes: kind.element_bytes(),
-                            index,
-                        }),
-                    })?
-                    .is_some()
-                {
-                    index = index.saturating_add(1);
-                }
-                Ok(())
-            }
-            Schema::Object(_) => Err(<A::Error as de::Error>::custom(
-                "glTF records must use JSON objects",
-            )),
-            _ => Self::skip_sequence(sequence),
+            _ => return Self::skip_sequence(sequence),
+        };
+        let mut index = 0_u64;
+        while sequence
+            .next_element_seed(ScanSeed {
+                budget: &mut *self.budget,
+                schema: kind.element_schema(),
+                vector_slot: Some(VectorSlot {
+                    element_bytes: kind.element_bytes(),
+                    index,
+                }),
+            })?
+            .is_some()
+        {
+            index = index.saturating_add(1);
         }
+        Ok(())
     }
 
     fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
@@ -588,5 +573,13 @@ mod tests {
                 .expect("unknown fields are not retained by the typed document"),
             0
         );
+    }
+
+    #[test]
+    fn a_retained_value_map_is_charged() {
+        let json = format!(r#"{{"materials":[{{"note":"{}"}}]}}"#, "g".repeat(4096));
+        let error = estimate_heap_bytes(json.as_bytes(), 4096)
+            .expect_err("a retained materials value must be charged");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
     }
 }

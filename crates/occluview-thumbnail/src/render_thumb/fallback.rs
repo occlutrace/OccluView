@@ -1,9 +1,10 @@
 //! Cache-safe placeholder verdicts for thumbnail requests.
 
-use crate::placeholder::{placeholder_thumbnail, PlaceholderKind};
-use crate::ThumbnailError;
 use occluview_formats::FormatError;
 use occluview_render::ThumbnailSpec;
+
+use crate::placeholder::{placeholder_thumbnail, PlaceholderKind};
+use crate::ThumbnailError;
 
 use super::cache::input_too_large_error;
 

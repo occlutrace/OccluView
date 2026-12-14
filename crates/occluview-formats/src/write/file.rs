@@ -18,7 +18,9 @@ use std::path::Path;
 ///
 /// # Errors
 ///
-/// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created, written, or published.
+/// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created,
+/// written, or published. An existing `path` reports [`FormatError::Io`] with
+/// [`std::io::ErrorKind::AlreadyExists`].
 pub fn write_mesh_to_new_file(
     path: &Path,
     mesh: &Mesh,
@@ -28,7 +30,8 @@ pub fn write_mesh_to_new_file(
     write_via_temp(path, mesh, format, options, true)
 }
 
-/// Write a mesh to a file, truncating existing content; a symlink is followed.
+/// Write a mesh over the file at `path`, creating it when absent. The export is staged
+/// beside the resolved target and moved into place; a symlink is followed to its target.
 ///
 /// # Errors
 ///
@@ -50,40 +53,30 @@ fn write_via_temp(
     create_new: bool,
 ) -> Result<MeshWriteReport, FormatError> {
     ensure_format_can_represent(mesh, format, &options)?;
-    if create_new {
-        let (temporary, file) = create_export_temp(path)?;
-        let result = write_mesh_to_sink(file, mesh, format, options);
-        let report = match result {
-            Ok(report) => report,
-            Err(error) => {
-                let _ = std::fs::remove_file(&temporary);
-                return Err(error);
-            }
-        };
-        if let Err(error) = publish_new_export_file(&temporary, path) {
-            let _ = std::fs::remove_file(&temporary);
-            return Err(error.into());
-        }
-        return Ok(report);
-    }
-
-    let destination = resolve_overwrite_destination(path)?;
+    let destination = if create_new {
+        path.to_path_buf()
+    } else {
+        resolve_overwrite_destination(path)?
+    };
     let (temporary, file) = create_export_temp(&destination)?;
-    let result = write_mesh_to_sink(file, mesh, format, options);
-    let report = match result {
+    let report = match write_mesh_to_sink(file, mesh, format, options) {
         Ok(report) => report,
         Err(error) => {
             let _ = std::fs::remove_file(&temporary);
             return Err(error);
         }
     };
-    if let Err(error) = replace_export_file(&temporary, &destination) {
+    let published = if create_new {
+        publish_new_export_file(&temporary, path)
+    } else {
+        replace_export_file(&temporary, &destination)
+    };
+    if let Err(error) = published {
         let _ = std::fs::remove_file(&temporary);
         return Err(error.into());
     }
     Ok(report)
 }
-
 
 fn write_mesh_to_sink(
     file: File,
@@ -102,5 +95,4 @@ fn write_mesh_to_sink(
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

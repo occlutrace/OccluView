@@ -1,8 +1,9 @@
 //! Typed glTF 2.0 document for the GLB reader.
 //!
-//! Members use their glTF spelling (camelCase, or the uppercase attribute
-//! keys). Features the reader cannot represent are kept as opaque JSON so the
-//! reader can reject them with a message.
+//! Rust field names are snake_case; serde renames give the glTF JSON spelling
+//! (camelCase, or the uppercase attribute keys).
+//! `animations`, morph `targets` and `sparse` accessors are opaque JSON and are
+//! rejected; `materials` is opaque because only its base color is read.
 
 use serde::Deserialize;
 

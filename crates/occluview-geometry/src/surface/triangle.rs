@@ -12,8 +12,9 @@ pub(super) fn canonical_bits(value: f64) -> u64 {
     }
 }
 
-/// Read one triangle's three vertices, rejecting a slice that is not exactly three
-/// indices, an index or position outside its slice, or non-finite input.
+/// Read one triangle's three vertices. Returns `None` unless `ids` holds exactly
+/// three entries, each below `vertex_count` with a finite xyz triple at
+/// `3 * index` in `positions`.
 pub(super) fn read_triangle(
     positions: &[f32],
     vertex_count: usize,
@@ -55,6 +56,17 @@ mod tests {
         let positions = [0.0; 9];
         assert!(read_triangle(&positions, 3, &[0, 1]).is_none());
         assert!(read_triangle(&positions, 3, &[0, 1, 2, 0]).is_none());
+        assert!(read_triangle(&positions, 3, &[0, 1, 2]).is_some());
+    }
+
+    #[test]
+    fn triangles_with_out_of_range_or_non_finite_corners_are_rejected() {
+        let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        assert!(read_triangle(&positions, 2, &[0, 1, 2]).is_none());
+        assert!(read_triangle(&positions[..8], 3, &[0, 1, 2]).is_none());
+        let mut non_finite = positions;
+        non_finite[4] = f32::NAN;
+        assert!(read_triangle(&non_finite, 3, &[0, 1, 2]).is_none());
         assert!(read_triangle(&positions, 3, &[0, 1, 2]).is_some());
     }
 }

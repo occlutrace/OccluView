@@ -222,7 +222,6 @@ mod renderer_pool_recovery_tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
     fn a_panicking_create_leaves_the_pool_able_to_try_again() {
         let pool = ThumbnailRendererPool::with_create(1, panics);
         for attempt in 0..3 {
@@ -256,7 +255,6 @@ mod renderer_pool_recovery_tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
     fn a_panicking_render_retires_its_device_instead_of_reusing_it() {
         let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
         let pool = ThumbnailRendererPool::new(1);

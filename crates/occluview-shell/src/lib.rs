@@ -17,13 +17,6 @@ mod shell_contract;
 mod shell_contract_tests;
 #[cfg(any(test, all(windows, feature = "diagnostic-logs")))]
 mod shell_diagnostics;
-#[cfg(any(windows, test))]
-mod stream_read {
-    #[allow(unused_imports)]
-    pub(crate) use occluview_thumbnail::stream_read::{
-        read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
-    };
-}
 #[cfg(windows)]
 pub mod com;
 
