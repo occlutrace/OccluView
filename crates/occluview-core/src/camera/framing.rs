@@ -1,8 +1,8 @@
 //! Camera defaults, clip-plane fitting and bounding-box framing.
 
-use crate::bbox::Aabb;
-
 use glam::Vec3;
+
+use crate::bbox::Aabb;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
@@ -30,9 +30,9 @@ impl Default for Camera {
 impl Camera {
     /// Refit the near and far planes around `bbox`; orthographic `near` may go
     /// below zero. Padding is 35% of the box radius, at least 1 mm, and the far
-    /// plane stays at least 10 mm beyond the near plane. An empty or non-finite box, a
-    /// degenerate or non-finite view, or a non-finite depth range leaves the
-    /// planes unchanged.
+    /// plane stays at least 10 mm beyond the near plane. An empty or non-finite
+    /// box, a degenerate or non-finite view, or a non-finite depth or near/far
+    /// range leaves the planes unchanged.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
             return;
@@ -59,17 +59,24 @@ impl Camera {
         let bbox_radius = (bbox.size().length() * 0.5).max(1.0);
         let padding = (bbox_radius * 0.35).max(1.0);
 
+        let near = min_depth - padding;
+        let far = (max_depth + padding).max(near + padding.max(10.0));
+        if !near.is_finite() || !far.is_finite() {
+            return;
+        }
+
         match self.projection {
             CameraProjection::Orthographic => {
-                self.near = min_depth - padding;
-                self.far = (max_depth + padding).max(self.near + padding.max(10.0));
+                self.near = near;
+                self.far = far;
             }
         }
     }
 
     /// Frame `bbox` in the occlusal orientation, raised above the horizontal.
-    /// Sets `target` and `orbit_pivot` to the box center and returns `self`
-    /// unchanged for an empty or non-finite box.
+    /// Sets `target` and `orbit_pivot` to the box center. Returns `self` unchanged
+    /// for an empty or non-finite box, or when the fitted view height or eye
+    /// distance would not be finite.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
@@ -81,10 +88,16 @@ impl Camera {
         let vertical_half = 0.5_f32 * size.y;
         let radius = planar_half.hypot(vertical_half).max(1.0);
 
+        let before = self;
+
         self.focus_on(center);
         self.set_yaw_pitch(0.0, OCCLUSAL_ELEVATION_RADIANS);
         fit_orthographic_view(&mut self, bbox, radius, fovy);
-        self
+        if self.orthographic_height.is_finite() && self.distance.is_finite() {
+            self
+        } else {
+            before
+        }
     }
 }
 
