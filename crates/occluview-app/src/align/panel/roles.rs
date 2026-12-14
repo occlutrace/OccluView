@@ -6,8 +6,10 @@ use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
+/// Characters kept from a scan name, ellipsis included.
 const NAME_BUDGET: usize = 13;
 
+/// Scan names for the role row and whether the operator chose them.
 #[derive(Clone)]
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
@@ -17,6 +19,7 @@ pub(crate) struct AlignRoles {
 }
 
 impl AlignRoles {
+    /// One line naming the moving and fixed scan, with names shortened for the row.
     fn sentence(&self, locale: &crate::i18n::LocaleManager) -> String {
         let moving = shorten_tail(&self.moving);
         let fixed = shorten_tail(&self.fixed);
@@ -28,6 +31,7 @@ impl AlignRoles {
         locale.tr_with(key, &[("moving", &moving), ("fixed", &fixed)])
     }
 
+    /// Hover text with both full names and how the roles were decided.
     fn hint(&self, locale: &crate::i18n::LocaleManager) -> String {
         let key = if self.implied {
             crate::i18n::message_id!("align-pair-hint-guessed")
@@ -40,6 +44,7 @@ impl AlignRoles {
         )
     }
 
+    /// Shortened name of one side, for labels that name the mesh.
     pub(crate) fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),
@@ -111,4 +116,3 @@ pub(super) fn show(
 #[cfg(test)]
 #[path = "roles_tests.rs"]
 mod tests;
-

@@ -20,7 +20,7 @@ pub(super) fn show(
     if !fit_ready {
         settings.show_deviation = false;
     }
-    let mut action = heatmap_toggle(ui, settings, enabled && fit_ready, fit_ready, locale);
+    let mut action = heatmap_toggle(ui, settings, fit_ready, enabled && fit_ready, locale);
     if !fit_ready || !settings.show_deviation {
         return action;
     }
@@ -32,8 +32,8 @@ pub(super) fn show(
 fn heatmap_toggle(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
-    enabled: bool,
     fit_ready: bool,
+    enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     let mut action = None;
@@ -134,4 +134,3 @@ fn display_range(
 #[cfg(test)]
 #[path = "map_tests.rs"]
 mod tests;
-

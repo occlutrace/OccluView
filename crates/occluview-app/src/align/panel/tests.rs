@@ -236,6 +236,7 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     ctx.enable_accesskit();
     let mut observed_disabled = None;
     let mut rendered_disabled = |tool: &AlignTool, busy: bool, failed: bool| {
+        observed_disabled = None;
         let raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,

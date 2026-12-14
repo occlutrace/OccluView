@@ -14,8 +14,6 @@ pub(crate) struct AlignSettings {
     pub(crate) min_display_mm: f64,
     /// Tolerance band the statistics report, in millimeters.
     pub(crate) tolerance_mm: f64,
-    /// Band count of the align ramp; the heatmap conversion passes `None`.
-    pub(crate) bands: Option<u32>,
     pub(crate) ramp_mode: RampMode,
     pub(crate) show_deviation: bool,
 }
@@ -28,7 +26,6 @@ impl Default for AlignSettings {
             scale_mm: DISPLAY_MAX_MM,
             min_display_mm: DISPLAY_MIN_MM,
             tolerance_mm: DEFAULT_TOLERANCE_MM,
-            bands: None,
             ramp_mode: RampMode::Magnitude,
             show_deviation: true,
         }
