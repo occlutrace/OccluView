@@ -144,7 +144,7 @@ impl SculptSession {
         self.raycast_visible_with_normal_inner(origin, dir, constraints, true, cancel)
     }
 
-    /// Shared raycast; `brush_normal` selects welded normals and the hit face is cached.
+    /// Shared raycast for the public and brush entry points; `brush_normal` selects welded brush normals instead of display normals, and the hit face is cached.
     #[expect(
         clippy::too_many_lines,
         reason = "the DDA walk, exact fallback and normal reconstruction share one ray setup"
