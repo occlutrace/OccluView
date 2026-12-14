@@ -408,7 +408,16 @@ impl SculptSession {
                 proposals.push((group, target));
             }
         }
-        self.snapshot_groups(&proposals);
+        // Skirt proposals can lie outside the ray footprint; snapshot them
+        // before any position is written so the post-dab upkeep sees them.
+        for &(group, _) in &proposals {
+            if self.snapshot_stamp[group as usize] != self.snapshot_generation {
+                let p = self.group_v(group);
+                self.pre_pos[group as usize] = [p.x as f32, p.y as f32, p.z as f32];
+                self.snapshot_stamp[group as usize] = self.snapshot_generation;
+                self.dab_groups.push(group);
+            }
+        }
         for &(group, target) in &proposals {
             self.write_group_position(group, target);
         }

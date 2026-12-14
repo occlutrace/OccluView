@@ -1,5 +1,9 @@
-//! Display-only GPU state for the Sculpt brush cursor: a footprint on the
-//! picked surface and a translucent tool volume above it.
+//! Sculpt brush cursor: display-only uniform blocks and the open tool profile
+//! mesh, plus CPU counterparts of the shader falloff and of the cursor strength
+//! curve.
+//!
+//! The cursor is not scene geometry: it never enters picking, export, or the
+//! sculpt result.
 
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
@@ -13,7 +17,7 @@ pub use occluview_geometry::TipStamp as SculptTipStamp;
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
-/// Distance from the knife axis to zero weight, as a fraction of the radius.
+/// Transverse semi-axis of the knife footprint, as a fraction of the radius.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 const SEGMENTS: usize = 32;
@@ -55,7 +59,7 @@ pub struct SculptBrushUniform {
     pub radius: f32,
     /// Surface normal at the hit point; orients the dashed rim.
     pub normal: [f32; 3],
-    /// Tint strength; the shader scales it by 2.5 and clamps the result to `0..=1`.
+    /// Tint strength; the shader multiplies it by `2.5` and the falloff field, then clamps to `0..=1`.
     pub intensity: f32,
     /// Knife travel direction; unused by the other tips.
     pub axis: [f32; 3],
@@ -69,7 +73,7 @@ pub struct SculptBrushUniform {
     pub knife_cross_share: f32,
     /// Fraction of the radius with full cylinder weight.
     pub cylinder_plateau: f32,
-    /// Shortest axis length treated as a knife direction; below it the tip falls back to a ball.
+    /// Axis length at or below which the knife falls back to a ball.
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
@@ -107,7 +111,8 @@ impl SculptBrushUniform {
     }
 }
 
-/// CPU mirror of the WGSL `sculpt_brush_field`. Returns 0 for a non-finite or non-positive radius.
+/// CPU counterpart of the WGSL `sculpt_brush_field`: same value for a finite
+/// radius; returns 0 for a non-finite or non-positive radius.
 #[allow(clippy::cast_possible_truncation)]
 #[must_use]
 pub fn sculpt_footprint_field(
@@ -242,7 +247,11 @@ fn normalized_strength(strength: f32) -> f32 {
     }
 }
 
-/// Tool length as a multiple of the brush radius, in `0.65..=2.60`; NaN and -inf give `MIN`, +inf `MAX`.
+/// Tool length as a multiple of the brush radius, from `0.65` at zero strength
+/// to `2.60` at full strength.
+///
+/// `strength` is clamped to `0..=1`; NaN and negative infinity map to the low
+/// end and positive infinity to the high end.
 #[must_use]
 pub fn sculpt_tool_length(strength: f32) -> f32 {
     const MIN: f32 = 0.65;
@@ -250,7 +259,11 @@ pub fn sculpt_tool_length(strength: f32) -> f32 {
     MIN + (MAX - MIN) * normalized_strength(strength)
 }
 
-/// Surface tint intensity in `0.035..=0.175`; the floor keeps the cursor visible at low strength.
+/// Surface tint intensity in `0.035..=0.175`, rising with strength; the floor
+/// keeps the cursor visible at zero strength.
+///
+/// `strength` is clamped to `0..=1`; NaN and negative infinity map to the low
+/// end and positive infinity to the high end.
 #[must_use]
 pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
     0.035 + 0.14 * normalized_strength(strength).powf(1.2)

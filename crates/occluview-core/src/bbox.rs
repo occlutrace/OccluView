@@ -18,9 +18,10 @@ pub struct Aabb {
 }
 
 impl Aabb {
-    /// Where a ray first meets this box, or `None` on a miss. A ray starting
-    /// inside returns its own origin. Empty boxes and non-finite input return
-    /// `None`.
+    /// Where a ray first meets this box, or `None` on a miss. Expects a
+    /// unit-length `direction`; a component at or below `f32::EPSILON` counts as
+    /// parallel to that axis. A ray starting inside returns its own origin.
+    /// Empty boxes and non-finite input return `None`.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         if self.is_empty()

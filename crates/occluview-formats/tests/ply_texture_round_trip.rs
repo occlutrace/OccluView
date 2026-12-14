@@ -99,7 +99,7 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
         reopened.texture().is_none(),
         "no phantom image is attached to the reopened mesh"
     );
-    // No image travels, so writing UVs would open an empty texture mode.
+    // The export writes no image, so UVs would be dangling and are omitted.
     assert!(
         !header.contains("property float s"),
         "no dangling coordinates are written:\n{header}"

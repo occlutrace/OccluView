@@ -39,7 +39,6 @@ error-add-title = Impossibile aggiungere il file
 ## Help surface. Gesture names stay invariant by contract.
 
 help-title = Controlli da tastiera e mouse
-help-subtitle = Il riferimento corrisponde ai controlli di OccluView.
 help-close = Chiudi
 
 help-basic-tools = Modifica / Allinea / Vista in sezione
@@ -213,8 +212,6 @@ mesh-export-failed-summary = Export livello fallito: { $detail }
 
 repair-title = Riparazione delle mesh
 repair-clean-headline = Niente da riparare — mesh pulita
-repair-copy-details = Copia dettagli
-repair-copy-tooltip = Copia il report completo negli appunti
 repair-line-welded = { $count ->
     [one] Saldato { $grouped } vertice duplicato
    *[other] Saldati { $grouped } vertici duplicati
@@ -372,7 +369,6 @@ scene-menu-fit = Inquadra la vista
 meshedit-tab-edit = Editing delle mesh
 meshedit-tab-sculpt = Scultura
 meshedit-cancel-session = Annulla la sessione (modifiche scartate)
-meshedit-header-edit = Editing delle mesh
 meshedit-section-selection = Selezione
 meshedit-section-edit-selection = Modifica selezione
 meshedit-section-close-holes = Chiudi i buchi
@@ -438,7 +434,6 @@ meshedit-session-done-hint = Applica e chiudi l’editor
 
 ## Align Scans window.
 
-align-title = Allinea le scansioni
 align-tab-auto = Allinea
 align-tab-manual = Regola posizione
 align-constraint-free = Muovi/ruota in ogni direzione
@@ -503,7 +498,6 @@ align-pair-swap = Scambia
 align-pair-swap-hint = Adatta al contrario — le frecce seguono
 
 align-brush-title = Pennello
-align-brush-close-hint = Chiudi il pennello — i segni restano
 align-brush-mesh-selection = Selezione mesh
 align-brush-moving = Mobile
 align-brush-fixed = Fissa
@@ -591,7 +585,6 @@ guard-cancel = Annulla
 
 error-retry-graphics = Riprova
 error-close = Chiudi
-error-copy-details = Copia dettagli
 error-details = Dettagli dell’errore
 
 about-website = Sito web
@@ -599,8 +592,6 @@ about-source = Sorgenti
 about-licenses = Licenze di terze parti
 about-license-kind = Licenza Apache 2.0
 about-graphics = Grafica: { $adapter }
-about-copy-details = Copia i dettagli di sistema
-about-details-copied = Copiato
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -811,7 +802,7 @@ settings-theme = Tema
 settings-theme-light = Chiaro
 settings-theme-dark = Scuro
 settings-scale = Scala dell’interfaccia
-settings-scale-hint = Scala tutto; 1.0 tiene il sistema
+settings-scale-hint = Scala tutto; 1,0 tiene il sistema
 settings-section-mesh = Editing delle mesh
 settings-remember-brush = Ricorda il pennello
 settings-remember-brush-hint = Tieni misura e forza tra le sessioni
@@ -880,7 +871,7 @@ lasso-dropped = Lazo mollato
 lasso-needs-points = Il lazo vuole almeno 3 punti
 loading-scene = Caricamento scena…
 gpu-failed-status = Il driver segnala un problema
-gpu-retry-status = Nuovo tentativo grafico — se il problema persiste, salvare il lavoro e riavviare OccluView
+gpu-retry-status = Nuovo tentativo grafico — se il problema persiste, salva il lavoro e riavvia OccluView
 gpu-failed-title = Problema grafico
 gpu-failed-summary = Il driver ha segnalato un problema durante il disegno. La vista può essere incompleta. Salva e riavvia se ricapita.
 align-job-align = Allineo…
@@ -916,7 +907,7 @@ contact-against = { $subject } contro { $antagonist }
 contact-unknown-layer = una scansione non più aperta
 
 contact-mode-marks = Contatti
-contact-mode-marks-hint = Dove le superfici si incontrano, colorato per intensità — il resto resta pulito, come lo lascia la carta di articolazione
+contact-mode-marks-hint = Dove le superfici si incontrano, colorato per profondità del contatto — il resto resta pulito, come lo lascia la carta di articolazione
 contact-mode-approach = Avvicinamento
 contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, carico compreso
 
@@ -924,7 +915,7 @@ contact-load-label = carico a
 contact-load-suffix = mm
 contact-load-hint = La profondità a cui questa scala si legge come carico pieno. Spostarla ricolora la mappa già misurata, senza rimisurare.
 contact-flatten = Un colore per contatto
-contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della forza dentro ogni segno.
+contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della profondità dentro ogni segno.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Misurato contro
 contact-antagonist-pick-hint = La scansione più vicina viene scelta automaticamente. Scegli un altro livello per misurarlo invece.
@@ -982,13 +973,8 @@ mesh-warning-vertex-alpha = l’alfa dei vertici non è stato scritto
 load-superseded-parked-open = Un’apertura più recente è in attesa: rispondi prima al suo avviso
 
 shell-preview-open = Apri in OccluView
-shell-preview-front = Fronte
-shell-preview-top = Dall’alto
-shell-preview-side = Laterale
-shell-preview-isometric = Isometrica
 shell-preview-fit-view = Adatta vista
 shell-preview-wireframe = Reticolo
-shell-preview-copy-image = Copia immagine
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Scena { $number }

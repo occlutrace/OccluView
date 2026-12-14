@@ -116,3 +116,37 @@ fn segments_intersect(a: Point2, b: Point2, c: Point2, d: Point2) -> bool {
 fn orientation(a: Point2, b: Point2, c: Point2) -> f64 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{loop_self_intersects, loops_cross, point_in_or_on_polygon, signed_polygon_area};
+
+    const SQUARE: [[f64; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+
+    #[test]
+    fn counter_clockwise_loop_has_positive_area() {
+        assert_eq!(signed_polygon_area(&SQUARE), 1.0);
+    }
+
+    #[test]
+    fn point_on_an_edge_counts_as_inside() {
+        assert!(point_in_or_on_polygon([0.5, 0.0], &SQUARE));
+    }
+
+    #[test]
+    fn adjacent_edges_are_not_a_self_intersection() {
+        assert!(!loop_self_intersects(&SQUARE));
+    }
+
+    #[test]
+    fn a_shared_vertex_counts_as_a_crossing() {
+        let right = [[1.0, 1.0], [2.0, 1.0], [2.0, 2.0], [1.0, 2.0]];
+        assert!(loops_cross(&SQUARE, &right));
+    }
+
+    #[test]
+    fn separated_loops_do_not_cross() {
+        let right = [[3.0, 0.0], [4.0, 0.0], [4.0, 1.0], [3.0, 1.0]];
+        assert!(!loops_cross(&SQUARE, &right));
+    }
+}

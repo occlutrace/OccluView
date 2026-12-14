@@ -1,4 +1,3 @@
-use super::job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,6 +6,8 @@ use std::time::Instant;
 
 #[cfg(test)]
 use std::time::Duration;
+
+use super::job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 
 pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
     Prepared,
@@ -67,6 +68,7 @@ where
         .spawn(move || {
             // The read cannot be cancelled. Releasing the slot early would leak burst slots.
             let _permit = permit;
+            // A panic drops the sender without a finished message; the caller reports Failed.
             let _ = panic::catch_unwind(AssertUnwindSafe(|| work(tx)));
             if timed_out_worker.load(Ordering::Relaxed) {
                 tracing::debug!(

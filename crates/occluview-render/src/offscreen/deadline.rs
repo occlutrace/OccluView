@@ -1,5 +1,6 @@
-use crate::error::RenderError;
 use std::time::{Duration, Instant};
+
+use crate::error::RenderError;
 
 /// Time budget for one offscreen render and its readback.
 #[derive(Clone, Copy, Debug)]
@@ -46,11 +47,12 @@ impl RenderDeadline {
         self.deadline
     }
 
-    /// Remaining budget; `Duration::MAX` when unbounded and `ReadbackTimeout`
-    /// once elapsed.
+    /// Remaining budget, or `ReadbackTimeout` when no time is left.
+    /// A zero remainder counts as elapsed; unbounded deadlines return
+    /// `Duration::MAX` and never fail.
     ///
     /// # Errors
-    /// Returns `ReadbackTimeout` once the deadline has passed; unbounded deadlines never fail.
+    /// Returns `ReadbackTimeout` when the deadline has passed or a zero remainder remains.
     pub fn remaining(self) -> Result<Duration, RenderError> {
         if self.unbounded {
             Ok(Duration::MAX)

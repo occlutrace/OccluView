@@ -1,4 +1,5 @@
-//! Raw pointer input for one sculpt frame; positions are viewport points.
+//! Pointer events and per-frame input state for one sculpt gesture. Positions are
+//! egui screen points; a ray sample pairs one with the viewport rect it came from.
 
 use eframe::egui;
 
@@ -87,8 +88,10 @@ pub(super) struct SculptEventState {
     pub(super) progress: SculptDispatchResult,
 }
 
-// Exact comparison keeps every distinct pointer event; an epsilon could skip one.
-#[allow(clippy::float_cmp)]
+#[allow(
+    clippy::float_cmp,
+    reason = "Distinct pointer events must stay distinct; an epsilon could merge two."
+)]
 pub(super) fn pointer_changed(previous: [f32; 2], current: [f32; 2]) -> bool {
     previous != current
 }

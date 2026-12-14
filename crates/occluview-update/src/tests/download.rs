@@ -135,6 +135,35 @@ fn download_verifies_hash_and_signature_end_to_end() {
 }
 
 #[test]
+fn a_download_replaces_an_existing_artifact_of_the_same_name() {
+    let (keypair, pubkey) = test_keypair();
+    let payload = b"replacement installer bytes".to_vec();
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-update-replace-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    crate::download::prepare_download_dir(&dir).expect("create the download directory");
+    let previous = dir.join("OccluView-9.9.9.msi");
+    std::fs::write(&previous, b"stale installer").expect("write the stale artifact");
+
+    let update = AvailableUpdate {
+        version: semver::Version::new(9, 9, 9),
+        notes: None,
+        artifact: Some(PlatformArtifact {
+            url: serve_once(payload.clone(), "/OccluView-9.9.9.msi"),
+            signature: sign(&keypair, &payload),
+            sha256: sha256_hex(&payload),
+        }),
+    };
+
+    let installer = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {})
+        .expect("download over the stale artifact");
+    assert_eq!(std::fs::read(&installer).expect("read the artifact"), payload);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn download_rejects_hash_mismatch_and_removes_partial() {
     let (keypair, pubkey) = test_keypair();
     let payload = b"fake installer bytes".to_vec();
@@ -301,6 +330,26 @@ fn a_symlinked_download_directory_is_refused() {
     );
 
     let _ = std::fs::remove_dir_all(&base);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_regular_file_at_the_download_directory_path_is_refused() {
+    let path = std::env::temp_dir().join(format!(
+        "occluview-update-file-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    std::fs::write(&path, b"not a directory").expect("write a regular file");
+
+    let error = crate::download::prepare_download_dir(&path)
+        .expect_err("a download directory path that is a file must be refused");
+    assert!(
+        matches!(error, UpdateError::UnsafeDownloadDir(_)),
+        "{error}"
+    );
+
+    let _ = std::fs::remove_file(&path);
 }
 
 #[cfg(unix)]

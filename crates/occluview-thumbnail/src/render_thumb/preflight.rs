@@ -1,12 +1,14 @@
+use std::path::Path;
+
+use crate::thumbnail_format::infer_thumbnail_format;
+
 use super::cache;
 use super::{
     FileThumbnailPreflightError, MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES,
     StreamThumbnailPreflightError,
 };
-use crate::thumbnail_format::infer_thumbnail_format;
-use std::path::Path;
 
-fn path_has_supported_thumbnail_extension(path: &Path) -> bool {
+pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .map(|extension| extension.trim_start_matches('.').to_ascii_lowercase())

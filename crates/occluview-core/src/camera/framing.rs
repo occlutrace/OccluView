@@ -6,6 +6,7 @@ use glam::Vec3;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
+/// Eye elevation above the horizontal, in radians, for the occlusal preset.
 const OCCLUSAL_ELEVATION_RADIANS: f32 = 0.6;
 
 impl Default for Camera {
@@ -29,11 +30,11 @@ impl Default for Camera {
 impl Camera {
     /// Refit the near and far planes around `bbox`; orthographic `near` may go
     /// below zero. Padding is 35% of the box radius, at least 1 mm, and the far
-    /// plane stays at least 10 mm beyond the near plane. An empty box, a
+    /// plane stays at least 10 mm beyond the near plane. An empty or non-finite box, a
     /// degenerate or non-finite view, or a non-finite depth range leaves the
     /// planes unchanged.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
-        if bbox.is_empty() {
+        if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
             return;
         }
 
@@ -87,8 +88,8 @@ impl Camera {
     }
 }
 
-/// Set the orthographic view height, eye distance and clip planes for a box
-/// with projected half-extent `radius`.
+/// Set the orthographic projection, field of view, view height, eye distance
+/// and clip planes for a box with projected half-extent `radius`.
 pub(super) fn fit_orthographic_view(camera: &mut Camera, bbox: Aabb, radius: f32, fovy: f32) {
     camera.projection = CameraProjection::Orthographic;
     camera.fovy = fovy;

@@ -1,9 +1,10 @@
+use glam::{DMat4, Mat4, Vec3};
+use occluview_core::{MeshBuilder, Vertex};
+
 use super::accessor::{read_color, read_f32_vec3, read_indices, read_texcoord};
 use super::error::malformed;
 use super::schema;
 use crate::error::FormatError;
-use glam::{DMat4, Mat4, Vec3};
-use occluview_core::{MeshBuilder, Vertex};
 
 /// Emit one primitive into `builder`; winding is reversed when the transform mirrors.
 pub(super) fn emit_primitive(
@@ -114,6 +115,8 @@ struct VertexStreams<'a> {
     uvs: Option<&'a [[f32; 2]]>,
 }
 
+/// Push each position with its optional normals, colors and UVs, and return
+/// the handle of the first pushed vertex, which is the primitive's index base.
 fn push_vertices(
     streams: VertexStreams<'_>,
     transform: Mat4,

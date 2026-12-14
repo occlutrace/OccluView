@@ -124,9 +124,8 @@ fn triangulate_regions_with_policy(
                         .map(|&hole_index| projected[hole_index].source_loop_index),
                 );
             }
-            Err(error) if best_effort => {
+            Err(_) if best_effort => {
                 // Skip the region but leave its inner void unfilled.
-                let _ = error;
             }
             Err(error) => return Err(error),
         }
@@ -184,8 +183,7 @@ fn project_loops(
         }
         match project_loop(mesh, ring, source_loop_index, basis) {
             Ok(loop_data) => projected.push(loop_data),
-            Err(error) if best_effort => {
-                let _ = error;
+            Err(_) if best_effort => {
                 rejected_bounds.push(rejected_loop_bounds(mesh, ring, basis)?);
             }
             Err(error) => return Err(error),

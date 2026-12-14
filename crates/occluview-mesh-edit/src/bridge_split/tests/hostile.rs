@@ -217,6 +217,8 @@ fn full_supported_kerf_range_produces_closed_parts() {
         assert_eq!(result.report.kerf_mm, kerf_mm);
         assert_eq!(result.report.part_a_cut_loops, 1);
         assert_eq!(result.report.part_b_cut_loops, 1);
+        assert_eq!(validate_bridge_split_part(&result.part_a), Ok(1));
+        assert_eq!(validate_bridge_split_part(&result.part_b), Ok(1));
     }
 }
 

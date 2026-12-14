@@ -43,7 +43,7 @@ impl MeshBuilder {
         self.uvs_declared = true;
     }
 
-    /// Name the mesh produced by `build`.
+    /// Name the mesh produced by [`Self::build`] or [`Self::build_for_preview`].
     #[inline]
     #[must_use]
     pub fn with_name(mut self, name: impl Into<String>) -> Self {

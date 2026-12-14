@@ -51,7 +51,7 @@ pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Resu
     println!("Closed holes:      {}", report.filled_holes);
     println!("Healed nicks:      {}", report.healed_rims);
     println!("Skipped (border):  {}", report.skipped_border_rims);
-    println!("Skipped (oversize):{}", report.skipped_oversize_rims);
+    println!("Skipped (oversize): {}", report.skipped_oversize_rims);
     println!("Skipped (damaged): {}", report.skipped_damaged_rims);
     println!("Wrote:             {}", output.display());
     Ok(())
