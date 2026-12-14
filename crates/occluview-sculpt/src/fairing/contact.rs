@@ -24,8 +24,10 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`; a direction within 1e-6 of the span of the held
-    /// normals is dropped, as is every direction once three are held.
+    /// Block motion along `normal`. A non-finite direction, or one whose length
+    /// after removing the held directions is at most 1e-6, is dropped; a kept
+    /// direction is normalized. At most three independent directions are held,
+    /// after which further calls add nothing.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
