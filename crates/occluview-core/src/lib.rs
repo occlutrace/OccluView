@@ -1,10 +1,8 @@
-//! `occluview-core`: units, math, mesh, scene and camera logic shared across the workspace.
-//!
-//! All lengths are in millimeters; the world frame is right-handed with +Y up.
+//! Units, math, mesh, scene and camera logic. Lengths are in millimeters; the world frame is right-handed with +Y up.
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]
-// Test code may use unwrap/expect/panic, float comparisons, and numeric casts.
+// Test code may use unwrap, expect, panic and numeric casts.
 #![cfg_attr(
     test,
     allow(

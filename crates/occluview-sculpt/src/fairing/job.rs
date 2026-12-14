@@ -39,7 +39,7 @@ fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
 
 impl FairingJob {
     /// Returns `None` for an empty or immovable selection, an invalid weight or
-    /// vertex id, or a non-positive feature size.
+    /// vertex id, or a non-positive or non-finite feature size.
     pub(super) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],

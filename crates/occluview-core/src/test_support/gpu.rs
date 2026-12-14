@@ -124,7 +124,6 @@ mod tests {
         });
         let expected_dir = first_held.recv().expect("first guard");
 
-        // The second installer must not run while the first guard is held.
         std::env::remove_var("XDG_RUNTIME_DIR");
         let (second_attempts, second_attempted) = mpsc::channel();
         let (second_holds, second_held) = mpsc::channel();
