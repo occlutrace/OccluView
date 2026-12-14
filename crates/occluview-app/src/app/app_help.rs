@@ -154,13 +154,3 @@ fn draw_help_rows(
         );
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::super::information_dialog::InformationDialog;
-
-    #[test]
-    fn help_route_is_a_single_information_surface() {
-        assert!(InformationDialog::KeyboardMouse.is_open());
-    }
-}

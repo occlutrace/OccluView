@@ -44,21 +44,29 @@ pub(crate) fn platform_shortcut_text(text: &str) -> String {
     platform_shortcut_text_for(text, cfg!(target_os = "macos"))
 }
 
-/// Apply the macOS key names when `macos` is true.
+/// Replace each combined shortcut with the platform's command key name.
 fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
-    if !macos {
-        return text.to_owned();
-    }
-    let mut rendered = text.to_owned();
-    for (source, native) in [
+    const COMMAND: &[(&str, &str)] = &[
         ("Ctrl/Command", "⌘"),
         ("Ctrl/Cmd", "⌘"),
         ("Strg/Command", "⌘"),
         ("Strg/Cmd", "⌘"),
         ("Strg/⌘", "⌘"),
+        ("Ctrl/⌘", "⌘"),
         ("Ctrl", "⌘"),
         ("Strg", "⌘"),
-    ] {
+    ];
+    const CONTROL: &[(&str, &str)] = &[
+        ("Ctrl/Command", "Ctrl"),
+        ("Ctrl/Cmd", "Ctrl"),
+        ("Strg/Command", "Strg"),
+        ("Strg/Cmd", "Strg"),
+        ("Strg/⌘", "Strg"),
+        ("Ctrl/⌘", "Ctrl"),
+    ];
+    let mut rendered = text.to_owned();
+    let replacements = if macos { COMMAND } else { CONTROL };
+    for &(source, native) in replacements {
         rendered = rendered.replace(source, native);
     }
     rendered

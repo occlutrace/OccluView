@@ -1,8 +1,17 @@
 use crate::app_settings::ScrollBehavior;
 use eframe::egui;
 
+/// Fold a shift-wheel's vertical delta into x.
+fn shift_folded_delta(delta: egui::Vec2, modifiers: egui::Modifiers) -> egui::Vec2 {
+    if modifiers.shift {
+        egui::vec2(delta.x + delta.y, 0.0)
+    } else {
+        delta
+    }
+}
+
 /// Sum raw wheel events into a pixel delta, converting line and page units.
-pub(super) fn wheel_delta_from_events(
+fn wheel_delta_from_events(
     events: &[egui::Event],
     line_scroll_speed: f32,
     page_height: f32,
@@ -23,9 +32,7 @@ pub(super) fn wheel_delta_from_events(
             egui::MouseWheelUnit::Line => line_scroll_speed * *delta,
             egui::MouseWheelUnit::Page => page_height * *delta,
         };
-        if modifiers.shift {
-            delta = egui::vec2(delta.x + delta.y, 0.0);
-        }
+        delta = shift_folded_delta(delta, *modifiers);
         sum + delta
     })
 }
@@ -41,17 +48,13 @@ fn point_scroll_delta_from_events(events: &[egui::Event]) -> egui::Vec2 {
         else {
             return sum;
         };
-        let delta = if modifiers.shift {
-            egui::vec2(delta.x + delta.y, 0.0)
-        } else {
-            *delta
-        };
+        let delta = shift_folded_delta(*delta, *modifiers);
         sum + delta
     })
 }
 
 /// Consume pixel-unit scroll events so precision scroll surfaces can pan the viewport.
-pub(super) fn take_raw_point_wheel_delta(ctx: &egui::Context) -> egui::Vec2 {
+fn take_raw_point_wheel_delta(ctx: &egui::Context) -> egui::Vec2 {
     ctx.input_mut(|input| {
         let has_point_events = input.raw.events.iter().any(|event| {
             matches!(
