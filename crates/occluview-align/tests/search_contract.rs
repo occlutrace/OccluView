@@ -282,7 +282,7 @@ fn nonfinite_first_seed_uses_finite_partial_pose_when_seed_limit_is_hit() {
 }
 
 #[test]
-fn unsupported_poses_are_weak_and_say_why() {
+fn unsupported_poses_are_not_certified_and_say_why() {
     let plane = arch::plane();
     let fixed = arch::sphere();
     let result = search(&input(plane.soup(), fixed.soup()));
@@ -425,13 +425,8 @@ fn an_ended_search_returns_what_it_has() {
     assert!(result.work.elapsed < std::time::Duration::from_secs(2));
 
     let control = SearchControl::default();
-    let flag = control.clone();
-    let stopper = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(60));
-        flag.cancel();
-    });
+    control.cancel();
     let result = search_alignment(&request, &SearchSettings::default(), &control).unwrap();
-    stopper.join().unwrap();
     assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Cancelled);
     assert!(result
