@@ -73,6 +73,15 @@
         );
     }
 
+    #[test]
+    fn initialize_with_file_rejects_a_null_path() {
+        let object = ComObject::new(PreviewHandler::new());
+        let initialize: IInitializeWithFile = object.to_interface();
+        // SAFETY: null is the rejected input under test.
+        assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
+        assert!(object.source.borrow().path().is_none());
+    }
+
     struct Apartment;
     impl Drop for Apartment {
         fn drop(&mut self) {

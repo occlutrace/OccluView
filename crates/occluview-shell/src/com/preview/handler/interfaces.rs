@@ -213,8 +213,11 @@ impl IInitializeWithFile_Impl for PreviewHandler_Impl {
             "preview IInitializeWithFile",
             || Err(e_fail()),
             || {
-                // SAFETY: `to_string()` on an unpaired surrogate returns E_FAIL;
-                // the wide string keeps every code unit.
+                if pszfilepath.is_null() {
+                    return Err(e_pointer());
+                }
+                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide
+                // string valid for this call; `OsString` keeps every code unit.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())

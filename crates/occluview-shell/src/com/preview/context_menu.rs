@@ -25,7 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const BASE_ICON_PX: u32 = 16;
 
 impl PreviewHandler {
-    #[allow(clippy::too_many_lines)]
+    #[expect(clippy::too_many_lines, reason = "one block per menu entry")]
     pub(super) fn show_context_menu(&self, hwnd: HWND, client_point: POINT) {
         let wireframe_on = self
             .preview_scene
