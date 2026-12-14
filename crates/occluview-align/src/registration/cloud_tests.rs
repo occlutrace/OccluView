@@ -150,3 +150,15 @@ fn non_finite_samples_are_dropped() {
     assert_eq!(gather.area(), 0.);
     assert!(gather.finish().points.is_empty());
 }
+
+#[test]
+fn a_wide_extent_grows_the_cell_until_the_grid_fits() {
+    let mut gather = CloudBuilder::new(1.);
+    let far = DVec3::new(1e8, 0., 0.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    gather.add(far, DVec3::Z, 1., far);
+    let cloud = gather.finish();
+
+    assert_eq!(cloud.nearest(DVec3::ZERO, 1.), Some((0, 0.)));
+    assert_eq!(cloud.nearest(far, 1.), Some((1, 0.)));
+}
