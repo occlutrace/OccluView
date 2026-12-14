@@ -41,3 +41,21 @@ fn local_surface_refuses_a_face_after_its_capacity_is_full() {
         "a full patch refuses another face"
     );
 }
+
+#[test]
+fn local_surface_within_falls_back_when_the_hint_face_misses() {
+    use super::super::remesh::LocalSurface;
+    let mut patch = LocalSurface::new();
+    assert!(patch.push(0, [DVec3::ZERO, DVec3::X, DVec3::Y]));
+    assert!(patch.push(
+        1,
+        [
+            DVec3::new(2.0, 0.0, 0.0),
+            DVec3::new(3.0, 0.0, 0.0),
+            DVec3::new(2.0, 1.0, 0.0),
+        ]
+    ));
+    assert!(patch.within(DVec3::new(2.5, 0.25, 0.0), 0.01, Some(0)));
+    assert!(patch.within(DVec3::new(2.5, 0.25, 0.0), 0.01, Some(9)));
+    assert!(!patch.within(DVec3::new(2.5, 0.25, 1.0), 0.01, Some(1)));
+}

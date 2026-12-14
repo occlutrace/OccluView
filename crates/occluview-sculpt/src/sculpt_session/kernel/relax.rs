@@ -6,6 +6,8 @@ use crate::hash::FxHashMap;
 /// Pass gain; the second pass negates it.
 const RELAX_LAMBDA: f64 = 0.5;
 
+/// One smoothing pass: signed `gain` along the group normal, the current point `here`,
+/// and the neighbor position lookup (`primary`, then `fallback`, then the live position).
 struct RelaxStencil<'a> {
     gain: f64,
     here: DVec3,

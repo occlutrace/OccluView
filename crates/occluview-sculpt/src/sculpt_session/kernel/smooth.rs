@@ -119,7 +119,8 @@ impl SculptSession {
         selection
     }
 
-    /// Keep only the normal component unless the group is a crease; cap the step at the remaining travel.
+    /// Keep only the normal component unless the group is a crease or has no usable
+    /// normal; cap the step at the remaining travel and skip steps that would not move.
     fn plan_smooth_targets(
         &mut self,
         targets: &[(u32, DVec3)],
