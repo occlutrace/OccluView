@@ -26,7 +26,7 @@ pub(crate) fn ear_clip_cap(
 
     let mut centroid = Vec3::ZERO;
     for &vertex_index in boundary_loop {
-        centroid += vertex_position(mesh, vertex_index)?;
+        centroid += mesh.vertex_position(vertex_index)?;
     }
     let loop_len_u16 = u16::try_from(loop_len).map_err(|_| MeshEditError::InvalidOptions {
         reason: format!(
@@ -37,8 +37,8 @@ pub(crate) fn ear_clip_cap(
 
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])?;
-        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?;
+        let current = mesh.vertex_position(boundary_loop[index])?;
+        let next = mesh.vertex_position(boundary_loop[(index + 1) % loop_len])?;
         normal.x += (current.y - next.y) * (current.z + next.z);
         normal.y += (current.z - next.z) * (current.x + next.x);
         normal.z += (current.x - next.x) * (current.y + next.y);
@@ -53,7 +53,9 @@ pub(crate) fn ear_clip_cap(
     let projected: Vec<[f32; 2]> = boundary_loop
         .iter()
         .map(|&vertex_index| {
-            let relative = vertex_position(mesh, vertex_index).map(|position| position - centroid);
+            let relative = mesh
+                .vertex_position(vertex_index)
+                .map(|position| position - centroid);
             relative.map(|relative| [relative.dot(u), relative.dot(v)])
         })
         .collect::<Result<_, _>>()?;
@@ -92,35 +94,6 @@ pub(crate) fn ear_clip_cap(
     Ok(cap_triangles)
 }
 
-/// Push `global` as a `u32` index; `MalformedMesh` past `u32::MAX`.
-pub(crate) fn push_cap_index(
-    new_indices: &mut Vec<u32>,
-    global: usize,
-) -> Result<(), MeshEditError> {
-    new_indices.push(
-        u32::try_from(global).map_err(|_| MeshEditError::MalformedMesh {
-            reason: "boundary loop vertex index exceeds u32::MAX".to_string(),
-        })?,
-    );
-    Ok(())
-}
-
-/// Position of `vertex_index`; `MalformedMesh` when out of range.
-pub(crate) fn vertex_position(
-    mesh: &MeshEditBuffers,
-    vertex_index: usize,
-) -> Result<Vec3, MeshEditError> {
-    mesh.vertices
-        .get(vertex_index)
-        .map(|vertex| Vec3::from_array(vertex.position))
-        .ok_or_else(|| MeshEditError::MalformedMesh {
-            reason: format!(
-                "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
-                mesh.vertices.len()
-            ),
-        })
-}
-
 /// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]: linked ring, containment tested
 /// against reflex vertices only. Rims past `u16::MAX` are skipped, not an error.
 fn ear_clip_cap_linked_ring(
@@ -135,15 +108,15 @@ fn ear_clip_cap_linked_ring(
     // f64 centroid: f32 sums over the loop would drift.
     let mut centroid_sum = glam::DVec3::ZERO;
     for &vertex_index in boundary_loop {
-        centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();
+        centroid_sum += mesh.vertex_position(vertex_index)?.as_dvec3();
     }
     let centroid = (centroid_sum / centroid_denominator(loop_len)).as_vec3();
 
     // Newell normal about the centroid avoids f32 cancellation far from the origin.
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])? - centroid;
-        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])? - centroid;
+        let current = mesh.vertex_position(boundary_loop[index])? - centroid;
+        let next = mesh.vertex_position(boundary_loop[(index + 1) % loop_len])? - centroid;
         normal.x += (current.y - next.y) * (current.z + next.z);
         normal.y += (current.z - next.z) * (current.x + next.x);
         normal.z += (current.x - next.x) * (current.y + next.y);
@@ -157,7 +130,9 @@ fn ear_clip_cap_linked_ring(
     let projected: Vec<[f32; 2]> = boundary_loop
         .iter()
         .map(|&vertex_index| {
-            let relative = vertex_position(mesh, vertex_index).map(|position| position - centroid);
+            let relative = mesh
+                .vertex_position(vertex_index)
+                .map(|position| position - centroid);
             relative.map(|relative| [relative.dot(u), relative.dot(v)])
         })
         .collect::<Result<_, _>>()?;

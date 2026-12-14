@@ -20,7 +20,7 @@ use crate::cap_refine::{refine_cap, CapDomain};
 use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
 };
-use crate::holes_walk::{ear_clip_cap, push_cap_index, vertex_position};
+use crate::holes_earclip::ear_clip_cap;
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
@@ -84,7 +84,7 @@ pub(super) fn triangulate_loop(
         vertices: boundary_loop,
         positions: boundary_loop
             .iter()
-            .map(|&vertex_index| vertex_position(mesh, vertex_index))
+            .map(|&vertex_index| mesh.vertex_position(vertex_index))
             .collect::<Result<_, _>>()?,
         neighbourhood: rim_neighbourhood(boundary_loop, context.adjacency),
         support: rim_outside_support(mesh, boundary_loop, context.incidence),
@@ -190,6 +190,16 @@ fn emit_plain_cap(
             push_cap_index(&mut caps.indices, boundary_loop[local])?;
         }
     }
+    Ok(())
+}
+
+/// Push `global` as a `u32` index; `MalformedMesh` past `u32::MAX`.
+fn push_cap_index(new_indices: &mut Vec<u32>, global: usize) -> Result<(), MeshEditError> {
+    new_indices.push(
+        u32::try_from(global).map_err(|_| MeshEditError::MalformedMesh {
+            reason: "boundary loop vertex index exceeds u32::MAX".to_string(),
+        })?,
+    );
     Ok(())
 }
 

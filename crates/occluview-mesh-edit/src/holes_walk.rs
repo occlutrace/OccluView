@@ -16,7 +16,7 @@ impl DirectedEdgeOwners {
         ((from as u64) << 32) | (to as u64 & 0xffff_ffff)
     }
 
-    fn from_mesh(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
+    pub(crate) fn from_mesh(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         let mut edges = Vec::with_capacity(mesh.triangle_count() * 3);
         for (triangle_index, triangle) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
             let [a, b, c] = triangle_vertices_as_usize(triangle, triangle_index)?;
@@ -25,6 +25,8 @@ impl DirectedEdgeOwners {
                 edges.push((Self::key(from, to), owner));
             }
         }
+        // Stable sort keeps the last duplicate, so a directed edge used twice keeps the
+        // higher triangle index as owner.
         edges.sort_by_key(|(key, _)| *key);
         let mut deduped: Vec<(u64, u32)> = Vec::with_capacity(edges.len());
         for entry in edges {
@@ -58,6 +60,30 @@ impl DirectedEdgeOwners {
             (from, to)
         })
     }
+
+    /// Out- and in-degree of every vertex over the boundary edges.
+    fn boundary_degrees(&self) -> (HashMap<usize, usize>, HashMap<usize, usize>) {
+        let mut out_degree: HashMap<usize, usize> = HashMap::new();
+        let mut in_degree: HashMap<usize, usize> = HashMap::new();
+        for (from, to) in self.iter() {
+            if !self.contains(to, from) {
+                *out_degree.entry(from).or_default() += 1;
+                *in_degree.entry(to).or_default() += 1;
+            }
+        }
+        (out_degree, in_degree)
+    }
+
+    /// Vertices whose boundary out-degree or in-degree is greater than one.
+    pub(crate) fn boundary_junction_vertices(&self) -> HashSet<usize> {
+        let (out_degree, in_degree) = self.boundary_degrees();
+        out_degree
+            .iter()
+            .chain(in_degree.iter())
+            .filter(|(_, &degree)| degree > 1)
+            .map(|(&vertex, _)| vertex)
+            .collect()
+    }
 }
 
 pub(crate) enum BoundaryWalk {
@@ -66,6 +92,7 @@ pub(crate) enum BoundaryWalk {
 }
 
 /// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`.
+/// An `Open` walk stops at a junction, at a vertex already in `visited`, or when the path outgrows the mesh.
 pub(crate) fn walk_boundary_loop(
     start: usize,
     next_boundary_vertex: &BoundaryNextMap,
@@ -135,7 +162,8 @@ pub(crate) fn split_loop_at_coincident_positions(
     finished
 }
 
-/// Lexicographically smallest pair with identical positions and 3+ edges on both sides.
+/// Smallest pair of equal positions that are adjacent in sorted slot order and at least
+/// three loop positions apart on both sides.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -180,19 +208,17 @@ fn first_valid_coincident_pair(
     best
 }
 
+/// Boundary edges of `mesh` as `(successor map, directed-edge owners, sorted start vertices)`.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {
     let owner_by_edge = DirectedEdgeOwners::from_mesh(mesh)?;
+    let (out_degree, in_degree) = owner_by_edge.boundary_degrees();
 
     let mut boundary_edges = Vec::new();
-    let mut out_degree: HashMap<usize, usize> = HashMap::new();
-    let mut in_degree: HashMap<usize, usize> = HashMap::new();
     for (a, b) in owner_by_edge.iter() {
         if !owner_by_edge.contains(b, a) {
             boundary_edges.push((a, b));
-            *out_degree.entry(a).or_default() += 1;
-            *in_degree.entry(b).or_default() += 1;
         }
     }
 
@@ -225,4 +251,50 @@ fn triangle_vertices_as_usize(
     ])
 }
 
-pub(crate) use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
+#[cfg(test)]
+mod tests {
+    use super::split_loop_at_coincident_positions;
+    use crate::{EditVertex, MeshEditBuffers, MeshTopology};
+
+    fn mesh_at(positions: &[[f32; 3]]) -> MeshEditBuffers {
+        MeshEditBuffers {
+            vertices: positions
+                .iter()
+                .map(|&position| EditVertex::at(position))
+                .collect(),
+            indices: Vec::new(),
+            topology: MeshTopology::TriangleMesh,
+        }
+    }
+
+    #[test]
+    fn coincident_rim_splits_only_when_both_sides_keep_three_edges() {
+        let mesh = mesh_at(&[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [2.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 2.0, 0.0],
+        ]);
+        assert_eq!(
+            split_loop_at_coincident_positions(&mesh, vec![0, 1, 2, 3, 4, 5, 6, 7]),
+            vec![vec![1, 2, 3, 4, 5], vec![5, 6, 7, 0, 1]]
+        );
+
+        let mesh = mesh_at(&[
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 2.0, 0.0],
+            [0.0, 3.0, 0.0],
+        ]);
+        assert_eq!(
+            split_loop_at_coincident_positions(&mesh, vec![0, 1, 2, 3, 4, 5]),
+            vec![vec![0, 1, 2, 3, 4, 5]]
+        );
+    }
+}

@@ -1,3 +1,5 @@
+use glam::Vec3;
+
 use super::MeshEditError;
 
 /// Product-neutral vertex payload. Kernels must not weld by position alone.
@@ -52,6 +54,20 @@ impl MeshEditBuffers {
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
+    }
+
+    /// Position of `index`; [`MeshEditError::MalformedMesh`] when out of range.
+    pub(crate) fn vertex_position(&self, index: usize) -> Result<Vec3, MeshEditError> {
+        let vertex_index = index;
+        self.vertices
+            .get(vertex_index)
+            .map(|vertex| Vec3::from_array(vertex.position))
+            .ok_or_else(|| MeshEditError::MalformedMesh {
+                reason: format!(
+                    "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
+                    self.vertices.len()
+                ),
+            })
     }
 }
 

@@ -7,8 +7,8 @@ use glam::Vec3;
 
 use super::holes_region::MarkedFaces;
 use super::holes_walk::{
-    split_loop_at_coincident_positions, vertex_position, walk_boundary_loop, BoundaryNextMap,
-    DirectedEdgeOwners, BoundaryWalk,
+    split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, DirectedEdgeOwners,
+    BoundaryWalk,
 };
 use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
@@ -196,8 +196,8 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
     let loop_len = boundary_loop.len();
     let mut perimeter = 0.0_f64;
     for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])?;
-        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?;
+        let current = mesh.vertex_position(boundary_loop[index])?;
+        let next = mesh.vertex_position(boundary_loop[(index + 1) % loop_len])?;
         perimeter += f64::from((current - next).length());
     }
     Ok(perimeter)
