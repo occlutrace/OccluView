@@ -54,9 +54,9 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     }
 
     let output_vertices = if has_faces { face_corners } else { positions };
-    // Element sizes in bytes: 16 per position, 12 per normal, 8 per texcoord,
-    // 4 per face corner, 36 per output Vertex, 12 per triangle. The doubled sum
-    // is a safety margin.
+    // Reservations in bytes, rounded up per element: 16 per position, 12 per
+    // normal, 8 per texcoord, 4 per face corner, 36 per output Vertex, 12 per
+    // triangle. The doubled sum is a safety margin.
     let parser_bytes = positions
         .saturating_mul(16)
         .saturating_add(normals.saturating_mul(12))
