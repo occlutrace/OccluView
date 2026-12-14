@@ -64,6 +64,7 @@ enum PlaneClass {
     Outside,
 }
 
+/// Two uncapped clip halves with their cut edges, source lineage and pre-cap report.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct OpenBridgeSplit {
     pub(super) part_a: MeshEditBuffers,
@@ -199,6 +200,10 @@ impl PartBuilder {
     }
 }
 
+/// Clip a closed, oriented, single-component manifold into its positive and negative parts
+/// with source lineage. Validates the request and input; uses indexed topology when it is
+/// closed and manifold, else a position-welded topology. Fails on a missed or tangent cut,
+/// a disc above the limit or below the required radius.
 pub(super) fn clip_bridge_open(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -207,6 +212,10 @@ pub(super) fn clip_bridge_open(
     clip_with_prepared_topology(mesh, prepared.request, prepared.topology)
 }
 
+/// Clip any triangle mesh surface into its positive and negative parts with source lineage.
+/// Validates the request and face buffers and welds vertices by position for topology; no
+/// caps are added. Fails on a missed or tangent cut, a disc above the limit or below the
+/// required radius.
 pub(super) fn clip_bridge_surface_open(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -425,8 +434,7 @@ fn clip_triangle(
     Ok(output)
 }
 
-/// Canonical edge and both endpoint payloads in canonical order, so intersections
-/// that differ only by payload stay distinct within one part.
+/// Canonical edge and payloads in canonical order; payload-distinct intersections stay separate.
 fn intersection_key(
     first_canonical: u32,
     second_canonical: u32,
@@ -446,8 +454,9 @@ fn intersection_key(
     }
 }
 
-/// Disc radius covering every clipped slab polygon: largest radial distance from the
-/// request center along the separator normal, plus `(kerf_mm / 2).clamp(0.01, 0.25)` millimeters.
+/// Disc radius covering every clipped slab polygon: largest distance from the request center
+/// in the plane perpendicular to the separator normal, plus
+/// `(kerf_mm / 2).clamp(0.01, 0.25)` millimeters.
 fn required_disc_radius(
     mesh: &MeshEditBuffers,
     request: NormalizedBridgeSplitRequest,
@@ -583,9 +592,8 @@ fn push_vertex(vertices: &mut Vec<EditVertex>, vertex: EditVertex) -> Result<u32
     Ok(index)
 }
 
-/// On-plane snap tolerance in millimeters: the bounding-box diagonal, at least 1,
-/// times `8 * f32::EPSILON`, raised to at least `64 * f64::EPSILON`, then capped at
-/// 5 % of the kerf; the kerf cap wins when the cap falls below the floor.
+/// On-plane snap tolerance in millimeters: max(bounding-box diagonal, 1) times `8 * f32::EPSILON`,
+/// raised to at least `64 * f64::EPSILON`, capped at 5 % of the kerf; the cap wins below the floor.
 fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);

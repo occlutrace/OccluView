@@ -1,9 +1,8 @@
-//! Planar caps for nested cut rims, filled per region by ear clipping with the region's
-//! direct holes.
+//! Planar caps for nested cut rims, filled per region by ear clipping with its direct holes.
 //!
 //! A rim that is not a planar simple loop fails the cap or is skipped in best-effort mode. Two
-//! rims that touch or cross fail the cap. A region overlapping a rejected rim is left unfilled,
-//! and best-effort mode skips regions it cannot triangulate.
+//! projected rims that touch or cross fail the cap. In best-effort mode a region overlapping a
+//! rejected rim is left unfilled and a region that cannot be triangulated is skipped.
 
 use earcutr::earcut;
 use glam::DVec3;
@@ -39,8 +38,7 @@ struct ProjectionBasis {
     tolerance: f64,
 }
 
-/// Cap every region; a refused rim fails the whole cap. Cap triangles are wound so their
-/// normal points along `expected_normal`.
+/// Cap every region; a refused rim fails the whole cap. Cap normals point along `expected_normal`.
 pub(super) fn triangulate_regions(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -50,9 +48,9 @@ pub(super) fn triangulate_regions(
 }
 
 /// Cap each region independently; projection-rejected rims and untriangulable regions are
-/// skipped, containment failures still fail the cap, and an empty accepted set is an error.
-/// Flagged rims are not capped but block regions whose bounds overlap theirs; cap triangles
-/// are wound so their normal points along `expected_normal`.
+/// skipped, loop containment or crossing failures still fail the cap, and an empty accepted
+/// set is an error. Flagged rims are not capped but block regions whose bounds overlap theirs;
+/// cap triangles are wound so their normal points along `expected_normal`.
 pub(super) fn triangulate_regions_best_effort(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -218,6 +216,8 @@ fn rejected_loop_bounds(
     point_bounds(&points)
 }
 
+/// Axis-aligned bounds of `points` in the projected plane; fails when the slice is empty
+/// or contains a non-finite coordinate.
 fn point_bounds(points: &[Point2]) -> Result<[Point2; 2], BridgeSplitError> {
     if points.is_empty() || points.iter().flatten().any(|value| !value.is_finite()) {
         return Err(cap_failed("cut rim has no finite spatial bounds"));
@@ -233,6 +233,7 @@ fn point_bounds(points: &[Point2]) -> Result<[Point2; 2], BridgeSplitError> {
     Ok([min, max])
 }
 
+/// Whether two axis-aligned boxes overlap or touch on both axes.
 fn bounds_overlap(left: [Point2; 2], right: [Point2; 2]) -> bool {
     (0..2).all(|axis| left[0][axis] <= right[1][axis] && right[0][axis] <= left[1][axis])
 }
@@ -344,6 +345,8 @@ fn containment_depths(parents: &[Option<usize>]) -> Result<Vec<usize>, BridgeSpl
     Ok(depths)
 }
 
+/// Ear-clip the outer contour and its direct holes, reject failed, incomplete or degenerate
+/// results, and wind triangles toward `expected_normal`.
 fn triangulate_region(
     mesh: &MeshEditBuffers,
     loops: &[ProjectedLoop],

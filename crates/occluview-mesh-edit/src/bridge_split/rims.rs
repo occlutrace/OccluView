@@ -177,9 +177,8 @@ pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
     build_cut_loops_internal(mesh, cut_edges, Some(provenance))
 }
 
-/// Recover every directed cut rim as one closed cycle, walked in position-key order.
-/// Fails on a collapsed, opposing, branching or open rim, a lineage error, or a
-/// ring under three vertices.
+/// Recover every directed cut rim as one closed cycle, walked in position-key order. Fails on a
+/// collapsed, opposing, branching or open rim, a lineage error, or a ring under three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
