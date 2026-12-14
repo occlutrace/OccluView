@@ -609,3 +609,25 @@ fn normalizing_a_quantized_mesh_keeps_a_closed_component() {
     assert!(!normalized.positions.is_empty());
     assert!(!normalized.indices.is_empty());
 }
+
+#[test]
+fn malformed_kernel_triangles_are_kernel_errors() {
+    let disc = bridge_disc();
+    let out_of_range = RobustMeshPart {
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        indices: vec![0, 1, 7],
+    };
+    let incomplete = RobustMeshPart {
+        positions: out_of_range.positions.clone(),
+        indices: vec![0, 1, 2, 0],
+    };
+
+    assert!(matches!(
+        cap_triangle_indices(&out_of_range, disc, 1.0),
+        Err(RobustCsgError::Kernel { .. })
+    ));
+    assert!(matches!(
+        cap_triangle_indices(&incomplete, disc, 1.0),
+        Err(RobustCsgError::Kernel { .. })
+    ));
+}

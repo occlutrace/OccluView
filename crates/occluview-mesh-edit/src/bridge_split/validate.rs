@@ -112,10 +112,10 @@ fn closed_manifold_component_count(
 ) -> Result<usize, BridgeSplitError> {
     let incidence = edge_incidence(topology.indices());
 
-    let degenerate_faces = degenerate_face_count(topology);
-    if degenerate_faces > 0 {
+    let repeated_index_faces = repeated_index_face_count(topology);
+    if repeated_index_faces > 0 {
         return Err(BridgeSplitError::DegenerateInput {
-            faces: degenerate_faces,
+            faces: repeated_index_faces,
         });
     }
 
@@ -143,7 +143,9 @@ fn closed_manifold_component_count(
     Ok(components)
 }
 
-fn degenerate_face_count(topology: &CanonicalTopology) -> usize {
+/// Faces with at least two identical vertex indices; zero-area faces with
+/// distinct indices are rejected by `validate_closed_topology` before this check.
+fn repeated_index_face_count(topology: &CanonicalTopology) -> usize {
     topology
         .indices()
         .as_chunks::<3>()
@@ -267,6 +269,8 @@ pub(super) fn validate_separation(
     Ok(())
 }
 
+/// Gap-comparison tolerance in millimeters for `f32` vertex positions; it scales
+/// with the combined bounding diagonal and has a fixed floor for small models.
 fn local_resolution_tolerance(part_a: &MeshEditBuffers, part_b: &MeshEditBuffers) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
