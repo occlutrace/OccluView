@@ -37,12 +37,16 @@ fn surface_sample(
 
 /// Who owns the pointer this frame: the bare viewport, or egui chrome over it.
 pub(super) struct ViewportPointer {
+    /// Pointer position used for this frame's hit tests.
+    pub(super) pointer: Option<egui::Pos2>,
     /// Over the docked Section panel, which owns its own wheel.
     pub(super) over_section_panel: bool,
+    /// Bare viewport: inside the rect and under no egui chrome.
     pub(super) over_viewport: bool,
 }
 
 impl SceneContext<'_> {
+    /// Resolve pointer ownership shared by both disc tools.
     pub(super) fn viewport_pointer(
         &self,
         ctx: &egui::Context,
@@ -54,7 +58,7 @@ impl SceneContext<'_> {
         self.viewport_pointer_at(ctx, viewport_rect, scene, slice_visible, pointer)
     }
 
-    /// True when a press at `point` lands on the bare viewport; false with no document scene.
+    /// True when a press at `point` lands on the bare viewport rather than egui chrome; false when there is no document scene.
     pub(super) fn viewport_press_owned(
         &self,
         ctx: &egui::Context,
