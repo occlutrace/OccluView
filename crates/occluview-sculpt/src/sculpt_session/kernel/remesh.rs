@@ -154,7 +154,7 @@ impl SculptSession {
         (0.25 * target).clamp(0.010, 0.100)
     }
 
-    /// Target edge length for a dab: the smaller of input spacing and the policy target.
+    /// Target edge length for a dab: positive finite input spacing capped by the policy target; `None` when the radius has no target.
     pub(in crate::sculpt_session::kernel) fn target_edge_mm(
         &self,
         radius: f64,

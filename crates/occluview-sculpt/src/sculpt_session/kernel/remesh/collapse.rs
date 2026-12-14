@@ -133,6 +133,7 @@ impl SculptSession {
         })
     }
 
+    /// Survivor, landing point and material for `(a, b)`: a boundary endpoint survives pinned, else the midpoint is stored and ties go to the lower id.
     fn plan_collapse_site(&self, a: u32, b: u32) -> Option<CollapseSite> {
         // A midpoint can lengthen the survivor's other edges; check them at the landing point.
         let mid = stored_position((self.group_v(a) + self.group_v(b)) * 0.5);
