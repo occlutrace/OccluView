@@ -1,4 +1,6 @@
 //! What a finished fit may do to the scene, using synthetic meshes.
+//!
+//! Declared by `results.rs`; it covers outcome application and fit invalidation.
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
 use crate::align::align_worker::{AlignFailure, AlignOutcome};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
@@ -47,7 +49,6 @@ fn fixture(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
         .align
         .tool
         .imply_pair(&[moving, fixed]);
-    app.active_context().unwrap().align_worker_mut();
     (app, moving, fixed)
 }
 
@@ -68,7 +69,7 @@ fn status_is(app: &OccluViewApp, key: crate::i18n::MessageId) -> bool {
     app.workspace.scenes[0].tools.align.status.as_deref() == Some(app.ui.locale.tr(key).as_str())
 }
 
-/// Best fit matching applies the best pose at once, with its heatmap, as one undo step.
+/// Best fit matching applies the best pose at once and requests its heatmap, as one undo step.
 #[test]
 fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
     for confidence in [
@@ -204,7 +205,8 @@ fn a_result_for_a_changed_pair_is_dropped() {
     }
 }
 
-fn fitting_side_and_unrelated_exterior() -> DeviationMap {
+/// A moving shell with one near side just above a fixed grid and one far side out of reach.
+fn deviation_map_with_near_and_far_sides() -> DeviationMap {
     let mut positions = Vec::new();
     let mut indices = Vec::new();
     for x in 0..=8u8 {
@@ -278,7 +280,7 @@ fn partial_fit_keeps_measurement_grey() {
     assert!(stats.summary.is_none());
     let colors = deviation_colors(&map, &RampSettings::default());
     assert_eq!(colors[3], NO_DATA_COLOR);
-    let map = fitting_side_and_unrelated_exterior();
+    let map = deviation_map_with_near_and_far_sides();
     let stats = deviation_stats(&map, 0.1);
     assert_eq!(stats.measured, 81);
     assert_eq!(stats.unmeasured.out_of_reach, 81);

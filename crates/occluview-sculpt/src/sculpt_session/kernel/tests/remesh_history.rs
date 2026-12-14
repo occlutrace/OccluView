@@ -40,19 +40,7 @@ fn flip_uses_group_ids_then_journals_raw_vertices() {
 
 #[test]
 fn split_and_collapse_keep_rows_and_exact_history() {
-    let mut verts = Vec::new();
-    let mut tris = Vec::new();
-    for y in 0..4 {
-        for x in 0..4 {
-            verts.extend_from_slice(&[x as f32, y as f32, 0.0]);
-        }
-    }
-    for y in 0..3 {
-        for x in 0..3 {
-            let a = y * 4 + x;
-            tris.extend_from_slice(&[a, a + 1, a + 5, a, a + 5, a + 4]);
-        }
-    }
+    let (verts, tris) = four_by_four_grid_mesh();
     let mut session = SculptSession::new(verts.clone(), tris.clone()).expect("valid mesh fixture");
     session.start_stroke();
     select_all(&mut session);
@@ -127,19 +115,7 @@ fn split_and_collapse_keep_rows_and_exact_history() {
 
 #[test]
 fn split_inherits_material_depth_across_strokes_and_history() {
-    let mut verts = Vec::new();
-    let mut tris = Vec::new();
-    for y in 0..4 {
-        for x in 0..4 {
-            verts.extend_from_slice(&[x as f32, y as f32, 0.0]);
-        }
-    }
-    for y in 0..3 {
-        for x in 0..3 {
-            let a = y * 4 + x;
-            tris.extend_from_slice(&[a, a + 1, a + 5, a, a + 5, a + 4]);
-        }
-    }
+    let (verts, tris) = four_by_four_grid_mesh();
     let mut session = SculptSession::new(verts, tris).expect("valid mesh fixture");
     for group in 0..16 {
         let point = session.group_v(group) + DVec3::new(0.0, 0.0, -0.6);
@@ -186,8 +162,10 @@ fn appended_group_without_overlay_rows_has_no_base_neighbors_or_faces() {
     let verts = [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let mut topology = SurfaceTopology::new(&verts, &[0, 1, 2]).expect("valid mesh fixture");
     let appended = topology.append_group(3);
-    topology.set_neighbors(0, Vec::new());
-    topology.set_incident(0, Vec::new());
+    topology.set_neighbors(0, vec![1, 2]);
+    topology.set_incident(0, vec![0]);
+    assert_eq!(topology.neighbors(0), [1, 2].as_slice());
+    assert_eq!(topology.incident_triangles(0), [0].as_slice());
 
     assert!(topology.neighbors(appended).is_empty());
     assert!(topology.incident_triangles(appended).is_empty());

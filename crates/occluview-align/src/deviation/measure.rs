@@ -11,7 +11,8 @@ use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
 /// Shortest usable mapped normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// cos(15 degrees): inside this cone from the rim normal a rim hit counts as standing over the rim.
+/// cos(15 degrees): a rim hit counts as standing over the rim when the offset
+/// lies within 15 degrees of the closest feature's pseudonormal, on either side.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
 /// Measure every moving vertex against the fixed surface.

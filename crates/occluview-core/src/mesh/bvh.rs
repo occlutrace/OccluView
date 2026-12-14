@@ -242,7 +242,10 @@ impl TriangleBvh {
             let Some(base) = triangle.checked_mul(3) else {
                 continue;
             };
-            let Some(corners) = ray.indices.get(base..base + 3) else {
+            let Some(end) = base.checked_add(3) else {
+                continue;
+            };
+            let Some(corners) = ray.indices.get(base..end) else {
                 continue;
             };
             if corners
@@ -393,3 +396,6 @@ fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Opt
     }
     Some((distance, origin + direction * distance))
 }
+
+#[cfg(test)]
+mod tests;

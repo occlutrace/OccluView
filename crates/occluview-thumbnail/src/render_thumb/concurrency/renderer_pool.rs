@@ -1,12 +1,15 @@
-use super::lock_recover;
-use super::super::{THUMBNAIL_RENDERER_POOL, ThumbnailError};
-use crate::offscreen_factory::create_thumbnail_offscreen;
-use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Condvar, Mutex, PoisonError};
 
 #[cfg(test)]
 use std::time::Duration;
+
+use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
+
+use crate::offscreen_factory::create_thumbnail_offscreen;
+
+use super::lock_recover;
+use super::super::{THUMBNAIL_RENDERER_POOL, ThumbnailError};
 
 // Each Offscreen owns a wgpu device; concurrent D3D creation contends.
 const MAX_THUMBNAIL_RENDERERS: usize = 1;
@@ -159,7 +162,7 @@ impl Drop for ThumbnailRendererPool {
 
 pub(super) struct ThumbnailRendererLease<'a> {
     pool: &'a ThumbnailRendererPool,
-    pub(super) offscreen: Option<Offscreen>,
+    offscreen: Option<Offscreen>,
 }
 
 impl<'a> ThumbnailRendererLease<'a> {

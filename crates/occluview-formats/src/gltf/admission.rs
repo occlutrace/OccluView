@@ -160,4 +160,12 @@ mod tests {
         assert!(matches!(error, FormatError::Malformed { .. }), "{error}");
         assert!(error.to_string().contains("invalid JSON"), "{error}");
     }
+
+    #[test]
+    fn reserved_bytes_count_toward_the_budget() {
+        let glb = super::glb::build_glb(b"{}", &[]);
+        let error = estimate_peak_bytes_with_limit(&glb, 1023, 1024)
+            .expect_err("reserved bytes must count toward the limit");
+        assert!(matches!(error, FormatError::MemoryBudgetExceeded { limit: 1024, .. }));
+    }
 }

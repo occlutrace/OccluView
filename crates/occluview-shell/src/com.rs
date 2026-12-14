@@ -21,32 +21,15 @@
     missing_docs
 )]
 
-use crate::deferred_source::DeferredSource;
-use crate::stream_read::StreamRead;
-use occluview_render::ThumbnailSpec;
-use occluview_thumbnail::render_thumb::{
-    placeholder_for_oversize_input, reserve_thumbnail_stream_job_for_request,
-    try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
-    ThumbnailAttempt, ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT,
-};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
-use windows::core::{implement, w, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR};
+use std::sync::OnceLock;
+use windows::core::{w, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
-use windows::Win32::Graphics::Gdi::HBITMAP;
-use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
-use windows::Win32::UI::Shell::PropertiesSystem::{
-    IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithStream,
-    IInitializeWithStream_Impl,
-};
-use windows::Win32::UI::Shell::{
-    IInitializeWithItem, IInitializeWithItem_Impl, IShellItem, IThumbnailProvider,
-    IThumbnailProvider_Impl, SIGDN_FILESYSPATH, WTSAT_ARGB, WTS_ALPHATYPE,
-};
+use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl};
 
 mod app_launch;
 mod dib;
@@ -72,11 +55,15 @@ const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9
 
 /// Largest edge in pixels that a thumbnail or preview frame may render.
 pub(super) const MAX_OFFSCREEN_EDGE: u32 = 2048;
+
 const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
+
 const ERROR_SUCCESS: u32 = 0;
 const ERROR_FILE_NOT_FOUND: u32 = 2;
+
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
 static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
+
 static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
@@ -142,12 +129,17 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
     }
 
     fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
-        if flock.as_bool() {
-            SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
-        } else {
-            SERVER_LOCKS.fetch_sub(1, Ordering::AcqRel);
-        }
+        lock_server(flock.as_bool());
         Ok(())
+    }
+}
+
+/// Add or remove one server lock.
+fn lock_server(flock: bool) {
+    if flock {
+        SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
+    } else {
+        SERVER_LOCKS.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -225,3 +217,6 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
         S_FALSE
     }
 }
+
+#[cfg(test)]
+mod tests;

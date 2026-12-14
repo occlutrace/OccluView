@@ -36,6 +36,41 @@ fn triangle_obj() -> &'static str {
     "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
 }
 
+fn tetrahedron_obj() -> &'static str {
+    "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
+}
+
+/// One-triangle GLB from the shared chunks, with both chunks padded to four bytes.
+fn unit_triangle_glb() -> Vec<u8> {
+    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let json_pad = (4 - json.len() % 4) % 4;
+    let bin_pad = (4 - bin.len() % 4) % 4;
+    let total = 12 + 8 + json.len() + json_pad + 8 + bin.len() + bin_pad;
+    let mut glb = Vec::with_capacity(total);
+    glb.extend_from_slice(b"glTF");
+    glb.extend_from_slice(&2u32.to_le_bytes());
+    glb.extend_from_slice(&u32::try_from(total).expect("GLB fits in u32").to_le_bytes());
+    glb.extend_from_slice(
+        &u32::try_from(json.len() + json_pad)
+            .expect("JSON chunk fits in u32")
+            .to_le_bytes(),
+    );
+    glb.extend_from_slice(b"JSON");
+    glb.extend_from_slice(json);
+    let padded_json_len = glb.len() + json_pad;
+    glb.resize(padded_json_len, b' ');
+    glb.extend_from_slice(
+        &u32::try_from(bin.len() + bin_pad)
+            .expect("BIN chunk fits in u32")
+            .to_le_bytes(),
+    );
+    glb.extend_from_slice(b"BIN\0");
+    glb.extend_from_slice(&bin);
+    let padded_bin_len = glb.len() + bin_pad;
+    glb.resize(padded_bin_len, 0);
+    glb
+}
+
 #[test]
 fn info_reports_the_detected_format_for_mislabeled_files() {
     let directory = tempfile::tempdir().expect("temporary directory");
@@ -209,4 +244,126 @@ fn convert_collapses_a_repeated_terminal_extension_before_writing() {
     );
 
     std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
+fn convert_reports_the_output_format_as_its_extension() {
+    let directory = scratch("convert-format");
+    std::fs::write(directory.join("scan.obj"), triangle_obj()).expect("write OBJ fixture");
+
+    let output = run(&directory, &["convert", "scan.obj", "-o", "scan.stl"]);
+
+    assert!(
+        output.status.success(),
+        "convert should succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("(stl)"), "{stderr}");
+
+    std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
+fn close_holes_writes_the_repaired_mesh_and_prints_the_aligned_report() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(directory.path().join("tetra.obj"), tetrahedron_obj())
+        .expect("write OBJ fixture");
+
+    let output = run(
+        directory.path(),
+        &["close-holes", "tetra.obj", "-o", "repaired.stl", "--limit-mm", "5"],
+    );
+
+    assert!(
+        output.status.success(),
+        "close-holes should repair the closed tetrahedron: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(directory.path().join("repaired.stl").is_file());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("Closed holes:"), "{stdout}");
+    assert!(stdout.contains("repaired.stl"), "{stdout}");
+    assert!(stdout.contains("Skipped (oversize): 0"), "{stdout}");
+}
+
+#[test]
+fn info_reports_an_empty_mesh_without_infinite_bounds() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(
+        directory.path().join("empty.ply"),
+        b"ply\nformat ascii 1.0\nelement vertex 0\nend_header\n",
+    )
+    .expect("empty PLY");
+
+    let output = run(directory.path(), &["info", "empty.ply"]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("Bbox:       empty"), "{stdout}");
+    assert!(!stdout.contains("inf"), "{stdout}");
+    assert!(!stdout.contains("NaN"), "{stdout}");
+}
+
+#[test]
+fn info_labels_glb_boxes_as_source_units() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(directory.path().join("unit.glb"), unit_triangle_glb())
+        .expect("GLB fixture");
+
+    let output = run(directory.path(), &["info", "unit.glb"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("Bbox:       1.00 x 1.00 x 0.00 (source units)"),
+        "{stdout}"
+    );
+
+    let output = run(directory.path(), &["info", "unit.glb", "unit.glb"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("bbox=1.0x1.0x0.0 (source units)"),
+        "{stdout}"
+    );
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.starts_with("Scene bbox:") && line.ends_with("(source units)  (2)")),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn info_scene_box_reports_mixed_units() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(directory.path().join("scan.obj"), triangle_obj()).expect("OBJ fixture");
+    std::fs::write(directory.path().join("scan.glb"), unit_triangle_glb()).expect("GLB fixture");
+
+    let output = run(directory.path(), &["info", "scan.obj", "scan.glb"]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.starts_with("Scene bbox:") && line.contains("(mixed units)")),
+        "{stdout}"
+    );
 }

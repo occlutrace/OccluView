@@ -20,7 +20,8 @@ use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers};
 ///
 /// # Errors
 ///
-/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, or a capped part that fails validation.
+/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, a bad
+/// disc, a missed cut, or output that fails validation.
 pub fn split_bridge(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -69,7 +70,8 @@ pub fn split_bridge(
 ///
 /// # Errors
 ///
-/// Returns [`BridgeSplitError`] on malformed buffers, a bad disc, a missed cut, or output that fails validation.
+/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, a bad
+/// disc, a missed cut, or output that fails validation.
 pub fn split_bridge_surface(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,

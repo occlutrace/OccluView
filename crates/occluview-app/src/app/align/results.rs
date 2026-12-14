@@ -1,4 +1,5 @@
-//! Applying align-worker results, and invalidating them when the input scene changes.
+//! Align result application and invalidation: worker completions, pose commits,
+//! and the claims a scene change revokes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
@@ -58,6 +59,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Apply the current generation's worker completions; a stopped worker is
+    /// dropped and reported.
     pub(in crate::app) fn drain_align_worker(&mut self, ctx: &egui::Context) {
         let worker_failed = self
             .tools
@@ -231,7 +234,7 @@ impl SceneContext<'_> {
             );
             return;
         };
-        // Presentation-side guard: clear any previous map before returning.
+        // No reliable observability estimate; drop any previous map and say why.
         if seen.is_none() {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -262,8 +265,9 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Measure again after a pose change, but only if the map is on screen.
-    pub(in crate::app) fn measure_if_shown(&mut self) {
+    /// Re-run the measurement when the map is enabled, the fit is authorized, and
+    /// the brush is closed.
+    pub(super) fn measure_if_shown(&mut self) {
         // Not while the brush is open: markings and map share vertex colours.
         if self.tools.align.brush.is_armed() {
             return;
@@ -277,7 +281,7 @@ impl SceneContext<'_> {
     }
 
     /// Drop the map and any jobs for the pose it described.
-    pub(in crate::app) fn invalidate_deviation_map(&mut self, reason: &str) {
+    pub(super) fn invalidate_deviation_map(&mut self, reason: &str) {
         // Cancel work for the previous pose before clearing its map.
         self.abandon_align_jobs();
         // The claim describes the same pose, so clear it even with no visible map.
@@ -295,7 +299,7 @@ impl SceneContext<'_> {
     }
 
     /// Discard pending and finished align jobs without waiting on the worker.
-    pub(in crate::app) fn abandon_align_jobs(&mut self) {
+    pub(super) fn abandon_align_jobs(&mut self) {
         self.tools.align.pending_fit = None;
         if let Some(worker) = self.tools.align.worker.as_ref() {
             worker.bump_generation();
@@ -303,10 +307,9 @@ impl SceneContext<'_> {
     }
 
     /// Commit the open drag, revoke the fit, and clear tab-owned overlays.
-    pub(in crate::app) fn settle_align_tab_change(&mut self) {
+    pub(super) fn settle_align_tab_change(&mut self) {
         // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
-        self.abandon_align_drag();
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
@@ -327,7 +330,7 @@ impl SceneContext<'_> {
     }
 
     /// Commit the pose as one undo step; false if the layer left or history is busy.
-    pub(in crate::app) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
+    pub(super) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
         };
@@ -434,10 +437,6 @@ impl SceneContext<'_> {
 #[cfg(test)]
 #[path = "authority_tests.rs"]
 mod authority_tests;
-
-#[cfg(test)]
-#[path = "session_tests.rs"]
-mod session_tests;
 
 #[cfg(test)]
 #[path = "pose_tests.rs"]
@@ -603,4 +602,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "fit_tests.rs"]
-pub(in crate::app) mod fit_tests;
+pub(super) mod fit_tests;

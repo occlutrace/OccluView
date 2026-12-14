@@ -186,4 +186,15 @@ mod tests {
             .expect_err("the second root must not enter the shared child again");
         assert!(error.to_string().contains("shares a child"), "{error}");
     }
+
+    #[test]
+    fn a_node_matrix_must_have_sixteen_elements() {
+        let node: schema::Node = serde_json::from_value(serde_json::json!({
+            "matrix": [1.0, 0.0, 0.0, 1.0]
+        }))
+        .expect("node with a short matrix");
+        let error = node_transform(&node).expect_err("a four-element matrix is malformed");
+        assert!(matches!(&error, FormatError::Malformed { .. }), "{error}");
+        assert!(error.to_string().contains("16"), "{error}");
+    }
 }

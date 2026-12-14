@@ -1,5 +1,13 @@
-use super::*;
+use std::fmt::Write as _;
+use std::fs;
+use std::io::Write as _;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use glam::Vec3;
+use occluview_core::test_support::{
+    append_binary_stl_facet, append_binary_stl_triangle, minimal_triangle_glb_chunks,
+};
 use occluview_core::{CoreError, Mesh, MeshBuilder, Vertex};
 
 pub(super) fn binary_stl_cube() -> Vec<u8> {
@@ -32,7 +40,7 @@ pub(super) fn binary_stl_cube() -> Vec<u8> {
     out[..18].copy_from_slice(b"OccluView cube STL");
     out[80..84].copy_from_slice(&12u32.to_le_bytes());
     for (normal, idx) in triangles {
-        occluview_core::test_support::append_binary_stl_facet(
+        append_binary_stl_facet(
             &mut out,
             normal,
             vertices[idx[0]],
@@ -43,6 +51,13 @@ pub(super) fn binary_stl_cube() -> Vec<u8> {
     out
 }
 
+/// Overwrite the first `tag.len()` bytes of the STL header with `tag` so each test can
+/// claim its own content and stream cache keys. Panics when `bytes` is shorter than `tag`.
+pub(super) fn tag_stl_header(bytes: &mut [u8], tag: &[u8]) {
+    bytes[..tag.len()].copy_from_slice(tag);
+}
+
+/// Binary STL of `triangle_count` small coplanar triangles on a 64-column grid.
 pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
     let mut out = vec![0u8; 84];
     let header = b"OccluView dense strip STL";
@@ -52,7 +67,7 @@ pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
         let x = (index % 64) as f32 * 0.08;
         let z = (index / 64) as f32 * 0.08;
         let triangle = [0.0, 1.0, 0.0, x, 0.0, z, x + 0.06, 0.0, z, x, 0.0, z + 0.06];
-        occluview_core::test_support::append_binary_stl_triangle(&mut out, &triangle);
+        append_binary_stl_triangle(&mut out, &triangle);
     }
     out
 }
@@ -78,14 +93,14 @@ pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
             let x1 = x0 + cell_size;
             let z0 = row as f32 * cell_size;
             let z1 = z0 + cell_size;
-            occluview_core::test_support::append_binary_stl_facet(
+            append_binary_stl_facet(
                 &mut out,
                 [0.0, 1.0, 0.0],
                 [x0, 0.0, z0],
                 [x1, 0.0, z0],
                 [x1, 0.0, z1],
             );
-            occluview_core::test_support::append_binary_stl_facet(
+            append_binary_stl_facet(
                 &mut out,
                 [0.0, 1.0, 0.0],
                 [x0, 0.0, z0],
@@ -127,8 +142,8 @@ pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
             let c = point(i + 1, j + 1);
             let d = point(i, j + 1);
             let normal = [0.0, 0.0, 1.0];
-            occluview_core::test_support::append_binary_stl_facet(&mut out, normal, a, b, c);
-            occluview_core::test_support::append_binary_stl_facet(&mut out, normal, a, c, d);
+            append_binary_stl_facet(&mut out, normal, a, b, c);
+            append_binary_stl_facet(&mut out, normal, a, c, d);
             triangle_count += 2;
         }
     }
@@ -136,16 +151,17 @@ pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-fn append_binary_stl_triangle(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f32; 3]) {
+/// Append one +Z facet and advance the little-endian triangle count at bytes 80..84.
+fn append_counted_binary_stl_facet(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f32; 3]) {
     let count = u32::from_le_bytes(out[80..84].try_into().expect("stl count field")) + 1;
     out[80..84].copy_from_slice(&count.to_le_bytes());
-    occluview_core::test_support::append_binary_stl_facet(out, [0.0, 0.0, 1.0], a, b, c);
+    append_binary_stl_facet(out, [0.0, 0.0, 1.0], a, b, c);
 }
 
 /// Dense sphere plus one outlier at 1e6 mm on every axis.
 pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
-    append_binary_stl_triangle(
+    append_counted_binary_stl_facet(
         &mut out,
         [1.0e6, 1.0e6, 1.0e6],
         [1.0e6 + 1.0, 1.0e6, 1.0e6],
@@ -174,14 +190,14 @@ pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8
 pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
     for _ in 0..8 {
-        append_binary_stl_triangle(
+        append_counted_binary_stl_facet(
             &mut out,
             [1.0e-3, 1.0e-3, 1.0e-3],
             [2.0e-3, 1.0e-3, 1.0e-3],
             [1.0e-3, 2.0e-3, 1.0e-3],
         );
     }
-    append_binary_stl_triangle(
+    append_counted_binary_stl_facet(
         &mut out,
         [1.0e6, 1.0e6, 1.0e6],
         [1.0e6 + 1.0, 1.0e6, 1.0e6],
@@ -191,7 +207,6 @@ pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8
 }
 
 /// Zero-area triangles along a line plus non-finite triangles; nothing rasterizes.
-#[allow(clippy::cast_precision_loss)]
 pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     let mut out = vec![0u8; 84];
     let header = b"OccluView all-degenerate STL";
@@ -199,7 +214,7 @@ pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     let mut count = 0u32;
     for i in 0..64u32 {
         let point = [i as f32 * 0.1, 0.0, i as f32 * 0.2];
-        occluview_core::test_support::append_binary_stl_facet(
+        append_binary_stl_facet(
             &mut out,
             [0.0, 0.0, 1.0],
             point,
@@ -210,7 +225,7 @@ pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     }
     for _ in 0..8 {
         let nan = [f32::NAN, f32::NAN, f32::NAN];
-        occluview_core::test_support::append_binary_stl_facet(
+        append_binary_stl_facet(
             &mut out,
             [0.0, 0.0, 1.0],
             nan,
@@ -287,7 +302,7 @@ pub(super) fn colored_obj_cube() -> String {
 }
 
 pub(super) fn one_triangle_glb() -> Vec<u8> {
-    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let (json, bin) = minimal_triangle_glb_chunks();
     build_test_glb(json, &bin)
 }
 
@@ -383,6 +398,8 @@ pub(super) fn large_colored_obj_tiles(min_bytes: usize) -> Vec<u8> {
     out.into_bytes()
 }
 
+/// OBJ whose face lines precede the vertices they reference, so canonical readers reject it
+/// and the fast surrogate must recover the surface.
 pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     let mut out = String::with_capacity(min_bytes + (min_bytes / 8).max(1024));
     out.push_str("# OccluView OBJ thumbnail stress fixture\n");
@@ -417,6 +434,7 @@ pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     out.into_bytes()
 }
 
+/// `obj_with_early_faces` behind a UTF-8 BOM and an invalid byte pair, padded to `min_bytes`.
 pub(super) fn noisy_obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     let mut out = Vec::from(&b"\xef\xbb\xbf# scanner metadata "[..]);
     out.extend_from_slice(&[0xff, 0xfe, b'\n']);
@@ -436,6 +454,15 @@ pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
         "occluview-shell-full-fidelity-{unique}.{extension}"
     ));
     fs::write(&path, bytes).expect("write temp fixture");
+    path
+}
+
+pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
+    fs::write(&path, bytes).expect("write mixed folder fixture");
     path
 }
 

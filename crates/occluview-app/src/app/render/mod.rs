@@ -1,5 +1,5 @@
+mod bounds;
 pub(super) mod contact;
-mod frame;
 mod live;
 mod offscreen;
 mod scene;

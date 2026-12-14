@@ -152,7 +152,7 @@ impl SceneContext<'_> {
         &mut self,
         ctx: &egui::Context,
         sample: SculptRaySample,
-        release_after_refusal: bool,
+        released: bool,
     ) -> bool {
         let Some((input_pointer, path_break_pending)) = self
             .tools
@@ -176,7 +176,7 @@ impl SceneContext<'_> {
         };
         let _admission = self.submit_retained_sculpt_sample(step.clone(), point);
         if let Some(stroke) = self.tools.sculpt.stroke.as_mut() {
-            if release_after_refusal {
+            if released {
                 stroke.release_pending = true;
             }
         }

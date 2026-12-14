@@ -1,0 +1,124 @@
+use super::*;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::rc::Rc;
+use windows::core::{w, ComObject, GUID, Interface, PCWSTR, PWSTR, Ref};
+use windows::Win32::System::Com::{
+    CoInitializeEx, CoTaskMemAlloc, CoUninitialize, IBindCtx, COINIT_APARTMENTTHREADED,
+};
+use windows::Win32::System::SystemServices::SFGAO_FLAGS;
+use windows::Win32::UI::Shell::{
+    IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
+};
+use crate::com::{ThumbnailProvider, e_notimpl};
+
+#[implement(IShellItem, Agile = false)]
+struct ReentrantItem {
+    initialize_new_source: Rc<dyn Fn()>,
+}
+
+impl IShellItem_Impl for ReentrantItem_Impl {
+    fn BindToHandler(
+        &self,
+        _pbc: Ref<'_, IBindCtx>,
+        _bhid: *const GUID,
+        _riid: *const GUID,
+        _ppv: *mut *mut std::ffi::c_void,
+    ) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn GetParent(&self) -> windows::core::Result<IShellItem> {
+        Err(e_notimpl())
+    }
+
+    fn GetDisplayName(&self, _name: SIGDN) -> windows::core::Result<PWSTR> {
+        (self.this.initialize_new_source)();
+        let path = [111_u16, 108, 100, 46, 111, 98, 106, 0];
+        // SAFETY: COM allocation holds all UTF-16 units, including NUL.
+        let allocation = unsafe { CoTaskMemAlloc(std::mem::size_of_val(&path)) }.cast::<u16>();
+        if allocation.is_null() {
+            return Err(e_fail());
+        }
+        // SAFETY: the allocation is writable and disjoint from the stack path.
+        unsafe { std::ptr::copy_nonoverlapping(path.as_ptr(), allocation, path.len()) };
+        Ok(PWSTR(allocation))
+    }
+
+    fn GetAttributes(&self, _mask: SFGAO_FLAGS) -> windows::core::Result<SFGAO_FLAGS> {
+        Err(e_notimpl())
+    }
+
+    fn Compare(&self, _item: Ref<'_, IShellItem>, _hint: u32) -> windows::core::Result<i32> {
+        Err(e_notimpl())
+    }
+}
+
+#[test]
+fn reentrant_item_initialization_preserves_the_newer_source() {
+    let handler = ComObject::new(PreviewHandler::new());
+    let file: IInitializeWithFile = handler.to_interface();
+    let item: IShellItem = ReentrantItem {
+        initialize_new_source: Rc::new(move || {
+            // SAFETY: the interface and NUL-terminated literal remain live.
+            unsafe { file.Initialize(w!("new.obj"), 0) }.expect("nested initialization");
+        }),
+    }
+    .into();
+    let initialize: IInitializeWithItem = handler.to_interface();
+    // SAFETY: both interfaces stay live during the synchronous callback.
+    assert!(unsafe { initialize.Initialize(&item, 0) }.is_err());
+    assert_eq!(
+        handler.source.borrow().path(),
+        Some(std::path::Path::new("new.obj"))
+    );
+}
+
+#[test]
+fn initialize_with_file_rejects_a_null_path() {
+    let object = ComObject::new(PreviewHandler::new());
+    let initialize: IInitializeWithFile = object.to_interface();
+    // SAFETY: null is the rejected input under test.
+    assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
+    assert!(object.source.borrow().path().is_none());
+}
+
+struct Apartment;
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        // SAFETY: the guard is created only after successful COM initialization.
+        unsafe { CoUninitialize() };
+    }
+}
+
+#[test]
+fn item_initialization_preserves_unpaired_filename_code_units() {
+    // SAFETY: this test initializes and balances COM on its own thread.
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
+        .ok()
+        .expect("COM apartment");
+    let _apartment = Apartment;
+    let directory =
+        std::env::temp_dir().join(format!("occluview-shell-item-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("directory");
+    let name = std::ffi::OsString::from_wide(&[0xd800, 0x2e, 0x6f, 0x62, 0x6a]);
+    let path = directory.join(name);
+    std::fs::write(&path, b"v 0 0 0\n").expect("filename with an unpaired surrogate");
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: the path is NUL-terminated and valid for this call.
+    let item: IShellItem = unsafe { SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None) }
+        .expect("shell item");
+    let preview_object = ComObject::new(PreviewHandler::new());
+    let preview: IInitializeWithItem = preview_object.to_interface();
+    let thumbnail: IInitializeWithItem = ThumbnailProvider::new().into();
+    // SAFETY: both interfaces and the item remain live through initialization.
+    unsafe { preview.Initialize(&item, 0) }.expect("preview accepts OS filename");
+    assert_eq!(
+        preview_object.source.borrow().path(),
+        Some(path.as_path()),
+        "preview initialization must keep the OS filename units"
+    );
+    // SAFETY: both interfaces and the item remain live through initialization.
+    unsafe { thumbnail.Initialize(&item, 0) }.expect("thumbnail accepts OS filename");
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_dir(directory);
+}

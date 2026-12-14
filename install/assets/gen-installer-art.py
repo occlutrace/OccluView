@@ -6,11 +6,12 @@ Produces two 24-bit BMP files consumed by WixUIExtension:
     WixUIBannerBmp.bmp   493 x 58    top banner (License/InstallDir/Progress)
     WixUIDialogBmp.bmp   493 x 312   full background (Welcome/Exit dialogs)
 
-Design intent: strict, open-source, lightly stylish. Both images are built
-from the REAL product logo the app itself ships -- the open occlusal ring with
-a red occlusion point (crates/occluview-app/assets/windows/occluview.png, a.k.a.
-assets/occluview-logo.png). We composite that PNG directly (LANCZOS downscale)
-rather than re-drawing a mark, so the installer matches the shipped icon.
+Design intent: strict, open-source, lightly stylish. Both images are built from
+the REAL product logo the app itself ships -- the open occlusal ring with a red
+occlusion point (crates/occluview-app/assets/windows/occluview.png, a.k.a.
+assets/occluview-logo.png). The script composites that PNG directly (LANCZOS
+downscale) rather than re-drawing a mark, so the installer matches the shipped
+icon.
 
 WiX overlays the standard dialog title/description text in BLACK, so the
 regions where that text lands are kept light:

@@ -3,7 +3,7 @@
 use eframe::egui;
 use occluview_align::Orientation;
 
-use crate::align::align_worker::AlignSettings;
+use crate::align::settings::AlignSettings;
 use crate::ui::ui_theme;
 
 /// The reach slider and the orientation rule of best-fit matching.

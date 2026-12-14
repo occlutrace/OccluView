@@ -8,8 +8,15 @@ use super::*;
 use super::topology_journal::{TopoAddedVert, TopoRewire};
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// Minimum quality a split child may have.
-const SPLIT_MIN_CHILD_QUALITY: f64 = crate::SLIVER_QUALITY_FLOOR;
+/// One incident face of the edge being split; `pair` is the directed group pair
+/// that starts at corner `slot` of `corners`.
+#[derive(Clone, Copy)]
+struct EdgeSplitFace {
+    tri: u32,
+    slot: usize,
+    pair: (u32, u32),
+    corners: [u32; 3],
+}
 
 fn midpoint_f32(a: DVec3, b: DVec3) -> Option<DVec3> {
     let mid = (a + b) * 0.5;
@@ -33,8 +40,12 @@ fn position_key(p: DVec3) -> (u32, u32, u32) {
 }
 
 impl SculptSession {
-    /// Incident triangles of edge (a, b) with their slot; empty when stale.
-    fn edge_split_plan(&self, a_group: u32, b_group: u32) -> Vec<(u32, usize, (u32, u32), [u32; 3])> {
+    /// Incident faces of edge (a, b); empty when the edge has gone stale.
+    fn edge_split_plan(
+        &self,
+        a_group: u32,
+        b_group: u32,
+    ) -> Vec<EdgeSplitFace> {
         let mut plan = Vec::new();
         for tri in self.topology.edge_triangles(a_group, b_group).to_vec() {
             let offset = tri as usize * 3;
@@ -53,7 +64,12 @@ impl SculptSession {
             for s in 0..3 {
                 let pair = (groups[s], groups[(s + 1) % 3]);
                 if pair == (a_group, b_group) || pair == (b_group, a_group) {
-                    plan.push((tri, s, pair, before));
+                    plan.push(EdgeSplitFace {
+                        tri,
+                        slot: s,
+                        pair,
+                        corners: before,
+                    });
                     break;
                 }
             }
@@ -88,11 +104,11 @@ impl SculptSession {
         }
     }
 
-    /// Rewire the incident triangles of edge (a, b) onto `split_vertex`. A child
-    /// below the quality floor refuses the whole edge.
+    /// Rewire the incident triangles of edge (a, b) onto `split_vertex`.
     #[allow(clippy::too_many_arguments)]
     fn rewire_edge_split(
         &mut self,
+        plan: &[EdgeSplitFace],
         journal: &mut TopoJournal,
         a_group: u32,
         b_group: u32,
@@ -100,9 +116,14 @@ impl SculptSession {
         split_group: u32,
         new_tris: &mut Vec<u32>,
     ) {
-        let plan = self.edge_split_plan(a_group, b_group);
         let mut scope: Vec<u32> = vec![a_group, b_group, split_group];
-        for (tri, s, pair, before) in plan {
+        for &EdgeSplitFace {
+            tri,
+            slot: s,
+            pair,
+            corners: before,
+        } in plan
+        {
             let offset = tri as usize * 3;
             let groups = [
                 self.topology.group_of(before[0]),
@@ -180,8 +201,15 @@ impl SculptSession {
         Self::refresh_neighbor_rows(&mut self.topology, &scope);
     }
 
-    /// Validate both children against the live parent.
-    fn split_children_pass_quality(&self, a_group: u32, b_group: u32, mid: DVec3) -> bool {
+    /// Validate both children against the live parent; `u32::MAX` stands for the split
+    /// vertex, measured at `mid`.
+    fn split_children_pass_quality(
+        &self,
+        plan: &[EdgeSplitFace],
+        a_group: u32,
+        b_group: u32,
+        mid: DVec3,
+    ) -> bool {
         let position = |corner: u32| {
             if corner == u32::MAX {
                 mid
@@ -189,12 +217,19 @@ impl SculptSession {
                 self.v(corner)
             }
         };
-        for (_, slot, pair, before) in self.edge_split_plan(a_group, b_group) {
+        for &EdgeSplitFace {
+            slot,
+            pair,
+            corners: before,
+            ..
+        } in plan
+        {
             let (in_place, added) =
                 Self::split_corners(before, slot, pair, a_group, b_group, u32::MAX);
             let parent = before.map(position);
             let parent_area = triangle_cross(parent).length();
-            let quality_floor = triangle_quality(parent, parent_area).min(SPLIT_MIN_CHILD_QUALITY);
+            let quality_floor =
+                triangle_quality(parent, parent_area).min(crate::SLIVER_QUALITY_FLOOR);
             for child in [in_place, added] {
                 let points = child.map(position);
                 let double_area = triangle_cross(points).length();
@@ -222,11 +257,7 @@ impl SculptSession {
             if position_key(self.group_v(candidate)) == wanted
                 && self.sheet_component.get(candidate as usize).copied()
                     == self.sheet_component.get(a_group as usize).copied()
-                && !self
-                    .group_retired
-                    .get(candidate as usize)
-                    .copied()
-                    .unwrap_or(true)
+                && self.group_is_live(candidate)
             {
                 found = Some(found.map_or(candidate, |best: u32| best.min(candidate)));
             }
@@ -234,7 +265,8 @@ impl SculptSession {
         found
     }
 
-    /// Split welded edge (a, b) at its midpoint; returns the split group.
+    /// Split welded edge (a, b) at its midpoint; returns the new or welded group. A
+    /// child below the quality floor refuses the whole edge.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,
@@ -249,14 +281,15 @@ impl SculptSession {
             return None;
         }
         // Plan before minting so a skipped split strands no row-less group.
-        if self.edge_split_plan(a_group, b_group).is_empty() {
+        let plan = self.edge_split_plan(a_group, b_group);
+        if plan.is_empty() {
             return None;
         }
         let mid = midpoint_f32(self.group_v(a_group), self.group_v(b_group))?;
         let reference_mid = stored_position(
             (self.reference_group_v(a_group) + self.reference_group_v(b_group)) * 0.5,
         );
-        if !self.split_children_pass_quality(a_group, b_group, mid) {
+        if !self.split_children_pass_quality(&plan, a_group, b_group, mid) {
             return None;
         }
         if let Some(existing) = snap
@@ -267,11 +300,7 @@ impl SculptSession {
                     && existing != b_group
                     && self.sheet_component.get(existing as usize).copied()
                         == self.sheet_component.get(a_group as usize).copied()
-                    && !self
-                        .group_retired
-                        .get(existing as usize)
-                        .copied()
-                        .unwrap_or(true)
+                    && self.group_is_live(existing)
                     && self.weld_is_manifold_preserving(existing, a_group, b_group)
             })
             .or_else(|| {
@@ -283,7 +312,7 @@ impl SculptSession {
         {
             // Never mint a duplicate at an exact weld.
             let vertex = self.topology.representative(existing);
-            self.rewire_edge_split(journal, a_group, b_group, vertex, existing, new_tris);
+            self.rewire_edge_split(&plan, journal, a_group, b_group, vertex, existing, new_tris);
             return Some(existing);
         }
         let vertex = (self.verts.len() / 3) as u32;
@@ -341,7 +370,7 @@ impl SculptSession {
             component: self.sheet_component[group as usize],
         });
         fresh_groups.push((group, record));
-        self.rewire_edge_split(journal, a_group, b_group, vertex, group, new_tris);
+        self.rewire_edge_split(&plan, journal, a_group, b_group, vertex, group, new_tris);
         Some(group)
     }
 }
@@ -349,12 +378,7 @@ impl SculptSession {
 impl SculptSession {
     /// Whether welding `existing` into the edge keeps one fan.
     fn weld_is_manifold_preserving(&self, existing: u32, a: u32, b: u32) -> bool {
-        if self
-            .group_retired
-            .get(existing as usize)
-            .copied()
-            .unwrap_or(true)
-        {
+        if !self.group_is_live(existing) {
             return false;
         }
         if self.topology.incident_triangles(existing).is_empty() {
@@ -364,6 +388,8 @@ impl SculptSession {
             && self.topology.neighbors(existing).contains(&b)
     }
 
+    /// Split footprint edges longer than the dab target, longest first, within the
+    /// per-dab operation and journal budgets; minted groups join the footprint.
     #[allow(clippy::too_many_lines)]
     pub(super) fn split_footprint_edges(
         &mut self,
@@ -378,7 +404,8 @@ impl SculptSession {
         if target <= 1e-9 {
             return;
         }
-        // The stroke ceiling re-arms per stroke, so the session ceiling also applies.
+        // Groups retired before this stroke stay in the array; offset them so growth
+        // counts only live groups added since stroke start.
         let stroke_base = journal.base_groups.saturating_sub(self.stroke_retired_base);
         if policy.remaining_group_growth(
             self.live_group_count(),
@@ -434,22 +461,14 @@ impl SculptSession {
                         continue;
                     }
                     // Retired groups have no faces; separate sheets never fuse.
-                    if self
-                        .group_retired
-                        .get(group as usize)
-                        .copied()
-                        .unwrap_or(true)
-                        || self
-                            .group_retired
-                            .get(neighbor as usize)
-                            .copied()
-                            .unwrap_or(true)
+                    if !self.group_is_live(group)
+                        || !self.group_is_live(neighbor)
                         || self.sheet_component.get(group as usize).copied()
                             != self.sheet_component.get(neighbor as usize).copied()
                     {
                         continue;
                     }
-                    // The shared topology budget is tested once per sweep.
+                    // The budget is checked before each split; only the length test runs in this scan.
                     let length = (self.group_v(group) - self.group_v(neighbor)).length();
                     if !policy.should_split(length, target) {
                         continue;
@@ -656,5 +675,16 @@ mod tests {
             assert!(added_faces.is_empty());
             assert!(fresh_groups.is_empty());
         }
+    }
+
+    #[test]
+    fn midpoint_that_rounds_onto_an_endpoint_is_refused() {
+        let a = DVec3::new(1.0, 0.0, 0.0);
+        let next = f64::from(f32::from_bits(1.0f32.to_bits() + 1));
+        assert_eq!(midpoint_f32(a, DVec3::new(next, 0.0, 0.0)), None);
+        assert_eq!(
+            midpoint_f32(a, DVec3::new(1.5, 0.0, 0.0)),
+            Some(DVec3::new(1.25, 0.0, 0.0))
+        );
     }
 }

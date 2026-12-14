@@ -22,6 +22,15 @@ use std::sync::{
     Arc, Mutex,
 };
 
+mod ghost;
+mod init;
+mod layouts;
+
+#[cfg(test)]
+mod tests;
+
+pub use init::live_depth_format;
+
 /// Shared latch for the latest wgpu error; the default handler panics.
 pub(crate) type GpuErrorLatch = Arc<Mutex<Option<String>>>;
 
@@ -59,15 +68,6 @@ const SCULPT_TOOL_SHADER_SRC: &str = include_str!("../shaders/sculpt_tool.wgsl")
 const POINT_SPLAT_VERTEX_COUNT: u32 = 6;
 /// Point-splat viewport in pixels used until `set_point_splat_viewport` runs.
 const DEFAULT_POINT_SPLAT_VIEWPORT: [f32; 2] = [1024.0, 768.0];
-
-mod init;
-
-pub use init::live_depth_format;
-
-mod ghost;
-
-#[cfg(test)]
-mod tests;
 
 fn cap_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
@@ -437,7 +437,8 @@ impl Renderer {
         }
     }
 
-    /// The 2D texture edge this device accepts; may be below the request.
+    /// Maximum 2D texture dimension this device accepts, in texels; may be
+    /// below the requested size.
     #[must_use]
     pub fn granted_texture_dimension(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
@@ -508,5 +509,3 @@ fn multisample_state(sample_count: u32) -> wgpu::MultisampleState {
         alpha_to_coverage_enabled: false,
     }
 }
-
-mod layouts;

@@ -13,7 +13,7 @@
       OccluView is an advanced dental CAD workspace for Mesh Repair and Mesh
       Editing. It opens dental scans and common mesh files in a native desktop
       viewport with orthographic orbit and pan, a cut view, a surface ruler,
-      and a thickness analyser.
+      and a thickness analyzer.
     </p>
     <p>
       Scans load as layers with their own visibility, opacity, tint, and

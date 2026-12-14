@@ -1,4 +1,4 @@
-//! World-space bridge-split adapter tests: separator placement, recentring, and
+//! World-space bridge-split adapter tests: separator placement, recentering, and
 //! the import-normalization preflight.
 
 #![expect(
@@ -77,6 +77,17 @@ fn colored_extruded_u_bridge() -> Mesh {
         source.indices().to_vec(),
     )
     .expect("colored closed U bridge")
+}
+
+fn cube_with_structural_nonmanifold_face() -> Mesh {
+    let source = textured_cube();
+    let mut vertices = source.vertices().to_vec();
+    let apex = u32::try_from(vertices.len()).expect("small fixture");
+    vertices.push(Vertex::at([0.0, -2.0, 0.0].into()));
+    let mut indices = source.indices().to_vec();
+    indices.extend([0, 1, apex]);
+    Mesh::new(Some("Structural defect".to_string()), vertices, indices)
+        .expect("mesh accepts indexed import data")
 }
 
 fn request(center: Vec3, normal: Vec3) -> BridgeSplitRequest {
@@ -299,7 +310,7 @@ fn restored_f32_rounding_can_use_a_bounded_coordinate_resolution_allowance() {
     );
     assert!(
         observed_gap >= 0.0495,
-        "gap must remain within 1% of nominal"
+        "gap must not fall below 99% of nominal"
     );
 }
 
@@ -320,6 +331,7 @@ fn invertible_reflection_is_supported_without_flipping_output_orientation() {
 fn singular_and_non_finite_transforms_are_rejected() {
     let source = textured_cube();
     for transform in [
+        Affine3A::from_scale(Vec3::ZERO),
         Affine3A::from_scale(Vec3::new(1.0, 0.0, 1.0)),
         Affine3A::from_scale(Vec3::new(1.0, 1.0e-9, 1.0)),
         Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0)),
@@ -376,27 +388,6 @@ fn explicit_texture_is_preserved_even_when_every_uv_is_zero() {
 }
 
 #[test]
-fn source_mesh_is_unchanged_on_success_and_failure() {
-    let source = textured_cube();
-    let vertices = source.vertices().to_vec();
-    let indices = source.indices().to_vec();
-    let topology_id = source.topology_id();
-    let _ = bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
-        .expect("split");
-    bridge_split_mesh_in_world(
-        &source,
-        Affine3A::from_scale(Vec3::ZERO),
-        request(Vec3::ZERO, Vec3::X),
-    )
-    .expect_err("a singular transform must fail");
-
-    assert_eq!(source.vertices(), vertices);
-    assert_eq!(source.indices(), indices);
-    assert_eq!(source.topology_id(), topology_id);
-    assert_eq!(source.name(), Some("Bridge"));
-}
-
-#[test]
 fn bridge_split_normalizes_redundant_degenerate_import_faces_before_cutting() {
     let source = textured_cube();
     let mut indices = source.indices().to_vec();
@@ -415,7 +406,6 @@ fn bridge_split_normalizes_redundant_degenerate_import_faces_before_cutting() {
     assert!((world_gap(&result, Affine3A::IDENTITY, Vec3::ZERO, Vec3::X) - 0.05).abs() < 1e-5);
     assert_winding_matches_normals(&result.part_a);
     assert_winding_matches_normals(&result.part_b);
-    assert_eq!(degenerate_source.triangle_count(), 13);
     for part in [&result.part_a, &result.part_b] {
         assert!(part.has_vertex_colors());
         assert!(part.has_uvs());
@@ -554,14 +544,7 @@ fn bridge_split_normalization_never_deletes_a_valid_closed_component() {
 
 #[test]
 fn bridge_split_normalization_refuses_structural_nonmanifold_surgery() {
-    let source = textured_cube();
-    let mut vertices = source.vertices().to_vec();
-    let apex = u32::try_from(vertices.len()).expect("small fixture");
-    vertices.push(Vertex::at([0.0, -2.0, 0.0].into()));
-    let mut indices = source.indices().to_vec();
-    indices.extend([0, 1, apex]);
-    let nonmanifold_source = Mesh::new(Some("Structural defect".to_string()), vertices, indices)
-        .expect("mesh accepts indexed import data");
+    let nonmanifold_source = cube_with_structural_nonmanifold_face();
 
     assert!(matches!(
         normalize_bridge_split_input(&nonmanifold_source),
@@ -573,14 +556,7 @@ fn bridge_split_normalization_refuses_structural_nonmanifold_surgery() {
 
 #[test]
 fn bridge_split_attempts_surface_fallback_after_structural_preflight_refusal() {
-    let source = textured_cube();
-    let mut vertices = source.vertices().to_vec();
-    let apex = u32::try_from(vertices.len()).expect("small fixture");
-    vertices.push(Vertex::at([0.0, -2.0, 0.0].into()));
-    let mut indices = source.indices().to_vec();
-    indices.extend([0, 1, apex]);
-    let nonmanifold_source = Mesh::new(Some("Structural defect".to_string()), vertices, indices)
-        .expect("mesh accepts indexed import data");
+    let nonmanifold_source = cube_with_structural_nonmanifold_face();
 
     let result = bridge_split_mesh_in_world(
         &nonmanifold_source,

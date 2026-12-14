@@ -1,5 +1,6 @@
-//! Viewport integration for the mesh editor: hotkeys, panel actions, selection
-//! gestures, undo/redo. The overlay is called from `app/render/scene.rs`.
+//! Mesh editor panel integration: the overlay call, panel actions, mode
+//! toggles, session lifecycle and history navigation. Hotkeys and pointer
+//! gestures live in the sibling modules; `app/render/scene.rs` calls the overlay.
 
 use super::super::overlay as mesh_editor;
 use super::super::workspace::commands::WorkspaceCommand;

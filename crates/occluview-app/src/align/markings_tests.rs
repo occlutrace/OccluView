@@ -374,7 +374,6 @@ fn each_side_keeps_its_own_touched_list() {
 }
 
 #[test]
-#[allow(clippy::float_cmp)]
 fn a_mask_stops_counting_as_marks_once_the_last_one_is_erased() {
     let positions = grid(16);
     let handle = mesh(&positions);
@@ -430,11 +429,12 @@ fn swapping_the_roles_takes_the_marking_and_its_touched_list_with_it() {
 }
 
 #[test]
-fn every_command_is_reachable_from_the_brush_window() {
+fn every_mask_command_has_a_label_hint_and_report() {
     assert_eq!(MaskCommand::ALL.len(), 4);
     for command in MaskCommand::ALL {
         assert!(!command.label_key().as_str().is_empty());
         assert!(!command.hint_key().as_str().is_empty());
         assert!(!command.report_key().as_str().is_empty());
+        assert!(!command.report_side_key().as_str().is_empty());
     }
 }

@@ -4,7 +4,7 @@ use crate::app::SceneContext;
 
 impl SceneContext<'_> {
     #[cfg(test)]
-    pub(in crate::app) fn land_fit_for_tests(
+    pub(in crate::app::align) fn land_fit_for_tests(
         &mut self,
         outcome: crate::align::align_worker::AlignOutcome,
     ) {
