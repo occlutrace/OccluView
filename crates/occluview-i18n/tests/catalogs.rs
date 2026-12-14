@@ -1511,3 +1511,73 @@ fn italian_and_brazilian_sculpt_add_remove_hint_names_the_material() {
         .expect("message is present");
     assert!(brazilian.contains("material"), "{brazilian}");
 }
+
+#[test]
+fn russian_too_large_message_avoids_plural_pronoun_for_one_gib() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .format(
+            "load-file-too-large",
+            Some(&args(&[("size", "2,5"), ("limit", "1")])),
+        )
+        .expect("renders");
+    assert!(
+        text.contains("больше, чем программа читает за один раз"),
+        "{text}"
+    );
+    assert!(!text.contains("которые программа"), "{text}");
+}
+
+#[test]
+fn russian_renamed_file_count_agrees_with_verb() {
+    let catalog = Catalog::build("ru").expect("ru builds");
+    let renamed = catalog
+        .format(
+            "export-layers-saved-renamed",
+            Some(&plural_args(&[("dir", "D")], &[("written", 1), ("renamed", 2)])),
+        )
+        .expect("renders");
+    assert!(renamed.contains("файла переименованы"), "{renamed}");
+    assert!(!renamed.contains("переименовано"), "{renamed}");
+    let failed = catalog
+        .format(
+            "export-layers-saved-failed-renamed",
+            Some(&plural_args(
+                &[("dir", "D")],
+                &[("written", 1), ("failed", 1), ("renamed", 2)],
+            )),
+        )
+        .expect("renders");
+    assert!(failed.contains("файла переименованы"), "{failed}");
+    assert!(!failed.contains("переименовано"), "{failed}");
+}
+
+#[test]
+fn russian_inverted_orientation_label_names_inversion() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("align-orientation-inverted")
+        .expect("renders");
+    assert!(text.contains("при инверсии"), "{text}");
+    assert!(!text.contains("инверсно"), "{text}");
+}
+
+#[test]
+fn russian_align_worker_status_uses_vorker() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("align-status-worker-unavailable")
+        .expect("renders");
+    assert!(text.contains("Воркер совмещения"), "{text}");
+    assert!(!text.contains("Обработчик совмещения"), "{text}");
+}
+
+#[test]
+fn russian_lasso_hint_names_the_start_point() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("sculpt-lasso-armed")
+        .expect("renders");
+    assert!(text.contains("клик по начальной точке"), "{text}");
+    assert!(!text.contains("в начало"), "{text}");
+}
