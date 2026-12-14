@@ -5,11 +5,13 @@ use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 use occluview_mesh_edit::{FaceSelection, MeshEditOptions, delete_selected_faces_in_mesh};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
 
+mod directory;
 mod format;
 mod naming;
 mod pose;
+mod warnings;
 mod write;
 
 fn v(x: f32, y: f32, z: f32) -> Vertex {
@@ -27,9 +29,12 @@ fn exportable_scene() -> Result<Scene> {
     Ok(scene)
 }
 
+static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
 fn temp_file(extension: &str) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    std::env::temp_dir().join(format!("occluview-layer-export-{unique}.{extension}"))
+    std::env::temp_dir().join(format!(
+        "occluview-layer-export-{}-{}.{extension}",
+        std::process::id(),
+        TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    ))
 }
