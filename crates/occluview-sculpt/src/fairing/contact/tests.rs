@@ -52,6 +52,20 @@ fn block_normal_ignores_directions_after_three_normals() {
     assert_eq!(contact.tangent(DVec3::new(1.0, 1.0, 1.0)).length(), 0.0);
 }
 
+#[test]
+fn block_normal_drops_non_finite_and_zero_directions() {
+    let mut contact = FairingContact::free(DVec3::ZERO);
+    for normal in [
+        DVec3::ZERO,
+        DVec3::new(f64::NAN, 0.0, 0.0),
+        DVec3::new(f64::INFINITY, 0.0, 0.0),
+    ] {
+        contact.block_normal(normal);
+    }
+    assert_eq!(contact.normal_count, 0);
+    assert_eq!(contact.tangent(DVec3::X), DVec3::X);
+}
+
 struct Segment;
 
 impl FairingSurface for Segment {
