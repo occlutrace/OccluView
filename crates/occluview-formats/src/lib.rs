@@ -7,8 +7,9 @@
 //! [`SCENE_IMPORT_MEMORY_BUDGET_BYTES`].
 //!
 //! Units are reported ([`LoadedMesh::units`]), not applied: unitless formats are
-//! millimeters, glTF ambiguous; OBJ and PLY flip the bottom-up texture V axis to the
-//! mesh's top-left origin. STL, PLY and OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
+//! millimeters and glTF is ambiguous. OBJ flips the bottom-up texture V axis to the
+//! mesh's top-left origin; PLY flips unless its header marks the origin as top-left.
+//! STL, PLY and OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
 
 #![deny(unsafe_code)]
 // Test-only lint relaxation.
