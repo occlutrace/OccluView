@@ -1,5 +1,19 @@
 //! Application root state and the borrowed per-scene context used by scene operations.
 
+use std::collections::VecDeque;
+use std::path::PathBuf;
+
+use eframe::egui;
+
+use crate::app_settings::Settings;
+use crate::cut::cut_tool::CutTool;
+use crate::live_viewport::SharedLiveViewport;
+use crate::mesh_editor::overlay::{
+    set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
+};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::viewer::home_camera_for_scene;
+
 use super::information_dialog::InformationDialog;
 use super::state_document::DocumentState;
 use super::state_persistence::PersistenceState;
@@ -7,25 +21,18 @@ use super::state_platform::{PlatformState, StartupHandles};
 use super::state_render::RenderState;
 use super::state_tool::ToolState;
 use super::state_ui::{SceneUiState, UiState};
-use super::workspace::commands::WorkspaceCommand;
+use super::workspace::commands::{LayerDragPayload, WorkspaceCommand};
 use super::workspace::id::{IdAllocator, SceneEpoch, SceneKey};
+use super::workspace::input::{GestureOwner, InputArbiter, PointerRoute};
 use super::workspace::loading::LoadCoordinator;
 use super::workspace::state::{SceneSummary, WorkspaceState};
-use super::{home_camera_for_scene, CutTool};
-use crate::app_settings::Settings;
-use crate::live_viewport::SharedLiveViewport;
-use crate::mesh_editor::overlay::{
-    set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
-};
-use crate::sculpt::tool::{SculptTip, SculptToolKind};
-use eframe::egui;
-use std::collections::VecDeque;
-use std::path::PathBuf;
 
 fn zoom_change_is_allowed(ctx: &egui::Context) -> bool {
     !ctx.input(|input| input.pointer.any_down())
 }
 
+/// Seed `scene_key`'s sculpt controls from `settings`; with brush remembering
+/// off, reset the saved tool and tip to their defaults.
 pub(super) fn restore_sculpt_preferences(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -82,7 +89,7 @@ pub(crate) struct SceneContext<'a> {
     pub(super) loader: &'a mut LoadCoordinator,
     pub(super) ids: &'a mut IdAllocator,
     pub(super) commands: &'a mut VecDeque<WorkspaceCommand>,
-    pub(super) layer_drag: &'a mut Option<super::workspace::commands::LayerDragPayload>,
+    pub(super) layer_drag: &'a mut Option<LayerDragPayload>,
     pub(super) scene_tab_rects: &'a mut Vec<(SceneKey, egui::Rect)>,
     pub(super) scene_create_rect: &'a mut Option<egui::Rect>,
     pub(super) workspace_rect: Option<egui::Rect>,
@@ -93,8 +100,8 @@ pub(crate) struct SceneContext<'a> {
     pub(super) is_active: bool,
     pub(super) input_allowed: bool,
     pub(super) active_scene_key: SceneKey,
-    pub(super) input_route: super::workspace::input::PointerRoute,
-    pub(super) input_capture: Option<super::workspace::input::GestureOwner>,
+    pub(super) input_route: PointerRoute,
+    pub(super) input_capture: Option<GestureOwner>,
 }
 
 impl OccluViewApp {
@@ -174,11 +181,11 @@ impl OccluViewApp {
         let input_allowed = window_focused
             && is_active
             && match input_route {
-                super::workspace::input::PointerRoute::Target(target) => target.scene == key,
-                super::workspace::input::PointerRoute::Captured(owner) => {
+                PointerRoute::Target(target) => target.scene == key,
+                PointerRoute::Captured(owner) => {
                     owner.target.scene == key && owner.kind.allows_viewport_input()
                 }
-                super::workspace::input::PointerRoute::Suppressed => false,
+                PointerRoute::Suppressed => false,
             };
         let scene = self
             .workspace
@@ -256,6 +263,8 @@ impl SceneContext<'_> {
         self.render.invalidation.request_redraw();
     }
 
+    /// Record an intentional camera change: queue a redraw, mark the scene as
+    /// user-used, and flag camera motion while a load is in flight.
     pub(super) fn request_camera_repaint(&mut self, ctx: &egui::Context) {
         self.render.invalidation.request_redraw();
         *self.preserve_on_transfer_undo = true;
@@ -321,7 +330,7 @@ impl eframe::App for OccluViewApp {
         }
         if let Some(active) = self.workspace.scene(self.workspace.active_id()) {
             if self.workspace.input.active().scene != active.key {
-                self.workspace.input = super::workspace::input::InputArbiter::new(active.target());
+                self.workspace.input = InputArbiter::new(active.target());
             }
         }
         if let Some(mut scene) = self.active_context() {
@@ -412,6 +421,9 @@ impl eframe::App for OccluViewApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app_settings::Settings;
+    use crate::mesh_editor::overlay;
+    use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
     #[test]
     #[allow(
@@ -420,9 +432,9 @@ mod tests {
     )]
     fn sculpt_preferences_restore_selected_tip_radius_and_tool_values() {
         let ctx = egui::Context::default();
-        let mut settings = crate::app_settings::Settings::default();
-        settings.last_sculpt_tool = crate::sculpt::tool::SculptToolKind::Smooth;
-        settings.last_sculpt_tip = crate::sculpt::tool::SculptTip::Knife;
+        let mut settings = Settings::default();
+        settings.last_sculpt_tool = SculptToolKind::Smooth;
+        settings.last_sculpt_tip = SculptTip::Knife;
         settings.sculpt_radii_mm = [0.75, 1.0, 0.7];
         settings.sculpt_radius_share = Some(0.155_555_56);
         settings.sculpt_strengths = [0.4, 0.3];
@@ -430,45 +442,45 @@ mod tests {
         restore_sculpt_preferences(&ctx, SceneKey::INITIAL, &mut settings);
 
         assert_eq!(
-            crate::mesh_editor::overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
-            crate::sculpt::tool::SculptTip::Knife
+            overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
+            SculptTip::Knife
         );
         assert_eq!(
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::tool::SculptTip::Knife
+                SculptTip::Knife
             ),
             0.6,
             "the exact normalized share takes precedence over the rounded snapshots"
         );
         assert_eq!(
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::tool::SculptTip::Ball
+                SculptTip::Ball
             ),
             0.85
         );
         assert_eq!(
-            crate::mesh_editor::overlay::sculpt_strength(
+            overlay::sculpt_strength(
                 &ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::tool::SculptToolKind::Smooth
+                SculptToolKind::Smooth
             ),
             0.3
         );
 
         let legacy_ctx = egui::Context::default();
-        let mut legacy_settings = crate::app_settings::Settings::default();
-        legacy_settings.last_sculpt_tip = crate::sculpt::tool::SculptTip::Knife;
+        let mut legacy_settings = Settings::default();
+        legacy_settings.last_sculpt_tip = SculptTip::Knife;
         legacy_settings.sculpt_radii_mm = [0.75, 0.6, 0.5];
         restore_sculpt_preferences(&legacy_ctx, SceneKey::INITIAL, &mut legacy_settings);
         assert_eq!(
-            crate::mesh_editor::overlay::sculpt_radius_mm(
+            overlay::sculpt_radius_mm(
                 &legacy_ctx,
                 SceneKey::INITIAL,
-                crate::sculpt::tool::SculptTip::Knife
+                SculptTip::Knife
             ),
             0.6,
             "legacy millimetres seed the share through the remembered tip"
@@ -478,11 +490,11 @@ mod tests {
         restore_sculpt_preferences(&ctx, SceneKey::INITIAL, &mut settings);
         assert_eq!(
             settings.last_sculpt_tool,
-            crate::sculpt::tool::SculptToolKind::AddRemove
+            SculptToolKind::AddRemove
         );
         assert_eq!(
-            crate::mesh_editor::overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
-            crate::sculpt::tool::SculptTip::Ball
+            overlay::sculpt_tip(&ctx, SceneKey::INITIAL),
+            SculptTip::Ball
         );
     }
 }
