@@ -83,6 +83,11 @@ fn stl_far_outlier_above_gate_thumbnails_solid_through_public_entry_point() {
     let pixels = render_thumbnail_or_placeholder(Some("stl"), &bytes, spec);
 
     assert_ne!(pixels, placeholder_thumbnail(spec));
+    assert_ne!(
+        pixels,
+        placeholder_thumbnail_kind(spec, PlaceholderKind::Corrupt),
+        "an outlier sphere must render, not fall back to the corrupt badge"
+    );
     assert_visible_thumbnail_pixels(&pixels, spec);
     let holes = interior_hole_count(&pixels, usize::from(spec.size_px));
     assert_eq!(
@@ -236,8 +241,9 @@ fn a_named_pipe_is_refused_rather_than_opened() {
         "the pipe was opened instead of refused: {:?}",
         started.elapsed()
     );
-    assert!(
-        matches!(attempt, ThumbnailAttempt::Bitmap(_)),
+    assert_eq!(
+        attempt,
+        ThumbnailAttempt::Bitmap(placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)),
         "a pipe is not a scan and never will be, so the verdict is cacheable"
     );
     let _ = fs::remove_file(&path);
