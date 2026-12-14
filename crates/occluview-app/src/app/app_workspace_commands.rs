@@ -477,9 +477,9 @@ impl SceneContext<'_> {
             .ui
             .locale
             .tr(crate::i18n::message_id!("workspace-scenes"));
-        let trigger = crate::measure::measure_overlay::toolbar_toggle(
+        let trigger = crate::ui::toolbar_toggle::toolbar_toggle(
             ui,
-            crate::measure::measure_overlay::ToolbarToggle::new(
+            crate::ui::toolbar_toggle::ToolbarToggle::new(
                 crate::ui::icons::AppIcon::SplitView,
                 &label,
                 true,
