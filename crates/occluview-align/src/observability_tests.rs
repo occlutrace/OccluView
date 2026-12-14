@@ -217,6 +217,15 @@ fn a_free_slide_reports_an_unbounded_hidden_displacement() {
 }
 
 #[test]
+fn a_non_finite_reported_rms_has_an_unbounded_hidden_displacement() {
+    let (positions, indices) = sphere(5.0, 120, 60, 0.6);
+    let seen = measure(&positions, &indices, Rigid::IDENTITY);
+    assert!(seen.worst_sensitivity() > 0.1);
+    assert_eq!(seen.hidden_displacement_mm(f64::NAN), f64::INFINITY);
+    assert_eq!(seen.hidden_displacement_mm(f64::INFINITY), f64::INFINITY);
+}
+
+#[test]
 fn nothing_in_reach_reports_no_sensitivity_rather_than_a_made_up_one() {
     let (positions, indices) = sphere(5.0, 48, 24, 0.4);
     let mesh = soup(&positions, &indices);

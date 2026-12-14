@@ -1,3 +1,5 @@
+//! Cloud binning, area, and nearest-point lookup tests.
+
 use super::*;
 
 /// A 10 x 10 mm square in the plane z = 0, as quads of half a millimeter.
@@ -105,6 +107,21 @@ fn surface_distance_reads_the_offset_over_the_patch_only() {
     assert!(cloud
         .surface_distance(DVec3::new(5., 5., 0.8), 0.5)
         .is_none());
+}
+
+#[test]
+fn a_point_beside_the_patch_has_no_surface_distance() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add_triangle([
+        DVec3::new(0., 0., 0.),
+        DVec3::new(1.5, 0., 0.),
+        DVec3::new(0., 1.5, 0.),
+    ]);
+    let cloud = gather.finish();
+    assert!(
+        cloud.surface_distance(DVec3::new(5., 0., 0.), 5.).is_none(),
+        "the patch does not extend to the query"
+    );
 }
 
 #[test]
