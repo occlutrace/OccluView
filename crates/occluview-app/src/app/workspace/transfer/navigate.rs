@@ -2,7 +2,6 @@
 
 use std::collections::BTreeSet;
 
-use super::apply::opposite;
 use super::command::navigation_error_text;
 use super::record::MoveDirection;
 use crate::app::workspace::history::{
@@ -247,7 +246,7 @@ impl OccluViewApp {
             };
             if let Err(error) = rekey_result {
                 let rollback =
-                    self.apply_transfer_transaction(&applied_record, opposite(move_direction));
+                    self.apply_transfer_transaction(&applied_record, move_direction.opposite());
                 self.workspace
                     .scenes
                     .retain(|scene| scene.key != applied_record.destination);
@@ -329,7 +328,7 @@ impl OccluViewApp {
     }
 
     fn rollback_history_navigation(&mut self, rollback: HistoryNavigationRollback<'_>) {
-        let _ = self.apply_transfer_transaction(rollback.working, opposite(rollback.applied));
+        let _ = self.apply_transfer_transaction(rollback.working, rollback.applied.opposite());
         if rollback.rekeyed {
             let _ = self
                 .workspace
@@ -352,6 +351,8 @@ impl OccluViewApp {
             });
     }
 
+    /// Drops render caches and tool state that referenced `layer_ids` in both scenes.
+    /// Measurement points are cleared only on `removed_from`.
     pub(super) fn resync_scenes_after_transfer(
         &mut self,
         source: SceneKey,

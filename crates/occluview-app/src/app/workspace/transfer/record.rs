@@ -20,6 +20,16 @@ pub(super) enum MoveDirection {
     Redo,
 }
 
+impl MoveDirection {
+    /// The direction that reverses `self`; `Apply` and `Redo` both reverse to `Undo`.
+    pub(super) fn opposite(self) -> Self {
+        match self {
+            Self::Apply | Self::Redo => Self::Undo,
+            Self::Undo => Self::Redo,
+        }
+    }
+}
+
 /// Draft of one document in a two-document transaction; layer records are cloned,
 /// geometry stays shared.
 pub(super) struct DocumentDraft {
@@ -86,7 +96,8 @@ impl DocumentDraft {
 
 impl OccluViewApp {
     /// Builds the record for `intent` from the live documents.
-    /// Fails when a scene is gone or a selected layer is missing, listed twice, or already in the destination.
+    /// Fails when the source scene is gone or has no document, or a selected
+    /// layer is missing, listed twice, or already in the destination.
     pub(super) fn make_transfer_record(
         &self,
         intent: TransferIntent<'_>,

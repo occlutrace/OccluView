@@ -285,13 +285,6 @@ fn available_focus(requested: Option<SceneMeshId>, scene: &Scene) -> Option<Scen
         .or_else(|| scene.meshes().first().map(SceneMesh::id))
 }
 
-pub(super) fn opposite(direction: MoveDirection) -> MoveDirection {
-    match direction {
-        MoveDirection::Apply | MoveDirection::Redo => MoveDirection::Undo,
-        MoveDirection::Undo => MoveDirection::Redo,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
