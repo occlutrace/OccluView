@@ -709,3 +709,41 @@ fn contact_details_popover_stays_inside_a_short_viewport() {
     );
     assert!(details.height() > 0.0, "the popover must still draw");
 }
+
+#[test]
+fn contact_details_stay_inside_a_narrow_viewport() {
+    let mut app = test_app("contact-details-narrow-viewport");
+    let mut scene = Scene::new();
+    for step in 0_u8..11 {
+        scene.add(SceneMesh::new(triangle(0.0, f32::from(step) * 0.1)));
+    }
+    let first = scene.meshes()[0].id();
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+    assert!(open_contacts_on(&mut app, first));
+    app.workspace.scenes[0].tools.contacts.toggle_details();
+    let ctx = egui::Context::default();
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(260.0, 800.0));
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(viewport),
+            ..Default::default()
+        },
+        |ui| {
+            let response = ui.allocate_response(ui.available_size(), egui::Sense::drag());
+            let _ = app
+                .active_context()
+                .expect("live test scene")
+                .show_contact_bar(ui, response.rect, &ctx);
+        },
+    )
+    .drop_without_applying_deltas();
+
+    let details = contact_details_rect(&ctx, super::super::workspace::id::SceneKey::INITIAL)
+        .expect("details drawn");
+    assert!(
+        viewport.contains_rect(details),
+        "the popover must narrow to the viewport: {details:?}"
+    );
+    assert!(details.height() > 0.0, "the popover must still draw");
+}
