@@ -2,7 +2,9 @@ use glam::{DAffine3, DMat3, DVec3};
 
 use crate::surface::{BuildOutcome, GeometryControl};
 use super::super::SurfaceIndex;
-use super::support::{assert_same, awkward_mesh, plane, sheet_3_4_5, soup, Xorshift};
+use super::support::{
+    assert_same, awkward_mesh, brute_nearest, plane, sheet_3_4_5, soup, Xorshift,
+};
 
 #[test]
 fn nearest_on_a_plane_is_the_foot_of_the_perpendicular() {

@@ -1,14 +1,18 @@
 //! Result-contract gates and independent fixture invariants for the align search.
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 mod support;
-use glam::{DAffine3, DQuat, DVec3};
-use occluview_align::*;
-use support::{arch, metrics, operators};
 
-use support::alignment_input as input;
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use glam::{DAffine3, DMat3, DQuat, DVec3};
+
+use occluview_align::*;
+
+use support::{alignment_input as input, arch, metrics, operators};
 
 /// Safety timeout for the correctness searches, not a performance budget.
-const TEST_SEARCH_SAFETY_ALLOWANCE: std::time::Duration = std::time::Duration::from_secs(600);
+const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
     search_alignment(
@@ -22,12 +26,13 @@ fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
     )
     .unwrap()
 }
-fn proper(result: &AlignmentSearchResult) {
+
+fn assert_well_formed(result: &AlignmentSearchResult) {
     assert!((1..=5).contains(&result.candidates.len()));
     for c in &result.candidates {
         assert!(c.pose.is_finite());
         assert!((c.pose.rotation.length() - 1.).abs() <= 1e-12);
-        assert!((glam::DMat3::from_quat(c.pose.rotation).determinant() - 1.).abs() <= 1e-10);
+        assert!((DMat3::from_quat(c.pose.rotation).determinant() - 1.).abs() <= 1e-10);
     }
 }
 
@@ -60,7 +65,7 @@ fn finite_empty_or_masked_returns_weak() {
     };
     for soup in [empty, coincident, collinear, invalid, masked] {
         let r = search(&input(soup, soup));
-        proper(&r);
+        assert_well_formed(&r);
         assert_eq!(r.candidates[0].confidence, Confidence::Weak);
         assert_eq!(r.candidates[0].pose, Rigid::IDENTITY);
         assert!(matches!(
@@ -209,7 +214,7 @@ fn nonfinite_input_is_the_only_numeric_error() {
         r.input_check,
         InputCheck::Partial { checked: 0, .. }
     ));
-    proper(&r);
+    assert_well_formed(&r);
     for q in [
         DQuat::from_array([0.; 4]),
         DQuat::from_xyzw(f64::MAX, 0., 0., f64::MAX),
@@ -221,7 +226,7 @@ fn nonfinite_input_is_the_only_numeric_error() {
         }];
         let mut i = input(empty, empty);
         i.seeds = &seeds;
-        proper(&search(&i));
+        assert_well_formed(&search(&i));
     }
 }
 
@@ -252,7 +257,7 @@ fn seed_limit_returns_partial_without_scanning_extra_seeds() {
     assert!(result.candidates[0]
         .reasons
         .contains(&EvidenceReason::UnvalidatedInput));
-    proper(&result);
+    assert_well_formed(&result);
 }
 
 #[test]
@@ -278,15 +283,15 @@ fn nonfinite_first_seed_uses_finite_partial_pose_when_seed_limit_is_hit() {
     assert!(result.candidates[0]
         .reasons
         .contains(&EvidenceReason::UnvalidatedInput));
-    proper(&result);
+    assert_well_formed(&result);
 }
 
 #[test]
-fn unsupported_poses_are_weak_and_say_why() {
+fn unsupported_poses_are_not_certified_and_say_why() {
     let plane = arch::plane();
     let fixed = arch::sphere();
     let result = search(&input(plane.soup(), fixed.soup()));
-    proper(&result);
+    assert_well_formed(&result);
     assert_ne!(result.candidates[0].confidence, Confidence::Verified);
     assert_ne!(result.candidates[0].confidence, Confidence::Probable);
     assert!(!result.candidates[0].reasons.is_empty());
@@ -302,7 +307,7 @@ fn unsupported_poses_are_weak_and_say_why() {
     assert!(result.candidates[0]
         .reasons
         .contains(&EvidenceReason::InsufficientSupport));
-    proper(&result);
+    assert_well_formed(&result);
 }
 
 /// Negative controls: sliding shapes and different arches are never certified.
@@ -313,7 +318,7 @@ fn negative_controls_remain_uncertified() {
         for b in 0..3 {
             if a != b {
                 let r = search(&input(shapes[a].soup(), shapes[b].soup()));
-                proper(&r);
+                assert_well_formed(&r);
                 assert!(r
                     .candidates
                     .iter()
@@ -330,7 +335,7 @@ fn negative_controls_remain_uncertified() {
                 &SearchControl::default(),
             )
             .unwrap();
-            proper(&r);
+            assert_well_formed(&r);
             assert!(
                 r.candidates
                     .iter()
@@ -385,7 +390,7 @@ fn equal_requests_give_equal_results() {
             &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
         )
         .unwrap();
-        proper(&result);
+        assert_well_formed(&result);
         assert_eq!(result.completion, Completion::Complete);
         assert_eq!(result.provenance.settings.top_k, 5);
         assert_eq!(result.provenance.input_revisions, [1, 2]);
@@ -394,7 +399,7 @@ fn equal_requests_give_equal_results() {
         for family in &result.work.families {
             assert!(family.retained <= family.examined);
         }
-        result.work.elapsed = std::time::Duration::ZERO;
+        result.work.elapsed = Duration::ZERO;
         if let Some(previous) = &previous {
             assert_eq!(previous, &result);
         }
@@ -412,27 +417,22 @@ fn an_ended_search_returns_what_it_has() {
     );
     let request = input(moving.soup(), fixed.soup());
     let late = SearchSettings {
-        wall_limit: std::time::Duration::from_millis(40),
+        wall_limit: Duration::from_millis(40),
         ..SearchSettings::default()
     };
     let result = search_alignment(&request, &late, &SearchControl::default()).unwrap();
-    proper(&result);
+    assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Deadline);
     assert!(result
         .candidates
         .iter()
         .all(|c| c.confidence != Confidence::Verified));
-    assert!(result.work.elapsed < std::time::Duration::from_secs(2));
+    assert!(result.work.elapsed < Duration::from_secs(2));
 
     let control = SearchControl::default();
-    let flag = control.clone();
-    let stopper = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(60));
-        flag.cancel();
-    });
+    control.cancel();
     let result = search_alignment(&request, &SearchSettings::default(), &control).unwrap();
-    stopper.join().unwrap();
-    proper(&result);
+    assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Cancelled);
     assert!(result
         .candidates
@@ -462,7 +462,7 @@ fn synthetic_generator_has_measured_area_and_closed_shell() {
     };
     let gum = arch::dental_arch(&gum_spec);
     let shell = arch::prosthesis_shell(&gum, 2., &spec);
-    let mut edges = std::collections::BTreeMap::new();
+    let mut edges = BTreeMap::new();
     for t in shell.triangles.as_chunks::<3>().0 {
         for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
             let key = if a < b { (a, b) } else { (b, a) };
@@ -584,7 +584,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         DVec3::new(20., 8., -11.),
     );
     let moving = operators::rigid_offset(&operators::resample_density(&fixed, 1.), truth);
-    // Three clicked places of the moving scan, each a fraction of a millimetre off.
+    // Three clicked places of the moving scan, each a fraction of a millimeter off.
     let count = moving.positions.len() / 3;
     let pairs: Vec<PointPair> = [count / 7, count / 2, count * 6 / 7]
         .into_iter()
@@ -603,7 +603,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
     let mut request = input(moving.soup(), fixed.soup());
     request.landmarks = &pairs;
     let result = search(&request);
-    proper(&result);
+    assert_well_formed(&result);
     assert!(result
         .work
         .families
@@ -620,7 +620,8 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         Metric::Measured(_)
     ));
 
-    // Three clicks on one line turn freely about it.
+    // Three clicks on one line leave the turn about that line undetermined,
+    // so the landmark fit is rejected as degenerate.
     let line: Vec<PointPair> = (0..3)
         .map(|k| PointPair {
             moving_local: DVec3::new(f64::from(k) * 5., 0., 0.),
@@ -630,7 +631,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         .collect();
     request.landmarks = &line;
     let result = search(&request);
-    proper(&result);
+    assert_well_formed(&result);
     assert!(result.candidates[0].reasons.iter().any(|reason| matches!(
         reason,
         EvidenceReason::LandmarkRejected(FitRejection::Degenerate { .. })

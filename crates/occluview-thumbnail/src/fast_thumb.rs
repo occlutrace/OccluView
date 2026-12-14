@@ -6,6 +6,8 @@
 //! full mesh. Surface PLYs, ASCII STL, and every other format are left to the
 //! canonical readers. A failure returns `None` so the caller can fall back.
 
+// Scalar decoding of untrusted files needs narrowing casts, and geometry helpers use
+// the conventional x/y/z and a/b/c names.
 #![allow(
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
@@ -14,7 +16,6 @@
     clippy::cast_sign_loss,
     clippy::many_single_char_names
 )]
-#![cfg_attr(test, allow(clippy::expect_used))]
 
 use std::path::Path;
 
@@ -33,11 +34,6 @@ use crate::thumbnail_format::infer_thumbnail_format;
 use obj::fast_obj_thumbnail_mesh;
 use ply::fast_ply_thumbnail_mesh;
 use stl::fast_binary_stl_thumbnail_mesh;
-
-const STL_HEADER_SIZE: usize = 80;
-const STL_COUNT_SIZE: usize = 4;
-const STL_TRIANGLE_SIZE: usize = 50;
-const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
 /// Read a thumbnail mesh, inferring the format from the content and file extension.
 /// Returns `None` when inference fails, the format is not handled here, or no

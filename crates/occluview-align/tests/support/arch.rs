@@ -1,4 +1,4 @@
-//! Synthetic dental-arch test surfaces and meshes in millimetres; not anatomical.
+//! Synthetic dental-arch test surfaces and meshes in millimeters; not anatomical.
 mod mesh;
 mod surface;
 

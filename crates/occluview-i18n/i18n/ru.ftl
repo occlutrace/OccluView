@@ -1,5 +1,6 @@
 ## OccluView Russian catalog.
-## Keys, attributes and variables must match en.ftl exactly, including plural categories.
+## Keys, attributes and variables must match en.ftl.
+## Plural selects use the Russian categories: one, few, many, other.
 
 app-window-title = OccluView 3D Viewer
 align-panel-title = Сопоставление сканов
@@ -36,10 +37,9 @@ update-dismiss = Скрыть
 error-open-title = Не удаётся открыть файл
 error-add-title = Не удаётся добавить файл
 
-## Help surface. Gesture names stay invariant by contract.
+## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Управление с клавиатуры и мыши
-help-subtitle = Справка соответствует элементам управления, доступным в OccluView.
 help-close = Закрыть
 
 help-basic-tools = Редактирование / Совмещение / Сечение
@@ -235,8 +235,6 @@ mesh-export-failed-summary = Не удалось экспортировать с
 
 repair-title = Исправление сетки
 repair-clean-headline = Нечего исправлять — сетка чистая
-repair-copy-details = Копировать детали
-repair-copy-tooltip = Скопировать полный отчёт по проходам в буфер обмена
 repair-line-welded = { $count ->
     [one] Сварена { $grouped } дублирующаяся вершина
     [few] Сварены { $grouped } дублирующиеся вершины
@@ -444,7 +442,6 @@ scene-menu-fit = Вписать вид
 meshedit-tab-edit = Редактирование сетки
 meshedit-tab-sculpt = Скульптинг
 meshedit-cancel-session = Отменить сессию (изменения будут отменены)
-meshedit-header-edit = Редактирование сетки
 meshedit-section-selection = Выбор
 meshedit-section-edit-selection = Правка выбора
 meshedit-section-close-holes = Закрытие отверстий
@@ -510,7 +507,6 @@ meshedit-session-done-hint = Применить правки и закрыть �
 
 ## Align Scans window.
 
-align-title = Сопоставление сканов
 align-tab-auto = Совмещение
 align-tab-manual = Подвинуть
 align-constraint-free = Движение и поворот во всех направлениях
@@ -577,7 +573,6 @@ align-pair-swap = Поменять
 align-pair-swap-hint = Совместить наоборот — стрелки двигаются вместе
 
 align-brush-title = Кисть
-align-brush-close-hint = Закрыть кисть — пометки сохранятся
 align-brush-mesh-selection = Выбор сетки
 align-brush-moving = Подвижная
 align-brush-fixed = Неподвижная
@@ -667,7 +662,6 @@ guard-cancel = Отмена
 
 error-retry-graphics = Попробовать снова
 error-close = Закрыть
-error-copy-details = Копировать детали
 error-details = Сведения об ошибке
 
 about-website = Сайт
@@ -675,8 +669,6 @@ about-source = Исходники
 about-licenses = Сторонние лицензии
 about-license-kind = Apache License 2.0
 about-graphics = Графика: { $adapter }
-about-copy-details = Скопировать сведения о системе
-about-details-copied = Скопировано
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -760,7 +752,7 @@ batchedit-status = { $label } на { $n ->
 
 select-covers-all = Выбор уже покрывает всю сетку: { $layer }
 select-covers-remove = Выбор покрывает всю сетку — вместо этого удалите слой: { $layer }
-select-splits = Выбор распадается на { $parts } частей — уточните выбор: { $layer }
+select-splits = Выбор распадается на несколько частей ({ $parts }) — уточните выбор: { $layer }
 select-faces-cannot = Нельзя выбрать грани: { $layer }
 
 undo-nothing = Нечего отменять
@@ -771,7 +763,7 @@ redo-redid = Правка сетки возвращена: { $layer }
 redo-unavailable = Возврат недоступен — сцена изменилась после этого шага: { $layer }
 
 sculpt-armed-addremove = Добавить/Удалить: перетаскивайте для наращивания, Shift убирает; Ctrl/⌘+Shift мягко выравнивает мелкие неровности
-sculpt-armed-smooth = Сгладить: перетаскивайте для расслабления, Shift форсирует
+sculpt-armed-smooth = Сгладить: перетаскивайте для расслабления, Shift усиливает сглаживание
 sculpt-off = Скульптинг выкл
 sculpt-applied-undo = Скульптинг применён (Ctrl+Z отменяет)
 sculpt-applied-locked = Скульптинг применён (без отмены: снимок слишком велик)
@@ -787,7 +779,7 @@ sculpt-failure-missing-undo-baseline = У штриха скульптинга н
 sculpt-failure-shadow-poisoned = Блокировка тени скульптинга отравлена
 sculpt-failure-shadow-shape = Тень скульптинга больше не соответствует рабочей сетке
 sculpt-failure-invalid-vertex-index = Воркер скульптинга вернул недопустимый индекс вершины
-sculpt-failure-worker-state-poisoned = Состояние воркера скульптинга повреждено — перезапустите Sculpt
+sculpt-failure-worker-state-poisoned = Состояние воркера скульптинга повреждено — перезапустите скульптинг
 sculpt-failure-vertex-count-changed = Результат скульптинга изменил число вершин
 sculpt-failure-topology-rebuild = Не удалось восстановить топологию скульптинга: { $detail }
 sculpt-worker-unavailable = Воркер скульптинга недоступен
@@ -858,7 +850,7 @@ bridge-err-small = Диаметр диска { $have } мм; здесь нужн
 bridge-err-limit = Резу нужен диск { $need } мм, выше безопасного лимита { $max } мм.
 bridge-err-no-result = Разделение попытались выполнить с сохранением исходной поверхности, но пригодного результата нет. Исходный меш сохранён.
 bridge-err-invalid-cut = Разделение попытались выполнить, но рез не прошёл проверку. Исходный меш сохранён.
-bridge-err-invalid-side = Разделение попытались выполнить, но { $side } не прошла проверку. Исходный меш сохранён.
+bridge-err-invalid-side = Разделение попытались выполнить, но проверка для { $side } не прошла. Исходный меш сохранён.
 bridge-err-gap = Разделение попытались выполнить, но запрошенный зазор не сохранён. Исходный меш сохранён.
 bridge-err-empty = У выбранного слоя нет треугольной сетки для разделения.
 bridge-err-invalid = Настройки диска неверны. Сбросьте инструмент и попробуйте снова.
@@ -1074,13 +1066,8 @@ mesh-warning-vertex-alpha = альфа вершин не записана
 load-superseded-parked-open = Ожидает более новый запрос на открытие: сначала ответьте на него
 
 shell-preview-open = Открыть в OccluView
-shell-preview-front = Спереди
-shell-preview-top = Сверху
-shell-preview-side = Сбоку
-shell-preview-isometric = Изометрический вид
 shell-preview-fit-view = Вписать в окно
 shell-preview-wireframe = Каркас
-shell-preview-copy-image = Копировать изображение
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Сцена { $number }
@@ -1123,7 +1110,7 @@ align-input-nonfinite = Недопустимое число: { $field }, поз�
 layer-units-unverified = Единицы не подтверждены
 layer-units-use-mm = Подтвердить миллиметры (сохранить масштаб)
 layer-units-use-meters = Подтвердить метры (масштаб ×1000)
-layer-units-confirmed = Единицы слоя подтверждены. Undo возвращает прежнюю интерпретацию.
+layer-units-confirmed = Единицы слоя подтверждены. Отмена возвращает прежнюю интерпретацию.
 measure-units-unverified = Единицы не подтверждены: проверьте отмеченный слой перед использованием измерений.
 layer-units-source-scope = Применяется ко всем частям этого источника в текущей сцене. В других сценах решение по единицам сохраняется отдельно.
 load-units-multiple = Единицы нескольких слоёв не подтверждены. Проверьте меню каждого отмеченного слоя.

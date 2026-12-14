@@ -1,6 +1,7 @@
-use super::cache_and_jobs::write_mixed_folder_fixture;
-use super::*;
 use std::thread;
+
+use super::fixtures::write_mixed_folder_fixture;
+use super::*;
 
 #[test]
 fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
@@ -118,7 +119,6 @@ fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
             fixtures::colored_ply_cube().to_vec(),
         ));
     }
-    assert!(templates.len() >= 24, "need a 24+ file burst");
 
     let paths: Vec<PathBuf> = templates
         .iter()

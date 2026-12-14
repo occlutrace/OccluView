@@ -1,9 +1,11 @@
+use std::mem::size_of;
+
 use glam::Vec3;
 
 use crate::error::CoreError;
 use crate::mesh::Vertex;
 
-use super::MeshBuilder;
+use super::{BYTES_PER_INDEX, BYTES_PER_VERTEX, MeshBuilder};
 
 #[test]
 fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {
@@ -39,6 +41,40 @@ fn the_geometry_budget_allows_at_least_a_fourfold_expansion() {
 }
 
 #[test]
+fn a_mesh_four_times_its_input_size_builds_within_the_budget() {
+    let vertices = 1_000;
+    let input_bytes = vertices * 12;
+    let mut builder = MeshBuilder::new().from_input_of(input_bytes);
+    for _ in 0..vertices {
+        let index = builder.push_vertex(Vertex::at(Vec3::ZERO));
+        builder.push_triangle(index, index, index);
+    }
+    let mesh = builder.build().expect("a fourfold mesh fits the budget");
+    assert_eq!(mesh.vertices().len(), vertices);
+    assert_eq!(mesh.indices().len(), vertices * 3);
+}
+
+#[test]
+fn the_byte_budget_admits_its_limit_and_refuses_one_byte_less() {
+    let mut at_limit = MeshBuilder::new().from_input_of(4);
+    at_limit.push_vertex(Vertex::at(Vec3::ZERO));
+    at_limit.push_triangle(0, 0, 0);
+    let mesh = at_limit.build().expect("48 bytes fit a 48-byte budget");
+    assert_eq!(mesh.vertices().len(), 1);
+
+    let mut over_limit = MeshBuilder::new().from_input_of(3);
+    over_limit.push_vertex(Vertex::at(Vec3::ZERO));
+    over_limit.push_triangle(0, 0, 0);
+    assert!(
+        matches!(
+            over_limit.build(),
+            Err(CoreError::MeshOutgrewItsSource { .. })
+        ),
+        "one byte less must refuse the triangle"
+    );
+}
+
+#[test]
 fn a_builder_with_no_source_has_no_budget() {
     let mut builder = MeshBuilder::new();
     for _ in 0..10_000 {
@@ -46,6 +82,21 @@ fn a_builder_with_no_source_has_no_budget() {
     }
     let mesh = builder.build().expect("no source, no ceiling");
     assert_eq!(mesh.vertices().len(), 10_000);
+}
+
+#[test]
+fn preview_build_keeps_authored_normals_and_skips_the_principal_frame() {
+    let mut builder = MeshBuilder::new();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position).with_normal(Vec3::Y));
+    }
+    builder.push_triangle(0, 1, 2);
+    let mesh = builder.build_for_preview().expect("valid preview mesh");
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.normal == [0.0, 1.0, 0.0]));
+    assert!(mesh.principal_frame_cached().is_none());
 }
 
 fn corner_mesh() -> MeshBuilder {
@@ -123,4 +174,34 @@ fn a_list_out_of_step_with_the_indices_changes_nothing() {
     let mesh = builder.build().expect("valid mesh");
     assert_eq!(mesh.vertices().len(), 4);
     assert!(mesh.vertices().iter().all(|vertex| vertex.uv == [0.0, 0.0]));
+}
+
+#[test]
+fn a_declared_uv_channel_counts_even_when_every_coordinate_is_zero() {
+    let mut marked = corner_mesh();
+    marked.mark_texture_coordinates();
+    assert!(marked.build().expect("valid mesh").has_uvs());
+
+    let mut cornered = corner_mesh();
+    cornered.set_corner_uvs(&[[0.0, 0.0]; 6]);
+    let mesh = cornered.build().expect("valid mesh");
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.uv == [0.0, 0.0]));
+    assert!(mesh.has_uvs());
+}
+
+#[test]
+fn byte_charges_match_the_vertex_and_index_layouts() {
+    assert_eq!(
+        BYTES_PER_VERTEX,
+        size_of::<Vertex>() as u64,
+        "the vertex charge must track the vertex layout"
+    );
+    assert_eq!(
+        BYTES_PER_INDEX,
+        size_of::<u32>() as u64,
+        "the index charge must track the index width"
+    );
 }

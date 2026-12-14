@@ -1,5 +1,5 @@
 //! Dab dose: brush strength and elapsed dwell turned into a per-dab rate and
-//! a layer depth in millimeters; shared by Smooth, Relax, Add and Remove.
+//! a layer depth in millimeters; shared by the Smooth, Relax, Deposit and Erode brushes.
 
 use super::*;
 

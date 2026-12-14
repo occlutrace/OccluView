@@ -39,7 +39,6 @@ error-add-title = Impossible d’ajouter le fichier
 ## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Commandes clavier et souris
-help-subtitle = Cette référence correspond aux commandes d’OccluView.
 help-close = Fermer
 
 help-basic-tools = Éditer / Aligner / Vue en coupe
@@ -213,8 +212,6 @@ mesh-export-failed-summary = Export du calque impossible : { $detail }
 
 repair-title = Réparation de maillages
 repair-clean-headline = Rien à réparer — maillage propre
-repair-copy-details = Copier les détails
-repair-copy-tooltip = Copier le rapport complet dans le presse-papiers
 repair-line-welded = { $count ->
     [one] { $grouped } sommet dupliqué soudé
    *[other] { $grouped } sommets dupliqués soudés
@@ -372,7 +369,6 @@ scene-menu-fit = Cadrer la vue
 meshedit-tab-edit = Édition de maillages
 meshedit-tab-sculpt = Sculpture
 meshedit-cancel-session = Annuler la session (modifs annulées)
-meshedit-header-edit = Édition de maillages
 meshedit-section-selection = Sélection
 meshedit-section-edit-selection = Modifier la sélection
 meshedit-section-close-holes = Reboucher les trous
@@ -438,7 +434,6 @@ meshedit-session-done-hint = Appliquer et fermer l’éditeur
 
 ## Align Scans window.
 
-align-title = Aligner les scans
 align-tab-auto = Aligner
 align-tab-manual = Ajuster la position
 align-constraint-free = Bouger/pivoter dans tous les sens
@@ -498,12 +493,11 @@ align-map-not-measured-hint = Aucune surface de l’autre scan à portée de ces
 align-pair-decided = { $moving } → { $fixed }
 align-pair-guessed = { $moving } → { $fixed } (supposé)
 align-pair-hint-decided = { $moving } bouge, { $fixed } reste
-align-pair-hint-guessed = Rien cliqué, supposé par ordre d’ouverture. Premier clic décide : { $moving } bouge, { $fixed } reste
+align-pair-hint-guessed = Aucun clic, supposé par ordre d’ouverture. Premier clic décide : { $moving } bouge, { $fixed } reste
 align-pair-swap = Inverser
 align-pair-swap-hint = Ajuster dans l’autre sens — les flèches suivent
 
 align-brush-title = Pinceau
-align-brush-close-hint = Fermer le pinceau — marques gardées
 align-brush-mesh-selection = Sélection du maillage
 align-brush-moving = Mobile
 align-brush-fixed = Fixe
@@ -591,7 +585,6 @@ guard-cancel = Annuler
 
 error-retry-graphics = Réessayer
 error-close = Fermer
-error-copy-details = Copier les détails
 error-details = Détails de l’erreur
 
 about-website = Site web
@@ -599,13 +592,11 @@ about-source = Sources
 about-licenses = Licences tierces
 about-license-kind = Licence Apache 2.0
 about-graphics = Graphisme : { $adapter }
-about-copy-details = Copier les détails système
-about-details-copied = Copié
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
 edit-select-faces-first = Sélectionner d’abord des faces du maillage
-edit-no-changes = Rien changé : { $layer }
+edit-no-changes = Aucun changement : { $layer }
 edit-apply-failed-title = Édition de la sélection impossible
 edit-apply-failed-summary = Édition de la sélection impossible : { $detail }
 edit-selected-faces = { $faces ->
@@ -618,7 +609,7 @@ edit-selected-faces-across = { $faces ->
 }
 
 holes-nothing = Rien à reboucher : { $layer }
-holes-partial = { $segments }, rien rebouché : { $layer }
+holes-partial = { $segments }, aucun trou rebouché : { $layer }
 holes-closed = { $filled ->
     [one] Rebouché { $filled } trou
    *[other] Rebouchés { $filled } trous
@@ -648,7 +639,7 @@ holes-seg-partial = { $n ->
 }
 batchedit-delete = Sélection supprimée
 batchedit-crop = Rogné à la sélection
-batchedit-cut = Sélection coupée vers nouveau calque
+batchedit-cut = Sélection coupée vers un nouveau calque
 batchedit-separate = Sélection séparée
 batchedit-invert = Normales inversées
 batch-close-holes = Trous intérieurs rebouchés
@@ -700,7 +691,7 @@ sculpt-worker-unavailable = Sculpture indisponible
 sculpt-input-overflow = Trait de sculpture annulé : trop de changements rapides du pinceau. Recommencez le trait.
 sculpt-finishing = Finition du trait…
 sculpt-finishing-history = Finition avant l’historique…
-sculpt-lasso-armed = Lasso armé : clic ou glisser trace ; Entrée, double-clic ou départ ferme
+sculpt-lasso-armed = Lasso armé : clic ou glisser trace ; Entrée, double-clic ou clic sur le point de départ ferme
 sculpt-lasso-off = Lasso désarmé
 sculpt-object-on = Choisir objet : clic pour le prendre entier
 sculpt-object-off = Choisir objet désactivé
@@ -811,7 +802,7 @@ settings-theme = Thème
 settings-theme-light = Clair
 settings-theme-dark = Sombre
 settings-scale = Échelle de l’interface
-settings-scale-hint = Met tout à l’échelle ; 1.0 garde le système
+settings-scale-hint = Met tout à l’échelle ; 1,0 garde le système
 settings-section-mesh = Édition de maillages
 settings-remember-brush = Mémoriser le pinceau
 settings-remember-brush-hint = Garder taille et force entre sessions
@@ -916,7 +907,7 @@ contact-against = { $subject } contre { $antagonist }
 contact-unknown-layer = un scan qui n’est plus ouvert
 
 contact-mode-marks = Contacts
-contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par intensité — le reste reste nu, comme le laisse le papier d’articulation
+contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par profondeur de contact — le reste reste nu, comme le laisse le papier d’articulation
 contact-mode-approach = Approche
 contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout, charge comprise
 
@@ -924,7 +915,7 @@ contact-load-label = charge à
 contact-load-suffix = mm
 contact-load-hint = La profondeur que cette échelle lit comme pleine charge. La déplacer recolore la carte déjà mesurée, sans remesurer.
 contact-flatten = Une couleur par contact
-contact-flatten-hint = Réduire chaque zone de contact à son point le plus profond. Désactivé conserve la répartition des forces dans chaque marque.
+contact-flatten-hint = Réduire chaque zone de contact à son point le plus profond. Désactivé conserve la répartition des profondeurs dans chaque marque.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Mesuré contre
 contact-antagonist-pick-hint = Le scan le plus proche est choisi automatiquement. Choisissez un autre calque pour mesurer contre lui.
@@ -977,18 +968,13 @@ load-units-ambiguous = Unités non vérifiées : le format déclare des mètres 
 load-units-suggest-meters = la taille suggère des mètres, il est donc environ 1000x plus petit qu’il ne devrait
 load-units-suggest-millimeters = la taille suggère des nombres en millimètres, c’est ainsi qu’il a été lu
 load-units-unclear = la taille ne tranche pas ; vérifiez avec une mesure connue
-contact-stats-balance-hover = Aire de contact divisé par la ligne médiane : avant / après la ligne
+contact-stats-balance-hover = Surface de contact divisée par la ligne médiane : avant / après la ligne
 mesh-warning-vertex-alpha = l’alpha des sommets n’a pas été écrit
 load-superseded-parked-open = Une ouverture plus récente attend : répondez d’abord à son invite
 
 shell-preview-open = Ouvrir dans OccluView
-shell-preview-front = Face
-shell-preview-top = Dessus
-shell-preview-side = Côté
-shell-preview-isometric = Isométrique
 shell-preview-fit-view = Ajuster la vue
 shell-preview-wireframe = Maillage filaire
-shell-preview-copy-image = Copier l’image
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Scène { $number }

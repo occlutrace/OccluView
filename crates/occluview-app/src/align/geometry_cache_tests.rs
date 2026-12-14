@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::{transform_key, AlignGeometry, PaintedVertexCache, SLOTS};
 use glam::{Affine3A, Vec3};

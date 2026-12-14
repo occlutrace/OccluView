@@ -8,9 +8,6 @@ use super::*;
 use super::topology_journal::{TopoAddedVert, TopoRewire};
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// Minimum quality a split child may have.
-const SPLIT_MIN_CHILD_QUALITY: f64 = crate::SLIVER_QUALITY_FLOOR;
-
 fn midpoint_f32(a: DVec3, b: DVec3) -> Option<DVec3> {
     let mid = (a + b) * 0.5;
     // f32-rounded like open-time positions, never projected or relaxed.
@@ -33,8 +30,13 @@ fn position_key(p: DVec3) -> (u32, u32, u32) {
 }
 
 impl SculptSession {
-    /// Incident triangles of edge (a, b) with their slot; empty when stale.
-    fn edge_split_plan(&self, a_group: u32, b_group: u32) -> Vec<(u32, usize, (u32, u32), [u32; 3])> {
+    /// Incident triangles of edge (a, b), each as `(triangle, slot, directed edge in the
+    /// face, corners before the split)`; empty when the edge has gone stale.
+    fn edge_split_plan(
+        &self,
+        a_group: u32,
+        b_group: u32,
+    ) -> Vec<(u32, usize, (u32, u32), [u32; 3])> {
         let mut plan = Vec::new();
         for tri in self.topology.edge_triangles(a_group, b_group).to_vec() {
             let offset = tri as usize * 3;
@@ -88,8 +90,7 @@ impl SculptSession {
         }
     }
 
-    /// Rewire the incident triangles of edge (a, b) onto `split_vertex`. A child
-    /// below the quality floor refuses the whole edge.
+    /// Rewire the incident triangles of edge (a, b) onto `split_vertex`.
     #[allow(clippy::too_many_arguments)]
     fn rewire_edge_split(
         &mut self,
@@ -180,7 +181,8 @@ impl SculptSession {
         Self::refresh_neighbor_rows(&mut self.topology, &scope);
     }
 
-    /// Validate both children against the live parent.
+    /// Validate both children against the live parent; `u32::MAX` stands for the split
+    /// vertex, measured at `mid`.
     fn split_children_pass_quality(&self, a_group: u32, b_group: u32, mid: DVec3) -> bool {
         let position = |corner: u32| {
             if corner == u32::MAX {
@@ -194,7 +196,8 @@ impl SculptSession {
                 Self::split_corners(before, slot, pair, a_group, b_group, u32::MAX);
             let parent = before.map(position);
             let parent_area = triangle_cross(parent).length();
-            let quality_floor = triangle_quality(parent, parent_area).min(SPLIT_MIN_CHILD_QUALITY);
+            let quality_floor =
+                triangle_quality(parent, parent_area).min(crate::SLIVER_QUALITY_FLOOR);
             for child in [in_place, added] {
                 let points = child.map(position);
                 let double_area = triangle_cross(points).length();
@@ -222,11 +225,7 @@ impl SculptSession {
             if position_key(self.group_v(candidate)) == wanted
                 && self.sheet_component.get(candidate as usize).copied()
                     == self.sheet_component.get(a_group as usize).copied()
-                && !self
-                    .group_retired
-                    .get(candidate as usize)
-                    .copied()
-                    .unwrap_or(true)
+                && self.group_is_live(candidate)
             {
                 found = Some(found.map_or(candidate, |best: u32| best.min(candidate)));
             }
@@ -234,7 +233,8 @@ impl SculptSession {
         found
     }
 
-    /// Split welded edge (a, b) at its midpoint; returns the split group.
+    /// Split welded edge (a, b) at its midpoint; returns the new or welded group. A
+    /// child below the quality floor refuses the whole edge.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,
@@ -267,11 +267,7 @@ impl SculptSession {
                     && existing != b_group
                     && self.sheet_component.get(existing as usize).copied()
                         == self.sheet_component.get(a_group as usize).copied()
-                    && !self
-                        .group_retired
-                        .get(existing as usize)
-                        .copied()
-                        .unwrap_or(true)
+                    && self.group_is_live(existing)
                     && self.weld_is_manifold_preserving(existing, a_group, b_group)
             })
             .or_else(|| {
@@ -349,12 +345,7 @@ impl SculptSession {
 impl SculptSession {
     /// Whether welding `existing` into the edge keeps one fan.
     fn weld_is_manifold_preserving(&self, existing: u32, a: u32, b: u32) -> bool {
-        if self
-            .group_retired
-            .get(existing as usize)
-            .copied()
-            .unwrap_or(true)
-        {
+        if !self.group_is_live(existing) {
             return false;
         }
         if self.topology.incident_triangles(existing).is_empty() {
@@ -364,6 +355,8 @@ impl SculptSession {
             && self.topology.neighbors(existing).contains(&b)
     }
 
+    /// Split footprint edges longer than the dab target, longest first, within the
+    /// per-dab operation and journal budgets; minted groups join the footprint.
     #[allow(clippy::too_many_lines)]
     pub(super) fn split_footprint_edges(
         &mut self,
@@ -378,7 +371,8 @@ impl SculptSession {
         if target <= 1e-9 {
             return;
         }
-        // The stroke ceiling re-arms per stroke, so the session ceiling also applies.
+        // Groups retired before this stroke stay in the array; offset them so growth
+        // counts only live groups added since stroke start.
         let stroke_base = journal.base_groups.saturating_sub(self.stroke_retired_base);
         if policy.remaining_group_growth(
             self.live_group_count(),
@@ -434,22 +428,14 @@ impl SculptSession {
                         continue;
                     }
                     // Retired groups have no faces; separate sheets never fuse.
-                    if self
-                        .group_retired
-                        .get(group as usize)
-                        .copied()
-                        .unwrap_or(true)
-                        || self
-                            .group_retired
-                            .get(neighbor as usize)
-                            .copied()
-                            .unwrap_or(true)
+                    if !self.group_is_live(group)
+                        || !self.group_is_live(neighbor)
                         || self.sheet_component.get(group as usize).copied()
                             != self.sheet_component.get(neighbor as usize).copied()
                     {
                         continue;
                     }
-                    // The shared topology budget is tested once per sweep.
+                    // The budget is checked before each split; only the length test runs in this scan.
                     let length = (self.group_v(group) - self.group_v(neighbor)).length();
                     if !policy.should_split(length, target) {
                         continue;

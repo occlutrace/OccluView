@@ -1,5 +1,5 @@
 //! Robust-CSG bridge-split tests (feature `robust-csg`): overlap unioning,
-//! shared prepared sources, and the disc safety ceiling.
+//! shared prepared sources, import-residue repair, and the disc safety ceiling.
 
 #![cfg(feature = "robust-csg")]
 #![expect(
@@ -9,16 +9,16 @@
 
 mod common;
 
-use common::{extruded_u_bridge, world_gap};
+use std::sync::Arc;
+
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, bridge_split_prepared_mesh_in_world, mesh_edit_buffers_from_mesh,
-    normalize_bridge_split_input, prepare_bridge_split_source, CoreBridgeSplitError,
-    PreparedBridgeSplitSource,
+    normalize_bridge_split_input, prepare_bridge_split_source, BridgeSplitError,
+    BridgeSplitRequest, CoreBridgeSplitError, PreparedBridgeSplitSource,
 };
-use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest};
-use std::sync::Arc;
 
 fn cube_with_precision_sliver() -> Mesh {
     let positions = [
@@ -263,4 +263,31 @@ fn robust_path_enforces_the_selected_disc_safety_ceiling() {
         error,
         CoreBridgeSplitError::Kernel(BridgeSplitError::InvalidRequest { .. })
     ));
+}
+
+#[test]
+fn robust_repair_keeps_a_valid_tiny_shell_while_removing_a_degenerate_face() {
+    let source = dense_octahedron_with_tetrahedron_debris();
+    let mut indices = source.indices().to_vec();
+    indices.extend([0, 0, 1]);
+    let defective = Mesh::new(
+        Some("Bridge with a degenerate import face".to_string()),
+        source.vertices().to_vec(),
+        indices,
+    )
+    .expect("mesh storage accepts importer residue");
+
+    let result = bridge_split_mesh_in_world(
+        &defective,
+        Affine3A::IDENTITY,
+        split_request(Vec3::ZERO, Vec3::X, 60.0),
+    )
+    .expect("safe repair preserves every closed shell");
+
+    let tiny_shell_vertices = [&result.part_a, &result.part_b]
+        .into_iter()
+        .flat_map(Mesh::vertices)
+        .filter(|vertex| vertex.position[0] >= 50.0)
+        .count();
+    assert_eq!(tiny_shell_vertices, 4);
 }

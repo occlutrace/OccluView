@@ -1,17 +1,24 @@
 //! Recovery of closed cut rims from the clipper's cut edges.
 //!
-//! `build_cut_loops*` demands one simple directed cycle per position and fails otherwise. `build_closed_cut_loops*` walks an undirected position graph and keeps every simple cycle, downgrading an open, branching or ambiguous component to a bounds-only record that only constrains projected bounds.
+//! `build_cut_loops_with_provenance` requires one incoming and one outgoing
+//! cut segment at every cut position and fails otherwise.
+//! `build_closed_cut_loops_with_provenance` walks an undirected position graph
+//! and keeps every simple cycle; a component that is not a simple cycle becomes
+//! a bounds-only record, while a closed component with an ambiguous source
+//! edge, an ambiguous position or an unresolved lineage becomes an uncapped ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::clip::{ClipProvenance, LineageKey};
+use super::lineage::{ClipProvenance, LineageKey};
 use crate::topology::canonical_position_key;
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
 
 /// Exact position bits of a vertex, with `-0.0` folded to `+0.0`.
 type PositionKey = [u32; 3];
+
 /// Undirected cut segment between two positions.
 type CutEdge = (PositionKey, PositionKey);
+
 /// Neighbors of every position touched by a cut segment.
 type CutAdjacency = BTreeMap<PositionKey, BTreeSet<PositionKey>>;
 
@@ -29,7 +36,7 @@ struct CutGraph {
 enum CutPolicy {
     /// Refuse a collapsed, opposing, branching or open rim.
     Strict,
-    /// Skip a collapsed segment and keep an open, branching or ambiguous component as a bounds-only record.
+    /// Skip a collapsed segment instead of failing.
     Lenient,
 }
 
@@ -38,18 +45,23 @@ struct CutScan {
     representative: BTreeMap<PositionKey, usize>,
     directed: BTreeSet<CutEdge>,
     lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
+    /// Positions where a cut-edge endpoint carries an ambiguous lineage.
     ambiguous_positions: BTreeSet<PositionKey>,
+    /// Cut edges whose endpoint lineage is ambiguous or conflicts with another
+    /// segment at the same position.
     ambiguous_edges: BTreeSet<CutEdge>,
     has_lineage: bool,
 }
 
 #[derive(Clone, Debug)]
 pub(in crate::bridge_split) struct CutLoop {
-    /// Ordered rim vertices, or unordered positions of a bounds-only component.
+    /// Ordered rim vertex indices, or unordered vertex indices of a bounds-only component.
     pub(in crate::bridge_split) vertices: Vec<usize>,
-    /// Source lineage of each rim vertex in the same order as `vertices`; all `None` without provenance.
+    /// Source lineage of each rim vertex in the same order as `vertices`; `None`
+    /// where no lineage was resolved.
     pub(in crate::bridge_split) lineages: Vec<Option<LineageKey>>,
-    /// False for an ambiguous closed rim or any bounds-only component.
+    /// False for a rim with an ambiguous source edge or lineage, and for any
+    /// bounds-only component.
     pub(in crate::bridge_split) cap_eligible: bool,
     /// Vertices only constrain projected bounds; they are never a rim.
     pub(in crate::bridge_split) bounds_only: bool,
@@ -57,7 +69,9 @@ pub(in crate::bridge_split) struct CutLoop {
 
 /// Index every cut edge by canonical position key.
 ///
-/// Fails when `cut_edges` is empty, an index is out of range, or a provenance lineage count differs from the edge count.
+/// Fails when `cut_edges` is empty, a vertex index is out of range, a provenance
+/// lineage count differs from the edge count, or a segment collapses under
+/// `Strict`.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -174,7 +188,9 @@ pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
 
 /// Recover every directed cut rim as one closed cycle.
 ///
-/// Rims are walked in position-key order, so the result does not depend on the order of `cut_edges`. Fails on a collapsed, opposing, branching or open rim, on an ambiguous source edge and on a ring shorter than three vertices.
+/// Rims are walked in position-key order, so the result does not depend on the
+/// order of `cut_edges`. Fails on a collapsed, opposing, branching or open rim,
+/// on an ambiguous source edge and on a ring shorter than three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -269,7 +285,7 @@ fn build_cut_loops_internal(
     Ok(loops)
 }
 
-/// Recover closed cycles plus bounds-only records for rejected components.
+/// Recover every closed cycle; bounds-only components are dropped.
 #[cfg(test)]
 pub(in crate::bridge_split) fn build_closed_cut_loops(
     mesh: &MeshEditBuffers,

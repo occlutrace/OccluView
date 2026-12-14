@@ -36,6 +36,22 @@ fn localized_shortcuts_use_the_host_command_modifier() {
 }
 
 #[test]
+fn mac_command_modifier_is_not_doubled() {
+    assert_eq!(
+        super::platform_shortcut_text_for("Strg/⌘+Ziehen", true),
+        "⌘+Ziehen"
+    );
+    assert_eq!(
+        super::platform_shortcut_text_for("Strg+Rad", true),
+        "⌘+Rad"
+    );
+    assert_eq!(
+        super::platform_shortcut_text_for("Ctrl/Command+drag", true),
+        "⌘+drag"
+    );
+}
+
+#[test]
 fn auto_cold_launch_resolves_os_language() {
     let source = Fixed(vec!["de-DE"]);
     let (manager, snapshot) = LocaleManager::startup(None, &source);

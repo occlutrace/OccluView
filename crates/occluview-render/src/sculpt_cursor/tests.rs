@@ -90,6 +90,7 @@ fn tool_height_is_finite_and_bounded() {
     assert_eq!(sculpt_tool_length(f32::NAN), 0.65);
     assert_eq!(sculpt_tool_length(0.0), 0.65);
     assert_eq!(sculpt_tool_length(1.0), 2.6);
+    assert_eq!(sculpt_tool_length(f32::INFINITY), 2.6);
     assert!(sculpt_tool_length(0.5) > 0.65);
     assert!(sculpt_tool_length(0.5) < 2.6);
 }

@@ -22,15 +22,21 @@ pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
+/// Minimum item count before a loop switches to the parallel path.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
+
+/// Grid cells across one brush radius.
 const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
+
 /// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
+
 impl SculptSession {
-    /// Apply one brush dab and return the sorted vertex ids whose position or
-    /// display normal changed.
-    /// A rejected dab returns an empty vector; a missing seed or empty footprint is counted in `DabDiagnostics`.
+    /// Apply one brush dab and return the sorted vertex ids in and around the
+    /// footprint that may have moved or whose display normal may have changed.
+    /// A rejected dab returns an empty vector; a missing seed or empty footprint
+    /// is counted in `DabDiagnostics`.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();
@@ -133,13 +139,14 @@ impl SculptSession {
             diag::bump(|diag| diag.region_empty += 1);
             return false;
         }
-        // Publish marks even when the topology dab is skipped.
+        // Take the baseline unconditionally: a dab that skips remesh still compares against it.
         self.dab_topo_mark = self.topo_mark();
         self.snapshot_region();
         true
     }
 
-    /// Rebuild the brush grid when its cell size does not suit `radius`.
+    /// Rebuild the brush grid when its cell size no longer suits `radius`. A grid built
+    /// for another radius is kept while `radius / brush_grid_radius` stays in `0.6..=1.7`.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;
