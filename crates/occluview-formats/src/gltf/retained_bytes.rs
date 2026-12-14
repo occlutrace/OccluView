@@ -20,12 +20,15 @@ const BTREE_MAX_CHILDREN: u64 = 2 * BTREE_DEGREE;
 /// Why the estimate stopped.
 #[derive(Debug)]
 pub(super) enum MetadataAdmissionError {
+    /// JSON syntax or glTF record-shape error from the scan.
     Json(serde_json::Error),
     /// The estimate crossed the budget, with its total.
     BudgetExceeded(u64),
 }
 
 /// Estimate dynamic storage retained by the typed document without building it.
+/// `Ok` is the charged total; unknown fields and non-heap values are not charged.
+/// JSON errors return `Json`; the first total above `additional_budget` is `BudgetExceeded`.
 pub(super) fn estimate_heap_bytes(
     json_bytes: &[u8],
     additional_budget: u64,
@@ -575,6 +578,14 @@ mod tests {
         let json = format!(r#"{{"materials":[{{"note":"{}"}}]}}"#, "g".repeat(4096));
         let error = estimate_heap_bytes(json.as_bytes(), 4096)
             .expect_err("a retained materials value must be charged");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
+    }
+
+    #[test]
+    fn a_retained_value_array_is_charged() {
+        let json = format!(r#"{{"materials":[["{}"]]}}"#, "g".repeat(4096));
+        let error = estimate_heap_bytes(json.as_bytes(), 4096)
+            .expect_err("a retained materials array value must be charged");
         assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
     }
 }

@@ -7,7 +7,8 @@ use crate::topology::CanonicalTopology;
 use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters, EdgeIncidence};
 use crate::{BridgeSplitError, MeshEditError};
 
-/// Provenance key of a source corner or edge; ids are canonical-topology ids, and an edge `fan` is 0 when manifold.
+/// Provenance key of a source corner or edge; ids are canonical-topology ids, and an edge
+/// `fan` is 0 when exactly two faces use the edge.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
@@ -68,7 +69,7 @@ pub(super) fn build_source_lineage(
         {
             ambiguous_edges.insert(edge);
         }
-        // A cluster can span a non-manifold edge, so mark every incident corner fan ambiguous.
+        // A fan cluster can span a non-manifold edge, so mark the corner fans at both edge endpoints ambiguous.
         if incident_faces.len() > 2 {
             for &(_, face) in incident_faces {
                 for corner in 0..3 {

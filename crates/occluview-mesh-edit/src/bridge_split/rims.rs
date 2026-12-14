@@ -402,7 +402,8 @@ fn build_surface_cut_graph(
     })
 }
 
-/// Resolve each ring position to one source-lineage vertex. With `strict`, an
+/// Resolve each ring position to one source-lineage vertex. Without provenance
+/// the ring keeps its vertices and `cap_eligible` is true. With `strict`, an
 /// unresolved lineage is `DamagedCutRim`; otherwise `cap_eligible` is false.
 fn finish_lineage_loop(
     mesh: &MeshEditBuffers,

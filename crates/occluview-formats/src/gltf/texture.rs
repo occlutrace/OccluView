@@ -1,8 +1,9 @@
+use occluview_core::MeshTexture;
+
 use super::error::malformed;
 use super::schema;
 use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
-use occluview_core::MeshTexture;
 
 /// Decode a material's base-color texture from the GLB binary chunk, or `None`.
 /// A non-default color factor, an alternate UV set or texture extension, or an
@@ -16,9 +17,15 @@ pub(super) fn resolve_material_texture(
         .materials
         .get(material_idx)
         .ok_or_else(|| malformed("material out of range"))?;
+    if !material.is_object() {
+        return Err(malformed("material must be a JSON object"));
+    }
     let Some(pbr) = material.get("pbrMetallicRoughness") else {
         return Ok(None);
     };
+    if !pbr.is_object() {
+        return Err(malformed("pbrMetallicRoughness must be a JSON object"));
+    }
     if pbr.get("baseColorFactor").is_some_and(|factor| {
         factor.as_array().is_none_or(|values| {
             values.len() != 4 || values.iter().any(|value| value.as_f64() != Some(1.0))
@@ -175,5 +182,30 @@ mod tests {
             .expect("valid view")
             .expect("image");
         assert_eq!(texture.rgba, [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn non_object_material_and_pbr_are_refused() {
+        let (mut doc, png) = image_document();
+        doc.materials = vec![serde_json::json!(42)];
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("a material record must be a JSON object");
+        assert!(
+            matches!(&error, FormatError::Malformed { .. }),
+            "{error}"
+        );
+        assert!(
+            format!("{error}").contains("material must be a JSON object"),
+            "{error}"
+        );
+
+        let (mut doc, png) = image_document();
+        doc.materials = vec![serde_json::json!({"pbrMetallicRoughness": 7})];
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("pbrMetallicRoughness must be a JSON object");
+        assert!(
+            format!("{error}").contains("pbrMetallicRoughness must be a JSON object"),
+            "{error}"
+        );
     }
 }

@@ -225,7 +225,7 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
     };
     let source_faces = mesh.triangle_count();
     // A tangent face repeats an inner-rim segment at distinct payload vertices;
-    // its ambiguous lineage blocks the outer lid.
+    // the conflicting endpoint lineage marks that source edge ambiguous.
     assert!(matches!(
         cap_open_part_with_provenance(
             mesh.clone(),
@@ -235,7 +235,7 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
         ),
         Err(BridgeSplitError::DamagedCutRim { .. })
     ));
-    // The best-effort path drops the ambiguous component and caps only the distant region.
+    // Best-effort mode leaves the ambiguous component uncapped. Only the distant region is capped.
     let (result, capped) = cap_surface_part_best_effort_with_provenance(
         mesh,
         &cut_edges,
