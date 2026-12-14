@@ -2,7 +2,7 @@
 
 **A native desktop workspace for opening, comparing, and editing dental 3D scans.**
 
-[Download for Windows](https://github.com/occlutrace/OccluView/releases/latest) · [All releases](https://github.com/occlutrace/OccluView/releases)
+<a href="https://github.com/occlutrace/OccluView/releases/latest"><img src="https://img.shields.io/github/v/release/occlutrace/OccluView?label=latest%20release&amp;sort=semver" alt="Latest release"></a> · [All releases](https://github.com/occlutrace/OccluView/releases)
 
 <p align="center">
   <img src="assets/occluview-workspace.png" width="100%" alt="OccluView Windows workspace with a dental scan and editing tools">
@@ -41,6 +41,12 @@
 <summary>Windows Explorer preview</summary>
 <p><img src="assets/explorer-preview.png" width="100%" alt="Dental scan thumbnails and an interactive Windows Explorer preview"></p>
 </details>
+
+## Supported platforms
+
+OccluView is published for Windows on x86_64, Linux on x86_64, and macOS on
+Apple Silicon with macOS 14 or later. Other targets are not published or
+supported.
 
 ## Download
 
