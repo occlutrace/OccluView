@@ -105,6 +105,18 @@ fn an_unmeasured_corner_with_zero_weight_does_not_enter_the_blend() {
 }
 
 #[test]
+fn a_missing_corner_reports_nothing_even_with_a_skipped_weight() {
+    let values = [-0.2_f32, -0.1, 0.0];
+    for weights in [[0.0, 0.5, 0.5], [f64::NAN, 0.5, 0.5]] {
+        assert_eq!(
+            interpolate_field_at_triangle(&values, &[0, 1, 9], 0, weights),
+            None,
+            "{weights:?} must not hide a missing corner"
+        );
+    }
+}
+
+#[test]
 fn weights_that_do_not_sum_to_a_positive_value_report_nothing() {
     let values = [-0.2_f32, -0.1, 0.0];
     let indices = [0_u32, 1, 2];
@@ -115,6 +127,20 @@ fn weights_that_do_not_sum_to_a_positive_value_report_nothing() {
             "{weights:?} leave no positive total"
         );
     }
+}
+
+#[test]
+fn a_blend_that_overflows_reports_nothing() {
+    assert_eq!(
+        interpolate_field_at_triangle(
+            &[f32::MAX, 0.0, 0.0],
+            &[0, 1, 2],
+            0,
+            [1e300, 1.0, 0.0]
+        ),
+        None,
+        "a non-finite blend must not reach a readout"
+    );
 }
 
 #[test]

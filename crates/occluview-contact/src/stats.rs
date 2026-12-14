@@ -4,7 +4,6 @@ use glam::DVec3;
 
 use crate::components::connected_components;
 use crate::narrow::to_u32;
-use crate::NO_CONTACT_MM;
 
 /// A finite corner value at or below this counts as touching, in millimeters.
 const TOUCH_MM: f32 = 0.02;
@@ -107,7 +106,7 @@ fn corner_sample(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3
 }
 
 fn is_touching(value: f32) -> bool {
-    value != NO_CONTACT_MM && value.is_finite() && value <= TOUCH_MM
+    value.is_finite() && value <= TOUCH_MM
 }
 
 fn triangle_area(first: DVec3, second: DVec3, third: DVec3) -> f64 {
