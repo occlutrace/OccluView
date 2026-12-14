@@ -1,15 +1,17 @@
-use super::*;
 use glam::{Vec3, Vec4};
-use occluview_core::{Aabb, Camera, Mesh, DEFAULT_UNTEXTURED_MESH_TINT};
+use occluview_core::{Aabb, Camera, Mesh, MeshTexture, Vertex, DEFAULT_UNTEXTURED_MESH_TINT};
+use occluview_render::camera_view_matrix;
+
+use super::*;
 
 #[test]
 fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tightly() {
     let mesh = Mesh::new(
         Some("fixture".into()),
         vec![
-            occluview_core::Vertex::at(Vec3::new(-12.0, -2.0, -8.0)),
-            occluview_core::Vertex::at(Vec3::new(16.0, 3.0, 10.0)),
-            occluview_core::Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
+            Vertex::at(Vec3::new(-12.0, -2.0, -8.0)),
+            Vertex::at(Vec3::new(16.0, 3.0, 10.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
         ],
         vec![0, 1, 2],
     );
@@ -24,7 +26,7 @@ fn thumbnail_camera_keeps_occlusal_orientation_but_frames_projected_bounds_tight
     assert!(thumbnail_camera.orthographic_height < app_camera.orthographic_height);
 
     let view_projection = rendering::thumbnail_projection_matrix(&thumbnail_camera)
-        * occluview_render::camera_view_matrix(&thumbnail_camera);
+        * camera_view_matrix(&thumbnail_camera);
     let bbox = mesh.bbox();
     let mut max_ndc_axis = 0.0_f32;
     for x in [bbox.min.x, bbox.max.x] {
@@ -85,13 +87,13 @@ fn thumbnail_uniform_uses_stone_tint_for_untextured_mesh() {
 #[test]
 fn thumbnail_uniform_keeps_textured_mesh_colors_neutral() {
     let mut mesh = Mesh::empty();
-    mesh.set_texture(occluview_core::MeshTexture::white_1x1());
+    mesh.set_texture(MeshTexture::white_1x1());
     let uniform = rendering::thumbnail_mesh_uniform(&mesh);
     assert_tint_eq(uniform.tint, [1.0, 1.0, 1.0, 1.0]);
     assert_eq!(uniform.has_texture, 1);
 }
 
-/// Facet normals stay axis aligned, so welded averages show.
+/// Facet normals are axis aligned; a welded average would not be.
 #[test]
 fn the_thumbnail_loader_keeps_the_normals_the_file_wrote() {
     let bytes = fixtures::binary_stl_cube();
