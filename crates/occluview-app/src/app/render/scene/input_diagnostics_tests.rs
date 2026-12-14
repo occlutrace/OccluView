@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
+use tracing_subscriber::prelude::*;
+
 use super::test_support::{
     focused_frame, frame, input_app, key, pointer_button, secondary_button, secondary_menu,
 };
-use std::sync::Arc;
-use tracing_subscriber::prelude::*;
 
 #[test]
 fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<()> {

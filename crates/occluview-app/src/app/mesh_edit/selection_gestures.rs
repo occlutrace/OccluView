@@ -272,6 +272,8 @@ impl SceneContext<'_> {
         changed
     }
 
+    /// Select the face or component under the primary click; Shift un-marks.
+    /// Returns whether the click was applied to the selection.
     pub(in crate::app) fn handle_primary_face_selection_click(
         &mut self,
         ctx: &egui::Context,

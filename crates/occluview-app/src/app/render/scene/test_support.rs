@@ -1,6 +1,8 @@
-use super::*;
-use crate::app::OccluViewApp;
+use std::time::{Duration, Instant};
+
 use eframe::App;
+
+use crate::app::OccluViewApp;
 
 pub(super) fn input_app(ctx: &egui::Context) -> OccluViewApp {
     let mut app = crate::app::app_test_support::test_app("scene-input");
@@ -46,7 +48,7 @@ pub(super) fn sized_frame(
     for scene in &mut app.workspace.scenes {
         if scene.document.scene.is_some() {
             scene.render.offscreen_retry_after =
-                Some(Instant::now() + std::time::Duration::from_secs(600));
+                Some(Instant::now() + Duration::from_secs(600));
             if scene.render.rendered.is_none() {
                 scene.render.rendered = Some(crate::app::RenderedFrame {
                     texture: ctx.load_texture(
@@ -181,11 +183,11 @@ pub(super) fn rest_editor_control(
         }
         at = next;
         anyhow::ensure!(
-            waiting.elapsed() < std::time::Duration::from_secs(10),
+            waiting.elapsed() < Duration::from_secs(10),
             "the editor never came to rest for {label}"
         );
         if pending {
-            std::thread::sleep(std::time::Duration::from_millis(1));
+            std::thread::sleep(Duration::from_millis(1));
         }
     }
 }

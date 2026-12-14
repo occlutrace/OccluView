@@ -1,23 +1,28 @@
-use super::super::selection_overlay::selection_overlay_for_scene;
-use super::super::{
-    build_proj_matrix, build_view_matrix, camera_studio_light_dir, egui, AppErrorAction,
-    AppErrorDialog, Context, CutTool, GpuCamera, Instant, Offscreen, RenderedFrame, Result, Scene,
-    SceneContext, ThumbnailSpec, ViewportSpec,
-};
-use super::bounds::transformed_bbox;
-use anyhow::Error;
-use crate::sculpt::worker::SculptWorker;
-use occluview_core::Aabb;
-pub(in crate::app) use occluview_render::RenderError;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Error, Result};
+use eframe::egui;
+
+use occluview_core::{Aabb, Scene};
+pub(super) use occluview_render::RenderError;
 use occluview_render::{
-    AdapterPolicy, PreparedScene, PreparedSceneClipRequest, PreparedSceneTopology,
-    PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline, Renderer,
+    AdapterPolicy, GpuCamera, Offscreen, PreparedScene, PreparedSceneClipRequest,
+    PreparedSceneTopology, PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline,
+    Renderer, ThumbnailSpec, ViewportSpec,
 };
-use std::time::Duration;
+
+use super::bounds::transformed_bbox;
+use crate::app::selection_overlay::selection_overlay_for_scene;
+use crate::app::state_render::RenderedFrame;
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
+use crate::cut::cut_tool::CutTool;
+use crate::sculpt::worker::SculptWorker;
+use crate::viewer::{build_proj_matrix, build_view_matrix, camera_studio_light_dir};
 
 const OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
-pub(in crate::app) const OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_secs(2);
-pub(in crate::app) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
+pub(super) const OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_secs(2);
+pub(super) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
 
 fn terminal_offscreen_render_error(error: &RenderError) -> bool {
     match error {
@@ -90,7 +95,7 @@ fn sync_offscreen_sculpt_shadow(
 
 impl SceneContext<'_> {
     /// Whether the selection overlay may draw; hidden while Sculpt is armed or stroking.
-    pub(in crate::app) fn selection_overlay_visible(&self) -> bool {
+    pub(super) fn selection_overlay_visible(&self) -> bool {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
 
@@ -130,7 +135,7 @@ impl SceneContext<'_> {
             .fold(Aabb::EMPTY, Aabb::enclose_box)
     }
 
-    pub(in crate::app) fn render_now(&mut self, ctx: &egui::Context) {
+    pub(super) fn render_now(&mut self, ctx: &egui::Context) {
         let render_started_at = Instant::now();
         let (spec, pixels) = match self.render_scene_pixels() {
             Ok(frame) => frame,
@@ -239,7 +244,7 @@ impl SceneContext<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(in crate::app) fn render_section_pixels(
+    fn render_section_pixels(
         &mut self,
         scene: &Scene,
         plane: occluview_render::ClipPlane,
@@ -248,37 +253,12 @@ impl SceneContext<'_> {
         basis: crate::cut::cut_ruler::SliceBasis,
     ) -> Option<(egui::ColorImage, crate::cut::cut_ruler::SliceCam)> {
         let bbox = self.effective_scene_bbox(scene);
-        let restore_deviation = self.align_overlay_is_up();
         if let Err(e) = self.ensure_offscreen() {
             tracing::error!(error = ?e, "section-view offscreen init failed");
             self.note_render_failure(&e);
             return None;
         }
-        let offscreen = self.render.offscreen.as_ref()?;
-        let mut scene_rebuilt = false;
-        if self.render.invalidation.offscreen_scene_stale() {
-            let updates = self.prepared_scene_updates(scene);
-            let rebuild = self
-                .render
-                .prepared_scene
-                .as_mut()
-                .is_none_or(|prepared| !prepared.update(offscreen.renderer(), &updates));
-            if rebuild {
-                let sources = self.prepared_scene_sources(scene);
-                self.render.prepared_scene = Some(offscreen.prepare_scene(&sources));
-                scene_rebuilt = true;
-            }
-            self.render.invalidation.consume_offscreen_scene();
-        }
-        sync_offscreen_sculpt_shadow(
-            self.tools.sculpt.worker.as_ref(),
-            self.render.prepared_scene.as_mut(),
-            offscreen.renderer(),
-            scene_rebuilt,
-        );
-        if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
-            self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
-        }
+        self.refresh_offscreen_scene(scene);
         let pixels = {
             let offscreen = self.render.offscreen.as_ref()?;
             let prepared = self.render.prepared_scene.as_ref()?;
@@ -321,6 +301,49 @@ impl SceneContext<'_> {
         Some((color_image, slice_cam))
     }
 
+    /// Refresh the prepared scene, its sculpt shadow and any deviation colors.
+    fn refresh_offscreen_scene(&mut self, scene: &Scene) {
+        let Some(offscreen) = self.render.offscreen.as_ref() else {
+            return;
+        };
+        let restore_deviation = self.align_overlay_is_up();
+        let mut scene_rebuilt = false;
+        if self.render.invalidation.offscreen_scene_stale() {
+            let updates = self.prepared_scene_updates(scene);
+            let rebuild = self
+                .render
+                .prepared_scene
+                .as_mut()
+                .is_none_or(|prepared| !prepared.update(offscreen.renderer(), &updates));
+            if rebuild {
+                let prepare_started_at = Instant::now();
+                let sources = self.prepared_scene_sources(scene);
+                let vertex_count: usize = sources
+                    .iter()
+                    .map(|source| source.mesh.vertices().len())
+                    .sum();
+                self.render.prepared_scene = Some(offscreen.prepare_scene(&sources));
+                scene_rebuilt = true;
+                tracing::info!(
+                    mesh_count = sources.len(),
+                    vertex_count,
+                    upload_ms = prepare_started_at.elapsed().as_millis(),
+                    "offscreen viewport scene prepared"
+                );
+            }
+            self.render.invalidation.consume_offscreen_scene();
+        }
+        sync_offscreen_sculpt_shadow(
+            self.tools.sculpt.worker.as_ref(),
+            self.render.prepared_scene.as_mut(),
+            offscreen.renderer(),
+            scene_rebuilt,
+        );
+        if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
+            self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
+        }
+    }
+
     pub(in crate::app) fn active_viewport_clip_plane(
         &self,
         bbox: Aabb,
@@ -355,7 +378,7 @@ impl SceneContext<'_> {
         self.tools.cut_view.is_active() && self.tools.cut_view.slice_visible()
     }
 
-    pub(in crate::app) fn ensure_offscreen(&mut self) -> Result<()> {
+    pub(super) fn ensure_offscreen(&mut self) -> Result<()> {
         if self.render.offscreen_failed {
             // Checked before the availability gate, which the latch also fails:
             // a terminal cause must be reported as terminal.
@@ -379,8 +402,7 @@ impl SceneContext<'_> {
     }
 
     // Preparation, overlay restore and readback share one frame boundary.
-    #[expect(clippy::too_many_lines)]
-    pub(in crate::app) fn render_scene_pixels(&mut self) -> Result<(ViewportSpec, Vec<u8>)> {
+    fn render_scene_pixels(&mut self) -> Result<(ViewportSpec, Vec<u8>)> {
         if self.render.camera.is_none() {
             self.reset_camera_to_home();
         }
@@ -398,47 +420,7 @@ impl SceneContext<'_> {
             background: self.persistence.settings.viewport_background.linear(),
         };
 
-        let offscreen = self
-            .render
-            .offscreen
-            .as_ref()
-            .context("offscreen unavailable")?;
-        let restore_deviation = self.align_overlay_is_up();
-        let mut scene_rebuilt = false;
-        if self.render.invalidation.offscreen_scene_stale() {
-            let updates = self.prepared_scene_updates(&scene);
-            let rebuild = self
-                .render
-                .prepared_scene
-                .as_mut()
-                .is_none_or(|prepared| !prepared.update(offscreen.renderer(), &updates));
-            if rebuild {
-                let prepare_started_at = Instant::now();
-                let sources = self.prepared_scene_sources(&scene);
-                let vertex_count: usize = sources
-                    .iter()
-                    .map(|source| source.mesh.vertices().len())
-                    .sum();
-                self.render.prepared_scene = Some(offscreen.prepare_scene(&sources));
-                scene_rebuilt = true;
-                tracing::info!(
-                    mesh_count = sources.len(),
-                    vertex_count,
-                    upload_ms = prepare_started_at.elapsed().as_millis(),
-                    "offscreen viewport scene prepared"
-                );
-            }
-            self.render.invalidation.consume_offscreen_scene();
-        }
-        sync_offscreen_sculpt_shadow(
-            self.tools.sculpt.worker.as_ref(),
-            self.render.prepared_scene.as_mut(),
-            offscreen.renderer(),
-            scene_rebuilt,
-        );
-        if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
-            self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
-        }
+        self.refresh_offscreen_scene(&scene);
         if self.render.invalidation.offscreen_overlay_stale() {
             let overlay = selection_overlay_for_scene(&scene, &self.document.edit_mode);
             let prepared_overlay = overlay.as_ref().and_then(|overlay| {
@@ -460,6 +442,11 @@ impl SceneContext<'_> {
             .as_ref()
             .filter(|_| self.selection_overlay_visible());
         let clip_plane = self.active_viewport_clip_plane(bbox);
+        let offscreen = self
+            .render
+            .offscreen
+            .as_ref()
+            .context("offscreen unavailable")?;
         let pixels = if clip_plane.enabled != 0 {
             pollster::block_on(
                 offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
@@ -491,8 +478,9 @@ impl SceneContext<'_> {
         Ok((spec, pixels))
     }
 
-    /// Record a failed render: consume the redraw, then latch off or set a retry deadline.
-    pub(in crate::app) fn note_render_failure(&mut self, error: &Error) {
+    /// Record a failed render: consume the redraw, then latch off or arm the retry
+    /// delay; a deferred request keeps the deadline it already has.
+    pub(super) fn note_render_failure(&mut self, error: &Error) {
         if let Some(gate) = error
             .chain()
             .find_map(|cause| cause.downcast_ref::<OffscreenGate>())
@@ -520,7 +508,7 @@ impl SceneContext<'_> {
         self.render.offscreen_retry_after = None;
     }
 
-    pub(in crate::app) fn offscreen_available(&self) -> bool {
+    pub(super) fn offscreen_available(&self) -> bool {
         if self.render.offscreen_failed {
             return false;
         }
@@ -530,7 +518,7 @@ impl SceneContext<'_> {
         }
     }
 
-    pub(in crate::app) fn note_offscreen_failure(&mut self, error: &RenderError) {
+    pub(super) fn note_offscreen_failure(&mut self, error: &RenderError) {
         self.render.invalidation.consume_redraw();
         if terminal_offscreen_render_error(error) {
             self.render.offscreen_failed = true;
@@ -543,7 +531,7 @@ impl SceneContext<'_> {
     }
 
     /// Replay deviation colors into the prepared buffers; clearing writes the original vertices back.
-    pub(in crate::app) fn push_deviation_colors_offscreen(&self) -> bool {
+    fn push_deviation_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),
             self.render.offscreen.as_ref(),

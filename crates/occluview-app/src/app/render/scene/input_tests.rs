@@ -1,7 +1,9 @@
-use super::*;
-use super::test_support::*;
-use crate::app::OccluViewApp;
+use std::time::Instant;
+
 use occluview_core::Scene;
+
+use crate::app::OccluViewApp;
+use super::test_support::*;
 
 #[test]
 fn empty_pane_right_click_opens_scene_menu_before_any_render() {
