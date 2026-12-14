@@ -272,6 +272,7 @@ fn repeated_builds_answer_identically() {
             a.map(|hit| hit.point.to_array()),
             b.map(|hit| hit.point.to_array())
         );
+        assert_eq!(a, b);
     }
 }
 

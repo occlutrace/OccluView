@@ -13,7 +13,7 @@ use super::{GeometryControl, GeometryStop};
 /// Triangle data, welded-vertex normals and border flags, including connector-only vertices.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
-    /// Weld representative's dense id at each corner, in first-use order.
+    /// Dense vertex id of each corner per kept triangle slot; ids are assigned in first-use order.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
     /// Unit pseudonormal of edge `k` per slot; zero when the contributions cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
