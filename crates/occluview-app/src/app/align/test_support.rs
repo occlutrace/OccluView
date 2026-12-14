@@ -31,7 +31,8 @@ pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMe
     (app, moving_id, fixed_id)
 }
 
-/// A live scene with an armed tool, one named pair, and a landed refined match.
+/// A live scene with an armed tool, one named pair, a `Weak` fit claim, and the
+/// heatmap toggle on; no pose is applied and no measurement is running.
 pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let (mut app, moving_id, fixed_id) = app_with_a_pair(name);
     app.active_context()
@@ -45,7 +46,8 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
     (app, moving_id, fixed_id)
 }
 
-/// A search result whose best pose is `pose`.
+/// A search result whose first candidate carries `pose`; its confidence and
+/// evidence remain those of the empty-mesh search.
 pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
     let soup = Soup {
         positions: &[],
@@ -81,6 +83,7 @@ impl SceneContext<'_> {
         self.drain_align_worker(&egui::Context::default());
     }
 
+    /// Record a `Weak` fit claim for the current pair without applying a pose.
     pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
         self.tools.align.fitted =
             self.current_fit_key()

@@ -284,3 +284,45 @@ fn an_invalid_result_cannot_move_the_scan() {
         crate::i18n::message_id!("align-reject-toofew")
     ));
 }
+
+/// A correction whose quaternion is not unit length must be refused before it moves the scan.
+#[test]
+fn a_scaled_correction_quaternion_cannot_move_the_scan() {
+    let (mut app, moving, _) = fixture("scaled-correction-refused");
+    let mut scene = app.active_context().unwrap();
+    let correction = Rigid {
+        rotation: DQuat::from_xyzw(0., 0., 0., 2.),
+        translation: DVec3::ZERO,
+    };
+    scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(correction)));
+    assert_eq!(scene.document.edit_mode.undo_len(), 0);
+    assert!(scene.tools.align.fitted.is_none());
+    assert_eq!(moving_transform(&app, moving), Affine3A::IDENTITY);
+    assert!(status_is(
+        &app,
+        crate::i18n::message_id!("align-reject-nonfinite")
+    ));
+}
+
+/// A correction that leaves the pose where it is must not add a history step.
+#[test]
+fn a_correction_that_matches_the_pose_records_no_history() {
+    let (mut app, moving, _) = fixture("unchanged-correction");
+    let before = moving_transform(&app, moving);
+    let mut scene = app.active_context().unwrap();
+    scene.tools.align.pending_fit = scene.current_fit_key();
+    assert!(scene.apply_fit_correction(Rigid::IDENTITY));
+    assert_eq!(scene.document.edit_mode.undo_len(), 0);
+    assert_eq!(moving_transform(&app, moving), before);
+}
+
+/// A scene reset must not leave a fit key for a job it has just discarded.
+#[test]
+fn a_scene_reset_clears_the_pending_fit() {
+    let (mut app, _, _) = fixture("reset-clears-pending-fit");
+    let mut scene = app.active_context().unwrap();
+    scene.tools.align.pending_fit = scene.current_fit_key();
+    assert!(scene.tools.align.pending_fit.is_some());
+    scene.reset_align_state_for_scene_clear();
+    assert!(scene.tools.align.pending_fit.is_none());
+}

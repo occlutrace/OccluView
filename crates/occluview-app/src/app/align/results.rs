@@ -199,7 +199,9 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale, paint its colors, and report the summary.
+    /// Adopt the measurement's scale and colors when the map is authorized and shown,
+    /// the brush is closed, a summary and an observability estimate exist, and the
+    /// layer accepts one color per vertex; a refused map sets the status that explains it.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -243,7 +245,7 @@ impl SceneContext<'_> {
             return;
         }
         if !self.apply_deviation_colors(colors) {
-            // The layer can vanish between the worker snapshot and this poll.
+            // The colors must cover the live moving layer exactly; a mismatch leaves the map down.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -332,15 +334,15 @@ impl SceneContext<'_> {
         let Some(moving_id) = self.tools.align.tool.moving_layer() else {
             return false;
         };
-        let next = match super::mutation::stage_layer_pose(
+        let next = match super::pose_mutation::stage_layer_pose(
             scene.as_ref(),
             &mut self.document.edit_mode,
             moving_id,
             pose,
         ) {
-            super::mutation::PoseMutation::Refused => return false,
-            super::mutation::PoseMutation::Unchanged => return true,
-            super::mutation::PoseMutation::Changed(next) => next,
+            super::pose_mutation::PoseMutation::Refused => return false,
+            super::pose_mutation::PoseMutation::Unchanged => return true,
+            super::pose_mutation::PoseMutation::Changed(next) => next,
         };
         self.set_scene(next, false);
         // An aligned scan is unsaved work; the close guard reads this flag.
@@ -504,14 +506,22 @@ mod tests {
         let mut app = test_app("commit-align-pose");
         let mut scene = named_scene("lower", 0.0);
         let moving_id = push_named_layer(&mut scene, "upper", 5.0);
+        let fixed_id = scene.meshes()[0].id();
         app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
         app.workspace.scenes[0].tools.align.tool.arm();
         app.workspace.scenes[0]
             .tools
             .align
             .tool
-            .imply_pair(&[moving_id, moving_id]);
+            .imply_pair(&[moving_id, fixed_id]);
 
+        assert!(
+            app.active_context()
+                .expect("live test scene")
+                .current_fit_key()
+                .is_some(),
+            "the fixture names two distinct live layers"
+        );
         let pose = Rigid::new(glam::DQuat::IDENTITY, glam::DVec3::new(1.5, -2.0, 0.25));
         assert!(
             app.active_context()
@@ -570,5 +580,5 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "fit_tests.rs"]
-mod fit_tests;
+#[path = "outcome_tests.rs"]
+mod outcome_tests;
