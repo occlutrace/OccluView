@@ -37,28 +37,43 @@ fn gpu_fault_stays_fail_closed_after_its_message_is_drained() {
         "the paint callback needs a persistent stop signal after UI polling"
     );
 }
+
 #[test]
+#[allow(clippy::expect_used)]
 fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
-    let latch: super::GpuErrorLatch = std::sync::Arc::new(std::sync::Mutex::new(None));
-    let faulted = std::sync::atomic::AtomicBool::new(false);
+    let renderer = pollster::block_on(crate::Renderer::new_headless(
+        wgpu::TextureFormat::Rgba8Unorm,
+    ))
+    .expect("a headless renderer");
 
-    super::record_gpu_fault(&latch, &faulted, "device reset".to_string());
-    assert!(super::drain_gpu_error(&latch).is_some());
-    assert!(faulted.load(std::sync::atomic::Ordering::Acquire));
+    super::record_gpu_fault(
+        &renderer.gpu_error,
+        &renderer.gpu_faulted,
+        "device reset".to_string(),
+    );
+    assert!(renderer.is_gpu_faulted());
 
-    faulted.store(false, std::sync::atomic::Ordering::Release);
+    renderer.clear_gpu_fault();
     assert!(
-        !faulted.load(std::sync::atomic::Ordering::Acquire),
+        !renderer.is_gpu_faulted(),
         "acknowledging must let the next frame try to draw again"
     );
-
-    super::record_gpu_fault(&latch, &faulted, "device lost again".to_string());
     assert!(
-        faulted.load(std::sync::atomic::Ordering::Acquire),
+        renderer.is_gpu_error_pending(),
+        "the unread message must survive the acknowledgement"
+    );
+
+    super::record_gpu_fault(
+        &renderer.gpu_error,
+        &renderer.gpu_faulted,
+        "device lost again".to_string(),
+    );
+    assert!(
+        renderer.is_gpu_faulted(),
         "a later fault must re-arm the stop signal"
     );
     assert_eq!(
-        super::drain_gpu_error(&latch).as_deref(),
+        renderer.take_gpu_error().as_deref(),
         Some("device lost again"),
         "the retried fault reaches the operator as a new message"
     );

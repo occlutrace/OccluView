@@ -1,5 +1,9 @@
-//! Display-only GPU state for the Sculpt brush cursor: a footprint on the
-//! picked surface and a translucent tool volume above it.
+//! Sculpt brush cursor: display-only uniform blocks and the open tool profile
+//! mesh, plus CPU counterparts of the shader falloff and of the cursor strength
+//! curve.
+//!
+//! The cursor is not scene geometry: it never enters picking, export, or the
+//! sculpt result.
 
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
@@ -55,7 +59,7 @@ pub struct SculptBrushUniform {
     pub radius: f32,
     /// Surface normal at the hit point; orients the dashed rim.
     pub normal: [f32; 3],
-    /// Tint strength; the shader scales it by 2.5 and clamps the result to `0..=1`.
+    /// Tint strength; the shader multiplies it by `2.5` and the falloff field, then clamps to `0..=1`.
     pub intensity: f32,
     /// Knife travel direction; unused by the other tips.
     pub axis: [f32; 3],
@@ -69,7 +73,7 @@ pub struct SculptBrushUniform {
     pub knife_cross_share: f32,
     /// Fraction of the radius with full cylinder weight.
     pub cylinder_plateau: f32,
-    /// Shortest axis length treated as a knife direction; below it the tip falls back to a ball.
+    /// Axis length at or below which the knife falls back to a ball.
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
