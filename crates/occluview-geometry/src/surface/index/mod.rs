@@ -39,7 +39,7 @@ struct Candidate {
 
 struct Traversal<'a> {
     best: Option<Candidate>,
-    tests: u64,
+    triangle_tests: u64,
     control: &'a GeometryControl,
     // Bucket overlap repeats work; the cache removes it without changing pruning or ties.
     tested: &'a mut [u64; 1024],
@@ -163,6 +163,8 @@ pub struct SurfaceHit {
     pub on_border: bool,
 }
 
+/// One triangle representative: centroid in the query frame, stored unit facet
+/// normal and connected-component index.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct SurfaceSample {
@@ -171,6 +173,8 @@ pub struct SurfaceSample {
     pub component: usize,
 }
 
+/// One feature-cloud sample: mean position of the samples in one voxel and their
+/// normalized summed facet normal.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct FeaturePoint {
@@ -178,6 +182,7 @@ pub struct FeaturePoint {
     pub normal: DVec3,
 }
 
+/// Edge length of one feature-cloud voxel in millimeters.
 #[doc(hidden)]
 pub const FEATURE_VOXEL_MM: f64 = 0.7;
 
@@ -335,8 +340,9 @@ impl SurfaceIndex {
         &self.components
     }
 
-    /// Deterministic area samples by 0.7 mm voxel, at most 4096; empty below 10,000
-    /// triangles or on charge failure.
+    /// Deterministic area samples aggregated into 0.7 mm voxels, at most 4096; empty
+    /// below 10,000 triangles, on an allocation or charge failure, or when the sampled
+    /// area is not positive and finite or a sample falls outside the feature voxel range.
     #[allow(clippy::cast_precision_loss)]
     #[doc(hidden)]
     pub fn feature_cloud(&self) -> Vec<FeaturePoint> {
@@ -424,6 +430,8 @@ impl SurfaceIndex {
             .collect()
     }
 
+    /// At most `budget` samples, seeded from evenly spaced components before striding
+    /// over triangle slots; ordered by slot. A zero budget returns none.
     #[must_use]
     #[doc(hidden)]
     pub fn representative_samples(&self, budget: usize) -> Vec<SurfaceSample> {
@@ -528,7 +536,7 @@ impl SurfaceIndex {
         }
         let mut traversal = Traversal {
             best: None,
-            tests: 0,
+            triangle_tests: 0,
             control: &scratch.control,
             tested: &mut scratch.tested,
             generation: scratch.generation,
@@ -575,7 +583,7 @@ impl SurfaceIndex {
         // The hint facet gives an upper bound; it is reused only when its stored corners match.
         if let Some((slot, corners)) = traversal.hint {
             if self.corners.get(slot) == Some(&corners) {
-                traversal.control.triangle_test(&mut traversal.tests)?;
+                traversal.control.triangle_test(&mut traversal.triangle_tests)?;
                 let (candidate, feature) =
                     closest_feature_on_triangle(point, corners[0], corners[1], corners[2]);
                 let distance = (candidate - point).length_squared();
@@ -769,7 +777,7 @@ impl SurfaceIndex {
                 if floor > ceiling + 32. * f64::EPSILON * ceiling.max(1.) {
                     continue;
                 }
-                traversal.control.triangle_test(&mut traversal.tests)?;
+                traversal.control.triangle_test(&mut traversal.triangle_tests)?;
                 let (candidate, feature) =
                     closest_feature_on_triangle(query.point, corners[0], corners[1], corners[2]);
                 let distance = (candidate - query.point).length_squared();
