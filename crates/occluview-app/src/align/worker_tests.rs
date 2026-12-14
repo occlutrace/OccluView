@@ -3,13 +3,14 @@
 #![allow(
     clippy::expect_used,
     clippy::float_cmp,
-    clippy::items_after_statements,
-    clippy::panic
+    clippy::items_after_statements
 )]
 
-use super::{
-    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, MeasureKey, SurfaceKey,
-    WORKING_SCALE_MIN_MM,
+#![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
+
+use super::{MeasureKey, SurfaceKey};
+use crate::align::settings::{
+    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM,
 };
 use eframe::egui;
 use occluview_align::{
@@ -247,9 +248,7 @@ fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     let mut indices = Vec::new();
     for row in 0..=STEPS {
         for column in 0..=STEPS {
-            #[allow(clippy::cast_precision_loss)]
             let across = column as f32 / STEPS as f32;
-            #[allow(clippy::cast_precision_loss)]
             let along = row as f32 / STEPS as f32;
             positions.extend_from_slice(&[across * 10.0, along * 10.0, across * offset_mm]);
         }
@@ -498,9 +497,7 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
     let mut indices = Vec::new();
     for row in 0..=STEPS {
         for column in 0..=STEPS {
-            #[allow(clippy::cast_precision_loss)]
             let x = column as f32 / STEPS as f32 * 10.0;
-            #[allow(clippy::cast_precision_loss)]
             let y = row as f32 / STEPS as f32 * 10.0;
             let z = 0.35 * (x * 0.8).sin() + 0.25 * (y * 1.1).cos();
             positions.extend_from_slice(&[x, y, z]);
@@ -553,7 +550,6 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
 
     let mut positions = Vec::new();
     for index in 0..100 {
-        #[allow(clippy::cast_precision_loss)]
         let x = index as f32 / 99.0 * 10.0;
         positions.extend_from_slice(&[x, 0.0, 0.0]);
     }
@@ -846,10 +842,8 @@ fn an_older_same_generation_completion_is_not_applied() {
 fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> Vec<f32> {
     let mut positions = Vec::new();
     for ring in 0..along {
-        #[allow(clippy::cast_precision_loss)]
         let z = ring as f32 / (along - 1) as f32 * length - length * 0.5;
         for step in 0..around {
-            #[allow(clippy::cast_precision_loss)]
             let angle = step as f32 / around as f32 * std::f32::consts::TAU;
             positions.extend_from_slice(&[radius * angle.cos(), radius * angle.sin(), z]);
         }
@@ -857,7 +851,7 @@ fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> 
     positions
 }
 
-#[allow(clippy::cast_possible_truncation)] // Indices are bounded by the fixture grid.
+#[expect(clippy::cast_possible_truncation)] // Indices are bounded by the fixture grid.
 fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     let mut indices = Vec::new();
     for ring in 0..along - 1 {

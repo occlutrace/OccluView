@@ -1,6 +1,7 @@
 //! Background execution for Align Scans.
 //!
-//! Work runs off the UI thread; results from an older generation or superseded request are discarded.
+//! One worker thread. A submission replaces the queued job and cancels the running
+//! one; results from an older generation or superseded request are discarded.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,99 +12,11 @@ use eframe::egui;
 use glam::DVec3;
 use occluview_align::{
     deviation, deviation_colors, deviation_stats, display_map_cancellable, fit_pairs,
-    observability, CancelFlag, DeviationMap, DeviationSettings, DeviationStats, FitBounds,
-    FitRejection, Observability, Orientation, RampMode, RampSettings, Rigid, Soup, SurfaceIndex,
-    MAX_PAIRS,
+    observability, CancelFlag, DeviationMap, DeviationStats, FitBounds, FitRejection,
+    Observability, Orientation, Rigid, Soup, SurfaceIndex, MAX_PAIRS,
 };
 
-pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
-pub(crate) const DISPLAY_MIN_MM: f64 = 0.0;
-pub(crate) const WORKING_SCALE_MIN_MM: f64 = 0.0;
-pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct AlignSettings {
-    pub(crate) influence_radius_mm: f64,
-    pub(crate) orientation: Orientation,
-    pub(crate) scale_mm: f64,
-    pub(crate) min_display_mm: f64,
-    /// Tolerance band the statistics report, in millimetres.
-    pub(crate) tolerance_mm: f64,
-    /// Steps per side for a banded ramp; `None` is continuous.
-    pub(crate) bands: Option<u32>,
-    pub(crate) ramp_mode: RampMode,
-    pub(crate) show_deviation: bool,
-}
-
-impl Default for AlignSettings {
-    fn default() -> Self {
-        Self {
-            influence_radius_mm: 2.0,
-            orientation: Orientation::Match,
-            scale_mm: DISPLAY_MAX_MM,
-            min_display_mm: DISPLAY_MIN_MM,
-            tolerance_mm: DEFAULT_TOLERANCE_MM,
-            bands: None,
-            ramp_mode: RampMode::Magnitude,
-            show_deviation: true,
-        }
-    }
-}
-
-impl AlignSettings {
-    fn search(self) -> occluview_align::SearchSettings {
-        use occluview_align::{NormalPolicy, SearchSettings};
-        SearchSettings {
-            normal_policy: match self.orientation {
-                Orientation::Match => NormalPolicy::Match,
-                Orientation::Inverted => NormalPolicy::Opposed,
-                Orientation::Ignored => NormalPolicy::Unsigned,
-            },
-            ..SearchSettings::default()
-        }
-    }
-
-    fn deviation(self) -> DeviationSettings {
-        DeviationSettings {
-            influence_radius_mm: self.influence_radius_mm,
-            orientation: self.orientation,
-        }
-    }
-
-    /// Display range in millimetres, clamped to the working maximum; NaN falls back to the default.
-    pub(crate) fn display_limits(self) -> (f64, f64) {
-        let scale_mm = if self.scale_mm.is_nan() {
-            DISPLAY_MAX_MM
-        } else {
-            self.scale_mm
-        }
-        .clamp(WORKING_SCALE_MIN_MM, DISPLAY_MAX_MM);
-        let min_mm = if self.min_display_mm.is_nan() {
-            DISPLAY_MIN_MM
-        } else {
-            self.min_display_mm
-        }
-        .clamp(WORKING_SCALE_MIN_MM, scale_mm);
-        (min_mm, scale_mm)
-    }
-
-    fn ramp(self) -> RampSettings {
-        let (min_mm, scale_mm) = self.display_limits();
-        RampSettings {
-            min_mm,
-            scale_mm,
-            tolerance_mm: self.tolerance_mm,
-            bands: None,
-            mode: self.ramp_mode,
-        }
-    }
-}
-
-/// Whether a settings edit makes a landed fit's map stale.
-pub(crate) fn fit_inputs_changed(before: AlignSettings, after: AlignSettings) -> bool {
-    before.influence_radius_mm.to_bits() != after.influence_radius_mm.to_bits()
-        || before.orientation != after.orientation
-}
+use super::settings::AlignSettings;
 
 /// One correspondence: moving point in its layer's local frame, fixed point in world.
 #[derive(Clone, Copy, Debug)]
@@ -114,6 +27,7 @@ pub(crate) struct WorldPair {
     pub(crate) fixed_normal: DVec3,
 }
 
+/// Inputs a measurement depends on; equal keys may reuse a cached map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MeasureKey {
     pub(crate) moving: (u64, u64),
@@ -180,10 +94,11 @@ pub(crate) enum AlignOutcome {
     Candidates(occluview_align::AlignmentSearchResult),
     InvalidInput(occluview_align::AlignmentInputError),
     Measured {
+        /// One sRGB RGBA color per moving vertex, in submitted position order.
         colors: Vec<[u8; 4]>,
         stats: DeviationStats,
         seen: Option<Observability>,
-        /// Display scale the colours were painted at, in millimetres.
+        /// Display scale the colors were painted at, in millimeters.
         scale_mm: f64,
     },
     Failed {
@@ -203,6 +118,8 @@ struct QueueState {
 }
 
 struct JobQueue {
+    /// Queued jobs and the shutdown flag; when this and the cancel slot are both
+    /// locked, this one is taken first.
     state: Mutex<QueueState>,
     wake: Condvar,
 }
@@ -329,11 +246,13 @@ impl AlignWorker {
         }
     }
 
+    /// Whether the worker stopped on a terminal error; a failed worker accepts no job.
     pub(crate) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
 
-    /// Move to a new generation, so every result still in flight is discarded.
+    /// Move to a new generation, cancelling the running job and dropping the queue and
+    /// completions, so every result still in flight is discarded. Returns the new generation.
     pub(crate) fn bump_generation(&self) -> u64 {
         let Ok(mut state) = self.queue.state.lock() else {
             let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
@@ -367,6 +286,7 @@ impl AlignWorker {
         }
     }
 
+    /// Current generation; a completion from another generation is discarded.
     pub(crate) fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
@@ -419,7 +339,7 @@ impl AlignWorker {
         true
     }
 
-    /// Take every completion that still belongs to the current generation.
+    /// Take the completions of the newest request in the current generation; older ones are dropped.
     pub(crate) fn drain(&self) -> Vec<AlignCompletion> {
         let current = self.generation();
         let newest_request = self.request_sequence.load(Ordering::SeqCst);
@@ -558,6 +478,7 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
     "non-string panic payload".to_string()
 }
 
+/// Results kept between Measure jobs, each tagged with the inputs it depends on.
 #[derive(Default)]
 struct WorkerCache {
     surface: Option<(SurfaceKey, SurfaceIndex)>,
@@ -568,19 +489,21 @@ struct WorkerCache {
 }
 
 fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> AlignOutcome {
+    match job.kind {
+        AlignJobKind::Align => align_from_pairs(job),
+        AlignJobKind::Refine => execute_search(job, cancel),
+        AlignJobKind::Measure => measure(job, cancel, cached),
+    }
+}
+
+fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> AlignOutcome {
     let moving = Soup {
         positions: &job.moving_positions,
         indices: &job.moving_indices,
         mask: job.mask.as_ref().map(|mask| mask.as_slice()),
     };
 
-    match job.kind {
-        AlignJobKind::Align => return align_from_pairs(job, moving),
-        AlignJobKind::Refine => return execute_search(job, cancel),
-        AlignJobKind::Measure => {}
-    }
-
-    // Re-colouring changes only the display, so reuse the cached map.
+    // Recoloring changes only the display, so reuse the cached map.
     if cached
         .measured
         .as_ref()
@@ -647,16 +570,18 @@ fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
         .seen
         .and_then(|(key, seen)| (key == job.measure_key).then_some(seen))
         .flatten();
-    // The colours come from the calmed copy; the numbers stay on the raw map.
+    // The colors come from the softened display copy; the numbers stay on the raw map.
     let shown = cached
         .shown
         .as_ref()
         .filter(|(key, _)| *key == job.measure_key)
         .map_or(map, |(_, shown)| shown);
-    paint(shown, job, stats, seen)
+    color_outcome(shown, job, stats, seen)
 }
 
-fn paint(
+/// Turn a finished map into the measured outcome, or refuse it when a summary
+/// exists without an observability estimate.
+fn color_outcome(
     map: &DeviationMap,
     job: &AlignJob,
     stats: DeviationStats,
@@ -707,7 +632,12 @@ fn surface_index<'a>(
     cached.as_ref().map(|(_, index)| index)
 }
 
-fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {
+fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
+    let moving = Soup {
+        positions: &job.moving_positions,
+        indices: &job.moving_indices,
+        mask: job.mask.as_ref().map(|mask| mask.as_slice()),
+    };
     if job.pairs.len() > MAX_PAIRS {
         return AlignOutcome::Failed {
             rejection: AlignFailure::Fit(FitRejection::TooManyPairs {

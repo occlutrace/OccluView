@@ -2,7 +2,7 @@
 //! and what a geometry change revokes.
 //!
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::*;
 use crate::align::align_worker::{AlignOutcome, AlignWorker};
@@ -206,8 +206,8 @@ fn sample_stats() -> DeviationStats {
     }
 }
 
-// `apply_measured_outcome` takes `Option<Observability>`; this is the `Some` case.
-#[allow(clippy::unnecessary_wraps)]
+// The fixture mirrors the optional observation the apply path receives.
+#[expect(clippy::unnecessary_wraps)]
 fn observability_fixture() -> Option<Observability> {
     Some(Observability {
         sensitivity: [1.0; 6],

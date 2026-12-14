@@ -4,7 +4,8 @@ use eframe::egui;
 
 use super::super::SceneContext;
 use crate::align::align_panel::{AlignPanelAction, AlignTab};
-use crate::align::align_worker::{fit_inputs_changed, AlignWorker};
+use crate::align::align_worker::AlignWorker;
+use crate::align::settings::fit_inputs_changed;
 
 fn heatmap_is_authorized(tab: AlignTab, fit_ready: bool) -> bool {
     tab == AlignTab::Automatically && fit_ready
