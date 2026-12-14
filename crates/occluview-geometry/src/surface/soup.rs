@@ -22,7 +22,8 @@ impl Soup<'_> {
         self.indices.len() / 3
     }
 
-    /// Whether the mask excludes `vertex`; a missing or short mask leaves it in.
+    /// Whether the mask marks `vertex` excluded; a missing mask, or an index past a
+    /// short mask, is included.
     #[must_use]
     pub fn is_excluded(&self, vertex: usize) -> bool {
         self.mask

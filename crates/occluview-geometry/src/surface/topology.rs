@@ -1,5 +1,6 @@
 //! Edge and vertex pseudonormals, open-border flags and winding coherence for an
-//! indexed triangle set. Zero-area connectors add edge uses but no face normal.
+//! indexed triangle set. Zero-area connectors add edge uses and may add dense vertex
+//! ids, but no face normal or winding direction.
 
 use std::collections::HashMap;
 
@@ -17,7 +18,8 @@ pub(super) struct Topology {
     pub(super) triangle_vertices: Vec<[u32; 3]>,
     /// Unit pseudonormal of edge `k` per slot; zero when the contributions cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
-    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle.
+    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle, kept or
+    /// connector.
     pub(super) edge_border: Vec<u8>,
     /// Angle-weighted unit pseudonormal of kept faces per welded vertex; zero if none or canceled.
     pub(super) vertex_normals: Vec<Vec3>,
@@ -132,7 +134,8 @@ impl TopologyBuilder {
         (a.min(b), a.max(b))
     }
 
-    /// Record a zero-area triangle: its edges add a use but no normal or direction.
+    /// Record a zero-area triangle: its corners may add dense vertex ids and its edges
+    /// add a use, but it adds no normal or direction.
     pub(super) fn add_connector(
         &mut self,
         vertices: [usize; 3],

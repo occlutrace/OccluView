@@ -1,5 +1,5 @@
-//! Shared leaf crate for geometry constants, vector and triangle math, and
-//! nearest-surface queries over triangle soups.
+//! Shared leaf crate for geometry constants, vector and triangle math, sculpt tip
+//! falloffs and nearest-surface queries over triangle soups.
 //!
 //! Values are in the caller's coordinate and length units; `_mm` names assume
 //! millimeters. No I/O; no `unsafe`.
@@ -16,21 +16,21 @@ pub use tip_stamp::{
     KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
 };
 
-/// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
 
 /// Above this many coincident vertices, normal agreement uses clustering.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// Cluster cap per coincident group; a group that needs more is left untouched.
+/// Cluster cap for a clustered run; a run needing more clusters stays untouched.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
 /// Inclusive dot-product floor for joining a normal group.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
 /// Average one coincident-position normal run into the first `member_count` slots of `out`;
-/// `source_normal` yields unit vectors or `Vec3::ZERO`. Unusable sources, cancelling sums,
-/// missing output slots, and runs over [`MAX_DUPLICATE_CLUSTERS`] directions stay untouched.
+/// `source_normal` yields unit vectors or `Vec3::ZERO`. Unusable sources, cancelling sums and
+/// missing output slots stay untouched. Runs above [`MAX_PAIRWISE_DUPLICATE_GROUP`] cluster;
+/// a clustered run that would exceed [`MAX_DUPLICATE_CLUSTERS`] clusters stays untouched.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -391,6 +391,21 @@ mod tests {
         let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
         let normals = accumulate_smooth_normals(4, &[0, 1, 3], |i| positions.get(i).copied());
         assert_eq!(normals, vec![Vec3::ZERO; 4]);
+    }
+
+    #[test]
+    fn trailing_partial_index_triple_is_ignored() {
+        let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+        let normals =
+            accumulate_smooth_normals(3, &[0, 1, 2, 0, 1], |i| positions.get(i).copied());
+        assert_eq!(normals, vec![Vec3::Z; 3]);
+    }
+
+    #[test]
+    fn non_finite_facet_positions_are_skipped_without_a_normal() {
+        let positions = [Vec3::ZERO, Vec3::X, Vec3::new(f32::NAN, 1.0, 0.0)];
+        let normals = accumulate_smooth_normals(3, &[0, 1, 2], |i| positions.get(i).copied());
+        assert_eq!(normals, vec![Vec3::ZERO; 3]);
     }
 
     #[test]
