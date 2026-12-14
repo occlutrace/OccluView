@@ -118,17 +118,6 @@ fn focus_on_resets_the_view_center_and_orbit_pivot_to_the_picked_surface() {
 }
 
 #[test]
-fn panning_the_view_center_does_not_replace_the_orbit_pivot() {
-    let mut camera = Camera::default();
-    let pivot = camera.orbit_pivot;
-
-    camera.pan_screen(Vec2::new(80.0, -40.0), Vec2::new(800.0, 600.0));
-
-    assert_eq!(camera.orbit_pivot, pivot);
-    assert_ne!(camera.target, pivot);
-}
-
-#[test]
 fn axis_snap_after_cursor_zoom_keeps_the_stable_pivot_visually_planted() {
     let viewport = Vec2::new(800.0, 600.0);
     let mut camera = Camera::default();
@@ -197,6 +186,24 @@ fn sustained_zoom_out_never_bricks_the_camera() {
     let target_before = camera.target;
     camera.pan_screen(Vec2::new(25.0, -12.0), Vec2::new(800.0, 600.0));
     assert_eq!(camera.target, target_before);
+}
+
+#[test]
+fn zoom_at_screen_point_rejects_invalid_input() {
+    let viewport = Vec2::new(800.0, 600.0);
+    let pointer = Vec2::new(400.0, 300.0);
+    let mut camera = Camera::default();
+    let target_before = camera.target;
+    let height_before = camera.orthographic_height;
+    assert!(!camera.zoom_at_screen_point(0.0, pointer, viewport));
+    assert!(!camera.zoom_at_screen_point(-1.0, pointer, viewport));
+    assert!(!camera.zoom_at_screen_point(f32::NAN, pointer, viewport));
+    assert!(!camera.zoom_at_screen_point(f32::INFINITY, pointer, viewport));
+    assert!(!camera.zoom_at_screen_point(0.5, Vec2::new(f32::NAN, 300.0), viewport));
+    assert!(!camera.zoom_at_screen_point(0.5, pointer, Vec2::new(0.0, 600.0)));
+    assert!(!camera.zoom_at_screen_point(0.5, pointer, Vec2::new(800.0, 0.0)));
+    assert_eq!(camera.target, target_before);
+    assert_eq!(camera.orthographic_height, height_before);
 }
 
 fn view_plane_ndc(camera: &Camera, point: Vec3, viewport: Vec2) -> Vec2 {

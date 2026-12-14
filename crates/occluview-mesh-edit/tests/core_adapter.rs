@@ -1,6 +1,7 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits, repair, and sculpt commits.
 
-#![allow(clippy::expect_used, clippy::panic, clippy::float_cmp)]
+// Fixtures use expect for setup; exact float comparisons pin bit-preserving buffer round trips.
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
@@ -218,6 +219,38 @@ fn core_delete_selected_faces_preserves_mesh_metadata_and_reports() {
 }
 
 #[test]
+fn core_crop_keeps_only_selected_faces_and_reports_removal() {
+    let mesh = Mesh::new(
+        Some("croppable".into()),
+        vec![
+            v(0.0, 0.0, 0.0),
+            v(1.0, 0.0, 0.0),
+            v(0.0, 1.0, 0.0),
+            v(1.0, 1.0, 0.0),
+        ],
+        vec![0, 1, 2, 1, 3, 2],
+    )
+    .expect("valid mesh");
+
+    let output = crop_mesh_to_selected_faces(
+        &mesh,
+        &FaceSelection::new(vec![true, false]),
+        MeshEditOptions {
+            compact_vertices: true,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("crop through core");
+
+    assert_eq!(output.report.input_triangles, 2);
+    assert_eq!(output.report.output_triangles, 1);
+    assert_eq!(output.report.removed_triangles, 1);
+    assert_eq!(output.mesh.vertices().len(), 3);
+    assert_eq!(output.mesh.indices(), &[0, 1, 2]);
+    assert_eq!(output.mesh.name(), Some("croppable"));
+}
+
+#[test]
 fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
     // The adapter treats an all-zero UV channel as absent and drops the texture.
     let mut mesh = Mesh::new(
@@ -235,6 +268,26 @@ fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
     let output = invert_mesh_orientation(&mesh, None).expect("invert through core");
 
     assert!(output.mesh.texture().is_none());
+}
+
+#[test]
+fn core_edit_keeps_texture_when_one_surviving_uv_is_non_zero() {
+    let mut mesh = Mesh::new(
+        Some("mixed-uv".into()),
+        vec![
+            Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 0.0)).with_uv([0.5, 0.5]),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    mesh.set_texture(MeshTexture::new(1, 1, vec![7, 8, 9, 255]));
+
+    let output = invert_mesh_orientation(&mesh, None).expect("invert through core");
+
+    let texture = output.mesh.texture().expect("one non-zero UV keeps the texture");
+    assert_eq!(texture.rgba, [7, 8, 9, 255]);
 }
 
 #[test]
@@ -394,15 +447,7 @@ fn sculpt_commit_preserves_authored_vertex_rows_at_coincident_positions() {
     assert_ne!(generic.vertices()[1].normal, authored[1].normal);
 
     let session = Session {
-        vertices: authored
-            .iter()
-            .map(|vertex| EditVertex {
-                position: vertex.position,
-                normal: vertex.normal,
-                color: vertex.color,
-                uv: vertex.uv,
-            })
-            .collect(),
+        vertices: authored.iter().map(EditVertex::from).collect(),
         indices: indices.clone(),
     };
     let rebuilt = mesh_from_sculpt_session_like(&source, &session)

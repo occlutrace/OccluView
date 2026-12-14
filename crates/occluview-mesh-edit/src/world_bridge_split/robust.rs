@@ -10,7 +10,7 @@ use super::{
     conversion, part_name, validate_restored_finite_result, CoreBridgeSplitError,
     CoreBridgeSplitResult,
 };
-use crate::edit::mesh_edit_buffers_from_mesh;
+use crate::core_adapter::mesh_edit_buffers_from_mesh;
 use occluview_core::{Mesh, Vertex};
 
 /// Accepts only plain position meshes; vertex attributes cannot survive the kernel.

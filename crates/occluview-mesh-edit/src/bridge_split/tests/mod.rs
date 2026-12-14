@@ -2,9 +2,11 @@
 //!
 //! `clip`, `hostile`, `manifold` and `preflight` import the helpers below through `super`.
 
-use super::super::{BridgeSplitRequest, MeshEditBuffers};
-use crate::{EditVertex, MeshTopology};
+use std::collections::{BTreeMap, BTreeSet};
+
 use glam::Vec3;
+
+use crate::{BridgeSplitRequest, EditVertex, MeshEditBuffers, MeshTopology};
 
 mod cap;
 mod clip;
@@ -167,9 +169,9 @@ fn closed_l_prism() -> MeshEditBuffers {
     ])
 }
 
+/// Closed surface of a unit-cell union: every exposed cell face becomes two
+/// triangles, with vertices shared by lattice coordinate.
 fn closed_voxel_union<const N: usize>(cells: [(i32, i32, i32); N]) -> MeshEditBuffers {
-    use std::collections::{BTreeMap, BTreeSet};
-
     let occupied: BTreeSet<(i32, i32, i32)> = cells.into_iter().collect();
     let directions = [
         ((-1, 0, 0), 0),

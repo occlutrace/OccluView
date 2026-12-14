@@ -1,5 +1,6 @@
     use super::*;
     use occluview_core::{MeshTexture, Vertex};
+    use crate::write::MeshWriteWarning;
 
     fn sample_point_cloud() -> Mesh {
         let mut mesh = Mesh::point_cloud(

@@ -1,20 +1,24 @@
 //! Rim pre-cleaning: heal dangling triangles and near-coincident boundary
 //! vertices before the hole-fill walk. Opt-in, topology only.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 
 use super::{FaceSelection, MeshEditBuffers};
 
+/// Needle test: a triangle whose shortest altitude is below this fraction of its longest edge.
 const NEEDLE_ALTITUDE_FRACTION: f32 = 0.02;
 
 /// Weld tolerance as a fraction of the median boundary edge length.
 const RIM_WELD_FRACTION: f32 = 0.05;
 
+/// Healed mesh, a mask of the input triangles it keeps, and the number of repairs.
 pub(crate) struct RimHealOutcome {
     pub(crate) mesh: MeshEditBuffers,
+    /// One flag per input triangle.
     pub(crate) keep: Vec<bool>,
+    /// Dangling triangles removed plus boundary vertices welded.
     pub(crate) healed: usize,
 }
 
@@ -89,9 +93,8 @@ pub(crate) fn heal_boundary_rims(
 fn directed_edges(
     mesh: &MeshEditBuffers,
     alive: &[bool],
-) -> std::collections::HashSet<(u32, u32)> {
-    let mut directed: std::collections::HashSet<(u32, u32)> =
-        std::collections::HashSet::with_capacity(mesh.indices.len());
+) -> HashSet<(u32, u32)> {
+    let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
     for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
         if !alive[triangle] {
             continue;
@@ -123,6 +126,7 @@ fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     doomed
 }
 
+/// Whether the shortest altitude is under the needle fraction of the longest edge; non-finite or zero-length counts as a needle.
 fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     let p: [Vec3; 3] = [
         Vec3::from_array(mesh.vertices[tri[0] as usize].position),

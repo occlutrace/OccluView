@@ -27,8 +27,11 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit near/far planes around `bbox`; orthographic `near` may be negative.
-    /// Does nothing for an empty box or a non-finite eye or view direction.
+    /// Refit the near and far planes around `bbox`; orthographic `near` may go
+    /// below zero. Padding is 35% of the box radius, at least 1 mm, and the far
+    /// plane stays at least 10 mm beyond the near plane. An empty box, a
+    /// degenerate or non-finite view, or a non-finite depth range leaves the
+    /// planes unchanged.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() {
             return;
@@ -64,10 +67,11 @@ impl Camera {
     }
 
     /// Frame `bbox` in the occlusal orientation, raised above the horizontal.
-    /// Returns `self` unchanged when `bbox` is empty.
+    /// Sets `target` and `orbit_pivot` to the box center and returns `self`
+    /// unchanged for an empty or non-finite box.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
-        if bbox.is_empty() {
+        if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
             return self;
         }
         let center = bbox.center();
@@ -78,18 +82,24 @@ impl Camera {
 
         self.focus_on(center);
         self.set_yaw_pitch(0.0, OCCLUSAL_ELEVATION_RADIANS);
-        self.projection = CameraProjection::Orthographic;
-        self.fovy = fovy;
-        self.orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
-        let half_fov = 0.5 * fovy;
-        self.distance = if half_fov > 1e-5 {
-            radius / half_fov.tan() / BBOX_FRAME_FILL
-        } else {
-            radius * 2.0
-        };
-        self.fit_clip_planes_to_bbox(bbox);
+        fit_orthographic_view(&mut self, bbox, radius, fovy);
         self
     }
+}
+
+/// Set the orthographic view height, eye distance and clip planes for a box
+/// with projected half-extent `radius`.
+pub(super) fn fit_orthographic_view(camera: &mut Camera, bbox: Aabb, radius: f32, fovy: f32) {
+    camera.projection = CameraProjection::Orthographic;
+    camera.fovy = fovy;
+    camera.orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
+    let half_fov = 0.5 * fovy;
+    camera.distance = if half_fov > 1e-5 {
+        radius / half_fov.tan() / BBOX_FRAME_FILL
+    } else {
+        radius * 2.0
+    };
+    camera.fit_clip_planes_to_bbox(bbox);
 }
 
 fn bbox_corners(bbox: Aabb) -> [Vec3; 8] {

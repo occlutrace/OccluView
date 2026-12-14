@@ -1,4 +1,4 @@
-//! Canonical weld keys and topology recovery for STL-style triangle soups.
+//! Canonical weld keys and topology recovery for triangle meshes, including STL-style soups.
 //!
 //! A weld key is the position bits, with `-0.0` folded to `+0.0`, plus the sRGBA
 //! color for full-payload keys. `canonical_topology` maps every vertex to the
@@ -166,5 +166,32 @@ mod tests {
             canonical_topology(&mesh, TopologyWeldPolicy::PositionOnly),
             Err(MeshEditError::MalformedMesh { .. })
         ));
+    }
+
+    #[test]
+    fn weld_key_folds_negative_zero_and_respects_payload_policy() {
+        let mut mesh = MeshEditBuffers {
+            vertices: vec![
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([-0.0, 0.0, 0.0]),
+                EditVertex::at([1.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 1.0, 0.0]),
+            ],
+            indices: vec![0, 2, 3, 1, 2, 3],
+            topology: MeshTopology::TriangleMesh,
+        };
+
+        let folded = canonical_topology(&mesh, TopologyWeldPolicy::FullPayload).expect("weld key");
+        assert_eq!(folded.indices, vec![0, 2, 3, 0, 2, 3]);
+        assert_eq!(folded.merged_vertex_count, 1);
+
+        mesh.vertices[1].color = [10, 20, 30, 255];
+        let colored = canonical_topology(&mesh, TopologyWeldPolicy::FullPayload).expect("weld key");
+        assert_eq!(colored.merged_vertex_count, 0);
+
+        let positioned =
+            canonical_topology(&mesh, TopologyWeldPolicy::PositionOnly).expect("weld key");
+        assert_eq!(positioned.indices, vec![0, 2, 3, 0, 2, 3]);
+        assert_eq!(positioned.merged_vertex_count, 1);
     }
 }

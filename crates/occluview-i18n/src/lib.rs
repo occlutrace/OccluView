@@ -1,7 +1,15 @@
 #![forbid(unsafe_code)]
 
-//! Shared Fluent catalogs and locale resolution. A requested language resolves to
-//! a known tag; missing tags and messages fall back to English.
+//! Shared Fluent catalogs and locale resolution for the viewer and the shell.
+//!
+//! `en.ftl` is the canonical catalog. [`EMBEDDED_TAGS`] and [`EMBEDDED_SOURCES`]
+//! list the compiled catalogs and must agree; the app's build script checks the
+//! other catalogs' keys against English.
+//!
+//! [`Catalog`] parses one catalog; [`LocalizedCatalog`] adds a per-message
+//! English fallback. [`NumberFormat`] gives separators, English for unlisted
+//! tags. [`tags`] resolves locale identifiers, including tags without a catalog.
+//! The crate forbids `unsafe`; apart from [`LocalizedCatalog::for_system`], no I/O.
 
 pub mod tags;
 
@@ -63,6 +71,9 @@ impl NumberFormat {
     }
 
     /// Render `value` with `fraction_digits` decimals and this format's separators.
+    ///
+    /// Fixed precision rounds the value and `0` omits the decimal separator.
+    /// Non-finite values render as `NaN`, `inf`, or `-inf` without separators.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
         let rendered = format!("{value:.fraction_digits$}");
@@ -153,7 +164,11 @@ impl Catalog {
         NumberFormat::for_tag(self.tag)
     }
 
-    /// Format a message id (`key` or `key.attribute`).
+    /// Format the message `id`, written as `key` or `key.attribute`.
+    ///
+    /// Returns `None` when the message or attribute is absent, and when Fluent
+    /// reports any error, which includes a variable that the message uses but
+    /// `args` does not supply.
     #[must_use]
     pub fn format(&self, id: &str, args: Option<&FluentArgs<'_>>) -> Option<String> {
         let (head, attribute) = match id.split_once('.') {
@@ -170,7 +185,9 @@ impl Catalog {
         errors.is_empty().then(|| value.into_owned())
     }
 
-    /// Format a message id with no arguments.
+    /// Format the message `id` with no arguments.
+    ///
+    /// Returns `None` under the same conditions as [`Self::format`].
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
         self.format(id, None)
@@ -191,7 +208,11 @@ impl LocalizedCatalog {
         Self::for_tag(tags::resolve(&preferred))
     }
 
-    /// Build a catalog for a requested language tag, falling back per message to English.
+    /// Build a catalog for a requested language tag.
+    ///
+    /// The tag is resolved through [`tags::resolve`], so a regional tag selects its
+    /// base catalog. A known tag without an embedded catalog renders English, and a
+    /// missing message falls back per message to English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);
@@ -278,6 +299,8 @@ mod tests {
         assert_eq!(NumberFormat::for_tag("en").grouped(1_240), "1,240");
         assert_eq!(NumberFormat::for_tag("de").grouped(1_240), "1.240");
         assert_eq!(NumberFormat::for_tag("ru").grouped(1_240), "1\u{00A0}240");
+        assert_eq!(NumberFormat::for_tag("fr").grouped(1_240), "1\u{202F}240");
+        assert_eq!(NumberFormat::for_tag("pt-BR").grouped(1_240), "1.240");
         assert_eq!(NumberFormat::for_tag("en").grouped(86), "86");
     }
 
@@ -290,5 +313,57 @@ mod tests {
     fn the_catalog_reports_its_own_separators() {
         let catalog = Catalog::build("de").expect("de builds");
         assert_eq!(catalog.number_format(), NumberFormat::for_tag("de"));
+    }
+
+    #[test]
+    fn embedded_tag_lists_agree_and_every_catalog_parses() {
+        let mut source_tags: Vec<&str> = EMBEDDED_SOURCES.iter().map(|(tag, _)| *tag).collect();
+        source_tags.sort_unstable();
+        let mut declared = EMBEDDED_TAGS.to_vec();
+        declared.sort_unstable();
+        assert_eq!(
+            source_tags, declared,
+            "EMBEDDED_TAGS and EMBEDDED_SOURCES disagree"
+        );
+        for tag in EMBEDDED_TAGS {
+            assert!(Catalog::build(*tag).is_ok(), "{tag} does not parse");
+        }
+    }
+
+    #[test]
+    fn attribute_ids_select_the_attribute_value() {
+        let source = "greeting = Hello\n    .short = Hi\n";
+        let catalog = Catalog::from_source("en", source).expect("fixture parses");
+        assert_eq!(catalog.text("greeting").as_deref(), Some("Hello"));
+        assert_eq!(catalog.text("greeting.short").as_deref(), Some("Hi"));
+        assert_eq!(catalog.text("greeting.missing"), None);
+    }
+
+    #[test]
+    fn unshipped_known_tags_render_english() {
+        let german = LocalizedCatalog::for_tag("de-DE");
+        assert_eq!(
+            german.text("settings-language-label").as_deref(),
+            Some("Sprache")
+        );
+        let japanese = LocalizedCatalog::for_tag("ja");
+        assert_eq!(
+            japanese.text("settings-language-label").as_deref(),
+            Some("Language")
+        );
+    }
+
+    #[test]
+    fn zero_fraction_digits_omit_the_decimal_separator() {
+        assert_eq!(NumberFormat::for_tag("en").decimal(1234.0, 0), "1,234");
+        assert_eq!(NumberFormat::for_tag("de").decimal(1234.0, 0), "1.234");
+    }
+
+    #[test]
+    fn non_finite_values_render_without_separators() {
+        let format = NumberFormat::for_tag("en");
+        assert_eq!(format.decimal(f64::NAN, 2), "NaN");
+        assert_eq!(format.decimal(f64::INFINITY, 2), "inf");
+        assert_eq!(format.decimal(f64::NEG_INFINITY, 2), "-inf");
     }
 }

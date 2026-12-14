@@ -1,12 +1,14 @@
+use glam::Vec3;
+
 use super::{
     closed_cube, closed_tetrahedra_sharing_only_one_vertex, disconnected_cubes,
     exploded_cube_with_payload_seams, point_touching_cubes_with_separate_topology, request,
 };
+
 use crate::{
     split_bridge, validate_bridge_split, validate_bridge_split_part, validate_bridge_split_request,
     BridgeSplitError, EditVertex, MeshEditBuffers, MeshEditError, MeshTopology,
 };
-use glam::Vec3;
 
 #[test]
 fn point_cloud_is_rejected() {

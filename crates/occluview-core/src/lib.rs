@@ -1,5 +1,4 @@
-//! `occluview-core`: pure units, math, mesh, scene and camera logic shared by
-//! the app, the thumbnail renderer and the command-line tools.
+//! `occluview-core`: pure units, math, mesh, scene and camera logic used across the workspace.
 //!
 //! All lengths are in millimeters. The world frame is right-handed with +Y up.
 //!
@@ -15,7 +14,7 @@
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]
-// Test code may use unwrap/expect, float comparisons, and numeric casts.
+// Test code may use unwrap/expect/panic, float comparisons, and numeric casts.
 #![cfg_attr(
     test,
     allow(
@@ -43,8 +42,7 @@ pub mod test_support;
 pub use bbox::Aabb;
 pub use camera::{
     orbit_delta_from_pointer_motion, zoom_factor_from_scroll, Camera, CameraAxisView, CameraPreset,
-    CameraProjection, BBOX_FRAME_FILL, CAD_ORBIT_DRAG_GAIN, CAD_ZOOM_SCROLL_SENSITIVITY,
-    MIN_ORTHOGRAPHIC_HEIGHT_MM,
+    CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM,
 };
 pub use error::CoreError;
 pub use mesh::{

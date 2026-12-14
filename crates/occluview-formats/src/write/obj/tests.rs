@@ -1,5 +1,6 @@
     use super::*;
     use crate::MeshWriteFormat;
+    use crate::write::MeshWriteWarning;
     use occluview_core::{MeshTexture, Vertex};
     use std::str;
 
