@@ -163,6 +163,7 @@ pub(super) struct BrushSettings {
     pub(super) hold: bool,
 }
 
+/// Brush ray step in mesh-local millimetres, with the radius clamped to the tip range.
 pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<BrushRayStep> {
     let LocalBrushRayInput {
         camera,
@@ -241,6 +242,8 @@ pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<Brus
     })
 }
 
+/// Enabled section plane as `n·p + d >= 0` in mesh-local coordinates; `None` when disabled.
+/// The world normal is transformed as a covector.
 pub(super) fn local_clip_plane(
     world_to_local: Affine3A,
     clip_plane: ClipPlane,
@@ -264,6 +267,7 @@ pub(super) fn local_clip_plane(
     })
 }
 
+/// Whether `point` lies inside the visible ray interval and on the clip plane's visible side.
 pub(super) fn local_ray_hit_is_visible(
     point: Vec3,
     origin: Vec3,

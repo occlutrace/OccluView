@@ -1,9 +1,4 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
 use super::test_support::{app_with_a_live_stroke, pump_sculpt_worker_until_idle};
 use crate::sculpt::sculpt_tool::SculptToolKind;
