@@ -17,8 +17,9 @@ pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     point.is_finite().then_some(point)
 }
 
-/// Up to `budget` vertex indices at a fixed stride, skipping masked and
-/// non-finite vertices. Empty when `budget` is zero or no vertex is usable.
+/// Up to `budget` usable vertex indices, evenly spaced over the usable
+/// sequence, skipping masked and non-finite vertices. Empty when `budget` is
+/// zero or no vertex is usable.
 #[must_use]
 pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     let count = soup.vertex_count();

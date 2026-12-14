@@ -6,23 +6,23 @@
 //! 3 clip plane. The Sculpt feedback, Sculpt tool and cap pipelines use their
 //! own layouts. Each [`Renderer`] owns its camera and Sculpt uniforms;
 //! [`Renderer::new_peer`] clones the immutable handles to make a sibling on the
-//! same device. Uncaptured wgpu errors are latched, and the fault flag is
-//! shared by every peer of the device.
+//! same device. Uncaptured wgpu errors are latched; [`Renderer::new_peer`]
+//! siblings share the latch and the fault flag.
+
+use std::sync::{
+    atomic::{AtomicBool, AtomicU32, Ordering},
+    Arc, Mutex,
+};
+
+use occluview_core::Vertex;
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::gpu::GpuMesh;
 use crate::mesh_uniform::GpuMeshUniform;
-use crate::sculpt_cursor::{
-    SculptBrushUniform, SculptToolShape, SculptToolUniform, SCULPT_FEEDBACK_SHADER_SRC,
-};
-use occluview_core::Vertex;
-use std::sync::{
-    atomic::{AtomicU32, Ordering},
-    Arc, Mutex,
-};
+use crate::sculpt_cursor::{SculptBrushUniform, SculptToolShape, SculptToolUniform};
 
-mod ghost;
+mod builders;
 mod init;
 mod layouts;
 
@@ -43,7 +43,7 @@ pub(crate) fn record_gpu_error(latch: &GpuErrorLatch, message: String) {
 
 pub(crate) fn record_gpu_fault(
     latch: &GpuErrorLatch,
-    faulted: &std::sync::atomic::AtomicBool,
+    faulted: &AtomicBool,
     message: String,
 ) {
     faulted.store(true, Ordering::Release);
@@ -64,7 +64,7 @@ pub(crate) struct SculptSurfaceFeedbackBindings<'a> {
 const SHADER_SRC: &str = include_str!("../shaders/mesh.wgsl");
 const CAP_SHADER_SRC: &str = include_str!("../shaders/cap.wgsl");
 const SCULPT_TOOL_SHADER_SRC: &str = include_str!("../shaders/sculpt_tool.wgsl");
-/// Corners in the point-splat quad drawn per instance.
+/// Vertices of the two triangles that make up each point-splat quad.
 const POINT_SPLAT_VERTEX_COUNT: u32 = 6;
 /// Point-splat viewport in pixels used until `set_point_splat_viewport` runs.
 const DEFAULT_POINT_SPLAT_VIEWPORT: [f32; 2] = [1024.0, 768.0];
@@ -116,7 +116,7 @@ fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
 pub struct Renderer {
     pub(crate) device: Arc<wgpu::Device>,
     pub(crate) queue: Arc<wgpu::Queue>,
-    pub(crate) pipeline: wgpu::RenderPipeline,
+    pub(crate) triangle_pipeline: wgpu::RenderPipeline,
     pub(crate) point_pipeline: wgpu::RenderPipeline,
     pub(crate) transparent_pipeline: wgpu::RenderPipeline,
     pub(crate) transparent_point_pipeline: wgpu::RenderPipeline,
@@ -124,6 +124,7 @@ pub struct Renderer {
     pub(crate) ghost_pipeline: wgpu::RenderPipeline,
     pub(crate) sculpt_feedback_pipeline: wgpu::RenderPipeline,
     pub(crate) sculpt_tool_pipeline: wgpu::RenderPipeline,
+
     pub(crate) camera_layout: wgpu::BindGroupLayout,
     pub(crate) camera_buffer: wgpu::Buffer,
     pub(crate) mesh_layout: wgpu::BindGroupLayout,
@@ -132,6 +133,7 @@ pub struct Renderer {
     /// Sculpt brush uniform layout, shared with peer renderers.
     pub(crate) sculpt_brush_layout: wgpu::BindGroupLayout,
     pub(crate) sculpt_tool_layout: wgpu::BindGroupLayout,
+
     /// Mutable per-renderer state; peers share only immutable handles.
     sculpt_brush_buffer: wgpu::Buffer,
     sculpt_brush_bind_group: wgpu::BindGroup,
@@ -147,12 +149,14 @@ pub struct Renderer {
     sculpt_tool_knife_buffer: wgpu::Buffer,
     sculpt_tool_knife_vertex_bytes: u64,
     sculpt_tool_knife_index_count: u32,
+
     point_splat_viewport_width_bits: AtomicU32,
     point_splat_viewport_height_bits: AtomicU32,
-    /// Cached group-3 bind group for draws that do not clip; the buffer keeps it alive.
-    #[allow(dead_code)]
+
+    /// Buffer behind `disabled_clip_bind_group`, which applies no clipping.
     pub(crate) disabled_clip_buffer: wgpu::Buffer,
     pub(crate) disabled_clip_bind_group: wgpu::BindGroup,
+
     pub(crate) depth_format: wgpu::TextureFormat,
     /// Stencil three-pass cap: back faces increment, front faces decrement,
     /// then the cap polygon tests NotEqual(0).
@@ -160,14 +164,18 @@ pub struct Renderer {
     pub(crate) stencil_front_faces_pipeline: wgpu::RenderPipeline,
     pub(crate) cap_pipeline: wgpu::RenderPipeline,
     pub(crate) cap_uniform_layout: wgpu::BindGroupLayout,
+
     sample_count: u32,
     pub(crate) gpu_error: GpuErrorLatch,
     /// Set by the error handler; cleared by [`Renderer::clear_gpu_fault`].
-    pub(crate) gpu_faulted: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) gpu_faulted: Arc<AtomicBool>,
 }
 
 impl Renderer {
     /// Upload the camera uniform, with the point-splat viewport written into its padding.
+    ///
+    /// Call `set_point_splat_viewport` first; the padding carries the size recorded at
+    /// this call.
     pub fn set_camera(&self, camera: &GpuCamera) {
         let mut camera = *camera;
         camera.pad0 = f32::from_bits(self.point_splat_viewport_width_bits.load(Ordering::Relaxed));
@@ -418,7 +426,7 @@ impl Renderer {
         transparent: bool,
     ) {
         let pipe = match (kind, transparent) {
-            (occluview_core::MeshKind::TriangleMesh, false) => &self.pipeline,
+            (occluview_core::MeshKind::TriangleMesh, false) => &self.triangle_pipeline,
             (occluview_core::MeshKind::PointCloud, false) => &self.point_pipeline,
             (occluview_core::MeshKind::TriangleMesh, true) => &self.transparent_pipeline,
             (occluview_core::MeshKind::PointCloud, true) => &self.transparent_point_pipeline,

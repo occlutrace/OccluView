@@ -69,7 +69,8 @@ const SEAT_PROBES: usize = 6_000;
 /// Probes per fine cloud when reading evidence.
 const READ_PROBES: usize = 20_000;
 
-/// A rival is kept when its support reaches this share of the best.
+/// A rival is kept when its support reaches this share of the best; landmark
+/// starts are kept regardless.
 const RIVAL_SHARE: f64 = 0.25;
 
 /// Coarse poses this far apart, rms in coarse spacings, are one answer.
@@ -116,6 +117,8 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
+    /// Polled before feature starts, inside seating rounds, and before ranking;
+    /// support sums and pose reads never poll it.
     fn ended(&self) -> Option<Completion> {
         self.control.checkpoint(self.settings.wall_limit)
     }

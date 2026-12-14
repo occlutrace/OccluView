@@ -5,10 +5,8 @@
 //! the preferred reader yields no mesh, the other reader runs before the error
 //! surfaces.
 
-use super::PreviewSceneState;
-use super::render::prepared_scene_sources;
-use crate::ShellError;
-use crate::offscreen_factory::shared_shell_offscreen;
+use std::path::Path;
+
 use occluview_core::{Camera, Mesh, Scene, SceneMesh};
 use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{dispatch_by_kind, read_file};
@@ -19,7 +17,12 @@ use occluview_thumbnail::fidelity::{
     FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension,
 };
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
-use std::path::Path;
+
+use crate::ShellError;
+use crate::offscreen_factory::shared_shell_offscreen;
+
+use super::PreviewSceneState;
+use super::render::prepared_scene_sources;
 
 /// Vertical field of view used to frame a new preview scene, in radians.
 const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
@@ -27,7 +30,6 @@ const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
 impl PreviewSceneState {
     /// Load `path` into a scene; the file length chooses the reader. Returns
     /// `ShellError::Platform` when the metadata cannot be read.
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
             ShellError::Platform(format!("preview metadata read failed: {error}"))
@@ -120,7 +122,7 @@ fn preview_prefers_full_fidelity_kind(kind: FormatKind, byte_len: u64) -> bool {
 mod tests {
     use super::*;
     use crate::preview_scene::test_support::{
-        noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
+        binary_stl_triangle, noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
     };
 
     #[test]

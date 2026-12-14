@@ -8,15 +8,7 @@ pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
     path_exists(&exe).then_some(exe)
 }
 
-pub(super) fn sibling_path(path: &HSTRING, filename: &str) -> Option<HSTRING> {
-    let wide: &[u16] = path;
-    let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
-    let dir = &wide[..=sep];
-    let filename: Vec<u16> = filename.encode_utf16().collect();
-    let mut full = dir.to_vec();
-    full.extend_from_slice(&filename);
-    Some(HSTRING::from_wide(&full))
-}
+pub(super) use crate::com::sibling_path;
 
 pub(super) fn path_exists(path: &HSTRING) -> bool {
     // SAFETY: `path` is a NUL-terminated wide string.

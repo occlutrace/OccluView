@@ -97,6 +97,16 @@ fn nearest_agrees_with_a_full_scan() {
 }
 
 #[test]
+fn equal_distances_resolve_to_the_lower_ordinal() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::new(0., 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    gather.add(DVec3::new(2., 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+
+    assert_eq!(cloud.nearest(DVec3::new(1., 0., 0.), 2.), Some((0, 1.)));
+}
+
+#[test]
 fn surface_distance_reads_the_offset_over_the_patch_only() {
     let cloud = sheet(0.5);
     let over = cloud.surface_distance(DVec3::new(5.1, 5.2, 0.3), 0.5);

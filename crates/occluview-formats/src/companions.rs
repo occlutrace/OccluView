@@ -1,8 +1,9 @@
-//! Companion images for a mesh file: the picture an OBJ names through
+//! Companion images for a mesh file: the image an OBJ reaches through
 //! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment.
 //! A missing image leaves the mesh usable.
 
 use crate::error::FormatError;
+use crate::read::read_file_bytes_with_limit;
 use crate::texture_decode::decode_embedded_raster;
 use occluview_core::{Mesh, MeshTexture};
 use std::path::{Path, PathBuf};
@@ -34,9 +35,7 @@ pub(crate) fn find(
     let Some(image) = locate(path, kind, bytes)? else {
         return Ok(None);
     };
-    let Ok(image_bytes) =
-        crate::dispatch::read_file_bytes_with_limit(&image, MAX_COMPANION_IMAGE_BYTES)
-    else {
+    let Ok(image_bytes) = read_file_bytes_with_limit(&image, MAX_COMPANION_IMAGE_BYTES) else {
         return Ok(None);
     };
     Ok(decode_embedded_raster(image_bytes.as_slice(), "texture beside the mesh").ok())
@@ -109,9 +108,7 @@ fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, Forma
         let Some(library) = confined_path(directory, directory, &library) else {
             continue;
         };
-        let Ok(text) =
-            crate::dispatch::read_file_bytes_with_limit(&library, MAX_MATERIAL_LIBRARY_BYTES)
-        else {
+        let Ok(text) = read_file_bytes_with_limit(&library, MAX_MATERIAL_LIBRARY_BYTES) else {
             continue;
         };
         let Ok(material_text) = std::str::from_utf8(text.as_slice()) else {

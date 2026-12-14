@@ -1,6 +1,10 @@
 use super::*;
 use crate::ply::header::{self, Format};
 
+fn read(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+    read_shaded(parsed, crate::MeshShading::Reconstructed)
+}
+
 fn parse_ascii_fixture(text: &str) -> ParsedHeader<'_> {
     let parsed = header::parse(text.as_bytes()).expect("header parses");
     assert_eq!(parsed.format, Format::Ascii, "test fixture must be ASCII");
@@ -187,6 +191,17 @@ fn uv_route_populates_uv_field() {
 }
 
 #[test]
+fn ascii_row_truncation_reports_the_data_length() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n";
+    let parsed = header::parse(ply).expect("header");
+
+    let error = read_shaded(&parsed, crate::MeshShading::Reconstructed)
+        .expect_err("declares two rows and provides one");
+
+    assert!(matches!(error, FormatError::Truncated { expected, got, .. } if got == parsed.data.len() && expected == got + 1));
+}
+
+#[test]
 fn ply_with_st_vertex_properties_reads_uvs() {
     let ply = b"ply
 format ascii 1.0
@@ -249,6 +264,67 @@ fn an_unknown_scalar_element_with_an_overflowing_token_count_is_malformed() {
 
     assert!(
         format!("{error}").contains("too many values"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn an_ascii_face_element_with_no_property_is_refused() {
+    let error = crate::ply::read(b"ply\nformat ascii 1.0\nelement face 1\nend_header\n")
+        .expect_err("a face row that reads nothing is malformed");
+
+    assert!(
+        format!("{error}").contains("no property"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn an_ascii_face_without_vertex_indices_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement face 1\nproperty list uchar float texcoord\nend_header\n1 0.5\n";
+
+    let error = crate::ply::read(ply).expect_err("a face list that is not vertex_indices");
+
+    assert!(error.to_string().contains("no vertex_indices"));
+}
+
+#[test]
+fn ascii_face_index_past_the_vertex_count_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 9\n";
+    let parsed = header::parse(ply).expect("header");
+    let err = read(&parsed).unwrap_err();
+    assert!(matches!(
+        err,
+        FormatError::Core(occluview_core::CoreError::IndexOutOfRange {
+            at_index: 2,
+            value: 9,
+            vertex_count: 3
+        })
+    ));
+}
+
+#[test]
+fn ascii_data_after_the_declared_elements_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0 1\n";
+
+    let error = crate::ply::read(ply).expect_err("a value after the declared rows");
+
+    assert!(
+        error
+            .to_string()
+            .contains("data remains after the declared elements"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn an_ascii_unknown_element_declaring_a_list_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement edge 1\nproperty list uchar int endpoints\nend_header\n0 0 0\n2 0 1\n";
+
+    let error = crate::ply::read(ply).expect_err("an unknown list element cannot be skipped");
+
+    assert!(
+        error.to_string().contains("cannot skip unknown list element"),
         "unexpected refusal: {error}"
     );
 }

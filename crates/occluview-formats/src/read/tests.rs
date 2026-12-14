@@ -1,5 +1,6 @@
-use super::*;
 use std::path::{Path, PathBuf};
+
+use super::*;
 
 pub(crate) fn one_triangle_binary_stl() -> Vec<u8> {
     one_triangle_binary_stl_with_x_offset(0.0)
@@ -70,6 +71,7 @@ fn files_are_batched_by_byte_budget_and_parallelism() {
     assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
     assert!(import_batches(&[], 1024, 2).is_empty());
     assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
+    assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
 }
 
 #[test]
@@ -117,10 +119,10 @@ fn read_file_bytes_returns_extension_and_contents() {
 
 #[test]
 fn read_file_bytes_dispatches_with_its_extension() {
-    let bytes = one_triangle_binary_stl();
+    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
     let dir = tempfile::tempdir().expect("tempdir");
-    let path = dir.path().join("tri.stl");
-    std::fs::write(&path, &bytes).expect("write");
+    let path = dir.path().join("tri.obj");
+    std::fs::write(&path, bytes).expect("write");
 
     let file_bytes = read_file_bytes(&path).expect("read file bytes");
     let mesh = file_bytes.dispatch().expect("dispatch file bytes");
@@ -175,4 +177,20 @@ fn read_files_single_path_returns_one_mesh_scene() {
 
     assert_eq!(scene.meshes().len(), 1);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
+}
+
+#[test]
+fn read_files_reports_the_path_whose_bytes_fail_to_parse() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let good = dir.path().join("good.stl");
+    let bad = dir.path().join("bad.stl");
+    std::fs::write(&good, one_triangle_binary_stl()).expect("write good");
+    std::fs::write(&bad, [0_u8; 10]).expect("write bad");
+
+    let Err((path, error)) = read_files(&[good, bad.clone()]) else {
+        panic!("a 10-byte STL must not parse");
+    };
+
+    assert_eq!(path, bad);
+    assert!(matches!(error, FormatError::Truncated { got: 10, .. }));
 }

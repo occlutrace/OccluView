@@ -22,6 +22,13 @@ cargo deny --all-features check
 python3 scripts/check-layer-ranks.py
 ```
 
+The script tests run from the repository root and need no Rust toolchain:
+
+```bash
+bash scripts/tests/test-report-shell-pin.sh
+python3 -m unittest discover --start-directory scripts/tests --verbose
+```
+
 The `Manual verification` GitHub Actions workflow is started on demand. It is
 not a pull-request or release gate and adds Windows and macOS checks, parser
 fuzz smoke tests, and package builds. The minimum supported Rust version is
@@ -149,6 +156,12 @@ GPU tests without an available adapter report
 `OCCLUVIEW_REQUIRE_GPU_TESTS` to any value other than `0` makes the shared test
 helper panic instead, so a CI lane that promises GPU coverage cannot pass
 vacuously.
+
+`scripts/test-linux.sh` runs `cargo test` with the Lavapipe ICD and
+`OCCLUVIEW_REQUIRE_GPU_TESTS=1`; pass cargo arguments after the script name, for
+example `scripts/test-linux.sh -p occluview-render --lib`. `OCCLUVIEW_VK_ICD`
+selects another ICD file and `OCCLUVIEW_HEAVY_WRAPPER` runs the command through
+a local scheduler that must forward Cargo's exit status.
 
 The workspace test list is the baseline. Refresh it before deleting or
 adding a large group of tests:

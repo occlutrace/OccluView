@@ -6,7 +6,7 @@ use occluview_render::ThumbnailSpec;
 use crate::placeholder::{placeholder_thumbnail, PlaceholderKind};
 use crate::ThumbnailError;
 
-use super::cache::input_too_large_error;
+use super::limits::input_too_large_error;
 
 /// Return a plain placeholder for input above the byte cap, logging the rejection.
 pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> Vec<u8> {

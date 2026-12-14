@@ -19,6 +19,21 @@ jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Python script tests
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
+      - name: Shell script tests
+        run: |
+          for test in scripts/tests/test-*.sh; do
+            bash "$test"
+          done
+
   clippy:
     name: clippy
     runs-on: ubuntu-latest
