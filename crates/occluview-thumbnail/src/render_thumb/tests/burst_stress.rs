@@ -1,5 +1,8 @@
 use std::thread;
 
+use crate::placeholder::PlaceholderKind;
+
+use super::attempts::write_verdict_fixture;
 use super::fixtures::write_mixed_folder_fixture;
 use super::*;
 
@@ -235,4 +238,138 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
         "the cache must hold the real render, not a placeholder"
     );
     let _ = fs::remove_file(path);
+}
+
+type BurstRequest = (
+    &'static str,
+    Box<dyn FnOnce() -> ThumbnailAttempt + Send>,
+    BurstExpectation,
+);
+
+enum BurstExpectation {
+    RealBitmap,
+    ExactPlaceholder(Vec<u8>),
+}
+
+#[test]
+fn mixed_format_burst_resolves_every_verdict_concurrently() {
+    let spec = ThumbnailSpec {
+        size_px: 48,
+        ..Default::default()
+    };
+    let stl_path = write_verdict_fixture("burst-real.stl", &fixtures::binary_stl_cube());
+    let obj_path = write_verdict_fixture("burst-real.obj", fixtures::colored_obj_cube().as_bytes());
+    let corrupt_path = {
+        let mut bytes = vec![0u8; 84];
+        bytes[80..84].copy_from_slice(&5000u32.to_le_bytes());
+        write_verdict_fixture("burst-corrupt.stl", &bytes)
+    };
+
+    let mut requests = Vec::new();
+    for _round in 0..2 {
+        requests.extend(burst_round(spec, &stl_path, &obj_path, &corrupt_path));
+    }
+
+    let handles: Vec<_> = requests
+        .into_iter()
+        .map(|(label, request, expect)| (label, thread::spawn(request), expect))
+        .collect();
+    for (label, handle, expect) in handles {
+        let attempt = handle.join().expect("burst request panicked");
+        assert_burst_verdict(spec, label, attempt, &expect);
+    }
+
+    for path in [stl_path, obj_path, corrupt_path] {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn burst_round(
+    spec: ThumbnailSpec,
+    stl_path: &Path,
+    obj_path: &Path,
+    corrupt_path: &Path,
+) -> Vec<BurstRequest> {
+    let budget = Duration::from_secs(30);
+    let stl = stl_path.to_path_buf();
+    let obj = obj_path.to_path_buf();
+    let corrupt = corrupt_path.to_path_buf();
+    let ply_stream = Arc::<[u8]>::from(fixtures::colored_ply_cube());
+    let stl_stream = Arc::<[u8]>::from(fixtures::binary_stl_cube());
+    let noise_stream = Arc::<[u8]>::from(&b"\x07\x03garbage that matches no reader"[..]);
+
+    vec![
+        (
+            "stl file",
+            Box::new(move || try_render_thumbnail_file(&stl, spec, budget)),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "obj file",
+            Box::new(move || try_render_thumbnail_file(&obj, spec, budget)),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "ply stream",
+            Box::new(move || {
+                try_render_thumbnail_shared(Some("ply".to_string()), ply_stream, spec, budget)
+            }),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "extensionless stl stream",
+            Box::new(move || try_render_thumbnail_shared(None, stl_stream, spec, budget)),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "corrupt stl file",
+            Box::new(move || try_render_thumbnail_file(&corrupt, spec, budget)),
+            BurstExpectation::ExactPlaceholder(placeholder_thumbnail_kind(
+                spec,
+                PlaceholderKind::Corrupt,
+            )),
+        ),
+        (
+            "unrecognized stream",
+            Box::new(move || try_render_thumbnail_shared(None, noise_stream, spec, budget)),
+            BurstExpectation::ExactPlaceholder(placeholder_thumbnail(spec)),
+        ),
+    ]
+}
+
+fn assert_burst_verdict(
+    spec: ThumbnailSpec,
+    label: &str,
+    attempt: ThumbnailAttempt,
+    expect: &BurstExpectation,
+) {
+    assert_ne!(
+        attempt,
+        ThumbnailAttempt::TransientFailure,
+        "{label} reported a transient failure inside a generous budget"
+    );
+    let ThumbnailAttempt::Bitmap(pixels) = attempt else {
+        return;
+    };
+    match expect {
+        BurstExpectation::RealBitmap => {
+            assert_ne!(
+                pixels,
+                placeholder_thumbnail(spec),
+                "{label} must render real geometry, not the plain placeholder"
+            );
+            assert_ne!(
+                pixels,
+                placeholder_thumbnail_kind(spec, PlaceholderKind::Corrupt),
+                "{label} must render real geometry, not the corrupt placeholder"
+            );
+            assert!(
+                pixels.as_chunks::<4>().0.iter().any(|px| px[3] > 0),
+                "{label} rendered a fully transparent tile"
+            );
+        }
+        BurstExpectation::ExactPlaceholder(expected) => {
+            assert_eq!(&pixels, expected, "{label} verdict drifted");
+        }
+    }
 }

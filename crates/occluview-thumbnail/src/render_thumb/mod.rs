@@ -51,10 +51,9 @@ pub use outcome::ThumbnailAttempt;
 pub use request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest, prewarm_thumbnail_renderer};
 pub use stream::{
     ThumbnailJobReservation, render_thumbnail_or_placeholder,
-    render_thumbnail_or_placeholder_with_timeout,
-    render_thumbnail_shared_or_placeholder_with_timeout, reserve_thumbnail_stream_job,
-    reserve_thumbnail_stream_job_for_request, try_render_thumbnail_shared,
-    try_render_thumbnail_shared_with_request, try_render_thumbnail_shared_with_reservation,
+    render_thumbnail_or_placeholder_with_timeout, reserve_thumbnail_stream_job_for_request,
+    try_render_thumbnail_shared, try_render_thumbnail_shared_with_request,
+    try_render_thumbnail_shared_with_reservation,
 };
 
 /// Largest in-memory thumbnail input accepted from the shell, in bytes.
