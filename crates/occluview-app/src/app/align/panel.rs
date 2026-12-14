@@ -89,8 +89,7 @@ impl SceneContext<'_> {
         let brush_was_armed = brush_armed;
         let mut drop_pending = false;
         let moved = self.align_session_moved();
-        let panel_roles = self.align_roles();
-        let brush_roles = self.align_roles();
+        let roles = self.align_roles();
         let action = crate::align::panel::show(
             ctx,
             viewport_rect,
@@ -114,7 +113,7 @@ impl SceneContext<'_> {
                     self.tools.align.tab,
                     self.alignment_measurement_ready(),
                 ),
-                roles: panel_roles,
+                roles: roles.clone(),
                 busy,
                 worker_failed,
                 moved,
@@ -136,7 +135,7 @@ impl SceneContext<'_> {
                 crate::align::panel::brush::BrushPanelView {
                     viewport_rect,
                     brush: &mut brush,
-                    roles: brush_roles.as_ref(),
+                    roles: roles.as_ref(),
                     enabled: !busy,
                     locale: &self.ui.locale,
                 },
