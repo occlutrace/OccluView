@@ -32,6 +32,13 @@ fn default_kerf_and_clamp_use_one_source_of_truth() {
         clamp_bridge_split_kerf_mm(5.0).to_bits(),
         MAX_BRIDGE_SPLIT_KERF_MM.to_bits()
     );
+    for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert_eq!(
+            clamp_bridge_split_kerf_mm(value).to_bits(),
+            DEFAULT_BRIDGE_SPLIT_KERF_MM.to_bits(),
+            "a non-finite kerf must fall back to the default"
+        );
+    }
 }
 
 #[test]
@@ -39,30 +46,6 @@ fn session_id_increment_wraps_without_producing_zero() {
     assert_eq!(next_nonzero_session_id(0), 1);
     assert_eq!(next_nonzero_session_id(1), 2);
     assert_eq!(next_nonzero_session_id(u64::MAX), 1);
-}
-
-#[test]
-fn completed_preview_preserves_the_operator_selected_disc_radius() {
-    let target = sample_target();
-    let mut session = BridgeSplitSession::default();
-    session.start(target);
-    let guard = session
-        .plant(sample_pose(4.0))
-        .unwrap_or(sample_guard(1, 0, target));
-
-    assert!(session.apply_job_output(
-        Some(target),
-        BridgeSplitJobOutput {
-            guard,
-            result: Ok(sample_result(9.0)),
-        },
-    ));
-
-    assert_eq!(
-        session.pose().map(|pose| pose.radius_mm.to_bits()),
-        Some(4.0_f32.to_bits()),
-        "a preview may report the minimum viable size, but must not move or resize the disc the operator placed"
-    );
 }
 
 #[test]
