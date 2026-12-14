@@ -1,6 +1,6 @@
-//! OBJ line parsers, one helper per directive, used by `super::read`; each
-//! returns a value or a `FormatError` carrying the byte offset of the offending
-//! line.
+//! OBJ line parsers, one helper per directive, used by `super::read`. Malformed syntax
+//! carries the byte offset of the offending line; an index past the end of its array
+//! surfaces as `CoreError::IndexOutOfRange` with the face corner position.
 
 #![allow(
     clippy::cast_possible_truncation,

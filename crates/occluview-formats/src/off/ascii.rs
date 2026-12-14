@@ -140,8 +140,8 @@ impl<'a> Lexer<'a> {
             if let Some(t) = self.tokens.next() {
                 return Ok(t);
             }
-            // End of input; the token stream does not measure a byte position, so
-            // both counts stay 0 (also at the counts line, line 30).
+            // End of input. The token stream tracks no byte position, so both
+            // counts stay 0 here and at the counts line.
             let line = self.lines.next().ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
                 expected: 0,
