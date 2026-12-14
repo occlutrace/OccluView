@@ -17,9 +17,11 @@ mod export_guard_tests;
 mod geometry;
 mod input;
 #[cfg(test)]
+mod input_tests;
+#[cfg(test)]
 mod lifecycle_tests;
 #[cfg(test)]
-mod ray_tests;
+mod geometry_tests;
 mod samples;
 mod session;
 mod stroke;

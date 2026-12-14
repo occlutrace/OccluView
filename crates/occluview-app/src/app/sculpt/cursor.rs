@@ -80,6 +80,7 @@ impl SceneContext<'_> {
                 let local = worker.world_to_local.transform_point3(hit.point);
                 let center = DVec3::new(f64::from(local.x), f64::from(local.y), f64::from(local.z));
                 let radius_mm = f64::from(radius_world * worker.local_per_world);
+                // Priming is a cache hint; a refusal is retried by the next hover frame.
                 let _ = worker.try_prime_wall_region(center, radius_mm, 128);
             }
         }
@@ -194,6 +195,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Publish the cursor to the live viewport, or clear it and its cached pose.
     pub(in crate::app) fn publish_sculpt_cursor(
         &self,
         cursor: Option<live_viewport::SculptCursor>,
@@ -217,6 +219,7 @@ impl SceneContext<'_> {
 }
 
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
+
 /// Source opacity of the tool body; the shader adds the Fresnel rim.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
