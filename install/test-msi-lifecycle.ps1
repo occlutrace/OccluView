@@ -34,6 +34,13 @@ if (-not [Environment]::Is64BitProcess) {
     throw "Run this smoke in 64-bit PowerShell: a 32-bit host reads Program Files (x86) and the WOW6432Node registry view."
 }
 
+# A machine-wide install needs an elevated token; a filtered token fails in msiexec
+# after the run has already started.
+$principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw "Run this smoke from an elevated PowerShell session."
+}
+
 $supportedExtensions = @("stl", "ply", "obj", "glb", "off")
 # Extensions whose associations and ShellEx keys the installer owns machine-wide.
 $ownedExtensions = @("stl", "ply", "obj", "glb", "off")
