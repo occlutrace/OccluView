@@ -1,5 +1,5 @@
 //! Tests for the align authority boundary: which result may change the scene,
-//! and what a geometry change revokes.
+//! and which edits revoke a landed fit.
 //!
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
 #![allow(clippy::expect_used, clippy::float_cmp)]

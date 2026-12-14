@@ -131,7 +131,7 @@ fn only_the_settings_that_change_the_distances_change_the_key() {
     assert_ne!(base, facing, "facing changes the sign of every distance");
 }
 
-/// The default display keeps the 100-micrometre range fixed across fits.
+/// The default display keeps the 100-micrometer range fixed across fits.
 #[test]
 fn the_window_opens_with_a_fixed_hundred_micrometre_range() {
     let settings = AlignSettings::default();
@@ -398,7 +398,7 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
     );
 }
 
-/// A display-only edit re-colours the cached map instead of re-measuring it.
+/// A display-only edit re-colors the cached map instead of re-measuring it.
 #[test]
 fn numeric_range_edits_recolour_the_cached_map() {
     let cancel = occluview_align::CancelFlag::new();
@@ -711,12 +711,7 @@ fn a_point_fit_corrects_the_submitted_placement() {
 /// the frame's last `is_busy` check.
 #[test]
 fn a_published_result_requests_a_ui_frame() {
-    let ctx = egui::Context::default();
-    let (sender, receiver) = std::sync::mpsc::channel();
-    ctx.set_request_repaint_callback(move |_| {
-        let _ = sender.send(());
-    });
-    let worker = super::AlignWorker::spawn_with_repaint(ctx);
+    let (worker, receiver) = worker_with_repaint();
     let generation = worker.generation();
     assert!(worker.submit(observable_measure_job(generation)));
 
@@ -747,12 +742,7 @@ fn a_line_measurement_with_a_summary_is_rejected_as_unobservable() {
 /// A poisoned queue becomes an observable terminal failure.
 #[test]
 fn a_worker_lock_failure_is_observable() {
-    let ctx = egui::Context::default();
-    let (sender, receiver) = std::sync::mpsc::channel();
-    ctx.set_request_repaint_callback(move |_| {
-        let _ = sender.send(());
-    });
-    let worker = super::AlignWorker::spawn_with_repaint(ctx);
+    let (worker, receiver) = worker_with_repaint();
     let queue = std::sync::Arc::clone(&worker.queue);
     let _ = std::thread::spawn(move || {
         let _guard = queue.state.lock().expect("queue lock before poisoning");
