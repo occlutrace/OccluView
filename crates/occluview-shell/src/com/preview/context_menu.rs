@@ -1,20 +1,13 @@
 //! Win32 right-click menu for the preview pane; the model lives in `crate::preview_menu`.
 
-use super::window::window_owns_handler;
-use super::PreviewHandler;
-use crate::com::dib::create_top_down_bgra_dib;
-use crate::preview_menu::PreviewMenuIcon;
-use crate::preview_menu::{PreviewMenuCommand, PreviewMenuEntry, PREVIEW_MENU_LAYOUT};
-use crate::preview_scene::PreviewSceneState;
-use occluview_i18n::LocalizedCatalog;
 use std::mem::size_of;
 use std::path::PathBuf;
+
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, DeleteObject, GetSysColor, COLOR_MENUTEXT, HBITMAP, HGDIOBJ,
 };
-
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreatePopupMenu, DestroyMenu, InsertMenuItemW, SetMenuDefaultItem, TrackPopupMenuEx,
@@ -22,6 +15,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, TPM_LEFTALIGN, TPM_NONOTIFY,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, TPM_TOPALIGN,
 };
+
+use occluview_i18n::LocalizedCatalog;
+
+use crate::com::dib::create_top_down_bgra_dib;
+use crate::preview_menu::PreviewMenuIcon;
+use crate::preview_menu::{PreviewMenuCommand, PreviewMenuEntry, PREVIEW_MENU_LAYOUT};
+use crate::preview_scene::PreviewSceneState;
+
+use super::window::window_owns_handler;
+use super::PreviewHandler;
 
 const BASE_ICON_PX: u32 = 16;
 

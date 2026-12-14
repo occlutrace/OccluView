@@ -1,15 +1,20 @@
-use super::*;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::rc::Rc;
-use windows::core::{w, ComObject, GUID, Interface, PCWSTR, PWSTR, Ref};
+
+use windows::core::{w, ComObject, GUID, IUnknown, Interface, PCWSTR, PWSTR, Ref};
+use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
 use windows::Win32::System::Com::{
-    CoInitializeEx, CoTaskMemAlloc, CoUninitialize, IBindCtx, COINIT_APARTMENTTHREADED,
+    CoInitializeEx, CoTaskMemAlloc, CoUninitialize, IBindCtx, IClassFactory,
+    COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::System::SystemServices::SFGAO_FLAGS;
 use windows::Win32::UI::Shell::{
     IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
 };
+
 use crate::com::{ThumbnailProvider, e_notimpl};
+
+use super::*;
 
 #[implement(IShellItem, Agile = false)]
 struct ReentrantItem {
@@ -121,4 +126,34 @@ fn item_initialization_preserves_unpaired_filename_code_units() {
     unsafe { thumbnail.Initialize(&item, 0) }.expect("thumbnail accepts OS filename");
     let _ = std::fs::remove_file(path);
     let _ = std::fs::remove_dir(directory);
+}
+
+#[test]
+fn create_instance_nulls_the_out_pointer_when_it_rejects_aggregation() {
+    let factory: IClassFactory = PreviewHandler::new().into();
+    let aggregate: IUnknown = PreviewHandler::new().into();
+    let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    // SAFETY: the factory and aggregate stay live; `out` is a writable slot.
+    let hr = unsafe {
+        (Interface::vtable(&factory).CreateInstance)(
+            Interface::as_raw(&factory),
+            aggregate.as_raw(),
+            &IUnknown::IID,
+            &mut out,
+        )
+    };
+    assert_eq!(hr, CLASS_E_NOAGGREGATION);
+    assert!(out.is_null());
+}
+
+#[test]
+fn pointer_mapping_uses_the_render_cap_for_an_oversized_pane() {
+    let handler = PreviewHandler::new();
+    *handler.rect.borrow_mut() = windows::Win32::Foundation::RECT {
+        left: 0,
+        top: 0,
+        right: 3000,
+        bottom: 1000,
+    };
+    assert_eq!(handler.preview_size_u16(), [2048, 1000]);
 }

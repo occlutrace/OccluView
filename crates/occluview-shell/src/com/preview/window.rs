@@ -1,22 +1,38 @@
+//! Preview child window: class registration, the wndproc message map, and the
+//! `GWLP_USERDATA` back-pointer to the `PreviewHandler`.
+//!
+//! Right drag orbits, middle drag pans, the wheel zooms, and a middle click or a
+//! double click without motion focuses a point. `F` fits the view, `W` toggles the
+//! wireframe, and a right click without motion opens the context menu.
+//! `WM_NCCREATE` stores the handler pointer; `PreviewHandler::destroy_preview_window`
+//! and `WM_NCDESTROY` clear it.
+
+use std::sync::OnceLock;
+
+use windows::core::{w, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, SetFocus as SetKeyboardFocus,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, RegisterClassW, CREATESTRUCTW, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW,
-    GWLP_USERDATA, WM_CANCELMODE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_MBUTTONDOWN,
-    WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_RBUTTONDOWN,
-    WM_RBUTTONUP, WM_SIZE, WNDCLASSW,
+    DefWindowProcW, GetWindowLongPtrW, RegisterClassW, SetWindowLongPtrW, CREATESTRUCTW,
+    CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, WM_CANCELMODE, WM_ERASEBKGND, WM_KEYDOWN,
+    WM_LBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
+    WM_NCDESTROY, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SIZE, WNDCLASSW,
 };
 
 use crate::com::module::own_pinned_dll_module;
-use crate::com::{com_entry, e_fail, PREVIEW_WINDOW_CLASS, PREVIEW_WINDOW_CLASS_NAME};
+use crate::com::{com_entry, e_fail};
 
 use super::handler::PreviewDragMode;
 use super::PreviewHandler;
 
 const VK_F: u32 = 0x46;
 const VK_W: u32 = 0x57;
+
+pub(super) const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
+
+static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 
 pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     let init = PREVIEW_WINDOW_CLASS.get_or_init(|| {
@@ -72,13 +88,7 @@ unsafe fn preview_window_proc_body(
                 return LRESULT(0);
             }
             // SAFETY: the create param is a stable pointer to PreviewHandler.
-            unsafe {
-                windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(
-                    hwnd,
-                    GWLP_USERDATA,
-                    handler as isize,
-                )
-            };
+            unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, handler as isize) };
             return LRESULT(1);
         }
         WM_ERASEBKGND => return LRESULT(1),
@@ -191,9 +201,7 @@ unsafe fn preview_window_proc_body(
                 }
             }
             // SAFETY: clearing the slot this wndproc set at WM_NCCREATE.
-            unsafe {
-                windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0)
-            };
+            unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) };
         }
         _ => {}
     }
@@ -204,19 +212,13 @@ unsafe fn preview_window_proc_body(
 /// Whether `hwnd` still carries `handler` as its back-pointer. Only the pointer is compared.
 pub(super) fn window_owns_handler(hwnd: HWND, handler: *const PreviewHandler) -> bool {
     // SAFETY: reads the back-pointer slot this module sets at WM_NCCREATE.
-    let stored = unsafe {
-        windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(hwnd, GWLP_USERDATA)
-            as *const PreviewHandler
-    };
+    let stored = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler };
     !stored.is_null() && std::ptr::eq(stored, handler)
 }
 
 fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<PreviewHandler>> {
     // SAFETY: GWLP_USERDATA stores the raw PreviewHandler pointer set at WM_NCCREATE time.
-    let ptr = unsafe {
-        windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(hwnd, GWLP_USERDATA)
-            as *const PreviewHandler
-    };
+    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler };
     if ptr.is_null() {
         None
     } else {
@@ -268,7 +270,7 @@ mod tests {
     use windows::core::{ComObject, Interface};
     use windows::Win32::UI::Shell::IPreviewHandler;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE,
+        CreateWindowExW, WINDOW_EX_STYLE, WINDOW_STYLE,
     };
 
     #[test]
