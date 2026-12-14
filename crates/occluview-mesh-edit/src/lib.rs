@@ -10,7 +10,7 @@
 //! lengths are millimeters in mesh space.
 //!
 //! The `*_in_mesh` functions adapt `occluview_core::Mesh` data. Those that rebuild
-//! a mesh keep the source name and the source texture when a surviving vertex has a
+//! a mesh keep the source name and the source texture when an output vertex has a
 //! non-zero UV; the component queries return indices only. No UI, renderer, or
 //! product CAD state.
 
