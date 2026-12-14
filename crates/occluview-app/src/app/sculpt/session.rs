@@ -6,8 +6,8 @@ use super::super::SceneContext;
 use super::geometry::is_sculptable;
 use super::wheel;
 use super::wheel::apply_sculpt_wheel_settings;
-use crate::sculpt::sculpt_tool::uniform_scale_factor;
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::tool::uniform_scale_factor;
+use crate::sculpt::worker::SculptWorker;
 use eframe::egui;
 use occluview_core::SceneMeshId;
 

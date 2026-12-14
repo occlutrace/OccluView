@@ -8,7 +8,7 @@ use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
 
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 /// Default Close Holes rim-perimeter limit in millimeters; the limit is off by default.
 pub(crate) const CLOSE_HOLES_LIMIT_DEFAULT_MM: f32 = 15.0;
@@ -174,7 +174,7 @@ mod tests {
 
     use super::{sculpt_radius_mm, set_sculpt_radius_mm};
     use crate::app::workspace::id::SceneKey;
-    use crate::sculpt::sculpt_tool::SculptTip;
+    use crate::sculpt::tool::SculptTip;
     use eframe::egui;
 
     #[test]

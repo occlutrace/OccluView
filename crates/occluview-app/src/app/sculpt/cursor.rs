@@ -8,9 +8,9 @@ use super::cursor_style::{
 use super::geometry::{orient_tool_axis, sculpt_face_normal};
 use super::input::modifier_flags;
 use crate::app::workspace::id::SceneKey;
-use crate::sculpt::sculpt_kernel::BrushMode;
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
-use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
+use crate::sculpt::kernel::BrushMode;
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptSurfaceQueryError;
 use eframe::egui;
 use glam::{DVec3, Mat4, Quat, Vec3};
 use occluview_core::{SceneMeshId, ScenePickHit};

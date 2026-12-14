@@ -1,7 +1,8 @@
 use eframe::egui;
+
 use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
-use crate::sculpt::sculpt_tool::SculptToolKind;
+use crate::sculpt::tool::SculptToolKind;
 
 /// Wheel travel that resolves to one notch, in egui points.
 const WHEEL_NOTCH_POINTS: f32 = 40.0;
@@ -21,6 +22,11 @@ struct SculptWheelAccumulator {
     last_at: Option<f64>,
     processed_frame: Option<u64>,
     frame_owned: bool,
+}
+
+struct WheelNotch {
+    ctrl: bool,
+    direction: f32,
 }
 
 /// Apply the frame's modified wheel notches to the brush settings; `true` when the
@@ -54,11 +60,6 @@ pub(super) fn apply_sculpt_wheel_settings(
         }
     }
     true
-}
-
-struct WheelNotch {
-    ctrl: bool,
-    direction: f32,
 }
 
 /// Claim and translate modified wheel input once per egui frame. A repeated pass in

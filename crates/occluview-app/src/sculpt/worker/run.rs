@@ -2,7 +2,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 
-use crate::sculpt::sculpt_tool::{DabFailure, DabOutcome, SculptSession};
+use crate::sculpt::tool::{DabFailure, DabOutcome, SculptSession};
 
 use super::queue::SculptCommandQueue;
 use super::{DabDispatchClock, SculptCommand, SculptCompletion, SculptFailure, WorkerState};

@@ -139,11 +139,11 @@ impl PersistenceState {
             self.sculpt_settings_dirty_since = None;
             return;
         }
-        let radii = crate::sculpt::sculpt_tool::SculptTip::ALL
+        let radii = crate::sculpt::tool::SculptTip::ALL
             .map(|tip| super::overlay::sculpt_radius_mm(ctx, scene_key, tip));
         let strengths = [
-            crate::sculpt::sculpt_tool::SculptToolKind::AddRemove,
-            crate::sculpt::sculpt_tool::SculptToolKind::Smooth,
+            crate::sculpt::tool::SculptToolKind::AddRemove,
+            crate::sculpt::tool::SculptToolKind::Smooth,
         ]
         .map(|kind| crate::mesh_editor::overlay::sculpt_strength(ctx, scene_key, kind));
         let tip = crate::mesh_editor::overlay::sculpt_tip(ctx, scene_key);
@@ -297,7 +297,7 @@ mod tests {
         crate::mesh_editor::overlay::set_sculpt_tip(
             &ctx,
             crate::app::workspace::id::SceneKey::INITIAL,
-            crate::sculpt::sculpt_tool::SculptTip::Cylinder,
+            crate::sculpt::tool::SculptTip::Cylinder,
         );
         crate::mesh_editor::overlay::set_sculpt_radius_share(
             &ctx,
@@ -310,7 +310,7 @@ mod tests {
 
         assert_eq!(
             persistence.settings.last_sculpt_tip,
-            crate::sculpt::sculpt_tool::SculptTip::Cylinder
+            crate::sculpt::tool::SculptTip::Cylinder
         );
         assert_eq!(
             persistence.settings.sculpt_radius_share.map(f32::to_bits),
@@ -321,17 +321,17 @@ mod tests {
             crate::mesh_editor::overlay::sculpt_radius_mm(
                 &ctx,
                 crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Ball,
+                crate::sculpt::tool::SculptTip::Ball,
             ),
             crate::mesh_editor::overlay::sculpt_radius_mm(
                 &ctx,
                 crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Knife,
+                crate::sculpt::tool::SculptTip::Knife,
             ),
             crate::mesh_editor::overlay::sculpt_radius_mm(
                 &ctx,
                 crate::app::workspace::id::SceneKey::INITIAL,
-                crate::sculpt::sculpt_tool::SculptTip::Cylinder,
+                crate::sculpt::tool::SculptTip::Cylinder,
             ),
         ];
         assert_eq!(

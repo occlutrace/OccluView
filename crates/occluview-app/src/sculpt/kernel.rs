@@ -13,7 +13,7 @@ use occluview_render::{SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate
 use occluview_sculpt::Dab;
 use occluview_sculpt::{BrushMode as KernelMode, SculptRayConstraints, SculptSession, TipStamp};
 
-use crate::sculpt::sculpt_tool::SculptTip;
+use crate::sculpt::tool::SculptTip;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum BrushMode {

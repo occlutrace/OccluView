@@ -14,9 +14,9 @@ use occluview_render::PreparedSceneTopology;
 
 use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
-use crate::sculpt::sculpt_kernel::{BrushSession, BrushStroke};
-use crate::sculpt::sculpt_tool::{SculptSession, StrokeState};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushSession, BrushStroke};
+use crate::sculpt::tool::{SculptSession, StrokeState};
+use crate::sculpt::worker::SculptWorker;
 
 pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();

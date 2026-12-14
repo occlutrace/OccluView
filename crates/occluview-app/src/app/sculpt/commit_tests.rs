@@ -17,9 +17,9 @@ use occluview_render::PreparedSceneTopology;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
-use crate::sculpt::sculpt_tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
+use crate::sculpt::tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
+use crate::sculpt::worker::SculptWorker;
 
 use super::test_support::{densifying_stroke, layer_mesh};
 

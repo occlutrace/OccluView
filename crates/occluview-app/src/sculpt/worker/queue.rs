@@ -4,11 +4,11 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use glam::DVec3;
 
-use crate::sculpt::sculpt_kernel::BrushRayStep;
+use crate::sculpt::kernel::BrushRayStep;
 #[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
-use crate::sculpt::sculpt_tool::SculptTip;
+use crate::sculpt::tool::SculptTip;
 
 use super::{
     record_failure, same_brush_and_clip, same_ray, SculptCommand, SculptFailure,

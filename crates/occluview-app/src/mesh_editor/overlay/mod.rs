@@ -6,7 +6,7 @@ use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
 
-use crate::sculpt::sculpt_tool::SculptToolKind;
+use crate::sculpt::tool::SculptToolKind;
 
 use super::settings::{close_holes_limit_id, scoped_id, sculpt_strength_id};
 pub(crate) use super::settings::{
@@ -176,7 +176,7 @@ mod tests {
         set_sculpt_tip, CLOSE_HOLES_LIMIT_DEFAULT_MM,
     };
     use crate::app::workspace::id::SceneKey;
-    use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
+    use crate::sculpt::tool::{SculptTip, SculptToolKind};
     use eframe::egui;
 
     fn panel_frame(

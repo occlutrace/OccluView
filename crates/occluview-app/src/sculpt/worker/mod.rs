@@ -14,12 +14,12 @@ use glam::{Affine3A, DVec3, Vec3};
 use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
-use crate::sculpt::sculpt_kernel::BrushRayStep;
+use crate::sculpt::kernel::BrushRayStep;
 #[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
-use crate::sculpt::sculpt_tool::SculptSession;
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::tool::SculptSession;
 #[cfg(test)]
-use crate::sculpt::sculpt_tool::SculptTip;
+use crate::sculpt::tool::SculptTip;
 
 mod queue;
 mod run;
