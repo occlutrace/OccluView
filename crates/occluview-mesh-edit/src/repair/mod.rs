@@ -1,6 +1,7 @@
-//! "Repair mesh" pipeline: fixed pass order over a working copy.
-//! No vertex moves; rims over `tiny_hole_max_edges` stay open; an unchanged run
-//! returns an exact clone.
+//! "Repair mesh" pipeline: fixed pass order over a working copy: weld, drop
+//! degenerate and duplicate faces, split non-manifold edges and bowties, orient,
+//! drop debris components, fill rim holes. No vertex moves; rims over
+//! `tiny_hole_max_edges` stay open; an unchanged run returns an exact clone.
 
 use glam::DVec3;
 
@@ -29,7 +30,7 @@ pub struct RepairOptions {
     pub weld_epsilon: f32,
     /// Merge only bit-identical positions instead of quantizing by `weld_epsilon`.
     pub exact_weld_only: bool,
-    /// Largest rim, in edges, that gets filled; larger rims stay open.
+    /// Largest rim, in edges, that gets filled; larger rims stay open. A fill run applies it as `MeshEditOptions::max_boundary_loop`.
     pub tiny_hole_max_edges: usize,
     /// Debris test: face count below this fraction of the largest component.
     pub debris_face_fraction: f32,
@@ -103,7 +104,7 @@ pub struct RepairReport {
     pub split_nonmanifold_edges: usize,
     /// Vertices split into separate edge-connected fans.
     pub split_bowtie_vertices: usize,
-    /// Triangles whose winding was reversed.
+    /// Triangles the orientation pass flagged for reversal; a closed component flipped as a whole is counted in `flipped_components`.
     pub reoriented_triangles: usize,
     /// Closed components flipped as a whole to face outward.
     pub flipped_components: usize,
@@ -113,7 +114,7 @@ pub struct RepairReport {
     pub removed_debris_triangles: usize,
     /// Boundary rims closed by filling.
     pub filled_holes: usize,
-    /// Rims left open for exceeding the edge cap or touching the scan border.
+    /// Rims left open because their edge count exceeds `tiny_hole_max_edges`; a rim whose cap is refused is reported as a `DegenerateGeometry` warning instead.
     pub open_rims_left: usize,
     /// Vertices removed because no triangle referenced them.
     pub removed_unreferenced_vertices: usize,
@@ -122,7 +123,7 @@ pub struct RepairReport {
 }
 
 impl RepairReport {
-    /// True when any pass changed geometry; warnings alone do not count.
+    /// True when any pass changed the mesh; warnings alone do not count.
     #[must_use]
     pub fn changed_content(&self) -> bool {
         self.welded_vertices > 0

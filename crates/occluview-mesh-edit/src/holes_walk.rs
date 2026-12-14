@@ -1,12 +1,16 @@
-//! Boundary-loop discovery and planar ear-clip capping; orchestration stays in
-//! `holes.rs`.
+//! Boundary-edge ownership, boundary maps and rim walking over validated triangle
+//! indices, including splitting of rims that touch themselves at coincident
+//! positions. Caps are built by `holes_earclip` and `cap_emit`; orchestration
+//! stays in `holes.rs`.
 
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
 use std::collections::{HashMap, HashSet};
 
+/// Boundary successor map: vertex to the next rim vertex, kept for vertices with one boundary edge in and one out.
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
+/// Directed edge to owning triangle, sorted by packed key. A directed edge used by duplicate faces keeps the highest triangle index.
 pub(crate) struct DirectedEdgeOwners {
     edges: Vec<(u64, u32)>,
 }
@@ -60,12 +64,16 @@ impl DirectedEdgeOwners {
     }
 }
 
+/// One boundary walk: a closed `Rim`, or an `Open` chain that stopped at a vertex already walked or without a successor.
 pub(crate) enum BoundaryWalk {
+    /// Closed chain, one entry per rim vertex in walk order.
     Rim(Vec<usize>),
+    /// Vertices walked before the stop, and the vertex where the walk stopped.
     Open { path: Vec<usize>, stopped_at: usize },
 }
 
-/// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`.
+/// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`;
+/// a chain that dead-ends or meets a walked vertex is `Open`.
 pub(crate) fn walk_boundary_loop(
     start: usize,
     next_boundary_vertex: &BoundaryNextMap,
@@ -105,7 +113,7 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a rim at two indices with identical positions, so overlapping rims cap separately.
+/// Split a rim at pairs of bit-identical positions until none is left, so overlapping rims cap separately; the parts come back sorted by their first vertex.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
@@ -130,7 +138,7 @@ pub(crate) fn split_loop_at_coincident_positions(
     finished
 }
 
-/// Lexicographically smallest pair with identical positions and 3+ edges on both sides.
+/// Lexicographically smallest pair of bit-identical positions that leaves 3+ edges on both sides; loops under 6 vertices yield none.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -175,6 +183,7 @@ fn first_valid_coincident_pair(
     best
 }
 
+/// Boundary successors, directed-edge owners, and the sorted, deduplicated start vertices of the boundary edges.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {
@@ -219,8 +228,6 @@ fn triangle_vertices_as_usize(
         vertex_index(triangle[2], triangle_index * 3 + 2)?,
     ])
 }
-
-pub(crate) use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
 
 #[cfg(test)]
 mod tests {
