@@ -125,7 +125,7 @@ impl RecentFiles {
         self.push_paths(&[path.into()]);
     }
 
-    /// Move the group to the front, drop an identical group, and truncate to the limit.
+    /// Move the group to the front, drop an identical group, truncate to the limit; empty paths are ignored.
     pub(crate) fn push_paths(&mut self, paths: &[PathBuf]) {
         let Some(entry) = RecentEntry::from_paths(paths) else {
             return;

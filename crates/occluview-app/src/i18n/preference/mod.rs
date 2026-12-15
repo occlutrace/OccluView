@@ -1,5 +1,6 @@
-//! Versioned atomic sidecar for the manual UI language preference, stored outside
-//! `settings.json` so an older binary cannot drop it. Corruption degrades to `Auto`.
+//! Versioned sidecar for the manual UI language preference, written to a
+//! temporary file and renamed into place, and stored outside `settings.json` so
+//! an older binary cannot drop it. Corruption degrades to `Auto`.
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -8,14 +9,14 @@ use std::path::Path;
 
 use super::tags;
 
-pub(crate) const SIDECAR_FILE: &str = "ui-language-preference.json";
-pub(crate) const SIDECAR_SCHEMA_VERSION: u32 = 1;
+const SIDECAR_FILE: &str = "ui-language-preference.json";
+const SIDECAR_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum UiLanguagePreference {
     /// Resolve from the OS preferred-language list.
     Auto,
-    /// Manual choice, canonical BCP-47; always beats `Auto`.
+    /// Manual choice from the resolver's known tags; takes precedence over `Auto`.
     Explicit(&'static str),
 }
 
@@ -44,7 +45,7 @@ struct SidecarDocument {
 }
 
 /// Load the preference; any problem falls back to `Auto` with a diagnostic.
-pub(crate) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDiagnostic>) {
+pub(super) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDiagnostic>) {
     let path = state_dir.join(SIDECAR_FILE);
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
@@ -91,7 +92,7 @@ pub(crate) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDia
     }
 }
 
-/// Persist the preference atomically; refuses an invalid explicit tag.
+/// Write the preference through a temporary file and rename; refuses an invalid explicit tag.
 pub(crate) fn save(state_dir: &Path, preference: &UiLanguagePreference) -> Result<()> {
     let value: &str = match preference {
         UiLanguagePreference::Auto => "auto",
@@ -129,7 +130,7 @@ pub(crate) fn save(state_dir: &Path, preference: &UiLanguagePreference) -> Resul
 /// Keep the corrupt file for diagnosis; failures here are non-fatal.
 fn quarantine_corrupt(path: &Path) {
     let backup = path.with_extension("json.bak");
-    // `rename` fails on Windows when the target exists; drop the stale backup.
+    // Drop a stale backup before renaming the corrupt sidecar into place.
     let _ = std::fs::remove_file(&backup);
     let _ = std::fs::rename(path, &backup);
 }
