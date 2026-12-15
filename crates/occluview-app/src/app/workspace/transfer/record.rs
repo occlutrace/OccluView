@@ -54,6 +54,7 @@ pub(super) struct TransferIntent<'a> {
 }
 
 impl DocumentDraft {
+    /// Snapshots `document` into a draft with reconciled layer paths and layer state.
     pub(super) fn from_document(document: &DocumentState) -> Self {
         let was_uninitialized = document.scene.is_none();
         let scene = document
@@ -73,6 +74,7 @@ impl DocumentDraft {
         }
     }
 
+    /// Writes the draft into `document`; an empty draft becomes no scene when `restore_uninitialized`.
     pub(super) fn install_into(self, document: &mut DocumentState, restore_uninitialized: bool) {
         let keep_none = restore_uninitialized && self.scene.meshes().is_empty();
         document.scene = if keep_none {
