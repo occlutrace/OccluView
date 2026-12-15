@@ -312,17 +312,8 @@ impl OccluViewApp {
                     .locale
                     .tr(crate::i18n::message_id!("workspace-stale-target"))
             })?;
-        match self.workspace.input.request_activation(target) {
-            crate::app::workspace::input::ActivationResult::DeferredUntilInputIdle
-            | crate::app::workspace::input::ActivationResult::IgnoredWhileInputFenced => {
-                Err(self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("workspace-wait-gesture")))
-            }
-            crate::app::workspace::input::ActivationResult::Activated
-            | crate::app::workspace::input::ActivationResult::Unchanged => Ok(()),
-        }
+        let _ = self.workspace.input.request_activation(target);
+        Ok(())
     }
 
     fn scene_name(&self, key: SceneKey) -> Option<String> {

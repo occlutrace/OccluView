@@ -181,3 +181,32 @@ fn shift_f6_cycles_focus_to_the_previous_scene() {
 
     assert_eq!(app.workspace.input.active().scene, third);
 }
+
+#[test]
+fn default_split_uses_the_first_two_scenes_or_a_single_pane() {
+    use super::state::{SceneSession, WorkspaceState};
+    use crate::app::workspace::layout::DEFAULT_RATIO;
+
+    let mut workspace = WorkspaceState::new(None, "first".to_owned());
+    let first = workspace.scenes[0].pane;
+    assert_eq!(workspace.default_split(), WorkspaceLayout::single(first));
+
+    let key = workspace.ids.allocate_scene().expect("second scene key");
+    let pane = workspace.ids.allocate_pane_id().expect("second pane key");
+    let session = SceneSession::new(key, pane, "second".to_owned(), None, &workspace.history);
+    workspace.scenes.push(session);
+    assert_eq!(
+        workspace.default_split(),
+        WorkspaceLayout::SideBySide {
+            left: first,
+            right: pane,
+            ratio: DEFAULT_RATIO,
+        }
+    );
+
+    workspace.scenes.clear();
+    assert_eq!(
+        workspace.default_split(),
+        WorkspaceLayout::single(PaneId::INITIAL)
+    );
+}
