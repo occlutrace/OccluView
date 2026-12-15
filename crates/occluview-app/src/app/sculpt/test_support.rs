@@ -1,5 +1,4 @@
 //! Fixtures shared by the sculpt app tests.
-#![allow(clippy::expect_used)]
 
 use std::collections::VecDeque;
 use std::sync::{Arc, RwLock};
