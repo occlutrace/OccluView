@@ -1,7 +1,7 @@
 use occluview_core::MeshKind;
 
-use super::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
-use super::{PreparedScene, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate};
+use super::scene_types::ContactPaintSource;
+use super::{PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate};
 use crate::contact_texture::GpuContactMaterial;
 use crate::gpu::GpuMesh;
 use crate::pipeline::Renderer;
@@ -9,6 +9,30 @@ use crate::texture::GpuTexture;
 
 pub(super) mod draw;
 mod sculpt_io;
+
+/// Multi-mesh scene uploaded once to GPU memory.
+pub struct PreparedScene {
+    entries: Vec<PreparedSceneEntry>,
+}
+
+/// GPU buffers and draw state for one prepared layer.
+struct PreparedSceneEntry {
+    mesh: GpuMesh,
+    uniform_buffer: wgpu::Buffer,
+    mesh_bind_group: wgpu::BindGroup,
+    texture: Option<GpuTexture>,
+    contact: Option<EntryContact>,
+    kind: MeshKind,
+    topology: PreparedSceneTopology,
+    opacity: f32,
+    visible: bool,
+    wireframe: bool,
+}
+
+struct EntryContact {
+    material: GpuContactMaterial,
+    revision: u64,
+}
 
 impl EntryContact {
     fn upload(

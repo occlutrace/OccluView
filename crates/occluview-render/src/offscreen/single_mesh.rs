@@ -151,7 +151,7 @@ impl Offscreen {
         spec: ThumbnailSpec,
         deadline: RenderDeadline,
     ) -> Result<Vec<u8>, RenderError> {
-        let bbox = mesh.bbox_uncached();
+        let bbox = mesh.bbox();
         let camera = cut_view_camera(&cut.plane, bbox);
         // Twice the half diagonal covers the cross-section for any plane through the bounds.
         let half_extent = bbox.half_diagonal() * 2.0;
@@ -388,7 +388,7 @@ impl Offscreen {
     ) {
         let (cap_verts, cap_indices) = cap_quad(
             &cut.plane,
-            mesh.bbox_uncached().center().to_array(),
+            mesh.bbox().center().to_array(),
             half_extent,
         );
         let cap_vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {

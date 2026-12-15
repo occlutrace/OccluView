@@ -361,3 +361,22 @@ fn render_cut_view_end_to_end() {
         .count();
     assert!(cap_pixels > 0, "render_cut_view produced no red cap pixels: {cap_pixels}");
 }
+
+#[test]
+fn cut_view_reads_bounds_through_the_mesh_cache() {
+    let _gpu = gpu_test_lock();
+    let cube = closed_cube_mesh();
+    let cold = cube
+        .with_sculpted_vertices_uncached(cube.vertices().to_vec())
+        .expect("cold cube");
+    assert!(!cold.bbox_is_cached());
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    pollster::block_on(offscreen.render_cut_view_with_deadline(
+        &cold,
+        &green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0)),
+        dark_thumbnail_spec(),
+        test_render_deadline(),
+    ))
+    .expect("cut view");
+    assert!(cold.bbox_is_cached());
+}
