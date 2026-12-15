@@ -3,9 +3,10 @@
 
 use eframe::egui::Pos2;
 
+/// Minimum captured points before the outline can close.
 pub(crate) const MIN_LASSO_POINTS: usize = 3;
 
-/// Pressing this close (screen px) to the first point closes the outline.
+/// Close-press radius around the first point, in screen px.
 const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
 
 /// Minimum cursor travel between samples and presses, in screen px.
@@ -24,20 +25,24 @@ pub(crate) struct LassoFrameInput {
     pub over_viewport: bool,
     /// Press position on a press frame, else the cursor.
     pub pointer_pos: Option<Pos2>,
-    /// First captured point, if any. Pressing near it closes the outline.
+    /// First captured point, if any.
     pub first_point: Option<Pos2>,
     pub last_point: Option<Pos2>,
     pub point_count: usize,
 }
 
+/// One frame's decision for the lasso outline.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LassoEvent {
     /// Append an explicit vertex, creating the outline if none exists.
     AddPoint(Pos2),
     /// Append a freehand sample from a drag.
     Sample(Pos2),
+    /// Finish the outline with the captured points.
     Close,
+    /// Discard the active outline.
     Drop,
+    /// Leave the outline unchanged.
     None,
 }
 
@@ -152,6 +157,16 @@ mod tests {
             down: true,
             pointer_pos: Some(pos2(101.0, 100.0)),
             ..frame(&[pos2(100.0, 100.0)])
+        };
+        assert_eq!(decide(&input), LassoEvent::None);
+    }
+
+    #[test]
+    fn freehand_drag_without_an_outline_is_ignored() {
+        let input = LassoFrameInput {
+            down: true,
+            pointer_pos: Some(pos2(10.0, 10.0)),
+            ..frame(&[])
         };
         assert_eq!(decide(&input), LassoEvent::None);
     }

@@ -1,4 +1,4 @@
-//! Operator-facing controls catalogue and the contextual hint line. Gesture
+//! Operator-facing controls catalog and the contextual hint line. Gesture
 //! strings document input; they do not route it.
 
 use crate::app_settings::ScrollBehavior;

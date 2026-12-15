@@ -1,5 +1,6 @@
 //! Scale-bar math for rendered mesh views.
 
+use crate::app_settings::UnitDisplay;
 use crate::i18n::catalog::NumberFormat;
 
 /// Chosen bar length in millimeters and its rendered width at the current scale.
@@ -33,16 +34,16 @@ impl ScaleBar {
     #[must_use]
     pub(crate) fn label(
         self,
-        unit: crate::app_settings::UnitDisplay,
+        unit: UnitDisplay,
         number_format: NumberFormat,
     ) -> String {
         match unit {
-            crate::app_settings::UnitDisplay::Millimeters => {
+            UnitDisplay::Millimeters => {
                 let length = f64::from(self.length_mm);
                 let mm = number_format.decimal(length, decimal_places(length, 0));
                 format!("{mm} mm")
             }
-            crate::app_settings::UnitDisplay::Inches => {
+            UnitDisplay::Inches => {
                 let length = f64::from(self.length_mm) / 25.4;
                 let inches = number_format.decimal(length, decimal_places(length, 2));
                 format!("{inches} in")
@@ -110,14 +111,14 @@ mod tests {
         assert!((bar.width_px - 128.0).abs() < 0.01);
         assert_eq!(
             bar.label(
-                crate::app_settings::UnitDisplay::Millimeters,
+                UnitDisplay::Millimeters,
                 NumberFormat::for_tag("en"),
             ),
             "20 mm"
         );
         assert_eq!(
             bar.label(
-                crate::app_settings::UnitDisplay::Inches,
+                UnitDisplay::Inches,
                 NumberFormat::for_tag("en"),
             ),
             "0.79 in"
@@ -127,6 +128,8 @@ mod tests {
     #[test]
     fn returns_none_for_invalid_dimensions() {
         assert!(ScaleBar::for_mm_per_px(0.0).is_none());
+        assert!(ScaleBar::for_mm_per_px(-1.0).is_none());
+        assert!(ScaleBar::for_mm_per_px(f32::NEG_INFINITY).is_none());
         assert!(ScaleBar::for_mm_per_px(f32::INFINITY).is_none());
         assert!(ScaleBar::for_mm_per_px(f32::NAN).is_none());
     }
@@ -139,7 +142,7 @@ mod tests {
         assert!((bar.width_px - 128.0).abs() < 0.01);
         assert_eq!(
             bar.label(
-                crate::app_settings::UnitDisplay::Millimeters,
+                UnitDisplay::Millimeters,
                 NumberFormat::for_tag("en"),
             ),
             "1 mm"
@@ -153,14 +156,14 @@ mod tests {
         for (tag, mm, inches) in [("en", "0.1 mm", "0.004 in"), ("de", "0,1 mm", "0,004 in")] {
             assert_eq!(
                 bar.label(
-                    crate::app_settings::UnitDisplay::Millimeters,
+                    UnitDisplay::Millimeters,
                     NumberFormat::for_tag(tag)
                 ),
                 mm
             );
             assert_eq!(
                 bar.label(
-                    crate::app_settings::UnitDisplay::Inches,
+                    UnitDisplay::Inches,
                     NumberFormat::for_tag(tag)
                 ),
                 inches
@@ -176,7 +179,7 @@ mod tests {
         assert!((bar.width_px - 102.4).abs() < 0.01);
         assert_eq!(
             bar.label(
-                crate::app_settings::UnitDisplay::Millimeters,
+                UnitDisplay::Millimeters,
                 NumberFormat::for_tag("en"),
             ),
             "100 mm"

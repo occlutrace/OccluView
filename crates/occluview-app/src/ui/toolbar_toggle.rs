@@ -63,10 +63,11 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
         tooltip,
         compact,
     } = control;
+    let tokens = ui_theme::ThemeTokens::from_ui(ui);
     let ink = if !enabled {
         ui.visuals().weak_text_color()
     } else if active {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        tokens.accent()
     } else {
         ui.visuals().widgets.inactive.fg_stroke.color
     };
@@ -91,15 +92,15 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
     let (rect, response) = ui.allocate_exact_size(size, sense);
     let painter = ui.painter();
     if active {
-        painter.rect_filled(rect, 4.0, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
+        painter.rect_filled(rect, 4.0, tokens.accent().gamma_multiply(0.16));
         painter.rect_stroke(
             rect,
             4.0,
-            egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.75)),
+            egui::Stroke::new(1.0_f32, tokens.accent().gamma_multiply(0.75)),
             egui::StrokeKind::Middle,
         );
     } else if enabled && response.hovered() {
-        painter.rect_filled(rect, 4.0, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.10));
+        painter.rect_filled(rect, 4.0, tokens.accent().gamma_multiply(0.10));
     }
     let icon_rect = egui::Rect::from_center_size(
         egui::pos2(rect.left() + 7.0 + icon_side * 0.5, rect.center().y),

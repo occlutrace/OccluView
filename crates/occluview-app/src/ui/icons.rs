@@ -433,4 +433,19 @@ mod tests {
             "the second context must allocate its own texture"
         );
     }
+
+    #[test]
+    fn texture_cache_reuses_the_handle_for_equal_inputs() {
+        let ctx = egui::Context::default();
+        let color = egui::Color32::from_rgb(37, 91, 143);
+        let first = texture(&ctx, AppIcon::Globe, 19.0, color);
+        let allocated = ctx.tex_manager().read().num_allocated();
+        let second = texture(&ctx, AppIcon::Globe, 19.0, color);
+        assert!(first.id() == second.id(), "cache miss created a second texture");
+        assert_eq!(
+            ctx.tex_manager().read().num_allocated(),
+            allocated,
+            "cache hit must not allocate a texture"
+        );
+    }
 }
