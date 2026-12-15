@@ -6,7 +6,7 @@ use glam::DAffine3;
 
 use occluview_align::{AlignmentInput, MeshInput, Soup};
 
-/// Safety wall allowance for correctness searches in the alignment tests.
+/// Wall-clock limit for correctness searches in the alignment tests.
 pub const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 /// Request with identity world transforms, moving revision 1, fixed revision 2, and no landmarks or seeds.
