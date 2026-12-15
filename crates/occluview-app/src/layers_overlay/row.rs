@@ -1,10 +1,13 @@
 use eframe::egui;
 use occluview_core::SceneMeshId;
 
+use crate::i18n::{message_id, LocaleManager};
 use crate::layer_actions::{
     tint_matches, LayerContextAction, LayerContextRequest, LAYER_OVERLAY_TINT_PRESETS,
     LAYER_TINT_PRESETS,
 };
+use crate::ui::accessibility;
+use crate::ui::icons::{self, AppIcon};
 use crate::ui::ui_theme;
 
 use super::color::color32_from_tint;
@@ -76,7 +79,7 @@ pub(super) fn show_layer_row(
     context_request: &mut Option<LayerContextRequest>,
     scene_tabs: Option<&LayerSceneTabs<'_>>,
     scene_action: &mut Option<LayerOverlaySceneAction>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> LayerRowInteraction {
     let mut changed = false;
     let mut visible = state.visible;
@@ -152,10 +155,10 @@ pub(super) fn show_layer_row(
     );
     let row_actions_label = format!(
         "{}: {}",
-        locale.tr(crate::i18n::message_id!("layers-title")),
+        locale.tr(message_id!("layers-title")),
         view.label
     );
-    crate::ui::accessibility::button(&row_hit, &row_actions_label, true, None);
+    accessibility::button(&row_hit, &row_actions_label, true, None);
 
     let mut focused_layer_id = None;
     let mut drag_started = false;
@@ -172,13 +175,13 @@ pub(super) fn show_layer_row(
                 egui::vec2(LAYER_ROW_EYE_WIDTH_PX, LAYER_ROW_CONTROL_HEIGHT_PX),
                 egui::Sense::click(),
             );
-            crate::ui::icons::paint(
+            icons::paint(
                 ui.painter(),
                 eye_rect,
                 if visible {
-                    crate::ui::icons::AppIcon::Eye
+                    AppIcon::Eye
                 } else {
-                    crate::ui::icons::AppIcon::EyeOff
+                    AppIcon::EyeOff
                 },
                 if visible {
                     ui_theme::ThemeTokens::from_ui(ui).text()
@@ -187,12 +190,12 @@ pub(super) fn show_layer_row(
                 },
             );
             let eye_hint = if visible {
-                locale.tr(crate::i18n::message_id!("layers-row-hide"))
+                locale.tr(message_id!("layers-row-hide"))
             } else {
-                locale.tr(crate::i18n::message_id!("layers-row-show"))
+                locale.tr(message_id!("layers-row-show"))
             };
             let eye_label = format!("{eye_hint}: {}", view.label);
-            crate::ui::accessibility::button(&eye_response, &eye_label, true, Some(visible));
+            accessibility::button(&eye_response, &eye_label, true, Some(visible));
             let eye_response = eye_response.on_hover_text(eye_hint);
             if eye_response.clicked() {
                 visible = !visible;
@@ -210,7 +213,7 @@ pub(super) fn show_layer_row(
                         egui::RichText::new("?")
                             .color(ui_theme::ThemeTokens::from_ui(ui).warning()),
                     ),
-                ).on_hover_text(locale.tr(crate::i18n::message_id!("layer-units-unverified")));
+                ).on_hover_text(locale.tr(message_id!("layer-units-unverified")));
             }
             let label_width = (layer_name_width(row_width) - warning_width).max(0.0);
             let label = egui::Label::new(
@@ -237,14 +240,14 @@ pub(super) fn show_layer_row(
             } else {
                 label_response
             };
-            crate::ui::accessibility::button(&label_response, view.label, true, Some(view.focused));
+            accessibility::button(&label_response, view.label, true, Some(view.focused));
             focused_layer_id = label_response.clicked().then_some(view.layer_id);
             // Primary only: a secondary drag would arm a drag with no release.
             drag_started = label_response.drag_started_by(egui::PointerButton::Primary);
             let label_response = match (view.hover, scene_tabs.is_some()) {
                 (Some(hover), true) => label_response.on_hover_text(format!(
                     "{hover}\n{}",
-                    locale.tr(crate::i18n::message_id!("layers-row-drag-hint"))
+                    locale.tr(message_id!("layers-row-drag-hint"))
                 )),
                 (Some(hover), false) => label_response.on_hover_text(hover),
                 (None, _) => label_response,
@@ -265,13 +268,13 @@ pub(super) fn show_layer_row(
                     )
                 })
                 .inner
-                .on_hover_text(locale.tr(crate::i18n::message_id!("layers-row-opacity")));
+                .on_hover_text(locale.tr(message_id!("layers-row-opacity")));
             let opacity_label = format!(
                 "{}: {}",
-                locale.tr(crate::i18n::message_id!("layers-row-opacity")),
+                locale.tr(message_id!("layers-row-opacity")),
                 view.label
             );
-            crate::ui::accessibility::slider(
+            accessibility::slider(
                 &slider_response,
                 &opacity_label,
                 state.visible,
@@ -297,10 +300,10 @@ pub(super) fn show_layer_row(
                 egui::vec2(LAYER_ROW_REMOVE_WIDTH_PX, LAYER_ROW_CONTROL_HEIGHT_PX),
                 egui::Sense::click(),
             );
-            crate::ui::icons::paint(
+            icons::paint(
                 ui.painter(),
                 remove_rect,
-                crate::ui::icons::AppIcon::Close,
+                AppIcon::Close,
                 if remove_response.hovered() {
                     ui_theme::ThemeTokens::from_ui(ui).accent()
                 } else {
@@ -309,12 +312,12 @@ pub(super) fn show_layer_row(
             );
             let remove_label = format!(
                 "{}: {}",
-                locale.tr(crate::i18n::message_id!("layers-row-remove")),
+                locale.tr(message_id!("layers-row-remove")),
                 view.label
             );
-            crate::ui::accessibility::button(&remove_response, &remove_label, true, None);
+            accessibility::button(&remove_response, &remove_label, true, None);
             let remove_response = remove_response
-                .on_hover_text(locale.tr(crate::i18n::message_id!("layers-row-remove")));
+                .on_hover_text(locale.tr(message_id!("layers-row-remove")));
             if remove_response.clicked() {
                 *context_request = Some(LayerContextRequest {
                     index: view.index,
@@ -350,7 +353,7 @@ fn tint_swatch(
     view: &LayerRowIds<'_>,
     enabled: bool,
     tint: &mut [f32; 4],
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> (bool, egui::Response) {
     let mut changed = false;
     let swatch = egui::Button::new("")
@@ -366,11 +369,11 @@ fn tint_swatch(
         .inner;
     let tint_label = format!(
         "{}: {}",
-        locale.tr(crate::i18n::message_id!("tint-choose")),
+        locale.tr(message_id!("tint-choose")),
         view.label
     );
-    crate::ui::accessibility::button(&response, &tint_label, enabled, None);
-    let response = response.on_hover_text(locale.tr(crate::i18n::message_id!("tint-choose")));
+    accessibility::button(&response, &tint_label, enabled, None);
+    let response = response.on_hover_text(locale.tr(message_id!("tint-choose")));
 
     let popup_id = ui.make_persistent_id(("layer_tint_palette", view.layer_id));
     egui::Popup::from_toggle_button_response(&response)
@@ -388,11 +391,11 @@ fn tint_swatch(
                     // Two groups: the model shades are close neighbors.
                     for (heading_key, presets) in [
                         (
-                            crate::i18n::message_id!("tint-group-model"),
+                            message_id!("tint-group-model"),
                             LAYER_TINT_PRESETS.as_slice(),
                         ),
                         (
-                            crate::i18n::message_id!("tint-group-overlays"),
+                            message_id!("tint-group-overlays"),
                             LAYER_OVERLAY_TINT_PRESETS.as_slice(),
                         ),
                     ] {

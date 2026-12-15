@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use eframe::egui;
 use occluview_core::{Scene, SceneMeshId};
 
+use crate::i18n::{message_id, LocaleManager};
 use crate::layer_actions::LayerContextRequest;
+use crate::ui::accessibility;
 use crate::ui::ui_theme;
 
 pub(crate) use color::color32_from_tint;
@@ -127,7 +129,7 @@ pub(crate) fn show_panel(
     focused_layer_id: Option<SceneMeshId>,
     scene_tabs: Option<&LayerSceneTabs<'_>>,
     contacts: LayerContactRows<'_>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> LayerOverlayChanges {
     let layer_count = scene.meshes().len();
     let mut layer_edits = Vec::new();
@@ -146,7 +148,7 @@ pub(crate) fn show_panel(
             let overlay_inner_width = overlay_rect.width() - 20.0;
             ui.set_min_width(overlay_inner_width);
             ui.set_max_width(overlay_inner_width);
-            let title = locale.tr(crate::i18n::message_id!("layers-title"));
+            let title = locale.tr(message_id!("layers-title"));
             let (toggle_response, _, _) = collapsing_state
                 .show_header(ui, |ui| show_header(ui, layer_count, locale))
                 .body_unindented(|ui| {
@@ -221,7 +223,7 @@ pub(crate) fn show_panel(
                             }
                         });
                 });
-            crate::ui::accessibility::button(&toggle_response, &title, true, Some(expanded));
+            accessibility::button(&toggle_response, &title, true, Some(expanded));
 
             if let Some(scene_tabs) = scene_tabs {
                 let footer = show_scene_footer(ui, overlay_inner_width, scene_tabs, locale);
@@ -256,7 +258,7 @@ fn show_scene_footer(
     ui: &mut egui::Ui,
     inner_width: f32,
     scene_tabs: &LayerSceneTabs<'_>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> SceneFooterChanges {
     let mut changes = SceneFooterChanges {
         tab_rects: Vec::with_capacity(scene_tabs.scenes.len()),
@@ -294,11 +296,11 @@ fn show_scene_footer(
             )
             .truncate();
             let response = ui.add_sized([tab_width, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX], button);
-            crate::ui::accessibility::button(&response, tab.name, true, Some(selected));
+            accessibility::button(&response, tab.name, true, Some(selected));
             let response = response.on_hover_text(format!(
                 "{}\n{}",
                 tab.name,
-                locale.tr(crate::i18n::message_id!("workspace-middle-close-hint"))
+                locale.tr(message_id!("workspace-middle-close-hint"))
             ));
             if response.clicked_by(egui::PointerButton::Middle) {
                 changes.action = Some(LayerOverlaySceneAction::Close(tab.id));
@@ -310,12 +312,12 @@ fn show_scene_footer(
         }
 
         if has_create_button {
-            let label = locale.tr(crate::i18n::message_id!("workspace-scene-new"));
+            let label = locale.tr(message_id!("workspace-scene-new"));
             let response = ui.add_sized(
                 [plus_width, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX],
                 egui::Button::new(egui::RichText::new("+").size(15.0)),
             );
-            crate::ui::accessibility::button(&response, &label, true, None);
+            accessibility::button(&response, &label, true, None);
             let response = response.on_hover_text(&label);
             if response.clicked() {
                 changes.action = Some(LayerOverlaySceneAction::Create);
@@ -328,15 +330,15 @@ fn show_scene_footer(
     changes
 }
 
-fn show_header(ui: &mut egui::Ui, layer_count: usize, locale: &crate::i18n::LocaleManager) {
+fn show_header(ui: &mut egui::Ui, layer_count: usize, locale: &LocaleManager) {
     let count_text = locale.tr_plural(
-        crate::i18n::message_id!("layers-count"),
+        message_id!("layers-count"),
         &[],
         &[("count", layer_count)],
     );
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new(locale.tr(crate::i18n::message_id!("layers-title")))
+            egui::RichText::new(locale.tr(message_id!("layers-title")))
                 .color(ui_theme::ThemeTokens::from_ui(ui).text())
                 .size(12.0)
                 .strong(),
