@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui;
+
 use occluview_core::{Mesh, Scene, SceneMesh};
 
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
