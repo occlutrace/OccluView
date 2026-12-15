@@ -241,12 +241,7 @@ impl OccluViewApp {
             if let Some(created) = auto {
                 if !plan.retain_destination {
                     self.retain_scene_frame_until_next_pass(record.destination);
-                    self.workspace
-                        .scenes
-                        .retain(|scene| scene.key != record.destination);
-                    self.workspace.layout = created.previous_layout;
-                    self.workspace.saved_split = created.previous_saved_split;
-                    self.workspace.scene_tab_rects.clear();
+                    self.remove_auto_created_destination(Some(created), record.destination);
                 }
             }
             self.activate_scene(record.active_scene_before)?;
