@@ -1,5 +1,7 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
+use std::path::PathBuf;
+
 use super::align::drag::AlignDrag;
 use super::app_test_support::{
     delivered_load_for, named_scene, push_named_layer, scene_names_for_context, test_app,
@@ -9,6 +11,8 @@ use super::layer_export::PendingLayerExports;
 use super::workspace::commands::SplitSide;
 use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
+use crate::scene_loading::{PendingSceneLoad, SceneLoadRequest};
+use anyhow::Result;
 use glam::Affine3A;
 
 fn delivered_load_for_scene(

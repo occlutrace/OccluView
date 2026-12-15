@@ -75,7 +75,7 @@ pub(crate) struct OccluViewApp {
 }
 
 /// One scene's operations, borrowing their exact owner and shared services.
-pub(crate) struct SceneContext<'a> {
+pub(super) struct SceneContext<'a> {
     pub(super) scene_key: SceneKey,
     pub(super) key_epoch: &'a mut SceneEpoch,
     pub(super) preserve_on_transfer_undo: &'a mut bool,
@@ -228,7 +228,7 @@ impl OccluViewApp {
     }
 
     #[cfg(test)]
-    pub(crate) fn new_for_tests(repaint_ctx: egui::Context) -> Self {
+    pub(super) fn new_for_tests(repaint_ctx: egui::Context) -> Self {
         Self {
             workspace: WorkspaceState::new(None, "Scene 1".to_owned()),
             loader: LoadCoordinator::default(),
