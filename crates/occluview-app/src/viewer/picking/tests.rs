@@ -62,19 +62,7 @@ fn orbit_starts_on_the_first_sub_threshold_pointer_motion() {
 
 #[test]
 fn viewport_center_pick_hits_scene_surface() {
-    let camera = Camera {
-        target: Vec3::ZERO,
-        orbit_pivot: Vec3::ZERO,
-        distance: 100.0,
-        yaw: 0.0,
-        pitch: 0.0,
-        orientation: None,
-        projection: CameraProjection::Orthographic,
-        orthographic_height: 100.0,
-        fovy: 45.0_f32.to_radians(),
-        near: 0.1,
-        far: 10_000.0,
-    };
+    let camera = ortho_camera();
     let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
     let mesh_result = Mesh::new(
         Some("surface".into()),
@@ -103,19 +91,7 @@ fn viewport_center_pick_hits_scene_surface() {
 
 #[test]
 fn viewport_center_pick_can_return_editable_scene_hit_identity() {
-    let camera = Camera {
-        target: Vec3::ZERO,
-        orbit_pivot: Vec3::ZERO,
-        distance: 100.0,
-        yaw: 0.0,
-        pitch: 0.0,
-        orientation: None,
-        projection: CameraProjection::Orthographic,
-        orthographic_height: 100.0,
-        fovy: 45.0_f32.to_radians(),
-        near: 0.1,
-        far: 10_000.0,
-    };
+    let camera = ortho_camera();
     let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
     let mesh_result = Mesh::new(
         Some("surface".into()),

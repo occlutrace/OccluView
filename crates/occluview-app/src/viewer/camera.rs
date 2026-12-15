@@ -31,6 +31,20 @@ fn camera_studio_light_dir(cam: &Camera) -> Vec3 {
     (-forward + up * 0.32 + right * 0.22).normalize_or_zero()
 }
 
+/// Unit camera basis `(right, up, forward)`; `None` when an axis is non-finite or degenerate.
+pub(super) fn view_basis(camera: &Camera) -> Option<(Vec3, Vec3, Vec3)> {
+    let forward = camera.view_direction();
+    let up = camera.view_up();
+    let right = forward.cross(up).normalize_or_zero();
+    (forward.is_finite()
+        && up.is_finite()
+        && right.is_finite()
+        && forward.length_squared() > f32::EPSILON
+        && up.length_squared() > f32::EPSILON
+        && right.length_squared() > f32::EPSILON)
+        .then_some((right, up, forward))
+}
+
 /// GPU camera for `cam` at `aspect`, with the studio light direction.
 pub(crate) fn gpu_camera(cam: &Camera, aspect: f32) -> GpuCamera {
     GpuCamera::new(
@@ -75,5 +89,17 @@ mod tests {
 
         assert!(dir.is_finite());
         assert!((dir.length() - 1.0).abs() < 1e-5, "dir={dir}");
+        let turned = Camera {
+            yaw: 1.1,
+            ..camera
+        };
+        let turned_dir = camera_studio_light_dir(&turned);
+        assert!(turned_dir.is_finite());
+        assert!((turned_dir.length() - 1.0).abs() < 1e-5, "dir={turned_dir}");
+        assert!(turned_dir.dot(-turned.view_direction()) > 0.0);
+        assert!(
+            (turned_dir - dir).length() > 1e-3,
+            "a yawed camera must rotate the light direction: base={dir} turned={turned_dir}"
+        );
     }
 }

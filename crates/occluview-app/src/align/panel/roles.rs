@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
-use crate::ui::text::shorten_tail;
+use crate::ui::text_fit::shorten_tail;
 use crate::ui::ui_theme;
 
 /// Scan names for the role row; `implied` marks a guess from scene order.

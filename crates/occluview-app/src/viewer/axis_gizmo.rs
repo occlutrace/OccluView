@@ -190,7 +190,7 @@ fn axis_gizmo_markers(
     viewport: egui::Rect,
     avoid: Option<egui::Rect>,
 ) -> Option<(egui::Pos2, Vec<AxisGizmoMarker>)> {
-    let (right, up, forward) = axis_gizmo_basis(camera)?;
+    let (right, up, forward) = super::camera::view_basis(camera)?;
     let center = axis_gizmo_center(viewport, avoid);
     let eye_direction = -forward;
     let markers = CameraAxisView::ALL
@@ -245,19 +245,6 @@ fn axis_gizmo_center(viewport: egui::Rect, avoid: Option<egui::Rect>) -> egui::P
         (panel.top() - AXIS_GIZMO_GAP_PX - half).clamp(viewport.top() + inset_y, bottom_home)
     });
     egui::pos2(x, y)
-}
-
-fn axis_gizmo_basis(camera: &Camera) -> Option<(Vec3, Vec3, Vec3)> {
-    let forward = camera.view_direction();
-    let up = camera.view_up();
-    let right = forward.cross(up).normalize_or_zero();
-    (forward.is_finite()
-        && up.is_finite()
-        && right.is_finite()
-        && forward.length_squared() > f32::EPSILON
-        && up.length_squared() > f32::EPSILON
-        && right.length_squared() > f32::EPSILON)
-        .then_some((right, up, forward))
 }
 
 fn axis_gizmo_color(axis: CameraAxisView) -> egui::Color32 {

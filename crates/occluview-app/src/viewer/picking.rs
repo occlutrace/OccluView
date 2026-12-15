@@ -106,19 +106,12 @@ impl OrthoProjector {
             return None;
         }
         let eye = camera.eye();
-        let forward = camera.view_direction();
-        if !eye.is_finite() || !forward.is_finite() || forward.length_squared() <= f32::EPSILON {
+        if !eye.is_finite() {
             return None;
         }
-        let up = camera.view_up();
-        let right = forward.cross(up).normalize_or_zero();
-        if !right.is_finite()
-            || !up.is_finite()
-            || right.length_squared() <= f32::EPSILON
-            || up.length_squared() <= f32::EPSILON
-        {
+        let Some((right, up, forward)) = super::camera::view_basis(camera) else {
             return None;
-        }
+        };
         let half_height = camera.orthographic_height * 0.5;
         let half_width = half_height * (width / height);
         if !half_height.is_finite()

@@ -1,7 +1,9 @@
 use glam::{Affine3A, Quat, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 
-use super::{nearest_exit, probe_wall_thickness, ThicknessReading};
+use crate::measure::tool::ThicknessReading;
+
+use super::{nearest_exit, probe_wall_thickness};
 
 /// Cube corners and outward-wound faces spanning `[min, max]^3`.
 fn cube_parts(min: f32, max: f32, offset: u32) -> (Vec<Vertex>, Vec<u32>) {
@@ -193,4 +195,18 @@ fn scaled_shell_probe_reads_world_wall_thickness() {
         }
         ThicknessReading::Open => panic!("scaled shell must report a wall"),
     }
+}
+
+#[test]
+fn a_ten_micrometer_triangle_keeps_its_barycentric_weights() {
+    let weights = super::barycentric_weights(
+        Vec3::new(0.009, 0.0005, 0.0),
+        Vec3::ZERO,
+        Vec3::new(0.01, 0.0, 0.0),
+        Vec3::new(0.0, 0.01, 0.0),
+    );
+    assert!(
+        weights[1] > 0.89,
+        "point near the second corner must weight it most: {weights:?}"
+    );
 }

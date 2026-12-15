@@ -182,7 +182,7 @@ fn paint_antagonist_picker(
             ui,
             ui.available_width(),
             None,
-            &crate::ui::text::shorten_tail(name),
+            &crate::ui::text_fit::shorten_tail(name),
             !busy,
             false,
         )
