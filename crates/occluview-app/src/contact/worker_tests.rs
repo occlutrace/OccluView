@@ -258,6 +258,57 @@ fn a_panicking_worker_latches_a_failure_and_stops_looking_busy() {
 }
 
 #[test]
+fn a_poisoned_completion_lock_marks_the_worker_failed() {
+    let worker = ContactWorker::spawn();
+    let completions = Arc::clone(&worker.completions);
+    let _ = thread::spawn(move || {
+        let _held = completions.lock().expect("completion lock");
+        panic!("poison the completion queue");
+    })
+    .join();
+    assert!(
+        worker.completions.lock().is_err(),
+        "the completion lock must be poisoned"
+    );
+    let _ = worker.submit(make_job(&worker, 0, -0.1));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !worker.has_failed() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        worker.has_failed(),
+        "a poisoned completion lock must mark the worker failed"
+    );
+    assert!(
+        worker.submit(make_job(&worker, 0, -0.1)).is_none(),
+        "no new work may be queued for a dead worker"
+    );
+}
+
+#[test]
+fn a_poisoned_queue_lock_marks_the_worker_failed() {
+    let worker = ContactWorker::spawn_with(|_, _, _, _, _| {
+        thread::Builder::new()
+            .name("occluview-contacts-poison-test".into())
+            .spawn(|| {})
+    });
+    let queue = Arc::clone(&worker.queue);
+    let _ = thread::spawn(move || {
+        let _held = queue.state.lock().expect("queue lock");
+        panic!("poison the queue lock");
+    })
+    .join();
+    assert!(
+        !worker.is_busy(),
+        "a worker with a poisoned queue lock is not busy"
+    );
+    assert!(
+        worker.has_failed(),
+        "a poisoned queue lock must mark the worker failed"
+    );
+}
+
+#[test]
 fn a_generation_bump_discards_in_flight_work() {
     let worker = ContactWorker::spawn();
     let _ = worker.submit(make_job(&worker, 0, -0.1));
@@ -299,7 +350,7 @@ fn dropping_the_worker_stops_it_cleanly() {
     drop(worker);
 }
 
-/// A submit paused at its queue lock cancels the token published after dequeue.
+/// A submit paused before its queue lock cancels the token published after dequeue.
 #[test]
 fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     let (dequeued_tx, dequeued_rx) = mpsc::channel();

@@ -1,9 +1,10 @@
-use super::scene_apply::{BridgeSplitSceneApplyError, BridgeSplitSceneResult};
-use super::{apply_preview_to_scene, BridgeSplitTarget};
-use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController, StructuralHistoryStep};
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh, UnitInterpretation, Vertex};
 use occluview_mesh_edit::{BridgeSplitReport, CoreBridgeSplitResult};
+
+use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController, StructuralHistoryStep};
+use super::scene_apply::{BridgeSplitSceneApplyError, BridgeSplitSceneResult};
+use super::{apply_preview_to_scene, BridgeSplitTarget};
 
 fn mesh(name: &str, z: f32) -> Option<Mesh> {
     Mesh::new(
@@ -226,6 +227,11 @@ fn bridge_split_undo_restores_the_exact_pre_split_scene_without_part_b() {
             restored_entry.mesh.topology_id(),
             original_entry.mesh.topology_id()
         );
+        assert_eq!(
+            restored_entry.mesh.geometry_id(),
+            original_entry.mesh.geometry_id()
+        );
+        assert_eq!(restored_entry.transform, original_entry.transform);
     }
 }
 

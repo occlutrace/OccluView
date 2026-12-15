@@ -1,10 +1,12 @@
-use super::state::BridgeSplitToolError;
-use occluview_core::Mesh;
-use occluview_mesh_edit::PreparedBridgeSplitSource;
-#[cfg(test)]
-use occluview_mesh_edit::prepare_bridge_split_source;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
+
+use occluview_core::Mesh;
+use occluview_mesh_edit::{CoreBridgeSplitError, PreparedBridgeSplitSource};
+#[cfg(test)]
+use occluview_mesh_edit::prepare_bridge_split_source;
+
+use super::state::BridgeSplitToolError;
 
 /// Prepared sources kept per worker, keyed by geometry id.
 const SOURCE_CACHE_CAPACITY: usize = 8;
@@ -22,12 +24,7 @@ impl BridgeSplitSourceCache {
     pub(super) fn get_or_prepare(
         cache: &Mutex<Self>,
         source: &Arc<Mesh>,
-        prepare: impl FnOnce(
-            Arc<Mesh>,
-        ) -> Result<
-            PreparedBridgeSplitSource,
-            occluview_mesh_edit::CoreBridgeSplitError,
-        >,
+        prepare: impl FnOnce(Arc<Mesh>) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError>,
     ) -> Result<Arc<PreparedBridgeSplitSource>, BridgeSplitToolError> {
         // Keyed by geometry id rather than topology id: sculpting moves vertices
         // without changing the topology, so a cached source must not be reused.
