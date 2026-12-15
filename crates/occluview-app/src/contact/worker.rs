@@ -13,7 +13,6 @@ use std::time::Duration;
 use occluview_align::{CancelFlag, Soup};
 use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettings, ContactStats};
 
-/// Measurement identity: both layers' geometry id and pose hash plus the patch rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactJobKeys {
     /// `(geometry id, pose hash)` of the marked layer.
@@ -23,14 +22,12 @@ pub(crate) struct ContactJobKeys {
     pub(crate) flatten_patches: bool,
 }
 
-/// Why a job produced no field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactFailure {
     NoSurface,
     WorkerFailed,
 }
 
-/// One measurement request: identity, world-space geometry, and settings.
 pub(crate) struct ContactJob {
     /// Generation that scopes results; another generation's result is stale.
     pub(crate) generation: u64,
@@ -46,9 +43,7 @@ pub(crate) struct ContactJob {
     pub(crate) settings: ContactSettings,
 }
 
-/// Result of one job: both signed fields, statistics, and diagnostics, or a failure.
 pub(crate) enum ContactOutcome {
-    /// A field landed, one value per vertex on each side.
     Measured {
         /// Signed millimeters per subject vertex, in subject vertex order.
         subject_signed_mm: Vec<f32>,
@@ -60,7 +55,6 @@ pub(crate) enum ContactOutcome {
     Failed(ContactFailure),
 }
 
-/// A finished job: the generation and request it answers, and what it produced.
 pub(crate) struct ContactCompletion {
     pub(crate) generation: u64,
     pub(crate) request_id: u64,
@@ -79,7 +73,6 @@ struct JobQueue {
     wake: Condvar,
 }
 
-/// Handle to the measurement thread, its queue, and the completions it published.
 pub(crate) struct ContactWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<ContactCompletion>>>,
@@ -92,7 +85,6 @@ pub(crate) struct ContactWorker {
 }
 
 impl ContactWorker {
-    /// Spawn the measurement thread; a spawn failure marks the worker failed.
     pub(crate) fn spawn() -> Self {
         Self::spawn_with(|queue, completions, running, busy, failed| {
             thread::Builder::new()
@@ -191,7 +183,6 @@ impl ContactWorker {
             || self.has_failed()
     }
 
-    /// Whether the worker has failed: spawn failed, the thread panicked, or a lock was poisoned.
     pub(crate) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
@@ -245,12 +236,10 @@ impl ContactWorker {
         }
     }
 
-    /// Current generation; completions from another generation are stale.
     pub(crate) fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
 
-    /// Whether a job is queued or running; a failed worker is never busy.
     pub(crate) fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -278,7 +267,6 @@ impl ContactWorker {
         if self.has_failed() {
             return None;
         }
-        // Runs after the failed check and before the queue lock.
         before_queue_lock();
         let Ok(mut state) = self.queue.state.lock() else {
             mark_failed(&self.failed, "contact queue lock poisoned");
@@ -300,7 +288,6 @@ impl ContactWorker {
         Some(request_id)
     }
 
-    /// Take completions for the current generation and newest request; older answers are dropped.
     #[must_use]
     pub(crate) fn drain(&self) -> Vec<ContactCompletion> {
         let current = self.generation();
@@ -357,7 +344,6 @@ impl Drop for BusyGuard {
     }
 }
 
-/// Run the worker body and mark the worker failed if it panics.
 fn run_guarded<F>(failed: &Arc<AtomicBool>, body: F)
 where
     F: FnOnce(),
@@ -513,7 +499,6 @@ fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
     }
 }
 
-/// Mark the worker failed and log the first reason.
 fn mark_failed(failed: &AtomicBool, reason: &'static str) {
     if !failed.swap(true, Ordering::AcqRel) {
         tracing::warn!(reason, "contact worker cannot run");
