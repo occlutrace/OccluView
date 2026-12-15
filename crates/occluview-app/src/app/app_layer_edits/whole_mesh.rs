@@ -12,11 +12,15 @@ use occluview_mesh_edit::{
 
 use crate::app::SceneContext;
 use crate::edit_mode::EditModeCommand;
+use crate::i18n::{message_id, LocaleManager};
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 
-use super::structural_apply;
-use super::resolve_layer;
+use super::{
+    commit_layer_edit, refuse_busy_layer_edit, resolve_layer, structural_apply,
+    LayerEditResolution,
+};
 
+/// Apply Close Holes or Invert Normals to one layer and record the edit result.
 pub(super) fn apply_layer_mesh_edit_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -46,13 +50,13 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
         app.scene_ui.status_message = Some(
             app.ui
                 .locale
-                .tr(crate::i18n::message_id!("edit-select-faces-first")),
+                .tr(message_id!("edit-select-faces-first")),
         );
         return LayerContextApply::default();
     }
 
     let Some(token) = app.document.edit_mode.begin_layer_edit(entry, command) else {
-        return super::refuse_busy_layer_edit(app.scene_ui, &app.ui.locale);
+        return refuse_busy_layer_edit(app.scene_ui, &app.ui.locale);
     };
 
     match apply_layer_mesh_edit(scene, request, selection.as_ref()) {
@@ -64,14 +68,14 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
                 apply.scene_changed,
                 &app.ui.locale,
             );
-            super::commit_layer_edit(
+            commit_layer_edit(
                 app.document,
                 app.scene_ui,
                 &app.ui.locale,
                 &mut app.ui.app_error,
                 token,
                 request.layer_id,
-                super::LayerEditResolution::Applied {
+                LayerEditResolution::Applied {
                     changed: apply.scene_changed,
                     status,
                 },
@@ -79,20 +83,21 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
             apply
         }
         Err(error) => {
-            super::commit_layer_edit(
+            commit_layer_edit(
                 app.document,
                 app.scene_ui,
                 &app.ui.locale,
                 &mut app.ui.app_error,
                 token,
                 request.layer_id,
-                super::LayerEditResolution::Failed { error, layer_label },
+                LayerEditResolution::Failed { error, layer_label },
             );
             LayerContextApply::default()
         }
     }
 }
 
+/// The edit-mode command paired with `action`, or `None` when the action starts no edit session.
 pub(super) fn edit_command_for_layer_action(action: LayerContextAction) -> Option<EditModeCommand> {
     match action {
         LayerContextAction::CloseHoles => Some(EditModeCommand::CloseHoles),
@@ -149,6 +154,7 @@ pub(super) fn apply_layer_mesh_edit(
     Ok((structural_apply(), Some(edited.report)))
 }
 
+/// Whether a Close Holes report records a mesh change.
 pub(super) fn close_holes_changes_content(report: &MeshEditReport) -> bool {
     report.filled_holes > 0
         || report.removed_triangles > 0
@@ -165,8 +171,7 @@ pub(super) fn close_holes_in_mesh(
     fill_selected_holes_in_mesh(mesh, selection, close_holes_options(close_holes_limit_mm))
 }
 
-/// Close Holes options: compacts output and heals cut rims; a millimeter limit
-/// caps rim perimeters and raises max_boundary_loop to the ceiling.
+/// Close Holes options: compacts output and heals cut rims; a millimeter limit caps rim perimeters.
 fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
     match close_holes_limit_mm {
         Some(limit_mm) => MeshEditOptions {
@@ -191,7 +196,7 @@ fn edit_status(
     action: LayerContextAction,
     report: Option<&MeshEditReport>,
     changed: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     if action == LayerContextAction::CloseHoles {
         return close_holes_status(layer_label, report, None, changed, locale);
@@ -209,7 +214,7 @@ pub(super) fn close_holes_status(
     report: Option<&MeshEditReport>,
     close_holes_limit_mm: Option<f32>,
     changed: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     let (filled, border, oversize, damaged, partial, healed) =
         report.map_or((0, 0, 0, 0, 0, 0), |report| {
@@ -225,18 +230,18 @@ pub(super) fn close_holes_status(
     let mut segments: Vec<String> = Vec::new();
     if healed > 0 {
         segments.push(locale.tr_plural(
-            crate::i18n::message_id!("holes-seg-healed"),
+            message_id!("holes-seg-healed"),
             &[],
             &[("n", healed)],
         ));
     }
     if border > 0 {
-        segments.push(locale.tr(crate::i18n::message_id!("holes-seg-border")));
+        segments.push(locale.tr(message_id!("holes-seg-border")));
     }
     if oversize > 0 {
         segments.push(match close_holes_limit_mm {
             Some(limit_mm) => locale.tr_with(
-                crate::i18n::message_id!("holes-seg-oversize-limit"),
+                message_id!("holes-seg-oversize-limit"),
                 &[
                     ("n", &oversize.to_string()),
                     (
@@ -249,7 +254,7 @@ pub(super) fn close_holes_status(
                 ],
             ),
             None => locale.tr_plural(
-                crate::i18n::message_id!("holes-seg-oversize"),
+                message_id!("holes-seg-oversize"),
                 &[],
                 &[("n", oversize)],
             ),
@@ -257,14 +262,14 @@ pub(super) fn close_holes_status(
     }
     if damaged > 0 {
         segments.push(locale.tr_plural(
-            crate::i18n::message_id!("holes-seg-damaged"),
+            message_id!("holes-seg-damaged"),
             &[],
             &[("n", damaged)],
         ));
     }
     if partial > 0 {
         segments.push(locale.tr_plural(
-            crate::i18n::message_id!("holes-seg-partial"),
+            message_id!("holes-seg-partial"),
             &[],
             &[("n", partial)],
         ));
@@ -273,29 +278,29 @@ pub(super) fn close_holes_status(
     if !changed {
         return if segments.is_empty() {
             locale.tr_with(
-                crate::i18n::message_id!("holes-nothing"),
+                message_id!("holes-nothing"),
                 &[("layer", layer_label)],
             )
         } else {
             locale.tr_with(
-                crate::i18n::message_id!("holes-partial"),
+                message_id!("holes-partial"),
                 &[("segments", &segments.join(", ")), ("layer", layer_label)],
             )
         };
     }
     let closed = locale.tr_plural(
-        crate::i18n::message_id!("holes-closed"),
+        message_id!("holes-closed"),
         &[],
         &[("filled", filled)],
     );
     if segments.is_empty() {
         locale.tr_with(
-            crate::i18n::message_id!("holes-closed-detail"),
+            message_id!("holes-closed-detail"),
             &[("closed", &closed), ("layer", layer_label)],
         )
     } else {
         locale.tr_with(
-            crate::i18n::message_id!("holes-closed-segments"),
+            message_id!("holes-closed-segments"),
             &[
                 ("closed", &closed),
                 ("segments", &segments.join(", ")),
@@ -323,49 +328,51 @@ fn limit_decimals(limit_mm: f32) -> usize {
     }
 }
 
-fn noop_status(layer_label: &str, locale: &crate::i18n::LocaleManager) -> String {
+fn noop_status(layer_label: &str, locale: &LocaleManager) -> String {
     locale.tr_with(
-        crate::i18n::message_id!("edit-no-changes"),
+        message_id!("edit-no-changes"),
         &[("layer", layer_label)],
     )
 }
 
+/// Status line naming `action` and `layer_label` for an applied layer edit.
 pub(super) fn layer_edit_status(
     layer_label: &str,
     action: LayerContextAction,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     // Action labels render through the `batchedit-*` catalog keys.
     let action_key = match action {
-        LayerContextAction::InvertNormals => crate::i18n::message_id!("batchedit-invert"),
-        LayerContextAction::DeleteSelectedFaces => crate::i18n::message_id!("batchedit-delete"),
-        LayerContextAction::CropToSelectedFaces => crate::i18n::message_id!("batchedit-crop"),
-        LayerContextAction::CutSelectionToNewLayer => crate::i18n::message_id!("batchedit-cut"),
+        LayerContextAction::InvertNormals => message_id!("batchedit-invert"),
+        LayerContextAction::DeleteSelectedFaces => message_id!("batchedit-delete"),
+        LayerContextAction::CropToSelectedFaces => message_id!("batchedit-crop"),
+        LayerContextAction::CutSelectionToNewLayer => message_id!("batchedit-cut"),
         LayerContextAction::SeparateSelectedComponents => {
-            crate::i18n::message_id!("batchedit-separate")
+            message_id!("batchedit-separate")
         }
-        _ => crate::i18n::message_id!("batchedit-edited"),
+        _ => message_id!("batchedit-edited"),
     };
     locale.tr_with(
-        crate::i18n::message_id!("edit-applied-status"),
+        message_id!("edit-applied-status"),
         &[("action", &locale.tr(action_key)), ("layer", layer_label)],
     )
 }
 
 // Batch action labels render through the `batch-*` catalog keys.
+/// Localized label for a selection batch action.
 pub(super) fn batch_action_label(
     action: LayerContextAction,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     let key = match action {
-        LayerContextAction::CloseHoles => crate::i18n::message_id!("batch-close-holes"),
-        LayerContextAction::DeleteSelectedFaces => crate::i18n::message_id!("batch-delete"),
-        LayerContextAction::CropToSelectedFaces => crate::i18n::message_id!("batch-crop"),
-        LayerContextAction::CutSelectionToNewLayer => crate::i18n::message_id!("batch-cut"),
+        LayerContextAction::CloseHoles => message_id!("batch-close-holes"),
+        LayerContextAction::DeleteSelectedFaces => message_id!("batch-delete"),
+        LayerContextAction::CropToSelectedFaces => message_id!("batch-crop"),
+        LayerContextAction::CutSelectionToNewLayer => message_id!("batch-cut"),
         LayerContextAction::SeparateSelectedComponents => {
-            crate::i18n::message_id!("batch-separate")
+            message_id!("batch-separate")
         }
-        _ => crate::i18n::message_id!("batch-edited"),
+        _ => message_id!("batch-edited"),
     };
     locale.tr(key)
 }

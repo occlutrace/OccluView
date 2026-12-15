@@ -1,5 +1,5 @@
-//! Layer-context action dispatch: whole-mesh, visible-selection, structural,
-//! repair, and undo/redo.
+//! Layer-context action dispatch: whole-mesh actions, visible-selection edits,
+//! cut and separate, repair, source-unit confirmation, and undo/redo.
 
 mod cut_separate;
 mod repair;
@@ -11,29 +11,32 @@ mod whole_mesh;
 #[cfg(test)]
 mod tests;
 
+use std::path::PathBuf;
+
+use occluview_core::{CoreError, Scene, SceneMesh, SceneMeshId};
+
+use crate::app::state_document::DocumentState;
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog, SceneUiState};
+use crate::app::SceneContext;
+use crate::edit_mode::{EditModeController, EditSessionStartFailure, EditSessionToken};
+use crate::i18n::LocaleManager;
+use crate::layer_actions::{self, LayerContextAction, LayerContextApply, LayerContextRequest};
+use crate::layers_overlay;
+
+use repair::apply_layer_repair_action_with_status;
+use selection_ops::apply_visible_selection_batch_with_status;
+use undo_redo::apply_layer_undo_with_status;
+use whole_mesh::apply_layer_mesh_edit_action_with_status;
+
 pub(super) use undo_redo::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
 };
 
-use super::{
-    layer_actions, layers_overlay, LayerContextAction, LayerContextApply, LayerContextRequest,
-    Scene, SceneContext,
-};
-use super::state_document::DocumentState;
-use super::state_ui::{AppErrorAction, AppErrorDialog, SceneUiState};
-use crate::edit_mode::{EditModeController, EditSessionStartFailure, EditSessionToken};
-use crate::i18n::LocaleManager;
-use occluview_core::{CoreError, SceneMesh, SceneMeshId};
-use std::path::PathBuf;
-use repair::apply_layer_repair_action_with_status;
-use selection_ops::apply_visible_selection_batch_with_status;
 pub(in crate::app) use selection_ops::{selection_batch_status, SelectionActionOptions};
 
 #[cfg(test)]
 pub(in crate::app) use selection_batch::apply_visible_selected_face_mesh_edit_action_for_test;
 pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
-use undo_redo::apply_layer_undo_with_status;
-use whole_mesh::apply_layer_mesh_edit_action_with_status;
 
 /// Report a scene-level change: a mesh was replaced or the layer set changed.
 fn structural_apply() -> LayerContextApply {

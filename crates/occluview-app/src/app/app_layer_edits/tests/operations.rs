@@ -478,7 +478,7 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
         &mut edit_mode,
     );
 
-    // The snapshot stays on the stack, so the appended layer is never dropped.
+    // The snapshot stays on the stack, so the appended layer is not dropped.
     assert!(!undo.scene_changed);
     assert_eq!(scene.meshes().len(), 3);
     assert_eq!(scene.meshes()[2].id(), appended_id);
@@ -493,7 +493,7 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
     select_face_at(&scene, &mut edit_mode, 0, Vec3::new(0.25, 0.25, 0.0));
-    // A plain click adds to the highlight instead of replacing it;
+    // A plain click adds to the highlight instead of replacing it.
     assert!(edit_mode.select_face_hit_with_mode(
         &scene,
         ScenePickHit {

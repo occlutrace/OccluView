@@ -1,10 +1,19 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::*;
-use crate::app::app_test_support::test_app;
-use crate::edit_mode::{EditModeController, StructuralHistoryStep};
+use std::sync::Arc;
+
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, UnitInterpretation, Vertex};
+use occluview_formats::units::{recommend_glb_scale, GlbScaleRecommendation};
+use occluview_mesh_edit::{BridgeSplitReport, CoreBridgeSplitResult};
+
+use crate::app::app_test_support::test_app;
+use crate::bridge_split::{apply_preview_to_scene, BridgeSplitTarget};
+use crate::edit_mode::{EditModeController, StructuralHistoryStep};
+use crate::i18n::LocaleManager;
+use crate::layer_actions::clone_layer_with_mesh;
+
+use super::*;
 
 fn ambiguous_layer() -> SceneMesh {
     let mesh = Mesh::new(
@@ -29,19 +38,19 @@ fn explicit_units_preserve_placement_and_restore_through_history() {
     let id = layer.id();
     let original_pose = layer.transform;
     let original_bounds = layer.import_bbox();
-    let preview = occluview_mesh_edit::CoreBridgeSplitResult {
+    let preview = CoreBridgeSplitResult {
         part_a: layer.mesh.as_ref().clone(),
         part_b: layer.mesh.as_ref().clone(),
-        report: occluview_mesh_edit::BridgeSplitReport::default(),
+        report: BridgeSplitReport::default(),
     };
-    let target = crate::bridge_split::BridgeSplitTarget::capture(&layer);
+    let target = BridgeSplitTarget::capture(&layer);
     scene.add(layer);
-    let split = crate::bridge_split::apply_preview_to_scene(&scene, target, &preview)
+    let split = apply_preview_to_scene(&scene, target, &preview)
         .expect("valid split preview");
     let sibling_id = split.part_b_layer_id;
     scene = split.scene;
     scene.add(ambiguous_layer());
-    app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene.clone()));
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene.clone()));
     let mut context = app.active_context().expect("scene");
     let request = LayerContextRequest {
         index: 0,
@@ -165,12 +174,12 @@ fn import_bounds_survive_other_layers_and_extracted_geometry() {
     );
     assert!(mixed.bbox().size().max_element() > 10.0);
     assert_eq!(
-        occluview_formats::units::recommend_glb_scale(
+        recommend_glb_scale(
             mixed.meshes()[0].import_bbox().size().max_element()
         ),
-        occluview_formats::units::GlbScaleRecommendation::MetersToMillimeters
+        GlbScaleRecommendation::MetersToMillimeters
     );
-    let extracted = crate::layer_actions::clone_layer_with_mesh(&layer, Mesh::empty());
+    let extracted = clone_layer_with_mesh(&layer, Mesh::empty());
     assert_eq!(extracted.import_bbox(), original);
     assert_eq!(extracted.import_units(), layer.import_units());
 }
@@ -198,7 +207,7 @@ fn unit_confirmation_without_history_discloses_that_it_cannot_be_undone() {
         UnitConfidence::ConfirmedByOperator
     );
     assert!(!context.document.edit_mode.last_edit_undoable());
-    let locale = crate::i18n::LocaleManager::for_tests();
+    let locale = LocaleManager::for_tests();
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
         Some(

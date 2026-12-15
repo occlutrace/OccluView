@@ -2,13 +2,17 @@
 //! probe may drive the passive Cut View.
 
 use eframe::egui;
-use occluview_core::{Scene, ScenePickHit};
+use occluview_core::{Camera, Scene, ScenePickHit};
 
-use super::{pick_scene_hit, SceneContext};
+use crate::cut::cut_geometry::camera_keep_side;
+use crate::cut::cut_ruler::section_panel_contains;
 use crate::cut::probe_section;
+use crate::i18n::message_id;
 use crate::measure::overlay;
 use crate::measure::tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
 use crate::measure::wall_probe;
+
+use super::{pick_scene_hit, SceneContext};
 
 impl SceneContext<'_> {
     /// Advance the armed measure tool one frame; returns whether the pointer
@@ -114,7 +118,7 @@ impl SceneContext<'_> {
         }
         // A cut view reserves the Section panel area, probe-linked or not.
         if self.tools.cut_view.is_active()
-            && crate::cut::cut_ruler::section_panel_contains(viewport_rect, pos)
+            && section_panel_contains(viewport_rect, pos)
         {
             return false;
         }
@@ -175,7 +179,7 @@ impl SceneContext<'_> {
                 self.scene_ui.status_message = Some(
                     self.ui
                         .locale
-                        .tr(crate::i18n::message_id!("measure-cleared")),
+                        .tr(message_id!("measure-cleared")),
                 );
             }
             // Clearing the measurement also closes the cut view it drove.
@@ -294,7 +298,7 @@ impl SceneContext<'_> {
         );
         let message = match ruler.foot {
             Some(foot) if foot.perpendicular => self.ui.locale.tr_with(
-                crate::i18n::message_id!("measure-perpendicular"),
+                message_id!("measure-perpendicular"),
                 &[("len", length.as_str())],
             ),
             Some(foot) if foot.angle_deg.is_some() => {
@@ -302,12 +306,12 @@ impl SceneContext<'_> {
                     tool::format_angle(degrees, number_format)
                 });
                 self.ui.locale.tr_with(
-                    crate::i18n::message_id!("measure-to-line"),
+                    message_id!("measure-to-line"),
                     &[("len", length.as_str()), ("angle", angle.as_str())],
                 )
             }
             _ => self.ui.locale.tr_with(
-                crate::i18n::message_id!("measure-distance"),
+                message_id!("measure-distance"),
                 &[("len", length.as_str())],
             ),
         };
@@ -325,7 +329,7 @@ impl SceneContext<'_> {
             Some(probe) => {
                 self.scene_ui.status_message = Some(match probe.reading {
                     ThicknessReading::Wall { thickness_mm, .. } => self.ui.locale.tr_with(
-                        crate::i18n::message_id!("measure-thickness"),
+                        message_id!("measure-thickness"),
                         &[(
                             "len",
                             tool::format_length(
@@ -339,7 +343,7 @@ impl SceneContext<'_> {
                     ThicknessReading::Open => self
                         .ui
                         .locale
-                        .tr(crate::i18n::message_id!("measure-open-wall")),
+                        .tr(message_id!("measure-open-wall")),
                 });
                 self.tools.measure.set_probe(probe);
                 // Wall readings also open the Cut View at this cross-section.
@@ -349,7 +353,7 @@ impl SceneContext<'_> {
                 self.scene_ui.status_message = Some(
                     self.ui
                         .locale
-                        .tr(crate::i18n::message_id!("measure-cannot-probe")),
+                        .tr(message_id!("measure-cannot-probe")),
                 );
             }
         }
@@ -371,8 +375,8 @@ impl SceneContext<'_> {
                 let eye = self
                     .render
                     .camera
-                    .map_or(pose.center + pose.plane_normal, occluview_core::Camera::eye);
-                let keep_positive = crate::cut::cut_geometry::camera_keep_side(&pose, eye);
+                    .map_or(pose.center + pose.plane_normal, Camera::eye);
+                let keep_positive = camera_keep_side(&pose, eye);
                 let seed = probe_section::SliceProbe {
                     entry: probe.entry,
                     exit,
@@ -392,8 +396,6 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
-
     use std::sync::Arc;
 
     use eframe::egui;

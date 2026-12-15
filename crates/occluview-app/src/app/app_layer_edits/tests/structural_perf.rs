@@ -1,8 +1,12 @@
 #![allow(clippy::expect_used, clippy::print_stdout)]
 
-use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh, separate_directly};
+use std::time::{Duration, Instant};
+
+use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection};
+
 use crate::edit_mode::EditModeController;
-use occluview_mesh_edit::FaceSelection;
+
+use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh, separate_directly};
 
 /// Select the even grid rows; returns `rows.div_ceil(2)` components.
 fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) {
@@ -18,9 +22,9 @@ fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) 
     (FaceSelection::new(mask), components)
 }
 
-/// Panics when a perf case's elapsed time exceeds the ceiling.
+/// Panics when a perf case takes 10 seconds or longer.
 fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
-    let ceiling = std::time::Duration::from_secs(10);
+    let ceiling = Duration::from_secs(10);
     assert!(
         elapsed < ceiling,
         "{case} took {elapsed:?}, past the {ceiling:?} regression ceiling"
@@ -37,7 +41,7 @@ fn perf_separate_fragmented_half() {
     let mut scene = scene_with_mesh(mesh);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
 
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
     let elapsed = start.elapsed();
 
@@ -54,8 +58,8 @@ fn perf_label_1m() {
     let (cols, rows) = (1000, 500); // 1M triangles
     let mesh = grid_mesh(cols, rows);
     let (selection, components) = even_row_strip_selection(cols, rows);
-    let start = std::time::Instant::now();
-    let labelled = occluview_mesh_edit::selected_connected_components_in_mesh(&mesh, &selection)
+    let start = Instant::now();
+    let labelled = selected_connected_components_in_mesh(&mesh, &selection)
         .expect("label");
     let elapsed = start.elapsed();
     let tris = mesh.triangle_count();
@@ -78,7 +82,7 @@ fn perf_separate_soup_500k() {
     let mut scene = scene_with_mesh(soup);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
 
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
     let elapsed = start.elapsed();
     println!(
@@ -100,7 +104,7 @@ fn perf_separate_1m() {
     let mut scene = scene_with_mesh(mesh);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
 
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
     let elapsed = start.elapsed();
     println!(

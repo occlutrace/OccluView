@@ -1,14 +1,17 @@
 //! Operator confirmation of ambiguous source units, recorded as one undo step.
 
+use occluview_core::{SceneMeshId, SourceUnit, UnitConfidence};
+
+use crate::app::state_document::DocumentState;
+use crate::edit_mode::EditModeCommand;
+
 use super::{
     structural_apply, with_undoable_note, LayerContextAction, LayerContextApply,
     LayerContextRequest, Scene, SceneContext,
 };
-use crate::app::state_document::DocumentState;
-use crate::edit_mode::EditModeCommand;
-use occluview_core::{SceneMeshId, SourceUnit, UnitConfidence};
 
 impl SceneContext<'_> {
+    /// Confirm source units for every layer sharing the clicked layer's source.
     pub(super) fn confirm_layer_units(
         &mut self,
         scene: &mut Scene,
@@ -28,7 +31,7 @@ impl SceneContext<'_> {
             return LayerContextApply::default();
         }
         let source = layer.export_source_layer_id();
-        // An open edit session or placement gesture owns the undo baseline.
+        // Open edit, sculpt, or armed Align state blocks the unit step.
         if self.document.edit_mode.has_active_session()
             || self.tools.sculpt.is_busy()
             || self.align_active()

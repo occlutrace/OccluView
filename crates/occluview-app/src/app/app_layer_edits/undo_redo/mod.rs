@@ -12,9 +12,9 @@ use crate::edit_mode::{EditModeController, StructuralHistoryStep};
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 use crate::layers_overlay;
 
-use super::structural_apply;
-use super::resolve_layer;
+use super::{resolve_layer, structural_apply};
 
+/// Undo the last edit for the history layer and set the status text.
 pub(in crate::app) fn apply_last_mesh_edit_undo_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -135,6 +135,7 @@ fn install_restored_scene(
     structural_apply()
 }
 
+/// Undo one layer request and set the status text and unsaved layers.
 pub(super) fn apply_layer_undo_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -177,6 +178,7 @@ pub(super) fn apply_layer_undo_with_status(
     apply
 }
 
+/// Undo the request's structural or single-layer step without status or unsaved marking.
 pub(super) fn apply_layer_undo(
     scene: &mut Scene,
     request: LayerContextRequest,

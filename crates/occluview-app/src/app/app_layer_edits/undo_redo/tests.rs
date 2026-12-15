@@ -5,10 +5,12 @@ use glam::Vec3;
 use occluview_core::test_support::two_triangle_mesh;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, UnitConfidence, UnitInterpretation, Vertex};
 
-use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
-use super::*;
 use crate::app::OccluViewApp;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
+
+use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
+use super::super::whole_mesh::apply_layer_mesh_edit;
+use super::*;
 
 #[test]
 fn scene_history_marks_every_restored_mesh_unsaved() {
@@ -106,7 +108,7 @@ fn layer_edit_redo_installs_the_undone_mesh_and_marks_the_layer_unsaved() {
         action: LayerContextAction::InvertNormals,
     };
     let Ok((apply, _)) =
-        super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None)
+        apply_layer_mesh_edit(&mut scene, request, None)
     else {
         panic!("inverting normals succeeds");
     };
