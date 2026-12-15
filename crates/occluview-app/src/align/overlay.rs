@@ -13,7 +13,7 @@ use crate::align::settings::AlignSettings;
 use crate::align::tool::AlignTool;
 use crate::i18n::catalog::NumberFormat;
 use crate::i18n::LocaleManager;
-use crate::measure::measure_draw;
+use crate::measure::draw;
 use crate::ui::ui_theme;
 use crate::viewer::project_world_to_viewport;
 
@@ -95,7 +95,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
                     4.0,
                 ));
             }
-            measure_draw::anchor_dot(painter, anchor);
+            draw::anchor_dot(painter, anchor);
         }
     }
 }
@@ -112,7 +112,7 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
                 .gamma_multiply(0.5),
         ),
     );
-    measure_draw::anchor_dot(painter, centre);
+    draw::anchor_dot(painter, centre);
 }
 
 fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: egui::Stroke) {

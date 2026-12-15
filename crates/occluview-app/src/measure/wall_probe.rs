@@ -3,7 +3,7 @@
 use glam::{Vec3, Vec3A};
 use occluview_core::SceneMesh;
 
-use crate::measure::measure_tool::{ThicknessProbe, ThicknessReading};
+use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 
 /// Ignore hits this close to the probe origin (mm), so entry neighbours are not exits.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;

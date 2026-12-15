@@ -343,7 +343,7 @@ fn arm_previous_tool(
         "measure" => scene
             .tools
             .measure
-            .arm(crate::measure::measure_tool::MeasureMode::Ruler),
+            .arm(crate::measure::tool::MeasureMode::Ruler),
         _ => scene.begin_bridge_split_from_layer(model, model.meshes()[0].id()),
     }
     Ok(())

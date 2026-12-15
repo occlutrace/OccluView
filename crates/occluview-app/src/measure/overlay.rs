@@ -10,9 +10,9 @@ use crate::app_settings::{RulerLineAngle, UnitDisplay};
 use crate::cut::cut_geometry::closest_param_on_segment;
 use crate::i18n::catalog::NumberFormat;
 use crate::i18n::{LocaleManager, MessageId};
-use crate::measure::measure_draw::{self, LABEL_LIFT_PX};
-use crate::measure::measure_ruler::{self, LinePlacement, RulerSegment};
-use crate::measure::measure_tool::{
+use crate::measure::draw::{self, LABEL_LIFT_PX};
+use crate::measure::ruler::{self, LinePlacement, RulerSegment};
+use crate::measure::tool::{
     format_angle, format_length, MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe,
     ThicknessReading,
 };
@@ -75,11 +75,11 @@ pub(crate) fn paint_measurements(
                 Some(preview) => rulers.on_line(&preview, true),
                 None => {
                     if let Some(hover) = hover {
-                        measure_draw::rubber_band(painter, anchor, hover);
+                        draw::rubber_band(painter, anchor, hover);
                     }
                 }
             }
-            measure_draw::anchor_dot(painter, anchor);
+            draw::anchor_dot(painter, anchor);
         }
     }
     if let Some(probe) = tool.probe() {
@@ -150,7 +150,7 @@ pub(crate) fn line_placement(
         RulerLineAngle::Perpendicular => Some(LinePlacement::Perpendicular),
         RulerLineAngle::Free => {
             let (origin, direction) = viewport_ray(camera, viewport_rect, pointer)?;
-            measure_ruler::line_place_under_ray(base.a, base.b, origin, direction)
+            ruler::line_place_under_ray(base.a, base.b, origin, direction)
                 .map(LinePlacement::At)
         }
     }
@@ -210,12 +210,12 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         let (Some(a), Some(b)) = ((self.project)(segment.a), (self.project)(segment.b)) else {
             return;
         };
-        measure_draw::segment(self.painter, a, b);
-        measure_draw::anchor_dot(self.painter, a);
-        measure_draw::anchor_dot(self.painter, b);
+        draw::segment(self.painter, a, b);
+        draw::anchor_dot(self.painter, a);
+        draw::anchor_dot(self.painter, b);
         let label = format_length(segment.distance_mm(), self.unit, self.number_format);
         if crossing.is_some() {
-            measure_draw::label_chip_beside(self.painter, a, b, &label, crossing);
+            draw::label_chip_beside(self.painter, a, b, &label, crossing);
             return;
         }
         #[expect(
@@ -223,7 +223,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             reason = "preserve established label-pixel output"
         )]
         let mid = egui::pos2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 - LABEL_LIFT_PX);
-        measure_draw::label_chip(
+        draw::label_chip(
             self.painter,
             mid,
             &label,
@@ -245,9 +245,9 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         if let Some((foot, base)) = base {
             if let (Some(base_a), Some(base_b)) = (project(base.a), project(base.b)) {
                 if foot.t < 0.0 {
-                    measure_draw::extension(painter, base_a, end);
+                    draw::extension(painter, base_a, end);
                 } else if foot.t > 1.0 {
-                    measure_draw::extension(painter, base_b, end);
+                    draw::extension(painter, base_b, end);
                 }
                 let screen = ProjectedLineRuler {
                     start,
@@ -259,15 +259,15 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             }
         }
         if preview {
-            measure_draw::rubber_band(painter, start, end);
-            measure_draw::accent_dot(painter, end);
+            draw::rubber_band(painter, start, end);
+            draw::accent_dot(painter, end);
         } else {
-            measure_draw::segment(painter, start, end);
-            measure_draw::anchor_dot(painter, start);
-            measure_draw::anchor_dot(painter, end);
+            draw::segment(painter, start, end);
+            draw::anchor_dot(painter, start);
+            draw::anchor_dot(painter, end);
         }
         // The length goes on the other side of the segment from the angle.
-        measure_draw::label_chip_beside(
+        draw::label_chip_beside(
             painter,
             start,
             end,
@@ -280,7 +280,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
     fn angle_at_end(
         &self,
         ruler: &RulerSegment,
-        foot: measure_ruler::RulerFoot,
+        foot: ruler::RulerFoot,
         base: &RulerSegment,
         screen: ProjectedLineRuler,
     ) -> Option<egui::Pos2> {
@@ -301,7 +301,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             if (base_a.lerp(base_b, 0.5) - end).dot(along) < 0.0 {
                 along = -along;
             }
-            measure_draw::right_angle_mark(painter, end, along, start - end);
+            draw::right_angle_mark(painter, end, along, start - end);
             if foot.perpendicular {
                 return None;
             }
@@ -311,11 +311,11 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         }
         let angle = foot.angle_deg?;
         let label_at = if square {
-            measure_draw::angle_label_anchor(end, along, start - end)
+            draw::angle_label_anchor(end, along, start - end)
         } else {
-            measure_draw::angle_arc(painter, end, along, start - end)
+            draw::angle_arc(painter, end, along, start - end)
         }?;
-        measure_draw::label_chip(
+        draw::label_chip(
             painter,
             label_at,
             &format_angle(angle, self.number_format),
@@ -346,10 +346,10 @@ fn paint_probe(
         ThicknessReading::Wall { exit, thickness_mm } => {
             let label = format_length(f64::from(thickness_mm), unit, locale.number_format());
             if let Some((exit_px, _)) = project_world_to_viewport(camera, viewport_rect, exit) {
-                measure_draw::thickness_ray(painter, entry, exit_px, &label);
+                draw::thickness_ray(painter, entry, exit_px, &label);
             } else {
-                measure_draw::anchor_dot(painter, entry);
-                measure_draw::label_chip(
+                draw::anchor_dot(painter, entry);
+                draw::label_chip(
                     painter,
                     label_anchor,
                     &label,
@@ -358,8 +358,8 @@ fn paint_probe(
             }
         }
         ThicknessReading::Open => {
-            measure_draw::anchor_dot(painter, entry);
-            measure_draw::label_chip(
+            draw::anchor_dot(painter, entry);
+            draw::label_chip(
                 painter,
                 label_anchor,
                 &locale.tr(crate::i18n::message_id!("measure-open-no-opposite-wall")),

@@ -43,7 +43,7 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
             .ok_or_else(|| anyhow::anyhow!("active scene"))?
             .tools
             .measure
-            .arm(crate::measure::measure_tool::MeasureMode::Ruler);
+            .arm(crate::measure::tool::MeasureMode::Ruler);
         frame_with_focus(&mut app, &ctx, vec![], false);
         for _ in 0..2 {
             for pressed in [true, false] {

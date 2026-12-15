@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::app::app_test_support::{named_scene, test_app};
 use crate::app::workspace::commands::SplitSide;
-use crate::measure::measure_tool::MeasureMode;
+use crate::measure::tool::MeasureMode;
 
 #[test]
 fn inactive_scene_keeps_its_ruler_visible_without_consuming_escape() {
@@ -52,7 +52,7 @@ fn inactive_scene_keeps_its_ruler_visible_without_consuming_escape() {
             assert!(ctx.input(|input| input.key_pressed(egui::Key::Escape)));
         },
     );
-    let expected = crate::measure::measure_tool::format_length(
+    let expected = crate::measure::tool::format_length(
         1.0,
         app.persistence.settings.unit_display,
         crate::i18n::catalog::NumberFormat::for_tag("en"),

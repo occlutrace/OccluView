@@ -10,7 +10,7 @@ use crate::app_settings::{
 use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::message_id;
 use crate::i18n::{LocaleManager, MessageId};
-use crate::measure::measure_overlay::ruler_line_angle_key;
+use crate::measure::overlay::ruler_line_angle_key;
 use crate::ui::icons::AppIcon;
 use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
 use crate::ui::ui_theme;

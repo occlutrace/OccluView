@@ -8,13 +8,16 @@ use crate::ui::ui_theme;
 
 const ANCHOR_HALO_PX: f32 = 4.5;
 const ANCHOR_DOT_PX: f32 = 2.75;
+
 const SEGMENT_STROKE_PX: f32 = 1.4;
 const SEGMENT_HALO_PX: f32 = 3.2;
+
 const LABEL_TEXT_PX: f32 = 11.0;
 /// Vertical offset from an anchor to its label center, in pixels.
 pub(crate) const LABEL_LIFT_PX: f32 = 14.0;
 const LABEL_PAD: egui::Vec2 = egui::Vec2::new(4.0, 2.0);
 const LABEL_SIDE_GAP_PX: f32 = 6.0;
+
 const RIGHT_ANGLE_LEG_PX: f32 = 8.0;
 const ANGLE_ARC_RADIUS_PX: f32 = 18.0;
 const ANGLE_LABEL_GAP_PX: f32 = 16.0;
@@ -104,6 +107,7 @@ fn label_center_beside(
     mid + normal * (LABEL_SIDE_GAP_PX + half_extent)
 }
 
+/// Draw `text` beside the midpoint of `a`-`b`, on the side away from `away_from`.
 pub(crate) fn label_chip_beside(
     painter: &egui::Painter,
     a: egui::Pos2,
@@ -198,7 +202,7 @@ pub(crate) fn angle_label_anchor(
     Some(corner + bisector * (ANGLE_ARC_RADIUS_PX + ANGLE_LABEL_GAP_PX))
 }
 
-/// `v` scaled to unit length; `None` when it has no usable direction.
+/// `v` scaled to unit length; `None` when the length is non-finite or not above 1.0e-3.
 fn normalized_direction(v: egui::Vec2) -> Option<egui::Vec2> {
     let length = v.length();
     (length.is_finite() && length > 1.0e-3).then(|| v / length)

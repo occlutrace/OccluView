@@ -6,6 +6,7 @@ use std::path::Path;
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 
+/// One Jump List entry for a recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct JumpListItem {
     pub(super) title: String,
