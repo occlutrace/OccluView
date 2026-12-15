@@ -98,6 +98,35 @@ pub(crate) fn point_cloud_mesh() -> Mesh {
     builder.as_point_cloud().build().expect("valid point cloud")
 }
 
+pub(crate) fn dome_mesh(ring: usize, color_at: impl Fn(usize) -> [u8; 4]) -> Mesh {
+    let mut builder = MeshBuilder::new();
+    let apex = builder.push_vertex(
+        Vertex::at(Vec3::new(0.0, 0.0, 0.45))
+            .with_normal(Vec3::Z)
+            .with_color(color_at(ring / 2)),
+    );
+    let rim: Vec<u32> = (0..ring)
+        .map(|step| {
+            #[allow(clippy::cast_precision_loss)]
+            let angle = std::f32::consts::TAU * step as f32 / ring as f32;
+            let position = Vec3::new(0.6 * angle.cos(), 0.6 * angle.sin(), 0.0);
+            builder.push_vertex(
+                Vertex::at(position)
+                    .with_normal((position + Vec3::Z * 0.35).normalize())
+                    .with_color(color_at(step)),
+            )
+        })
+        .collect();
+    for step in 0..ring {
+        builder.push_triangle(apex, rim[step], rim[(step + 1) % ring]);
+    }
+    builder.build().expect("valid dome mesh")
+}
+
+pub(crate) fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
+    dome_mesh(12, |_| color)
+}
+
 pub(crate) fn textured_triangle_mesh() -> Mesh {
     let mut b = MeshBuilder::new();
     let a = b.push_vertex(
