@@ -62,13 +62,13 @@ fn shift_wheel_routes_to_horizontal_tool_input_once() {
 
     ctx.run_ui(
         raw_input(vec![point_wheel(egui::vec2(0.0, 24.0), shift)]),
-        |ui| first_frame = Some(super::app_input::raw_wheel_delta(ui.ctx())),
+        |ui| first_frame = Some(super::wheel_input::raw_wheel_delta(ui.ctx())),
     )
     .drop_without_applying_deltas();
 
     let mut second_frame = None;
     ctx.run_ui(raw_input(Vec::new()), |ui| {
-        second_frame = Some(super::app_input::raw_wheel_delta(ui.ctx()));
+        second_frame = Some(super::wheel_input::raw_wheel_delta(ui.ctx()));
     })
     .drop_without_applying_deltas();
 
@@ -87,7 +87,7 @@ fn viewport_wheel_preserves_zoom_factor_direction() {
         )]),
         |ui| {
             zoom_in = Some(zoom_factor_from_scroll(
-                super::app_input::raw_wheel_delta(ui.ctx()).y,
+                super::wheel_input::raw_wheel_delta(ui.ctx()).y,
             ));
         },
     )
@@ -101,7 +101,7 @@ fn viewport_wheel_preserves_zoom_factor_direction() {
         )]),
         |ui| {
             zoom_out = Some(zoom_factor_from_scroll(
-                super::app_input::raw_wheel_delta(ui.ctx()).y,
+                super::wheel_input::raw_wheel_delta(ui.ctx()).y,
             ));
         },
     )

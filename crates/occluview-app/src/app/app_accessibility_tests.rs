@@ -1,15 +1,22 @@
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-use super::*;
+use std::collections::{HashMap, HashSet};
+
+use eframe::egui;
+use occluview_core::SceneMesh;
+
 use crate::app::information_dialog::InformationDialog;
 use crate::app::settings::popup::settings_popup_id;
 use crate::contact::state::{ContactMode, ContactPair};
 use crate::i18n::preference::UiLanguagePreference;
 use crate::i18n::{message_id, LocaleManager};
+use crate::layers_overlay;
 use crate::measure::tool::MeasureMode;
 use crate::mesh_editor::overlay::EditorTab;
-use eframe::egui;
-use std::collections::{HashMap, HashSet};
+
+use super::app_test_support;
+use super::state_ui::{AppErrorAction, AppErrorDialog};
+use super::OccluViewApp;
 
 fn viewport() -> egui::Rect {
     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1200.0))

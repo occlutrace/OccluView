@@ -22,7 +22,7 @@ fn resize_align_brush_from_wheel(
     ctx: &egui::Context,
 ) -> bool {
     // Shifted wheels arrive as horizontal scroll on some platforms.
-    let raw = crate::app::app_input::raw_wheel_delta(ctx);
+    let raw = crate::app::wheel_input::raw_wheel_delta(ctx);
     let scroll = if raw.y.abs() >= raw.x.abs() {
         raw.y
     } else {

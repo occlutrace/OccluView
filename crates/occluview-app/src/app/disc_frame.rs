@@ -80,11 +80,11 @@ pub(super) fn section_panel_wheel(
     over_section_panel: bool,
     ctrl: bool,
 ) -> (f32, f32) {
-    let raw_scroll = super::app_input::raw_wheel_delta(ctx).y;
+    let raw_scroll = super::wheel_input::raw_wheel_delta(ctx).y;
     if !over_section_panel || raw_scroll == 0.0 {
         return (0.0, 0.0);
     }
-    let raw_scroll = super::app_input::take_raw_wheel_delta(ctx).y;
+    let raw_scroll = super::wheel_input::take_raw_wheel_delta(ctx).y;
     let notches = raw_scroll / CUT_WHEEL_PX_PER_NOTCH;
     if ctrl {
         (notches, 0.0)
@@ -142,7 +142,7 @@ pub(super) fn disc_screen_placement(
 mod tests {
     use super::*;
     use crate::app::app_test_support::{point_wheel, raw_input};
-    use crate::app::app_input;
+    use crate::app::wheel_input;
     use occluview_core::Mesh;
 
     #[test]
@@ -169,7 +169,7 @@ mod tests {
             ]),
             |ui| {
                 section = Some(section_panel_wheel(ui.ctx(), true, false));
-                camera_scroll = Some(app_input::raw_wheel_delta(ui.ctx()));
+                camera_scroll = Some(wheel_input::raw_wheel_delta(ui.ctx()));
                 key_still_pressed = ui.ctx().input(|input| input.key_pressed(egui::Key::A));
             },
         )
@@ -200,7 +200,7 @@ mod tests {
             )]),
             |ui| {
                 section = Some(section_panel_wheel(ui.ctx(), true, true));
-                camera_scroll = Some(app_input::raw_wheel_delta(ui.ctx()));
+                camera_scroll = Some(wheel_input::raw_wheel_delta(ui.ctx()));
             },
         )
         .drop_without_applying_deltas();

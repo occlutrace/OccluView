@@ -37,7 +37,7 @@ fn pan_camera_from_point_scroll(
     viewport_rect: egui::Rect,
     behavior: ScrollBehavior,
 ) -> bool {
-    let scroll = super::app_input::take_raw_point_wheel_delta_for_pan(ctx, behavior);
+    let scroll = super::wheel_input::take_raw_point_wheel_delta_for_pan(ctx, behavior);
     if scroll == egui::Vec2::ZERO || !scroll.is_finite() {
         return false;
     }
@@ -104,7 +104,7 @@ pub(super) fn zoom_camera_from_wheel(
     viewport_rect: egui::Rect,
     pointer: egui::Pos2,
 ) -> bool {
-    let wheel_zoom = zoom_factor_from_scroll(super::app_input::raw_wheel_delta(ctx).y);
+    let wheel_zoom = zoom_factor_from_scroll(super::wheel_input::raw_wheel_delta(ctx).y);
     // egui-winit reports macOS pinch as `Event::Zoom`, opposite to the camera's
     // height scale.
     let pinch_zoom = ctx.input(|input| {

@@ -39,12 +39,7 @@ pub(crate) mod align;
 #[cfg(test)]
 mod app_accessibility_tests;
 
-mod app_bridge_split;
-
-#[cfg(test)]
-mod app_guard_dialog_tests;
-
-mod app_input;
+mod bridge_split;
 
 #[cfg(test)]
 mod app_input_ownership_tests;
@@ -136,6 +131,8 @@ mod state_ui;
 mod toolbar;
 
 mod viewport_overlays;
+
+mod wheel_input;
 
 pub(crate) mod workspace;
 
