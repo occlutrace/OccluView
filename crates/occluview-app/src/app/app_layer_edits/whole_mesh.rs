@@ -212,6 +212,48 @@ pub(super) fn close_holes_status(
     changed: bool,
     locale: &LocaleManager,
 ) -> String {
+    let (filled, segments) = close_holes_segments(report, close_holes_limit_mm, locale);
+
+    if !changed {
+        return if segments.is_empty() {
+            locale.tr_with(
+                message_id!("holes-nothing"),
+                &[("layer", layer_label)],
+            )
+        } else {
+            locale.tr_with(
+                message_id!("holes-partial"),
+                &[("segments", &segments.join(", ")), ("layer", layer_label)],
+            )
+        };
+    }
+    let closed = locale.tr_plural(
+        message_id!("holes-closed"),
+        &[],
+        &[("filled", filled)],
+    );
+    if segments.is_empty() {
+        locale.tr_with(
+            message_id!("holes-closed-detail"),
+            &[("closed", &closed), ("layer", layer_label)],
+        )
+    } else {
+        locale.tr_with(
+            message_id!("holes-closed-segments"),
+            &[
+                ("closed", &closed),
+                ("segments", &segments.join(", ")),
+                ("layer", layer_label),
+            ],
+        )
+    }
+}
+
+fn close_holes_segments(
+    report: Option<&MeshEditReport>,
+    close_holes_limit_mm: Option<f32>,
+    locale: &LocaleManager,
+) -> (usize, Vec<String>) {
     let (filled, border, oversize, damaged, partial, healed) =
         report.map_or((0, 0, 0, 0, 0, 0), |report| {
             (
@@ -270,40 +312,7 @@ pub(super) fn close_holes_status(
             &[("n", partial)],
         ));
     }
-
-    if !changed {
-        return if segments.is_empty() {
-            locale.tr_with(
-                message_id!("holes-nothing"),
-                &[("layer", layer_label)],
-            )
-        } else {
-            locale.tr_with(
-                message_id!("holes-partial"),
-                &[("segments", &segments.join(", ")), ("layer", layer_label)],
-            )
-        };
-    }
-    let closed = locale.tr_plural(
-        message_id!("holes-closed"),
-        &[],
-        &[("filled", filled)],
-    );
-    if segments.is_empty() {
-        locale.tr_with(
-            message_id!("holes-closed-detail"),
-            &[("closed", &closed), ("layer", layer_label)],
-        )
-    } else {
-        locale.tr_with(
-            message_id!("holes-closed-segments"),
-            &[
-                ("closed", &closed),
-                ("segments", &segments.join(", ")),
-                ("layer", layer_label),
-            ],
-        )
-    }
+    (filled, segments)
 }
 
 /// Decimal places (0 to 3) shown for a finite millimeter limit: whole, tenth,
@@ -332,7 +341,7 @@ fn noop_status(layer_label: &str, locale: &LocaleManager) -> String {
 }
 
 /// Status line naming `action` and `layer_label` for an applied layer edit.
-pub(super) fn layer_edit_status(
+fn layer_edit_status(
     layer_label: &str,
     action: LayerContextAction,
     locale: &LocaleManager,

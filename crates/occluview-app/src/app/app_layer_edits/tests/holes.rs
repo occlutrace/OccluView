@@ -1,5 +1,8 @@
 //! Close-Holes tests.
 
+use std::collections::BTreeMap;
+use std::f32::consts::TAU;
+
 use glam::Vec3;
 
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
@@ -21,7 +24,7 @@ fn scene_with_a_tube() -> Option<Scene> {
     for ring in 0..2 {
         let (radius, z) = if ring == 0 { (4.0, 0.0) } else { (0.5, 2.0) };
         for step in 0..8 {
-            let angle = std::f32::consts::TAU * f32::from(u8::try_from(step).unwrap_or(0)) / 8.0;
+            let angle = TAU * f32::from(u8::try_from(step).unwrap_or(0)) / 8.0;
             vertices.push(vertex(radius * angle.cos(), radius * angle.sin(), z));
         }
     }
@@ -42,7 +45,7 @@ fn bottom_rim_selection() -> FaceSelection {
 }
 
 fn boundary_edge_count(indices: &[u32]) -> usize {
-    let mut edges = std::collections::BTreeMap::<(u32, u32), usize>::new();
+    let mut edges = BTreeMap::<(u32, u32), usize>::new();
     for triangle in indices.as_chunks::<3>().0 {
         for [first, second] in [
             [triangle[0], triangle[1]],

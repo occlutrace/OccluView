@@ -269,3 +269,46 @@ fn apply_layer_undo_with_status_ignores_non_undo_requests() {
     assert_eq!(context.document.edit_mode.undo_layer_id(), Some(layer_id));
     assert!(context.scene_ui.status_message.is_none());
 }
+
+#[test]
+fn undo_after_a_layer_is_added_reports_unavailable_status() {
+    let Some(mesh) = two_triangle_mesh(Some("scan")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let Some(token) = context
+        .document
+        .edit_mode
+        .begin_scene_edit(&scene, layer_id, EditModeCommand::InvertNormals)
+    else {
+        panic!("the scene edit starts");
+    };
+    let _ = context
+        .document
+        .edit_mode
+        .finish_scene_edit_success(token, &scene);
+    let Some(appended) = two_triangle_mesh(Some("appended")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    scene.add(SceneMesh::new(appended));
+
+    let apply = apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]);
+
+    assert!(!apply.scene_changed);
+    assert_eq!(scene.meshes().len(), 2);
+    let expected = context.ui.locale.tr_with(
+        crate::i18n::message_id!("undo-unavailable"),
+        &[("layer", "scan")],
+    );
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(expected.as_str())
+    );
+}
