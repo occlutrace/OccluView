@@ -107,7 +107,6 @@ fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
     scene.add(SceneMesh::new(mesh));
     let scene = Arc::new(scene);
     let entry = &scene.meshes()[0];
-    let layer_id = entry.id();
     let base = Arc::clone(&entry.mesh);
     let mut app = test_app("sculpt-overlay-gap-replay");
     assert!(app.workspace.scenes[0]

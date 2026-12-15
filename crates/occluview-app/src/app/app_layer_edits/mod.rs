@@ -55,7 +55,7 @@ struct SelectedFaceEditContext {
     token: EditSessionToken,
 }
 
-/// Route one layer request to its executor; a busy bridge split or Sculpt edit returns no change.
+/// Route one layer request to its executor; a busy bridge split refuses all but EditMesh and a busy sculpt refuses selection, hole, normal and repair edits.
 pub(super) fn apply_layer_context_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -254,7 +254,10 @@ fn refuse_busy_layer_edit(
 
 /// Commit one resolved layer edit: finish the session, mark unsaved, set the
 /// status, and open the error dialog on failure.
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "commit updates the document, scene UI, locale, error dialog and edit token"
+)]
 fn commit_layer_edit(
     document: &mut DocumentState,
     scene_ui: &mut SceneUiState,

@@ -9,11 +9,14 @@ use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
 
 use crate::app::SceneContext;
 use crate::edit_mode::EditModeCommand;
-use crate::i18n::{LocaleManager, MessageId};
+use crate::i18n::{message_id, LocaleManager, MessageId};
 use crate::layer_actions::{LayerContextApply, LayerContextRequest};
 
-use super::{resolve_layer, structural_apply};
+use super::{
+    commit_layer_edit, refuse_busy_layer_edit, resolve_layer, structural_apply, LayerEditResolution,
+};
 
+/// Result of running the repair pipeline and committing it.
 pub(super) enum LayerRepairOutcome {
     /// The request no longer names a live layer.
     Stale,
@@ -23,6 +26,7 @@ pub(super) enum LayerRepairOutcome {
     Repaired(RepairReport),
 }
 
+/// Repair the requested layer, commit the outcome and set the status line.
 pub(super) fn apply_layer_repair_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -37,21 +41,21 @@ pub(super) fn apply_layer_repair_action_with_status(
         .edit_mode
         .begin_layer_edit(entry, EditModeCommand::RepairMesh)
     else {
-        return super::refuse_busy_layer_edit(app.scene_ui, &app.ui.locale);
+        return refuse_busy_layer_edit(app.scene_ui, &app.ui.locale);
     };
 
     // Repair always runs on the whole layer; the live face selection is ignored.
     match apply_layer_repair_action(scene, request) {
         Ok(LayerRepairOutcome::Repaired(report)) => {
             let status = repaired_status(&layer_label, &report, &app.ui.locale);
-            super::commit_layer_edit(
+            commit_layer_edit(
                 app.document,
                 app.scene_ui,
                 &app.ui.locale,
                 &mut app.ui.app_error,
                 token,
                 request.layer_id,
-                super::LayerEditResolution::Applied {
+                LayerEditResolution::Applied {
                     changed: true,
                     status,
                 },
@@ -62,14 +66,14 @@ pub(super) fn apply_layer_repair_action_with_status(
         Ok(LayerRepairOutcome::Clean(report)) => {
             // A content no-op keeps the mesh and leaves the session clean.
             let status = clean_mesh_status(&layer_label, &report, &app.ui.locale);
-            super::commit_layer_edit(
+            commit_layer_edit(
                 app.document,
                 app.scene_ui,
                 &app.ui.locale,
                 &mut app.ui.app_error,
                 token,
                 request.layer_id,
-                super::LayerEditResolution::Applied {
+                LayerEditResolution::Applied {
                     changed: false,
                     status,
                 },
@@ -82,14 +86,14 @@ pub(super) fn apply_layer_repair_action_with_status(
             LayerContextApply::default()
         }
         Err(error) => {
-            super::commit_layer_edit(
+            commit_layer_edit(
                 app.document,
                 app.scene_ui,
                 &app.ui.locale,
                 &mut app.ui.app_error,
                 token,
                 request.layer_id,
-                super::LayerEditResolution::Failed { error, layer_label },
+                LayerEditResolution::Failed { error, layer_label },
             );
             LayerContextApply::default()
         }
@@ -116,6 +120,7 @@ pub(super) fn apply_layer_repair_action(
     Ok(LayerRepairOutcome::Repaired(result.report))
 }
 
+/// Status line naming the repaired layer and its non-zero pass counts.
 pub(super) fn repaired_status(
     layer_label: &str,
     report: &RepairReport,
@@ -125,17 +130,18 @@ pub(super) fn repaired_status(
     let skipped = report.warnings.len();
     if skipped > 0 {
         parts.push(locale.tr_plural(
-            crate::i18n::message_id!("repair-toast-skipped"),
+            message_id!("repair-toast-skipped"),
             &[],
             &[("count", skipped)],
         ));
     }
     locale.tr_with(
-        crate::i18n::message_id!("repair-toast-done"),
+        message_id!("repair-toast-done"),
         &[("layer", layer_label), ("parts", &parts.join(", "))],
     )
 }
 
+/// Status line for a mesh with no removable defects, reporting any open rims.
 pub(super) fn clean_mesh_status(
     layer_label: &str,
     report: &RepairReport,
@@ -144,13 +150,13 @@ pub(super) fn clean_mesh_status(
     let rims = report.open_rims_left;
     if rims > 0 {
         locale.tr_plural(
-            crate::i18n::message_id!("repair-toast-clean-rims"),
+            message_id!("repair-toast-clean-rims"),
             &[("layer", layer_label)],
             &[("count", rims)],
         )
     } else {
         locale.tr_with(
-            crate::i18n::message_id!("repair-toast-clean"),
+            message_id!("repair-toast-clean"),
             &[("layer", layer_label)],
         )
     }
@@ -162,43 +168,43 @@ fn repair_parts(report: &RepairReport, locale: &LocaleManager) -> Vec<String> {
     let entries: [(usize, MessageId); 10] = [
         (
             report.welded_vertices,
-            crate::i18n::message_id!("repair-toast-welded"),
+            message_id!("repair-toast-welded"),
         ),
         (
             report.removed_degenerate_triangles,
-            crate::i18n::message_id!("repair-toast-slivers"),
+            message_id!("repair-toast-slivers"),
         ),
         (
             report.removed_duplicate_triangles,
-            crate::i18n::message_id!("repair-toast-duplicate-faces"),
+            message_id!("repair-toast-duplicate-faces"),
         ),
         (
             report.split_nonmanifold_edges,
-            crate::i18n::message_id!("repair-toast-nonmanifold"),
+            message_id!("repair-toast-nonmanifold"),
         ),
         (
             report.split_bowtie_vertices,
-            crate::i18n::message_id!("repair-toast-bowtie"),
+            message_id!("repair-toast-bowtie"),
         ),
         (
             report.reoriented_triangles,
-            crate::i18n::message_id!("repair-toast-reoriented"),
+            message_id!("repair-toast-reoriented"),
         ),
         (
             report.flipped_components,
-            crate::i18n::message_id!("repair-toast-flipped"),
+            message_id!("repair-toast-flipped"),
         ),
         (
             report.removed_debris_components,
-            crate::i18n::message_id!("repair-toast-debris"),
+            message_id!("repair-toast-debris"),
         ),
         (
             report.filled_holes,
-            crate::i18n::message_id!("repair-toast-pinholes"),
+            message_id!("repair-toast-pinholes"),
         ),
         (
             report.removed_unreferenced_vertices,
-            crate::i18n::message_id!("repair-toast-unused"),
+            message_id!("repair-toast-unused"),
         ),
     ];
     entries
