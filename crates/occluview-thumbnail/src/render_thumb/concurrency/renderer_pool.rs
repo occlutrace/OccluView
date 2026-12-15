@@ -91,7 +91,7 @@ impl ThumbnailRendererPool {
         self.checkout_renderer(RenderDeadline::after(budget), AdapterPolicy::FallbackOnly)
     }
 
-    pub(super) fn checkout_renderer(
+    fn checkout_renderer(
         &self,
         deadline: RenderDeadline,
         adapter_policy: AdapterPolicy,
