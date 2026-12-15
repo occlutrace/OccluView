@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum SelectGesture {
+pub(super) enum SelectGesture {
     /// Drag sweeps a rectangle; a click marks the face under the cursor.
     #[default]
     Marquee,

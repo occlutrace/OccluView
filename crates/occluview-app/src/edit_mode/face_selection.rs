@@ -20,7 +20,7 @@ pub(crate) struct ScreenPolygonSelectionRequest<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct FaceSelectionState {
+pub(super) struct FaceSelectionState {
     layer_id: SceneMeshId,
     selected_faces: Vec<bool>,
     selected_count: usize,
@@ -213,7 +213,7 @@ impl FaceSelectionState {
         Some(())
     }
 
-    pub(crate) fn to_face_selection(&self) -> FaceSelection {
+    pub(super) fn to_face_selection(&self) -> FaceSelection {
         FaceSelection::new(self.selected_faces.clone())
     }
 }

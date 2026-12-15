@@ -18,6 +18,7 @@ use std::time::Duration;
 use occluview_align::{CancelFlag, Soup};
 use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettings, ContactStats};
 
+/// Measurement identity: both layers' geometry id and pose hash plus the patch rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactJobKeys {
     /// `(geometry id, pose hash)` of the marked layer.
@@ -28,6 +29,7 @@ pub(crate) struct ContactJobKeys {
     pub(crate) flatten_patches: bool,
 }
 
+/// Why a job produced no field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactFailure {
     /// A layer carries no triangle.
@@ -36,6 +38,7 @@ pub(crate) enum ContactFailure {
     WorkerFailed,
 }
 
+/// One measurement request: identity, world-space geometry, and settings.
 pub(crate) struct ContactJob {
     /// Generation that scopes results; another generation's result is stale.
     pub(crate) generation: u64,
@@ -51,6 +54,7 @@ pub(crate) struct ContactJob {
     pub(crate) settings: ContactSettings,
 }
 
+/// Result of one job: both signed fields, statistics, and diagnostics, or a failure.
 pub(crate) enum ContactOutcome {
     /// A field landed, one value per vertex on each side.
     Measured {
@@ -345,7 +349,6 @@ impl Drop for ContactWorker {
     }
 }
 
-/// Increments on construction and decrements on drop.
 struct BusyGuard(Arc<AtomicU64>);
 
 impl BusyGuard {
