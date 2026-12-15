@@ -9,7 +9,7 @@ use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 
 /// What the layer context menu needs about one layer.
 // Independent per-layer menu flags, not a state machine; see SceneMesh.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone)]
 pub(crate) struct LayerMenuTarget {
     /// Row label, shown elided as the menu title.
@@ -34,7 +34,7 @@ pub(crate) struct LayerMenuTarget {
 }
 
 /// Attach the layer context menu to a widget response (row controls / row body).
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 pub(super) fn attach_layer_context_menu(
     response: egui::Response,
     target: &LayerMenuTarget,
@@ -564,8 +564,14 @@ mod tests {
     }
 
     #[test]
+    fn elide_middle_returns_a_two_character_name_unchanged_when_it_overflows() {
+        let measure = |s: &str| s.chars().count() as f32 * 7.0;
+        assert_eq!(elide_middle("ab", 3.0, measure), "ab");
+    }
+
+    #[test]
     fn elide_middle_keeps_prefix_and_extension_for_a_long_name() {
-        let name = "CROSSLIN-Meir-2026-06-30-final-waxupmodel.stl";
+        let name = "synthetic-arch-2026-06-30-final-waxupmodel.stl";
         let measure = |s: &str| s.chars().count() as f32 * 7.0;
         let max = 22.0 * 7.0;
 

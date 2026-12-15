@@ -37,6 +37,7 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     );
 }
 
+/// Anchor marker: a white halo behind an accent dot at `pos`.
 pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_HALO_PX, egui::Color32::WHITE);
     painter.circle_filled(
@@ -46,6 +47,7 @@ pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     );
 }
 
+/// Accent dot at `pos` without the white halo.
 pub(crate) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(
         pos,
@@ -54,6 +56,7 @@ pub(crate) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
     );
 }
 
+/// Draw `text` centered on `anchor` in a themed panel chip with a hairline border.
 pub(crate) fn label_chip(
     painter: &egui::Painter,
     anchor: egui::Pos2,
@@ -208,6 +211,7 @@ fn normalized_direction(v: egui::Vec2) -> Option<egui::Vec2> {
     (length.is_finite() && length > 1.0e-3).then(|| v / length)
 }
 
+/// Dashed accent extension from `from` to `to` at reduced opacity.
 pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
@@ -221,6 +225,7 @@ pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
     );
 }
 
+/// Dashed accent preview segment from `from` to `to`.
 pub(crate) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,

@@ -29,7 +29,7 @@ pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 
 /// Minimum width shared by the layer and scene context menus.
-pub(super) const CONTEXT_MENU_WIDTH: f32 = 244.0;
+const CONTEXT_MENU_WIDTH: f32 = 244.0;
 
 fn layer_list_collapsing_state(ctx: &egui::Context) -> egui::collapsing_header::CollapsingState {
     egui::collapsing_header::CollapsingState::load_with_default_open(
@@ -116,7 +116,7 @@ pub(crate) struct LayerContactRows<'a> {
 /// Draw the Layers panel, its row list, and the scene footer; returns the
 /// collected edits and actions without changing the scene.
 #[expect(clippy::too_many_arguments)]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines)]
 pub(crate) fn show_panel(
     ui: &mut egui::Ui,
     viewport_rect: egui::Rect,
@@ -250,7 +250,7 @@ struct SceneFooterChanges {
     action: Option<LayerOverlaySceneAction>,
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn show_scene_footer(
     ui: &mut egui::Ui,
     inner_width: f32,

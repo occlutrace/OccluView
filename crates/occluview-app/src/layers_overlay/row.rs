@@ -34,7 +34,7 @@ pub(super) struct LayerRowInteraction {
 }
 
 // Independent per-layer row flags, not a state machine; see SceneMesh.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy)]
 pub(super) struct LayerRowView {
     pub(super) visible: bool,
@@ -66,7 +66,7 @@ pub(crate) struct LayerRowChange {
 }
 
 /// Draw one layer row and collect its material edit, focus click, and drag start.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines)]
 #[expect(clippy::too_many_arguments)]
 pub(super) fn show_layer_row(
     ui: &mut egui::Ui,
