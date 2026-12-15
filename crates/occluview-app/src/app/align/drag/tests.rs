@@ -782,11 +782,6 @@ fn an_unreleased_drag_does_not_enter_the_committed_edit_set() {
 
 #[test]
 fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
-    use crate::app::align::drag::AlignDrag;
-    use crate::app::app_test_support::{named_scene, test_app};
-    use glam::{Affine3A, Vec3};
-    use std::sync::Arc;
-
     let mut app = test_app("cancel-manual-align");
     let mut model = named_scene("moving", 0.0);
     let layer = model.meshes()[0].id();
