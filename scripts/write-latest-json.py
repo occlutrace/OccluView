@@ -95,7 +95,7 @@ def main() -> int:
     manifest = {
         "schema": SCHEMA,
         "version": args.version,
-        "notes": f"OccluView {args.tag} \u2014 see the GitHub release for details.",
+        "notes": f"OccluView {args.tag} - see the GitHub release for details.",
         "platforms": platforms,
     }
     output = Path(args.output)

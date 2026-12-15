@@ -58,8 +58,6 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $supportedExtensions = @("stl", "ply", "obj", "glb", "off")
 # Extensions whose associations and ShellEx keys the installer owns machine-wide.
 $ownedExtensions = @("stl", "ply", "obj", "glb", "off")
-# Empty while every supported extension is owned; the branch below keeps the
-# check for offered-only extensions when one returns.
 $offeredOnlyExtensions = @()
 # Extensions checked to stay unregistered: no thumbnail or preview ShellEx
 # entry and no OpenWith ProgID for a shipped format.
@@ -405,6 +403,24 @@ function Assert-DiagnosticManifestMatchesPayload {
         throw "Diagnostic manifest missing: $manifestPath"
     }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    $expectedPaths = @(
+        "OccluView/occluview.exe",
+        "OccluView/occluview_shell.dll",
+        "OccluView/Diagnostics/occluview.pdb",
+        "OccluView/Diagnostics/occluview_shell.pdb",
+        "OccluView/Diagnostics/Enable-PreviewDiagnostics.ps1",
+        "OccluView/Diagnostics/Collect-PreviewDiagnostics.ps1",
+        "OccluView/Diagnostics/README.txt"
+    )
+    $actual = @($manifest.contents | ForEach-Object { $_.path })
+    if ($actual.Count -ne $expectedPaths.Count) {
+        throw "Diagnostic manifest lists $($actual.Count) contents, expected $($expectedPaths.Count)."
+    }
+    foreach ($expectedPath in $expectedPaths) {
+        if ($actual -notcontains $expectedPath) {
+            throw "Diagnostic manifest is missing $expectedPath."
+        }
+    }
     foreach ($entry in $manifest.contents) {
         $installedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $installDir ($entry.path -replace '^OccluView/', ''))).Hash.ToLowerInvariant()
         if ($installedHash -ne $entry.sha256) {
@@ -550,6 +566,7 @@ function Assert-InstalledArpMetadata {
     Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPURLINFOABOUT") "https://github.com/occlutrace/OccluView" "ARP about URL"
     Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPURLUPDATEINFO") "https://github.com/occlutrace/OccluView/releases" "ARP update URL"
     Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPHELPLINK") "https://github.com/occlutrace/OccluView/issues" "ARP help URL"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPPRODUCTICON") "OccluViewIcon.ico" "ARP icon"
 }
 
 function Assert-InstalledExecutableStarts {
@@ -682,13 +699,18 @@ function Assert-PreviewSmokeCleansTemporarySample {
 function Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample {
     $before = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
     $threw = $false
+    $errorMessage = ""
     try {
         & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -Width 10
     } catch {
         $threw = $true
+        $errorMessage = $_.Exception.Message
     }
     if (-not $threw) {
         throw "Preview smoke accepted a width below 64 px."
+    }
+    if ($errorMessage -notmatch "at least 64 px") {
+        throw "Preview smoke rejected width 10 with an unexpected error: $errorMessage"
     }
     $after = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
     $left = @($after | Where-Object { $before -notcontains $_ })

@@ -24,7 +24,7 @@ def git(*arguments):
         raise SystemExit("source snapshot is unavailable or changed; no receipt was written") from None
 
 top = git("rev-parse", "--show-toplevel").removesuffix(b"\n")
-diff = git("diff", "--binary", "HEAD")
+diff = git("diff", "--binary", "--no-ext-diff", "--no-textconv", "HEAD")
 status = git("status", "--porcelain=v1", "--untracked-files=all")
 untracked = git("ls-files", "--others", "--full-name", "--exclude-standard", "-z", "--", ":/").split(b"\0")
 digest = hashlib.sha256()

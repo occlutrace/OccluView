@@ -46,7 +46,7 @@ def text_field(key, required):
 
 
 revision = text_field("revision", True)
-if not revision:
+if not re.fullmatch(r"[0-9a-f]{40}", revision):
     reject("revision", "has an invalid")
 tag = text_field("tag", False)
 if "shell_crates" not in pin:

@@ -6,7 +6,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class RepositoryHygieneTests(unittest.TestCase):
+class GitignoreTests(unittest.TestCase):
     def test_python_bytecode_is_ignored(self):
         env = {
             **os.environ,

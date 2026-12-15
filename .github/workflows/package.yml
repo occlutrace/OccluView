@@ -187,8 +187,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $pfxPath = $env:OCCLUVIEW_SIGN_PFX_PATH
-          if (-not [string]::IsNullOrWhiteSpace($pfxPath) -and (Test-Path $pfxPath)) {
+          $pfxPath = Join-Path $env:RUNNER_TEMP "occluview-signing.pfx"
+          if (Test-Path -LiteralPath $pfxPath) {
             Remove-Item -LiteralPath $pfxPath -Force
           }
       - name: Record the shipped Explorer shell revision
@@ -390,7 +390,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/occluview-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/notary.p8"
+          rm -f "$RUNNER_TEMP/app.p12" "$RUNNER_TEMP/installer.p12" "$RUNNER_TEMP/notary.p8"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:

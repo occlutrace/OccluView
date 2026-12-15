@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for scripts/gen-third-party.sh.
+# Tests for scripts/gen-third-party.sh.
 # Usage: bash scripts/tests/test-gen-third-party.sh
 set -euo pipefail
 
@@ -87,7 +87,10 @@ test_notice_normalization_preserves_mode() {
 import sys
 from pathlib import Path
 
-lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+lines = text.splitlines()
+assert text.endswith("\n") and not text.endswith("\n\n")
+assert not any(first == second == "" for first, second in zip(lines, lines[1:]))
 overview = lines[lines.index("## Licenses used") + 1:lines.index("## License texts")]
 bullets = [line for line in overview if line]
 assert bullets == sorted(bullets), bullets

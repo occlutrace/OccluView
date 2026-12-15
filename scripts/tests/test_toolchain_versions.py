@@ -36,15 +36,13 @@ class ToolchainVersionTests(unittest.TestCase):
             rust_version = tomllib.load(handle)["workspace"]["package"]["rust-version"]
         with (ROOT / "clippy.toml").open("rb") as handle:
             msrv = tomllib.load(handle)["msrv"]
-        numeric_workflows = [
-            value for value in workflow_toolchains() if value[:1].isdigit()
-        ]
+        workflow_versions = workflow_toolchains()
         self.assertEqual(channel, EXPECTED_CHANNEL)
-        self.assertTrue(numeric_workflows)
-        for version in (channel, rust_version, msrv, *numeric_workflows):
+        self.assertTrue(workflow_versions)
+        for version in (channel, rust_version, msrv, *workflow_versions):
             with self.subTest(version=version):
                 self.assertEqual(major_minor(version), EXPECTED_MAJOR_MINOR)
-        for value in numeric_workflows:
+        for value in workflow_versions:
             with self.subTest(workflow_toolchain=value):
                 self.assertEqual(value, channel)
 

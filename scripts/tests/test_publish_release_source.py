@@ -31,7 +31,10 @@ class ReleaseSourceTests(unittest.TestCase):
                     "occlutrace/OccluView", release(body=body), "v1.2.3", SHA
                 )
             )
-            other = "b" * 40
+
+    def test_bare_source_url_naming_another_commit_is_rejected(self):
+        other = "b" * 40
+        with mock.patch.object(publish_release, "api", return_value={"sha": SHA}):
             with self.assertRaises(SystemExit) as raised:
                 publish_release.validate_source(
                     "occlutrace/OccluView",

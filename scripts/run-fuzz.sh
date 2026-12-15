@@ -12,6 +12,8 @@ target="${1:?usage: run-fuzz.sh <target> <seconds> <max-len>}"
 seconds="${2:?usage: run-fuzz.sh <target> <seconds> <max-len>}"
 max_len="${3:?usage: run-fuzz.sh <target> <seconds> <max-len>}"
 
+if [[ ! "$target" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then echo "invalid fuzz target name: $target" >&2; exit 2; fi
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 

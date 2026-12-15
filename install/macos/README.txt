@@ -13,3 +13,4 @@ Build from a native Apple Silicon Mac with Rust 1.98.0, CMake, and Xcode command
   bash install/macos/build-app.sh
   bash install/macos/build-dmg.sh --no-build
   bash install/macos/build-pkg.sh --no-build
+For Developer ID signing and notarization run bash install/macos/sign-and-notarize.sh with the OCCLUVIEW_* variables listed in the script header.
