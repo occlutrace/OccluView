@@ -2,6 +2,7 @@
 
 use occluview_core::{Scene, ScenePickHit};
 
+use super::face_selection::FaceSelectionState;
 use super::state::{EditModeState, LayerKey};
 use super::EditModeController;
 
@@ -51,7 +52,7 @@ impl EditModeController {
     pub(in crate::edit_mode) fn visible_selections<'a>(
         &'a self,
         scene: &'a Scene,
-    ) -> impl Iterator<Item = &'a super::face_selection::FaceSelectionState> + 'a {
+    ) -> impl Iterator<Item = &'a FaceSelectionState> + 'a {
         self.selections.visible_selections(scene)
     }
 }

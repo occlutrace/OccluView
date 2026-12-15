@@ -1,5 +1,5 @@
 use glam::Vec3;
-use occluview_contact::ContactReading;
+use occluview_contact::{interpolate_field_at_triangle, ContactReading};
 use occluview_core::SceneMesh;
 
 /// Barycentric interpolation of the signed field at `world_point`, which must
@@ -32,7 +32,7 @@ pub(crate) fn field_value_at(
         position(corners[2])?,
     );
     let (wa, wb, wc) = barycentric(world_point, pa, pb, pc)?;
-    occluview_contact::interpolate_field_at_triangle(
+    interpolate_field_at_triangle(
         signed_mm,
         indices,
         triangle,

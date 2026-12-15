@@ -2,7 +2,8 @@
 
 use eframe::egui::{self, FontId, Pos2, Rect, Response, Sense, Ui, Vec2};
 
-use crate::ui::icons::AppIcon;
+use crate::ui::accessibility::button;
+use crate::ui::icons::{paint, AppIcon};
 use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 /// Draw one icon-over-caption cell and return its response.
@@ -79,7 +80,7 @@ pub(super) fn icon_button(
     let icon_side = (rect.width().min(rect.height() - caption_h) - 8.0).clamp(14.0, 24.0);
     let icon_center = Pos2::new(rect.center().x, rect.top() + 4.0 + icon_side * 0.5);
     let icon_rect = Rect::from_center_size(icon_center, Vec2::splat(icon_side));
-    crate::ui::icons::paint(painter, icon_rect, icon, fg);
+    paint(painter, icon_rect, icon, fg);
 
     let galley = painter.layout(
         label.to_owned(),
@@ -101,7 +102,7 @@ pub(super) fn icon_button(
             egui::StrokeKind::Inside,
         );
     }
-    crate::ui::accessibility::button(&response, label, enabled, Some(active));
+    button(&response, label, enabled, Some(active));
     response.on_hover_text(tooltip)
 }
 

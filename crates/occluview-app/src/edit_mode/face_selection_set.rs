@@ -38,7 +38,8 @@ impl FaceSelectionSet {
         });
     }
 
-    /// Selection for one pick hit, or `None` when the layer or face is not selectable.
+    /// Selection for one pick hit, or `None` when the layer is not selectable or the
+    /// triangle index is out of range.
     fn selection_for_hit(
         &mut self,
         scene: &Scene,
@@ -51,8 +52,8 @@ impl FaceSelectionSet {
         self.ensure_for_entry(entry)
     }
 
-    /// Mark or unmark the hit face; true when the hit belongs to a selectable
-    /// layer, whether or not a mark changed.
+    /// Mark or unmark the hit face; true when the hit names a selectable layer and an
+    /// in-range triangle, whether or not a mark changed.
     pub(super) fn select_face_hit(
         &mut self,
         scene: &Scene,
@@ -197,7 +198,7 @@ impl FaceSelectionSet {
     }
 
     /// One owned selection per visible selectable layer with marks, in scene order.
-    /// Callers treat the first entry as the focus layer; stale triangle counts are skipped.
+    /// The batch caller treats the first entry as the focus layer; stale triangle counts are skipped.
     pub(super) fn visible_selection_plan(&self, scene: &Scene) -> Vec<VisibleFaceSelection> {
         scene
             .meshes()
@@ -232,7 +233,7 @@ impl FaceSelectionSet {
     }
 
     /// Cached selection for `entry`, created on first use. `None` for hidden,
-    /// point-cloud and empty layers; marks for another topology are dropped.
+    /// point-cloud and empty layers; marks for another topology of that layer are dropped.
     pub(super) fn ensure_for_entry(
         &mut self,
         entry: &SceneMesh,

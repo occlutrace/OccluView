@@ -198,7 +198,7 @@ impl ContactWorker {
             || self.has_failed()
     }
 
-    /// Whether the worker can no longer run: spawn failed, the thread panicked, or a lock was poisoned.
+    /// Whether the worker has failed: spawn failed, the thread panicked, or a lock was poisoned.
     pub(crate) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
@@ -265,7 +265,7 @@ impl ContactWorker {
             Ok(state) => !state.jobs.is_empty(),
             Err(_) => {
                 mark_failed(&self.failed, "contact queue lock poisoned");
-                false
+                return false;
             }
         };
         queued || self.busy.load(Ordering::SeqCst) > 0
@@ -307,7 +307,7 @@ impl ContactWorker {
         Some(request_id)
     }
 
-    /// Take the completions for the current generation and the newest request; older answers are dropped.
+    /// Take completions for the current generation and newest request; older answers are dropped.
     #[must_use]
     pub(crate) fn drain(&self) -> Vec<ContactCompletion> {
         let current = self.generation();

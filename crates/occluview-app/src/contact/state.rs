@@ -205,6 +205,7 @@ impl ContactState {
         &mut self.geometry
     }
 
+    /// Start a reading of `pair`: reset the stop to the law default, drop fields, set `Measuring`.
     pub(crate) fn open(&mut self, pair: ContactPair) {
         self.pair = Some(pair);
         self.load_mm = self.mode.law().load_mm;
@@ -214,6 +215,7 @@ impl ContactState {
         self.status = Some(ContactStatus::Measuring);
     }
 
+    /// Close the reading and return its pair; clears fields, request, status, and details.
     pub(crate) fn close(&mut self) -> Option<ContactPair> {
         self.drop_fields();
         self.in_flight = None;
@@ -239,7 +241,7 @@ impl ContactState {
             self.status,
             Some(ContactStatus::SubjectUnusable | ContactStatus::AntagonistUnusable)
         ) {
-            // Hiding leaves geometry and pose unchanged, so the same keys rebuild the dropped fields.
+            // Hiding leaves geometry and pose unchanged, so the keys rebuild the dropped fields.
             if self.fields.is_empty() {
                 self.status = None;
             } else {
@@ -255,7 +257,7 @@ impl ContactState {
         self.override_active
     }
 
-    /// Clamp a requested penetration depth to `LOAD_MIN_MM..=LOAD_MAX_MM`; returns whether it moved.
+    /// Clamp a requested penetration depth to LOAD_MIN_MM..=LOAD_MAX_MM; true if moved.
     pub(crate) fn set_load_mm(&mut self, load_mm: f64) -> bool {
         if !load_mm.is_finite() {
             return false;
@@ -266,6 +268,7 @@ impl ContactState {
         moved
     }
 
+    /// Switch mode and reset the stop to the new law default; returns whether it changed.
     pub(crate) fn set_mode(&mut self, mode: ContactMode) -> bool {
         if self.mode == mode {
             return false;
@@ -275,6 +278,7 @@ impl ContactState {
         true
     }
 
+    /// Read against `antagonist`: drop fields, request, refusal; set `Measuring`. True if changed.
     pub(crate) fn set_antagonist(&mut self, antagonist: SceneMeshId) -> bool {
         let Some(pair) = self.pair.as_mut() else {
             return false;
@@ -290,6 +294,7 @@ impl ContactState {
         true
     }
 
+    /// Change the patch rule and clear a refusal; returns whether it changed. Stored fields stay.
     pub(crate) fn set_flatten_patches(&mut self, flatten: bool) -> bool {
         if self.flatten_patches == flatten {
             return false;
@@ -318,6 +323,7 @@ impl ContactState {
             .filter(|request| request.request_id == request_id && request.keys == keys)
     }
 
+    /// True when `keys` is not held, measured, in flight, or refused.
     pub(crate) fn needs_measurement(&self, keys: ContactJobKeys) -> bool {
         !self.held
             && self.measured != Some(keys)
@@ -325,7 +331,7 @@ impl ContactState {
             && self.failed != Some(keys)
     }
 
-    /// Store a matching answer; `false` when held or the request is no longer in flight.
+    /// Store a matching answer; `false` when held or the request is not in flight.
     pub(crate) fn store_measured(
         &mut self,
         request: ContactRequest,
@@ -347,6 +353,7 @@ impl ContactState {
         true
     }
 
+    /// Release a matching request whose answer was dropped; sets `Remeasuring` unless failed.
     pub(crate) fn mark_answer_dropped(&mut self, request_id: u64, keys: ContactJobKeys) {
         if self.matching_request(request_id, keys).is_none() {
             return;
@@ -373,6 +380,7 @@ impl ContactState {
         true
     }
 
+    /// Abandon the reading for `keys`: drop fields, refuse `keys`, set `Failed(WorkerFailed)`.
     pub(crate) fn mark_unavailable(&mut self, keys: ContactJobKeys) {
         self.in_flight = None;
         self.drop_fields();
@@ -435,6 +443,7 @@ impl ContactState {
         matches!(self.status, Some(ContactStatus::Failed(_)))
     }
 
+    /// Pause measurement during a hand drag: drops fields and sets `Remeasuring` unless failed.
     pub(crate) fn hold_for_drag(&mut self) {
         if self.held {
             return;
