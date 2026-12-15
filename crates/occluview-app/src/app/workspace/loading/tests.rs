@@ -257,8 +257,8 @@ fn superseded_decoder_result_frees_the_slot_and_is_reported() {
     assert!(sender.send(Ok(Scene::new())).is_ok());
     assert!(matches!(coordinator.poll_decoder(key), DecoderPoll::Superseded));
     assert!(!coordinator.is_busy(), "the slot is free again");
-    assert!(coordinator.active_for_test().is_none());
-    assert!(coordinator.decoded_for_test().is_none());
+    assert!(coordinator.active_load_for_test().is_none());
+    assert!(coordinator.decoded_load_for_test().is_none());
 }
 
 #[test]
@@ -288,5 +288,5 @@ fn disconnected_decoder_releases_slot_with_loader_error() {
         Some("scene loader stopped before returning a result".to_owned())
     );
     assert!(!coordinator.is_busy());
-    assert!(coordinator.active_for_test().is_none());
+    assert!(coordinator.active_load_for_test().is_none());
 }

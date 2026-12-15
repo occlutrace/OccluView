@@ -359,3 +359,34 @@ fn unrelated_primary_release_does_not_end_safe_gesture_capture() {
     assert_eq!(input.capture(), Some(owner));
     assert_eq!(input.gesture_finished(), Some(owner));
 }
+
+#[test]
+fn press_during_capture_routes_to_the_capture_owner() {
+    let first = target(1, 1, 1);
+    let mut input = InputArbiter::new(first);
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::Lasso) else {
+        panic!("active pane should start the gesture");
+    };
+
+    assert_eq!(
+        input.primary_pressed(first, GestureKind::Click),
+        PressResult::RouteToCapture(owner)
+    );
+    assert_eq!(input.capture(), Some(owner));
+    assert_eq!(input.primary_released(), ReleaseResult::Finished(owner));
+}
+
+#[test]
+fn divider_press_on_inactive_pane_activates_without_capturing() {
+    let first = target(1, 1, 1);
+    let second = target(2, 2, 2);
+    let mut input = InputArbiter::new(first);
+
+    assert_eq!(
+        input.begin_divider_resize(second, 0.5),
+        PressResult::ActivateOnly(second)
+    );
+    assert_eq!(input.active(), second);
+    assert_eq!(input.capture(), None);
+    assert_eq!(input.primary_released(), ReleaseResult::Suppressed);
+}
