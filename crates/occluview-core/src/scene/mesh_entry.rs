@@ -33,21 +33,15 @@ pub struct SceneMesh {
     id: SceneMeshId,
     /// Geometry; clones share the same allocation.
     pub mesh: Arc<Mesh>,
-    /// Placement applied to the mesh geometry.
     pub transform: Affine3A,
     /// RGBA multiplier applied to the layer's base color; not clamped.
     pub tint: [f32; 4],
     /// Alpha multiplier; direct writes are not clamped.
     pub opacity: f32,
-    /// Whether the layer is drawn.
     pub visible: bool,
-    /// Draw triangle edges over the surface.
     pub wireframe: bool,
-    /// Color back-facing triangles red as an orientation check.
     pub show_orientation: bool,
-    /// Whether vertex colors and textures may replace the neutral material.
     pub show_vertex_colors: bool,
-    /// Sample the attached texture when `show_vertex_colors` is set.
     pub show_texture: bool,
     overlay: Option<MeshOverlay>,
     source_layer_id: Option<SceneMeshId>,
@@ -56,8 +50,7 @@ pub struct SceneMesh {
 }
 
 impl SceneMesh {
-    /// Create a layer with a new id and default display settings; tint follows the
-    /// mesh color data and texture display starts on when the mesh carries a texture.
+    /// Create a layer with a new id and default display settings; tint and texture display follow the mesh.
     #[inline]
     #[must_use]
     pub fn new(mesh: impl Into<Arc<Mesh>>) -> Self {
@@ -112,11 +105,8 @@ impl SceneMesh {
         self
     }
 
-    /// Confirm an explicit source unit for an `Ambiguous` or operator-confirmed layer,
-    /// rescale the placement and record the new scale. Returns `false` for an assumed
-    /// or certain layer, a unitless request, a stored scale that is not positive and
-    /// finite, a repeated operator-confirmed scale, or a rescaled transform or bound
-    /// that is not finite; a `false` result leaves the layer untouched.
+    /// Confirm an explicit source unit, rescaling the placement and recording the new scale.
+    /// Returns `false` and leaves the layer untouched when the layer is assumed or certain, or the result is unusable.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(
@@ -160,8 +150,7 @@ impl SceneMesh {
         true
     }
 
-    /// Replace the overlay colors and semantics, or clear both when `colors` is `None`.
-    /// A present buffer is indexed by mesh vertex; its length is not checked here.
+    /// Replace the overlay colors and semantics, or clear both when `colors` is `None`; length is not checked.
     #[inline]
     pub fn set_overlay(&mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) {
         self.overlay = colors.map(|colors| MeshOverlay { kind, colors });
