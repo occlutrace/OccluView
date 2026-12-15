@@ -81,14 +81,7 @@ pub(crate) fn resolve_with(source: &dyn OsLocaleSource) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    struct Fixed(Vec<&'static str>);
-
-    impl OsLocaleSource for Fixed {
-        fn preferred_languages(&self) -> Vec<String> {
-            self.0.iter().map(|item| (*item).to_owned()).collect()
-        }
-    }
+    use crate::i18n::tests::Fixed;
 
     #[test]
     fn injected_source_drives_resolution() {

@@ -4,7 +4,7 @@ use super::catalog::args;
 use super::os::OsLocaleSource;
 use super::*;
 
-struct Fixed(Vec<&'static str>);
+pub(super) struct Fixed(pub(super) Vec<&'static str>);
 
 impl OsLocaleSource for Fixed {
     fn preferred_languages(&self) -> Vec<String> {

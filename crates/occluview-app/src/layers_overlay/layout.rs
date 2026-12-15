@@ -21,7 +21,7 @@ const LAYER_ROW_CONTROL_WIDTH_PX: f32 = LAYER_ROW_EYE_WIDTH_PX
 /// Fixed chrome: frame margins, heading and footer. Rows get the remaining height.
 pub(super) const LAYER_OVERLAY_CHROME_HEIGHT_PX: f32 =
     16.0 + LAYER_OVERLAY_HEADER_HEIGHT_PX + LAYER_SCENE_FOOTER_HEIGHT_PX;
-/// Top offset of the panel inside the viewport.
+/// Inset of the panel from the viewport's top-left corner.
 pub(crate) const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
 /// Space kept clear at the bottom for the scale bar and status pill.
 pub(crate) const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 82.0;

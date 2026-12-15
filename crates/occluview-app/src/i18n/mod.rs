@@ -180,13 +180,7 @@ impl LocaleManager {
     /// English manager without a state directory.
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
-        struct Empty;
-        impl os::OsLocaleSource for Empty {
-            fn preferred_languages(&self) -> Vec<String> {
-                Vec::new()
-            }
-        }
-        Self::startup(None, &Empty).0
+        Self::startup(None, &tests::Fixed(Vec::new())).0
     }
 
     pub(crate) fn snapshot(&self) -> &StartupSnapshot {
