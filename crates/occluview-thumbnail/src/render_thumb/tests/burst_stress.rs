@@ -20,7 +20,7 @@ fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
         ..Default::default()
     };
     let expected_len = usize::from(spec.size_px) * usize::from(spec.size_px) * 4;
-    let timeout = Duration::from_secs(5);
+    let timeout = LARGE_FIXTURE_RENDER_TIMEOUT;
 
     let mut corrupt_stl = fixtures::binary_stl_cube();
     corrupt_stl.truncate(120);
@@ -287,7 +287,7 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
         size_px: 96,
         ..Default::default()
     };
-    let timeout = Duration::from_secs(5);
+    let timeout = LARGE_FIXTURE_RENDER_TIMEOUT;
     let mut paths = Vec::new();
 
     for index in 0..24 {

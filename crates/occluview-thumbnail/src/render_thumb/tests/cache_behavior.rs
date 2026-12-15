@@ -212,7 +212,8 @@ fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
         );
 
     assert_eq!(
-        try_render_thumbnail_file(&path, spec, Duration::from_secs(2)),
+        // A private lane keeps the seeded entry from eviction while other tests render.
+        render_file_worker_with_private_gate(&path, spec, Duration::from_secs(2)),
         ThumbnailAttempt::Bitmap(seeded),
         "an unchanged path must be answered from the path cache, not read and rendered again"
     );
@@ -240,7 +241,8 @@ fn an_identical_copy_serves_content_cached_pixels() {
         );
 
     assert_eq!(
-        try_render_thumbnail_file(&source, spec, Duration::from_secs(2)),
+        // A private lane keeps the seeded entry from eviction while other tests render.
+        render_file_worker_with_private_gate(&source, spec, Duration::from_secs(2)),
         ThumbnailAttempt::Bitmap(seeded),
         "an identical copy must be answered from the content cache"
     );
