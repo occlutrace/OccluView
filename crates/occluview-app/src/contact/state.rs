@@ -443,6 +443,7 @@ impl ContactState {
         matches!(self.status, Some(ContactStatus::Failed(_)))
     }
 
+    /// Pause measurement during a hand drag: drops fields and sets `Remeasuring` unless failed.
     pub(crate) fn hold_for_drag(&mut self) {
         if self.held {
             return;
