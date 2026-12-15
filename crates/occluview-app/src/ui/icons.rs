@@ -1,7 +1,9 @@
 //! Shared icon renderer for application controls.
-//! Lucide SVGs are vendored under the ISC license; custom glyphs use the same grid.
+//! Lucide SVGs are vendored under ISC with Feather-derived portions under MIT
+//! (see assets/icons/LICENSE-LUCIDE.txt); custom glyphs use the same grid.
 
 use std::collections::HashMap;
+
 use eframe::egui;
 
 /// Icons used by application controls.
@@ -206,7 +208,7 @@ impl AppIcon {
     }
 }
 
-/// Rasterize an icon to straight-alpha RGBA at `px` square, inked in `color`.
+/// Rasterizes an icon to a straight-alpha RGBA image at px by px, inked in color.
 /// Lucide strokes use `currentColor`, replaced before parsing.
 #[allow(
     clippy::cast_precision_loss,
@@ -240,7 +242,7 @@ fn rasterize(icon: AppIcon, px: usize, color: egui::Color32) -> Option<egui::Col
                 *c = ((u16::from(*c) * 255) / a) as u8;
             }
         }
-        // Monochrome glyph: tinting alpha by the ink's alpha keeps semi-transparent inks so.
+        // Monochrome glyph: scale coverage alpha by the ink's alpha.
         p[3] = ((a * tint_alpha) / 255) as u8;
     }
     Some(egui::ColorImage::from_rgba_unmultiplied([px, px], &rgba))
@@ -342,6 +344,12 @@ mod tests {
             let light_alpha: u32 = light.pixels.iter().map(|p| u32::from(p.a())).sum();
             assert_eq!(dark_alpha, light_alpha, "same coverage, different ink");
             assert!(dark_alpha > 0, "a folder glyph must actually paint pixels");
+            assert!(
+                dark.pixels.iter().zip(&light.pixels).any(|(d, l)| {
+                    d.a() > 0 && (d.r() != l.r() || d.g() != l.g() || d.b() != l.b())
+                }),
+                "ink color must reach the rendered pixels"
+            );
         }
     }
 

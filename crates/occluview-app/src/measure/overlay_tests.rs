@@ -72,6 +72,30 @@ fn ruler_anchor_hit_test_selects_the_nearest_endpoint() {
     assert!(ruler_anchor_at(&camera, rect, &tool, egui::pos2(4.0, 4.0)).is_none());
 }
 
+#[test]
+fn ruler_anchor_hit_test_prefers_the_nearest_end_inside_the_grab_radius() {
+    let camera = camera();
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Ruler);
+    let a = Vec3::ZERO;
+    let b = Vec3::new(0.5, 0.0, 0.0);
+    tool.place_ruler_point(a);
+    tool.place_ruler_point(b);
+    let pa = screen(a);
+    let pb = screen(b);
+    assert!((pb - pa).length() > 1.0, "the ends must be separately visible");
+    let near_a = pa + (pb - pa) * 0.25;
+    assert_eq!(
+        ruler_anchor_at(&camera, rect(), &tool, near_a),
+        Some(RulerAnchorRef { ruler_index: 0, endpoint: RulerEndpoint::A })
+    );
+    let near_b = pb + (pa - pb) * 0.25;
+    assert_eq!(
+        ruler_anchor_at(&camera, rect(), &tool, near_b),
+        Some(RulerAnchorRef { ruler_index: 0, endpoint: RulerEndpoint::B })
+    );
+}
+
 fn rect() -> egui::Rect {
     egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0))
 }

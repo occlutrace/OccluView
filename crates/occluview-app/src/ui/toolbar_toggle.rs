@@ -36,13 +36,17 @@ impl<'a> ToolbarToggle<'a> {
     }
 }
 
+fn toggle_width_for_label_width(label_width: f32, active: bool) -> f32 {
+    35.0 + label_width + if active { 17.0 } else { 0.0 }
+}
+
 pub(crate) fn toolbar_toggle_width(ui: &egui::Ui, label: &str, active: bool) -> f32 {
     let galley = ui.painter().layout_no_wrap(
         label.to_owned(),
         egui::FontId::proportional(12.5),
         ui_theme::ThemeTokens::from_ui(ui).text(),
     );
-    35.0 + galley.size().x + if active { 17.0 } else { 0.0 }
+    toggle_width_for_label_width(galley.size().x, active)
 }
 
 /// Compact toolbar toggle with the same active treatment as the tool cells.
@@ -71,7 +75,7 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
         if compact {
             30.0
         } else {
-            toolbar_toggle_width(ui, label, active)
+            toggle_width_for_label_width(galley.size().x, active)
         },
         if active { 26.0 } else { 22.0 },
     );

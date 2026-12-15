@@ -7,6 +7,7 @@ use crate::ui::ui_theme;
 
 /// Height of one chip control, in points.
 pub(crate) const CHIP_HEIGHT: f32 = 26.0;
+
 /// Corner radius of the chip and the fit and commit buttons.
 pub(crate) const CHIP_ROUNDING: f32 = 5.0;
 
@@ -44,8 +45,9 @@ pub(crate) fn compact_icon_chip(
     )
 }
 
+/// Shared chip painter. Visual and semantic labels stay separate so icon-only chips
+/// still expose a name to AccessKit.
 #[allow(clippy::too_many_arguments)]
-// Visual and semantic labels stay separate so icon chips are never anonymous.
 fn chip_with_accessibility(
     ui: &mut egui::Ui,
     width: f32,
