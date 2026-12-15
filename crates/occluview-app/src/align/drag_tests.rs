@@ -345,3 +345,28 @@ fn a_broken_pivot_or_rotation_produces_identity() {
         Affine3A::IDENTITY
     );
 }
+
+#[test]
+fn a_broken_or_overflowing_constraint_moves_nothing() {
+    let tilted = Vec3::new(0.0, 0.6, 0.8);
+    assert_eq!(
+        constrain_translation(Vec3::new(f32::NAN, 0.0, 0.0), DragConstraint::Free, Vec3::Z),
+        Vec3::ZERO
+    );
+    assert_eq!(
+        constrain_translation(Vec3::new(1.0, 0.0, 3.0), DragConstraint::ZOnly, Vec3::ZERO),
+        Vec3::ZERO
+    );
+    assert_eq!(
+        constrain_translation(Vec3::X, DragConstraint::Free, Vec3::ZERO),
+        Vec3::ZERO
+    );
+    assert_eq!(
+        constrain_translation(Vec3::new(0.0, 0.0, f32::MAX), DragConstraint::ZOnly, tilted),
+        Vec3::ZERO
+    );
+    assert_eq!(
+        constrain_translation(Vec3::new(0.0, 0.0, f32::MAX), DragConstraint::XyPlane, tilted),
+        Vec3::ZERO
+    );
+}

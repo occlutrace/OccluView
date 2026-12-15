@@ -102,7 +102,7 @@ pub struct PreviewHandler {
 
 impl PreviewHandler {
     /// Create a handler with no staged source; counts toward `DllCanUnloadNow` until dropped.
-    pub fn new() -> Self {
+    pub(in crate::com) fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
             owner: std::cell::RefCell::new(windows::core::Weak::new()),
@@ -131,12 +131,12 @@ impl PreviewHandler {
         drop(retired);
     }
 
-    /// Pane size from the stored rectangle, each edge at least one pixel.
+    /// Pane size from the stored rectangle, each edge in `1..=i32::MAX`.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
-            rect.right.abs_diff(rect.left).max(1),
-            rect.bottom.abs_diff(rect.top).max(1),
+            rect.right.abs_diff(rect.left).clamp(1, i32::MAX as u32),
+            rect.bottom.abs_diff(rect.top).clamp(1, i32::MAX as u32),
         )
     }
 
@@ -181,13 +181,9 @@ impl PreviewHandler {
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
                 self.preview_scene.borrow_mut().take();
-                if let Some(byte_len) = self.oversize_stream_len.get() {
-                    oversize_preview_placeholder(width, height, byte_len, theme.canvas_rgba())
-                } else {
-                    centered_preview_placeholder(width, height, theme.canvas_rgba(), |spec| {
-                        occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
-                    })
-                }
+                centered_preview_placeholder(width, height, theme.canvas_rgba(), |spec| {
+                    occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
+                })
             }
         };
         pixels_to_hbitmap(&pixels, width, height)
@@ -245,6 +241,14 @@ impl PreviewHandler {
             }
         }
         load_result?;
+        if let Some(byte_len) = self.oversize_stream_len.get() {
+            return Ok(oversize_preview_placeholder(
+                u32::from(size_px[0]),
+                u32::from(size_px[1]),
+                byte_len,
+                canvas_rgba,
+            ));
+        }
         let preview = self.preview_scene.borrow();
         let state = preview
             .as_ref()
@@ -265,7 +269,7 @@ impl PreviewHandler {
 
     /// Load the path or staged stream once and install the scene. An over-cap stream
     /// records its length instead; a result installs only while its activation is current.
-    pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
+    fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
         }

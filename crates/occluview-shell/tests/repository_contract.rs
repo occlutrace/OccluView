@@ -169,9 +169,13 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
         sample_assignment < first_use,
         "the sample input is assigned before its first use"
     );
+    let warm_first_use = lines
+        .iter()
+        .position(|line| line.contains("$warm_sample"))
+        .expect("the step uses the warm sample input");
     assert!(
-        warm_assignment < first_use,
-        "the warm sample input is assigned before the first sample use"
+        warm_assignment < warm_first_use,
+        "the warm sample input is assigned before its first use"
     );
 
     let sample = lines[sample_assignment]
@@ -198,7 +202,10 @@ fn workflow_secrets_and_tokens_stay_in_their_steps() {
     let mut workflows = std::fs::read_dir(&root)
         .expect("the workflow directory is readable")
         .map(|entry| entry.expect("the workflow entry is readable").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "yml" || extension == "yaml")
+        })
         .collect::<Vec<_>>();
     workflows.sort();
     assert!(!workflows.is_empty(), "the repository has workflow files");

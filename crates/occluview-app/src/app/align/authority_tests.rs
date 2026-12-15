@@ -19,9 +19,7 @@ use crate::app::OccluViewApp;
 
 use super::super::test_support::{app_with_a_landed_fit, candidate_result};
 
-#[test]
-fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
-    let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-manual-pairs");
+fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: SceneMeshId) {
     for (moving, fixed) in [
         (Vec3::new(0.1, 0.2, 0.0), Vec3::new(5.1, 0.2, 0.0)),
         (Vec3::new(0.2, 0.8, 0.0), Vec3::new(5.2, 0.8, 0.0)),
@@ -45,6 +43,12 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
                 normal: Vec3::Z,
             });
     }
+}
+
+#[test]
+fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
+    let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-manual-pairs");
+    place_two_pairs(&mut app, moving_id, fixed_id);
     assert_eq!(app.workspace.scenes[0].tools.align.tool.pairs().len(), 2);
     let pairs = app.workspace.scenes[0].tools.align.tool.pairs().to_vec();
 
@@ -89,29 +93,7 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
 #[test]
 fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
     let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-failed-worker-recovery");
-    for (moving, fixed) in [
-        (Vec3::new(0.1, 0.2, 0.0), Vec3::new(5.1, 0.2, 0.0)),
-        (Vec3::new(0.2, 0.8, 0.0), Vec3::new(5.2, 0.8, 0.0)),
-    ] {
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(crate::align::tool::AlignPoint {
-                layer: moving_id,
-                local: moving,
-                normal: Vec3::Z,
-            });
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(crate::align::tool::AlignPoint {
-                layer: fixed_id,
-                local: fixed,
-                normal: Vec3::Z,
-            });
-    }
+    place_two_pairs(&mut app, moving_id, fixed_id);
     assert!(app.workspace.scenes[0].tools.align.tool.can_align());
 
     app.active_context()
@@ -445,6 +427,25 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     );
 }
 
+fn wait_until_idle(app: &OccluViewApp) -> bool {
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let worker = app.workspace.scenes[0]
+            .tools
+            .align
+            .worker
+            .as_ref()
+            .expect("worker");
+        if !worker.is_busy() {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 #[test]
 fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-stale-map-drops-work");
@@ -458,23 +459,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
         .run_align_measure();
 
     // Wait until the completion is queued.
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    loop {
-        let worker = app.workspace.scenes[0]
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .expect("worker");
-        if !worker.is_busy() {
-            break;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the measurement never ran"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    assert!(wait_until_idle(&app), "the measurement never ran");
 
     let reason = app
         .ui
@@ -507,23 +492,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     app.active_context()
         .expect("live test scene")
         .run_align_measure();
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    loop {
-        let worker = app.workspace.scenes[0]
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .expect("worker");
-        if !worker.is_busy() {
-            break;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the second measurement never ran"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    assert!(wait_until_idle(&app), "the second measurement never ran");
     assert!(
         !app.workspace.scenes[0]
             .tools

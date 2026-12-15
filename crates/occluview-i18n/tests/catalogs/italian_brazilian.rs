@@ -1,6 +1,5 @@
-use occluview_i18n::{Catalog, args, embedded_source, plural_args};
+use occluview_i18n::{Catalog, args, plural_args};
 
-use super::assert_no_ascii_apostrophes;
 use super::assert_off_state_is_translated;
 use super::mentions_word;
 use super::strip_bidi_isolation;
@@ -66,35 +65,6 @@ fn italian_and_brazilian_catalogs_name_the_sculpt_tool() {
 }
 
 #[test]
-fn italian_interactive_copy_uses_one_second_person_register() {
-    let catalog = Catalog::build("it").expect("it catalog builds");
-    for (id, phrase) in [
-        ("help-hint-align-measure-end-a-ruler-on-a-ruler-line", "termina il righello"),
-        ("help-hint-align-measure-switch-between-any-angle-and-90", "Passa da angolo libero"),
-        ("contact-status-needs-second-hint", "Apri la scansione antagonista"),
-        ("contact-status-no-overlap-hint", "Verifica che siano in occlusione"),
-        ("load-units-unclear", "verifica con una misura nota"),
-        ("load-superseded-parked-open", "rispondi prima al suo avviso"),
-    ] {
-        let text = catalog.text(id).expect("message is present");
-        assert!(text.contains(phrase), "{id}: {text}");
-        for wrong in ["terminare", "Passare", "Aprite", "Verificate", "verifichi", "risponda"] {
-            assert!(!text.contains(wrong), "{id}: {text}");
-        }
-    }
-}
-
-#[test]
-fn italian_layer_contact_hint_uses_the_informal_register() {
-    let text = Catalog::build("it")
-        .expect("it catalog builds")
-        .text("layer-menu-contacts-unavailable")
-        .expect("message is present");
-    assert!(text.contains("mostra o apri prima"), "{text}");
-    assert!(!text.contains("mostrate o aprite"), "{text}");
-}
-
-#[test]
 fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
     let name = [("name", "Layer")];
     for tag in ["it", "pt-BR"] {
@@ -125,29 +95,6 @@ fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
 }
 
 #[test]
-fn italian_gpu_failure_reports_a_problem_without_slang() {
-    let text = Catalog::build("it")
-        .expect("it catalog builds")
-        .text("gpu-failed-summary")
-        .expect("message is present");
-    assert!(
-        text.contains("ha segnalato un problema durante il disegno"),
-        "{text}"
-    );
-    assert!(!text.contains("toppato"), "{text}");
-}
-
-#[test]
-fn brazilian_hole_hint_is_a_complete_sentence() {
-    let text = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .text("meshedit-cell-close-holes-hint")
-        .expect("message is present");
-    assert!(text.contains("ficam abertas."), "{text}");
-    assert!(!text.contains("Bordas abertas."), "{text}");
-}
-
-#[test]
 fn italian_and_brazilian_repair_limit_includes_the_boundary() {
     let italian = Catalog::build("it")
         .expect("it catalog builds")
@@ -163,12 +110,6 @@ fn italian_and_brazilian_repair_limit_includes_the_boundary() {
         assert!(!text.contains("sotto questo perimetro"), "{text}");
         assert!(!text.contains("menores que este perímetro"), "{text}");
     }
-}
-
-#[test]
-fn italian_messages_use_typographic_apostrophes() {
-    let source = embedded_source("it").expect("it catalog is embedded");
-    assert_no_ascii_apostrophes(source);
 }
 
 #[test]
@@ -223,36 +164,6 @@ fn italian_and_brazilian_contact_copy_names_depth_not_load() {
 }
 
 #[test]
-fn italian_contact_copy_names_depth_not_force() {
-    let catalog = Catalog::build("it").expect("it catalog builds");
-    let marks = catalog
-        .text("contact-mode-marks-hint")
-        .expect("message is present");
-    assert!(marks.contains("profondità del contatto"), "{marks}");
-    assert!(!marks.contains("intensità"), "{marks}");
-    let flatten = catalog
-        .text("contact-flatten-hint")
-        .expect("message is present");
-    assert!(flatten.contains("distribuzione della profondità"), "{flatten}");
-    assert!(!flatten.contains("forza"), "{flatten}");
-}
-
-#[test]
-fn brazilian_contact_copy_names_depth_not_force() {
-    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
-    let marks = catalog
-        .text("contact-mode-marks-hint")
-        .expect("message is present");
-    assert!(marks.contains("profundidade do contato"), "{marks}");
-    assert!(!marks.contains("intensidade"), "{marks}");
-    let flatten = catalog
-        .text("contact-flatten-hint")
-        .expect("message is present");
-    assert!(flatten.contains("distribuição da profundidade"), "{flatten}");
-    assert!(!flatten.contains("força"), "{flatten}");
-}
-
-#[test]
 fn italian_and_brazilian_ui_scale_use_a_decimal_comma() {
     for tag in ["it", "pt-BR"] {
         let text = Catalog::build(tag)
@@ -262,58 +173,6 @@ fn italian_and_brazilian_ui_scale_use_a_decimal_comma() {
         assert!(text.contains("1,0"), "{tag}: {text}");
         assert!(!text.contains("1.0"), "{tag}: {text}");
     }
-}
-
-#[test]
-fn brazilian_layer_state_adjectives_agree_with_camada() {
-    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
-    let opaque = catalog
-        .format("layer-opaque-again", Some(&args(&[("label", "L")])))
-        .expect("message is present");
-    let translucent = catalog
-        .format("layer-translucent", Some(&args(&[("label", "L")])))
-        .expect("message is present");
-    assert!(opaque.starts_with("Opaca de novo"), "{opaque}");
-    assert!(translucent.starts_with("Translúcida:"), "{translucent}");
-    for text in [&opaque, &translucent] {
-        assert!(!text.starts_with("Opaco"), "{text}");
-        assert!(!text.starts_with("Translúcido"), "{text}");
-    }
-}
-
-#[test]
-fn brazilian_unmoved_export_says_not_moved() {
-    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
-    let fields = [("name", "S"), ("format", "F"), ("path", "P")];
-    let plain = catalog
-        .format("mesh-exported-unmoved", Some(&args(&fields)))
-        .expect("message is present");
-    let warnings = catalog
-        .format(
-            "mesh-exported-unmoved-warnings",
-            Some(&args(&[
-                ("name", "S"),
-                ("format", "F"),
-                ("warnings", "1"),
-                ("path", "P"),
-            ])),
-        )
-        .expect("message is present");
-    for text in [plain, warnings] {
-        assert!(text.contains("não movido"), "{text}");
-        assert!(!text.contains("parado"), "{text}");
-    }
-}
-
-#[test]
-fn italian_gpu_retry_uses_second_person() {
-    let text = Catalog::build("it")
-        .expect("it catalog builds")
-        .text("gpu-retry-status")
-        .expect("message is present");
-    assert!(text.contains("salva il lavoro e riavvia OccluView"), "{text}");
-    assert!(!text.contains("salvare"), "{text}");
-    assert!(!text.contains("riavviare"), "{text}");
 }
 
 #[test]
@@ -356,36 +215,6 @@ fn italian_and_brazilian_align_failure_names_the_heatmap() {
 }
 
 #[test]
-fn italian_contact_details_hint_links_the_rule() {
-    let text = Catalog::build("it")
-        .expect("it catalog builds")
-        .text("contact-details-hint")
-        .expect("message is present");
-    assert!(text.contains("la regola di un colore per contatto"), "{text}");
-    assert!(!text.contains("la regola un colore"), "{text}");
-}
-
-#[test]
-fn brazilian_names_articulating_paper() {
-    let text = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .text("contact-mode-marks-hint")
-        .expect("message is present");
-    assert!(text.contains("papel articular"), "{text}");
-    assert!(!text.contains("papel de articular"), "{text}");
-}
-
-#[test]
-fn brazilian_sculpt_kernel_pool_keeps_kernel() {
-    let text = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .format("sculpt-failure-kernel-pool", Some(&args(&[("detail", "D")])))
-        .expect("message is present");
-    assert!(text.contains("kernels de escultura"), "{text}");
-    assert!(!text.contains("núcleos"), "{text}");
-}
-
-#[test]
 fn italian_and_brazilian_repair_toast_names_the_degenerate_face() {
     for (tag, one_expected, other_expected) in [
         ("it", "faccia degenere", "facce degeneri"),
@@ -404,43 +233,6 @@ fn italian_and_brazilian_repair_toast_names_the_degenerate_face() {
 }
 
 #[test]
-fn italian_scaled_scan_status_uses_italian_pose_word() {
-    let text = Catalog::build("it")
-        .expect("it catalog builds")
-        .text("align-status-scaled")
-        .expect("message is present");
-    assert!(text.contains("posa scalata"), "{text}");
-    assert!(!text.contains("placement"), "{text}");
-}
-
-#[test]
-fn italian_alignment_status_uses_adattamento_not_fit() {
-    let catalog = Catalog::build("it").expect("it catalog builds");
-    let refused = catalog
-        .text("align-status-pose-refused")
-        .expect("message is present");
-    assert!(refused.contains("Adattamento finito"), "{refused}");
-    let closed = catalog
-        .text("align-session-closed-running")
-        .expect("message is present");
-    assert!(closed.contains("adattamento era in corso"), "{closed}");
-    for text in [refused, closed] {
-        let lower = text.to_lowercase();
-        assert!(!mentions_word(&lower, "fit"), "{text}");
-    }
-}
-
-#[test]
-fn brazilian_through_selection_names_hidden_faces() {
-    let text = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .text("meshedit-cell-through-hint")
-        .expect("message is present");
-    assert!(text.contains("faces ocultas"), "{text}");
-    assert!(!text.contains("incluindo ocultos"), "{text}");
-}
-
-#[test]
 fn italian_and_brazilian_sculpt_add_remove_hint_names_the_material() {
     let italian = Catalog::build("it")
         .expect("it catalog builds")
@@ -452,108 +244,6 @@ fn italian_and_brazilian_sculpt_add_remove_hint_names_the_material() {
         .text("meshedit-sculpt-addremove-hint")
         .expect("message is present");
     assert!(brazilian.contains("material"), "{brazilian}");
-}
-
-#[test]
-fn brazilian_export_failure_reports_files_not_written() {
-    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
-    for id in [
-        "export-layers-saved-failed",
-        "export-layers-saved-failed-renamed",
-    ] {
-        let one = strip_bidi_isolation(
-            catalog
-                .format(
-                    id,
-                    Some(&plural_args(
-                        &[("dir", "D")],
-                        &[("written", 1), ("failed", 1), ("renamed", 1)],
-                    )),
-                )
-                .expect("message is present"),
-        );
-        assert!(one.contains("1 não foi gravado"), "{id}: {one}");
-        let other = strip_bidi_isolation(
-            catalog
-                .format(
-                    id,
-                    Some(&plural_args(
-                        &[("dir", "D")],
-                        &[("written", 1), ("failed", 3), ("renamed", 1)],
-                    )),
-                )
-                .expect("message is present"),
-        );
-        assert!(other.contains("3 não foram gravados"), "{id}: {other}");
-        for text in [one, other] {
-            assert!(!text.contains("não gravou"), "{id}: {text}");
-            assert!(!text.contains("não gravaram"), "{id}: {text}");
-        }
-    }
-}
-
-#[test]
-fn brazilian_exclusion_brush_hint_names_the_size() {
-    let text = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .text("help-hint-align-measure-change-align-exclusion-brush-size")
-        .expect("message is present");
-    assert!(text.contains("Mudar o tamanho do pincel de exclusão"), "{text}");
-}
-
-#[test]
-fn brazilian_object_select_copy_names_the_whole_object() {
-    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
-    for id in ["meshedit-status-hint-object", "sculpt-object-on"] {
-        let text = catalog.text(id).expect("message is present");
-        assert!(text.contains("selecioná-lo inteiro"), "{id}: {text}");
-        assert!(!text.contains("para inteiro"), "{id}: {text}");
-    }
-}
-
-#[test]
-fn italian_contact_copy_uses_second_person_register() {
-    let catalog = Catalog::build("it").expect("it catalog builds");
-    for (id, phrase) in [
-        ("contact-close-hint", "Chiudi la lettura"),
-        ("contact-flatten-hint", "Riduci ogni area"),
-        (
-            "help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites",
-            "Leggi i contatti",
-        ),
-        (
-            "help-hint-contacts-read-the-contact-depth-under-the-cursor",
-            "Leggi la profondità",
-        ),
-        (
-            "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
-            "Sposta la profondità",
-        ),
-        (
-            "help-hint-contacts-switch-between-marks-only-and-the-whole-approach",
-            "Passa tra",
-        ),
-        (
-            "help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans",
-            "Chiudi la lettura",
-        ),
-    ] {
-        let text = catalog.text(id).expect("message is present");
-        assert!(text.contains(phrase), "{id}: {text}");
-        for infinitive in ["Chiudere", "Ridurre", "Leggere", "Spostare", "Passare"] {
-            assert!(!text.contains(infinitive), "{id}: {text}");
-        }
-    }
-}
-
-#[test]
-fn italian_vertex_alpha_warning_agrees_with_alfa() {
-    let text = Catalog::build("it")
-        .expect("it catalog builds")
-        .text("mesh-warning-vertex-alpha")
-        .expect("message is present");
-    assert!(text.contains("stata scritta"), "{text}");
-    assert!(!text.contains("stato scritto"), "{text}");
 }
 
 #[test]
@@ -570,79 +260,6 @@ fn italian_and_brazilian_remeasure_status_names_the_refine_control() {
         .expect("message is present");
     assert!(brazilian.contains("Ajuste fino"), "{brazilian}");
     assert!(!brazilian.contains("o ajuste fino"), "{brazilian}");
-}
-
-#[test]
-fn italian_mask_markings_use_one_term() {
-    let catalog = Catalog::build("it").expect("it catalog builds");
-    let fields = args(&[("name", "L")]);
-    let fit = catalog
-        .format("align-mask-fit-everywhere-report-one", Some(&fields))
-        .expect("message is present");
-    let invert = catalog
-        .format("align-mask-invert-report-one", Some(&fields))
-        .expect("message is present");
-    assert!(fit.contains("marcature cancellate"), "{fit}");
-    assert!(invert.contains("marcature invertite"), "{invert}");
-    for text in [fit, invert] {
-        assert!(!text.contains("contrassegni"), "{text}");
-    }
-}
-
-#[test]
-fn italian_mask_report_one_uses_the_matching_term() {
-    let catalog = Catalog::build("it").expect("it catalog builds");
-    let fields = args(&[("name", "L")]);
-    for id in [
-        "align-mask-fit-nowhere-report-one",
-        "align-mask-automatic-report-one",
-    ] {
-        let text = catalog
-            .format(id, Some(&fields))
-            .expect("message is present");
-        assert!(text.contains("matching"), "{id}: {text}");
-        assert!(!text.contains("corrispondenza"), "{id}: {text}");
-    }
-}
-
-#[test]
-fn brazilian_measurement_tool_hint_names_the_tool() {
-    let text = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .text("help-hint-align-measure-close-the-active-measurement-tool")
-        .expect("message is present");
-    assert!(text.contains("ferramenta de medição ativa"), "{text}");
-    assert!(!text.contains("Fechar a medição ativa"), "{text}");
-}
-
-#[test]
-fn brazilian_fixed_scan_label_agrees_with_escaneamento() {
-    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
-    assert_eq!(catalog.text("align-brush-fixed").as_deref(), Some("Fixo"));
-    let status = catalog
-        .text("align-fail-no-surface-fixed")
-        .expect("message is present");
-    assert!(status.contains("escaneamento fixo"), "{status}");
-}
-
-#[test]
-fn brazilian_settings_changed_status_uses_the_localized_matching_term() {
-    let text = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .text("align-status-settings-changed")
-        .expect("message is present");
-    assert!(text.contains("correspondência"), "{text}");
-    assert!(!text.to_lowercase().contains("matching"), "{text}");
-}
-
-#[test]
-fn italian_load_units_suggest_meters_agrees_with_dimensione() {
-    let text = Catalog::build("it")
-        .expect("it catalog builds")
-        .text("load-units-suggest-meters")
-        .expect("message is present");
-    assert!(text.contains("più piccola"), "{text}");
-    assert!(!text.contains("più piccolo"), "{text}");
 }
 
 #[test]

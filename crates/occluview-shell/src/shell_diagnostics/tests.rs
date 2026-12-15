@@ -28,16 +28,8 @@ fn timeout_event_is_fixed_field_and_has_no_error_text() {
 
 #[test]
 fn bounded_diagnostic_log_preserves_existing_data_when_next_event_does_not_fit() {
-    let root = std::env::temp_dir().join(format!(
-        "occluview-shell-diagnostics-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos(),
-    ));
+    let (root, log) = temporary_log("next_event_does_not_fit");
     std::fs::create_dir_all(&root).expect("temporary diagnostic directory");
-    let log = root.join("shell-events.jsonl");
     let seed_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
         .expect("diagnostic log ceiling fits in usize")
         - 1;

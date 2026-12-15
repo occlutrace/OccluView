@@ -8,7 +8,11 @@ use eframe::egui;
 use occluview_core::{Mesh, SceneMeshId};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
-use super::super::{AppErrorAction, AppErrorDialog, EditModeCommand, SceneContext};
+use crate::app::state_document::taken_scene_mut;
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
+use crate::edit_mode::EditModeCommand;
+use crate::i18n::LocaleManager;
 use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate};
 
 /// Result of pushing one sculpt delta into the render targets.
@@ -20,7 +24,7 @@ enum SculptFlushOutcome {
     WorkerGone,
 }
 
-fn describe_sculpt_failure(locale: &crate::i18n::LocaleManager, failure: &SculptFailure) -> String {
+fn describe_sculpt_failure(locale: &LocaleManager, failure: &SculptFailure) -> String {
     match failure {
         SculptFailure::WorkerPanicked { message } => locale.tr_with(
             crate::i18n::message_id!("sculpt-failure-worker-panicked"),
@@ -324,8 +328,7 @@ impl SceneContext<'_> {
     }
 
     /// Push uncommitted geometry into the prepared live viewport; `None` when a worker,
-    /// geometry, target or lock is unavailable, `Some(false)` when the GPU rejects the
-    /// write, and `Some(true)` when there is nothing uncommitted to push.
+    /// geometry, target or lock is unavailable. `Some(false)` means the GPU rejected the write.
     pub(in crate::app) fn push_sculpt_shadow_live(&self) -> Option<bool> {
         let worker = self.tools.sculpt.worker.as_ref()?;
         let live_viewport = self.render.live_viewport.as_ref()?;
@@ -477,7 +480,7 @@ impl SceneContext<'_> {
             return false;
         };
         {
-            let scene = super::super::state_document::taken_scene_mut(&mut scene_arc);
+            let scene = taken_scene_mut(&mut scene_arc);
             let Some(entry) = scene
                 .meshes_mut()
                 .iter_mut()
@@ -499,18 +502,16 @@ impl SceneContext<'_> {
     }
 }
 
-fn sculpt_failure_dialog(
-    locale: &crate::i18n::LocaleManager,
-    failure: &SculptFailure,
-) -> AppErrorDialog {
+fn sculpt_failure_dialog(locale: &LocaleManager, failure: &SculptFailure) -> AppErrorDialog {
     let detail = describe_sculpt_failure(locale, failure);
+    let title = locale.tr(crate::i18n::message_id!("sculpt-failed-title"));
     AppErrorDialog {
-        title: locale.tr(crate::i18n::message_id!("sculpt-failed-title")),
+        title: title.clone(),
         summary: locale.tr_with(
             crate::i18n::message_id!("sculpt-worker-stopped"),
             &[("detail", detail.as_str())],
         ),
-        details: format!("Sculpt worker stopped\n\n{detail}"),
+        details: format!("{title}\n\n{detail}"),
         action: AppErrorAction::None,
     }
 }
@@ -542,6 +543,24 @@ mod tests {
         assert!(
             dialog.details.contains(&detail),
             "the copyable details must carry the failure for a case record"
+        );
+    }
+
+    #[test]
+    fn failure_details_use_the_localized_title() {
+        use crate::i18n::LocaleManager;
+        use crate::sculpt::worker::SculptFailure;
+
+        let locale = LocaleManager::for_tests();
+        let dialog =
+            super::sculpt_failure_dialog(&locale, &SculptFailure::WorkerStatePoisoned);
+        assert!(
+            dialog.details.starts_with(&dialog.title),
+            "details must start with the localized title"
+        );
+        assert!(
+            !dialog.details.contains("Sculpt worker stopped"),
+            "details must not hard-code an untranslated heading"
         );
     }
 }

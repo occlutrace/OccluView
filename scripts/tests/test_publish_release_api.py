@@ -20,5 +20,19 @@ class ApiFailureTests(unittest.TestCase):
         )
 
 
+class ApiResultTests(unittest.TestCase):
+    def test_json_response_is_returned(self):
+        result = subprocess.CompletedProcess([], 0, '{"id": 7}', "")
+        with mock.patch.object(publish_release.subprocess, "run", return_value=result):
+            self.assertEqual(
+                publish_release.api("owner/repo", "releases/7"), {"id": 7}
+            )
+
+    def test_empty_response_returns_none(self):
+        result = subprocess.CompletedProcess([], 0, "  \n", "")
+        with mock.patch.object(publish_release.subprocess, "run", return_value=result):
+            self.assertIsNone(publish_release.api("owner/repo", "releases"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -43,9 +43,7 @@
     <CustomAction Id="AppendPrivateVersionCandidate" Property="WIX_UPGRADE_DETECTED" Value="[WIX_UPGRADE_DETECTED];[WIX_DOWNGRADE_DETECTED]" />
     <CustomAction Id="AcceptPrivateVersionCandidate" Property="WIX_UPGRADE_DETECTED" Value="[WIX_DOWNGRADE_DETECTED]" />
     <CustomAction Id="MarkPrivateVersionCandidate" Property="OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED" Value="1" />
-    <!-- The three property actions are scheduled in both sequences: a silent
-         install runs only InstallExecuteSequence, and each sequence must move
-         the downgrade ProductCode before LaunchConditions is evaluated. -->
+    <!-- The three property actions are scheduled in both sequences: a silent install runs only InstallExecuteSequence, and each sequence moves the downgrade ProductCode into WIX_UPGRADE_DETECTED before RemoveExistingProducts. -->
     <InstallUISequence>
       <Custom Action="AppendPrivateVersionCandidate" After="FindRelatedProducts">$(var.IsPrivateCandidate) AND WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>
       <Custom Action="AcceptPrivateVersionCandidate" After="AppendPrivateVersionCandidate">$(var.IsPrivateCandidate) AND NOT WIX_UPGRADE_DETECTED AND NOT OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED</Custom>

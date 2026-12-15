@@ -541,3 +541,40 @@ fn attaching_a_color_array_shorter_than_the_layer_is_refused() {
         AlignOverlay::Nothing
     );
 }
+
+#[test]
+fn detaching_the_last_mark_overlay_clears_the_overlay_state() {
+    let (mut app, moving, fixed) = app_with_a_pair("align-detach-last-mark-overlay");
+    assert!(app
+        .active_context()
+        .expect("live test scene")
+        .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 3], AlignOverlay::Marks));
+    assert!(app
+        .active_context()
+        .expect("live test scene")
+        .attach_overlay_colors(fixed, vec![[1, 2, 3, 255]; 3], AlignOverlay::Marks));
+
+    app.active_context()
+        .expect("live test scene")
+        .detach_marks_overlay(moving);
+    assert_eq!(
+        app.workspace.scenes[0].tools.align.overlay,
+        AlignOverlay::Marks
+    );
+    assert!(app
+        .active_context()
+        .expect("live test scene")
+        .align_overlay_is_up());
+
+    app.active_context()
+        .expect("live test scene")
+        .detach_marks_overlay(fixed);
+    assert_eq!(
+        app.workspace.scenes[0].tools.align.overlay,
+        AlignOverlay::Nothing
+    );
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .align_overlay_is_up());
+}

@@ -1,13 +1,13 @@
-use super::super::{egui, overlay};
-use crate::app::workspace::id::SceneKey;
-use crate::sculpt::kernel::BrushRayStep;
-use crate::sculpt::tool::{SculptTip, SculptToolKind};
-use crate::viewer::viewport_ray;
+use eframe::egui;
 use glam::{Affine3A, Vec3};
 use occluview_core::Camera;
 use occluview_render::ClipPlane;
 
-/// Exact local ray and visible interval for the kernel; the clip plane is transformed as a covector.
+use crate::sculpt::kernel::BrushRayStep;
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::viewer::viewport_ray;
+
+/// Local ray and visible interval for the kernel; the clip plane is transformed as a covector.
 pub(super) struct LocalBrushRayInput<'a> {
     pub(super) camera: &'a Camera,
     pub(super) viewport_rect: egui::Rect,
@@ -107,7 +107,7 @@ pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<Brus
     })
 }
 
-/// Enabled section plane as `n·p + d >= 0` in mesh-local coordinates; `None` when disabled.
+/// Enabled section plane in mesh-local coordinates; `None` when disabled.
 /// The world normal is transformed as a covector.
 pub(super) fn local_clip_plane(
     world_to_local: Affine3A,
@@ -211,8 +211,4 @@ fn localize_visible_ray(
             far_mm,
         })
 }
-
-#[cfg(test)]
-#[path = "stroke_tests.rs"]
-mod stroke_tests;
 

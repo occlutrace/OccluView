@@ -130,6 +130,29 @@ CARGO
     || fail "a mismatched cargo-about version did not name the required version"
 }
 
+test_cargo_about_longer_version_is_rejected() {
+  mkdir -p "$work/bin-longer"
+  cat > "$work/bin-longer/cargo" <<'CARGO'
+#!/usr/bin/env bash
+if [[ ${1:-} == "about" && ${2:-} == "--version" ]]; then
+  echo "cargo-about 0.8.40"
+  exit 0
+fi
+exit 1
+CARGO
+  chmod +x "$work/bin-longer/cargo"
+
+  set +e
+  (cd "$fixture" && PATH="$work/bin-longer:$PATH" bash scripts/gen-third-party.sh) \
+    > "$work/longer-stdout" 2> "$work/longer-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "cargo-about 0.8.40 exited $status, expected 1"
+  grep -q "cargo-about 0.8.4 is required" "$work/longer-stderr" \
+    || fail "cargo-about 0.8.40 did not report the required version"
+}
+
 test_missing_ofl_text_is_rejected() {
   set +e
   (cd "$fixture" && STUB_LICENCES="Apache License 2.0 sample." PATH="$work/bin:$PATH" \
@@ -178,9 +201,48 @@ test_first_party_crate_is_rejected() {
   fi
 }
 
+test_notice_without_license_sections_is_rejected() {
+  mkdir -p "$work/bin-minimal"
+  cat > "$work/bin-minimal/cargo" <<'CARGO'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${1:-} == "about" && ${2:-} == "--version" ]]; then
+  echo "cargo-about 0.8.4"
+  exit 0
+fi
+while [[ $# -gt 0 ]]; do
+  if [[ $1 == "-o" ]]; then
+    out="$2"
+  fi
+  shift
+done
+{
+  printf '# Third-Party Notices\n'
+  printf '\n'
+  printf 'Stub notice.\n'
+} > "$out"
+CARGO
+  chmod +x "$work/bin-minimal/cargo"
+
+  set +e
+  (cd "$fixture" && PATH="$work/bin-minimal:$PATH" bash scripts/gen-third-party.sh) \
+    > "$work/minimal-stdout" 2> "$work/minimal-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "a notice without license sections exited $status, expected 1"
+  grep -q "has no license sections" "$work/minimal-stderr" \
+    || fail "a notice without license sections did not report the missing sections"
+  if grep -q "Traceback" "$work/minimal-stderr"; then
+    fail "a notice without license sections raised a traceback"
+  fi
+}
+
 test_notice_normalization_preserves_mode
 test_cargo_about_version_mismatch_is_rejected
+test_cargo_about_longer_version_is_rejected
 test_missing_ofl_text_is_rejected
 test_missing_ubuntu_text_is_rejected
 test_first_party_crate_is_rejected
+test_notice_without_license_sections_is_rejected
 echo "gen-third-party tests passed."

@@ -1,11 +1,14 @@
 use occluview_align::{DeviationSettings, Orientation, RampMode, RampSettings};
 
+/// Upper limit of the heatmap display range, in millimeters.
 pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
 const DISPLAY_MIN_MM: f64 = 0.0;
 /// Lowest display range the panel accepts, in millimeters.
 pub(crate) const WORKING_SCALE_MIN_MM: f64 = 0.0;
+/// Default tolerance band for the deviation statistics, in millimeters.
 pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 
+/// Align Scans settings; distances in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct AlignSettings {
     pub(crate) influence_radius_mm: f64,

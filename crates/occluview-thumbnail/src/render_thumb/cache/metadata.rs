@@ -3,7 +3,7 @@ use std::time::UNIX_EPOCH;
 
 use occluview_formats::FormatError;
 
-use super::super::ThumbnailError;
+use crate::ThumbnailError;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileMetadata {

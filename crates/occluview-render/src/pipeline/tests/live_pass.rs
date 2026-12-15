@@ -1,4 +1,8 @@
+use core::mem::{offset_of, size_of};
+use std::sync::Arc;
+
 use glam::Mat4;
+use occluview_core::Vertex;
 
 use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
 
@@ -121,8 +125,8 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
         None,
         "renderer construction must not record a GPU error"
     );
-    let device = std::sync::Arc::clone(&single.device);
-    let queue = std::sync::Arc::clone(&single.queue);
+    let device = Arc::clone(&single.device);
+    let queue = Arc::clone(&single.queue);
 
     // Skip when the adapter cannot create 4x targets.
     let size = wgpu::Extent3d {
@@ -174,13 +178,14 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
 #[test]
 #[allow(clippy::expect_used)]
 fn a_zero_sample_count_is_treated_as_one() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let single = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
     .expect("a headless renderer");
     let clamped = crate::Renderer::with_shared_device_sample_count(
-        std::sync::Arc::clone(&single.device),
-        std::sync::Arc::clone(&single.queue),
+        Arc::clone(&single.device),
+        Arc::clone(&single.queue),
         wgpu::TextureFormat::Rgba8Unorm,
         0,
     )
@@ -196,9 +201,6 @@ fn a_zero_sample_count_is_treated_as_one() {
 
 #[test]
 fn point_instance_layout_matches_the_cpu_vertex() {
-    use core::mem::{offset_of, size_of};
-    use occluview_core::Vertex;
-
     let layout = crate::pipeline::point_instance_layout();
     assert_eq!(layout.array_stride, size_of::<Vertex>() as u64);
     assert_eq!(layout.step_mode, wgpu::VertexStepMode::Instance);

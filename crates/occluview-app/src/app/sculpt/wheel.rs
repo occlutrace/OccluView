@@ -5,6 +5,7 @@ use crate::mesh_editor::overlay;
 use crate::sculpt::tool::SculptToolKind;
 
 const WHEEL_NOTCH_POINTS: f32 = 40.0;
+
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
 /// Claim the frame's modified wheel input for the sculpt tool; `true` when any is present.
@@ -96,7 +97,7 @@ fn collect_sculpt_wheel_notches(
             }
             consumed = true;
             let scroll = if delta.y == 0.0 { delta.x } else { delta.y };
-            if scroll == 0.0 {
+            if !scroll.is_finite() || scroll == 0.0 {
                 continue;
             }
             let direction = match unit {

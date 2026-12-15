@@ -57,10 +57,14 @@ pub(crate) struct SculptSurfaceFeedbackBindings<'a> {
 }
 
 const SHADER_SRC: &str = include_str!("../shaders/mesh.wgsl");
+
 const CAP_SHADER_SRC: &str = include_str!("../shaders/cap.wgsl");
+
 const SCULPT_TOOL_SHADER_SRC: &str = include_str!("../shaders/sculpt_tool.wgsl");
+
 /// Vertices of the two triangles making up one point-splat quad.
 const POINT_SPLAT_VERTEX_COUNT: u32 = 6;
+
 /// Viewport in pixels until `set_point_splat_viewport` runs.
 const DEFAULT_POINT_SPLAT_VIEWPORT: [f32; 2] = [1024.0, 768.0];
 
@@ -107,28 +111,27 @@ fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
-/// Long-lived GPU state for one viewport or offscreen renderer. Uniform writes go
-/// through `&self` and are ordered before later submissions.
+/// Long-lived GPU state for one viewport or offscreen renderer.
 pub struct Renderer {
-    pub(crate) device: Arc<wgpu::Device>,
-    pub(crate) queue: Arc<wgpu::Queue>,
-    pub(crate) triangle_pipeline: wgpu::RenderPipeline,
-    pub(crate) point_pipeline: wgpu::RenderPipeline,
-    pub(crate) transparent_pipeline: wgpu::RenderPipeline,
-    pub(crate) transparent_point_pipeline: wgpu::RenderPipeline,
-    pub(crate) wireframe_pipeline: wgpu::RenderPipeline,
-    pub(crate) ghost_pipeline: wgpu::RenderPipeline,
-    pub(crate) sculpt_feedback_pipeline: wgpu::RenderPipeline,
-    pub(crate) sculpt_tool_pipeline: wgpu::RenderPipeline,
+    device: Arc<wgpu::Device>,
+    queue: Arc<wgpu::Queue>,
+    triangle_pipeline: wgpu::RenderPipeline,
+    point_pipeline: wgpu::RenderPipeline,
+    transparent_pipeline: wgpu::RenderPipeline,
+    transparent_point_pipeline: wgpu::RenderPipeline,
+    wireframe_pipeline: wgpu::RenderPipeline,
+    ghost_pipeline: wgpu::RenderPipeline,
+    sculpt_feedback_pipeline: wgpu::RenderPipeline,
+    sculpt_tool_pipeline: wgpu::RenderPipeline,
 
-    pub(crate) camera_layout: wgpu::BindGroupLayout,
-    pub(crate) camera_buffer: wgpu::Buffer,
-    pub(crate) mesh_layout: wgpu::BindGroupLayout,
-    pub(crate) texture_layout: wgpu::BindGroupLayout,
-    pub(crate) clip_layout: wgpu::BindGroupLayout,
+    camera_layout: wgpu::BindGroupLayout,
+    camera_buffer: wgpu::Buffer,
+    mesh_layout: wgpu::BindGroupLayout,
+    texture_layout: wgpu::BindGroupLayout,
+    clip_layout: wgpu::BindGroupLayout,
     /// Sculpt brush uniform layout, shared with peer renderers.
-    pub(crate) sculpt_brush_layout: wgpu::BindGroupLayout,
-    pub(crate) sculpt_tool_layout: wgpu::BindGroupLayout,
+    sculpt_brush_layout: wgpu::BindGroupLayout,
+    sculpt_tool_layout: wgpu::BindGroupLayout,
 
     /// Mutable per-renderer state; peers share only immutable handles.
     sculpt_brush_buffer: wgpu::Buffer,
@@ -150,10 +153,10 @@ pub struct Renderer {
     point_splat_viewport_height_bits: AtomicU32,
 
     /// Buffer behind `disabled_clip_bind_group`, which applies no clipping.
-    pub(crate) disabled_clip_buffer: wgpu::Buffer,
-    pub(crate) disabled_clip_bind_group: wgpu::BindGroup,
+    disabled_clip_buffer: wgpu::Buffer,
+    disabled_clip_bind_group: wgpu::BindGroup,
 
-    pub(crate) depth_format: wgpu::TextureFormat,
+    depth_format: wgpu::TextureFormat,
     /// Stencil three-pass cap: back faces increment, front faces decrement, then the cap polygon tests NotEqual(0).
     pub(crate) stencil_back_faces_pipeline: wgpu::RenderPipeline,
     pub(crate) stencil_front_faces_pipeline: wgpu::RenderPipeline,
@@ -161,9 +164,9 @@ pub struct Renderer {
     pub(crate) cap_uniform_layout: wgpu::BindGroupLayout,
 
     sample_count: u32,
-    pub(crate) gpu_error: GpuErrorLatch,
+    gpu_error: GpuErrorLatch,
     /// Set by the error handler; cleared by [`Renderer::clear_gpu_fault`].
-    pub(crate) gpu_faulted: Arc<AtomicBool>,
+    gpu_faulted: Arc<AtomicBool>,
 }
 
 impl Renderer {

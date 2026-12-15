@@ -29,10 +29,12 @@ mod stroke;
 #[cfg(test)]
 mod stroke_outcome_tests;
 #[cfg(test)]
+mod stroke_tests;
+#[cfg(test)]
 mod test_support;
 mod wheel;
 #[cfg(test)]
 mod wheel_settings_tests;
 #[cfg(test)]
-mod wheel_tests;
+mod wheel_finish_drain_tests;
 mod worker;

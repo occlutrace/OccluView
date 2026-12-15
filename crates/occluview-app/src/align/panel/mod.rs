@@ -55,7 +55,6 @@ pub(crate) enum AlignPanelAction {
 }
 
 /// One frame of window state; the mutable fields carry the operator's edits back.
-// These flags represent independent session facts.
 #[expect(clippy::struct_excessive_bools)]
 pub(crate) struct AlignPanelView<'a> {
     pub(crate) tool: &'a AlignTool,
@@ -72,7 +71,7 @@ pub(crate) struct AlignPanelView<'a> {
     pub(crate) fit_unsure: bool,
     /// Whether a landed fit authorizes a heatmap.
     pub(crate) fit_ready: bool,
-    pub(crate) roles: Option<crate::align::panel::roles::AlignRoles>,
+    pub(crate) roles: Option<roles::AlignRoles>,
     pub(crate) busy: bool,
     /// Whether the worker stopped and cannot accept another job.
     pub(crate) worker_failed: bool,
@@ -236,12 +235,11 @@ fn automatic_tab(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
-    let mut action =
-        if crate::align::panel::roles::show(ui, view.roles.as_ref(), enabled, locale) {
-            Some(AlignPanelAction::SwapRoles)
-        } else {
-            None
-        };
+    let mut action = if roles::show(ui, view.roles.as_ref(), enabled, locale) {
+        Some(AlignPanelAction::SwapRoles)
+    } else {
+        None
+    };
     action = action.or(fit_buttons(ui, view.tool, enabled, view.busy, locale));
     if view.fit_ready && view.fit_unsure {
         muted_line(ui, &locale.tr(crate::i18n::message_id!("align-fit-unsure")));
@@ -250,9 +248,9 @@ fn automatic_tab(
     prompt(ui, view.tool, locale);
     action = action.or(back(ui, view.tool, enabled, locale));
     ui.add_space(2.0);
-    crate::align::panel::settings::matching(ui, view.settings, enabled, locale);
+    settings::matching(ui, view.settings, enabled, locale);
     ui.separator();
-    crate::align::panel::settings::exclude(ui, view.excluding, enabled, locale);
+    settings::exclude(ui, view.excluding, enabled, locale);
     action.or(map::show(
         ui,
         view.settings,
@@ -263,7 +261,6 @@ fn automatic_tab(
 }
 
 /// The Manually tab: the three drag constraints and the history buttons.
-// The window inputs have no shared owner.
 #[expect(clippy::too_many_arguments)]
 fn manual_tab(
     ui: &mut egui::Ui,
@@ -297,7 +294,6 @@ fn manual_tab(
     });
     muted_line(ui, &locale.tr(constraint.label_key()));
     ui.add_space(2.0);
-    // Plain drag moves a scan; Ctrl+drag turns it about its center.
     muted_line(
         ui,
         &locale.tr(crate::i18n::message_id!("align-manual-drag-hint")),
@@ -519,7 +515,6 @@ fn commit(
 }
 
 /// A full-width fit button: glyph, then label.
-// The button geometry and labels are independent inputs.
 #[expect(clippy::too_many_arguments)]
 fn fit_button(
     ui: &mut egui::Ui,

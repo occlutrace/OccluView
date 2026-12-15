@@ -11,9 +11,12 @@
 //! test together. `en.ftl` is canonical, and the app build script rejects a
 //! catalog whose keys differ from English.
 
-use occluview_i18n::{Catalog, args};
+use occluview_i18n::Catalog;
 
 use self::german::german_catalog;
+
+#[path = "catalogs/brazilian.rs"]
+mod brazilian;
 
 #[path = "catalogs/english.rs"]
 mod english;
@@ -23,6 +26,9 @@ mod french;
 
 #[path = "catalogs/german.rs"]
 mod german;
+
+#[path = "catalogs/italian.rs"]
+mod italian;
 
 #[path = "catalogs/italian_brazilian.rs"]
 mod italian_brazilian;
@@ -65,36 +71,6 @@ fn assert_no_ascii_apostrophes(source: &str) {
             continue;
         }
         assert!(!line.contains('\''), "{line}");
-    }
-}
-
-#[test]
-fn refine_remeasure_status_names_the_refine_control() {
-    let reason = [("reason", "R")];
-    let spanish = Catalog::build("es")
-        .expect("es catalog builds")
-        .format("align-status-remeasure", Some(&args(&reason)))
-        .expect("message is present");
-    assert!(spanish.contains("ejecuta Ajuste fino"), "{spanish}");
-    assert!(!spanish.contains("el ajuste fino"), "{spanish}");
-    let french = Catalog::build("fr")
-        .expect("fr catalog builds")
-        .format("align-status-remeasure", Some(&args(&reason)))
-        .expect("message is present");
-    assert!(french.contains("relancer Ajustement fin"), "{french}");
-    assert!(!french.contains("l’ajustement fin"), "{french}");
-}
-
-#[test]
-fn settings_changed_status_uses_the_localized_matching_term() {
-    for (tag, term) in [("es", "coincidencia"), ("fr", "correspondance")] {
-        let catalog = Catalog::build(tag).expect("catalog builds");
-        let text = catalog
-            .text("align-status-settings-changed")
-            .expect("message is present");
-        let lower = text.to_lowercase();
-        assert!(lower.contains(term), "{tag}: {text}");
-        assert!(!lower.contains("matching"), "{tag}: {text}");
     }
 }
 

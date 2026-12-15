@@ -96,7 +96,7 @@ fn nearest_surface_dist(p: DVec3, pos: &[[f32; 3]], idx: &[u32]) -> f64 {
         .sqrt()
 }
 
-/// Contour points lie within 1e-9 of the plane and on the surface.
+/// Contour points lie within 1e-9 of the plane and within 1e-6 of the surface.
 #[test]
 fn contour_points_lie_on_the_plane_and_on_the_surface() {
     let (pos, idx) = uv_sphere(10.0, 40, 56);
@@ -169,12 +169,12 @@ fn giant_and_tiny_coordinates_stay_on_plane() {
     }
 }
 
-/// Keeps the match exhaustive.
-fn variant_name(error: SectionError) -> &'static str {
+/// Compile-time check that every [`SectionError`] variant is covered by this test.
+fn check_exhaustive(error: SectionError) {
     match error {
-        SectionError::NonFinite => "NonFinite",
-        SectionError::NonUnitNormal => "NonUnitNormal",
-        SectionError::DegenerateNormal => "DegenerateNormal",
+        SectionError::NonFinite
+        | SectionError::NonUnitNormal
+        | SectionError::DegenerateNormal => {}
     }
 }
 
@@ -186,7 +186,7 @@ fn every_section_error_variant_renders_an_operator_message() {
         SectionError::DegenerateNormal,
     ];
     for variant in &variants {
-        assert!(!variant_name(*variant).is_empty());
+        check_exhaustive(*variant);
         let message = variant.to_string();
         assert!(!message.trim().is_empty(), "empty message for {variant:?}");
         assert!(

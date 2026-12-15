@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use occluview_render::{AdapterPolicy, RenderDeadline};
 
-use super::ThumbnailRendererPool;
+use super::concurrency::ThumbnailRendererPool;
 
 /// Default response budget for one thumbnail render request, and the floor of the
 /// background cache-warm budget.

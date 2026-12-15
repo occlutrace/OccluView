@@ -86,8 +86,7 @@ pub struct SearchSettings {
     pub profile: SearchProfile,
     /// Returned pose cap, effective range 1 through 5.
     pub top_k: usize,
-    /// Which triangles may match; no ROI mask input exists, so both policies
-    /// select every unmasked triangle.
+    /// Which triangles may match.
     pub reference_regions: RegionPolicy,
     /// Wall allowance including validation; the effective limit is the smaller
     /// of this and `SearchControl`'s wall limit.

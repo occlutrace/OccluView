@@ -1,13 +1,9 @@
-//! Prepared-scene render-pass tests.
+//! Prepared-scene tests.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
-use common::{
-    camera_at, camera_looking_at_origin, gpu_test_lock, identity_uniform, pixel_at,
-    point_cloud_mesh, test_render_deadline, SIZE,
-};
 use glam::Vec3;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
@@ -15,6 +11,11 @@ use occluview_render::{
     GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneSource,
     PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, SculptFaceUpdate,
     SculptTopologyDelta, ViewportSpec,
+};
+
+use common::{
+    camera_at, camera_looking_at_origin, count_lit_pixels, gpu_test_lock, identity_uniform,
+    pixel_at, pixel_luma, point_cloud_mesh, test_render_deadline, SIZE,
 };
 
 fn opposite_normal_triangles() -> Mesh {
@@ -44,10 +45,6 @@ fn reversed_winding_triangle() -> Mesh {
     let c = builder.push_vertex(Vertex::at(Vec3::new(0.5, -0.45, 0.0)).with_normal(Vec3::Z));
     builder.push_triangle(a, b, c);
     builder.build().expect("valid reversed-winding mesh")
-}
-
-fn pixel_luma(pixel: &[u8]) -> i32 {
-    i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
 }
 
 fn render_lighting_view(
@@ -123,6 +120,66 @@ fn prepared_scene_rejects_same_length_different_mesh_topology() {
     assert!(
         !updated,
         "same layer count is not enough: changed mesh topology must rebuild GPU buffers"
+    );
+}
+
+#[test]
+fn rejected_topology_update_leaves_every_entry_unchanged() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let other = render_triangle_mesh().expect("valid triangle mesh");
+    let cam = camera_at(2.0);
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mut prepared = offscreen.prepare_scene(&[
+        studio_source(&mesh),
+        studio_source(&mesh),
+    ]);
+    let spec = ViewportSpec {
+        size_px: [96, 64],
+        background: [0.78, 0.80, 0.82, 1.0],
+    };
+    let before = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &prepared,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render before rejected update");
+
+    let updated = prepared.update(
+        offscreen.renderer(),
+        &[
+            PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&mesh),
+                uniform: identity_uniform([1.0, 0.0, 0.0, 1.0], 1.0),
+                visible: false,
+                wireframe: false,
+                contact: None,
+            },
+            PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&other),
+                uniform: identity_uniform([0.0, 1.0, 0.0, 1.0], 1.0),
+                visible: false,
+                wireframe: false,
+                contact: None,
+            },
+        ],
+    );
+    assert!(
+        !updated,
+        "a differing second topology must reject the whole update"
+    );
+    let after = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &prepared,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render after rejected update");
+
+    assert_eq!(
+        before, after,
+        "a rejected update must not write any entry"
     );
 }
 
@@ -203,6 +260,35 @@ fn a_point_cloud_wireframe_flag_does_not_force_a_scene_rebuild() {
             }],
         ),
         "a point cloud wireframe flag must not force a scene rebuild"
+    );
+}
+
+#[test]
+fn an_empty_triangle_mesh_wireframe_flag_does_not_force_a_scene_rebuild() {
+    let _gpu = gpu_test_lock();
+    let mesh = Mesh::empty();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: true,
+        contact: None,
+    }]);
+
+    assert!(
+        prepared.update(
+            offscreen.renderer(),
+            &[PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&mesh),
+                uniform,
+                visible: true,
+                wireframe: true,
+                contact: None,
+            }],
+        ),
+        "an empty triangle mesh wireframe flag must not force a scene rebuild"
     );
 }
 
@@ -447,12 +533,7 @@ fn prepared_scene_point_cloud_uses_readable_splats() {
     ))
     .expect("render prepared point cloud");
 
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(
         non_bg > 80,
         "prepared point cloud stayed sparse ({non_bg} non-bg pixels); expected readable splats"

@@ -20,8 +20,6 @@ use super::preflight::{
     FileThumbnailPreflightError, path_has_supported_thumbnail_extension,
     prepare_file_thumbnail_render,
 };
-#[cfg(test)]
-use super::test_support::notify_thumbnail_file_cache_changed;
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
@@ -68,7 +66,7 @@ pub fn render_thumbnail_file_or_placeholder_with_timeout(
 }
 
 /// Render a local file with a bounded wait, reporting transient failures instead of
-/// placeholder pixels. Use this for Explorer's thumbnail cache.
+/// placeholder pixels.
 #[must_use]
 pub fn try_render_thumbnail_file(
     path: &Path,
@@ -96,18 +94,6 @@ pub fn try_render_thumbnail_file_with_request(
             "thumbnail file extension is not registered for OccluView; returning placeholder"
         );
         return ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec));
-    }
-
-    // Answer an unchanged path before it waits for a worker lane.
-    if let Some(pixels) = prepare_file_thumbnail_render(path)
-        .ok()
-        .and_then(|plan| file_path_cache_lookup(&plan.cache_key, spec))
-    {
-        return if Instant::now() < request.response_deadline() {
-            ThumbnailAttempt::Bitmap(pixels)
-        } else {
-            ThumbnailAttempt::TransientFailure
-        };
     }
 
     let path = path.to_path_buf();
@@ -346,17 +332,10 @@ pub(super) fn render_file_thumbnail_job(
     spec: ThumbnailSpec,
     request: ThumbnailRenderRequest,
 ) -> ThumbnailAttempt {
-    let source = match read_opened_file_bytes_with_limit(&path, MAX_THUMBNAIL_FILE_BYTES as u64) {
+    let source = match read_thumbnail_file_source(&path, &metadata, spec) {
         Ok(source) => source,
-        Err(error) => {
-            return thumbnail_attempt_for_job_result(Err(error.into()), spec, "file");
-        }
+        Err(attempt) => return attempt,
     };
-    if !source.initial_metadata().is_file()
-        || cache::thumbnail_file_metadata_from_std(source.initial_metadata()) != metadata
-    {
-        return ThumbnailAttempt::TransientFailure;
-    }
     let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
         Ok(kind) => kind,
         Err(error) => {
@@ -470,5 +449,5 @@ fn cache_file_thumbnail(
         }
     }
     #[cfg(test)]
-    notify_thumbnail_file_cache_changed();
+    super::test_support::notify_thumbnail_file_cache_changed();
 }

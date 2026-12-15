@@ -1,14 +1,15 @@
 use std::collections::{HashMap, VecDeque};
 use std::hash::Hash;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use super::super::rendering;
 use super::keys::{ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailStreamCacheKey};
 
-const MAX_CACHED_THUMBNAILS: usize = 96;
+const MAX_CACHED_KEYS: usize = 96;
+
 const MAX_CACHED_THUMBNAIL_BYTES: usize = 32 * 1024 * 1024;
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct CachedThumbnail {
     size_px: u16,
     background: [u64; 4],
@@ -19,25 +20,33 @@ pub(in crate::render_thumb) struct ThumbnailCache<K> {
     order: VecDeque<K>,
     entries: HashMap<K, Vec<CachedThumbnail>>,
     total_bytes: usize,
-    max_files: usize,
+    max_keys: usize,
     max_bytes: usize,
 }
 
 pub(in crate::render_thumb) type ThumbnailFileCache = ThumbnailCache<ThumbnailFileCacheKey>;
+
 pub(in crate::render_thumb) type ThumbnailFileContentCache =
     ThumbnailCache<ThumbnailFileContentKey>;
+
 pub(in crate::render_thumb) type ThumbnailStreamCache = ThumbnailCache<ThumbnailStreamCacheKey>;
+
+static THUMBNAIL_FILE_CACHE: OnceLock<Mutex<ThumbnailFileCache>> = OnceLock::new();
+
+static THUMBNAIL_FILE_CONTENT_CACHE: OnceLock<Mutex<ThumbnailFileContentCache>> = OnceLock::new();
+
+static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<ThumbnailStreamCache>> = OnceLock::new();
 
 impl<K> ThumbnailCache<K>
 where
     K: Clone + Eq + Hash,
 {
-    pub(in crate::render_thumb) fn new(max_files: usize, max_bytes: usize) -> Self {
+    pub(in crate::render_thumb) fn new(max_keys: usize, max_bytes: usize) -> Self {
         Self {
             order: VecDeque::new(),
             entries: HashMap::new(),
             total_bytes: 0,
-            max_files,
+            max_keys,
             max_bytes,
         }
     }
@@ -124,7 +133,7 @@ where
     }
 
     fn evict_to_budget(&mut self) {
-        while self.order.len() > self.max_files || self.total_bytes > self.max_bytes {
+        while self.order.len() > self.max_keys || self.total_bytes > self.max_bytes {
             let Some(oldest_key) = self.order.pop_front() else {
                 break;
             };
@@ -139,20 +148,19 @@ where
 
 impl<K: Clone + Eq + Hash> Default for ThumbnailCache<K> {
     fn default() -> Self {
-        Self::new(MAX_CACHED_THUMBNAILS, MAX_CACHED_THUMBNAIL_BYTES)
+        Self::new(MAX_CACHED_KEYS, MAX_CACHED_THUMBNAIL_BYTES)
     }
 }
 
 pub(in crate::render_thumb) fn thumbnail_file_cache() -> &'static Mutex<ThumbnailFileCache> {
-    super::super::THUMBNAIL_FILE_CACHE.get_or_init(|| Mutex::new(ThumbnailFileCache::default()))
+    THUMBNAIL_FILE_CACHE.get_or_init(|| Mutex::new(ThumbnailFileCache::default()))
 }
 
 pub(in crate::render_thumb) fn thumbnail_file_content_cache(
 ) -> &'static Mutex<ThumbnailFileContentCache> {
-    super::super::THUMBNAIL_FILE_CONTENT_CACHE
-        .get_or_init(|| Mutex::new(ThumbnailFileContentCache::default()))
+    THUMBNAIL_FILE_CONTENT_CACHE.get_or_init(|| Mutex::new(ThumbnailFileContentCache::default()))
 }
 
 pub(in crate::render_thumb) fn thumbnail_stream_cache() -> &'static Mutex<ThumbnailStreamCache> {
-    super::super::THUMBNAIL_STREAM_CACHE.get_or_init(|| Mutex::new(ThumbnailStreamCache::default()))
+    THUMBNAIL_STREAM_CACHE.get_or_init(|| Mutex::new(ThumbnailStreamCache::default()))
 }

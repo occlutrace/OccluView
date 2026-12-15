@@ -68,6 +68,29 @@ fn thumbnail_mesh_frame_ignores_sparse_outliers() {
 }
 
 #[test]
+fn planar_mesh_edge_on_to_occlusal_falls_back_to_a_side_preset() {
+    let mesh = Mesh::new(
+        Some("edge-on".into()),
+        vec![
+            Vertex::at(Vec3::new(0.0, -5.0, -5.0)),
+            Vertex::at(Vec3::new(0.0, 5.0, -5.0)),
+            Vertex::at(Vec3::new(0.0, 5.0, 5.0)),
+            Vertex::at(Vec3::new(0.0, -5.0, 5.0)),
+        ],
+        vec![0, 1, 2, 0, 2, 3],
+    )
+    .expect("the edge-on fixture mesh must build");
+    let occlusal = rendering::thumbnail_camera_for_bbox(mesh.bbox());
+    let camera = rendering::thumbnail_camera_for_mesh(&mesh);
+
+    assert_ne!(
+        camera.yaw.to_bits(),
+        occlusal.yaw.to_bits(),
+        "a mesh seen edge-on by the occlusal preset must switch to a side preset"
+    );
+}
+
+#[test]
 fn thumbnail_projection_uses_orthographic_when_camera_is_orthographic() {
     let camera = Camera::default().frame_occlusal(
         Aabb::from_min_max(Vec3::new(-10.0, -2.0, -8.0), Vec3::new(10.0, 2.0, 8.0)),
@@ -106,22 +129,33 @@ fn thumbnail_uniform_keeps_textured_mesh_colors_neutral() {
 /// Facet normals are axis aligned; a welded average would not be.
 #[test]
 fn the_thumbnail_loader_keeps_the_normals_the_file_wrote() {
-    let bytes = fixtures::binary_stl_cube();
-    let mesh = load_thumbnail_mesh_from_bytes(Some("stl"), &bytes).expect("a cube is a mesh");
+    let mut bytes = fixtures::dense_binary_stl_strip(120);
+    for triangle in 0..120_usize {
+        let normal: [f32; 3] = if triangle % 2 == 0 {
+            [0.0, 1.0, 0.0]
+        } else {
+            [1.0, 0.0, 0.0]
+        };
+        let record_start = 84 + triangle * 50;
+        for (component, value) in normal.iter().enumerate() {
+            let offset = record_start + component * 4;
+            bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+    }
+    let mesh = load_thumbnail_mesh_from_bytes(Some("stl"), &bytes).expect("a strip is a mesh");
 
-    for vertex in mesh.vertices() {
-        let normal = Vec3::from_array(vertex.normal);
-        let axis_aligned = normal
-            .abs()
-            .to_array()
-            .iter()
-            .filter(|component| (**component - 1.0).abs() < 1e-4)
-            .count()
-            == 1;
-        assert!(
-            axis_aligned,
-            "a facet normal became a welded average: {normal:?}"
-        );
+    for (triangle, vertices) in mesh.vertices().chunks_exact(3).enumerate() {
+        let expected = if triangle % 2 == 0 {
+            [0.0, 1.0, 0.0]
+        } else {
+            [1.0, 0.0, 0.0]
+        };
+        for vertex in vertices {
+            assert_eq!(
+                vertex.normal, expected,
+                "triangle {triangle} normal changed during load"
+            );
+        }
     }
     assert!(
         mesh.principal_frame_cached().is_none(),

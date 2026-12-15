@@ -30,7 +30,7 @@ pub struct SceneSection {
 }
 
 impl SceneSection {
-    /// Compute world-space contours for every visible triangle mesh layer.
+    /// Compute world-space contours for `plane` for every visible triangle mesh layer in scene order; layers with a degenerate plane or no contour are skipped.
     #[must_use]
     pub fn compute(scene: &Scene, plane: SectionPlane) -> Self {
         let mut per_layer = Vec::new();
@@ -152,7 +152,7 @@ fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     bits
 }
 
-/// Memoizes the last [`SceneSection`] by input fingerprint.
+/// Memoizes the last [`SceneSection`] by input fingerprint: plane bits and each visible triangle-mesh layer's id, geometry id, and transform.
 #[derive(Default)]
 pub struct SectionCache {
     cached: Option<(SectionKey, Arc<SceneSection>)>,
@@ -165,7 +165,8 @@ impl SectionCache {
         Self::default()
     }
 
-    /// Returns the cached section on a hit, otherwise computes and caches one.
+    /// Returns the cached section on a hit, otherwise computes and caches one, replacing any
+    /// previous entry; a layer's tint is not part of the fingerprint.
     pub fn get_or_compute(&mut self, scene: &Scene, plane: SectionPlane) -> Arc<SceneSection> {
         let key = section_key(scene, plane);
         if let Some((cached_key, cached)) = &self.cached {

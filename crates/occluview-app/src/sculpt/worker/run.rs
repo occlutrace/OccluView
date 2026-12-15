@@ -7,6 +7,7 @@ use crate::sculpt::tool::{DabFailure, DabOutcome, SculptSession};
 use super::queue::SculptCommandQueue;
 use super::{DabDispatchClock, SculptCommand, SculptCompletion, SculptFailure, WorkerState};
 
+/// Run queued commands until the queue closes, the worker stops or a command latches a failure.
 pub(super) fn run_worker(
     mut session: SculptSession,
     queue: Arc<SculptCommandQueue>,
@@ -101,16 +102,12 @@ fn finish_stroke(
     if dirty {
         let Some(before) = start_mesh else {
             state.set_error(SculptFailure::MissingUndoBaseline);
-            state.finish_geometry_update();
-            queue.mark_idle();
             // A missing undo baseline is terminal: stop rather than publish past a lost boundary.
-            return false;
+            return finish_geometry_and_stop(state, queue);
         };
         let Ok(shadow) = session.shadow.read() else {
             state.set_error(SculptFailure::ShadowPoisoned);
-            state.finish_geometry_update();
-            queue.mark_idle();
-            return false;
+            return finish_geometry_and_stop(state, queue);
         };
         let vertices = shadow.clone();
         let mesh = if topology_dirty {
@@ -133,9 +130,7 @@ fn finish_stroke(
             Ok(mesh) => mesh,
             Err(failure) => {
                 state.set_error(failure);
-                state.finish_geometry_update();
-                queue.mark_idle();
-                return false;
+                return finish_geometry_and_stop(state, queue);
             }
         };
         mesh.warm_bvh();
@@ -144,6 +139,9 @@ fn finish_stroke(
         session.topology_id = mesh.topology_id();
         state.reset_pick_geometry(Arc::clone(&mesh), session.session.indices().to_vec());
         state.finish_geometry_update();
+        if state.has_error() {
+            return finish_geometry_and_stop(state, queue);
+        }
         let geometry_revision = state.geometry_revision.load(Ordering::Acquire);
         if !state.push_completion(SculptCompletion {
             before,
@@ -158,6 +156,12 @@ fn finish_stroke(
         state.finish_geometry_update();
         return true;
     }
+}
+
+fn finish_geometry_and_stop(state: &WorkerState, queue: &SculptCommandQueue) -> bool {
+    state.finish_geometry_update();
+    queue.mark_idle();
+    false
 }
 
 fn sculpt_failure_from_dab(failure: DabFailure) -> SculptFailure {
@@ -195,15 +199,11 @@ fn publish_outcome(
     queue: &SculptCommandQueue,
 ) -> bool {
     let Some(outcome) = outcome else {
-        state.finish_geometry_update();
-        queue.mark_idle();
-        return false;
+        return finish_geometry_and_stop(state, queue);
     };
     if let Some(failure) = outcome.failure {
         state.set_error(sculpt_failure_from_dab(failure));
-        state.finish_geometry_update();
-        queue.mark_idle();
-        return false;
+        return finish_geometry_and_stop(state, queue);
     }
     if let Some(delta) = outcome.topology_delta {
         state.record_topology(delta);
@@ -226,6 +226,7 @@ fn maybe_panic_for_tests(state: &WorkerState) {
     );
 }
 
+/// Extract the text from a panic payload; non-string payloads yield a placeholder.
 pub(super) fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
     if let Some(message) = payload.downcast_ref::<&str>() {
         return (*message).to_string();

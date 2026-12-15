@@ -1,15 +1,10 @@
 from pathlib import Path
 import unittest
 
+from workflow_steps import step_body
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "checks.yml"
-STEP_PREFIX = "\n      - name: "
-
-
-def step_body(workflow: str, name: str) -> str:
-    start = workflow.index(STEP_PREFIX + name)
-    end = workflow.find(STEP_PREFIX, start + 1)
-    return workflow[start:] if end == -1 else workflow[start:end]
 
 
 class ChecksWorkflowTests(unittest.TestCase):

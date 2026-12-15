@@ -1,4 +1,5 @@
-//! Operator-facing controls catalogue; data only, not an input router.
+//! Operator-facing controls catalogue and the contextual hint line. Gesture
+//! strings document input; they do not route it.
 
 use crate::app_settings::ScrollBehavior;
 use crate::i18n::LocaleManager;
@@ -368,6 +369,7 @@ pub(crate) const ALL_SECTIONS: &[HintSection] = &[
     },
 ];
 
+#[cfg(test)]
 pub(crate) const fn contextual_line_english(
     context: HintContext,
     _scroll_behavior: ScrollBehavior,
@@ -414,7 +416,7 @@ pub(crate) const fn contextual_line_key(
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", test))]
 const fn macos_navigation_line(scroll_behavior: ScrollBehavior) -> &'static str {
     match scroll_behavior {
         ScrollBehavior::Pan => {
@@ -445,25 +447,29 @@ const fn trackpad_scroll_action_key(scroll_behavior: ScrollBehavior) -> crate::i
     }
 }
 
+fn contextual_hint_line(hint: ContextualHint, locale: &LocaleManager) -> String {
+    locale.tr(contextual_line_key(hint.context, hint.scroll_behavior))
+}
+
+/// Draw the contextual hint line in `ui` with a hover tooltip.
 pub(crate) fn render_contextual_hint(
     ui: &mut egui::Ui,
-    _rect: egui::Rect,
     hint: ContextualHint,
     ink: egui::Color32,
     locale: &LocaleManager,
 ) {
-    let line =
-        crate::i18n::platform_shortcut_text(contextual_line_english(hint.context, hint.scroll_behavior));
-    let localized = locale.tr(contextual_line_key(hint.context, hint.scroll_behavior));
-    let response =
-        ui.add(egui::Label::new(egui::RichText::new(localized).color(ink).size(11.5)).truncate());
+    let line = contextual_hint_line(hint, locale);
+    let response = ui.add(
+        egui::Label::new(egui::RichText::new(line.as_str()).color(ink).size(11.5)).truncate(),
+    );
     response.on_hover_text(line);
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        contextual_line_english, contextual_line_key, HintContext, ALL_SECTIONS, TRACKPAD_SCROLL_GESTURE,
+        contextual_hint_line, contextual_line_english, contextual_line_key, ContextualHint,
+        HintContext, ALL_SECTIONS, TRACKPAD_SCROLL_GESTURE,
     };
     use crate::app_settings::ScrollBehavior;
 
@@ -534,6 +540,31 @@ mod tests {
         assert_eq!(
             contextual_line_english(HintContext::Navigation, behavior).contains("Trackpad scroll pan"),
             macos
+        );
+    }
+
+    #[test]
+    fn hover_line_uses_the_active_locale() {
+        struct Fixed(Vec<&'static str>);
+
+        impl crate::i18n::os::OsLocaleSource for Fixed {
+            fn preferred_languages(&self) -> Vec<String> {
+                self.0.iter().map(|item| (*item).to_owned()).collect()
+            }
+        }
+
+        let locale = crate::i18n::LocaleManager::startup(None, &Fixed(vec!["de"])).0;
+        let hint = ContextualHint {
+            context: HintContext::Align,
+            scroll_behavior: ScrollBehavior::Pan,
+        };
+        assert_eq!(
+            contextual_hint_line(hint, &locale),
+            locale.tr(contextual_line_key(hint.context, hint.scroll_behavior))
+        );
+        assert_ne!(
+            contextual_hint_line(hint, &locale).as_str(),
+            contextual_line_english(hint.context, hint.scroll_behavior)
         );
     }
 

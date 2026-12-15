@@ -1,6 +1,7 @@
-use super::*;
 use windows::Win32::Foundation::{SetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_HANDLE};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+
+use super::*;
 
 #[test]
 fn registry_errors_use_the_returned_win32_code() {
@@ -59,6 +60,45 @@ fn string_values_round_trip_and_dword_values_are_not_strings() {
     );
     assert_eq!(
         query_string_value(key.raw(), Some(&HSTRING::from("missing"))).expect("read missing"),
+        None
+    );
+
+    drop(key);
+    delete_tree_at(HKEY_CURRENT_USER, &name).expect("remove test key");
+}
+
+#[test]
+fn registry_value_guards_delete_only_matching_values() {
+    let name = HSTRING::from(format!("Software\\OccluViewGuardTest-{}", std::process::id()));
+    let key = create_key_at(HKEY_CURRENT_USER, &name).expect("test key");
+    let matched = HSTRING::from("OccluView matched");
+    let foreign = HSTRING::from("Foreign handler");
+
+    set_string(key.raw(), None, &foreign).expect("write default");
+    set_string(key.raw(), Some(&HSTRING::from("handler")), &matched).expect("write handler");
+    assert!(!key_default_matches_at(HKEY_CURRENT_USER, &name, &matched).expect("query default"));
+    delete_default_value_if_at(HKEY_CURRENT_USER, &name, |value| value == &matched)
+        .expect("guarded default delete");
+    delete_value_if_matches_at(HKEY_CURRENT_USER, &name, Some(&HSTRING::from("handler")), &foreign)
+        .expect("guarded named delete");
+    assert_eq!(
+        query_string_value(key.raw(), None).expect("read default"),
+        Some(foreign.clone())
+    );
+    assert_eq!(
+        query_string_value(key.raw(), Some(&HSTRING::from("handler"))).expect("read handler"),
+        Some(matched.clone())
+    );
+
+    set_string(key.raw(), None, &matched).expect("write matching default");
+    assert!(key_default_matches_at(HKEY_CURRENT_USER, &name, &matched).expect("query default"));
+    delete_default_value_if_at(HKEY_CURRENT_USER, &name, |value| value == &matched)
+        .expect("delete default");
+    delete_value_if_matches_at(HKEY_CURRENT_USER, &name, Some(&HSTRING::from("handler")), &matched)
+        .expect("delete handler");
+    assert_eq!(query_string_value(key.raw(), None).expect("read default"), None);
+    assert_eq!(
+        query_string_value(key.raw(), Some(&HSTRING::from("handler"))).expect("read handler"),
         None
     );
 

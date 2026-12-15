@@ -121,7 +121,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "14.0"
           OCCLUVIEW_TEST_STATE_DIR: ${{ runner.temp }}/occluview-app-test-state
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
-        # The full app suite runs: the Metal offscreen tests are this lane's hardware acceptance.
+        # Metal offscreen tests are this lane's hardware acceptance.
         # Golden and fallback-adapter suites need Lavapipe/WARP, so they stay on Linux and Windows.
         run: |
           cargo test --locked --target aarch64-apple-darwin --profile release-unwind \
@@ -277,7 +277,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-about
-          # Avoid reusing host binaries across runner-image changes.
+          # Keep cached binaries specific to OS, architecture, and runner type.
           key: cargo-about-0.8.4-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}
       - name: Install cargo-about
         if: steps.cache-cargo-about.outputs.cache-hit != 'true'
@@ -339,7 +339,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-fuzz
-          # Avoid reusing host binaries across runner-image changes.
+          # Keep cached binaries specific to OS, architecture, and runner type.
           key: cargo-fuzz-0.12.0-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}
       - name: Install cargo-fuzz
         if: steps.cache-cargo-fuzz.outputs.cache-hit != 'true'

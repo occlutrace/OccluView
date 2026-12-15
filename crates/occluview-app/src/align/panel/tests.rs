@@ -4,7 +4,7 @@ use eframe::egui;
 use glam::Vec3;
 use occluview_align::Orientation;
 use occluview_core::test_support::simple_triangle_mesh;
-use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+use occluview_core::{Scene, SceneMesh};
 
 use crate::align::drag::DragConstraint;
 use crate::align::tool::{AlignPoint, AlignTool};
@@ -163,7 +163,6 @@ fn the_exclusion_brush_is_offered_on_the_automatic_tab_only() {
     }
 }
 
-/// The `facing` control is checked directly because the window node has no per-control state.
 #[test]
 fn the_orientation_rule_is_disabled_while_a_fit_runs() {
     let locale = crate::i18n::LocaleManager::for_tests();
@@ -213,17 +212,7 @@ fn the_orientation_rule_is_disabled_while_a_fit_runs() {
 fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     let mut scene = Scene::new();
     for _ in 0..2 {
-        let mesh = Mesh::new(
-            None,
-            vec![
-                Vertex::at(Vec3::ZERO),
-                Vertex::at(Vec3::X),
-                Vertex::at(Vec3::Y),
-            ],
-            vec![0, 1, 2],
-        )
-        .expect("triangle mesh");
-        scene.add(SceneMesh::new(mesh));
+        scene.add(SceneMesh::new(simple_triangle_mesh(None).expect("triangle mesh")));
     }
     let moving = scene.meshes()[0].id();
     let fixed = scene.meshes()[1].id();
@@ -304,7 +293,7 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
 
 fn fit_frame(
     ctx: &egui::Context,
-    tool: &crate::align::tool::AlignTool,
+    tool: &AlignTool,
     events: Vec<egui::Event>,
 ) -> egui::FullOutput {
     let mut output = ctx.run_ui(
