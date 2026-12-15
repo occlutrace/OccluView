@@ -115,3 +115,28 @@ pub(super) fn delivered_load_for(
         dirty_at_request: false,
     }
 }
+
+const SCREEN_SIZE: egui::Vec2 = egui::vec2(800.0, 600.0);
+
+pub(super) fn point_wheel(delta: egui::Vec2, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta,
+        phase: egui::TouchPhase::Move,
+        modifiers,
+    }
+}
+
+pub(super) fn raw_input(mut events: Vec<egui::Event>) -> egui::RawInput {
+    if let Some(modifiers) = events.iter().find_map(|event| match event {
+        egui::Event::MouseWheel { modifiers, .. } => Some(*modifiers),
+        _ => None,
+    }) {
+        events.insert(0, egui::Event::ModifiersChanged(modifiers));
+    }
+    egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SCREEN_SIZE)),
+        events,
+        ..Default::default()
+    }
+}
