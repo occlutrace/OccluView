@@ -110,7 +110,7 @@ impl OccluViewApp {
                 .interact_pos()
                 .or_else(|| input.pointer.hover_pos())
         }) else {
-            // No pointer position this frame: keep the drag for the next one.
+            // No pointer position on the release frame.
             return;
         };
         let Some(payload) = self.workspace.layer_drag.clone() else {
@@ -192,7 +192,7 @@ impl OccluViewApp {
         if let Some(painted) = painted {
             if alpha > 0.002 {
                 let accent = crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent();
-                // Tint the narrow bands; mark a whole pane with its border only.
+                // Fill other targets; stroke a whole pane's border only.
                 let (fill_share, stroke_width) = match painted {
                     LayerDropTarget::Pane { .. } => (0.0, 2.0),
                     _ => (0.12, 1.0),
@@ -288,7 +288,7 @@ impl OccluViewApp {
     ) {
         let tokens = crate::ui::ui_theme::ThemeTokens::from_painter(painter);
         let rect = target.rect();
-        // A short target (tab or thin band) cannot hold the label pill.
+        // Short targets (tab or create control) cannot hold the pill.
         if rect.height() <= 60.0 {
             return;
         }
