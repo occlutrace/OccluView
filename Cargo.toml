@@ -148,7 +148,7 @@ rfd     = { version = "0.17.2", default-features = false, features = ["xdg-porta
 fluent-bundle = "0.16"
 unic-langid    = "0.9"
 sys-locale     = "0.3"
-# Test-only: catalog validation, font coverage, headless wireframes.
+# Build-time and test-only: catalog parsing, font coverage, headless wireframes.
 fluent-syntax        = "0.12"
 epaint_default_fonts = "0.36"
 skrifa               = "0.44"
@@ -159,8 +159,7 @@ wayland-client   = { version = "0.31", features = ["system"] }
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 # The windows-rs dependency is declared per crate, with its feature set next to
-# the code that needs it: `crates/occluview-shell/Cargo.toml`,
-# `crates/occluview-app/Cargo.toml` and `crates/occluview-formats/Cargo.toml`.
+# the code that needs it.
 
 # Testing.
 proptest = "1.11.0"
