@@ -5,10 +5,15 @@ use super::{Scene, SceneMesh, SceneMeshId};
 /// Triangle hit by a world-space ray; the point and distance are in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScenePickHit {
+    /// Index of the hit layer in [`Scene::meshes`] at pick time.
     pub layer_index: usize,
+    /// Stable layer identity, unchanged by reordering.
     pub layer_id: SceneMeshId,
+    /// Zero-based triangle ordinal within the layer's mesh.
     pub triangle_index: usize,
+    /// Hit position in world-space millimeters.
     pub point: Vec3,
+    /// Positive distance from the ray origin to `point` along the normalized direction, in millimeters.
     pub distance: f32,
 }
 
@@ -19,7 +24,7 @@ impl Scene {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
     }
 
-    /// Nearest visible triangle with hit details; `direction` need not be unit, point-cloud layers are skipped, and ties pick the lowest layer index.
+    /// Nearest visible triangle with hit details; `direction` need not be unit, point-cloud layers are skipped, equal distances pick the lowest layer index, and `None` is an invalid ray or a miss.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
         let direction = normalized_ray(origin, direction)?;
@@ -31,7 +36,7 @@ impl Scene {
             .min_by(|left, right| left.distance.total_cmp(&right.distance))
     }
 
-    /// Nearest visible triangle on `layer_id`, ignoring nearer layers; `None` when the id is unknown, the layer is hidden or a point cloud, the ray is invalid, or it misses.
+    /// Nearest visible triangle on the layer with `layer_id`, ignoring nearer layers; `None` when the id is unknown, the layer is hidden or a point cloud, the ray is invalid, or the ray misses.
     #[must_use]
     pub fn pick_layer_ray_hit(
         &self,

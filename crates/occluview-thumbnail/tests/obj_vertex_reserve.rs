@@ -1,3 +1,5 @@
+//! The OBJ fast path must not reserve capacity from a count taken from the file.
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 

@@ -1,3 +1,5 @@
+//! Stream-read caps and bounds tests.
+
 use std::time::{Duration, Instant};
 
 use occluview_thumbnail::stream_read::{

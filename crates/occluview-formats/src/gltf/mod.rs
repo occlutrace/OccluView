@@ -1,3 +1,5 @@
+//! glTF 2.0 and GLB reader.
+
 #![allow(
     clippy::cast_possible_truncation,
     reason = "casts are clamped, memory-bounded, or used only for bounds-checked lookups"

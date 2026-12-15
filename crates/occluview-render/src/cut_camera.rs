@@ -1,3 +1,5 @@
+//! Cut-view camera framing and slice basis helpers.
+
 use glam::Vec3;
 
 use occluview_core::Aabb;

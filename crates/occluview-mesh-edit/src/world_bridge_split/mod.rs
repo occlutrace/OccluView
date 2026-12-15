@@ -46,23 +46,36 @@ pub struct PreparedBridgeSplitSource {
 pub enum CoreBridgeSplitError {
     /// Layer-to-world transform rejected before splitting.
     #[error("invalid layer transform: {reason}")]
-    InvalidTransform { reason: String },
+    InvalidTransform {
+        /// Why the transform was rejected.
+        reason: String,
+    },
 
     /// Coordinate or normal could not be converted without loss.
     #[error("bridge split transform conversion failed: {reason}")]
-    Conversion { reason: String },
+    Conversion {
+        /// Which value failed and why.
+        reason: String,
+    },
 
+    /// Split kernel rejected the input or the request.
     #[error(transparent)]
     Kernel(#[from] BridgeSplitError),
 
+    /// A core mesh operation failed.
     #[error(transparent)]
     Core(#[from] CoreError),
 
+    /// Robust CSG fallback failed.
     #[error("bridge split robust CSG fallback failed: {reason}")]
-    RobustCsg { reason: String },
+    RobustCsg {
+        /// Failure reported by the fallback.
+        reason: String,
+    },
 }
 
-/// Prepare and cache placement-independent Bridge Split work; a source that normalizes to neither form returns unchanged.
+/// Prepare and cache placement-independent Bridge Split work; a source that normalizes to
+/// neither form returns unchanged for the surface fallback.
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
@@ -77,6 +90,7 @@ pub fn prepare_bridge_split_source(
 
         let source = match normalize_bridge_split_input_with_policy(&source, true) {
             Ok(normalized) => normalized.map_or(source, Arc::new),
+            // An open or unrepairable surface is still valid surface-split input.
             Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
             Err(error) => return Err(error),
         };
@@ -111,7 +125,8 @@ fn normalized_source(source: Arc<Mesh>) -> Result<Arc<Mesh>, CoreBridgeSplitErro
     normalize_bridge_split_input(&source).map(|normalized| normalized.map_or(source, Arc::new))
 }
 
-/// Prepare one imported mesh: `Ok(None)` for healthy input, `Ok(Some(mesh))` for repaired input, `Err` when repair cannot validate it.
+/// Prepare one imported mesh for a Bridge Split session: `Ok(None)` for healthy input,
+/// `Ok(Some(mesh))` for repaired input, and an error when repair cannot validate it.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     normalize_bridge_split_input_with_policy(source, false)
 }
@@ -131,8 +146,10 @@ fn normalize_bridge_split_input_with_policy(
     let repaired = repair_mesh(
         &buffers,
         RepairOptions {
+            // Hole capping happens below with both an edge and mm limit.
             tiny_hole_max_edges: 1,
             exact_weld_only: true,
+            // A valid closed shell is never debris; explicit Repair owns that policy.
             debris_face_fraction: 0.0,
             debris_diameter_fraction: 0.0,
             ..RepairOptions::default()
@@ -162,7 +179,8 @@ fn normalize_bridge_split_input_with_policy(
     .map_err(Into::into)
 }
 
-/// Apply a circular separator disc to a local mesh; both parts stay source-local.
+/// Apply a circular separator disc to one locally stored mesh; both parts come back in
+/// source-local coordinates. Errors on a bad request, a failed split or an unrepresentable one.
 pub fn bridge_split_mesh_in_world(
     source: &Mesh,
     transform: Affine3A,
@@ -188,6 +206,7 @@ pub fn bridge_split_prepared_mesh_in_world(
         match robust::split(robust, source, affine, request) {
             Ok(result) => return Ok(result),
             Err(robust_error) => {
+                // The direct result is finite-disc equivalent: the clipper proves the slab fits.
                 return match bridge_split_mesh_fast(source, affine, request) {
                     Ok(result) => Ok(result),
                     Err(_) => {
@@ -221,6 +240,7 @@ fn bridge_split_mesh_fast(
         let local_position = DVec3::from_array(vertex.position.map(f64::from));
         let relative_world = affine.transform_point3(local_position) - center;
         vertex.position = finite_vec3(relative_world, "world-relative position")?;
+        // Normals come from the split kernel; stale importer normals are ignored.
         vertex.normal = [0.0; 3];
     }
     if reflected {
@@ -543,6 +563,7 @@ fn restored_gap_tolerance(
 ) -> f64 {
     let nominal = requested_gap * MIN_RESTORED_GAP_RELATIVE_TOLERANCE;
     let cap = requested_gap * MAX_RESTORED_GAP_RELATIVE_TOLERANCE;
+    // Allow for the f32 narrowing, capped, so a gap lost at huge coordinates is refused.
     nominal
         .max(restored_projection_resolution(
             part_a,
@@ -581,6 +602,7 @@ fn restored_projection_resolution(
                 .sum::<f64>()
         })
         .fold(0.0_f64, f64::max);
+    // Each half of the separator can round towards the other.
     maximum_single_vertex_error * 2.0
 }
 

@@ -1,3 +1,5 @@
+//! Private runtime-directory tests.
+
 #![cfg(unix)]
 #![allow(clippy::expect_used)]
 

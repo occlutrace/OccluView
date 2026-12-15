@@ -1,3 +1,5 @@
+//! Thumbnail error type.
+
 use thiserror::Error;
 
 /// Failures from loading the source mesh or rendering its thumbnail.

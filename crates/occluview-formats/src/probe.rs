@@ -1,16 +1,26 @@
 //! Format detection from the optional extension and the leading bytes.
+//!
+//! [`probe`] checks content first: a UTF-8 BOM is ignored; an exact binary STL length,
+//! `glTF` or ZIP magic, a PLY signature, `OFF`, a `solid` prefix, or a leading JSON object
+//! give the kind without the extension. The extension is consulted only when no signature
+//! matches, and [`FormatKind::Threemf`] is recognized but not read by this build.
 
 use crate::error::FormatError;
 
 /// Mesh container format; a kind may still be deferred by the importer.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
+    /// ASCII or binary STL.
     Stl,
+    /// ASCII or binary PLY.
     Ply,
+    /// Wavefront OBJ text.
     Obj,
+    /// glTF JSON or the GLB binary container.
     Gltf,
     /// Recognized but not read by this build.
     Threemf,
+    /// OFF polygon mesh.
     Off,
 }
 
@@ -28,10 +38,13 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`.
+/// Detect the format, preferring `magic` over `extension`; binary STL matches only
+/// when `magic` is the whole file, and `extension` is lowercase without a leading dot.
+///
 /// # Errors
-/// [`FormatError::Unsupported`] when neither names a known format.
+/// Returns [`FormatError::Unsupported`] when neither names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
+    // A binary STL header is arbitrary bytes and may start with the BOM bytes.
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
     }
@@ -62,6 +75,7 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
         .get(..5)
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"solid"))
     {
+        // A binary header may also start with `solid`; the reader disambiguates.
         return Ok(FormatKind::Stl);
     }
     if magic.get(first_non_whitespace(magic, 0)) == Some(&b'{') {

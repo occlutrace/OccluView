@@ -1,3 +1,4 @@
+//! Whole-scan search on synthetic meshes: a correctness check and an opt-in benchmark.
 #![expect(
     clippy::expect_used,
     clippy::unwrap_used,
@@ -23,6 +24,8 @@ use support::{
     TEST_SEARCH_SAFETY_ALLOWANCE,
 };
 
+/// Triangle-count lower bound and expected `original_surface_exact` per case;
+/// the larger scan exceeds the surface memory allowance and is searched on sampled clouds.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
 const BENCH_WARMUP_RUNS: usize = 1;
@@ -38,6 +41,7 @@ fn truth_pose() -> Rigid {
     )
 }
 
+/// Each triangle cut into four at its edge middles; new midpoint parameters are zero.
 fn quartered(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut out = mesh.clone();
     out.triangles.clear();
@@ -254,7 +258,10 @@ fn print_benchmark_header(
     );
 }
 
-/// Manual whole-scan benchmark; `OCCLUVIEW_BENCH_CONTEXT` supplies the JSON context.
+/// Manual whole-scan benchmark over the correctness corpora.
+/// `OCCLUVIEW_BENCH_CONTEXT` is JSON with the exact fields `machine` (`cpu`,
+/// `ram_bytes`), `build` (`profile`, `toolchain`, `features`), `source_sha` and
+/// `target` (`arch`, `os`), checked by `read_context` with unknown fields denied.
 /// ```text
 /// cargo test -p occluview-align --release --test search_large -- --ignored --nocapture large_scan_search_benchmark
 /// ```

@@ -1,5 +1,9 @@
-//! Platform-neutral thumbnail pipeline: render RGBA8 from a path or stream,
-//! with placeholder and retryable-attempt variants.
+//! Platform-neutral thumbnail pipeline: render RGBA8 from a path or a borrowed
+//! stream, with placeholder and retryable-attempt variants.
+//!
+//! Inputs are read through `occluview-formats`; pixel lookups use the file metadata,
+//! content hashes and the stream hash. Inputs above the memory or file caps are
+//! rejected before parsing.
 
 #![deny(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
