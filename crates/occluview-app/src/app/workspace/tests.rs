@@ -3,12 +3,12 @@
 use super::pointer::{restore_divider_ratio, workspace_owns_escape};
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::input::{
-    ActivationResult, GestureKind, InputArbiter, PaneTarget, PointerButtons, PressResult,
-    ReleaseResult,
+    ActivationResult, GestureKind, GestureOwner, InputArbiter, PaneTarget, PointerButtons,
+    PressResult, ReleaseResult,
 };
 use crate::app::workspace::layout::WorkspaceLayout;
 
-fn captured_owner(kind: GestureKind) -> crate::app::workspace::input::GestureOwner {
+fn captured_owner(kind: GestureKind) -> GestureOwner {
     let target = PaneTarget {
         scene: SceneKey::from_raw_for_test(1, 1).expect("test scene key"),
         pane: PaneId::from_raw_for_test(1).expect("test pane key"),

@@ -6,7 +6,7 @@ use crate::app::workspace::id::PaneId;
 use crate::app::workspace::layout::EffectiveLayout;
 
 /// Header band height, in points.
-pub(super) const PANE_HEADER_HEIGHT: f32 = 30.0;
+const PANE_HEADER_HEIGHT: f32 = 30.0;
 
 pub(super) fn pane_header_rect(rect: Rect) -> Rect {
     Rect::from_min_max(

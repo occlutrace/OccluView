@@ -7,8 +7,8 @@ use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressR
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
 use crate::app::overlay::EditorTab;
-use crate::layers_overlay::current_panel_rect;
 use crate::app::OccluViewApp;
+use crate::layers_overlay::current_panel_rect;
 
 #[derive(Clone)]
 pub(super) struct VisiblePane {

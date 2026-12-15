@@ -76,7 +76,7 @@ impl WorkspaceState {
 
     /// Whether a native drop still needs a scene choice: a single scene receives it;
     /// two or more open the modal chooser.
-    pub(in crate::app) fn pending_drop_dialog(&self) -> bool {
+    pub(super) fn pending_drop_dialog(&self) -> bool {
         self.pending_drop.is_some() && self.scenes.len() > 1
     }
 
@@ -111,7 +111,7 @@ impl WorkspaceState {
     }
 
     /// Split showing the first two scenes, or single when fewer exist.
-    pub(in crate::app) fn default_split(&self) -> WorkspaceLayout {
+    pub(super) fn default_split(&self) -> WorkspaceLayout {
         let Some(left) = self.scenes.first() else {
             return WorkspaceLayout::single(PaneId::INITIAL);
         };
