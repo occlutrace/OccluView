@@ -94,7 +94,7 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
         return LayerContextApply::default();
     }
     entry.mesh = restored.mesh;
-    // Fill the bbox cache once; `Scene::bbox` otherwise walks every vertex per frame.
+    // Warm the cached bbox so the next scene bounds query does not walk the vertices.
     let _ = entry.mesh.bbox();
     app.document.mark_mesh_edits_unsaved(layer_id);
     app.scene_ui.status_message = Some(app.ui.locale.tr_with(
