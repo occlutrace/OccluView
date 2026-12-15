@@ -3,9 +3,10 @@ use eframe::egui;
 use crate::app::information_dialog::InformationDialog;
 use crate::app::SceneContext;
 use crate::desktop::graphics_info;
-use crate::i18n::message_id;
-use crate::i18n::LocaleManager;
-use crate::ui::icons::AppIcon;
+use crate::i18n::catalog::args;
+use crate::i18n::{message_id, LocaleManager};
+use crate::ui::accessibility::link;
+use crate::ui::icons::{paint, AppIcon};
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
 
@@ -123,7 +124,7 @@ fn about_header(
         ui.label(
             egui::RichText::new(locale.text_with(
                 message_id!("about-version"),
-                Some(&crate::i18n::catalog::args(&[(
+                Some(&args(&[(
                     "version",
                     env!("CARGO_PKG_VERSION"),
                 )])),
@@ -136,7 +137,7 @@ fn about_header(
                 egui::Label::new(
                     egui::RichText::new(locale.text_with(
                         message_id!("about-graphics"),
-                        Some(&crate::i18n::catalog::args(&[("adapter", adapter)])),
+                        Some(&args(&[("adapter", adapter)])),
                     ))
                     .size(10.5)
                     .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
@@ -186,7 +187,7 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
             egui::StrokeKind::Inside,
         );
     }
-    crate::ui::accessibility::link(&response, label, true);
+    link(&response, label, true);
     let ink = ui_theme::ThemeTokens::from_ui(ui).text();
     let font = egui::FontId::proportional(12.0);
     let galley = ui.painter().layout_no_wrap(label.to_owned(), font, ink);
@@ -197,7 +198,7 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
         egui::pos2(content_left + icon_side * 0.5, rect.center().y),
         egui::Vec2::splat(icon_side),
     );
-    crate::ui::icons::paint(ui.painter(), icon_rect, icon, ui_theme::ThemeTokens::from_ui(ui).text_weak());
+    paint(ui.painter(), icon_rect, icon, ui_theme::ThemeTokens::from_ui(ui).text_weak());
     ui.painter().galley(
         egui::pos2(
             icon_rect.right() + 7.0,

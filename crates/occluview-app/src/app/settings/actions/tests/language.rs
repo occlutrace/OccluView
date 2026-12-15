@@ -1,4 +1,6 @@
 use super::*;
+use crate::i18n::message_id;
+use crate::i18n::LocaleManager;
 
 #[test]
 fn language_selector_opens_inside_settings_and_keeps_parent_open() -> anyhow::Result<()> {
@@ -51,8 +53,8 @@ fn system_language_item_reapplies_even_when_already_selected() -> anyhow::Result
 fn language_selector_keeps_its_open_state_across_a_catalog_switch() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
     ctx.all_styles_mut(|style| style.animation_time = 0.0);
-    let english = crate::i18n::LocaleManager::for_tests();
-    let mut russian = crate::i18n::LocaleManager::for_tests();
+    let english = LocaleManager::for_tests();
+    let mut russian = LocaleManager::for_tests();
     russian.set_preference(UiLanguagePreference::Explicit("ru"));
 
     let initial = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &english)?;
@@ -74,7 +76,7 @@ fn system_language_fallback_is_visible_for_an_unavailable_system_catalog() -> an
     ctx.all_styles_mut(|style| style.animation_time = 0.0);
     let manager = locale_from_system_languages(&["ja-JP"]);
     let expected_notice = manager.tr_with(
-        crate::i18n::message_id!("settings-language-catalog-fallback"),
+        message_id!("settings-language-catalog-fallback"),
         &[("tag", "ja")],
     );
 
@@ -97,7 +99,7 @@ fn explicit_language_hides_an_unrelated_system_fallback() -> anyhow::Result<()> 
     let mut manager = locale_from_system_languages(&["ja-JP"]);
     manager.set_preference(UiLanguagePreference::Explicit("de"));
     let unrelated_notice = manager.tr_with(
-        crate::i18n::message_id!("settings-language-catalog-fallback"),
+        message_id!("settings-language-catalog-fallback"),
         &[("tag", "ja")],
     );
 
@@ -119,7 +121,7 @@ fn explicit_language_fallback_is_visible_for_an_unavailable_catalog() -> anyhow:
     let mut manager = locale_from_system_languages(&["de-DE"]);
     manager.set_preference(UiLanguagePreference::Explicit("ja"));
     let expected_notice = manager.tr_with(
-        crate::i18n::message_id!("settings-language-catalog-fallback"),
+        message_id!("settings-language-catalog-fallback"),
         &[("tag", "ja")],
     );
 

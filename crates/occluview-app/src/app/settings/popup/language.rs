@@ -1,9 +1,11 @@
+use eframe::egui;
+
 use super::SettingsAction;
 use crate::i18n::catalog::EMBEDDED_TAGS;
+use crate::i18n::message_id;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::i18n::{endonym, LocaleManager};
 use crate::ui::ui_theme;
-use eframe::egui;
 
 const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
 // Radio sentinel for the System row; never a catalog tag.
@@ -12,7 +14,7 @@ const SYSTEM_LANGUAGE_OPTION: &str = "__system_language__";
 pub(super) fn language_header(locale: &LocaleManager) -> String {
     format!(
         "{} · {}",
-        locale.tr(crate::i18n::message_id!("settings-language-label")),
+        locale.tr(message_id!("settings-language-label")),
         selected_language_summary(locale)
     )
 }
@@ -57,7 +59,7 @@ pub(super) fn language_section(
                     ui.add_space(2.0);
                     ui.label(
                         egui::RichText::new(locale.tr_with(
-                            crate::i18n::message_id!("settings-language-catalog-fallback"),
+                            message_id!("settings-language-catalog-fallback"),
                             &[("tag", tag)],
                         ))
                         .size(10.5)
@@ -71,7 +73,7 @@ pub(super) fn language_section(
 pub(super) fn selected_language_summary(locale: &LocaleManager) -> String {
     match &locale.snapshot().preference {
         UiLanguagePreference::Auto => {
-            locale.tr(crate::i18n::message_id!("settings-language-auto"))
+            locale.tr(message_id!("settings-language-auto"))
         }
         UiLanguagePreference::Explicit(tag) if *tag == locale.snapshot().render_tag => {
             endonym(tag).to_owned()
@@ -82,7 +84,7 @@ pub(super) fn selected_language_summary(locale: &LocaleManager) -> String {
 
 fn system_language_choice_label(locale: &LocaleManager) -> String {
     locale.tr_with(
-        crate::i18n::message_id!("settings-language-auto-current"),
+        message_id!("settings-language-auto-current"),
         &[("language", endonym(locale.system_render_tag()))],
     )
 }

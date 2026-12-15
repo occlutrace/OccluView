@@ -262,7 +262,7 @@ fn layer_export_specs(
         })
         .collect();
     let destinations = unique_layer_export_paths(directory, &specs);
-    // A stem that differs from the layer's own was renamed around an existing file.
+    // A stem that differs from the layer's own was renamed to stay unique.
     let renamed = destinations
         .iter()
         .zip(&specs)
@@ -362,7 +362,7 @@ fn export_path_already_exists(error: &FormatError) -> bool {
     )
 }
 
-/// Every visible layer merged into one posed mesh; a single visible layer is exported as itself.
+/// Every visible layer merged into one posed mesh; a single visible layer is kept unmerged.
 fn merged_scene_mesh(scene: &Scene) -> Result<Option<Mesh>, SceneMergeError> {
     let visible: Vec<&SceneMesh> = scene
         .meshes()
