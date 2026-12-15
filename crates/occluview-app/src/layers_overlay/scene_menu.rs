@@ -3,11 +3,12 @@
 
 use eframe::egui;
 
+use crate::i18n::{message_id, LocaleManager};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
 use super::menu_row::menu_item;
-use super::CONTEXT_MENU_WIDTH;
+use super::CONTEXT_MENU_WIDTH_PX;
 
 /// Command chosen from the empty-viewport context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,15 +25,15 @@ pub(crate) fn show_scene_context_menu(
     has_layers: bool,
     any_moved: bool,
     request: &mut Option<SceneContextAction>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
-    ui.set_min_width(CONTEXT_MENU_WIDTH);
+    ui.set_min_width(CONTEXT_MENU_WIDTH_PX);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.spacing_mut().item_spacing.y = 2.0;
 
     ui.add_space(4.0);
     ui.label(
-        egui::RichText::new(locale.tr(crate::i18n::message_id!("scene-menu-title")))
+        egui::RichText::new(locale.tr(message_id!("scene-menu-title")))
             .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
             .size(11.0),
     );
@@ -42,25 +43,25 @@ pub(crate) fn show_scene_context_menu(
     let entries = [
         (
             AppIcon::Export,
-            crate::i18n::message_id!("scene-menu-save"),
+            message_id!("scene-menu-save"),
             has_layers,
             SceneContextAction::SaveScene,
         ),
         (
             AppIcon::Export,
-            crate::i18n::message_id!("scene-menu-save-each"),
+            message_id!("scene-menu-save-each"),
             has_layers,
             SceneContextAction::SaveEachLayer,
         ),
         (
             AppIcon::FlipNormals,
-            crate::i18n::message_id!("scene-menu-reset"),
+            message_id!("scene-menu-reset"),
             any_moved,
             SceneContextAction::ResetPositions,
         ),
         (
             AppIcon::FitView,
-            crate::i18n::message_id!("scene-menu-fit"),
+            message_id!("scene-menu-fit"),
             has_layers,
             SceneContextAction::FitView,
         ),

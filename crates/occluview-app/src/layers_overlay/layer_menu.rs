@@ -8,7 +8,7 @@ use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
 use super::menu_row::{menu_item, menu_item_state, menu_title};
-use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
+use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH_PX};
 
 /// What the layer context menu needs about one layer.
 // Independent per-layer menu flags, not a state machine; see SceneMesh.
@@ -101,7 +101,7 @@ pub(crate) fn show_layer_context_menu(
     locale: &LocaleManager,
 ) {
     // Pin the width so a menu opened at a screen edge does not wrap labels.
-    ui.set_min_width(CONTEXT_MENU_WIDTH);
+    ui.set_min_width(CONTEXT_MENU_WIDTH_PX);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.spacing_mut().item_spacing.y = 2.0;
     menu_title(ui, &target.label);

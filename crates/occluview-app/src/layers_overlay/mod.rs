@@ -32,7 +32,7 @@ pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 
 /// Minimum width shared by the layer and scene context menus.
-const CONTEXT_MENU_WIDTH: f32 = 244.0;
+const CONTEXT_MENU_WIDTH_PX: f32 = 244.0;
 
 fn layer_list_collapsing_state(ctx: &egui::Context) -> egui::collapsing_header::CollapsingState {
     egui::collapsing_header::CollapsingState::load_with_default_open(
@@ -82,8 +82,7 @@ pub(crate) struct LayerSceneTabs<'a> {
     pub(crate) can_create: bool,
 }
 
-/// Action requested by the scene-tab footer or a layer row's context menu:
-/// activate, close, create, or move a layer into a scene.
+/// Action from the scene-tab footer or a layer context menu: activate, close, create, or transfer a layer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerOverlaySceneAction {
     Activate(u64),

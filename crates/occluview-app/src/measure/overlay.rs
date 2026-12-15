@@ -3,11 +3,11 @@
 //! through the live camera each frame.
 
 use eframe::egui;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use occluview_core::Camera;
+use occluview_geometry::closest_param_on_segment_2d;
 
 use crate::app_settings::{RulerLineAngle, UnitDisplay};
-use crate::cut::cut_geometry::closest_param_on_segment;
 use crate::i18n::catalog::NumberFormat;
 use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::draw::{self, LABEL_LIFT_PX};
@@ -174,9 +174,12 @@ fn ruler_line_index_under(
         if depth_a <= 0.0 || depth_b <= 0.0 {
             continue;
         }
-        let distance = closest_param_on_segment(pointer, a, b)
-            .1
-            .sqrt();
+        let (_, distance_sq) = closest_param_on_segment_2d(
+            Vec2::new(pointer.x, pointer.y),
+            Vec2::new(a.x, a.y),
+            Vec2::new(b.x, b.y),
+        );
+        let distance = distance_sq.sqrt();
         if distance <= RULER_LINE_SNAP_PX && closest.is_none_or(|(best, _)| distance < best) {
             closest = Some((distance, index));
         }

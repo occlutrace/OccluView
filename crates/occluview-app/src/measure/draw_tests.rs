@@ -1,13 +1,15 @@
 #![allow(clippy::float_cmp)]
 
 use eframe::egui;
+use glam::Vec2;
+use occluview_geometry::closest_param_on_segment_2d;
 
-use crate::cut::cut_geometry::closest_param_on_segment;
 use crate::ui::ui_theme;
 
 use super::{
     accent_dot, anchor_dot, angle_arc, angle_label_anchor, clip_segment, extension, label_chip,
-    label_chip_beside, label_center_beside, right_angle_mark, segment, thickness_ray,
+    label_chip_beside, label_center_beside, normalized_direction, right_angle_mark, segment,
+    thickness_ray,
     ANGLE_ARC_RADIUS_PX, ANGLE_LABEL_GAP_PX, LABEL_SIDE_GAP_PX,
 };
 
@@ -77,9 +79,12 @@ fn a_label_beside_a_segment_clears_it_at_every_angle() {
                 ]
             })
             .map(|p| {
-                closest_param_on_segment(p, a, b)
-                    .1
-                    .sqrt()
+                let (_, distance_sq) = closest_param_on_segment_2d(
+                    Vec2::new(p.x, p.y),
+                    Vec2::new(a.x, a.y),
+                    Vec2::new(b.x, b.y),
+                );
+                distance_sq.sqrt()
             })
             .fold(f32::INFINITY, f32::min);
         assert!(
@@ -165,5 +170,25 @@ fn clip_keeps_the_visible_part_of_a_segment() {
     assert_eq!(
         clip_segment(egui::pos2(f32::NAN, 0.0), egui::pos2(1.0, 1.0), rect),
         None
+    );
+}
+
+#[test]
+fn normalized_direction_rejects_short_and_non_finite_vectors() {
+    assert!(
+        normalized_direction(egui::vec2(5.0e-4, 0.0)).is_none(),
+        "length below the 1.0e-3 floor"
+    );
+    assert!(
+        normalized_direction(egui::vec2(2.0e-3, 0.0)).is_some(),
+        "length above the 1.0e-3 floor"
+    );
+    assert!(
+        normalized_direction(egui::vec2(f32::NAN, 0.0)).is_none(),
+        "NaN length"
+    );
+    assert!(
+        normalized_direction(egui::vec2(f32::INFINITY, 0.0)).is_none(),
+        "infinite length"
     );
 }
