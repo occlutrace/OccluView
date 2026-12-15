@@ -241,7 +241,10 @@ pub(super) fn close_holes_status(
                     ("n", &oversize.to_string()),
                     (
                         "limit",
-                        &locale.number_format().decimal(f64::from(limit_mm), limit_decimals(limit_mm)),
+                        &locale.number_format().decimal(
+                            f64::from(limit_mm),
+                            limit_decimals(limit_mm),
+                        ),
                     ),
                 ],
             ),

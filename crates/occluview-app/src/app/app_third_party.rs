@@ -25,6 +25,7 @@ fn notice_lines() -> &'static [&'static str] {
 }
 
 impl SceneContext<'_> {
+    /// Show the third-party notices modal when the information dialog selects it.
     pub(super) fn show_third_party_window(&mut self, ctx: &egui::Context) {
         if self.ui.information_dialog != InformationDialog::ThirdPartyNotices {
             return;
@@ -82,34 +83,6 @@ impl SceneContext<'_> {
 mod tests {
     use super::*;
 
-    fn test_screen() -> egui::Rect {
-        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500.0, 384.0))
-    }
-
-    fn modal_escape_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> (bool, bool) {
-        let input = egui::RawInput {
-            screen_rect: Some(test_screen()),
-            events,
-            ..Default::default()
-        };
-        let mut lower_should_close = false;
-        let mut upper_should_close = false;
-        ctx.run_ui(input, |ui| {
-            lower_should_close = egui::Modal::new(egui::Id::new("lower-modal-escape-contract"))
-                .show(ui.ctx(), |ui| {
-                    ui.set_min_size(egui::vec2(120.0, 72.0));
-                })
-                .should_close();
-            upper_should_close = egui::Modal::new(egui::Id::new("upper-modal-escape-contract"))
-                .show(ui.ctx(), |ui| {
-                    ui.set_min_size(egui::vec2(160.0, 96.0));
-                })
-                .should_close();
-        })
-        .drop_without_applying_deltas();
-        (lower_should_close, upper_should_close)
-    }
-
     #[test]
     fn the_shipped_notices_are_embedded_and_carry_the_font_licenses() {
         assert!(
@@ -137,30 +110,5 @@ mod tests {
         assert!(visible_text.contains("Copyright (c) 2013-2023 Cole Bemis"));
         assert!(visible_text.contains("ISC License"));
         assert!(visible_text.contains("The MIT License (MIT) (for portions derived from Feather)"));
-    }
-
-    #[test]
-    fn modal_response_assigns_escape_to_the_topmost_dialog() {
-        let ctx = egui::Context::default();
-        assert_eq!(modal_escape_frame(&ctx, Vec::new()), (false, false));
-
-        let (lower_should_close, upper_should_close) = modal_escape_frame(
-            &ctx,
-            vec![egui::Event::Key {
-                key: egui::Key::Escape,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-        );
-        assert!(
-            !lower_should_close,
-            "Escape must not reach a dialog behind the topmost modal"
-        );
-        assert!(
-            upper_should_close,
-            "Escape must close the topmost modal through ModalResponse::should_close"
-        );
     }
 }

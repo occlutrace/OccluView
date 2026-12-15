@@ -18,8 +18,7 @@ pub(super) fn paint_scale_bar(
     background: ViewportBackground,
     locale: &LocaleManager,
 ) {
-    let mm_per_px =
-        mm_per_pixel(camera.orthographic_height, image_rect.height());
+    let mm_per_px = mm_per_pixel(camera.orthographic_height, image_rect.height());
     let Some(bar) = ScaleBar::for_mm_per_px(mm_per_px) else {
         return;
     };
@@ -36,10 +35,7 @@ pub(super) fn paint_scale_bar(
     let tick = 6.0;
     let painter = ui.painter();
     let viewport_is_dark = background.is_dark();
-    let halo = egui::Stroke::new(
-        4.0_f32,
-        viewport_ink_halo(viewport_is_dark),
-    );
+    let halo = egui::Stroke::new(4.0_f32, viewport_ink_halo(viewport_is_dark));
     let line = egui::Stroke::new(2.0_f32, viewport_ink(viewport_is_dark));
     for stroke in [halo, line] {
         painter.line_segment([egui::pos2(x0, y), egui::pos2(x1, y)], stroke);
