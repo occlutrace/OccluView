@@ -68,7 +68,8 @@ impl OccluViewApp {
         }
     }
 
-    /// Apply queued workspace commands in order; only RetryGraphics runs while a command dialog is open.
+    /// Apply queued workspace commands in order after a render-preference change
+    /// invalidates every scene; a command dialog runs only RetryGraphics, dropping others.
     pub(super) fn apply_workspace_commands(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.ui.render_preferences_changed) {
             for scene in &mut self.workspace.scenes {
@@ -143,7 +144,8 @@ impl OccluViewApp {
         }
     }
 
-    /// Apply a layout whose panes all exist, remembering the split that a single view replaces.
+    /// Apply a layout whose panes all exist and differ when split, remembering the
+    /// split for a later single view and marking every scene for transfer-undo preservation.
     fn apply_workspace_layout(&mut self, layout: WorkspaceLayout) {
         let valid = match layout {
             WorkspaceLayout::Single { pane } => {

@@ -1,6 +1,13 @@
 #![expect(clippy::expect_used)] // Test fixtures and widget lookups use expect on known values.
-use super::*;
+
+use eframe::egui;
+
 use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
+use crate::app::workspace::id::SceneKey;
+use crate::app::workspace::layout::WorkspaceLayout;
+use crate::app::workspace::state::CloseRequest;
+use crate::app::OccluViewApp;
 
 fn add_second(app: &mut OccluViewApp) -> SceneKey {
     app.active_context()
@@ -181,4 +188,51 @@ fn closing_hidden_dirty_scene_preserves_it_until_explicit_decision() {
         .expect("retained")
         .document
         .has_unsaved_mesh_edits());
+}
+
+#[test]
+fn invalid_layouts_leave_layout_and_saved_split_unchanged() {
+    let mut app = test_app("layout-validation");
+    add_second(&mut app);
+    let layout = app.workspace.layout;
+    let saved_split = app.workspace.saved_split;
+    let missing_pane = app.workspace.ids.allocate_pane_id().expect("pane");
+    app.apply_workspace_layout(WorkspaceLayout::single(missing_pane));
+    assert_eq!(app.workspace.layout, layout);
+    assert_eq!(app.workspace.saved_split, saved_split);
+    let WorkspaceLayout::SideBySide { left, ratio, .. } = layout else {
+        panic!("two scenes split side by side");
+    };
+    app.apply_workspace_layout(WorkspaceLayout::SideBySide {
+        left,
+        right: left,
+        ratio,
+    });
+    assert_eq!(app.workspace.layout, layout);
+    assert_eq!(app.workspace.saved_split, saved_split);
+}
+
+#[test]
+fn command_dialog_drops_queued_commands_except_graphics_retry() {
+    let mut app = test_app("dialog-command-policy");
+    let first = app.workspace.scenes[0].key;
+    app.ui.close_guard_open = true;
+    app.workspace.commands.push_back(WorkspaceCommand::CloseScene { scene: first });
+    app.workspace.commands.push_back(WorkspaceCommand::RetryGraphics);
+
+    app.apply_workspace_commands(&egui::Context::default());
+
+    assert!(app.workspace.commands.is_empty());
+    assert!(
+        app.workspace.scene(first.id).is_some(),
+        "the close request must be dropped while a dialog is open"
+    );
+    assert!(
+        app.scene_context(first)
+            .expect("scene")
+            .scene_ui
+            .status_message
+            .is_some(),
+        "RetryGraphics must still run"
+    );
 }
