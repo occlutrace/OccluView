@@ -13,8 +13,8 @@ use eframe::egui;
 use crate::desktop::app_paths::app_state_dir;
 
 use super::protocol::{
-    is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack, serialize_request,
-    CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK,
+    is_capability_probe, is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack,
+    serialize_request, CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK,
 };
 use super::{OpenRequest, FALLBACK_POLL_INTERVAL};
 
@@ -82,7 +82,7 @@ fn ensure_private_dir(dir: &Path) -> io::Result<()> {
 
 fn write_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -203,6 +203,7 @@ fn publish_file(
     Ok(())
 }
 
+/// Poll the private request queue into `sender` until `listener_alive` is dropped.
 pub(super) fn spawn_disk_fallback_listener(
     sender: mpsc::Sender<OpenRequest>,
     repaint_ctx: egui::Context,
@@ -331,7 +332,7 @@ fn process_native_probes_in(dir: &Path) {
             continue;
         }
         match read_bounded_file(&path, CAPABILITY_PROBE.len()) {
-            Ok(bytes) if bytes.as_slice() == CAPABILITY_PROBE.as_slice() => {
+            Ok(bytes) if is_capability_probe(&bytes) => {
                 let ack_path = path.with_extension("ack");
                 let ack = serialize_fallback_ack(CAPABILITY_ACK, nonce);
                 if publish_atomically(&ack_path, &ack).is_ok() {

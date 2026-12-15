@@ -395,6 +395,12 @@ mod tests {
     }
 
     #[test]
+    fn startup_id_timestamp_rejects_values_over_32_bits() {
+        assert_eq!(startup_id_timestamp("_TIME4294967295"), Some(u32::MAX));
+        assert_eq!(startup_id_timestamp("_TIME4294967296"), None);
+    }
+
+    #[test]
     fn raise_target_without_handle_does_not_activate() {
         let target = RaiseTarget::default();
         assert!(!target.try_activate(Some("occluview_TIME1")));

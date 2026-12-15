@@ -174,6 +174,7 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         std::env::temp_dir().join(format!("occluview-fallback-exit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&state_dir);
     assert!(std::fs::create_dir_all(&state_dir).is_ok());
+    let previous_state_dir = std::env::var_os(crate::desktop::app_paths::TEST_STATE_DIR_ENV);
     std::env::set_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV, &state_dir);
 
     let (sender, receiver) = mpsc::channel::<OpenRequest>();
@@ -194,6 +195,11 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         matches!(exited_rx.recv_timeout(Duration::from_secs(5)), Ok(Ok(()))),
         "disk fallback poller did not exit within 5 s of its listener being dropped"
     );
+    match previous_state_dir {
+        Some(value) => std::env::set_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV, value),
+        None => std::env::remove_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV),
+    }
+    let _ = std::fs::remove_dir_all(&state_dir);
 }
 
 #[cfg(unix)]
@@ -263,5 +269,33 @@ fn disk_queue_rejects_a_symlinked_request_directory() -> Result<()> {
 
     assert!(ensure_private_dir(&link).is_err());
     std::fs::remove_dir_all(base)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn publishing_a_queue_file_does_not_follow_a_symlinked_partial_path() -> Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-symlinked-partial-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let victim = dir.join("victim.txt");
+    std::fs::write(&victim, b"keep")?;
+    let target = dir.join("request.open");
+    symlink(&victim, target.with_extension("partial"))?;
+
+    let result = publish_request_file(&target, b"payload", write_private_file);
+
+    assert!(
+        result.is_err(),
+        "a pre-existing partial symlink must not be followed"
+    );
+    assert_eq!(std::fs::read(&victim)?, b"keep");
+    std::fs::remove_dir_all(dir)?;
     Ok(())
 }
