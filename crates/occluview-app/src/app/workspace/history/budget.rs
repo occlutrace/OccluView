@@ -157,6 +157,7 @@ fn scene_allocations(scene: &Scene, memory: &mut MemoryContribution) {
 }
 
 impl MemoryContribution {
+    /// Contribution holding only exclusive bytes and no shared allocations.
     pub(super) fn from_exclusive(bytes: usize) -> Self {
         Self { exclusive_bytes: bytes, ..Self::default() }
     }
@@ -192,6 +193,7 @@ impl WorkspaceHistory {
         self.trim_to_budget();
     }
 
+    /// Rebuild used_bytes from checkpoints, entries, and pending commands.
     pub(super) fn recount_bytes(&mut self) {
         self.used_bytes = MemoryLedger::for_history(self, false).used_bytes;
     }

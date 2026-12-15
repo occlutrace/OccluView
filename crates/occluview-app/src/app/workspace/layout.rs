@@ -7,10 +7,13 @@ use super::id::PaneId;
 
 /// Smallest share of the content width the left pane may take.
 pub(super) const MIN_RATIO: f32 = 0.05;
+
 /// Largest share of the content width the left pane may take.
 pub(super) const MAX_RATIO: f32 = 0.95;
+
 /// Ratio used for new splits, divider reset, and non-finite input.
 pub(super) const DEFAULT_RATIO: f32 = 0.5;
+
 /// Width fraction from each outer edge that creates a new scene on release.
 const EDGE_DROP_ZONE_FRACTION: f32 = 0.4;
 
@@ -81,7 +84,7 @@ impl WorkspaceLayout {
     }
 
     /// Replace a single layout with `active_pane`; returns whether the layout changed.
-    pub(super) fn collapse_to_active_pane(&mut self, active_pane: PaneId) -> bool {
+    pub(super) fn retarget_single_pane(&mut self, active_pane: PaneId) -> bool {
         let Self::Single { pane } = self else {
             return false;
         };
@@ -93,7 +96,6 @@ impl WorkspaceLayout {
     }
 
     /// Pane rectangles for this frame; a narrow frame falls back to the active pane without changing `self`.
-    /// The rectangle and both constraint values are sanitized against non-finite and negative values.
     #[must_use]
     pub(super) fn effective_rects(
         self,
@@ -321,6 +323,13 @@ mod tests {
                 ratio: 0.5,
             }
         );
+    }
+
+    #[test]
+    fn with_ratio_leaves_a_single_layout_unchanged() {
+        let single = WorkspaceLayout::single(pane(1));
+        assert_eq!(single.with_ratio(0.8), single);
+        assert_eq!(single.with_ratio(f32::NAN), single);
     }
 
     #[test]

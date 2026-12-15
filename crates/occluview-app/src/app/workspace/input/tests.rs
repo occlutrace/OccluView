@@ -93,7 +93,7 @@ fn safe_camera_gesture_activates_and_starts_on_hovered_pane() {
     let second = target(2, 2, 2);
     let mut input = InputArbiter::new(first);
     assert!(matches!(
-        input.begin_safe_gesture(second, GestureKind::CameraPan),
+        input.begin_camera_gesture(second, GestureKind::CameraPan),
         PressResult::Begin(owner) if owner.target == second
     ));
     assert_eq!(input.active(), second);
@@ -212,7 +212,7 @@ fn escape_fences_held_camera_buttons_until_their_own_release() {
     ] {
         let mut input = InputArbiter::new(first);
         assert!(matches!(
-            input.begin_safe_gesture(first, kind),
+            input.begin_camera_gesture(first, kind),
             PressResult::Begin(_)
         ));
 
@@ -251,7 +251,7 @@ fn focus_loss_cancels_held_secondary_and_middle_gestures() {
     ] {
         let mut input = InputArbiter::new(first);
         assert!(matches!(
-            input.begin_safe_gesture(first, kind),
+            input.begin_camera_gesture(first, kind),
             PressResult::Begin(_)
         ));
 
@@ -277,7 +277,7 @@ fn camera_gesture_capture_ends_only_on_its_own_button_release() {
         (GestureKind::CameraPan, GestureKind::CameraOrbit),
     ] {
         let mut input = InputArbiter::new(first);
-        let PressResult::Begin(owner) = input.begin_safe_gesture(first, kind) else {
+        let PressResult::Begin(owner) = input.begin_camera_gesture(first, kind) else {
             panic!("the safe camera gesture should capture its pane");
         };
         assert_eq!(
@@ -286,7 +286,7 @@ fn camera_gesture_capture_ends_only_on_its_own_button_release() {
         );
 
         assert_eq!(
-            input.safe_gesture_released(other_kind),
+            input.camera_gesture_released(other_kind),
             ReleaseResult::Unclaimed,
             "a chord's unrelated button release must not finish the held gesture"
         );
@@ -294,7 +294,7 @@ fn camera_gesture_capture_ends_only_on_its_own_button_release() {
         assert_eq!(input.active(), first);
 
         assert_eq!(
-            input.safe_gesture_released(kind),
+            input.camera_gesture_released(kind),
             ReleaseResult::Finished(owner)
         );
         assert_eq!(input.active(), second);
@@ -313,14 +313,14 @@ fn held_camera_button_started_on_chrome_stays_blocked_after_crossing_panes() {
 
     assert_eq!(input.route_pointer(Some(second)), PointerRoute::Suppressed);
     assert_eq!(
-        input.begin_safe_gesture(second, GestureKind::CameraOrbit),
+        input.begin_camera_gesture(second, GestureKind::CameraOrbit),
         PressResult::Suppressed,
         "a held right button begun on UI cannot start orbit in the pane"
     );
 
     input.synchronize_pointer_state(PointerButtons::default());
     assert!(matches!(
-        input.begin_safe_gesture(second, GestureKind::CameraOrbit),
+        input.begin_camera_gesture(second, GestureKind::CameraOrbit),
         PressResult::Begin(owner) if owner.target == second
     ));
 }
@@ -331,7 +331,7 @@ fn wheel_over_other_pane_does_not_queue_focus_switch_during_capture() {
     let second = target(2, 2, 2);
     let mut input = InputArbiter::new(first);
     assert!(matches!(
-        input.begin_safe_gesture(first, GestureKind::CameraOrbit),
+        input.begin_camera_gesture(first, GestureKind::CameraOrbit),
         PressResult::Begin(_)
     ));
 
@@ -350,7 +350,7 @@ fn wheel_over_other_pane_does_not_queue_focus_switch_during_capture() {
 fn unrelated_primary_release_does_not_end_safe_gesture_capture() {
     let first = target(1, 1, 1);
     let mut input = InputArbiter::new(first);
-    let PressResult::Begin(owner) = input.begin_safe_gesture(first, GestureKind::CameraOrbit)
+    let PressResult::Begin(owner) = input.begin_camera_gesture(first, GestureKind::CameraOrbit)
     else {
         panic!("safe gesture should capture its owner");
     };

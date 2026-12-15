@@ -106,7 +106,7 @@ fn deferred_activation_reconciles_the_single_visible_pane_after_release() {
     );
     assert_eq!(layout, WorkspaceLayout::single(first.pane));
     assert_eq!(input.primary_released(), ReleaseResult::Finished(owner));
-    assert!(layout.collapse_to_active_pane(input.active().pane));
+    assert!(layout.retarget_single_pane(input.active().pane));
     assert_eq!(layout, WorkspaceLayout::single(second.pane));
 }
 
