@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use occluview_core::SceneMesh;
 
-use crate::app_files::path_display_name;
+use crate::desktop::recent_files::path_display_name;
 use crate::i18n::{message_id, LocaleManager};
 
 /// Full path shown on row hover; falls back to `layer_label` when the path is empty.

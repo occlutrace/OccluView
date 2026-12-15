@@ -1,4 +1,4 @@
-//! Document-owned scene state: scene, selection, unsaved tracking, load pipeline.
+//! Document-owned scene state: scene, selection, unsaved tracking, load bookkeeping.
 //! `scene` is the only content handle; `edit_mode` owns undo and redo.
 
 use std::collections::{BTreeSet, HashMap};

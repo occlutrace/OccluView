@@ -67,9 +67,31 @@ impl RecentEntry {
         &self.paths
     }
 
+    /// First stored path of the scene, if any.
     #[must_use]
     pub(crate) fn primary_path(&self) -> Option<&Path> {
         self.paths.first().map(PathBuf::as_path)
+    }
+
+    pub(crate) fn scene_title(&self) -> String {
+        let primary = self.primary_path().map_or_else(
+            || String::from("Scene"),
+            |path| path_display_name(path).unwrap_or_else(|| path.display().to_string()),
+        );
+        let extra_count = self.paths.len().saturating_sub(1);
+        if extra_count == 0 {
+            primary
+        } else {
+            format!("{primary} +{extra_count}")
+        }
+    }
+
+    pub(crate) fn hover_text(&self) -> String {
+        self.paths
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
@@ -92,7 +114,7 @@ impl RecentFiles {
 
     /// Decode legacy lines or the native v2 envelope. Unknown NUL-prefixed
     /// envelopes, future versions and malformed native payloads decode as
-    /// `RecentFilesDecode::Unsupported`; malformed legacy lines are skipped.
+    /// `RecentFilesDecode::Unsupported`; legacy lines without a path are skipped.
     pub(crate) fn deserialize_storage(limit: usize, stored: &str) -> RecentFilesDecode {
         if stored.starts_with('\0') {
             let Some(payload) = stored.strip_prefix(NATIVE_V2_HEADER) else {
@@ -137,15 +159,18 @@ impl RecentFiles {
         self.entries.truncate(self.limit);
     }
 
+    /// Remove every stored entry.
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
     }
 
+    /// Stored entries in most-recent-first order.
     #[must_use]
     pub(crate) fn entries(&self) -> &[RecentEntry] {
         &self.entries
     }
 
+    /// True when no entry is stored.
     #[must_use]
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
@@ -377,6 +402,14 @@ fn decode_escape(first: char, second: char) -> Option<char> {
         ('0', 'D' | 'd') => Some('\r'),
         _ => None,
     }
+}
+
+pub(crate) fn path_display_name(path: &Path) -> Option<String> {
+    path.display()
+        .to_string()
+        .rsplit(['/', '\\'])
+        .find(|part| !part.is_empty())
+        .map(ToOwned::to_owned)
 }
 
 #[cfg(test)]

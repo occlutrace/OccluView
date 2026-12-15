@@ -414,3 +414,15 @@ fn legacy_decode_accepts_lowercase_escape_codes() {
         vec![vec![PathBuf::from("upper\rcase\n.stl")]]
     );
 }
+
+#[test]
+fn serialized_round_trip_preserves_tab_in_path() {
+    let mut recent = RecentFiles::new(2);
+    recent.push("with\ttab.stl");
+
+    let serialized = recent.serialize().expect("legacy serialization is infallible");
+    assert_eq!(serialized, "with%09tab.stl");
+
+    let restored = deserialize_supported(2, &serialized);
+    assert_eq!(entry_paths(&restored), entry_paths(&recent));
+}

@@ -28,39 +28,12 @@ impl RecentFiles {
 }
 
 fn jump_list_item(entry: &RecentEntry) -> Option<JumpListItem> {
-    let primary = entry.primary_path()?;
+    entry.primary_path()?;
     Some(JumpListItem {
-        title: scene_title(entry, primary),
-        tooltip: entry
-            .paths()
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect::<Vec<_>>()
-            .join("\n"),
+        title: entry.scene_title(),
+        tooltip: entry.hover_text(),
         arguments: command_line_for_paths(entry.paths()),
     })
-}
-
-fn scene_title(entry: &RecentEntry, primary: &Path) -> String {
-    let primary = display_file_name(primary);
-    let extra_count = entry.paths().len().saturating_sub(1);
-    if extra_count == 0 {
-        primary
-    } else {
-        format!("{primary} +{extra_count}")
-    }
-}
-
-fn display_file_name(path: &Path) -> String {
-    let display = path.display().to_string();
-    let name = display
-        .rsplit(['\\', '/'])
-        .next()
-        .filter(|name| !name.is_empty());
-    match name {
-        Some(name) => name.to_owned(),
-        None => display,
-    }
 }
 
 fn command_line_for_paths(paths: &[std::path::PathBuf]) -> Vec<u16> {
