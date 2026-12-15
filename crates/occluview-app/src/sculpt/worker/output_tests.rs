@@ -98,6 +98,24 @@ fn quiescence_counts_a_pending_full_sync() {
 }
 
 #[test]
+fn quiescence_counts_an_undrained_completion() {
+    let worker = test_worker();
+    let mesh = Arc::new(coarse_ridge_mesh().expect("ridge mesh"));
+    assert!(worker.state.push_completion(SculptCompletion {
+        before: Arc::clone(&mesh),
+        mesh,
+        geometry_revision: worker.state.geometry_revision.load(Ordering::Acquire),
+    }));
+    assert!(!worker.is_quiescent());
+    let (_, completions, update) = worker
+        .take_ordered_outputs()
+        .expect("ordered output boundary must be available");
+    assert_eq!(completions.len(), 1);
+    assert!(update.is_none());
+    assert!(worker.is_quiescent());
+}
+
+#[test]
 fn touched_overflow_escalates_to_full_sync() {
     let worker = test_worker();
     worker
