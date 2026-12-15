@@ -125,6 +125,20 @@ fn request_parser_rejects_truncated_token() {
 
     let parsed = parse_request(truncated);
     assert!(parsed.is_err(), "truncated token must fail: {parsed:?}");
+
+    let missing_token = b"OCVQ\x02\x00\x00\x00\x00\x00\x00\x00";
+    let parsed_missing_token = parse_request(missing_token);
+    assert!(
+        parsed_missing_token.is_err(),
+        "a missing token payload must fail: {parsed_missing_token:?}"
+    );
+    let Err(error) = parsed_missing_token else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("truncated before token length"),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]

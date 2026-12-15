@@ -17,10 +17,12 @@ use super::protocol::{
 use super::{OpenRequest, SingleInstance};
 
 const SOCKET_NAME: &str = "open-requests.sock";
+
 const LOCK_FILE_NAME: &str = "single-instance.lock";
 
 /// Timeout for one socket read, so a peer that sends nothing times out.
 const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Timeout for one socket write to a peer.
 const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 

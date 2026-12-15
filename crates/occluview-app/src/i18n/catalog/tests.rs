@@ -6,16 +6,15 @@ use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use fluent_syntax::ast;
 use unic_langid::LanguageIdentifier;
 
-use occluview_i18n::{args, Catalog, NumberFormat, EMBEDDED_TAGS};
 use occluview_i18n::tags::FALLBACK_TAG;
-use occluview_i18n::EMBEDDED_SOURCES;
+use occluview_i18n::{args, Catalog, EMBEDDED_SOURCES};
 
 /// Pseudo-locale tag for layout testing. Never user-selectable.
 const PSEUDO_TAG: &str = "qps-ploc";
 
 const SOURCES: &[(&str, &str)] = EMBEDDED_SOURCES;
 
-pub(crate) fn pseudo_catalog() -> Result<Catalog, String> {
+pub(in crate::i18n) fn pseudo_catalog() -> Result<Catalog, String> {
     let source = occluview_i18n::embedded_source(FALLBACK_TAG)
         .ok_or_else(|| "no embedded English source".to_owned())?;
     Catalog::from_source(PSEUDO_TAG, &pseudo_source(source))

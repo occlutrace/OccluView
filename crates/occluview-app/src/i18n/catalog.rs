@@ -4,7 +4,7 @@
 pub(crate) use occluview_i18n::{args, plural_args, Catalog, NumberFormat, EMBEDDED_TAGS};
 
 #[cfg(test)]
-pub(crate) use tests::pseudo_catalog;
+pub(super) use tests::pseudo_catalog;
 
 #[cfg(test)]
 mod tests;

@@ -242,4 +242,16 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn existing_finder_open_selector_is_not_replaced() {
+        let builder = ClassBuilder::new(c"OccluViewFinderOpenTakenTestDelegate", NSObject::class())
+            .expect("the Finder callback taken test class name is unique");
+        let class = builder.register();
+        install_open_selectors(class).expect("the first Finder callback install succeeds");
+        assert_eq!(
+            install_open_selectors(class),
+            Err("the application delegate already owns a document-open selector")
+        );
+    }
 }
