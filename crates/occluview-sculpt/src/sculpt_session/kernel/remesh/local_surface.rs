@@ -22,7 +22,6 @@ impl LocalSurface {
         self.len = 0;
     }
 
-    /// Add one face. False when the patch is full.
     pub(in crate::sculpt_session::kernel) fn push(
         &mut self,
         face: u32,
@@ -40,7 +39,6 @@ impl LocalSurface {
         &self.faces[..self.len]
     }
 
-    /// Closest point on the patch to `point` and its distance in millimeters; earlier face on ties, `None` when empty or every distance is non-finite.
     pub(in crate::sculpt_session::kernel) fn nearest(&self, point: DVec3) -> Option<(DVec3, f64)> {
         let mut best: Option<(DVec3, f64)> = None;
         for &(_, [a, b, c]) in self.filled() {
@@ -53,7 +51,6 @@ impl LocalSurface {
         best
     }
 
-    /// Whether `point` lies within `tolerance` of the patch; `hint` is tried first.
     pub(in crate::sculpt_session::kernel) fn within(
         &self,
         point: DVec3,
@@ -76,7 +73,6 @@ impl LocalSurface {
             .any(|&(face, corners)| Some(face) != hint && close(corners))
     }
 
-    /// Whether the three edge midpoints and centroid of `triangle` all lie within `tolerance` of the patch, trying `hint` first.
     pub(in crate::sculpt_session::kernel) fn covers(
         &self,
         triangle: [DVec3; 3],
@@ -96,7 +92,6 @@ impl LocalSurface {
 }
 
 impl SculptSession {
-    /// Live faces around `groups`; `None` on a missing face or a full patch.
     pub(in crate::sculpt_session::kernel) fn local_surface(
         &self,
         groups: &[u32],
@@ -105,7 +100,6 @@ impl SculptSession {
         self.fill_local_surface(groups, &mut patch).then_some(patch)
     }
 
-    /// Refill `patch`; false on a missing face or a full patch.
     pub(in crate::sculpt_session::kernel) fn fill_local_surface(
         &self,
         groups: &[u32],

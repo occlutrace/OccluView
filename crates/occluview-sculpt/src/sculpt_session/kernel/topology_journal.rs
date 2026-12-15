@@ -8,12 +8,14 @@ mod slice;
 
 pub use slice::TopoSlice;
 
+#[derive(Clone, Debug)]
 pub(crate) struct TopoRewire {
     pub(crate) tri: u32,
     pub(crate) before: [u32; 3],
     pub(crate) after: [u32; 3],
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct TopoAddedVert {
     pub(crate) vertex: u32,
     pub(crate) group: u32,
@@ -26,6 +28,7 @@ pub(crate) struct TopoAddedVert {
     pub(crate) area: f32,
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
     pub(crate) last: u32,
@@ -35,6 +38,7 @@ pub(crate) struct TopoCollapsedSlot {
     pub(crate) at_last_origin: u32,
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
     pub(crate) before: [f32; 3],

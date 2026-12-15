@@ -2,6 +2,10 @@ use glam::DVec3;
 
 use super::*;
 
+const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
+
+const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
+
 impl SculptSession {
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {
         (0..self.topology.group_count() as u32)

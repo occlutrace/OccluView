@@ -1,5 +1,3 @@
-//! COM stream adapter to the bounded byte reader; calls stay on the calling apartment.
-
 use std::time::Instant;
 
 use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
@@ -13,7 +11,6 @@ const MIN_STREAM_BUFFER_BYTES: usize = 16 * 1024;
 
 const STREAM_READ_CHUNK_BYTES: usize = 1024 * 1024;
 
-/// Seek `stream` back to its start.
 pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     // SAFETY: the caller holds a valid COM IStream reference.
     unsafe { stream.Seek(0, STREAM_SEEK_SET, None)? };
@@ -27,7 +24,6 @@ pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::
     read_inner(stream, Some(deadline))
 }
 
-/// Rewind and read before `deadline`; an expired deadline returns `TimedOut`.
 pub(super) fn rewind_and_read_until(
     stream: &IStream,
     deadline: Instant,

@@ -7,7 +7,6 @@ use occluview_core::{
 use super::PreviewSceneState;
 
 impl PreviewSceneState {
-    /// Orbit with the main viewer's pointer mapping; `false` when it rejects the delta.
     pub(crate) fn orbit_drag_delta(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         let Some(orbit_delta) = orbit_delta_from_pointer_motion(drag_delta_px, viewport) else {
@@ -17,7 +16,6 @@ impl PreviewSceneState {
         true
     }
 
-    /// Pan by a client-space pixel delta with Y down; `false` for a near-zero or non-finite delta.
     pub(crate) fn pan_drag(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         if !drag_delta_px.is_finite()
@@ -30,7 +28,6 @@ impl PreviewSceneState {
         true
     }
 
-    /// Zoom by a wheel scroll in points; `false` for a factor within `f32::EPSILON` of 1.0.
     pub(crate) fn zoom_scroll(&mut self, scroll_y: f32) -> bool {
         let scale = zoom_factor_from_scroll(scroll_y);
         if (scale - 1.0).abs() <= f32::EPSILON {
@@ -40,8 +37,6 @@ impl PreviewSceneState {
         true
     }
 
-    /// Recenter and refit onto the scene bounds, keeping the orientation; `false` for an empty
-    /// scene or non-finite or overflowing bounds.
     pub(crate) fn fit_view(&mut self) -> bool {
         let bbox = self.scene.bbox();
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
@@ -66,8 +61,6 @@ impl PreviewSceneState {
         true
     }
 
-    /// Move the orbit pivot to the surface under `pointer_px`, else the box entrance;
-    /// orientation and clip planes stay. `false` on a miss.
     pub(crate) fn focus_pointer(&mut self, pointer_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         let Some((origin, direction)) = viewport_ray(&self.camera, viewport, pointer_px) else {
