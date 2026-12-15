@@ -13,7 +13,7 @@ impl EditModeController {
     /// or when the history cannot hold the baseline, which `take_session_start_failure` reports.
     pub(crate) fn begin_face_selection(&mut self, layer: &SceneMesh, scene: &Scene) -> bool {
         self.session_start_failure = None;
-        if matches!(self.state, EditModeState::Busy { .. })
+        if self.is_busy()
             || !layer.visible
             || layer.mesh.is_point_cloud()
             || layer.mesh.triangle_count() == 0
