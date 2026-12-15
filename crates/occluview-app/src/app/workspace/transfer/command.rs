@@ -327,7 +327,7 @@ impl OccluViewApp {
             .map(|scene| scene.name.clone())
     }
 
-    /// Removes `destination` when `auto` is present and restores the saved layout, split, and tab rectangles.
+    /// Removes `destination` when `auto` is present, restores the previous layout and saved split, and clears the scene tab rectangles.
     pub(super) fn remove_auto_created_destination(
         &mut self,
         auto: Option<&AutoCreatedDestination>,

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 use occluview_core::{Mesh, Scene, SceneMesh};
 
@@ -9,6 +10,7 @@ use crate::app::workspace::input::{GestureKind, PointerButtons};
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
+use crate::scene_loading::{SceneLoadMode, SceneLoadRequest};
 
 use super::{app_with_layer, move_to_new_scene, reserved_destination, scene, scene_mut};
 
@@ -316,14 +318,14 @@ fn edit_checkpoint_in_source_scene_blocks_linked_undo_from_destination() {
 fn pending_load_in_either_participant_blocks_linked_undo() {
     let (mut app, source, layer_id, _) = app_with_layer();
     let destination = move_to_new_scene(&mut app, source, layer_id);
-    app.loader.enqueue(crate::scene_loading::SceneLoadRequest {
+    app.loader.enqueue(SceneLoadRequest {
         scene_key: destination,
         paths: vec![PathBuf::from("scan.stl")],
         source: "test",
-        mode: crate::scene_loading::SceneLoadMode::Append,
+        mode: SceneLoadMode::Append,
         content_revision_at_request: 0,
         dirty_at_request: false,
-        requested_at: std::time::Instant::now(),
+        requested_at: Instant::now(),
     });
 
     assert!(app
@@ -345,14 +347,14 @@ fn pending_load_in_either_participant_blocks_linked_undo() {
 fn source_pending_load_blocks_linked_undo() {
     let (mut app, source, layer_id, _) = app_with_layer();
     move_to_new_scene(&mut app, source, layer_id);
-    app.loader.enqueue(crate::scene_loading::SceneLoadRequest {
+    app.loader.enqueue(SceneLoadRequest {
         scene_key: source,
         paths: vec![PathBuf::from("scan.stl")],
         source: "test",
-        mode: crate::scene_loading::SceneLoadMode::Append,
+        mode: SceneLoadMode::Append,
         content_revision_at_request: 0,
         dirty_at_request: false,
-        requested_at: std::time::Instant::now(),
+        requested_at: Instant::now(),
     });
 
     assert!(app
