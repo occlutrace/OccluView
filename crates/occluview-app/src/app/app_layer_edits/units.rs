@@ -11,6 +11,7 @@ use super::{
 };
 
 impl SceneContext<'_> {
+    /// Confirm source units for every layer sharing the clicked layer's source.
     pub(super) fn confirm_layer_units(
         &mut self,
         scene: &mut Scene,
@@ -30,7 +31,7 @@ impl SceneContext<'_> {
             return LayerContextApply::default();
         }
         let source = layer.export_source_layer_id();
-        // An open edit session or placement gesture owns the undo baseline.
+        // Open edit, sculpt, or armed Align state blocks the unit step.
         if self.document.edit_mode.has_active_session()
             || self.tools.sculpt.is_busy()
             || self.align_active()
