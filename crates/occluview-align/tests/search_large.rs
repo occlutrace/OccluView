@@ -11,12 +11,13 @@ mod support;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use glam::{DQuat, DVec3};
+use glam::{DAffine3, DQuat, DVec3};
 use serde::Deserialize;
 use serde_json::json;
 
 use occluview_align::{
-    search_alignment, CancelFlag, Completion, Confidence, Rigid, SearchControl, SearchSettings,
+    search_alignment, CancelFlag, Completion, Confidence, PointPair, Rigid, SearchControl,
+    SearchSettings,
 };
 
 use support::{
@@ -134,6 +135,94 @@ fn large_scans_are_searched_whole() {
         assert_eq!(best.confidence, Confidence::Verified);
         assert!(error[0] < 0.01, "{error:?}");
     }
+}
+
+#[test]
+fn request_sha256_changes_with_each_input_field() {
+    let plane = arch::plane();
+    let base = alignment_input(plane.soup(), plane.soup());
+    let digest = request_sha256(&base);
+    assert_eq!(digest.len(), 64);
+
+    let mut shifted = plane.clone();
+    for p in shifted.positions.as_chunks_mut::<3>().0 {
+        p[0] += 1.;
+    }
+    assert_ne!(
+        request_sha256(&alignment_input(plane.soup(), shifted.soup())),
+        digest
+    );
+
+    let mut reordered = plane.clone();
+    reordered.triangles.swap(1, 2);
+    assert_ne!(
+        request_sha256(&alignment_input(plane.soup(), reordered.soup())),
+        digest
+    );
+
+    let mask = [0u8; 3];
+    let mut masked = alignment_input(plane.soup(), plane.soup());
+    masked.moving.soup.mask = Some(&mask);
+    assert_ne!(request_sha256(&masked), digest);
+
+    let mut moved = alignment_input(plane.soup(), plane.soup());
+    moved.moving.world_from_local = DAffine3::from_translation(DVec3::new(1., 0., 0.));
+    assert_ne!(request_sha256(&moved), digest);
+
+    let mut revised = alignment_input(plane.soup(), plane.soup());
+    revised.fixed.revision = 3;
+    assert_ne!(request_sha256(&revised), digest);
+
+    let landmark = [PointPair {
+        moving_local: DVec3::ZERO,
+        fixed_local: DVec3::ZERO,
+        normals_local: None,
+    }];
+    let mut with_landmark = alignment_input(plane.soup(), plane.soup());
+    with_landmark.landmarks = &landmark;
+    assert_ne!(request_sha256(&with_landmark), digest);
+
+    let shifted_landmark = [PointPair {
+        fixed_local: DVec3::new(1., 0., 0.),
+        ..landmark[0]
+    }];
+    let mut with_shifted_landmark = alignment_input(plane.soup(), plane.soup());
+    with_shifted_landmark.landmarks = &shifted_landmark;
+    assert_ne!(
+        request_sha256(&with_shifted_landmark),
+        request_sha256(&with_landmark)
+    );
+
+    let landmark_normals = [PointPair {
+        normals_local: Some([DVec3::X, DVec3::Y]),
+        ..landmark[0]
+    }];
+    let mut with_normals = alignment_input(plane.soup(), plane.soup());
+    with_normals.landmarks = &landmark_normals;
+    assert_ne!(request_sha256(&with_normals), request_sha256(&with_landmark));
+
+    let seeds = [Rigid::IDENTITY];
+    let mut with_seed = alignment_input(plane.soup(), plane.soup());
+    with_seed.seeds = &seeds;
+    let seed_digest = request_sha256(&with_seed);
+    assert_ne!(seed_digest, digest);
+
+    let moved_seed = [Rigid {
+        translation: DVec3::new(1., 0., 0.),
+        ..Rigid::IDENTITY
+    }];
+    let mut with_moved_seed = alignment_input(plane.soup(), plane.soup());
+    with_moved_seed.seeds = &moved_seed;
+    assert_ne!(request_sha256(&with_moved_seed), seed_digest);
+
+    let mut positive = arch::plane();
+    positive.positions.fill(0.0);
+    let mut negative = positive.clone();
+    negative.positions.fill(-0.0);
+    assert_ne!(
+        request_sha256(&alignment_input(negative.soup(), plane.soup())),
+        request_sha256(&alignment_input(positive.soup(), plane.soup()))
+    );
 }
 
 #[derive(Debug, Deserialize)]
