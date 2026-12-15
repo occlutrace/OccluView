@@ -1,9 +1,12 @@
 from pathlib import Path
+import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 CARGO = ROOT / "Cargo.toml"
 DEPENDABOT = ROOT / ".github" / "dependabot.yml"
+ABOUT = ROOT / "about.toml"
+DENY = ROOT / "deny.toml"
 
 
 def workspace_image_requirement() -> str:
@@ -21,6 +24,11 @@ class DependencyPolicyTests(unittest.TestCase):
             'dependency-name: "image"',
             DEPENDABOT.read_text(encoding="utf-8"),
         )
+
+    def test_about_and_deny_license_allow_lists_match(self):
+        about = tomllib.loads(ABOUT.read_text(encoding="utf-8"))
+        deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
+        self.assertEqual(set(about["accepted"]), set(deny["licenses"]["allow"]))
 
 
 if __name__ == "__main__":
