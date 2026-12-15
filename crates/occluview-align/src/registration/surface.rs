@@ -16,12 +16,6 @@ pub(super) struct Layout {
     pub coarse_mm: f64,
 }
 
-fn triangle_eligible(soup: Soup<'_>, corners: [u32; 3]) -> bool {
-    corners.iter().all(|&corner| {
-        (corner as usize) < soup.vertex_count() && !soup.is_excluded(corner as usize)
-    })
-}
-
 /// Eligible triangles in world with `origin` subtracted; an out-of-range id bumps `omitted`.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
@@ -42,7 +36,7 @@ fn world_triangles<'a>(
                 *omitted += 1;
                 return None;
             }
-            if !triangle_eligible(mesh.soup, *ids) {
+            if ids.iter().any(|&id| mesh.soup.is_excluded(id as usize)) {
                 return None;
             }
             let local = [
@@ -272,6 +266,23 @@ mod tests {
             1,
             "a zero budget keeps one probe"
         );
+    }
+
+    #[test]
+    fn a_zero_probe_budget_keeps_one_probe_from_many_points() {
+        let mut gather = CloudBuilder::new(0.5);
+        for i in 0..40u32 {
+            let x = f64::from(i) * 0.5;
+            gather.add_triangle([
+                DVec3::new(x, 0., 0.),
+                DVec3::new(x + 0.5, 0., 0.),
+                DVec3::new(x, 0.5, 0.),
+            ]);
+        }
+        let cloud = gather.finish();
+        let kept = probes(&cloud, 0);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].position, cloud.points[0].anchor);
     }
 
     #[test]

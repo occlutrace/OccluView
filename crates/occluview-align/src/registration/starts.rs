@@ -37,7 +37,7 @@ pub(super) struct Start {
     /// 1 when the surfaces are to meet facing the same way, -1 when opposite.
     pub sign: f64,
     /// True when `origin` is `Start` or `Landmarks`.
-    pub given: bool,
+    given: bool,
     /// Tukey-weighted probe area in both directions, in square millimeters.
     pub support: f64,
     pub termination: RefinementTermination,
@@ -145,6 +145,7 @@ pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     .collect()
 }
 
+/// A cloud with one descriptor per point at the two descriptor scales.
 pub(super) struct Described<'a> {
     cloud: &'a Cloud,
     descriptions: Vec<Descriptor>,
@@ -196,7 +197,8 @@ pub(super) fn look_alike(
 }
 
 /// The operator's landmarks as a motion in the work frame; `None` when
-/// `input.landmarks` is empty, `Some(Err)` when the fit refuses them.
+/// `input.landmarks` is empty, `Some(Err)` when the fit refuses them. Normals
+/// enter the fit only when every pair supplies them.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,
@@ -295,6 +297,18 @@ mod tests {
         let shifts: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
         assert_eq!(shifts, [0.1, 5., 20.]);
         assert!((apart(&starts[0].pose, &starts[1].pose, &probes) - 4.9).abs() < 1e-12);
+    }
+
+    #[test]
+    fn same_sign_starts_exactly_the_minimum_apart_are_both_kept() {
+        let probes = probes(100);
+        let mut starts = vec![
+            start(0., 10., SeedOrigin::FeatureSame),
+            start(1., 9., SeedOrigin::FeatureSame),
+        ];
+        shortlist(&mut starts, &probes, 1., 2);
+        let shifts: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
+        assert_eq!(shifts, [0., 1.]);
     }
 
     #[test]
