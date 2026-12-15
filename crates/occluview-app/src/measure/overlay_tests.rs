@@ -2,7 +2,6 @@
 
 #![allow(
     clippy::expect_used,
-    clippy::unwrap_used,
     clippy::float_cmp,
     clippy::panic
 )]

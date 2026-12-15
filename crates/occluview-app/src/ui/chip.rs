@@ -12,7 +12,7 @@ pub(crate) const CHIP_HEIGHT: f32 = 26.0;
 pub(crate) const CHIP_ROUNDING: f32 = 5.0;
 
 /// A compact control: optional glyph, then a label, on a rounded plate.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 pub(crate) fn chip(
     ui: &mut egui::Ui,
     width: f32,
@@ -25,7 +25,7 @@ pub(crate) fn chip(
 }
 
 /// An icon-only chip with a separate label for AccessKit.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 pub(crate) fn compact_icon_chip(
     ui: &mut egui::Ui,
     width: f32,
@@ -47,7 +47,7 @@ pub(crate) fn compact_icon_chip(
 
 /// Shared chip painter. Visual and semantic labels stay separate so icon-only chips
 /// still expose a name to AccessKit.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn chip_with_accessibility(
     ui: &mut egui::Ui,
     width: f32,

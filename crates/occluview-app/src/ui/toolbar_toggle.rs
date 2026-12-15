@@ -53,7 +53,7 @@ pub(crate) fn toolbar_toggle_width(ui: &egui::Ui, label: &str, active: bool) -> 
     toggle_width_for_label_width(galley.size().x, active)
 }
 
-/// Toolbar toggle with the same active treatment as the tool cells.
+/// Toolbar toggle.
 pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> egui::Response {
     let ToolbarToggle {
         icon,

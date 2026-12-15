@@ -1,11 +1,6 @@
 //! Tests for the measurement tool state and reading formatting.
 
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::float_cmp
-)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 use super::*;
 use crate::i18n::catalog::NumberFormat;
 use crate::measure::format::format_mm;
@@ -283,4 +278,32 @@ fn arming_another_mode_drops_only_the_pending_pair() {
     assert_eq!(tool.mode(), Some(MeasureMode::Thickness));
     assert!(tool.pending_anchor().is_none());
     assert_eq!(tool.ruler_count(), 1);
+}
+
+#[test]
+fn non_finite_drag_targets_are_refused() {
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Ruler);
+    tool.place_ruler_point(Vec3::ZERO);
+    tool.place_ruler_point(Vec3::X * 2.0);
+    let before = tool.ruler_segment(0).expect("completed ruler");
+    assert!(tool.begin_ruler_drag(RulerAnchorRef {
+        ruler_index: 0,
+        endpoint: RulerEndpoint::B,
+    }));
+    assert_eq!(tool.update_ruler_drag(Vec3::NAN), None);
+    assert_eq!(tool.update_ruler_drag(Vec3::INFINITY), None);
+    assert_eq!(tool.ruler_segment(0), Some(before));
+    tool.place_ruler_point(Vec3::new(3.0, 4.0, 0.0));
+    tool.place_on_line(0, LinePlacement::Perpendicular);
+    let on_line = tool.ruler_segment(1).expect("second ruler");
+    assert!(tool.begin_ruler_drag(RulerAnchorRef {
+        ruler_index: 1,
+        endpoint: RulerEndpoint::B,
+    }));
+    assert_eq!(
+        tool.update_line_end_drag(LinePlacement::At(f32::NAN)),
+        None
+    );
+    assert_eq!(tool.ruler_segment(1), Some(on_line));
 }

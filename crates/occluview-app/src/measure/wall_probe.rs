@@ -8,7 +8,7 @@ use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 /// Ignore hits this close to the probe origin (mm), so entry neighbours are not exits.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
-/// Wall thickness at `point` on `triangle_index`; `None` when the normal is undeterminable.
+/// Wall thickness at `point` on `triangle_index`.
 pub(crate) fn probe_wall_thickness(
     entry: &SceneMesh,
     triangle_index: usize,
