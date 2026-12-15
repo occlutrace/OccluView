@@ -254,3 +254,39 @@ fn a_source_format_that_cannot_carry_the_payload_yields_to_ply() {
         "OBJ carries vertex colour, so a colour-only scan keeps OBJ"
     );
 }
+
+#[test]
+fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
+    use occluview_core::MeshTexture;
+
+    let triangle = Mesh::new(
+        Some("arch".to_owned()),
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("a triangle mesh");
+    let cloud = Mesh::point_cloud(Some("points".to_owned()), vec![Vertex::at(Vec3::ZERO)]);
+
+    assert_eq!(
+        format_for_mesh_payload(&triangle),
+        MeshWriteFormat::StlBinary,
+        "a merged geometry-only triangle scene is written as STL"
+    );
+    assert_eq!(
+        format_for_mesh_payload(&cloud),
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        "a merged point cloud cannot be written as STL, so it clamps to PLY"
+    );
+
+    let mut textured = triangle;
+    textured.set_texture(MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
+    assert_eq!(
+        format_for_mesh_payload(&textured),
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        "a merged scene with colour keeps it in PLY instead of losing it in STL"
+    );
+}

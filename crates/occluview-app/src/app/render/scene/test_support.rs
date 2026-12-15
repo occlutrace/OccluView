@@ -3,9 +3,11 @@ use std::time::{Duration, Instant};
 use eframe::App;
 
 use crate::app::OccluViewApp;
+use crate::app::app_test_support::test_app;
+use crate::app::state_render::RenderedFrame;
 
 pub(super) fn input_app(ctx: &egui::Context) -> OccluViewApp {
-    let mut app = crate::app::app_test_support::test_app("scene-input");
+    let mut app = test_app("scene-input");
     app.ui.repaint_ctx = ctx.clone();
     app
 }
@@ -50,7 +52,7 @@ pub(super) fn sized_frame(
             scene.render.offscreen_retry_after =
                 Some(Instant::now() + Duration::from_secs(600));
             if scene.render.rendered.is_none() {
-                scene.render.rendered = Some(crate::app::RenderedFrame {
+                scene.render.rendered = Some(RenderedFrame {
                     texture: ctx.load_texture(
                         "input-test-viewport",
                         egui::ColorImage::filled([1, 1], egui::Color32::GRAY),

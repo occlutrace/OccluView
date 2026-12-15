@@ -22,8 +22,7 @@ impl SceneContext<'_> {
                     self.document.edit_mode.select_all_visible_selections(scene)
                 });
         if selected_all {
-            self.render.invalidation.selection_changed();
-            self.update_visible_selection_status();
+            self.note_visible_selection_changed();
             ctx.request_repaint();
             return;
         }

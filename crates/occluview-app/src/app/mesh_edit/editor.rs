@@ -19,6 +19,7 @@ use crate::layer_actions::LayerContextAction;
 use crate::mesh_editor::overlay::{self, MeshEditorAction};
 
 impl SceneContext<'_> {
+    /// Show the mesh editor overlay for an active edit session and dispatch the chosen action.
     pub(in crate::app) fn show_mesh_editor_overlay(
         &mut self,
         viewport_rect: egui::Rect,
@@ -219,8 +220,7 @@ impl SceneContext<'_> {
                 if self.document.scene.as_ref().is_some_and(|scene| {
                     self.document.edit_mode.select_all_visible_selections(scene)
                 }) {
-                    self.render.invalidation.selection_changed();
-                    self.update_visible_selection_status();
+                    self.note_visible_selection_changed();
                     ctx.request_repaint();
                 }
                 None
@@ -232,8 +232,7 @@ impl SceneContext<'_> {
                     .as_ref()
                     .is_some_and(|scene| self.document.edit_mode.invert_visible_selections(scene))
                 {
-                    self.render.invalidation.selection_changed();
-                    self.update_visible_selection_status();
+                    self.note_visible_selection_changed();
                     ctx.request_repaint();
                 }
                 None
@@ -312,6 +311,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Set the status line to the visible selected face count, or faces across layers.
     pub(super) fn update_visible_selection_status(&mut self) {
         self.scene_ui.status_message = self.document.scene.as_ref().map(|scene| {
             let faces = self.document.edit_mode.visible_selected_face_count(scene);
@@ -330,6 +330,11 @@ impl SceneContext<'_> {
                 )
             }
         });
+    }
+
+    pub(super) fn note_visible_selection_changed(&mut self) {
+        self.render.invalidation.selection_changed();
+        self.update_visible_selection_status();
     }
 
     /// Confirm the session: edits stay live, tool state and selection clear, and undo history is kept.
