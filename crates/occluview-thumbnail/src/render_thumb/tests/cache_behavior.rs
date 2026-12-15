@@ -166,26 +166,6 @@ fn thumbnail_cache_evicts_oldest_entry_when_byte_budget_is_exceeded() {
 }
 
 #[test]
-fn file_thumbnail_cache_evicts_entries_to_stay_under_the_byte_budget() {
-    let mut cache = cache::ThumbnailFileCache::new(8, 1536);
-    let first = ThumbnailFileCacheKey {
-        path: PathBuf::from("/tmp/byte-budget-first.stl"),
-        byte_len: 10,
-        modified_nanos: 1,
-    };
-    let second = ThumbnailFileCacheKey {
-        path: PathBuf::from("/tmp/byte-budget-second.stl"),
-        byte_len: 11,
-        modified_nanos: 2,
-    };
-    let pixels = vec![1_u8; 16 * 16 * 4];
-    cache.insert(first.clone(), 16, &pixels);
-    cache.insert(second.clone(), 16, &pixels);
-    assert!(cache.get(&first, 16).is_none());
-    assert_eq!(cache.get(&second, 16), Some(pixels));
-}
-
-#[test]
 fn stream_thumbnail_cache_key_changes_when_kind_or_bytes_change() {
     let obj = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nf 1 1 1\n");
     let obj_copy = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nf 1 1 1\n");

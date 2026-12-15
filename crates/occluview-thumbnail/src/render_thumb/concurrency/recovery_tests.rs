@@ -74,6 +74,26 @@ mod capacity_tests {
         first.join().expect("first waiter thread");
         second.join().expect("second waiter thread");
     }
+
+    #[test]
+    fn a_timed_out_waiter_is_removed_from_the_queue() {
+        let gate = ThumbnailJobGate::new(1);
+        let held = gate
+            .acquire_timeout(Duration::from_millis(10))
+            .expect("initial permit");
+        assert!(
+            gate.acquire_timeout(Duration::from_millis(20)).is_none(),
+            "the held lane leaves no second permit"
+        );
+        assert!(
+            lock_recover(&gate.inner.state).waiters.is_empty(),
+            "a timed-out waiter must leave the queue so later waiters can pass"
+        );
+        drop(held);
+        let _next = gate
+            .acquire_timeout(Duration::from_millis(200))
+            .expect("the next acquirer takes the released lane");
+    }
 }
 
 mod poison_recovery_tests {
@@ -358,6 +378,43 @@ mod renderer_pool_recovery_tests {
         assert!(
             state.idle.is_empty() && state.total_renderers == 0,
             "the suspect device must be retired, not parked: idle={} total={}",
+            state.idle.len(),
+            state.total_renderers
+        );
+    }
+
+    #[test]
+    fn a_failed_render_retires_its_device_instead_of_returning_it() {
+        let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
+        let pool = ThumbnailRendererPool::new(1);
+        let renderer = match pool.checkout_renderer_within_budget(Duration::from_secs(20)) {
+            Ok(renderer) => renderer,
+            Err(ThumbnailError::Render(RenderError::NoAdapter)) => {
+                occluview_core::test_support::report_gpu_test_skip(
+                    "a_failed_render_retires_its_device_instead_of_returning_it",
+                    "no GPU adapter",
+                );
+                return;
+            }
+            Err(error) => panic!("renderer checkout failed before the error test: {error}"),
+        };
+        drop(super::ThumbnailRendererLease::new(&pool, renderer));
+
+        let result = pool.with_renderer(
+            RenderDeadline::after(Duration::from_secs(20)),
+            AdapterPolicy::FallbackOnly,
+            |_| -> Result<(), ThumbnailError> {
+                Err(ThumbnailError::Render(RenderError::Surface(
+                    "a device fault mid-render".to_string(),
+                )))
+            },
+        );
+        assert!(result.is_err(), "the render error must reach the caller");
+
+        let state = super::lock_recover(&pool.state);
+        assert!(
+            state.idle.is_empty() && state.total_renderers == 0,
+            "the failed device must be retired, not parked: idle={} total={}",
             state.idle.len(),
             state.total_renderers
         );
