@@ -6,7 +6,9 @@ use occluview_render::{GpuMeshUniform, PreparedSceneSource};
 use crate::edit_mode::EditModeController;
 
 const SELECTION_OVERLAY_TINT: [f32; 4] = [1.0, 0.58, 0.06, 1.0];
+
 const SELECTION_OVERLAY_OPACITY: f32 = 0.34;
+
 const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 182, 48, 255];
 
 struct SelectionOverlaySource {
@@ -130,7 +132,7 @@ fn selection_overlay_vertex(vertex: Vertex) -> Vertex {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
+    #![allow(clippy::expect_used, clippy::float_cmp)]
 
     use super::*;
     use glam::{Affine3A, Vec3};

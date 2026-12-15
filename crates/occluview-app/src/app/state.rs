@@ -12,6 +12,7 @@ use crate::mesh_editor::overlay::{
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
 };
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::ui::ui_theme::viewer_visuals;
 use crate::viewer::home_camera_for_scene;
 
 use super::information_dialog::InformationDialog;
@@ -344,7 +345,7 @@ impl eframe::App for OccluViewApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        ctx.set_visuals(super::viewer_visuals(self.persistence.settings.theme));
+        ctx.set_visuals(viewer_visuals(self.persistence.settings.theme));
         ctx.all_styles_mut(|style| {
             style.interaction.selectable_labels = false;
             style.interaction.multi_widget_text_select = false;
