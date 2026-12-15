@@ -17,9 +17,9 @@ pub(super) fn positive(value: f64) -> bool {
     value.is_finite() && value > 0.
 }
 
-/// Weighted rigid motion carrying the moving points onto their fixed partners.
-/// `None` for fewer than three pairs, a total weight that is not finite and
-/// positive, or a non-finite pose.
+/// Weighted least-squares rigid motion carrying the moving points onto their
+/// fixed partners. `None` for fewer than three pairs, a total weight that is not
+/// finite and positive, or a non-finite pose.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
@@ -64,7 +64,9 @@ impl PlaneSystem {
         }
     }
 
-    /// Add one point at signed `offset` along a unit `normal`, weighted by `weight`.
+    /// Add the weighted plane term of `point`: its signed `offset` along the unit
+    /// `normal` enters the residual `offset + torque · rotation + normal · shift` about
+    /// `pivot`, with `torque = (point - pivot) × normal`.
     pub(super) fn add(&mut self, point: DVec3, normal: DVec3, offset: f64, weight: f64) {
         let torque = (point - self.pivot).cross(normal);
         let row = [torque.x, torque.y, torque.z, normal.x, normal.y, normal.z];
@@ -77,8 +79,9 @@ impl PlaneSystem {
         self.weight += weight;
     }
 
-    /// Step from the damped normal equations of the weighted squared offsets;
-    /// `None` when no weight was added or no damped Cholesky solve succeeds.
+    /// Step from the damped normal equations of the weighted squared plane offsets;
+    /// `None` when the total weight is not finite and positive or no damped Cholesky
+    /// solve succeeds within `DAMPING_TRIES` loads.
     pub(super) fn step(&self) -> Option<Rigid> {
         if !positive(self.weight) {
             return None;
@@ -104,8 +107,9 @@ impl PlaneSystem {
     }
 }
 
-/// Finite Cholesky solution of a symmetric positive definite system. `None` when a
-/// pivot is not above `f64::MIN_POSITIVE`, is NaN, or the result is not finite.
+/// Cholesky solution of the symmetric positive definite system `matrix * x = right`;
+/// only the lower triangle of `matrix` is read. `None` when a pivot is not finite or
+/// not above `f64::MIN_POSITIVE`, or when an entry of `x` is not finite.
 pub(super) fn solve_symmetric<const N: usize>(
     matrix: &[[f64; N]; N],
     right: &[f64; N],

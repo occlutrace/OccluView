@@ -35,7 +35,7 @@ pub(super) fn render_mesh_thumbnail(
     )
 }
 
-/// Render `mesh` through the shared pool, retrying once after any error with a fresh device.
+/// Render `mesh` through the shared pool, retrying once on any error.
 pub(super) fn render_mesh_thumbnail_with_adapter_policy(
     mesh: Mesh,
     spec: ThumbnailSpec,
@@ -62,8 +62,8 @@ pub(super) fn render_mesh_thumbnail_with_adapter_policy(
     }
 }
 
-/// Render one RGBA8 frame, supersampled and downsampled to `spec.size_px`.
-pub(super) fn render_mesh_thumbnail_with_offscreen(
+/// Render one RGBA8 frame, supersampling sizes up to the size limit.
+fn render_mesh_thumbnail_with_offscreen(
     mesh: &Mesh,
     spec: ThumbnailSpec,
     deadline: RenderDeadline,
@@ -121,7 +121,7 @@ pub(super) fn thumbnail_camera_for_mesh(mesh: &Mesh) -> Camera {
     fit_thumbnail_camera_to_projected_frame(camera, frame, bbox)
 }
 
-/// Double `size_px` up to the supersampling limit; a zero side counts as one pixel.
+/// Double `size_px` when at most the size cap; zero is one before doubling.
 fn supersampled_thumbnail_spec(spec: ThumbnailSpec) -> ThumbnailSpec {
     let output_size = spec.size_px.max(1);
     let size_px = if output_size <= MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX {
@@ -132,7 +132,7 @@ fn supersampled_thumbnail_spec(spec: ThumbnailSpec) -> ThumbnailSpec {
     ThumbnailSpec { size_px, ..spec }
 }
 
-/// Alpha-weighted box downscale of straight RGBA8; a partial multiple returns `pixels`.
+/// Alpha-weighted whole-factor downscale of `source_size`-square RGBA8; else unchanged.
 pub(super) fn downsample_rgba_alpha_weighted(
     pixels: &[u8],
     source_size: u16,
@@ -183,7 +183,7 @@ pub(super) fn downsample_rgba_alpha_weighted(
     out
 }
 
-/// Spread each visible pixel into its 3x3 neighborhood when few pixels are visible.
+/// Spread visible pixels into 3x3 neighborhoods when fewer than `max(8, area/48)`.
 fn dilate_sparse_thumbnail_pixels(mut pixels: Vec<u8>, size_px: u16) -> Vec<u8> {
     let size = usize::from(size_px.max(1));
     if size > usize::from(MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX) {
@@ -269,9 +269,6 @@ fn edge_on_thumbnail_fallback(
     current_frame: ProjectedMeshFrame,
 ) -> Option<(Camera, ProjectedMeshFrame)> {
     let current_score = projected_triangle_coverage_score(mesh, current_camera, current_frame);
-    if current_score <= f32::EPSILON {
-        return None;
-    }
 
     let mut best = (*current_camera, current_frame, current_score);
     for preset in [
@@ -454,7 +451,7 @@ fn projected_vertex_uv(position: [f32; 3], center: Vec3, right: Vec3, up: Vec3) 
     Vec2::new(rel.dot(right), rel.dot(up))
 }
 
-/// Span of a sorted slice, trimming `len / 100` from each end above 128 samples. Panics if empty.
+/// Sorted-slice endpoints after trimming `len / 100` per end at 128+ samples; panics if empty.
 fn robust_range(sorted: &[f32]) -> (f32, f32) {
     if sorted.len() < 128 {
         return (sorted[0], sorted[sorted.len() - 1]);

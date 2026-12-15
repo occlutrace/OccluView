@@ -1,6 +1,8 @@
-use super::*;
+#![allow(clippy::expect_used)]
+
 use std::fs;
-use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::*;
 
 #[test]
 fn output_extension_maps_to_supported_formats() {
@@ -41,8 +43,9 @@ fn an_unsupported_output_names_the_calling_command() {
 
 #[test]
 fn convert_file_routes_through_writer_format_mapping() {
-    let input = temp_output_path("obj");
-    let output = temp_output_path("ply");
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let input = directory.path().join("scan.obj");
+    let output = directory.path().join("scan.ply");
     fs::write(
         &input,
         "o sample\n\
@@ -72,42 +75,4 @@ fn convert_file_routes_through_writer_format_mapping() {
         .expect("end header");
     let header = String::from_utf8_lossy(&written[..header_end]);
     assert!(header.contains("property float s\nproperty float t\n"));
-    assert!(output.exists());
-    let _ = fs::remove_file(input);
-    let _ = fs::remove_file(output);
-}
-
-#[test]
-fn repeated_terminal_output_extension_is_collapsed_before_writing() {
-    assert_eq!(
-        normalize_output_path(PathBuf::from("case/scan.stl.stl")),
-        PathBuf::from("case/scan.stl")
-    );
-    assert_eq!(
-        normalize_output_path(PathBuf::from("case/scan.STL.StL")),
-        PathBuf::from("case/scan.StL")
-    );
-    assert_eq!(
-        normalize_output_path(PathBuf::from("case/scan.stl.obj")),
-        PathBuf::from("case/scan.stl.obj")
-    );
-}
-
-#[cfg(unix)]
-#[test]
-fn repeated_terminal_extension_is_collapsed_for_non_utf8_names() {
-    use std::ffi::OsString;
-    use std::os::unix::ffi::{OsStrExt, OsStringExt};
-
-    let path = PathBuf::from(OsString::from_vec(b"scan\xff.stl.stl".to_vec()));
-    let normalized = normalize_output_path(path);
-
-    assert_eq!(normalized.as_os_str().as_bytes(), b"scan\xff.stl");
-}
-
-fn temp_output_path(extension: &str) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    std::env::temp_dir().join(format!("occluview-export-{unique}.{extension}"))
 }

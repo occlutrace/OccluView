@@ -2,7 +2,7 @@
 
 use occluview_core::MeshTexture;
 
-use crate::contact_texture::{inert_field_texture, white_base};
+use crate::contact_texture::inert_field_texture;
 use crate::pipeline::Renderer;
 
 /// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or `limit` is 0.
@@ -88,6 +88,48 @@ pub(crate) fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -
         mipmap_filter: wgpu::MipmapFilterMode::Nearest,
         ..Default::default()
     })
+}
+
+pub(crate) fn white_base(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> (wgpu::Texture, wgpu::TextureView, wgpu::Sampler) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("occluview white base texture"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &[255, 255, 255, 255],
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let sampler = linear_clamp_sampler(device, "occluview contact sampler");
+    (texture, view, sampler)
 }
 
 /// A texture resident on the GPU with its view, sampler and group-2 bind group.

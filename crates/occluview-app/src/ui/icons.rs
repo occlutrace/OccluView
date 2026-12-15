@@ -1,5 +1,5 @@
-//! Shared Lucide icon renderer.
-//! SVGs are vendored under the ISC license and rasterized per egui context.
+//! Shared icon renderer for application controls.
+//! Lucide SVGs are vendored under the ISC license; custom glyphs use the same grid.
 
 use eframe::egui;
 use std::collections::HashMap;
@@ -135,7 +135,7 @@ impl AppIcon {
         Self::MovePlane,
     ];
 
-    /// SVG bytes for this icon, on the shared Lucide grid and stroke.
+    /// SVG bytes for this icon, on the shared icon grid and stroke.
     fn svg(self) -> &'static [u8] {
         macro_rules! lucide {
             ($file:literal) => {
@@ -250,7 +250,7 @@ fn usvg_tree(svg: &str) -> Option<resvg::usvg::Tree> {
     resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).ok()
 }
 
-/// Cache key: icon, pixel size and full ink colour including alpha.
+/// Cache key: icon, pixel size and full ink color including alpha.
 type TextureCacheKey = (AppIcon, u32, egui::Color32);
 
 #[derive(Clone, Default)]
@@ -310,7 +310,8 @@ pub(crate) fn paint(
     let side = rect.width().min(rect.height());
     let tex = texture(painter.ctx(), icon, side, color);
     let uv = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1.0, 1.0));
-    painter.image(tex.id(), rect, uv, egui::Color32::WHITE);
+    let target = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(side));
+    painter.image(tex.id(), target, uv, egui::Color32::WHITE);
 }
 
 #[cfg(test)]
@@ -341,6 +342,70 @@ mod tests {
             let light_alpha: u32 = light.pixels.iter().map(|p| u32::from(p.a())).sum();
             assert_eq!(dark_alpha, light_alpha, "same coverage, different ink");
             assert!(dark_alpha > 0, "a folder glyph must actually paint pixels");
+        }
+    }
+
+    #[test]
+    fn non_square_icon_rect_keeps_the_glyph_square_and_centered() {
+        use egui::epaint::Primitive;
+
+        let ctx = egui::Context::default();
+        let handle = texture(&ctx, AppIcon::Close, 20.0, egui::Color32::BLACK);
+        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            paint(
+                ui.painter(),
+                egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(24.0, 20.0)),
+                AppIcon::Close,
+                egui::Color32::BLACK,
+            );
+        });
+        let mesh = ctx
+            .tessellate(output.shapes, output.pixels_per_point)
+            .into_iter()
+            .find_map(|clipped| match clipped.primitive {
+                Primitive::Mesh(mesh) if mesh.texture_id == handle.id() => Some(mesh),
+                _ => None,
+            });
+        assert!(mesh.is_some(), "paint must tessellate the icon texture");
+        if let Some(mesh) = mesh {
+            let min_x = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.x)
+                .fold(f32::INFINITY, f32::min);
+            let max_x = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.x)
+                .fold(f32::NEG_INFINITY, f32::max);
+            let min_y = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.y)
+                .fold(f32::INFINITY, f32::min);
+            let max_y = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.y)
+                .fold(f32::NEG_INFINITY, f32::max);
+            assert!(
+                (max_x - min_x - 20.0).abs() <= 0.01,
+                "glyph width must match the smaller side, got {}",
+                max_x - min_x
+            );
+            assert!(
+                (max_y - min_y - 20.0).abs() <= 0.01,
+                "glyph height must match the smaller side, got {}",
+                max_y - min_y
+            );
+            assert!(
+                ((min_x + max_x) / 2.0 - 22.0).abs() <= 0.01,
+                "glyph must stay centered horizontally"
+            );
+            assert!(
+                ((min_y + max_y) / 2.0 - 30.0).abs() <= 0.01,
+                "glyph must stay centered vertically"
+            );
         }
     }
 

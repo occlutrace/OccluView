@@ -1,11 +1,13 @@
 //! Failure-to-placeholder mapping: corrupt files get the "!" badge, other failures a plain cube.
 
-use super::*;
-use crate::placeholder::{PlaceholderKind, placeholder_thumbnail_kind};
-use crate::render_thumb::fallback::placeholder_kind_for_error;
 use occluview_core::CoreError;
 use occluview_formats::FormatError;
 use occluview_render::RenderError;
+
+use crate::placeholder::PlaceholderKind;
+use crate::render_thumb::fallback::placeholder_kind_for_error;
+
+use super::*;
 
 #[test]
 fn broken_recognized_formats_get_the_corrupt_badge() {

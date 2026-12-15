@@ -3,10 +3,7 @@
 //! explicit handoff call, and plain HTTP is refused.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(
-    test,
-    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)
-)]
+#![cfg_attr(test, allow(clippy::expect_used))]
 
 mod download;
 mod install;
@@ -45,12 +42,15 @@ fn default_manifest_schema() -> u32 {
 /// Manifest platform key for the running build.
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "windows-x86_64";
+
 /// Manifest platform key for a Linux x86_64 build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
+
 /// Manifest platform key for a macOS aarch64 build.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
+
 /// Manifest platform key for a build with no published artifact.
 #[cfg(not(any(
     all(target_os = "windows", target_arch = "x86_64"),
@@ -59,10 +59,12 @@ pub const PLATFORM: &str = "macos-aarch64";
 )))]
 pub const PLATFORM: &str = "unsupported";
 
-/// End-to-end bound for one manifest or signature request, including the body.
+/// End-to-end bound for one manifest or signature request, including the body; also the
+/// resolve, connect, and response-header bound for every request.
 const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// End-to-end bound for one artifact download, including the response body.
+/// End-to-end bound for one artifact download, including the response body; the resolve,
+/// connect, and response-header stages use `METADATA_TIMEOUT`.
 const ARTIFACT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// Largest installer the updater downloads or verifies, in bytes.
@@ -89,7 +91,7 @@ pub enum UpdateError {
     /// Installer exceeds the size limit, on disk or during download.
     #[error("update installer exceeds the size limit")]
     ArtifactTooLarge,
-    /// Manifest content is invalid or unsupported.
+    /// Manifest content or a version string is invalid or unsupported.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
     /// Release publishes no artifact for [`PLATFORM`].

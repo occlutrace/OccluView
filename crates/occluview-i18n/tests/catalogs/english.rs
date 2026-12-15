@@ -25,3 +25,13 @@ fn english_orientation_labels_name_surface_orientation() {
         assert!(!text.contains("shall"), "{id}: {text}");
     }
 }
+
+#[test]
+fn english_inverse_hint_uses_invert_as_the_verb() {
+    let text = Catalog::build("en")
+        .expect("en catalog builds")
+        .text("align-brush-inverse-hint")
+        .expect("message is present");
+    assert!(text.contains("Shift inverts it again"), "{text}");
+    assert!(!text.contains("inverses"), "{text}");
+}

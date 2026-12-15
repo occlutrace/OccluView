@@ -227,8 +227,45 @@ fn show_mesh_edit_actions(
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
-    for (icon, key, enabled, action) in [(AppIcon::EditMesh, crate::i18n::message_id!("layer-menu-mesh-editing"), target.face_editable, LayerContextAction::EditMesh), (AppIcon::BridgeSplit, crate::i18n::message_id!("layer-menu-split-bridge"), target.visible && target.face_editable, LayerContextAction::BridgeSplit), (AppIcon::Repair, crate::i18n::message_id!("layer-menu-repair"), target.face_editable, LayerContextAction::RepairMesh), (AppIcon::FlipNormals, crate::i18n::message_id!("layer-menu-flip-normals"), target.face_editable, LayerContextAction::InvertNormals), (AppIcon::Export, crate::i18n::message_id!("layer-menu-export"), target.can_export, LayerContextAction::ExportLayer)] {
-        layer_menu_button(ui, target, MenuButton::new(icon, key, enabled, action), context_request, locale);
+    for (icon, key, enabled, action) in [
+        (
+            AppIcon::EditMesh,
+            crate::i18n::message_id!("layer-menu-mesh-editing"),
+            target.face_editable,
+            LayerContextAction::EditMesh,
+        ),
+        (
+            AppIcon::BridgeSplit,
+            crate::i18n::message_id!("layer-menu-split-bridge"),
+            target.visible && target.face_editable,
+            LayerContextAction::BridgeSplit,
+        ),
+        (
+            AppIcon::Repair,
+            crate::i18n::message_id!("layer-menu-repair"),
+            target.face_editable,
+            LayerContextAction::RepairMesh,
+        ),
+        (
+            AppIcon::FlipNormals,
+            crate::i18n::message_id!("layer-menu-flip-normals"),
+            target.face_editable,
+            LayerContextAction::InvertNormals,
+        ),
+        (
+            AppIcon::Export,
+            crate::i18n::message_id!("layer-menu-export"),
+            target.can_export,
+            LayerContextAction::ExportLayer,
+        ),
+    ] {
+        layer_menu_button(
+            ui,
+            target,
+            MenuButton::new(icon, key, enabled, action),
+            context_request,
+            locale,
+        );
     }
 }
 
@@ -409,7 +446,11 @@ fn menu_item_state(
 
     let painter = ui.painter();
     if hovered {
-        painter.rect_filled(rect, RADIUS_CELL, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12));
+        painter.rect_filled(
+            rect,
+            RADIUS_CELL,
+            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12),
+        );
     }
     let icon_center = egui::pos2(rect.left() + PAD_L + GUTTER * 0.5, rect.center().y);
     let icon_rect = egui::Rect::from_center_size(icon_center, egui::vec2(ICON, ICON));
@@ -447,6 +488,7 @@ fn menu_title(ui: &mut egui::Ui, label: &str) {
     ui.label(egui::RichText::new(title).weak().size(10.5));
 }
 
+/// Final component of `label`; `label` unchanged when it ends in a separator.
 fn menu_title_name(label: &str) -> &str {
     label
         .rsplit(['/', '\\'])
@@ -456,7 +498,8 @@ fn menu_title_name(label: &str) -> &str {
 }
 
 /// Middle-elide `text` to fit `max_width` px, keeping a prefix and a suffix joined
-/// by '…'. The tail gets the extra character, so an extension stays visible.
+/// by '…'. The tail gets the extra character, so an extension stays visible; an
+/// input of at most two characters is returned unchanged and '…' is the fallback.
 fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
     const ELLIPSIS: char = '…';
     if measure(text) <= max_width {
@@ -474,7 +517,7 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
         let tail: String = chars[n - back..].iter().collect();
         format!("{head}{ELLIPSIS}{tail}")
     };
-    // Width grows monotonically with `keep`, so a binary search is exact.
+    // Width never shrinks as keep grows; the search stops at the widest fit.
     let mut lo = 0usize;
     let mut hi = n - 1;
     let mut best = 0usize;

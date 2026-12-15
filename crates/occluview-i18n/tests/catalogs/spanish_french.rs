@@ -1,27 +1,13 @@
 use occluview_i18n::{Catalog, args, plural_args};
 
+use super::assert_off_state_is_translated;
 use super::mentions_word;
 use super::strip_bidi_isolation;
 
 #[test]
 fn catalogs_translate_the_off_state() {
     for (tag, translated) in [("es", "desactivad"), ("fr", "désactiv")] {
-        let catalog = Catalog::build(tag).expect("catalog builds");
-        for id in [
-            "meshedit-limit-drag-hint",
-            "sculpt-off",
-            "sculpt-object-off",
-        ] {
-            let text = catalog.text(id).expect("message is present");
-            let lower = text.to_lowercase();
-            for token in lower.split(|c: char| !c.is_alphabetic()) {
-                assert!(token != "off", "{tag} {id}: {text}");
-            }
-            assert!(
-                text.to_lowercase().contains(translated),
-                "{tag} {id}: {text}"
-            );
-        }
+        assert_off_state_is_translated(tag, translated);
     }
 }
 
@@ -43,6 +29,14 @@ fn localized_catalogs_name_localized_controls() {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
             assert!(!mentions_word(&text, "Sculpt"), "{tag} {id}: {text}");
+        }
+        for id in [
+            "align-map-requires-refine",
+            "align-status-measure-unavailable",
+            "align-status-aligned",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            assert!(text.contains(fit), "{tag} {id}: {text}");
         }
         let refined = catalog
             .text("align-status-refined")
@@ -115,6 +109,11 @@ fn cut_hints_name_the_mesh_editing_and_cut_view_labels() {
         .text("cut-blocked-by-edit")
         .expect("message is present");
     assert!(blocked.contains("edición de mallas"), "{blocked}");
+    let unavailable = spanish
+        .text("toolbar-cut-unavailable")
+        .expect("message is present");
+    assert!(blocked.contains("vista de corte"), "{blocked}");
+    assert!(unavailable.contains("vista de corte"), "{unavailable}");
 
     let french = Catalog::build("fr").expect("fr catalog builds");
     let blocked = french
@@ -232,4 +231,34 @@ fn gpu_failure_summary_reports_a_problem_while_drawing() {
         "{text}"
     );
     assert!(!text.contains("a raté le dessin"), "{text}");
+}
+
+#[test]
+fn refine_remeasure_status_names_the_refine_control() {
+    let reason = [("reason", "R")];
+    let spanish = Catalog::build("es")
+        .expect("es catalog builds")
+        .format("align-status-remeasure", Some(&args(&reason)))
+        .expect("message is present");
+    assert!(spanish.contains("ejecuta Ajuste fino"), "{spanish}");
+    assert!(!spanish.contains("el ajuste fino"), "{spanish}");
+    let french = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .format("align-status-remeasure", Some(&args(&reason)))
+        .expect("message is present");
+    assert!(french.contains("relancer Ajustement fin"), "{french}");
+    assert!(!french.contains("l’ajustement fin"), "{french}");
+}
+
+#[test]
+fn settings_changed_status_uses_the_localized_matching_term() {
+    for (tag, term) in [("es", "coincidencia"), ("fr", "correspondance")] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let text = catalog
+            .text("align-status-settings-changed")
+            .expect("message is present");
+        let lower = text.to_lowercase();
+        assert!(lower.contains(term), "{tag}: {text}");
+        assert!(!lower.contains("matching"), "{tag}: {text}");
+    }
 }

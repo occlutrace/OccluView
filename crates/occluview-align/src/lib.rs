@@ -1,8 +1,9 @@
 //! Scan-to-scan registration and deviation metrology for dental meshes.
 //!
-//! [`search_alignment`] and [`fit_pairs`] return rigid corrections without editing a
-//! scene; [`deviation`] compares moving vertices with the nearest fixed triangle.
-//! Geometry is borrowed and only the exclusion mask is written.
+//! [`search_alignment`] and [`fit_pairs`] return rigid corrections; [`deviation`] compares
+//! moving vertices with the nearest fixed triangle in millimeters. The residual is one-sided:
+//! tangential motion and missing coverage hide displacement. Read [`deviation_stats`] with
+//! [`observability`] and the unmeasured counts. Geometry is borrowed; only the exclusion mask is written.
 #![forbid(unsafe_code)]
 #![cfg_attr(
     test,

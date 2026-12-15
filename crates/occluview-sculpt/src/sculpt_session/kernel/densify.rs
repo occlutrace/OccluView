@@ -18,7 +18,7 @@ struct EdgeSplitFace {
 
 fn midpoint_f32(a: DVec3, b: DVec3) -> Option<DVec3> {
     let mid = (a + b) * 0.5;
-    // f32-rounded like open-time positions, never projected or relaxed.
+    // f32-rounded like open-time positions, not projected or relaxed.
     let rounded = DVec3::new(
         mid.x as f32 as f64,
         mid.y as f32 as f64,
@@ -161,7 +161,7 @@ impl SculptSession {
             self.face_origin.push(origin);
             journal.added_origins.push(origin);
             new_tris.push(new_id);
-            // Keep incident rows exact; stale membership breaks solver symmetry.
+            // Keep the incident rows in sync with each rewritten and added face.
             let added_triple = [
                 self.topology.group_of(added[0]),
                 self.topology.group_of(added[1]),
@@ -240,8 +240,8 @@ impl SculptSession {
         true
     }
 
-    /// Lowest-id live group on `a_group`'s sheet at `mid`'s exact f32 position,
-    /// excluding the edge ends; `None` when no live group matches.
+    /// Lowest-id live group on `a_group`'s sheet at `mid`'s stored f32 position; signed
+    /// zeros compare equal. Excludes the edge ends; `None` when no live group matches.
     fn grid_snapped_group(&self, mid: DVec3, a_group: u32, b_group: u32) -> Option<u32> {
         let mut nearby = Vec::new();
         self.brush_grid.query_radius(mid, 1e-4, &mut nearby);
@@ -454,7 +454,7 @@ impl SculptSession {
                     if !seen.insert(key) {
                         continue;
                     }
-                    // Retired groups have no faces; separate sheets never fuse.
+                    // Retired groups have no faces; only same-component edges split.
                     if !self.group_is_live(group)
                         || !self.group_is_live(neighbor)
                         || self.sheet_component.get(group as usize).copied()
@@ -474,7 +474,7 @@ impl SculptSession {
             if candidates.is_empty() {
                 break;
             }
-            // Longest first; finite lengths break ties by edge key.
+            // Longest first; equal lengths break ties by edge key.
             let order = |left: &(f64, (u32, u32)), right: &(f64, (u32, u32))| {
                 right
                     .0

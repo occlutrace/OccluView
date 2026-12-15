@@ -1,20 +1,23 @@
 //! Softened copy of a deviation map for display; statistics use the raw map.
 
-use occluview_geometry::coincident_position_key;
 use rayon::prelude::*;
 
-use crate::{CancelFlag, DeviationMap, Soup, Validity};
+use occluview_geometry::coincident_position_key;
+use occluview_geometry::surface::{CancelFlag, Soup};
 
-/// Neighbor-averaging passes; each pass follows one triangle-edge ring.
+use crate::{DeviationMap, Validity};
+
+/// Neighbor-averaging passes; each pass reaches one triangle-edge ring farther.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Copy of `map` with finite measured values averaged over their edge neighbors.
+/// Copy of `map` with coincident positions welded and each finite measured value averaged
+/// with its finite measured triangle-edge neighbors for [`DISPLAY_PASSES`] passes; unmeasured or non-finite values are kept.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy of `map`, or `None` when `cancel` fires; a length mismatch returns a plain copy.
+/// Softened copy of `map`, or `None` when `cancel` fires; an empty mesh or a length mismatch returns a plain copy.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,
