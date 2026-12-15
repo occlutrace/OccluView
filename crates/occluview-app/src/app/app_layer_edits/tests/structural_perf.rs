@@ -22,7 +22,7 @@ fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) 
     (FaceSelection::new(mask), components)
 }
 
-/// Panics when a perf case's elapsed time exceeds the ceiling.
+/// Panics when a perf case takes 10 seconds or longer.
 fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
     let ceiling = Duration::from_secs(10);
     assert!(

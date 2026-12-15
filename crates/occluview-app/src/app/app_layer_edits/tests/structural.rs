@@ -1,7 +1,7 @@
 //! Structural-op tests: Separate, Cut, Delete and Crop, and the component cap.
 #![allow(
     clippy::expect_used,
-    // Spawned parts must not reuse the source tint; exact float compare is intended.
+    // Exact float compares: grid coordinates and spawned tint arrays.
     clippy::float_cmp
 )]
 
