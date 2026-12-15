@@ -166,6 +166,14 @@ fn point_splat_corner(vertex_index: u32) -> vec2<f32> {
     return vec2<f32>(1.0, 1.0);
 }
 
+fn normalize_or_z(v: vec3<f32>) -> vec3<f32> {
+    let len = length(v);
+    if len < 0.001 {
+        return vec3<f32>(0.0, 0.0, 1.0);
+    }
+    return normalize(v);
+}
+
 // Base color before tint and light: neutral material, texture, or vertex color.
 // `fs_main` and `fs_ghost` share it so the ghost matches the solid pass.
 fn surface_base_color(vertex_color: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
@@ -319,20 +327,8 @@ fn fs_main(
     // Studio clay material. Dental scans need readable cusps/fissures without
     // heavy cast shadows, so use two-sided normals, soft key/fill/rim lighting,
     // and restrained highlights instead of a flat ambient wash.
-    var n = in.normal;
-    let n_len = length(n);
-    if (n_len < 0.001) {
-        n = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        n = normalize(n);
-    }
-    var view_dir = camera.camera_pos - in.world_pos;
-    let view_len = length(view_dir);
-    if (view_len < 0.001) {
-        view_dir = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        view_dir = normalize(view_dir);
-    }
+    var n = normalize_or_z(in.normal);
+    var view_dir = normalize_or_z(camera.camera_pos - in.world_pos);
     // Two-sided shading: flip the normal to face the viewer so a grazing or
     // slightly inverted face lights evenly, with no cast shadows.
     if (dot(n, view_dir) < 0.0) {
@@ -458,20 +454,8 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     if (dot(in.world_pos, clip.normal) - clip.distance >= 0.0) {
         discard;
     }
-    var n = in.normal;
-    let n_len = length(n);
-    if (n_len < 0.001) {
-        n = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        n = normalize(n);
-    }
-    var view_dir = camera.camera_pos - in.world_pos;
-    let view_len = length(view_dir);
-    if (view_len < 0.001) {
-        view_dir = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        view_dir = normalize(view_dir);
-    }
+    var n = normalize_or_z(in.normal);
+    var view_dir = normalize_or_z(camera.camera_pos - in.world_pos);
     // Two-sided: face the normal toward the viewer so the shell shades evenly.
     if (dot(n, view_dir) < 0.0) {
         n = -n;
