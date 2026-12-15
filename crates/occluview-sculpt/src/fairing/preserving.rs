@@ -10,8 +10,7 @@ const BRUSH_TOLERANCE: f64 = 1e-2;
 
 const BRUSH_SOLVE_STEPS: usize = 48;
 
-/// Shape-preserving fairing of `selection` into `out` (selection order, scaled by weight);
-/// `feature_size_mm` is the detail size; zero-weight rows are omitted.
+/// Shape-preserving fairing of `selection` into `out` in selection order, scaled by weight; `feature_size_mm` is the detail size.
 pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

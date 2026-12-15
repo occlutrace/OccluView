@@ -100,6 +100,7 @@ const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
+#[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {
         for &entry in row {

@@ -1,8 +1,5 @@
-//! Shared leaf crate for geometry constants, vector and triangle math, sculpt tip
-//! falloffs and nearest-surface queries over triangle soups.
-//!
-//! Values are in the caller's coordinate and length units; `_mm` names assume
-//! millimeters. No I/O; no `unsafe`.
+//! Geometry constants, vector and triangle math, sculpt tip falloffs and nearest-surface
+//! queries; `_mm` names assume millimeters.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -21,16 +18,14 @@ pub mod surface;
 /// Above this many coincident vertices, normal agreement uses clustering.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// Cluster cap for a clustered run; a run needing more clusters stays untouched.
+/// Cluster cap for a clustered run; a run needing more stays untouched.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
 /// Inclusive dot-product floor for joining a normal group.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
 /// Average one coincident-position normal run into the first `member_count` slots of `out`;
-/// `source_normal` yields unit vectors or `Vec3::ZERO`. Unusable sources, cancelling sums and
-/// missing output slots stay untouched. Runs above [`MAX_PAIRWISE_DUPLICATE_GROUP`] cluster;
-/// a clustered run that would exceed [`MAX_DUPLICATE_CLUSTERS`] clusters stays untouched.
+/// unusable sources, cancelling sums and missing output slots stay untouched.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -103,15 +98,15 @@ fn average_duplicate_normal_clusters(
 /// Squared facet-shape floor used by [`facet_contributes_normal`].
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
-/// Whether `face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN`.
+/// Whether a face normal is large enough to contribute to smooth normals.
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
     face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
 }
 
-/// Closest parameter on segment `a -> b` to `point`, and squared distance. `t` is
-/// clamped to `[0, 1]`; squared length at most `f32::EPSILON` reports `t = 0` and distance to `a`.
+/// Closest parameter on segment `a -> b` to `point`, clamped to `[0, 1]`, and squared
+/// distance; a degenerate segment reports `t = 0` and distance to `a`.
 #[must_use]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
@@ -153,9 +148,8 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Summed area-weighted face normals, not normalized. Triangles with an out-of-range
-/// index, missing position, non-finite normal or face below [`facet_contributes_normal`]
-/// are skipped, as is a trailing partial index triple; untouched vertices stay `Vec3::ZERO`.
+/// Summed area-weighted face normals, not normalized; invalid triangles are skipped and
+/// untouched vertices stay `Vec3::ZERO`.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -192,7 +186,6 @@ pub fn accumulate_smooth_normals(
 /// Which part of a triangle contains its closest point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClosestTriangleFeature {
-    /// Interior of the triangle.
     Face,
     /// Edge `0` is `a`-`b`, `1` is `b`-`c`, `2` is `c`-`a`.
     Edge(u8),
@@ -200,9 +193,8 @@ pub enum ClosestTriangleFeature {
     Corner(u8),
 }
 
-/// Closest point on triangle `a b c` and the feature that holds it. Inputs and output
-/// share one frame. A degenerate triangle falls back to a corner or edge point that is
-/// not necessarily closest; no branch divides by zero.
+/// Closest point on triangle `a b c` and the feature that holds it; degenerate triangles
+/// fall back to a finite corner or edge point that is not necessarily closest.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,

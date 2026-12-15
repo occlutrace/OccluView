@@ -9,7 +9,6 @@ use crate::Rigid;
 /// Smallest accepted moving and fixed pair separation, in cloud spacings.
 const MIN_APART: f64 = 4.;
 
-/// Largest accepted change in pair separation, in cloud spacings.
 const LENGTH_TOLERANCE: f64 = 1.2;
 
 const ANGLE_TOLERANCE: f64 = 0.35;

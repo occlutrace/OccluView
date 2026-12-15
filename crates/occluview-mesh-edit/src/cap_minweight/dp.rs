@@ -20,7 +20,6 @@ impl CoverWeight {
 
     /// Whether this cover folds less than `other`, or folds the same and has smaller area.
     fn beats(self, other: Self) -> bool {
-        // Equal straightness means both covers share their sharpest fold.
         #[expect(clippy::float_cmp)]
         let alike = self.straightness == other.straightness;
         self.straightness > other.straightness || (alike && self.area < other.area)

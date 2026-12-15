@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
-/// Staged stream or path for one shell activation; staging or clearing advances the token.
 #[derive(Debug)]
 pub(crate) struct DeferredSource<S> {
     pending_stream: Option<S>,

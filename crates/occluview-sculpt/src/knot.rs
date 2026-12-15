@@ -1,5 +1,3 @@
-//! Dab clamping that cannot tear topology.
-
 use glam::DVec3;
 
 /// Tangential travel as a share of the shortest ring edge.

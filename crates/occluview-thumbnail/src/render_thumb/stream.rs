@@ -28,9 +28,7 @@ pub struct ThumbnailJobReservation {
     request: ThumbnailRenderRequest,
 }
 
-/// Reserve one bounded stream thumbnail job for a prepared render request.
-///
-/// `None` when no lane frees before `request.response_deadline()`, including a passed one.
+/// Reserve one stream job lane for `request`; `None` if no lane frees before its response deadline.
 #[must_use]
 pub fn reserve_thumbnail_stream_job_for_request(
     request: ThumbnailRenderRequest,
@@ -90,10 +88,8 @@ pub fn try_render_thumbnail_shared(
     )
 }
 
-/// Render shared bytes on a worker bounded by `request`'s response deadline. Oversize input
-/// and reproducible decode failures return placeholder bitmaps; a deferred source, an I/O
-/// error during decode, a render failure, or a missed deadline returns
-/// [`ThumbnailAttempt::TransientFailure`].
+/// Render shared bytes on a worker bounded by `request`'s response deadline; oversize input
+/// and reproducible decode failures return placeholders, other failures are transient.
 #[must_use]
 pub fn try_render_thumbnail_shared_with_request(
     extension: Option<String>,
@@ -163,8 +159,7 @@ fn try_render_thumbnail_shared_impl(
     thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")
 }
 
-/// Worker body for one stream thumbnail; sends a `Finished` progress message on every
-/// return path.
+/// Worker body for one stream thumbnail; sends `Finished` progress on every return path.
 pub(super) fn render_stream_thumbnail_worker<F>(
     extension: Option<String>,
     bytes: Arc<[u8]>,

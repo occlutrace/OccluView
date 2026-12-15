@@ -1,5 +1,4 @@
-//! State of one contact reading: pair, mode, penetration depth, stored fields,
-//! and request in flight.
+//! State of one contact reading.
 
 use std::sync::Arc;
 
@@ -12,7 +11,6 @@ use occluview_render::ContactFieldTexels;
 use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
 
-/// Display mode of the reading: articulating-paper marks or the proximity band.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {
     #[default]
@@ -47,14 +45,12 @@ impl ContactMode {
     pub(crate) const ALL: [Self; 2] = [Self::Marks, Self::Approach];
 }
 
-/// The marked layer (subject) and the surface it is read against (antagonist).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactPair {
     pub(crate) subject: SceneMeshId,
     pub(crate) antagonist: SceneMeshId,
 }
 
-/// A submitted job and the pair it measures, matched when the answer returns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactRequest {
     pub(crate) request_id: u64,
@@ -62,7 +58,6 @@ pub(crate) struct ContactRequest {
     pub(crate) pair: ContactPair,
 }
 
-/// Status of one reading, mapped to a panel message key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactStatus {
     Measuring,
@@ -98,19 +93,14 @@ impl ContactStatus {
     }
 }
 
-/// One layer's measured field: signed values, packed texels, and revision.
 pub(crate) struct ContactLayerField {
     pub(crate) layer: SceneMeshId,
-    /// Signed millimeters per vertex in the layer's vertex order: negative is
-    /// penetration depth, positive a gap, and infinite where unmeasured.
+    /// Signed millimeters per vertex: negative penetration, positive gap, infinite unmeasured.
     pub(crate) signed_mm: Arc<Vec<f32>>,
-    /// Packed field texels the renderer uploads.
     pub(crate) texels: Arc<ContactFieldTexels>,
-    /// Identity of texels; the renderer re-uploads when it changes.
     pub(crate) revision: u64,
 }
 
-/// One reading: pair, measurement keys, painted fields, and the worker.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the four flags track independent reading state"
@@ -120,7 +110,6 @@ pub(crate) struct ContactState {
     mode: ContactMode,
     load_mm: f64,
     flatten_patches: bool,
-    /// A status chosen by a caller rather than produced by a worker result.
     override_active: bool,
     status: Option<ContactStatus>,
     fields: Vec<ContactLayerField>,
@@ -200,7 +189,6 @@ impl ContactState {
         &self.fields
     }
 
-    /// Cache for the world-space arrays a measurement needs.
     pub(crate) fn geometry_mut(&mut self) -> &mut AlignGeometry {
         &mut self.geometry
     }
@@ -216,7 +204,6 @@ impl ContactState {
         self.override_active = false;
     }
 
-    /// Close the reading and return its pair; clears fields, request, status, and details.
     pub(crate) fn close(&mut self) -> Option<ContactPair> {
         self.drop_fields();
         self.in_flight = None;
@@ -233,7 +220,6 @@ impl ContactState {
     }
 
     /// Drop an override set by `status_override`; returns whether one was active.
-    /// An unusable status becomes `None`, or `Remeasuring` after dropping stored fields.
     pub(crate) fn clear_status_override(&mut self) -> bool {
         if !self.override_active {
             return false;
@@ -270,7 +256,6 @@ impl ContactState {
         moved
     }
 
-    /// Switch mode and reset the stop to the new law default; returns whether it changed.
     pub(crate) fn set_mode(&mut self, mode: ContactMode) -> bool {
         if self.mode == mode {
             return false;
@@ -280,7 +265,6 @@ impl ContactState {
         true
     }
 
-    /// Read against `antagonist`: drop fields, request, refusal; set `Measuring`. True if changed.
     pub(crate) fn set_antagonist(&mut self, antagonist: SceneMeshId) -> bool {
         let Some(pair) = self.pair.as_mut() else {
             return false;
@@ -297,7 +281,6 @@ impl ContactState {
         true
     }
 
-    /// Change the patch rule and clear a refusal; returns whether it changed. Stored fields stay.
     pub(crate) fn set_flatten_patches(&mut self, flatten: bool) -> bool {
         if self.flatten_patches == flatten {
             return false;
@@ -327,7 +310,6 @@ impl ContactState {
             .filter(|request| request.request_id == request_id && request.keys == keys)
     }
 
-    /// True when `keys` is not held, measured, in flight, or refused.
     pub(crate) fn needs_measurement(&self, keys: ContactJobKeys) -> bool {
         !self.held
             && self.measured != Some(keys)
@@ -387,7 +369,6 @@ impl ContactState {
         true
     }
 
-    /// Abandon the reading for `keys`: drop fields, refuse `keys`, set `Failed(WorkerFailed)`.
     pub(crate) fn mark_unavailable(&mut self, keys: ContactJobKeys) {
         self.in_flight = None;
         self.drop_fields();
@@ -396,7 +377,6 @@ impl ContactState {
         self.override_active = false;
     }
 
-    /// Next identity for a newly packed field.
     pub(crate) fn take_revision(&mut self) -> u64 {
         self.next_revision = self.next_revision.wrapping_add(1);
         self.next_revision
@@ -439,14 +419,12 @@ impl ContactState {
         self.worker.as_ref()
     }
 
-    /// Drop the painted fields, their measurement keys, and their statistics.
     pub(crate) fn drop_fields(&mut self) {
         self.fields.clear();
         self.measured = None;
         self.stats = None;
     }
 
-    /// Whether the last status is a failure that offers a retry.
     pub(crate) fn refused(&self) -> bool {
         matches!(self.status, Some(ContactStatus::Failed(_)))
     }

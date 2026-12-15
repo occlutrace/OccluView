@@ -1,7 +1,4 @@
-//! Bridge Split worker: one mailbox per worker and, in production, one
-//! scheduler shared by the whole process. A worker keeps only its newest
-//! pending preview. Preview results are fenced by session id, generation, and
-//! target; warm-up results by session id and target.
+//! Bridge Split worker: one mailbox per worker and one shared scheduler in production.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 #[cfg(not(test))]
@@ -19,8 +16,6 @@ use occluview_mesh_edit::{
 use super::source_cache::BridgeSplitSourceCache;
 use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard};
 
-/// Preview and warm-up jobs one scheduler admits at once; production shares one
-/// scheduler for the whole process.
 const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
 /// One preview job: mesh snapshot, layer transform, request, and guard.
@@ -129,7 +124,6 @@ struct WorkerMailboxState {
 }
 
 impl WorkerMailboxState {
-    /// Drop queued work and latched results; active jobs finish on their own.
     fn clear_session(&mut self) {
         self.current_token = None;
         self.pending = None;
@@ -161,8 +155,7 @@ struct SchedulerState {
 
 #[derive(Default)]
 struct BridgeSplitScheduler {
-    // Mutating paths lock the scheduler first, then a mailbox; mailbox-only
-    // reads lock nothing else.
+    // Mutating paths lock the scheduler before a mailbox; mailbox-only reads lock nothing else.
     state: Mutex<SchedulerState>,
 }
 
@@ -174,8 +167,6 @@ fn shared_scheduler() -> Arc<BridgeSplitScheduler> {
     Arc::clone(BRIDGE_SPLIT_SCHEDULER.get_or_init(|| Arc::new(BridgeSplitScheduler::default())))
 }
 
-/// Production shares one scheduler for the whole process; under `cfg(test)` each
-/// worker gets its own so tests cannot contend for the job limit.
 fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
     #[cfg(test)]
     {
@@ -187,15 +178,11 @@ fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
     }
 }
 
-/// Lock one of this module's mutexes; a poisoned lock is recovered so one
-/// failed job cannot stop later ones.
 fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Handle to one worker mailbox: at most one pending preview, replaced by the
-/// newest submit; the scheduler admits at most `MAX_ACTIVE_BRIDGE_JOBS` jobs at
-/// once, and only the current preview's result is latched for `poll`.
+/// Handle to one worker mailbox with at most one pending preview.
 pub(super) struct BridgeSplitWorker {
     scheduler: Arc<BridgeSplitScheduler>,
     mailbox: Arc<WorkerMailbox>,
@@ -222,8 +209,7 @@ impl BridgeSplitWorker {
         Self::spawn_with_compute(compute)
     }
 
-    /// Worker with a caller-supplied preview step and a `warm_bvh` warm-up;
-    /// `spawn` supplies the Bridge Split kernel.
+    /// Worker with a caller-supplied preview step.
     pub(super) fn spawn_with_compute<F>(compute: F) -> Self
     where
         F: Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync + 'static,
@@ -649,7 +635,6 @@ fn launch_work(
         .name("bridge-split".to_string())
         .spawn(move || match work {
             ScheduledWork::Preview(preview) => {
-                // A caught panic becomes `WorkerStopped`; a poisoned source-cache lock does too.
                 let result = catch_unwind(AssertUnwindSafe(|| (compute)(preview.input)))
                     .unwrap_or(Err(BridgeSplitToolError::WorkerStopped));
                 scheduler.finish(worker_id, active, WorkCompletion::Preview(result));

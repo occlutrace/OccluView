@@ -19,7 +19,6 @@ pub(super) fn one_triangle_glb() -> Vec<u8> {
     glb::build_glb(json, &bin)
 }
 
-/// The minimal triangle GLB after `edit` mutates its JSON document.
 pub(super) fn edited_triangle_glb(edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
     let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
@@ -27,7 +26,7 @@ pub(super) fn edited_triangle_glb(edit: impl FnOnce(&mut serde_json::Value)) -> 
     glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin)
 }
 
-/// One textured triangle; `declared_mime` is metadata only, not the raster format.
+/// One textured triangle; `declared_mime` is metadata only.
 pub(super) fn textured_triangle_glb(raster: &[u8], declared_mime: &str) -> Vec<u8> {
     let position_start = 0usize;
     let uv_start = position_start + 36;
@@ -88,12 +87,10 @@ pub(super) fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
     solid_raster_sized(1, 1, format)
 }
 
-/// Six-vertex textured quad over a 2x2 red PNG atlas.
 pub(super) fn textured_quad_glb() -> Vec<u8> {
     let png = solid_raster_sized(2, 2, image::ImageFormat::Png);
     let png_len = png.len();
 
-    // BIN: positions, UVs, u16 indices, PNG bytes.
     let uv_start = 72usize;
     let idx_start = uv_start + 48;
     let img_start = idx_start + 12;
@@ -166,8 +163,7 @@ pub(super) fn chain_glb(depth: usize) -> Vec<u8> {
     glb::build_glb(json.as_bytes(), &[])
 }
 
-/// Assert the GLB length and JSON chunk alone fit `budget`, so a refusal comes
-/// from metadata admission rather than the byte-based part of the estimate.
+/// Assert the GLB length and JSON chunk alone fit `budget`.
 pub(super) fn assert_source_estimate_fits(glb: &[u8], budget: u64) {
     let (json_chunk, _) = glb::split(glb).expect("valid GLB fixture");
     let source_estimate = u64::try_from(glb.len())
@@ -180,8 +176,7 @@ pub(super) fn assert_source_estimate_fits(glb: &[u8], budget: u64) {
     assert!(source_estimate < budget, "the byte-based estimate fits");
 }
 
-/// Two primitives share one position accessor and one u32 index accessor;
-/// `corner` is the first index and the second primitive adds a base of 3 to every index.
+/// Two primitives share a position accessor and a u32 index accessor; `corner` is the first index.
 pub(super) fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],
@@ -202,7 +197,6 @@ pub(super) fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
     glb::build_glb(json, &bin)
 }
 
-/// A triangle scene with explicit normals and u32 indices, transformed by `nodes`.
 pub(super) fn transformed_triangle_glb(
     nodes: serde_json::Value,
     positions: [f32; 9],

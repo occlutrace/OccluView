@@ -1,5 +1,4 @@
-//! Session construction, accessors, scratch helpers, normal rebuilds, the
-//! wall-thickness memo, and dab safety checks.
+//! Session construction, accessors, scratch helpers, normal rebuilds, and wall-thickness memoization.
 
 use glam::{DVec3, Vec3};
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
@@ -16,9 +15,7 @@ const WALL_PROBE_CONE_DEG: f64 = 30.0;
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {
-    /// Open a session over a welded triangle mesh in millimeters.
-    /// # Errors
-    /// Returns [`crate::SculptInputError`] for invalid buffers.
+    /// Open a session over a welded triangle mesh in millimeters; invalid buffers return [`crate::SculptInputError`].
     #[expect(
         clippy::too_many_lines,
         reason = "one constructor fills every session field in one place"
@@ -262,7 +259,6 @@ impl SculptSession {
         )
     }
 
-    /// Unit normal of one live face, or `None` if missing or degenerate.
     pub(super) fn triangle_normal(&self, triangle: u32) -> Option<DVec3> {
         let offset = triangle as usize * 3;
         let indices = self.tris.get(offset..offset + 3)?;
@@ -501,9 +497,6 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, in millimeters, at its material pose.
-    /// Drift up to `WALL_REPROBE_DRIFT_MM` is subtracted and floored at zero; a larger drift
-    /// re-probes every member, keeping the smallest reading or `WALL_PROBE_CAP_MM`.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
@@ -545,7 +538,6 @@ impl SculptSession {
         wall
     }
 
-    /// Pass the thinner parent's memo to a remesh child; unknown stays unknown.
     pub(super) fn inherit_wall_reading(&mut self, group: u32, a: u32, b: u32) {
         let (wa, wb) = (
             self.reference_wall_mm[a as usize],
@@ -589,8 +581,7 @@ impl SculptSession {
         &self.topology
     }
 
-    /// Whether any point in `dab`'s footprint has a nonzero weight. Prepares the dab
-    /// like [`SculptSession::dab`] without moving vertices; an invalid dab returns `false`.
+    /// Whether any point in `dab`'s footprint has a nonzero weight.
     pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
         if !self.prepare_dab(dab) {
             return false;

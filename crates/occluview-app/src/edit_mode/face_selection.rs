@@ -9,13 +9,11 @@ use super::screen_polygon::{triangle_intersects_polygon, ScreenPoint};
 /// Lasso or marquee region request in screen coordinates.
 #[derive(Clone, Debug)]
 pub(crate) struct ScreenPolygonSelectionRequest<'a> {
-    /// Viewport the screen coordinates are measured in.
     pub(crate) viewport_rect: egui::Rect,
     /// Closed outline; the first point need not be repeated.
     pub(crate) polygon_px: &'a [egui::Pos2],
-    /// Clear covered marks instead of setting them.
     pub(crate) unmark: bool,
-    /// Select back-facing and degenerate triangles as well as front-facing ones.
+    /// Select back-facing and degenerate triangles instead of only front-facing ones.
     pub(crate) through_mesh: bool,
 }
 
@@ -38,8 +36,6 @@ impl FaceSelectionState {
         })
     }
 
-    /// The scene entry for `hit` when the index names this layer, the layer is
-    /// selectable, and its triangle count still matches the marks.
     fn entry_for_hit<'a>(&self, scene: &'a Scene, hit: ScenePickHit) -> Option<&'a SceneMesh> {
         let entry = scene.meshes().get(hit.layer_index)?;
         (entry.id() == self.layer_id
@@ -60,7 +56,6 @@ impl FaceSelectionState {
         self.mark_face(hit.triangle_index, !unmark)
     }
 
-    /// Mark the whole connected component under the cursor, or clear it when `unmark` is set.
     pub(super) fn select_component_hit(
         &mut self,
         scene: &Scene,
@@ -126,9 +121,7 @@ impl FaceSelectionState {
         true
     }
 
-    /// Region selection from a lasso or marquee polygon; returns whether any
-    /// face changed. `None` when the layer is missing, hidden, stale, or the
-    /// outline, viewport, or camera is invalid.
+    /// Region selection from a polygon; returns whether any face changed. `None` when the layer or input is invalid.
     pub(super) fn select_screen_polygon(
         &mut self,
         scene: &Scene,
@@ -150,7 +143,6 @@ impl FaceSelectionState {
         let polygon_bbox = outline_bounds(polygon, request.viewport_rect)?;
         let polygon_pts: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
 
-        // One basis per call; `toward_viewer` is the constant direction toward the viewer.
         let projector = OrthoProjector::new(camera, request.viewport_rect)?;
         let toward_viewer = projector.toward_viewer();
         let mark = !request.unmark;
@@ -191,7 +183,6 @@ impl FaceSelectionState {
                 continue;
             }
 
-            // Surface mode drops back-facing and degenerate triangles.
             if !request.through_mesh && !faces_viewer(a, b, c, toward_viewer) {
                 continue;
             }
@@ -222,7 +213,6 @@ pub(super) fn is_selectable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
 
-/// Connected-component triangle indices from the welded-topology kernel.
 fn component_triangles(entry: &SceneMesh, triangle_index: usize) -> Option<Vec<usize>> {
     occluview_mesh_edit::component_at_triangle_in_mesh(&entry.mesh, triangle_index)
         .ok()
@@ -244,8 +234,7 @@ fn triangle_world_points(
     ])
 }
 
-/// Outline bounds clipped to `viewport_rect`; `None` when the outline has fewer
-/// than three points, holds a non-finite point, or the clipped bounds are degenerate.
+/// Outline bounds clipped to `viewport_rect`; `None` when the outline or clipped bounds are invalid.
 fn outline_bounds(polygon_px: &[egui::Pos2], viewport_rect: egui::Rect) -> Option<egui::Rect> {
     if polygon_px.len() < 3 || polygon_px.iter().any(|point| !point.is_finite()) {
         return None;
@@ -258,13 +247,11 @@ fn outline_bounds(polygon_px: &[egui::Pos2], viewport_rect: egui::Rect) -> Optio
     (bounds.width() > f32::EPSILON && bounds.height() > f32::EPSILON).then_some(bounds)
 }
 
-/// Whether the world-space triangle faces the viewer with a non-degenerate normal.
 fn faces_viewer(a: Vec3, b: Vec3, c: Vec3, toward_viewer: Vec3) -> bool {
     let e1 = (b - a).as_dvec3();
     let e2 = (c - a).as_dvec3();
     let normal = e1.cross(e2);
     let edge_scale = e1.length_squared() * e2.length_squared();
-    // |sin(corner angle)| <= 1e-12: the face normal is numerically zero.
     if normal.length_squared() <= edge_scale * 1e-24 {
         return false;
     }

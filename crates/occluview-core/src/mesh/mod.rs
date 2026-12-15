@@ -1,4 +1,4 @@
-//! Mesh data model: vertices, triangle indices, optional texture, and cached bounds, principal frame and picking tree. File parsing, GPU upload and rendering live elsewhere.
+//! Mesh data model: vertices, indices, texture, cached bounds, principal frame and picking tree; parsing, GPU upload and rendering live elsewhere.
 
 mod builder;
 mod bvh;
@@ -42,9 +42,7 @@ enum MeshNormalPolicy {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshKind {
     #[default]
-    /// Indexed triangles, drawn from the index buffer.
     TriangleMesh,
-    /// Loose points with no index buffer.
     PointCloud,
 }
 
@@ -53,18 +51,17 @@ pub enum MeshKind {
 pub struct LiveRayPick<'a> {
     /// Snapshot positions, at least as many as the mesh holds.
     pub vertices: &'a [Vertex],
-    /// Ascending, deduplicated triangle ordinals; the tree skips them by binary search.
+    /// Ascending, deduplicated triangle ordinals to skip.
     pub dirty_triangles: &'a [usize],
-    /// Live topology when it changed; `None` uses the mesh's indices.
+    /// Live topology when present; otherwise the mesh's indices are used.
     pub indices: Option<&'a [u32]>,
-    /// Ray start in mesh-local coordinates.
     pub origin: Vec3,
     /// Ray direction in mesh-local coordinates, normalized internally.
     pub direction: Vec3,
 }
 
 impl<'a> LiveRayPick<'a> {
-    /// Build a pick without an explicit index buffer; the mesh's own indices are used.
+    /// Build a pick without an explicit index buffer.
     #[must_use]
     pub const fn new(
         vertices: &'a [Vertex],
@@ -89,12 +86,11 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-/// Triangle mesh or point cloud with cached bounds, an optional cached principal frame, and a lazy picking tree.
+/// Triangle mesh or point cloud with cached bounds, principal frame, and lazy picking tree.
 #[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
     vertices: Vec<Vertex>,
-    /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
     has_uvs: bool,
@@ -150,11 +146,7 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh. With a non-empty index buffer, missing normals are
-    /// filled from smoothed normals, an all-usable authored field on more than 100 vertices
-    /// is replaced when more than a quarter of normals disagree with the smoothed normal
-    /// (dot below 0.85), and normals at positions with the same coincident-position key are
-    /// merged when their dot product reaches the duplicate-normal threshold.
+    /// Build an editable triangle mesh, repairing vertex normals when indices are present.
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`].
     pub fn new(
@@ -165,7 +157,7 @@ impl Mesh {
         Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
     }
 
-    /// Build a triangle mesh without normal repair, keeping every authored normal as supplied and leaving absent normals zero.
+    /// Build a triangle mesh keeping every authored normal as supplied.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_preserving_sculpt_normals(
@@ -205,9 +197,7 @@ impl Mesh {
         })
     }
 
-    /// Build a render-only triangle mesh without a principal frame. With a non-empty index
-    /// buffer, authored normals are kept and smoothed normals are written only when no vertex
-    /// has a usable normal, meaning a finite normal whose squared length is above `f32::EPSILON`.
+    /// Build a render-only triangle mesh without a principal frame.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_for_preview(
@@ -324,7 +314,7 @@ impl Mesh {
         self.topology_id
     }
 
-    /// Identity token for the vertex positions and indices; clones share it, and geometry rebuilds and sculpt snapshots mint a new one.
+    /// Identity token for vertex positions and indices; clones share it, geometry changes renew it.
     #[inline]
     #[must_use]
     pub fn geometry_id(&self) -> u64 {
@@ -345,13 +335,13 @@ impl Mesh {
         self.kind == MeshKind::PointCloud
     }
 
-    /// Enclosing box computed from vertices without reading or filling the cache.
+    /// Enclosing box computed from vertices without touching the cache.
     #[must_use]
     pub fn bbox_uncached(&self) -> Aabb {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Enclosing box of the vertex positions; constructors fill the cache, cold sculpt snapshots compute it on first call, and clones share the cached value.
+    /// Enclosing box of the vertex positions, computed on first call and shared by clones.
     #[inline]
     #[must_use]
     pub fn bbox(&self) -> Aabb {

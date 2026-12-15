@@ -22,7 +22,6 @@ const MAX_LANDMARKS: usize = 128;
 /// Scalars between `SearchControl::checkpoint` calls while positions are validated.
 const CHECK_BLOCK: usize = 4_096;
 
-/// Absolute relative size change above which suspected units or deformation are flagged.
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.

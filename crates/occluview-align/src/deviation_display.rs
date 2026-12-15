@@ -1,5 +1,3 @@
-//! Softened copy of a deviation map for display; statistics use the raw map.
-
 use rayon::prelude::*;
 
 use occluview_geometry::coincident_position_key;

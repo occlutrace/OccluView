@@ -66,8 +66,7 @@ pub struct ContactField {
     pub diagnostics: ContactDiagnostics,
 }
 
-/// Measure `subject` against `antagonist`, both posed in world space. Normals come from
-/// triangle winding; `Soup::mask` drops triangles from the index only. Cancellation is advisory.
+/// Measure `subject` against `antagonist` in world space; cancellation is advisory.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -92,7 +91,6 @@ pub fn compute_contact_field(
             index_failed = true;
         }
         if !cancel.is_cancelled() {
-            // The first index is dropped by now, so only one grid is held at a time.
             if let Some(index) = SurfaceIndex::build(subject) {
                 antagonist_signed_mm = probe(
                     antagonist.positions,
@@ -132,10 +130,8 @@ pub fn compute_contact_field(
     }
 }
 
-/// Vertex-index interval at which a probe item consults the cancellation flag.
 const CANCEL_CHECK_STRIDE: usize = 4096;
 
-/// Measure every vertex of `positions` against `index`; slots are independent.
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,
@@ -202,7 +198,6 @@ fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     }
 }
 
-/// The radius the spatial index is asked for; never less than [`SEARCH_RADIUS_MM`].
 fn search_reach(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > SEARCH_RADIUS_MM {
         search_radius_mm
@@ -211,7 +206,6 @@ fn search_reach(search_radius_mm: f64) -> f64 {
     }
 }
 
-/// The gap limit: `search_radius_mm` when positive and finite, else [`SEARCH_RADIUS_MM`].
 fn gap_gate(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > 0.0 {
         search_radius_mm

@@ -17,7 +17,6 @@ pub struct ArchSpec {
     pub teeth: usize,
     pub asymmetry_seed: u64,
     pub grid: [usize; 2],
-    /// Reverse triangle order and the analytic normal.
     pub winding: bool,
     pub remesh_offset: f64,
 }
