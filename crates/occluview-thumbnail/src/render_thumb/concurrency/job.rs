@@ -139,10 +139,11 @@ fn finished_message_outcome<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::time::{Duration, Instant};
 
     use crate::render_thumb::ThumbnailAttempt;
+
+    use super::*;
 
     #[test]
     fn a_finished_message_received_at_the_deadline_is_not_a_bitmap() {
