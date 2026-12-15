@@ -2,7 +2,7 @@
 
 use occluview_core::{Scene, SceneMesh};
 
-use super::checkpoint_bytes;
+use super::undo::checkpoint_bytes;
 use super::face_selection::is_selectable;
 use super::gesture::SelectGesture;
 use super::state::{EditModeState, LayerKey};

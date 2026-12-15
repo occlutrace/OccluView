@@ -4,7 +4,7 @@ use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
 
 use super::face_selection::ScreenPolygonSelectionRequest;
-use super::face_selection_set::VisibleFaceSelection;
+use super::VisibleFaceSelection;
 use super::EditModeController;
 
 impl EditModeController {
