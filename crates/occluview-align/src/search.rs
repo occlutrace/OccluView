@@ -403,6 +403,33 @@ mod tests {
     }
 
     #[test]
+    fn canonical_seed_normalizes_and_orients_the_rotation_and_keeps_the_translation() {
+        let translation = DVec3::new(4., -5., 6.);
+        let negative = Rigid {
+            rotation: DQuat::from_xyzw(0., 0., 0., -2.),
+            translation,
+        };
+        let mut reasons = Vec::new();
+        let canonical = canonical_seed(negative, &mut reasons);
+        let q = canonical.rotation.to_array();
+        assert!((q[3] - 1.0).abs() < 1e-12, "{q:?}");
+        assert!(q[..3].iter().all(|value| value.abs() < 1e-12), "{q:?}");
+        assert_eq!(canonical.translation, translation);
+        assert!(reasons.is_empty());
+        let quarter_turn = Rigid {
+            rotation: DQuat::from_xyzw(0., 0., -3., 0.),
+            translation,
+        };
+        let canonical = canonical_seed(quarter_turn, &mut reasons);
+        let q = canonical.rotation.to_array();
+        assert!((q[2] - 1.0).abs() < 1e-12, "{q:?}");
+        assert!(q[..2].iter().all(|value| value.abs() < 1e-12), "{q:?}");
+        assert!(q[3].abs() < 1e-12, "{q:?}");
+        assert_eq!(canonical.translation, translation);
+        assert!(reasons.is_empty());
+    }
+
+    #[test]
     fn a_search_stopped_before_validation_returns_a_finite_start_pose() {
         let positions = [0., 0., 0., 1., 0., 0., 0., 1., 0.];
         let indices = [0, 1, 2];

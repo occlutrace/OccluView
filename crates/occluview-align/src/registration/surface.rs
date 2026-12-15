@@ -9,8 +9,10 @@ use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
 use crate::MeshInput;
 
+/// World origin and cloud spacings for one search; lengths are in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Layout {
+    /// World-frame origin subtracted from every position, in millimeters.
     pub origin: DVec3,
     pub fine_mm: f64,
     pub coarse_mm: f64,
@@ -144,7 +146,8 @@ impl ReadScan {
     }
 }
 
-/// One probe per `stride` cloud points, carrying its anchor and `stride` times its area.
+/// One probe for every `stride`-th cloud point, carrying its anchor and `stride` times its area;
+/// a `most` budget of zero keeps one probe from a non-empty cloud.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -161,6 +164,7 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
+/// Cloud-point step that keeps the probe count at most `most`, treating zero as one.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }
