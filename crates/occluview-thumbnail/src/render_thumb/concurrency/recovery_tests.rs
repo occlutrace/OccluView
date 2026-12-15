@@ -195,6 +195,55 @@ mod bounded_worker_tests {
     }
 }
 
+mod panic_recovery_tests {
+    use super::super::{
+        ThumbnailJobGate, ThumbnailJobOutcome, render_coalesced_thumbnail,
+        run_thumbnail_job_with_permit,
+    };
+    use std::time::{Duration, Instant};
+
+    use occluview_formats::FormatKind;
+
+    use crate::render_thumb::ThumbnailAttempt;
+    use crate::render_thumb::cache::{ThumbnailRequestKey, ThumbnailStreamCacheKey};
+
+    #[test]
+    fn a_panicking_worker_releases_its_lane_and_reports_failed() {
+        let gate = ThumbnailJobGate::new(1);
+        let permit = gate
+            .acquire_by(Instant::now() + Duration::from_secs(1))
+            .expect("idle gate hands out its permit");
+        let outcome: ThumbnailJobOutcome<()> = run_thumbnail_job_with_permit(
+            permit,
+            Instant::now() + Duration::from_secs(1),
+            |_progress| -> () { panic!("worker body panics") },
+        );
+        assert!(matches!(outcome, ThumbnailJobOutcome::Failed));
+        let _regained = gate
+            .acquire_by(Instant::now() + Duration::from_secs(1))
+            .expect("lane returns after worker panic");
+    }
+
+    #[test]
+    fn a_panicking_leader_releases_the_inflight_key_for_the_next_request() {
+        let key = ThumbnailRequestKey::Stream {
+            cache_key: ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nf 1 1 1\n"),
+            size_px: 32,
+            background: [0; 4],
+        };
+        let panicked = render_coalesced_thumbnail(
+            key.clone(),
+            Duration::from_secs(1),
+            || -> ThumbnailAttempt { panic!("leader render panics") },
+        );
+        assert_eq!(panicked, ThumbnailAttempt::TransientFailure);
+        let rendered = render_coalesced_thumbnail(key, Duration::from_secs(1), || {
+            ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4])
+        });
+        assert_eq!(rendered, ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4]));
+    }
+}
+
 mod renderer_pool_recovery_tests {
     use super::{ThumbnailError, ThumbnailRendererPool, lock_recover};
     use occluview_render::{AdapterPolicy, RenderDeadline, RenderError};

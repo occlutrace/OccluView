@@ -20,8 +20,6 @@ use super::preflight::{
     FileThumbnailPreflightError, path_has_supported_thumbnail_extension,
     prepare_file_thumbnail_render,
 };
-#[cfg(test)]
-use super::test_support::notify_thumbnail_file_cache_changed;
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
@@ -68,7 +66,7 @@ pub fn render_thumbnail_file_or_placeholder_with_timeout(
 }
 
 /// Render a local file with a bounded wait, reporting transient failures instead of
-/// placeholder pixels. Use this for Explorer's thumbnail cache.
+/// placeholder pixels.
 #[must_use]
 pub fn try_render_thumbnail_file(
     path: &Path,
@@ -463,5 +461,5 @@ fn cache_file_thumbnail(
         }
     }
     #[cfg(test)]
-    notify_thumbnail_file_cache_changed();
+    super::test_support::notify_thumbnail_file_cache_changed();
 }

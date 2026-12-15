@@ -11,9 +11,10 @@ use occluview_formats::{FormatError, FormatKind, MeshShading};
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
 use crate::thumbnail_format::infer_thumbnail_format;
+use crate::ThumbnailError;
 
 use super::limits::{file_too_large_error, input_too_large_error};
-use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError, cache};
+use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, cache};
 
 const THUMBNAIL_SHADING: MeshShading = MeshShading::AsWritten;
 
