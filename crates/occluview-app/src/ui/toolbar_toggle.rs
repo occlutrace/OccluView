@@ -3,6 +3,7 @@ use eframe::egui;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
+/// Icon, label, enabled and active state, tooltip, and compact flag for one toolbar button.
 pub(crate) struct ToolbarToggle<'a> {
     icon: AppIcon,
     label: &'a str,
@@ -13,6 +14,7 @@ pub(crate) struct ToolbarToggle<'a> {
 }
 
 impl<'a> ToolbarToggle<'a> {
+    /// Build a full toolbar toggle; `compact` defaults to `false`.
     pub(crate) const fn new(
         icon: AppIcon,
         label: &'a str,
@@ -30,6 +32,7 @@ impl<'a> ToolbarToggle<'a> {
         }
     }
 
+    /// Render icon-only at 30 points wide, hiding the label and active close glyph.
     pub(crate) const fn compact(mut self, compact: bool) -> Self {
         self.compact = compact;
         self
@@ -40,6 +43,7 @@ fn toggle_width_for_label_width(label_width: f32, active: bool) -> f32 {
     35.0 + label_width + if active { 17.0 } else { 0.0 }
 }
 
+/// Width `toolbar_toggle` allocates for a non-compact toggle with `label`.
 pub(crate) fn toolbar_toggle_width(ui: &egui::Ui, label: &str, active: bool) -> f32 {
     let galley = ui.painter().layout_no_wrap(
         label.to_owned(),
@@ -49,7 +53,7 @@ pub(crate) fn toolbar_toggle_width(ui: &egui::Ui, label: &str, active: bool) -> 
     toggle_width_for_label_width(galley.size().x, active)
 }
 
-/// Compact toolbar toggle with the same active treatment as the tool cells.
+/// Toolbar toggle with the same active treatment as the tool cells.
 pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> egui::Response {
     let ToolbarToggle {
         icon,

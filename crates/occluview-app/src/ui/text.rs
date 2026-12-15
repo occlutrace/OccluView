@@ -3,9 +3,7 @@
 /// Maximum characters in a shortened scan name.
 pub(crate) const NAME_BUDGET: usize = 13;
 
-/// Trims surrounding whitespace and shortens a longer name to NAME_BUDGET characters,
-/// keeping the tail behind a leading ellipsis where scan names differ. Returns the trimmed
-/// name unchanged when it already fits.
+/// Trims whitespace; names over NAME_BUDGET characters become an ellipsis plus the tail.
 pub(crate) fn shorten_tail(name: &str) -> String {
     let name = name.trim();
     let characters: Vec<char> = name.chars().collect();

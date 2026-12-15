@@ -6,6 +6,7 @@ use crate::ui::ui_theme;
 
 const BACKDROP_ALPHA: u8 = 88;
 
+/// Show a centered modal card over a clickable backdrop and return its response.
 pub(crate) fn show_information_modal<T>(
     ctx: &egui::Context,
     id: egui::Id,
@@ -106,6 +107,8 @@ pub(crate) fn show_information_modal<T>(
 mod tests {
     use eframe::egui;
 
+    use super::show_information_modal;
+
     fn test_screen() -> egui::Rect {
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500.0, 384.0))
     }
@@ -119,16 +122,26 @@ mod tests {
         let mut lower_should_close = false;
         let mut upper_should_close = false;
         ctx.run_ui(input, |ui| {
-            lower_should_close = egui::Modal::new(egui::Id::new("lower-modal-escape-contract"))
-                .show(ui.ctx(), |ui| {
+            lower_should_close = show_information_modal(
+                ui.ctx(),
+                egui::Id::new("lower-modal-escape-contract"),
+                egui::vec2(120.0, 72.0),
+                "Close",
+                |ui| {
                     ui.set_min_size(egui::vec2(120.0, 72.0));
-                })
-                .should_close();
-            upper_should_close = egui::Modal::new(egui::Id::new("upper-modal-escape-contract"))
-                .show(ui.ctx(), |ui| {
+                },
+            )
+            .should_close();
+            upper_should_close = show_information_modal(
+                ui.ctx(),
+                egui::Id::new("upper-modal-escape-contract"),
+                egui::vec2(160.0, 96.0),
+                "Close",
+                |ui| {
                     ui.set_min_size(egui::vec2(160.0, 96.0));
-                })
-                .should_close();
+                },
+            )
+            .should_close();
         })
         .drop_without_applying_deltas();
         (lower_should_close, upper_should_close)
