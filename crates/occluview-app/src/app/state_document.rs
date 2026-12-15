@@ -65,8 +65,10 @@ fn report_shared_scene_edit(handles: usize) {
     );
 }
 
-/// Mutable scene content under the single-owner rule.
-fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
+/// Mutable scene content under the single-owner rule; a caller that took the
+/// handle out of `DocumentState` must put the same handle back. Debug builds
+/// assert that no other handle is alive.
+pub(super) fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
     let handles = Arc::strong_count(scene);
     debug_assert_eq!(
         handles, 1,
@@ -78,12 +80,6 @@ fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
         report_shared_scene_edit(handles);
     }
     Arc::make_mut(scene)
-}
-
-/// Mutable access to a scene taken out of `DocumentState`; the caller must put
-/// the same handle back. Debug builds assert that no other handle is alive.
-pub(super) fn taken_scene_mut(scene: &mut Arc<Scene>) -> &mut Scene {
-    scene_content_mut(scene)
 }
 
 impl DocumentState {

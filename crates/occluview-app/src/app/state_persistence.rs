@@ -127,13 +127,7 @@ impl PersistenceState {
                     .record_failure(now, "application state directory is unavailable".to_owned()),
             }
         }
-        if let Some(delay) = self
-            .settings_persistence
-            .retry_after(now)
-            .into_iter()
-            .chain(self.language_persistence.retry_after(now))
-            .min()
-        {
+        if let Some(delay) = self.language_persistence.retry_after(now) {
             ctx.request_repaint_after(delay);
         }
     }

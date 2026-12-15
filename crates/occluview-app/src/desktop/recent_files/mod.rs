@@ -69,7 +69,7 @@ impl RecentEntry {
 
     /// First stored path of the scene, if any.
     #[must_use]
-    pub(crate) fn primary_path(&self) -> Option<&Path> {
+    fn primary_path(&self) -> Option<&Path> {
         self.paths.first().map(PathBuf::as_path)
     }
 

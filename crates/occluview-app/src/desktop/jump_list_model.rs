@@ -2,7 +2,7 @@
 //!
 //! Platform independent, so titles and quoting are testable off Windows.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 
@@ -24,21 +24,20 @@ impl RecentFiles {
         self.entries()
             .iter()
             .take(limit)
-            .filter_map(jump_list_item)
+            .map(jump_list_item)
             .collect()
     }
 }
 
-fn jump_list_item(entry: &RecentEntry) -> Option<JumpListItem> {
-    entry.primary_path()?;
-    Some(JumpListItem {
+fn jump_list_item(entry: &RecentEntry) -> JumpListItem {
+    JumpListItem {
         title: entry.scene_title(),
         tooltip: entry.hover_text(),
         arguments: command_line_for_paths(entry.paths()),
-    })
+    }
 }
 
-fn command_line_for_paths(paths: &[std::path::PathBuf]) -> Vec<u16> {
+fn command_line_for_paths(paths: &[PathBuf]) -> Vec<u16> {
     windows_command_line_for_wide_paths(paths.iter().map(|path| path_to_wide(path)))
 }
 
@@ -97,8 +96,6 @@ fn push_backslashes(out: &mut Vec<u16>, count: usize) {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     fn utf16(value: &str) -> Vec<u16> {
