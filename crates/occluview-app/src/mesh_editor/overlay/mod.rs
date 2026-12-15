@@ -14,11 +14,7 @@ pub(crate) use self::settings::{
     close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
 };
-use self::settings::{
-    close_holes_limit_enabled, close_holes_limit_value_mm, scoped_id,
-    set_close_holes_limit_enabled, set_close_holes_limit_mm, CLOSE_HOLES_LIMIT_DEFAULT_MM,
-    CLOSE_HOLES_LIMIT_MAX_MM, CLOSE_HOLES_LIMIT_MIN_MM,
-};
+use self::settings::scoped_id;
 
 mod controls;
 mod icon_cell;
