@@ -8,30 +8,20 @@ use crate::error::FormatError;
 /// Byte layout of the element data that follows the header.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Format {
-    /// Whitespace-separated text rows.
     Ascii,
-    /// Fixed-width binary fields in little-endian order.
     BinaryLittleEndian,
-    /// Fixed-width binary fields in big-endian order.
     BinaryBigEndian,
 }
 
 /// Type of a single property value, as declared in the header.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ScalarType {
-    /// Signed 8-bit integer.
     Char,
-    /// Unsigned 8-bit integer.
     Uchar,
-    /// Signed 16-bit integer.
     Short,
-    /// Unsigned 16-bit integer.
     Ushort,
-    /// Signed 32-bit integer.
     Int,
-    /// Unsigned 32-bit integer.
     Uint,
-    /// 32-bit IEEE 754 value.
     Float,
     /// 64-bit IEEE 754 value, narrowed to `f32` on read.
     Double,
@@ -71,20 +61,13 @@ impl FromStr for ScalarType {
 /// One declared property of an element, either a scalar or a list.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Property {
-    /// A single value.
     Scalar {
-        /// Name used to route the value, such as `x` or `red`.
         name: String,
-        /// Declared type of the value.
         ty: ScalarType,
     },
-    /// A length-prefixed sequence of values.
     List {
-        /// Name used to route the values.
         name: String,
-        /// Type of the leading element count.
         count_ty: ScalarType,
-        /// Type of each list element.
         elem_ty: ScalarType,
     },
 }
@@ -102,9 +85,7 @@ impl Property {
 /// One `element` declaration and the properties that follow it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
-    /// Element name, such as `vertex` or `face`.
     pub name: String,
-    /// Number of rows declared for this element.
     pub count: usize,
     /// Properties in declaration order, one per column.
     pub properties: Vec<Property>,
@@ -113,13 +94,10 @@ pub struct Element {
 /// Texture metadata gathered from header comments.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextureComments {
-    /// `Some(true)` for top-left, `Some(false)` for bottom-left, `None` if undeclared; a generated comment sets `Some(true)`.
     pub uv_top_left: Option<bool>,
-    /// File name from a `TextureFile` comment.
     pub file: Option<String>,
     /// Lowercased format from an `OccluViewTextureFormat` comment.
     pub format: Option<String>,
-    /// Concatenated payload from `OccluViewTextureBase64` comments.
     pub encoded: Option<String>,
     /// `true` when the payload exceeded the encoded-text ceiling and `encoded` was dropped.
     pub encoded_too_long: bool,
@@ -130,15 +108,10 @@ pub struct TextureComments {
 pub struct ParsedHeader<'a> {
     /// Whether V is flipped to the renderer's top-left convention; an embedded payload flips it when undeclared.
     pub flip_uv_v: bool,
-    /// Byte layout used for the payload.
     pub format: Format,
-    /// Element declarations in header order.
     pub elements: Vec<Element>,
-    /// Texture metadata found in header comments.
     pub texture: TextureComments,
-    /// Bytes after `end_header`.
     pub data: &'a [u8],
-    /// Whether face `texcoord` lists are kept.
     pub keep_corner_uvs: bool,
 }
 
