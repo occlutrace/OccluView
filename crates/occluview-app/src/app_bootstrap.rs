@@ -2,26 +2,29 @@
 //! crash reports, and fatal-startup notices.
 // Unsafe code in this file is confined to the Windows AppUserModelID call.
 
-use crate::app;
-use crate::desktop::single_instance;
-use crate::live_viewport;
-use anyhow::Result;
-use eframe::egui;
 use std::path::PathBuf;
 use std::sync::Arc;
+
+use anyhow::Result;
+use eframe::egui;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 
+use crate::app;
+use crate::desktop::single_instance;
+use crate::live_viewport;
+
 mod crash;
 mod graphics;
 mod notice;
+
 use crash::{append_startup_stage, write_report, CrashLogLayer, SceneLoadLogLayer};
-use notice::{show_diagnostics_message, show_fatal_notice};
 use graphics::{
     graphics_diagnostics_details, native_options, preflight_graphics_devices,
     validate_graphics_environment,
 };
+use notice::{show_diagnostics_message, show_fatal_notice};
 
 /// Ceiling for the 2D texture side requested from a device; also the layout
 /// fallback when no device handle is available.

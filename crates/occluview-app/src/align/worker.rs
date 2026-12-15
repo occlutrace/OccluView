@@ -12,18 +12,19 @@ use std::thread::{self, JoinHandle};
 
 use eframe::egui;
 use glam::{Affine3A, DVec3};
+
 use occluview_align::{
     AlignmentInputError, AlignmentSearchResult, CancelFlag, DeviationStats, FitRejection,
     Observability, Orientation, Rigid,
 };
+#[cfg(test)]
+use occluview_geometry::surface::BuildOutcome;
 
 use super::settings::AlignSettings;
 use self::job::{run_job, WorkerCache};
 
 #[cfg(test)]
 use self::job::{surface_index, surface_outcome};
-#[cfg(test)]
-use occluview_geometry::surface::BuildOutcome;
 
 /// One correspondence: the moving point and normal in the layer's local frame,
 /// the fixed point and normal in world.

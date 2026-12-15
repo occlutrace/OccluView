@@ -11,7 +11,7 @@ use crate::app::viewport_overlays::set_drop_hover_cursor;
 use crate::app::SceneContext;
 use crate::i18n::message_id;
 use crate::live_viewport;
-use crate::measure::measure_overlay::paint_measurements;
+use crate::measure::overlay::paint_measurements;
 use crate::ui::ui_theme::viewport_ink;
 use crate::viewer::{paint_axis_gizmo, AxisGizmoInput};
 
@@ -177,7 +177,7 @@ impl SceneContext<'_> {
             self.handle_viewport_input(ctx, response, response.rect, axis_snap.is_some());
         }
         // The sculpt hit resolves once and is reused by the cursor and its GPU uniforms.
-        self.paint_sculpt_cursor_impl(ui, response);
+        self.paint_sculpt_cursor(ui, response);
     }
 
     fn log_skipped_tool_input_for_pane(&mut self, ctx: &egui::Context, viewport: egui::Rect) {

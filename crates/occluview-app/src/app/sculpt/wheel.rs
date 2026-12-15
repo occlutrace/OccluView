@@ -37,7 +37,7 @@ pub(super) fn apply_sculpt_wheel_settings(
         return false;
     }
     for WheelNotch { ctrl, direction } in notches {
-        // Ctrl changes strength; Shift changes size. Ctrl takes priority.
+        // Ctrl or Command changes strength; Shift changes radius. Ctrl wins when both are held.
         if ctrl {
             let kind = kind.unwrap_or(SculptToolKind::AddRemove);
             let next = kind.step_strength(
@@ -58,7 +58,7 @@ pub(super) fn apply_sculpt_wheel_settings(
 }
 
 /// Claim and translate modified wheel input once per egui frame.
-#[allow(
+#[expect(
     clippy::float_cmp,
     reason = "Wheel zero is a protocol sentinel; any nonzero sub-notch travel accumulates."
 )]

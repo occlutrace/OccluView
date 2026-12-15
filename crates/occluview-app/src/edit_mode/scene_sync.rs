@@ -2,6 +2,7 @@
 
 use occluview_core::Scene;
 
+use super::face_selection::is_selectable;
 use super::state::LayerKey;
 use super::EditModeController;
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
@@ -32,7 +33,7 @@ impl EditModeController {
             self.active_layer_id = None;
             return;
         };
-        if !entry.visible || entry.mesh.is_point_cloud() || entry.mesh.triangle_count() == 0 {
+        if !is_selectable(entry) {
             self.active_layer_id = None;
             return;
         }
@@ -73,7 +74,7 @@ impl EditModeController {
             HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
                 layer_id
             }
-            // A linked transfer leaves its layer absent from one scene; the workspace owns the guard.
+            // A linked transfer leaves one scene without the layer; the workspace owns the guard.
             HistoryStepKind::Transfer => return,
         };
         let layer_exists = scene

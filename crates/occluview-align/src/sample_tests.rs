@@ -1,7 +1,5 @@
 //! Sampling and bounds tests.
 
-#![allow(clippy::panic)]
-
 use glam::DVec3;
 
 use occluview_geometry::surface::Soup;

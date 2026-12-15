@@ -21,7 +21,7 @@ impl SelectionOverlaySource {
             uniform: self.uniform,
             visible: true,
             wireframe: true,
-            // Display aid, never used for measurement.
+            // Display-only selection highlight; no contact map is attached.
             contact: None,
         }
     }
@@ -133,10 +133,8 @@ mod tests {
     #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
 
     use super::*;
-    use crate::edit_mode::EditModeController;
     use glam::{Affine3A, Vec3};
-    use occluview_core::{Mesh, SceneMesh, ScenePickHit};
-    use occluview_mesh_edit::FaceSelection;
+    use occluview_core::{SceneMesh, ScenePickHit};
 
     fn vertex(x: f32, y: f32, z: f32) -> Vertex {
         Vertex::at(Vec3::new(x, y, z)).with_normal(Vec3::Z)

@@ -67,7 +67,7 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Submit a sample; a matching sample replaces the newest queued one unless first.
+    /// Submit a sample; a matching sample replaces the newest queued ray unless that ray is first or is not the last queued command.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -165,7 +165,7 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, the queue is full or shut down.
+    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, when shut down, or when no warm-up is queued and no slot is free.
     pub(super) fn push_prime_wall_region(
         &self,
         center: DVec3,
@@ -205,7 +205,7 @@ impl SculptCommandQueue {
     }
 
     #[cfg(test)]
-    #[expect(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "Test-only push takes every dab parameter.")]
     pub(super) fn push_apply(
         &self,
         stroke: BrushStroke,

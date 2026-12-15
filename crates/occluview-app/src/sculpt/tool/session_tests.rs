@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
+#![expect(clippy::expect_used, reason = "Test helpers call expect on known meshes, brush sessions and shadow locks.")]
 use std::thread;
 
 use glam::Vec3;
@@ -184,7 +184,7 @@ fn shadow_shape_mismatch_is_not_treated_as_an_empty_dab() {
     );
 }
 
-#[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+#[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation, reason = "Grid coordinates are small exact integers and vertex ids fit u32.")]
 fn flat_grid(side: usize) -> Mesh {
     let mut vertices = Vec::with_capacity(side * side);
     for j in 0..side {

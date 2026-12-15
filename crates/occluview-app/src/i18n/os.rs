@@ -80,8 +80,6 @@ pub(crate) fn resolve_with(source: &dyn OsLocaleSource) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
-
     use super::*;
 
     struct Fixed(Vec<&'static str>);

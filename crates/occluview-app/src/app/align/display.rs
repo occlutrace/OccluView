@@ -30,8 +30,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Attach one layer's overlay colors as `Map` or `Marks`; `Nothing` is refused.
-    /// Returns false when the layer is missing or `colors` is not one entry per vertex.
+    /// Attach `colors` as `Map` or `Marks`; false for `Nothing`, no live scene, a missing layer, or a color count mismatch.
     pub(in crate::app) fn attach_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -61,7 +60,7 @@ impl SceneContext<'_> {
         self.store_overlay_colors(layer, shared);
         self.tools.align.overlay = kind;
         self.mark_scene_materials_changed();
-        self.tools.align.deviation_push_pending = true;
+        self.tools.align.overlay_push_pending = true;
         true
     }
 
@@ -140,7 +139,7 @@ impl SceneContext<'_> {
     }
 
     /// Remove one layer's overlay and retained colors; restore its vertex colors and clear the overlay state when none remain.
-    pub(super) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
+    pub(super) fn detach_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align
             .overlay_colors
@@ -162,7 +161,7 @@ impl SceneContext<'_> {
             return;
         }
         self.mark_scene_materials_changed();
-        self.tools.align.deviation_push_pending = true;
+        self.tools.align.overlay_push_pending = true;
         self.restore_layer_colors(&[layer]);
         self.render.invalidation.overlay_tools_changed();
     }
@@ -170,7 +169,7 @@ impl SceneContext<'_> {
     /// Upload the retained overlay colors for every overlaid layer.
     /// Returns false when the scene, a layer, or the renderer is not ready, so the
     /// caller keeps the request pending.
-    pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
+    pub(in crate::app) fn push_overlay_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
             self.render.live_viewport.clone(),
@@ -203,7 +202,7 @@ impl SceneContext<'_> {
     }
 
     /// Drop every overlay, unghost the companion scan, and restore the meshes' own colors.
-    pub(in crate::app) fn clear_deviation_overlay(&mut self) {
+    pub(in crate::app) fn clear_align_overlay(&mut self) {
         self.tools.align.overlay = AlignOverlay::Nothing;
         self.unghost_layers();
         let had_overlay = !self.tools.align.overlay_colors.is_empty();
@@ -211,7 +210,7 @@ impl SceneContext<'_> {
         // The offscreen path needs one queued write; its prepared scene is retained.
         self.tools.align.painted.clear();
         let Some(live) = self.document.live_scene_mut() else {
-            self.tools.align.deviation_push_pending = had_overlay;
+            self.tools.align.overlay_push_pending = had_overlay;
             return;
         };
         let overlaid: Vec<SceneMeshId> = live
@@ -223,7 +222,7 @@ impl SceneContext<'_> {
                 entry.id()
             })
             .collect();
-        self.tools.align.deviation_push_pending = had_overlay || !overlaid.is_empty();
+        self.tools.align.overlay_push_pending = had_overlay || !overlaid.is_empty();
         if overlaid.is_empty() {
             return;
         }

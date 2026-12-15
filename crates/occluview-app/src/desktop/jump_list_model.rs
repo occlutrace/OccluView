@@ -2,9 +2,11 @@
 //!
 //! Platform independent, so titles and quoting are testable off Windows.
 
-use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 use std::path::Path;
 
+use crate::desktop::recent_files::{RecentEntry, RecentFiles};
+
+/// One Jump List entry for a recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct JumpListItem {
     pub(super) title: String,
@@ -119,8 +121,9 @@ fn push_backslashes(out: &mut Vec<u16>, count: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::path::PathBuf;
+
+    use super::*;
 
     fn utf16(value: &str) -> Vec<u16> {
         value.encode_utf16().collect()

@@ -1,6 +1,8 @@
-use crate::app_files::path_display_name;
-use occluview_core::SceneMesh;
 use std::path::PathBuf;
+
+use occluview_core::SceneMesh;
+
+use crate::app_files::path_display_name;
 
 /// Full path shown on row hover; falls back to `layer_label` when the path is empty.
 pub(super) fn layer_hover_text(

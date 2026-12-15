@@ -2,9 +2,12 @@ use occluview_align::{DeviationSettings, NormalPolicy, Orientation, RampMode, Ra
 
 /// Upper limit of the heatmap display range, in millimeters.
 pub(in crate::align) const DISPLAY_MAX_MM: f64 = 0.10;
+
 const DISPLAY_MIN_MM: f64 = 0.0;
+
 /// Lowest display range the panel accepts, in millimeters.
 pub(in crate::align) const WORKING_SCALE_MIN_MM: f64 = 0.0;
+
 /// Default tolerance band for the deviation statistics, in millimeters.
 const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 

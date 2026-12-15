@@ -154,3 +154,41 @@ fn a_pose_is_refused_while_another_edit_owns_the_transaction() {
         .edit_mode
         .finish_edit_error(token, "Canceled".into());
 }
+
+#[test]
+fn a_matching_pose_is_refused_while_another_edit_owns_the_transaction() {
+    let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-busy-noop");
+    let mut scene = app.active_context().expect("live test scene");
+    let current_pose = scene
+        .document
+        .scene
+        .as_ref()
+        .expect("scene")
+        .meshes()
+        .iter()
+        .find(|entry| entry.id() == moving_id)
+        .expect("moving layer")
+        .transform;
+    let current = scene.document.scene.clone().expect("scene");
+    let token = scene
+        .document
+        .edit_mode
+        .begin_scene_edit(&current, moving_id, EditModeCommand::MoveLayer)
+        .expect("another edit owns the scene");
+    drop(current);
+
+    assert!(
+        !scene.commit_align_affine(current_pose),
+        "another edit's transaction must refuse a matching pose too"
+    );
+    assert_eq!(
+        scene.document.edit_mode.undo_len(),
+        0,
+        "a refused pose must not record history"
+    );
+
+    scene
+        .document
+        .edit_mode
+        .finish_edit_error(token, "Canceled".into());
+}

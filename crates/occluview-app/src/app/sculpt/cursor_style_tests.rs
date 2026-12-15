@@ -50,7 +50,7 @@ fn every_cursor_colour_is_washed_and_still_names_its_mode() {
 }
 
 #[test]
-#[allow(
+#[expect(
     clippy::float_cmp,
     reason = "Operation flags and paired cursor heights are exact values."
 )]

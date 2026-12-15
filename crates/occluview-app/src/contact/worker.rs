@@ -100,6 +100,7 @@ pub(crate) struct ContactWorker {
 }
 
 impl ContactWorker {
+    /// Spawn the measurement thread; a spawn failure marks the worker failed.
     pub(crate) fn spawn() -> Self {
         Self::spawn_with(|queue, completions, running, busy, failed| {
             thread::Builder::new()
@@ -198,7 +199,7 @@ impl ContactWorker {
             || self.has_failed()
     }
 
-    /// Whether the worker can no longer run: spawn failed, the thread panicked, or a lock was poisoned.
+    /// Whether the worker has failed: spawn failed, the thread panicked, or a lock was poisoned.
     pub(crate) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
@@ -252,6 +253,7 @@ impl ContactWorker {
         }
     }
 
+    /// Current generation; completions from another generation are stale.
     pub(crate) fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
@@ -265,13 +267,13 @@ impl ContactWorker {
             Ok(state) => !state.jobs.is_empty(),
             Err(_) => {
                 mark_failed(&self.failed, "contact queue lock poisoned");
-                false
+                return false;
             }
         };
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Queue a job, replacing any queued job and cancelling the current run.
+    /// Queue a job, replacing any queued job and canceling the current run.
     /// Returns the request id, or `None` when the worker has failed or cannot be used.
     #[must_use]
     pub(crate) fn submit(&self, job: ContactJob) -> Option<u64> {
@@ -307,7 +309,7 @@ impl ContactWorker {
         Some(request_id)
     }
 
-    /// Take the completions for the current generation and the newest request; older answers are dropped.
+    /// Take completions for the current generation and newest request; older answers are dropped.
     #[must_use]
     pub(crate) fn drain(&self) -> Vec<ContactCompletion> {
         let current = self.generation();
@@ -451,6 +453,7 @@ where
             keys: job.keys,
             outcome,
         });
+        drop(published);
         #[cfg(test)]
         signal_waiters(queue);
     }

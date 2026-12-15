@@ -51,10 +51,7 @@ pub(crate) fn show(
     .default_pos(brush_default_pos(view.viewport_rect))
     .constrain_to(view.viewport_rect)
     .show(ctx, |ui| {
-        ui.set_min_width(WINDOW_WIDTH - 24.0);
-        ui.set_width(WINDOW_WIDTH - 24.0);
-        ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
-        ui.style_mut().animation_time = 0.05;
+        super::prepare_window_body(ui, WINDOW_WIDTH);
         action = ui_theme::window_contents(ui, view.viewport_rect.height(), |ui| {
             body(ui, view.brush, view.roles, view.enabled, view.locale)
         });
@@ -124,21 +121,20 @@ fn mesh_selection(
                 )
             }
         };
-        if chip(
+        let response = chip(
             ui,
             ui.available_width(),
             None,
             &label,
             enabled,
             brush.target() == target,
-        )
-        .on_hover_text(if target == BrushTarget::Both {
-            locale.tr(crate::i18n::message_id!("align-brush-both-hint"))
+        );
+        let response = if target == BrushTarget::Both {
+            response.on_hover_text(locale.tr(crate::i18n::message_id!("align-brush-both-hint")))
         } else {
-            String::new()
-        })
-        .clicked()
-        {
+            response
+        };
+        if response.clicked() {
             brush.set_target(target);
         }
     }

@@ -205,6 +205,12 @@ pub(crate) fn viewport_ray(
     viewport_rect: egui::Rect,
     pointer: egui::Pos2,
 ) -> Option<(Vec3, Vec3)> {
+    if !viewport_rect.is_finite()
+        || !pointer.x.is_finite()
+        || !pointer.y.is_finite()
+    {
+        return None;
+    }
     let width = viewport_rect.width();
     let height = viewport_rect.height();
     if width <= 0.0 || height <= 0.0 {
@@ -215,19 +221,30 @@ pub(crate) fn viewport_ray(
     let y = 1.0 - ((pointer.y - viewport_rect.top()) / height) * 2.0;
     let eye = camera.eye();
     let forward = camera.view_direction();
-    if forward.length_squared() <= f32::EPSILON {
+    if !eye.is_finite() || !forward.is_finite() || forward.length_squared() <= f32::EPSILON {
         return None;
     }
     let up = camera.view_up();
     let right = forward.cross(up).normalize_or_zero();
-    if right.length_squared() <= f32::EPSILON || up.length_squared() <= f32::EPSILON {
+    if !right.is_finite()
+        || !up.is_finite()
+        || right.length_squared() <= f32::EPSILON
+        || up.length_squared() <= f32::EPSILON
+    {
         return None;
     }
 
     let half_height = camera.orthographic_height * 0.5;
     let half_width = half_height * (width / height);
+    if !half_height.is_finite()
+        || !half_width.is_finite()
+        || half_height <= f32::EPSILON
+        || half_width <= f32::EPSILON
+    {
+        return None;
+    }
     let origin = eye + right * x * half_width + up * y * half_height;
-    Some((origin, forward))
+    origin.is_finite().then_some((origin, forward))
 }
 
 #[cfg(test)]
@@ -416,6 +433,27 @@ mod tests {
         };
         assert_eq!(center_dir, right_dir);
         assert_ne!(center_origin, right_origin);
+    }
+
+    #[test]
+    fn non_finite_or_degenerate_ray_inputs_are_refused() {
+        let camera = ortho_camera();
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+        assert!(viewport_ray(&camera, viewport, egui::pos2(f32::NAN, 200.0)).is_none());
+        assert!(viewport_ray(&camera, viewport, egui::pos2(200.0, f32::INFINITY)).is_none());
+        let bad_viewport =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::NAN, 400.0));
+        assert!(viewport_ray(&camera, bad_viewport, viewport.center()).is_none());
+        let bad_height = Camera {
+            orthographic_height: f32::NAN,
+            ..camera
+        };
+        assert!(viewport_ray(&bad_height, viewport, viewport.center()).is_none());
+        let flat = Camera {
+            orthographic_height: 0.0,
+            ..camera
+        };
+        assert!(viewport_ray(&flat, viewport, viewport.center()).is_none());
     }
 
     #[test]

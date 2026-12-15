@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![expect(clippy::float_cmp, reason = "Scale tests assert exact identity and fallback values.")]
 use glam::{Affine3A, Mat3A, Quat, Vec3, Vec3A};
 
 use super::*;

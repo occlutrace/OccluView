@@ -1,8 +1,10 @@
 use eframe::egui;
 
-use super::icon_cell;
+use crate::i18n::{LocaleManager, MessageId};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme::{self, RADIUS_CELL};
+
+use super::icon_cell;
 
 /// Height of one tool cell in pixels; text buttons share it.
 pub(super) const ROW_H: f32 = 46.0;
@@ -54,8 +56,8 @@ pub(super) fn text_button(
 
 pub(super) fn section_heading(
     ui: &mut egui::Ui,
-    locale: &crate::i18n::LocaleManager,
-    title_key: crate::i18n::MessageId,
+    locale: &LocaleManager,
+    title_key: MessageId,
 ) {
     ui.add_space(4.0);
     ui.horizontal(|ui| {

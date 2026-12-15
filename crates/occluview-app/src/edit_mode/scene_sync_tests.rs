@@ -44,6 +44,37 @@ fn controller_sync_to_scene_clears_stale_or_hidden_selection() {
 }
 
 #[test]
+fn removing_the_active_layer_drops_its_selection_and_target() {
+    let Some(mesh) = two_triangle_mesh(Some("removed")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let layer_index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[layer_index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(controller.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index,
+            layer_id,
+            triangle_index: 0,
+            point: Vec3::new(0.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+    ));
+    scene.remove(layer_index);
+    controller.sync_to_scene(&scene);
+
+    assert_eq!(controller.selected_layer_id(), None);
+    assert_eq!(
+        controller.selected_faces_for_layer(layer_id),
+        None,
+        "a removed layer drops its cached marks"
+    );
+}
+
+#[test]
 fn controller_sync_to_scene_clears_selection_when_topology_changes() {
     let Some(mesh) = two_triangle_mesh(Some("sync")) else {
         panic!("required test setup or expected result was missing");

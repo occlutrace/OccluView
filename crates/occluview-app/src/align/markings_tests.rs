@@ -99,7 +99,7 @@ fn fit_everywhere_leaves_nothing_marked_and_fit_nowhere_leaves_everything() {
     let handle = mesh(&positions);
     let mut markings = Markings::default();
 
-    let _ = markings.apply_command(
+    let nowhere = markings.apply_command(
         AlignSide::Moving,
         MaskCommand::FitNowhere,
         &handle,
@@ -107,13 +107,13 @@ fn fit_everywhere_leaves_nothing_marked_and_fit_nowhere_leaves_everything() {
             centres: &[],
             radius_mm: 0.0,
         },
-    );
+    ).expect("fit nowhere returns an outcome");
     let all = markings
         .mask_for(AlignSide::Moving, handle.identity())
         .expect("fit nowhere makes a mask");
     assert!(all.iter().all(|slot| *slot == EXCLUDED));
 
-    let _ = markings.apply_command(
+    let everywhere = markings.apply_command(
         AlignSide::Moving,
         MaskCommand::FitEverywhere,
         &handle,
@@ -121,11 +121,15 @@ fn fit_everywhere_leaves_nothing_marked_and_fit_nowhere_leaves_everything() {
             centres: &[],
             radius_mm: 0.0,
         },
-    );
+    ).expect("fit everywhere returns an outcome");
     let none = markings
         .mask_for(AlignSide::Moving, handle.identity())
         .expect("fit everywhere keeps the mask, emptied");
     assert!(none.iter().all(|slot| *slot == INCLUDED));
+    assert_eq!(nowhere.vertex_count, 144);
+    assert_eq!(nowhere.marked, 144);
+    assert_eq!(everywhere.vertex_count, 144);
+    assert_eq!(everywhere.marked, 0);
 }
 
 #[test]
@@ -159,7 +163,7 @@ fn mark_automatic_keeps_the_discs_and_marks_out_the_rest() {
     let handle = mesh(&positions);
     let mut markings = Markings::default();
 
-    let _ = markings.apply_command(
+    let outcome = markings.apply_command(
         AlignSide::Moving,
         MaskCommand::MarkAutomatic,
         &handle,
@@ -167,7 +171,7 @@ fn mark_automatic_keeps_the_discs_and_marks_out_the_rest() {
             centres: &[DVec3::ZERO],
             radius_mm: 3.0,
         },
-    );
+    ).expect("mark automatic returns an outcome");
 
     assert!(
         !marked(&markings, AlignSide::Moving, 24 * 24, 12 * 24 + 12),
@@ -176,6 +180,15 @@ fn mark_automatic_keeps_the_discs_and_marks_out_the_rest() {
     assert!(
         marked(&markings, AlignSide::Moving, 24 * 24, 0),
         "the far corner was left in the match"
+    );
+    let mask = markings
+        .mask_for(AlignSide::Moving, handle.identity())
+        .expect("mark automatic leaves a mask");
+    assert_eq!(outcome.vertex_count, 24 * 24);
+    assert_eq!(
+        outcome.marked,
+        mask.iter().filter(|slot| **slot == EXCLUDED).count(),
+        "the reported marked count disagrees with the mask"
     );
 }
 
@@ -542,4 +555,64 @@ fn a_missed_dab_on_a_clean_side_leaves_no_mask() {
     assert!(!markings.has_any_mask());
     assert!(!markings.clear(), "clear reported work after a missed dab");
     assert_eq!(markings.revision(), before);
+}
+
+#[test]
+fn a_whole_mesh_command_on_an_empty_mesh_is_refused() {
+    let handle = mesh(&[]);
+    let mut markings = Markings::default();
+    let before = markings.revision();
+
+    let outcome = markings.apply_command(
+        AlignSide::Moving,
+        MaskCommand::FitNowhere,
+        &handle,
+        &AutomaticKeep {
+            centres: &[],
+            radius_mm: 0.0,
+        },
+    );
+
+    assert!(
+        outcome.is_none(),
+        "a whole-mesh command on a mesh with no vertices returned an outcome"
+    );
+    assert!(markings.mask_for(AlignSide::Moving, handle.identity()).is_none());
+    assert_eq!(markings.revision(), before);
+}
+
+#[test]
+fn a_dab_on_a_new_geometry_starts_from_a_clean_mask() {
+    let positions = grid(16);
+    let old_geometry = mesh(&positions);
+    let mut markings = Markings::default();
+    let first = markings.dab(
+        AlignSide::Moving,
+        &old_geometry,
+        &dab_at(DVec3::ZERO, 4.0, false),
+    );
+    assert!(first > 0, "the first dab must mark something");
+
+    let new_geometry = MarkedMesh {
+        positions: &positions,
+        pose: Rigid::IDENTITY,
+        vertex_count: positions.len() / 3,
+        geometry: SUBJECT + 1,
+    };
+    let second = markings.dab(
+        AlignSide::Moving,
+        &new_geometry,
+        &dab_at(DVec3::new(-3.0, 0.0, 0.0), 1.0, false),
+    );
+
+    assert!(second > 0, "the second dab must mark something");
+    let mask = markings
+        .mask_for(AlignSide::Moving, new_geometry.identity())
+        .expect("the new geometry keeps a mask");
+    assert_eq!(
+        mask.iter().filter(|slot| **slot == EXCLUDED).count(),
+        second,
+        "the new geometry inherited marks from the previous geometry's mask"
+    );
+    assert!(markings.has_marks(AlignSide::Moving, new_geometry.identity()));
 }

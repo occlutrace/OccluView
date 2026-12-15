@@ -1,19 +1,21 @@
 //! Exclusion marks on either scan: brush input, the brush footprint, and the
 //! whole-mesh mask commands that repaint the mark overlay.
+
 use glam::DVec3;
+
 use occluview_align::{EXCLUDED, MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId, Vertex};
 
-use crate::app::SceneContext;
-use crate::align::state::AlignOverlay;
-use super::{layer_of, mask_identity};
 use crate::align::brush::AlignBrush;
 use crate::align::drag::mm_per_pixel;
 use crate::align::markings::{
     AlignSide, AutomaticKeep, MARKED_OUT_COLOR, MarkedMesh, MaskCommand, MaskCommandOutcome,
 };
+use crate::align::state::AlignOverlay;
+use crate::app::SceneContext;
 use crate::i18n::message_id;
 use crate::viewer::pick_layer_hit;
+use super::{layer_of, mask_identity};
 
 fn resize_align_brush_from_wheel(
     brush: &mut AlignBrush,
@@ -190,8 +192,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Draw the brush footprint at the pointer; nothing while it is off the bare
-    /// viewport or the footprint is under two pixels.
+    /// Draw the brush footprint at the pointer; nothing while it is off the bare viewport.
     pub(super) fn paint_align_brush_cursor(
         &self,
         ui: &egui::Ui,
@@ -270,12 +271,12 @@ impl SceneContext<'_> {
                 .locale
                 .tr(message_id!("align-mask-automatic-empty"));
             self.tools.align.status = Some(reason.clone());
-            self.invalidate_deviation_map(&reason);
+            self.forget_align_fit(&reason);
             return;
         }
         let reached: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
         self.tools.align.status = Some(self.mask_command_report(command, &reached));
-        self.invalidate_deviation_map(&self.ui.locale.tr(command.report_key()));
+        self.forget_align_fit(&self.ui.locale.tr(command.report_key()));
     }
 
     fn mask_command_report(&self, command: MaskCommand, reached: &[AlignSide]) -> String {
@@ -357,7 +358,7 @@ impl SceneContext<'_> {
     pub(super) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
         if self.tools.align.overlay == AlignOverlay::Marks {
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
         }
     }
 
@@ -366,13 +367,13 @@ impl SceneContext<'_> {
     pub(super) fn refresh_marks_overlay(&mut self) {
         if !self.tools.align.brush.is_armed() {
             if self.tools.align.overlay == AlignOverlay::Marks {
-                self.clear_deviation_overlay();
+                self.clear_align_overlay();
             }
             self.measure_if_shown();
             return;
         }
         if self.tools.align.overlay == AlignOverlay::Map {
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
         }
         if let Some(worker) = self.tools.align.worker.as_ref() {
             worker.bump_generation();
@@ -401,7 +402,7 @@ impl SceneContext<'_> {
     /// Full rebuild, or detach when the last mark is gone.
     fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
         if !self.layer_has_marks(layer, side) {
-            self.detach_marks_overlay(layer);
+            self.detach_overlay(layer);
             return true;
         }
         let Some(colors) = self.colors_for_layer(layer, side) else {
@@ -413,7 +414,7 @@ impl SceneContext<'_> {
     /// Patch the vertices the last dab touched; an emptied mask detaches the overlay.
     fn patch_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) {
         if !self.layer_has_marks(layer, side) {
-            self.detach_marks_overlay(layer);
+            self.detach_overlay(layer);
             return;
         }
         // Copied: `colors_for_touched` takes `&mut self` while the marking list is borrowed.
@@ -446,7 +447,7 @@ impl SceneContext<'_> {
         )
     }
 
-    /// One color per vertex: marked blue where excluded, the scan's own color elsewhere.
+    /// One color per vertex: marked blue where excluded.
     fn colors_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, layer)?;

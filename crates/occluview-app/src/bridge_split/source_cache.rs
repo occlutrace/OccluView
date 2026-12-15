@@ -11,6 +11,7 @@ use super::state::BridgeSplitToolError;
 /// Prepared sources kept per worker, keyed by geometry id.
 const SOURCE_CACHE_CAPACITY: usize = 8;
 
+/// Prepared sources for one worker, keyed by geometry id with least-recently-used eviction.
 #[derive(Default)]
 pub(super) struct BridgeSplitSourceCache {
     entries: BTreeMap<u64, Arc<PreparedBridgeSplitSource>>,

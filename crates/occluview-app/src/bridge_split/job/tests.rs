@@ -400,8 +400,10 @@ fn stale_warm_failure_is_fenced_and_current_failure_reaches_the_session() {
     let warm_calls = Arc::new(AtomicUsize::new(0));
     let compute_calls = Arc::new(AtomicUsize::new(0));
     let (warm_started_tx, warm_started_rx) = mpsc::channel();
-    let (warm_release_tx, warm_release_rx) = mpsc::channel();
-    let warm_release_rx = Arc::new(Mutex::new(warm_release_rx));
+    let (first_warm_release_tx, first_warm_release_rx) = mpsc::channel();
+    let (current_warm_release_tx, current_warm_release_rx) = mpsc::channel();
+    let first_warm_release_rx = Arc::new(Mutex::new(first_warm_release_rx));
+    let current_warm_release_rx = Arc::new(Mutex::new(current_warm_release_rx));
     let worker = BridgeSplitWorker::with_parts(
         Arc::new({
             let compute_calls = Arc::clone(&compute_calls);
@@ -412,11 +414,17 @@ fn stale_warm_failure_is_fenced_and_current_failure_reaches_the_session() {
         }),
         Arc::new({
             let warm_calls = Arc::clone(&warm_calls);
-            let warm_release_rx = Arc::clone(&warm_release_rx);
+            let first_warm_release_rx = Arc::clone(&first_warm_release_rx);
+            let current_warm_release_rx = Arc::clone(&current_warm_release_rx);
             move |_mesh| {
                 let call = warm_calls.fetch_add(1, Ordering::SeqCst);
                 let _ = warm_started_tx.send(call);
-                if let Ok(receiver) = warm_release_rx.lock() {
+                let release = if call == 0 {
+                    &first_warm_release_rx
+                } else {
+                    &current_warm_release_rx
+                };
+                if let Ok(receiver) = release.lock() {
                     let _ = receiver.recv();
                 }
                 Err(BridgeSplitToolError::WorkerStopped)
@@ -449,12 +457,12 @@ fn stale_warm_failure_is_fenced_and_current_failure_reaches_the_session() {
             .is_ok()
     });
 
-    let _ = warm_release_tx.send(());
+    let _ = first_warm_release_tx.send(());
     let stale_woke = wake_rx.recv_timeout(timeout).is_ok();
     let stale_poll_changed = controller.poll(Some(target));
     let stale_failure_visible = controller.session().failure().is_some();
 
-    let _ = warm_release_tx.send(());
+    let _ = current_warm_release_tx.send(());
     let current_woke = wake_rx.recv_timeout(timeout).is_ok();
     let current_poll_changed = controller.poll(Some(target));
     controller.warm_source(Arc::clone(&wake));

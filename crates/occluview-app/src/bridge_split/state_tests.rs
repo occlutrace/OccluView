@@ -1,5 +1,6 @@
 use glam::{Affine3A, Vec3};
 
+use super::job::BridgeSplitJobOutput;
 use super::state::{
     clamp_bridge_split_kerf_mm, next_nonzero_session_id, BridgeSplitGuard,
     DEFAULT_BRIDGE_SPLIT_KERF_MM,
@@ -8,8 +9,8 @@ use super::test_fixtures::{
     sample_entry, sample_pose, sample_result, sample_scene, sample_target,
 };
 use super::{
-    BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession, BridgeSplitTarget,
-    BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
+    BridgeSplitMode, BridgeSplitSession, BridgeSplitTarget, BridgeSplitToolError,
+    MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
 
 #[test]

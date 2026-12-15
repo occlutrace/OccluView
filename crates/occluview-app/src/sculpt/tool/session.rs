@@ -10,12 +10,7 @@ use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use crate::sculpt::kernel::{BrushRayStep, BrushSession, BrushStrokeOutcome};
-#[cfg(test)]
-use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
-#[cfg(test)]
-use super::SculptTip;
 
-/// One prepared brush session over a layer: kernel state, display shadow and transform.
 pub(crate) struct SculptSession {
     pub(crate) layer_id: SceneMeshId,
     /// Topology identity when prepared; a change forces re-preparation.
@@ -65,66 +60,6 @@ pub(crate) struct DabOutcome {
 }
 
 impl SculptSession {
-    #[cfg(test)]
-    pub(crate) fn apply_dab(&mut self, stroke: BrushStroke, mode: BrushMode) -> DabOutcome {
-        self.apply_dab_tipped(stroke, mode, SculptTip::Ball, None)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn apply_dab_tipped(
-        &mut self,
-        stroke: BrushStroke,
-        mode: BrushMode,
-        tip: SculptTip,
-        axis: Option<[f32; 3]>,
-    ) -> DabOutcome {
-        self.apply_dab_inner(stroke, mode, None, tip, axis, DabDose::FULL_DOSE)
-            .unwrap_or_default()
-    }
-
-    /// Cancellable variant; `None` means the dab was cancelled.
-    #[allow(clippy::too_many_arguments)]
-    #[cfg(test)]
-    pub(crate) fn apply_dab_cancellable(
-        &mut self,
-        stroke: BrushStroke,
-        mode: BrushMode,
-        cancel: &AtomicBool,
-        tip: SculptTip,
-        axis: Option<[f32; 3]>,
-        dose: DabDose,
-    ) -> Option<DabOutcome> {
-        self.apply_dab_inner(stroke, mode, Some(cancel), tip, axis, dose)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[cfg(test)]
-    fn apply_dab_inner(
-        &mut self,
-        stroke: BrushStroke,
-        mode: BrushMode,
-        cancel: Option<&AtomicBool>,
-        tip: SculptTip,
-        axis: Option<[f32; 3]>,
-        dose: DabDose,
-    ) -> Option<DabOutcome> {
-        if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
-            return None;
-        }
-        if let Err(outcome) = self.ensure_stroke_baseline() {
-            return Some(outcome);
-        }
-        let outcome = match cancel {
-            Some(cancel) => self
-                .session
-                .apply_dab_cancellable(stroke, mode, tip, axis, dose, cancel)?,
-            None => self
-                .session
-                .apply_dab(stroke, mode, tip, axis, dose),
-        };
-        Some(self.publish_outcome(outcome))
-    }
-
     /// Apply one ray step; `None` means the stop flag fired and the session must be discarded.
     pub(in crate::sculpt) fn apply_ray_step_cancellable(
         &mut self,
@@ -261,3 +196,7 @@ impl SculptSession {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "session_test_api.rs"]
+mod session_test_api;

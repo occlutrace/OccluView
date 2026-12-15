@@ -181,3 +181,9 @@ fn the_bounds_name_the_scale_the_bar_was_drawn_over() {
         ("−0.500 mm".to_owned(), "+0.500 mm".to_owned())
     );
 }
+
+#[test]
+fn a_legend_with_fewer_than_two_steps_stays_on_the_scale() {
+    assert!(legend_value_mm(0, 0, RampMode::Magnitude, 0.5).abs() < f64::EPSILON);
+    assert!((legend_value_mm(0, 1, RampMode::Signed, 0.5) + 0.5).abs() < f64::EPSILON);
+}

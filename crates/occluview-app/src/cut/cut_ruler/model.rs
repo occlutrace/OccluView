@@ -5,7 +5,7 @@ use eframe::egui;
 use glam::Vec3;
 
 use crate::{
-    cut::probe_section::SliceProbe, measure::measure_draw, measure::measure_tool, ui::ui_theme,
+    cut::probe_section::SliceProbe, measure::draw as measure_draw, measure::tool as measure_tool, ui::ui_theme,
 };
 
 /// Normal and offset tolerances for "the same section".

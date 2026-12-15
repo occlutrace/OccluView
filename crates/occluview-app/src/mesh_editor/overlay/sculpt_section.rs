@@ -1,11 +1,16 @@
+use std::ops::RangeInclusive;
+
 use eframe::egui;
+
+use crate::app::workspace::id::SceneKey;
+use crate::i18n::{message_id, LocaleManager};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::ui::accessibility::slider;
+use crate::ui::icons::AppIcon;
+use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 use super::controls::{cell_row, section_heading, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
-use crate::app::workspace::id::SceneKey;
-use crate::sculpt::tool::{SculptTip, SculptToolKind};
-use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 /// Sculpt controls and the shared size and strength sliders. The tip cells and
 /// sliders write the live per-scene settings immediately; the tool cells return
@@ -15,21 +20,21 @@ pub(super) fn sculpt(
     scene_key: SceneKey,
     state: &MeshEditorPanelState,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     section_heading(
         ui,
         locale,
-        crate::i18n::message_id!("meshedit-section-sculpt"),
+        message_id!("meshedit-section-sculpt"),
     );
     cell_row(ui, 2, |ui, width| {
         if tool_cell(
             ui,
             width,
             AppIcon::SculptAdd,
-            &locale.tr(crate::i18n::message_id!("meshedit-sculpt-addremove")),
-            &locale.tr(crate::i18n::message_id!("meshedit-sculpt-addremove-hint")),
+            &locale.tr(message_id!("meshedit-sculpt-addremove")),
+            &locale.tr(message_id!("meshedit-sculpt-addremove-hint")),
             enabled,
             state.sculpt_armed == Some(SculptToolKind::AddRemove),
         )
@@ -41,8 +46,8 @@ pub(super) fn sculpt(
             ui,
             width,
             AppIcon::Smooth,
-            &locale.tr(crate::i18n::message_id!("meshedit-sculpt-smooth")),
-            &locale.tr(crate::i18n::message_id!("meshedit-sculpt-smooth-hint")),
+            &locale.tr(message_id!("meshedit-sculpt-smooth")),
+            &locale.tr(message_id!("meshedit-sculpt-smooth-hint")),
             enabled,
             state.sculpt_armed == Some(SculptToolKind::Smooth),
         )
@@ -60,14 +65,14 @@ fn sculpt_tip_row(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     let ctx = ui.ctx().clone();
     let selected = super::sculpt_tip(&ctx, scene_key);
     section_heading(
         ui,
         locale,
-        crate::i18n::message_id!("meshedit-section-sculpt-tip"),
+        message_id!("meshedit-section-sculpt-tip"),
     );
     cell_row(ui, SculptTip::ALL.len(), |ui, width| {
         for tip in SculptTip::ALL {
@@ -102,7 +107,7 @@ fn sculpt_settings_row(
     scene_key: SceneKey,
     enabled: bool,
     armed: Option<SculptToolKind>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     let ctx = ui.ctx().clone();
     let tip = super::sculpt_tip(&ctx, scene_key);
@@ -118,12 +123,12 @@ fn sculpt_settings_row(
         ui,
         enabled,
         SculptSliderControl {
-            label: &locale.tr(crate::i18n::message_id!("meshedit-slider-size")),
+            label: &locale.tr(message_id!("meshedit-slider-size")),
             value: &mut radius,
             value_label: radius_label,
             range: radius_min..=radius_max,
             step: SculptTip::radius_step_mm(),
-            tooltip: &locale.tr(crate::i18n::message_id!("meshedit-slider-size-hint")),
+            tooltip: &locale.tr(message_id!("meshedit-slider-size-hint")),
         },
     )
     .changed();
@@ -132,12 +137,12 @@ fn sculpt_settings_row(
         ui,
         enabled,
         SculptSliderControl {
-            label: &locale.tr(crate::i18n::message_id!("meshedit-slider-force")),
+            label: &locale.tr(message_id!("meshedit-slider-force")),
             value: &mut strength,
             value_label: strength_label,
             range: strength_min..=strength_max,
             step: kind.strength_step(),
-            tooltip: &locale.tr(crate::i18n::message_id!("meshedit-slider-force-hint")),
+            tooltip: &locale.tr(message_id!("meshedit-slider-force-hint")),
         },
     )
     .changed();
@@ -154,7 +159,7 @@ struct SculptSliderControl<'a> {
     label: &'a str,
     value: &'a mut f32,
     value_label: String,
-    range: std::ops::RangeInclusive<f32>,
+    range: RangeInclusive<f32>,
     step: f32,
     tooltip: &'a str,
 }
@@ -195,9 +200,7 @@ fn sculpt_slider_row(
             egui::StrokeKind::Inside,
         );
     }
-    response.widget_info(|| {
-        egui::WidgetInfo::slider(enabled, f64::from(*control.value), control.label)
-    });
+    slider(&response, control.label, enabled, f64::from(*control.value));
     response.on_hover_text(control.tooltip)
 }
 

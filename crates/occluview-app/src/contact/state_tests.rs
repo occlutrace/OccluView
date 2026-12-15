@@ -371,3 +371,60 @@ fn closing_a_reading_closes_its_details_popover() {
         "closing the reading closes the details popover"
     );
 }
+
+#[test]
+fn clearing_a_non_unusable_override_keeps_the_sentence() {
+    let mut state = ContactState::default();
+    state.status_override(ContactStatus::NoOverlap);
+
+    assert!(state.clear_status_override());
+    assert_eq!(
+        state.status(),
+        Some(ContactStatus::NoOverlap),
+        "a no-overlap answer stays until the reading changes"
+    );
+    assert!(
+        !state.clear_status_override(),
+        "the override is released after one clear"
+    );
+}
+
+#[test]
+fn switching_the_patch_rule_back_clears_the_refusal_for_the_old_keys() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let keys = contact_job_keys(&scene, pair, false).expect("a pair in the scene");
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.mark_submitted(request(1, keys, pair), ContactStatus::Measuring);
+    assert!(state.mark_failed(1, keys, ContactFailure::NoSurface));
+    assert!(state.set_flatten_patches(true));
+    assert!(state.set_flatten_patches(false));
+    assert!(
+        state.needs_measurement(keys),
+        "returning to the old patch rule must retry those keys"
+    );
+}
+
+#[test]
+fn replacing_an_overridden_status_ends_the_override() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let keys = contact_job_keys(&scene, pair, false).expect("a pair in the scene");
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.status_override(ContactStatus::NoOverlap);
+    state.mark_submitted(request(1, keys, pair), ContactStatus::Measuring);
+    assert!(!state.has_status_override());
+    state.status_override(ContactStatus::SubjectUnusable);
+    state.close();
+    assert!(!state.has_status_override());
+}

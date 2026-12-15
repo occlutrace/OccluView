@@ -27,6 +27,7 @@ fn busy_completion_ignores_stale_tokens_and_restores_dirty_state() {
     edit_state.begin_clean(layer);
     edit_state.mark_dirty();
     assert!(edit_state.begin_busy(EditModeCommand::InvertNormals, token));
+    assert!(edit_state.is_dirty());
 
     let stale_result = edit_state.finish_busy_success(stale_token, true);
     assert_eq!(stale_result, BusyFinish::Stale);

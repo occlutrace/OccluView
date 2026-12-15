@@ -217,7 +217,8 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     out
 }
 
-/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`; `length` must be positive.
+/// Trilinear blend of a seeded standard-normal lattice at `p / length`, divided by
+/// the root-sum-square of its weights; `length` must be positive.
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;
     let base = p.floor();
@@ -347,7 +348,8 @@ pub fn outer_extent(shell: &SyntheticMesh, gum_area: f64) -> SyntheticMesh {
     out
 }
 
-/// Identical analytic surfaces at two triangle densities; returns `[sparse, dense]` with `spec.grid` and `spec.remesh_offset` replaced for each mesh.
+/// Identical analytic surfaces at two triangle densities; returns `[sparse, dense]`
+/// built from `spec` with `grid` and `remesh_offset` replaced for each mesh.
 pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     let sparse = arch::ArchSpec {
         grid: [32, 8],

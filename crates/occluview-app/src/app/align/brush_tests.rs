@@ -7,7 +7,7 @@ use occluview_core::Vertex;
 use crate::align::brush::AlignBrush;
 use crate::align::markings::MARKED_OUT_COLOR;
 use crate::align::state::AlignOverlay;
-use crate::app::align::test_support::candidate_result;
+use crate::app::align::test_support::{app_with_a_landed_fit, candidate_result};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 
@@ -430,5 +430,19 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
         app.workspace.scenes[0].tools.align.worker.is_none(),
         "a stroke must never start a measurement: a worker here would mean \
          one was submitted"
+    );
+}
+
+#[test]
+fn a_mask_command_clears_rejected_pairs() {
+    let (mut app, _moving_id, _fixed_id) =
+        app_with_a_landed_fit("align-mask-clears-rejected");
+    app.workspace.scenes[0].tools.align.rejected = vec![0];
+    app.active_context()
+        .expect("live test scene")
+        .apply_align_mask_command(crate::align::markings::MaskCommand::FitNowhere);
+    assert!(
+        app.workspace.scenes[0].tools.align.rejected.is_empty(),
+        "outlier marks of a fit revoked by a mask change must go"
     );
 }

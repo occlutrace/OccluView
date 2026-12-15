@@ -2,7 +2,8 @@
 
 use occluview_core::{Scene, SceneMesh};
 
-use super::checkpoint_bytes;
+use super::undo::checkpoint_bytes;
+use super::face_selection::is_selectable;
 use super::gesture::SelectGesture;
 use super::state::{EditModeState, LayerKey};
 use super::{EditModeController, EditSessionStartFailure};
@@ -13,11 +14,7 @@ impl EditModeController {
     /// or when the history cannot hold the baseline, which `take_session_start_failure` reports.
     pub(crate) fn begin_face_selection(&mut self, layer: &SceneMesh, scene: &Scene) -> bool {
         self.session_start_failure = None;
-        if self.is_busy()
-            || !layer.visible
-            || layer.mesh.is_point_cloud()
-            || layer.mesh.triangle_count() == 0
-        {
+        if self.is_busy() || !is_selectable(layer) {
             return false;
         }
         if self.selections.ensure_for_entry(layer).is_none() {

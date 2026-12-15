@@ -50,14 +50,15 @@ use crate::app::workspace::id::SceneKey;
 
 pub(crate) use face_selection::ScreenPolygonSelectionRequest;
 use face_selection_set::FaceSelectionSet;
+pub(crate) use face_selection_set::VisibleFaceSelection;
 use gesture::SelectGesture;
 use state::EditModeState;
 pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 #[cfg(test)]
 pub(in crate::edit_mode) use state::LayerKey;
-pub(in crate::edit_mode) use undo::checkpoint_bytes;
 pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
 
+/// Why begin_face_selection could not open an edit session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum EditSessionStartFailure {
     /// The shared history could not retain the baseline required by Cancel.
@@ -138,10 +139,12 @@ impl EditModeController {
         token
     }
 
+    /// Whether lasso capture is armed.
     pub(crate) fn lasso_armed(&self) -> bool {
         matches!(self.gesture, SelectGesture::Lasso)
     }
 
+    /// Whether a click selects a connected component rather than one face.
     pub(crate) fn object_mode(&self) -> bool {
         matches!(self.gesture, SelectGesture::Object)
     }
@@ -172,14 +175,17 @@ impl EditModeController {
         true
     }
 
+    /// Whether region selection includes back-facing and degenerate triangles.
     pub(crate) fn through_mesh(&self) -> bool {
         self.through_mesh
     }
 
+    /// Layer of the open edit session, or None when no session is open.
     pub(crate) fn session_layer_id(&self) -> Option<SceneMeshId> {
         self.session_layer_id
     }
 
+    /// Whether an edit session is open with its Cancel baseline stored.
     pub(crate) fn has_active_session(&self) -> bool {
         self.edit_checkpoint.is_some()
     }
@@ -189,7 +195,7 @@ impl EditModeController {
         self.session_start_failure.take()
     }
 
-    /// Toggle the surface/through-mesh mode. Returns true when changed.
+    /// Set the through-mesh mode; true when changed.
     pub(crate) fn set_through_mesh(&mut self, through_mesh: bool) -> bool {
         if self.through_mesh == through_mesh {
             return false;
@@ -198,6 +204,7 @@ impl EditModeController {
         true
     }
 
+    /// Top Undo or Redo step in this controller's history scope.
     pub(crate) fn next_history_step(&self, direction: HistoryDirection) -> Option<HistoryStepInfo> {
         self.history
             .borrow()

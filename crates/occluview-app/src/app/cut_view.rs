@@ -7,7 +7,7 @@ use super::{pick_scene_hit, CutTool, Scene, SceneContext};
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::cut_overlay;
 use crate::cut::section_view::SectionMainView;
-use crate::measure::measure_tool::{self, ThicknessProbe, ThicknessReading};
+use crate::measure::tool::{self, ThicknessProbe, ThicknessReading};
 use glam::Vec3;
 use occluview_mesh_edit::scene::SceneSection;
 use std::sync::Arc;
@@ -307,7 +307,7 @@ impl SceneContext<'_> {
                         crate::i18n::message_id!("measure-thickness"),
                         &[(
                             "len",
-                            measure_tool::format_length(
+                            tool::format_length(
                                 f64::from(probe.thickness_mm),
                                 self.persistence.settings.unit_display,
                                 self.ui.locale.number_format(),

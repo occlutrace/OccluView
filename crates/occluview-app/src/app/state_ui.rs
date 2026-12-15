@@ -1,5 +1,5 @@
-//! UI-owned state: dialogs, transient presentation, and the status line; input routing
-//! gates on `modal_dialog_open` rather than listing dialogs.
+//! UI-owned state: dialogs, transient presentation, and the status line.
+//! Input routing asks `modal_dialog_open`, which reads the `OpenDialogs` snapshot.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -71,8 +71,8 @@ pub(super) struct SceneUiState {
     /// The empty-viewport card was clicked: open the native Open dialog once.
     pub(super) open_dialog_requested: bool,
     pub(super) status_message: Option<String>,
-    pub(super) status_message_since: Option<Instant>,
-    pub(super) status_message_snapshot: Option<String>,
+    status_message_since: Option<Instant>,
+    status_message_snapshot: Option<String>,
     pub(super) repair_report: crate::repair_report::RepairReportDialog,
     pub(super) viewport_secondary_gesture_moved_since_press: bool,
     /// The viewport response the context menu was requested on, and whether it opens.
@@ -129,6 +129,7 @@ impl SceneUiState {
         );
     }
 
+    /// Start the four-second lifetime when a different message appears; clear it when expired and repaint until then.
     pub(super) fn expire_status_message(&mut self, ctx: &egui::Context) {
         const STATUS_MESSAGE_TTL: std::time::Duration = std::time::Duration::from_secs(4);
         let now = Instant::now();
@@ -192,7 +193,8 @@ impl UiState {
         self.foreground_dialog_open() || self.information_dialog.is_open() || self.scene_report_open
     }
 
-    /// A decision dialog takes precedence over informational content.
+    /// Whether a decision dialog is open: workspace modal, close guard, parked
+    /// replace prompt, or app error. Informational dialogs yield to these.
     pub(super) fn foreground_dialog_open(&self) -> bool {
         if self.workspace_modal_open {
             return true;

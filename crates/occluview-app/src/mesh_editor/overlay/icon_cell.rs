@@ -2,7 +2,8 @@
 
 use eframe::egui::{self, FontId, Pos2, Rect, Response, Sense, Ui, Vec2};
 
-use crate::ui::icons::AppIcon;
+use crate::ui::accessibility::button;
+use crate::ui::icons::{paint, AppIcon};
 use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 /// Draw one icon-over-caption cell and return its response.
@@ -24,52 +25,31 @@ pub(super) fn icon_button(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
+    let tokens = ui_theme::ThemeTokens::from_ui(ui);
 
     let fg = if !enabled {
         ui.visuals().weak_text_color()
     } else if active {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        tokens.accent()
     } else {
         ui.visuals().widgets.inactive.fg_stroke.color
     };
 
     let painter = ui.painter();
     if active {
-        painter.rect_filled(
-            rect,
-            RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui)
-                .accent()
-                .gamma_multiply(0.20),
-        );
+        painter.rect_filled(rect, RADIUS_CELL, tokens.accent().gamma_multiply(0.20));
         painter.rect_stroke(
             rect,
             RADIUS_CELL,
-            egui::Stroke::new(
-                1.2_f32,
-                ui_theme::ThemeTokens::from_ui(ui)
-                    .accent()
-                    .gamma_multiply(0.90),
-            ),
+            egui::Stroke::new(1.2_f32, tokens.accent().gamma_multiply(0.90)),
             egui::StrokeKind::Middle,
         );
     } else if enabled && response.hovered() {
-        painter.rect_filled(
-            rect,
-            RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui)
-                .accent()
-                .gamma_multiply(0.12),
-        );
+        painter.rect_filled(rect, RADIUS_CELL, tokens.accent().gamma_multiply(0.12));
         painter.rect_stroke(
             rect,
             RADIUS_CELL,
-            egui::Stroke::new(
-                1.0_f32,
-                ui_theme::ThemeTokens::from_ui(ui)
-                    .accent()
-                    .gamma_multiply(0.30),
-            ),
+            egui::Stroke::new(1.0_f32, tokens.accent().gamma_multiply(0.30)),
             egui::StrokeKind::Middle,
         );
     }
@@ -79,7 +59,7 @@ pub(super) fn icon_button(
     let icon_side = (rect.width().min(rect.height() - caption_h) - 8.0).clamp(14.0, 24.0);
     let icon_center = Pos2::new(rect.center().x, rect.top() + 4.0 + icon_side * 0.5);
     let icon_rect = Rect::from_center_size(icon_center, Vec2::splat(icon_side));
-    crate::ui::icons::paint(painter, icon_rect, icon, fg);
+    paint(painter, icon_rect, icon, fg);
 
     let galley = painter.layout(
         label.to_owned(),
@@ -97,11 +77,11 @@ pub(super) fn icon_button(
         painter.rect_stroke(
             rect.shrink(1.0),
             RADIUS_CELL,
-            egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.5_f32, tokens.accent()),
             egui::StrokeKind::Inside,
         );
     }
-    crate::ui::accessibility::button(&response, label, enabled, Some(active));
+    button(&response, label, enabled, Some(active));
     response.on_hover_text(tooltip)
 }
 

@@ -10,14 +10,15 @@ use crate::{DeviationMap, Validity};
 /// Neighbor-averaging passes; each pass reaches one triangle-edge ring farther.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Copy of `map` with coincident positions welded and each finite measured value averaged
-/// with its finite measured triangle-edge neighbors for [`DISPLAY_PASSES`] passes; unmeasured or non-finite values are kept.
+/// Copy of `map` with coincident positions welded and each finite measured value averaged with
+/// its finite measured triangle-edge neighbors for [`DISPLAY_PASSES`] passes; unmeasured or
+/// non-finite values are kept, `validity` is copied unchanged; an empty mesh or length mismatch returns a plain copy.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy of `map`, or `None` when `cancel` fires; an empty mesh or a length mismatch returns a plain copy.
+/// Softened copy of `map`, or `None` when `cancel` fires; an empty mesh or a length mismatch returns a plain copy. `validity` is copied unchanged.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,

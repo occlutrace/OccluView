@@ -9,9 +9,8 @@ use occluview_align::{
 use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
-use crate::align::state::AlignOverlay;
 use super::pose_mutation::{stage_layer_pose, PoseMutation};
-use crate::align::state::FittedAlignment;
+use crate::align::state::{AlignOverlay, FittedAlignment};
 use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
 use crate::i18n::{message_id, MessageId};
 
@@ -78,7 +77,7 @@ impl SceneContext<'_> {
             self.tools.align.rejected.clear();
             self.tools.align.settings.show_deviation = false;
             if self.tools.align.overlay == AlignOverlay::Map {
-                self.clear_deviation_overlay();
+                self.clear_align_overlay();
             }
             self.tools.align.status = Some(
                 self.ui
@@ -163,7 +162,7 @@ impl SceneContext<'_> {
                 if matches!(rejection, AlignFailure::MeasurementUnobservable) {
                     // The map belongs to a measurement this refusal invalidated.
                     self.tools.align.settings.show_deviation = false;
-                    self.clear_deviation_overlay();
+                    self.clear_align_overlay();
                 }
                 let (key, a, b) = align_failure_parts(rejection);
                 self.tools.align.status = Some(
@@ -229,7 +228,7 @@ impl SceneContext<'_> {
         self.tools.align.settings.scale_mm = scale_mm;
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -239,7 +238,7 @@ impl SceneContext<'_> {
         };
         if seen.is_none() {
             self.tools.align.settings.show_deviation = false;
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -251,7 +250,7 @@ impl SceneContext<'_> {
             // The colors must cover the live moving layer exactly; a mismatch leaves the map down.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -284,7 +283,7 @@ impl SceneContext<'_> {
     pub(super) fn hide_align_map(&mut self) {
         self.tools.align.settings.show_deviation = false;
         self.abandon_align_jobs();
-        self.clear_deviation_overlay();
+        self.clear_align_overlay();
     }
 
     /// Drop the landed fit, shown map, and jobs for `reason`; operator markings stay.
@@ -297,7 +296,7 @@ impl SceneContext<'_> {
         if self.tools.align.overlay != AlignOverlay::Map {
             return;
         }
-        self.clear_deviation_overlay();
+        self.clear_align_overlay();
         self.tools.align.status = Some(self.ui.locale.tr_with(
             message_id!("align-status-remeasure"),
             &[("reason", reason)],
@@ -323,7 +322,7 @@ impl SceneContext<'_> {
             || self.align_overlay_is_up()
             || !self.tools.align.ghosted.is_empty();
         if had_derived_overlay {
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -414,10 +413,6 @@ fn fit_rejection_parts(rejection: FitRejection) -> (MessageId, String, String) {
 #[cfg(test)]
 #[path = "authority_tests.rs"]
 mod authority_tests;
-
-#[cfg(test)]
-#[path = "pose_tests.rs"]
-mod pose_tests;
 
 #[cfg(test)]
 #[path = "results_tests.rs"]

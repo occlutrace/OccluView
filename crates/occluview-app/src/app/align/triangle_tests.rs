@@ -1,6 +1,5 @@
-#![expect(clippy::expect_used, reason = "Test meshes expect construction to succeed.")]
-
 use glam::Vec3;
+
 use occluview_core::{Mesh, SceneMesh, Vertex};
 
 #[test]

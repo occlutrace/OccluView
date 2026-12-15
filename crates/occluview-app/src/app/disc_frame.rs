@@ -49,7 +49,8 @@ pub(super) fn triangle_world_normal(
     Some(Vec3::from(world).normalize_or(Vec3::Y))
 }
 
-/// Principal-axis frame for the follow orientation, or `None` to use the local normal.
+/// Principal-axis frame for the follow orientation; `None` when the mesh has
+/// no cached principal frame or a transformed axis is degenerate.
 pub(super) fn world_arch_frame(entry: &SceneMesh) -> Option<ArchFrame> {
     let local = entry.mesh.principal_frame_cached()?;
     let centroid = entry.transform.transform_point3(local.centroid);
@@ -100,7 +101,8 @@ pub(super) struct DiscViewGeometry {
     pub(super) ray_origin: Vec3,
 }
 
-/// Camera basis and ray origin; with no pointer the ray starts at the eye.
+/// Camera basis and ray origin. Without a pointer ray from the viewport, the ray
+/// origin is the camera eye.
 pub(super) fn disc_view_geometry(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -120,7 +122,8 @@ pub(super) fn disc_view_geometry(
     }
 }
 
-/// Where a planted disc sits on screen, and how wide it looks there.
+/// Projected screen center and screen-space radius of `pose`; `None` center and
+/// zero radius when `pose` is absent.
 pub(super) fn disc_screen_placement(
     camera: &Camera,
     viewport_rect: egui::Rect,

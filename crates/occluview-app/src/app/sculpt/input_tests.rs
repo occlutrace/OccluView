@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use super::input::{collect_sculpt_pointer_events, SculptPointerEvent};
+use super::input::{collect_sculpt_pointer_events, modifier_flags, SculptPointerEvent};
 
 #[test]
 fn raw_pointer_moves_keep_modifier_changes_in_event_order() {
@@ -70,4 +70,19 @@ fn non_primary_button_events_are_ignored() {
         collect_sculpt_pointer_events(&events, egui::Modifiers::NONE, egui::Modifiers::NONE)
             .is_empty()
     );
+}
+
+#[test]
+fn modifier_flags_fold_command_into_the_second_flag() {
+    let shift_command = egui::Modifiers {
+        shift: true,
+        command: true,
+        ..Default::default()
+    };
+    let command_only = egui::Modifiers {
+        command: true,
+        ..Default::default()
+    };
+    assert_eq!(modifier_flags(shift_command), (true, true));
+    assert_eq!(modifier_flags(command_only), (false, true));
 }

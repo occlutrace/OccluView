@@ -11,7 +11,7 @@ use super::settings::popup::{settings_popup_id, show_settings_toolbar_toggle};
 use super::state_tool::ViewportTool;
 use super::{SceneContext, OPEN_DIALOG_EXTENSIONS};
 use crate::ui::toolbar_toggle::{toolbar_toggle, toolbar_toggle_width, ToolbarToggle};
-use crate::measure::measure_tool::{self, MeasureMode};
+use crate::measure::tool::{self, MeasureMode};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
@@ -98,7 +98,7 @@ impl SceneContext<'_> {
         let can_switch_tools = !self.document.edit_mode.is_busy() && !self.tools.sculpt.is_busy();
         let can_cut = self.can_render_cut_view() && can_switch_tools;
         let has_pickable_layer = self.has_measurable_layer();
-        let can_measure = measure_tool::measure_menu_enabled(has_pickable_layer, !can_switch_tools);
+        let can_measure = tool::measure_menu_enabled(has_pickable_layer, !can_switch_tools);
         let can_edit_mesh = has_pickable_layer;
         let mut actions = ToolbarActions::default();
         if !self.ui.modal_dialog_open() && !ctx.egui_wants_keyboard_input() {
@@ -446,7 +446,7 @@ impl SceneContext<'_> {
             self.render.invalidation.overlay_tools_changed();
         }
         if let Some(clicked) = actions.toggle_measure {
-            let (next, disable_cut) = measure_tool::apply_menu_toggle(
+            let (next, disable_cut) = tool::apply_menu_toggle(
                 self.tools.measure.mode(),
                 self.tools.cut_view.is_active(),
                 clicked,

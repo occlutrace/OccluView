@@ -1,13 +1,15 @@
 //! Seeded SplitMix64 state and noise specification for registration tests.
 
-/// Gaussian vertex displacement parameters: standard deviation, stream seed, and optional spatial correlation length.
+/// Gaussian vertex displacement parameters: standard deviation, seed, and
+/// optional spatial correlation length.
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseSpec {
     /// Standard deviation in millimeters.
     pub sigma_mm: f64,
-    /// Stream seed; seed and mesh reproduce the field.
+    /// Seed for the sample stream or correlated lattice; the same spec and mesh
+    /// reproduce the same displacement field.
     pub seed: u64,
-    /// Correlation length in mm; `None` draws each vertex independently.
+    /// Positive correlation length in millimeters; `None` draws each vertex independently.
     pub correlation_mm: Option<f64>,
 }
 

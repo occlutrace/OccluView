@@ -1,5 +1,3 @@
-#![allow(clippy::expect_used)]
-
 use eframe::egui;
 
 use glam::Vec3;

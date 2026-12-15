@@ -1,12 +1,12 @@
 //! Ruler and wall-thickness measurement state.
 //!
-//! Geometry and state only; [`crate::measure::measure_ruler`] draws the segments.
+//! Geometry and state only; [`crate::measure::ruler`] draws the segments.
 
 use glam::Vec3;
 
 use crate::app_settings::UnitDisplay;
 use crate::i18n::catalog::NumberFormat;
-use crate::measure::measure_ruler::{
+use crate::measure::ruler::{
     self, LinePlacement, Ruler, RulerEnd, RulerSegment,
 };
 
@@ -125,7 +125,7 @@ impl MeasureTool {
         line_end(base, placement)?;
         let segments = self.ruler_segments();
         let base_segment = segments.get(base)?;
-        Some(measure_ruler::onto_line(
+        Some(ruler::onto_line(
             from,
             base_segment,
             base,
@@ -135,7 +135,7 @@ impl MeasureTool {
 
     /// Every completed ruler resolved to world endpoints, index-aligned with the stored rulers.
     pub(crate) fn ruler_segments(&self) -> Vec<RulerSegment> {
-        measure_ruler::resolve_rulers(&self.rulers)
+        ruler::resolve_rulers(&self.rulers)
     }
 
     pub(crate) fn ruler_count(&self) -> usize {

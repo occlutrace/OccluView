@@ -30,6 +30,9 @@ pub(super) fn stage_layer_pose(
     let Some(index) = scene.meshes().iter().position(|layer| layer.id() == moving) else {
         return PoseMutation::Refused;
     };
+    if history.is_busy() {
+        return PoseMutation::Refused;
+    }
     if scene.meshes()[index].transform == pose {
         return PoseMutation::Unchanged;
     }
@@ -41,3 +44,7 @@ pub(super) fn stage_layer_pose(
     let _ = history.finish_scene_edit_success(token, &next);
     PoseMutation::Changed(next)
 }
+
+#[cfg(test)]
+#[path = "pose_tests.rs"]
+mod pose_tests;

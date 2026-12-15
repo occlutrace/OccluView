@@ -56,7 +56,10 @@ pub(crate) enum AlignPanelAction {
 }
 
 /// One frame of window state; the mutable fields carry the operator's edits back.
-#[expect(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "One frame of panel state carries the independent flags the window shows."
+)]
 pub(crate) struct AlignPanelView<'a> {
     pub(crate) tool: &'a AlignTool,
     pub(crate) layer_count: usize,
@@ -107,10 +110,7 @@ pub(crate) fn show(
         window = window.current_pos(default_pos);
     }
     window.show(ctx, |ui| {
-        ui.set_min_width(WINDOW_WIDTH - 24.0);
-        ui.set_width(WINDOW_WIDTH - 24.0);
-        ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
-        ui.style_mut().animation_time = 0.05;
+        prepare_window_body(ui, WINDOW_WIDTH);
         action = ui_theme::window_contents(ui, viewport_rect.height(), |ui| body(ui, view, locale));
     });
     action
@@ -143,6 +143,13 @@ fn panel_default_pos(viewport: egui::Rect, layer_count: usize) -> egui::Pos2 {
     egui::pos2(left, top.min(viewport.bottom() - 40.0))
 }
 
+fn prepare_window_body(ui: &mut egui::Ui, width: f32) {
+    ui.set_min_width(width - 24.0);
+    ui.set_width(width - 24.0);
+    ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
+    ui.style_mut().animation_time = 0.05;
+}
+
 /// The window body: the open tab, then the commit row both tabs share.
 fn body(
     ui: &mut egui::Ui,
@@ -154,7 +161,7 @@ fn body(
     if *view.tab != AlignTab::Automatically {
         *view.excluding = false;
     }
-    // The Manually tab draws no arrows, so a pending point cannot be completed there.
+    // Only the Automatically tab places landmarks.
     *view.drop_pending = *view.tab != AlignTab::Automatically && view.tool.pending().is_some();
     ui.add_space(4.0);
 
@@ -262,7 +269,10 @@ fn automatic_tab(
 }
 
 /// The Manually tab: the three drag constraints and the history buttons.
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The manual tab needs the constraint, history flags, enabled and locale."
+)]
 fn manual_tab(
     ui: &mut egui::Ui,
     constraint: &mut DragConstraint,
@@ -516,7 +526,10 @@ fn commit(
 }
 
 /// A full-width fit button: glyph, then label.
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "A fit button takes its layout, glyph, label and state."
+)]
 fn fit_button(
     ui: &mut egui::Ui,
     width: f32,

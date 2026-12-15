@@ -1,5 +1,3 @@
-#![allow(clippy::expect_used)]
-
 use epaint_default_fonts::{HACK_REGULAR, NOTO_EMOJI_REGULAR, UBUNTU_LIGHT};
 use skrifa::charmap::Charmap;
 

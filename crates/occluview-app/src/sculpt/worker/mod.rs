@@ -67,7 +67,7 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
 }
 
 /// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
-#[allow(clippy::float_cmp)]
+#[expect(clippy::float_cmp, reason = "Brush samples are compared for exact field equality.")]
 fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
         && a.tip == b.tip
@@ -80,7 +80,7 @@ fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.clip_plane == b.clip_plane
 }
 
-/// Whether two samples coalesce: origins within 1e-3 mm and a direction dot product of at least 1 - 1e-6; zero directions do not match.
+/// Whether two rays match: origins within 1e-3 mm and normalized directions with a dot product of at least 1 - 1e-6; zero directions do not match.
 fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
@@ -318,7 +318,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue a break in the swept pointer path; `true` when queued or a no-op on a running queue.
+    /// Queue a break in the swept pointer path; `true` when queued, already last, or no stroke is open.
     pub(crate) fn try_break_ray_path(&self) -> bool {
         self.queue.push_break_path()
     }
@@ -354,7 +354,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue the commit of the open stroke; `true` when queued or a no-op on a running queue.
+    /// Queue the commit of the open stroke; `true` when no stroke is open or the marker is queued.
     pub(crate) fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
@@ -523,5 +523,4 @@ impl Drop for SculptWorker {
 }
 
 #[cfg(test)]
-#[path = "worker_tests.rs"]
 mod tests;

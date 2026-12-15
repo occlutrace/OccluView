@@ -90,7 +90,7 @@ impl PlaneSystem {
         for _ in 0..DAMPING_TRIES {
             let mut damped = self.matrix;
             for (index, row) in damped.iter_mut().enumerate() {
-                // Diagonal load: `damping` times the diagonal, floored at 1e-12 of the weight.
+                // Diagonal load: `damping` times the diagonal, with the diagonal floored at `weight * 1e-12`.
                 row[index] += damping * row[index].max(self.weight * 1e-12);
             }
             if let Some(found) = solve_symmetric(&damped, &self.gradient) {
@@ -281,6 +281,14 @@ mod tests {
             solve_symmetric(&matrix, &[1.0, 1.0]).is_none(),
             "an indefinite matrix has no Cholesky solution"
         );
+    }
+
+    #[test]
+    fn solve_symmetric_reads_only_the_lower_triangle() {
+        let matrix = [[2.0, f64::NAN], [1.0, 2.0]];
+        let solution = solve_symmetric(&matrix, &[3.0, 3.0]).unwrap();
+        assert!((solution[0] - 1.0).abs() < 1e-12);
+        assert!((solution[1] - 1.0).abs() < 1e-12);
     }
 
     #[test]

@@ -102,6 +102,13 @@ fn set_all_and_invert_are_exact_opposites() {
 }
 
 #[test]
+fn set_all_false_includes_every_vertex() {
+    let mut mask = vec![EXCLUDED; 4];
+    set_all(&mut mask, false);
+    assert_eq!(mask, vec![INCLUDED; 4]);
+}
+
+#[test]
 fn a_short_mask_leaves_the_rest_of_the_mesh_alone() {
     let positions = line(10);
     let mut mask = vec![INCLUDED; 3];
@@ -290,4 +297,11 @@ fn inverting_a_mixed_mask_swaps_both_states() {
     assert_eq!(mask, [EXCLUDED, INCLUDED, EXCLUDED, INCLUDED]);
     invert(&mut mask);
     assert_eq!(mask, [INCLUDED, EXCLUDED, INCLUDED, EXCLUDED]);
+}
+
+#[test]
+fn inverting_treats_every_nonzero_byte_as_excluded() {
+    let mut mask = [2_u8, INCLUDED, 255, EXCLUDED];
+    invert(&mut mask);
+    assert_eq!(mask, [INCLUDED, EXCLUDED, INCLUDED, INCLUDED]);
 }

@@ -1,5 +1,6 @@
-use eframe::egui_wgpu::wgpu;
 use std::sync::OnceLock;
+
+use eframe::egui_wgpu::wgpu;
 
 static GRAPHICS: OnceLock<String> = OnceLock::new();
 

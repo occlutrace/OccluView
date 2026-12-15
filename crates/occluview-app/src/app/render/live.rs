@@ -45,7 +45,7 @@ impl SceneContext<'_> {
                     self.render.invalidation.consume_live_scene();
                 }
                 let repush_deviation =
-                    (rebuilt && restore_deviation) || self.tools.align.deviation_push_pending;
+                    (rebuilt && restore_deviation) || self.tools.align.overlay_push_pending;
                 if self.render.invalidation.live_overlay_stale() {
                     if selection_overlay_visible {
                         let overlay = selection_overlay_for_scene(scene, &self.document.edit_mode);
@@ -81,7 +81,7 @@ impl SceneContext<'_> {
         }
         if repush_deviation {
             // A failed push leaves the request pending for the next frame that can write it.
-            self.tools.align.deviation_push_pending = !self.push_deviation_colors();
+            self.tools.align.overlay_push_pending = !self.push_overlay_colors();
         }
     }
 

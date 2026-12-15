@@ -1,13 +1,14 @@
 #![allow(clippy::expect_used, clippy::panic)]
 //! Fixtures shared by the edit-mode tests.
 
+use std::f32::consts::TAU;
+
 use glam::Vec3;
 use occluview_core::{
     Camera, CameraProjection, Mesh, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex,
 };
 
-use super::face_selection::FaceSelectionState;
-use super::ScreenPolygonSelectionRequest;
+use super::face_selection::{FaceSelectionState, ScreenPolygonSelectionRequest};
 
 pub(super) fn pick_hit(
     layer_index: usize,
@@ -106,7 +107,7 @@ fn circular_lasso(point_count: u32, radius: f32) -> Vec<egui::Pos2> {
     (0..point_count)
         .map(|i| {
             let theta =
-                std::f32::consts::TAU * (f32::from(u16::try_from(i).unwrap_or(0)) / point_count_f);
+                TAU * (f32::from(u16::try_from(i).unwrap_or(0)) / point_count_f);
             egui::pos2(
                 center.x + radius * theta.cos(),
                 center.y + radius * theta.sin(),
