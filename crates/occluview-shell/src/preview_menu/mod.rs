@@ -2,9 +2,6 @@
 
 mod icons;
 
-#[cfg(test)]
-mod dib;
-
 pub(crate) use icons::PreviewMenuIcon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

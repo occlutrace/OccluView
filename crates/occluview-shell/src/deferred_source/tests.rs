@@ -1,7 +1,8 @@
-use super::DeferredSource;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
+
+use super::DeferredSource;
 
 #[test]
 fn initialize_stream_stages_lazy_source_without_path_metadata() {
