@@ -7,6 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use glam::{Affine3A, DVec3, Vec3};
+
 use occluview_core::test_support::{coarse_ridge_mesh, quad_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
@@ -452,16 +453,16 @@ fn a_pending_topology_delta_leaves_the_worker_token_frozen() {
     assert!(worker.live_geometry().expect("live geometry").0.len() > 4);
 }
 
+fn open_queued_stroke(worker: &SculptWorker) {
+    let Ok(mut state) = worker.queue.state.lock() else {
+        panic!("worker queue state");
+    };
+    state.next_stroke_id = state.next_stroke_id.wrapping_add(1);
+    state.open_stroke = Some(state.next_stroke_id);
+}
+
 #[test]
 fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
-    let open_queued_stroke = |worker: &SculptWorker| {
-        let Ok(mut state) = worker.queue.state.lock() else {
-            panic!("worker queue state");
-        };
-        state.next_stroke_id = state.next_stroke_id.wrapping_add(1);
-        state.open_stroke = Some(state.next_stroke_id);
-    };
-
     let mut session = session_for(&quad_mesh(Some("worker-test")).expect("test mesh"));
     session.dirty_stroke = true;
     session.stroke_start_mesh = None;
@@ -487,6 +488,32 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
         wait_for_error(&worker),
         Some(SculptFailure::VertexCountChanged),
         "a shadow with the wrong shape must be reported, not committed"
+    );
+    assert_no_further_output(&worker);
+}
+
+#[test]
+fn finish_with_a_poisoned_pick_lock_publishes_no_completion_and_stops_the_worker() {
+    let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
+    let mut session = session_for(&mesh);
+    session.dirty_stroke = true;
+    session.stroke_start_mesh = Some(Arc::new(mesh));
+    let worker = SculptWorker::spawn(session);
+    let pick = Arc::clone(&worker.state.pick);
+    let poison = thread::spawn(move || {
+        let _guard = pick.write().expect("pick lock");
+        panic!("test poison");
+    });
+    assert!(poison.join().is_err());
+    open_queued_stroke(&worker);
+    assert!(worker.finish_stroke());
+    assert_eq!(
+        wait_for_error(&worker),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
+    assert!(
+        worker.take_completion().is_none(),
+        "a poisoned pick state must not publish a completion"
     );
     assert_no_further_output(&worker);
 }
