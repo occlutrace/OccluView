@@ -3,6 +3,7 @@
 use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
+
 use occluview_geometry::{
     CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE, TipStamp,
 };

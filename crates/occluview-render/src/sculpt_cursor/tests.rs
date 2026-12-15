@@ -208,6 +208,25 @@ fn tool_geometry_is_open_and_uses_bounded_static_buffers() {
     assert!(indices
         .iter()
         .all(|&index| (index as usize) < vertices.len()));
+    for vertex in &vertices {
+        let radius = vertex.position[0].hypot(vertex.position[1]);
+        assert!(
+            (radius - 1.0).abs() < 1e-6,
+            "vertex outside the unit ring: {vertex:?}"
+        );
+        assert!(
+            vertex.position[2] == 0.0 || vertex.position[2] == 1.0,
+            "vertex outside the two open ring levels: {vertex:?}"
+        );
+    }
+    assert_eq!(
+        vertices.iter().filter(|v| v.position[2] == 0.0).count(),
+        32 * 2
+    );
+    assert_eq!(
+        vertices.iter().filter(|v| v.position[2] == 1.0).count(),
+        32 * 2
+    );
 }
 
 #[test]

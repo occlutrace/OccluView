@@ -206,6 +206,12 @@ impl GpuTexture {
         if tex.width == 0 || tex.height == 0 {
             return Self::fallback(renderer, device, queue);
         }
+        let expected = (tex.width as usize)
+            .checked_mul(tex.height as usize)
+            .and_then(|pixels| pixels.checked_mul(4));
+        if expected != Some(tex.rgba.len()) {
+            return Self::fallback(renderer, device, queue);
+        }
         let fitted = fit_to_device(tex, device.limits().max_texture_dimension_2d);
         let tex = fitted.as_ref().unwrap_or(tex);
 
@@ -348,6 +354,28 @@ mod tests {
             renderer.take_gpu_error(),
             None,
             "a zero-sized texture must not create a zero-sized GPU texture"
+        );
+        drop(gpu);
+    }
+
+    #[test]
+    fn an_upload_with_a_mismatched_pixel_buffer_uses_the_fallback() {
+        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+        let renderer = pollster::block_on(crate::Renderer::new_headless(
+            wgpu::TextureFormat::Rgba8Unorm,
+        ))
+        .expect("a headless renderer");
+        let texture = occluview_core::MeshTexture {
+            width: 4,
+            height: 4,
+            rgba: Vec::new(),
+        };
+        let gpu =
+            super::GpuTexture::upload(&renderer, renderer.device(), renderer.queue(), &texture);
+        assert_eq!(
+            renderer.take_gpu_error(),
+            None,
+            "a mismatched texture buffer must take the fallback without a GPU error"
         );
         drop(gpu);
     }
