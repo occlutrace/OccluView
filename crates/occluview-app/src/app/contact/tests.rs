@@ -565,7 +565,6 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
         .clone();
     let scene_ptr = Arc::as_ptr(&scene);
 
-    // The menu's own handle stays alive as `show_layers_overlay` holds it.
     let index = 0usize;
     let layer_id = first;
     let request = LayerContextRequest {

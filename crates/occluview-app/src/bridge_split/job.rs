@@ -193,9 +193,9 @@ fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Handle to one worker mailbox: at most one pending preview, which the newest
-/// submit replaces; `MAX_ACTIVE_BRIDGE_JOBS` jobs run at once on their own threads,
-/// and the newest finished result is latched for `poll`.
+/// Handle to one worker mailbox: at most one pending preview, replaced by the
+/// newest submit; the scheduler admits at most `MAX_ACTIVE_BRIDGE_JOBS` jobs at
+/// once, and only the current preview's result is latched for `poll`.
 pub(crate) struct BridgeSplitWorker {
     scheduler: Arc<BridgeSplitScheduler>,
     mailbox: Arc<WorkerMailbox>,
@@ -222,8 +222,8 @@ impl BridgeSplitWorker {
         Self::spawn_with_compute(compute)
     }
 
-    /// Worker with a caller-supplied preview step; `spawn` supplies the Bridge
-    /// Split kernel and the mesh warm-up.
+    /// Worker with a caller-supplied preview step and a `warm_bvh` warm-up;
+    /// `spawn` supplies the Bridge Split kernel.
     pub(super) fn spawn_with_compute<F>(compute: F) -> Self
     where
         F: Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync + 'static,
@@ -264,7 +264,7 @@ impl BridgeSplitWorker {
     }
 
     /// Queue picking-tree warming through the same bounded scheduler as previews.
-    pub(crate) fn warm_source(
+    pub(super) fn warm_source(
         &self,
         mesh: Arc<Mesh>,
         guard: BridgeSplitWarmGuard,
@@ -330,7 +330,7 @@ impl BridgeSplitWorker {
     }
 
     /// Replace the pending preview with `input`; `Err` when the warm-up for its target failed.
-    pub(crate) fn submit(
+    pub(super) fn submit(
         &mut self,
         input: BridgeSplitJobInput,
     ) -> Result<(), BridgeSplitToolError> {
@@ -368,7 +368,7 @@ impl BridgeSplitWorker {
     }
 
     /// Invalidate the current session; queued work is discarded, a running job keeps its slot.
-    pub(crate) fn cancel(&mut self) {
+    pub(super) fn cancel(&mut self) {
         let mut scheduler = lock_recover(&self.scheduler.state);
         lock_recover(&self.mailbox.state).clear_session();
         remove_ready(&mut scheduler, self.mailbox.id);
@@ -378,8 +378,8 @@ impl BridgeSplitWorker {
         invoke_wakes(wakes);
     }
 
-    /// Take the latched preview result; empty when no job finished since the last call.
-    pub(crate) fn poll(&mut self) -> Vec<BridgeSplitJobOutput> {
+    /// Take the latched result of the current preview, if one is waiting.
+    pub(super) fn poll(&mut self) -> Vec<BridgeSplitJobOutput> {
         lock_recover(&self.mailbox.state)
             .output
             .take()
