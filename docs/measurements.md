@@ -15,9 +15,11 @@ Undo step; other scenes remain independent. The layer's translation and
 original import bounds are preserved; the geometry scales about the layer
 origin. Undo restores the previous interpretation and scale, and repeating a
 confirmation does not apply it twice.
+
 An operator decision is recorded separately from format-declared certainty. The
 layer list marks each layer whose units are unresolved, and its context menu
 offers millimeters or meters.
+
 Exported STL/PLY/OBJ geometry has the layer's current transform baked in,
 including any confirmed unit scale; these formats record no unit, so a re-import
 reads the coordinates as millimeters.
