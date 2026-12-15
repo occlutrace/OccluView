@@ -8,7 +8,6 @@ use crate::{
 
 use super::{FillInputCounts, FillLoopStats, FillRun};
 
-/// Result that preserves every input buffer and reports the run's counts.
 pub(super) fn unchanged_fill_result(
     mesh: &MeshEditBuffers,
     counts: FillInputCounts,
@@ -33,7 +32,6 @@ pub(super) fn unchanged_fill_result(
     }
 }
 
-/// One [`MeshEditWarning::DegenerateGeometry`] per border, oversize or damaged skip.
 fn skipped_loop_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     vec![
         MeshEditWarning::DegenerateGeometry;
@@ -41,7 +39,6 @@ fn skipped_loop_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     ]
 }
 
-/// Assemble the result; normals are skipped when the filler already left them current.
 pub(super) fn finalize_fill_result(
     topology: MeshTopology,
     filled: FillRun,

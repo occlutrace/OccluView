@@ -2,8 +2,7 @@ use glam::{DMat3, DVec3};
 
 use super::{RobustCsgError, RobustMesh};
 
-/// Apply a column-major affine transform, optionally reversing winding.
-/// Fails when a transformed position is not finite.
+/// Apply a column-major affine transform, optionally reversing winding; fails on non-finite positions.
 pub(super) fn transform_mesh(
     mesh: &RobustMesh,
     transform: &[f64; 12],
@@ -42,9 +41,7 @@ pub(super) fn transform_mesh(
     Ok(RobustMesh { positions, indices })
 }
 
-/// Validate the placement and return the linear determinant; negative means mirrored.
-/// Refuses non-finite entries, singular matrices, non-finite inverses, and matrices whose max
-/// column length times the inverse's max column length is at least `1.0e10`.
+/// Return the linear determinant (negative means mirrored); rejects non-finite, singular, or ill-conditioned matrices.
 pub(super) fn checked_placement_determinant(transform: &[f64; 12]) -> Result<f64, RobustCsgError> {
     if transform.iter().any(|value| !value.is_finite()) {
         return Err(invalid_transform("matrix contains non-finite values"));

@@ -14,7 +14,7 @@ enum FaceKeep {
 
 /// Delete the selected faces and keep the rest.
 /// # Errors
-/// Validation errors for point clouds, malformed triangles, selection mismatch, or options.
+/// Validation errors for point clouds, malformed triangles, selection mismatch or options.
 pub fn delete_selected_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
@@ -25,7 +25,7 @@ pub fn delete_selected_faces(
 
 /// Keep only the selected faces.
 /// # Errors
-/// Validation errors for point clouds, malformed triangles, selection mismatch, or options.
+/// Validation errors for point clouds, malformed triangles, selection mismatch or options.
 pub fn crop_to_selected_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,

@@ -13,8 +13,6 @@ pub(super) enum FieldPlan {
 }
 
 impl FieldPlan {
-    /// Build a vertex plan, refusing a non-empty element with no scalar property.
-    /// The paired `ScalarType` is a value's type or a list's element type.
     pub(super) fn checked_vertex_plan(
         element: &Element,
         format: &'static str,
@@ -55,7 +53,6 @@ pub(super) fn uv_axis(name: &str) -> Option<usize> {
     }
 }
 
-/// Whether a vertex plan routes any property to texture coordinates.
 pub(super) fn has_texture_coordinates(plan: &[(FieldPlan, ScalarType)]) -> bool {
     plan.iter()
         .any(|(field, _)| matches!(field, FieldPlan::Uv(_)))
@@ -73,7 +70,7 @@ fn route(name: &str) -> FieldPlan {
         "green" | "g" => FieldPlan::Color(1),
         "blue" | "b" => FieldPlan::Color(2),
         "alpha" | "a" => FieldPlan::Color(3),
-        // `u`/`v` are not mapped: they clash with vertex letter names in some files.
+        // `u`/`v` clash with vertex letter names in some files.
         _ => uv_axis(name).map_or(FieldPlan::Skip, FieldPlan::Uv),
     }
 }

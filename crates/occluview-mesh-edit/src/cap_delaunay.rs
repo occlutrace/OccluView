@@ -8,7 +8,6 @@ pub(super) fn apex_of(triangle: [usize; 3], u: usize, v: usize) -> Option<usize>
         .find(|&vertex| vertex != u && vertex != v)
 }
 
-/// `triangle` with `edge.1` replaced by `new_apex` and `edge.0` kept; unchanged when `edge.1` is absent.
 pub(super) fn replace_edge_apex(
     triangle: [usize; 3],
     edge: (usize, usize),
@@ -24,7 +23,7 @@ pub(super) fn replace_edge_apex(
     result
 }
 
-/// Twice the signed area of `triangle` in `uv`; positive for counterclockwise winding.
+/// Twice the signed `uv` area of `triangle`; positive counterclockwise.
 pub(super) fn double_signed_area(uv: &[Vec2], triangle: [usize; 3]) -> f32 {
     let [a, b, c] = triangle.map(|index| uv[index]);
     (b - a).perp_dot(c - a)
@@ -36,7 +35,7 @@ pub(super) enum CircleVerdict {
     Tie,
 }
 
-/// Circumcircle verdict for `query` against `tri_a`, `tri_b`, `tri_c` in unit-scale 2D; `Tie` in the relative band; a degenerate triangle returns `Outside`.
+/// Circumcircle verdict for `query` in unit-scale 2D; `Tie` in the relative band, degenerate `Outside`.
 pub(super) fn circumcircle_verdict(
     tri_a: Vec2,
     tri_b: Vec2,
@@ -64,7 +63,7 @@ pub(super) fn circumcircle_verdict(
     }
 }
 
-/// Project quad ring `u -> apex1 -> v -> apex2` onto its tangent plane and normalize; `[u, v, apex1, apex2]`, or `None` if degenerate.
+/// Project the quad ring onto its tangent plane as `[u, v, apex1, apex2]`; `None` if degenerate.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,
@@ -106,7 +105,7 @@ pub(super) fn quad_from_positions(
     normalized_quad([project(pu), project(pv), project(pa1), project(pa2)])
 }
 
-/// Translate `points[0]` to the origin and divide by the largest extent; `None` when the extent is not positive and finite or a point is not finite.
+/// Translate `points[0]` to the origin and divide by the largest extent; `None` if degenerate.
 pub(super) fn normalized_quad(points: [Vec2; 4]) -> Option<[Vec2; 4]> {
     let origin = points[0];
     let extent = points

@@ -11,12 +11,10 @@ const LIVE_RESPACE_SETTLED_SHARE: f64 = 0.02;
 const LIVE_RESPACE_VERTEX_SETTLED_SHARE: f64 = 0.05;
 
 impl SculptSession {
-    /// Whether live remeshing may run: armed, stroke journal under cap, footprint non-empty.
     pub(super) fn live_topology_open(&self) -> bool {
         self.remesh_armed && self.topo_budget_open && !self.region_points.is_empty()
     }
 
-    /// Split, collapse and flip the footprint under the per-dab budget, then respace it.
     pub(super) fn isotropic_cycle(&mut self, dab: &Dab, policy: &RemeshPolicy, target: f64) {
         if !self.live_topology_open() || !(target > 0.0) {
             return;
@@ -53,7 +51,6 @@ impl SculptSession {
         self.topo_budget_open = bytes < policy.max_journal_bytes_per_stroke as u64;
     }
 
-    /// Refresh brush normals for the touched groups and neighbors; `topo_touched` stays set.
     fn refresh_remesh_brush_normals(&mut self) {
         if self.topo_touched.is_empty() {
             return;
@@ -65,7 +62,7 @@ impl SculptSession {
         self.topo_touched = touched;
     }
 
-    /// Respace the footprint, landing each accepted vertex on the star it replaces.
+    /// Respace the footprint, landing each accepted vertex on its replacement star.
     #[allow(clippy::too_many_lines)]
     fn respace_dab(&mut self, target_mm: f64, tolerance: f64, journal: &mut TopoJournal) {
         if self.region_points.is_empty() {

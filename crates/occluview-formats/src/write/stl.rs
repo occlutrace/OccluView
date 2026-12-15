@@ -82,8 +82,7 @@ fn mesh_vertex_position(mesh: &Mesh, index: u32) -> Result<glam::Vec3, FormatErr
     Ok(glam::Vec3::from_array(vertex.position))
 }
 
-/// Facet normal; degenerate or non-finite input returns +Z. The cross product and
-/// normalization run in f64 so coordinates near `f32::MAX` do not overflow.
+/// Facet normal; degenerate or non-finite input returns +Z.
 fn triangle_normal(a: glam::Vec3, b: glam::Vec3, c: glam::Vec3) -> glam::Vec3 {
     let a = a.as_dvec3();
     let normal = (b.as_dvec3() - a).cross(c.as_dvec3() - a);

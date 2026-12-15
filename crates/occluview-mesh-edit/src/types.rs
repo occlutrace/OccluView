@@ -25,7 +25,6 @@ impl EditVertex {
 /// Connectivity model of an edit payload.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshTopology {
-    /// Indexed triangles, three indices per face.
     #[default]
     TriangleMesh,
     PointCloud,
@@ -127,7 +126,6 @@ impl FaceSelection {
         Self { selected_faces }
     }
 
-    /// Borrow the raw mask.
     #[must_use]
     pub fn as_slice(&self) -> &[bool] {
         &self.selected_faces

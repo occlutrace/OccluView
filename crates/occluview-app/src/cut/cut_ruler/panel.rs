@@ -7,7 +7,6 @@ use super::model::{CutRuler, SliceBasis, SliceCam, SlicePlaneMap};
 use crate::cut::cut_geometry::snap_to_contour;
 use crate::{cut::probe_section, ui::ui_theme};
 
-/// Square so both axes share one mm-per-pixel scale.
 const MAX_IMAGE_SIDE_PX: f32 = 300.0;
 const IMAGE_SIDE_VIEWPORT_FRACTION: f32 = 0.40;
 const MIN_IMAGE_SIDE_PX: f32 = 170.0;
@@ -19,7 +18,6 @@ const PANEL_MARGIN_PX: f32 = 14.0;
 const PANEL_BOTTOM_GAP_PX: f32 = 16.0;
 
 const SECTION_LINE_PX: f32 = 1.5;
-/// Magnet snap radius in panel pixels, constant on screen.
 const SNAP_RADIUS_PX: f32 = 8.0;
 
 /// Whether the panel draws contours or the shaded slice.
@@ -72,7 +70,6 @@ struct PanelGesture {
     consumed: bool,
 }
 
-/// Inputs one click needs to place a measurement.
 struct RulerPlacement<'a> {
     cam: SliceCam,
     measure_mode: SliceMeasureMode,
@@ -83,12 +80,9 @@ struct RulerPlacement<'a> {
 /// The docked panel rect, or `None` when it cannot fit clear of the chrome.
 pub(crate) fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect> {
     let chrome_h = PANEL_HEADER_PX + PANEL_FOOTER_PX + PANEL_PAD_PX * 2.0;
-    // Painter and pointer adapter share this rect, so they cannot drift.
     let top_reserve = viewport_rect.top()
         + crate::viewer::axis_gizmo::AXIS_GIZMO_LIFT_RESERVE_PX.max(CHROME_GAP_PX);
-    // Budget from the bottom edge: `top_reserve` already includes the top offset.
     let side_by_height = viewport_rect.bottom() - PANEL_BOTTOM_GAP_PX - chrome_h - top_reserve;
-    // Keep clear of the bottom-left status pill.
     let pill_right = crate::ui::app_chrome::status_overlay_rect(viewport_rect).right();
     let side_by_width =
         viewport_rect.right() - PANEL_MARGIN_PX - PANEL_PAD_PX * 2.0 - (pill_right + CHROME_GAP_PX);
@@ -192,7 +186,6 @@ where
     out.magnet = header.magnet;
     out.command = header.command;
 
-    // Interaction first, so a pan can shift the drawn view the same frame.
     let placement = RulerPlacement {
         cam,
         measure_mode: render.measure_mode,
@@ -262,7 +255,6 @@ struct HeaderOut {
     command: SectionPanelCommand,
 }
 
-/// Draw the header toggles and return their resolved state.
 fn draw_section_header(
     ui: &mut egui::Ui,
     panel_rect: egui::Rect,
@@ -370,7 +362,6 @@ fn draw_close_button(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> 
     (close_hovered, close_clicked)
 }
 
-/// Drag pans, left-click places a point, a near-static right-click clears.
 fn handle_panel_gesture(
     ui: &mut egui::Ui,
     image_rect: egui::Rect,
@@ -386,7 +377,6 @@ fn handle_panel_gesture(
     );
     let mut pan_delta = Vec3::ZERO;
     let mut panned = false;
-    // egui clears `press_origin` on release, so park the press position here.
     let rmb_press_id = ui.id().with("cut-section-ruler-rmb-press");
     if ui.input(|input| input.pointer.button_pressed(egui::PointerButton::Secondary)) {
         if let Some(press) = ui.input(|input| input.pointer.latest_pos()) {
@@ -428,7 +418,6 @@ fn handle_panel_gesture(
     }
 }
 
-/// Apply one click for the active measuring mode.
 fn place_measurement(
     click: egui::Pos2,
     map: &SlicePlaneMap,
@@ -455,7 +444,6 @@ fn place_measurement(
     }
 }
 
-/// Nearest contour point within [`SNAP_RADIUS_PX`] when the magnet is on, else the plane point.
 fn place_point_world(
     click: egui::Pos2,
     magnet: bool,
@@ -477,7 +465,6 @@ fn place_point_world(
     map.panel_to_world(click)
 }
 
-/// World-space contour segments, including each closed polyline's wrap edge.
 fn section_segments(section: &SceneSection) -> Vec<(Vec3, Vec3)> {
     let mut segments = Vec::new();
     for layer in &section.per_layer {
@@ -513,7 +500,6 @@ fn draw_slice_texture(
     true
 }
 
-/// Draw contour polylines through `map`, tinted per layer.
 fn draw_section_lines<F>(
     painter: &egui::Painter,
     map: &SlicePlaneMap,
@@ -565,7 +551,6 @@ fn draw_empty_state(
     );
 }
 
-/// Measuring hint pinned to the panel's bottom edge.
 fn draw_section_footer(
     painter: &egui::Painter,
     panel_rect: egui::Rect,

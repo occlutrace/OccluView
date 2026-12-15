@@ -2,7 +2,6 @@
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
-// Numeric kernel: f64 geometry, mixed integer widths, exact-zero and NaN comparisons.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -12,7 +11,6 @@
     clippy::float_cmp,
     clippy::neg_cmp_op_on_partial_ord
 )]
-// Style: `use super::*`, short geometry names, boolean-heavy records, tuple signatures.
 #![allow(
     clippy::wildcard_imports,
     clippy::similar_names,

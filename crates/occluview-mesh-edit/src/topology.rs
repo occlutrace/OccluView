@@ -2,7 +2,6 @@
 
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Weld key: exact position bits and sRGBA color.
 type SoupWeldKey = ([u32; 3], [u8; 4]);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -29,7 +28,6 @@ impl CanonicalTopology {
     }
 }
 
-/// Identity canonicalization: the existing indices with nothing merged.
 pub(crate) fn indexed_topology(mesh: &MeshEditBuffers) -> CanonicalTopology {
     CanonicalTopology {
         indices: mesh.indices.clone(),
@@ -61,7 +59,7 @@ fn topology_weld_key(vertex: &EditVertex, policy: TopologyWeldPolicy) -> Topolog
     }
 }
 
-/// Map vertices to weld-key representatives and rewrite the indices; errors on an out-of-range index.
+/// Map vertices to weld-key representatives and rewrite indices; errors on out-of-range indices.
 pub(crate) fn canonical_topology(
     mesh: &MeshEditBuffers,
     policy: TopologyWeldPolicy,
@@ -120,7 +118,7 @@ pub(crate) fn canonical_topology(
     })
 }
 
-/// Rewrite an STL-style soup's indices; duplicates stay unreferenced and `None` means nothing merged.
+/// Rewrite an STL soup's indices without dropping duplicates; `None` if nothing merged.
 pub(crate) fn weld_soup_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<Option<MeshEditBuffers>, MeshEditError> {

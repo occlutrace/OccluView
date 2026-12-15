@@ -26,7 +26,6 @@ fn plane_barycentric(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
 }
 
 impl SculptSession {
-    /// Material point under `target` for `group`, clamped to the nearest star face.
     pub(super) fn star_material(&self, group: u32, target: DVec3) -> Option<DVec3> {
         let mut best: Option<(f64, [u32; 3], [f64; 3])> = None;
         for &triangle in self.topology.incident_triangles(group) {
@@ -54,7 +53,6 @@ impl SculptSession {
         material.is_finite().then_some(material)
     }
 
-    /// Move every member of `group` to `material`, journaling the first move per stroke.
     pub(super) fn set_group_material(
         &mut self,
         journal: &mut TopoJournal,
@@ -99,7 +97,6 @@ impl SculptSession {
         }
     }
 
-    /// Write a history step's material points back (before for undo, after for redo).
     pub(super) fn restore_material(&mut self, journal: &TopoJournal, redo: bool) {
         let live = self.verts.len() / 3;
         for edit in &journal.material {
@@ -110,7 +107,7 @@ impl SculptSession {
             let value = if redo { edit.after } else { edit.before };
             self.reference_verts[vertex * 3..vertex * 3 + 3].copy_from_slice(&value);
         }
-        // A restored point invalidates every wall reading, so clear the memo.
+        // Restored points can change wall readings; clear the memo.
         self.reference_wall_mm.fill(f32::NAN);
     }
 }

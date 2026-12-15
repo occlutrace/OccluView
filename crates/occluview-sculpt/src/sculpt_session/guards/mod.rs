@@ -8,14 +8,13 @@ mod layer;
 mod step;
 mod triangle;
 
-/// Smallest doubled-area share of a reference face that a face may keep.
+/// Smallest doubled-area share of a reference face a face may keep.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 
-/// Doubled-area floor in mm squared; below it a face counts as unpaintable and may not shrink.
+/// Doubled-area floor in mm squared; below it a face is unpaintable and may not shrink.
 pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 
 impl SculptSession {
-    /// Pre-dab position of `group` in millimeters; live position when not snapshotted.
     pub(super) fn pre_group(&self, group: u32) -> DVec3 {
         if self.snapshot_stamp[group as usize] == self.snapshot_generation {
             let p = self.pre_pos[group as usize];
@@ -68,7 +67,7 @@ impl SculptSession {
     }
 }
 
-/// Doubled-area rounding error from `f32` storage, in mm squared, for both measures.
+/// Doubled-area rounding error from `f32` storage, in mm squared.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

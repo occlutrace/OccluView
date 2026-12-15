@@ -1,9 +1,4 @@
-//! Contact readings for one viewport: open and close a pair, keep the reading
-//! in step with the scene, submit measurements, and turn answers into per-layer
-//! paint sources. The reading's state and worker live in `crate::contact`.
-//!
-//! The strip, details popover, and pointer readout live in `bar`, `details`, and
-//! `hover`.
+//! Contact readings for one viewport: state sync, measurement jobs, and paint sources.
 
 mod bar;
 mod details;
@@ -81,7 +76,6 @@ impl SceneContext<'_> {
 
     fn begin_contacts_from_layer(&mut self, scene: &Scene, layer: SceneMeshId) -> bool {
         let Some(antagonist) = crate::contact::antagonist_for(scene, layer) else {
-            // The scene may have changed since the menu was drawn.
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
@@ -89,7 +83,6 @@ impl SceneContext<'_> {
             );
             return false;
         };
-        // Contact and deviation overlays are mutually exclusive.
         if self.tools.align.settings.show_deviation
             || !matches!(
                 self.tools.align.overlay,
@@ -114,12 +107,10 @@ impl SceneContext<'_> {
         if let Some(worker) = self.tools.contacts.worker() {
             worker.bump_generation();
         }
-        // Re-prepare layers without the contact fields.
         self.mark_scene_materials_changed();
         ctx.request_repaint();
     }
 
-    /// Change the patch rule; stored fields are dropped and the reading is measured again.
     fn set_contacts_flatten_patches(&mut self, next: bool) {
         if !self.tools.contacts.set_flatten_patches(next) {
             return;
@@ -164,7 +155,6 @@ impl SceneContext<'_> {
                 .status_override(ContactStatus::AntagonistUnusable);
             return;
         }
-        // Clear a stale unusable status before deciding on a new measurement.
         if self.tools.contacts.clear_status_override() {
             ctx.request_repaint();
         }
@@ -175,7 +165,6 @@ impl SceneContext<'_> {
         if !self.tools.contacts.needs_measurement(keys) {
             return;
         }
-        // Remove stale fields before submitting the replacement measurement.
         let had_measurement = self.tools.contacts.measured_keys().is_some();
         if had_measurement {
             self.tools.contacts.drop_fields();
@@ -303,8 +292,6 @@ impl SceneContext<'_> {
         self.release_a_reading_whose_worker_died(worker_failed, ctx);
     }
 
-    /// Applies one completion. Returns whether it changed the reading; false when it
-    /// belongs to no live request.
     fn apply_contacts_completion(&mut self, completion: ContactCompletion) -> bool {
         let Some(request) = self
             .tools
@@ -357,8 +344,7 @@ impl SceneContext<'_> {
                     antagonist_field,
                     stats,
                 ) {
-                    // A hand drag refuses matching measurements; release this
-                    // answer or its request stays in flight.
+                    // A hand drag refuses matching measurements; drop this answer.
                     self.tools
                         .contacts
                         .mark_answer_dropped(request.request_id, request.keys);
@@ -431,7 +417,6 @@ impl SceneContext<'_> {
             .collect()
     }
 
-    /// Per-layer uniform and contact paint source for `entry`.
     fn prepared_layer_paint(
         &self,
         entry: &SceneMesh,
@@ -448,7 +433,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Length unit for contact readouts, following the ruler and scale bar.
 fn contact_length_unit(unit: UnitDisplay) -> ContactLengthUnit {
     match unit {
         UnitDisplay::Millimeters => ContactLengthUnit::Millimeters,
@@ -512,7 +496,6 @@ fn field_texel_width(field: Option<&ContactLayerField>) -> u32 {
     field.map_or(CONTACT_FIELD_TEXTURE_WIDTH, |field| field.texels.width)
 }
 
-/// Pack one field. `texture_limit` is the granted `max_texture_dimension_2d`.
 fn pack_contact_field(values: &[f32], texture_limit: u32) -> Option<Arc<ContactFieldTexels>> {
     let width = crate::contact::contact_field_width(values.len(), texture_limit)?;
     let packed = occluview_contact::pack_field_texels(values, width);

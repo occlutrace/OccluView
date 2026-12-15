@@ -1,5 +1,4 @@
-//! Orient triangles per connected component: BFS propagation, majority-area flip,
-//! then flip closed components with negative signed volume to face outward.
+//! Orient triangles per connected component and flip closed ones outward by signed volume.
 
 use std::collections::VecDeque;
 
@@ -47,7 +46,6 @@ pub(super) fn run(
     }
 }
 
-/// BFS from `seed`, flipping neighbors that would traverse a shared edge the same way.
 fn propagate_orientation(
     mesh: &MeshEditBuffers,
     incidence: &[EdgeIncidence],
@@ -109,8 +107,6 @@ fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -
     closed
 }
 
-/// Six times the signed volume about the origin with `flip` applied; negative for
-/// an inward-facing closed component.
 fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
     let mut six_volume = 0.0_f64;
     for &triangle in members {
