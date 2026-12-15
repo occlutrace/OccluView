@@ -6,8 +6,8 @@ Small, focused changes are easiest to review.
 
 Pull requests run the checks in `.github/workflows/pr.yml`: formatting for the
 workspace and the fuzz crate, clippy with all features, the workspace and doc
-tests, documentation with warnings denied, dependency policy, and the layer-rank
-check.
+tests, documentation with warnings denied, the script tests, dependency policy,
+and the layer-rank check.
 
 The same commands are available for a local verification run:
 
@@ -25,14 +25,20 @@ python3 scripts/check-layer-ranks.py
 The script tests run from the repository root and need no Rust toolchain:
 
 ```bash
-bash scripts/tests/test-report-shell-pin.sh
-python3 -m unittest discover --start-directory scripts/tests --verbose
+python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
+for test in scripts/tests/test-*.sh; do
+  status=0
+  bash "$test" || status=$?
+  if [[ $status -ne 0 && $status -ne 77 ]]; then exit "$status"; fi
+done
 ```
+This runs `test-build-deb-reproducible.sh`, `test-gen-third-party.sh`, `test-report-shell-pin.sh`, and `test-test-linux.sh`.
 
 The `Manual verification` GitHub Actions workflow is started on demand. It is
 not a pull-request or release gate and adds Windows and macOS checks, parser
 fuzz smoke tests, and package builds. The minimum supported Rust version is
-pinned in `rust-toolchain.toml`.
+`rust-version` in `Cargo.toml`; `rust-toolchain.toml` pins the matching
+toolchain.
 
 Headless render tests need a usable adapter: Lavapipe on Linux, WARP on Windows,
 and Metal on the macOS lane. A lane without one reports a skip as described under
@@ -89,14 +95,20 @@ ownership, or a failure that is not visible at the call site.
 // A click the axis gizmo snapped on never doubles as a measure anchor.
 // Normals transform by the inverse transpose; a placement may carry scale.
 // Area stays in mm²; depth follows the operator's unit preference.
-// The deferred retry has no other wake-up.
 ```
 
 Do not restate the next statement, narrate a change, or argue for a design.
 
 ## Unsafe code
 
-Most crates are `#![forbid(unsafe_code)]`. A crate with an FFI boundary uses `#![deny(unsafe_code)]` and relaxes the lint only in the boundary module or function, with a comment naming that boundary; `occluview-shell` and `occluview-thumbnail` deny unsafe code outside tests. Every `unsafe` block carries a `SAFETY:` comment that states the invariant that makes the call sound. Treat these as review requirements; the current workspace does not automatically check every crate gate or `SAFETY:` comment.
+Most crates are `#![forbid(unsafe_code)]`. A crate with an FFI boundary uses
+`#![deny(unsafe_code)]` and relaxes the lint only in the boundary module or
+function, with a comment naming that boundary; `occluview-shell` denies unsafe
+code at the crate root outside tests and re-enables it in its COM, registration,
+and diagnostic-log modules; `occluview-thumbnail` denies it in its library.
+Every `unsafe` block must carry a `SAFETY:` comment that states the invariant
+that makes the call sound. Treat these as review requirements; the current
+workspace does not automatically check every crate gate or `SAFETY:` comment.
 
 ## Logging
 
@@ -189,9 +201,10 @@ the implementation or its checks.
 
 ## Releases
 
-Bump the workspace version and tag `vX.Y.Z`. The release workflow builds and
-signs the distributable packages and publishes a short download list. Manual
-verification workflows are separate from packaging and are not release gates.
+Bump the workspace version and tag `vX.Y.Z`. The `Package` workflow builds and
+signs the distributable packages and publishes a short download list. The
+`Manual verification` workflow is separate from packaging and is not a release
+gate.
 Signing-key rotation is
 described in `SECURITY.md`.
 
@@ -215,7 +228,7 @@ package build does not establish clinical accuracy or operator acceptance.
 Patient scans stay out of the public repository.
 
 Every change to published runtime bytes requires a new patch version and tag;
-published releases are not replaced in place. The package workflow runs for a
+published releases are not replaced in place. The `Package` workflow runs for a
 tag push or a manual run started from that tag, and requires the tag to point at
 the exact source commit being packaged. It stages and checks the release assets
 as an unpublished draft before publishing. A failed upload remains a draft
