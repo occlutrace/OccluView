@@ -14,7 +14,7 @@ mod tests;
 mod layout_tests;
 
 pub(in crate::app) use bar::occupied_contact_bar_rect;
-pub(in crate::app) use details::contact_details_rect;
+pub(in crate::app) use details::occupied_contact_details_rect;
 
 use std::sync::Arc;
 

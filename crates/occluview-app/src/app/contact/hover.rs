@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use occluview_contact::{
-    format_contact_value_in, ContactLengthUnit, ContactReading, ContactReadingKind,
+    format_contact_value_in, ContactLengthUnit, ContactReading, ContactReadingKind, ContactScale,
 };
 
 use super::SceneContext;
@@ -37,7 +37,7 @@ impl SceneContext<'_> {
         // would name a value the operator cannot see.
         let over_panel = super::occupied_contact_bar_rect(ctx, self.scene_key)
             .is_some_and(|rect| rect.contains(pointer))
-            || super::contact_details_rect(ctx, self.scene_key)
+            || super::occupied_contact_details_rect(ctx, self.scene_key)
                 .is_some_and(|rect| rect.contains(pointer));
         if over_panel {
             return;
@@ -73,15 +73,11 @@ impl SceneContext<'_> {
         let Some((_, reading)) = read else {
             return;
         };
-        let scale = self.tools.contacts.scale();
         let signed = match reading.kind {
             ContactReadingKind::Gap => reading.magnitude_mm,
             ContactReadingKind::Penetration => -reading.magnitude_mm,
         };
-        let accent = scale.is_painted(signed).then(|| {
-            let [channel_r, channel_g, channel_b, _] = scale.color_at(signed);
-            egui::Color32::from_rgb(channel_r, channel_g, channel_b)
-        });
+        let accent = readout_accent(self.tools.contacts.scale(), signed);
         paint_readout(
             ui,
             Readout {
@@ -94,6 +90,11 @@ impl SceneContext<'_> {
             },
         );
     }
+}
+
+fn readout_accent(scale: ContactScale, signed_mm: f64) -> Option<egui::Color32> {
+    let [red, green, blue, alpha] = scale.color_at(signed_mm);
+    (alpha > 0).then(|| egui::Color32::from_rgb(red, green, blue))
 }
 
 struct Readout<'a> {
@@ -181,4 +182,25 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         galley,
         ui_theme::ThemeTokens::from_ui(ui).text(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use occluview_contact::TIGHTNESS;
+
+    #[test]
+    fn readout_accent_is_absent_at_the_unpainted_far_edge() {
+        let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
+        let far = TIGHTNESS.paint_far_mm;
+        assert_eq!(
+            scale.color_at(far)[3],
+            0,
+            "fixture: zero ramp alpha at the far edge"
+        );
+        assert!(
+            readout_accent(scale, far).is_none(),
+            "a value with zero ramp opacity must not paint a black swatch"
+        );
+    }
 }

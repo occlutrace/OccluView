@@ -7,7 +7,7 @@ use eframe::egui;
 use occluview_core::{Scene, SceneMesh};
 
 use super::bar::{LEGEND_MIN_WIDTH, contact_bar_legend_width, contact_bar_rect};
-use super::details::contact_details_rect;
+use super::details::occupied_contact_details_rect;
 use super::tests::{open_contacts_on, triangle};
 use crate::app::app_test_support::test_app;
 use crate::app::workspace::id::SceneKey;
@@ -73,7 +73,7 @@ fn details_rect_in_viewport(test_name: &str, viewport: egui::Rect) -> Option<egu
     )
     .drop_without_applying_deltas();
 
-    contact_details_rect(&ctx, SceneKey::INITIAL)
+    occupied_contact_details_rect(&ctx, SceneKey::INITIAL)
 }
 
 #[test]

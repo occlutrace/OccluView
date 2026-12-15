@@ -1,6 +1,6 @@
 use glam::{Affine3A, Vec3};
 use occluview_core::{SceneMesh, SceneMeshId};
-use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError};
+use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult};
 
 use super::job::BridgeSplitJobOutput;
 
@@ -46,14 +46,14 @@ impl BridgeSplitPose {
     }
 }
 
-/// Snapshot of a layer at session start; any change to id, topology, geometry,
+/// Snapshot of a layer; any change to id, topology, geometry,
 /// or transform stops the match, and the transform is compared by bit pattern.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BridgeSplitTarget {
     pub(crate) layer_id: SceneMeshId,
-    pub(crate) topology_id: u64,
-    pub(crate) geometry_id: u64,
-    pub(crate) transform: [u32; 12],
+    pub(super) topology_id: u64,
+    pub(super) geometry_id: u64,
+    pub(super) transform: [u32; 12],
 }
 
 impl BridgeSplitTarget {
@@ -70,8 +70,8 @@ impl BridgeSplitTarget {
 /// Identity of one preview request: session, generation, and target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BridgeSplitGuard {
-    pub(crate) session_id: u64,
-    pub(crate) generation: u64,
+    pub(super) session_id: u64,
+    pub(super) generation: u64,
     pub(crate) target: BridgeSplitTarget,
 }
 
@@ -85,8 +85,7 @@ pub(super) struct BridgeSplitWarmGuard {
 /// Why a preview or warm-up produced no result.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum BridgeSplitToolError {
-    /// The worker stopped, the job was cancelled, the job body panicked, a worker
-    /// lock was poisoned, or the target's warm-up failed.
+    /// The job body panicked, a worker lock was poisoned, or the target's warm-up failed.
     WorkerStopped,
     /// The layer transform cannot be used for editing.
     InvalidTransform { reason: String },
@@ -134,7 +133,7 @@ pub(crate) enum BridgeSplitMode {
 #[derive(Clone, Debug)]
 pub(crate) struct BridgeSplitPreview {
     pub(crate) guard: BridgeSplitGuard,
-    pub(crate) result: occluview_mesh_edit::CoreBridgeSplitResult,
+    pub(crate) result: CoreBridgeSplitResult,
 }
 
 /// One Bridge Split session: mode, planted pose, kerf, preview, and failure.
@@ -215,7 +214,7 @@ impl BridgeSplitSession {
     }
 
     /// Starts a session on `target` with a fresh id and generation 0.
-    pub(crate) fn start(&mut self, target: BridgeSplitTarget) {
+    pub(super) fn start(&mut self, target: BridgeSplitTarget) {
         self.session_id = next_nonzero_session_id(self.session_id);
         self.mode = BridgeSplitMode::Following;
         self.target = Some(target);

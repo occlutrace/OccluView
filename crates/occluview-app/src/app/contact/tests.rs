@@ -21,6 +21,8 @@ use crate::contact::worker::{ContactCompletion, ContactFailure, ContactOutcome, 
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::layers_overlay::LayerOverlayChanges;
 use crate::viewer::home_camera_for_scene;
+use super::bar::occupied_contact_bar_rect;
+use super::details::occupied_contact_details_rect;
 
 pub(super) fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(
@@ -177,7 +179,7 @@ fn an_answer_measured_before_the_scan_moved_is_not_applied() {
         "the hold clears them"
     );
 
-    deliver_answer(&app, request, ContactFailure::NoSurface);
+    deliver_measured_answer(&app, request);
     app.active_context()
         .expect("live test scene")
         .drain_contacts_worker(&ctx);
@@ -618,7 +620,6 @@ fn the_shader_is_told_the_width_the_field_was_packed_with() {
     let request = pending(&app);
 
     // A 7-texel-wide packed field, chosen to differ from `CONTACT_FIELD_TEXTURE_WIDTH`.
-    // `CONTACT_FIELD_TEXTURE_WIDTH` is the preferred width (`contact/packing.rs:1-2,18-20`), and `contact_field_width` widens past 1024 when the vertex count does not fit the granted texture limit rows.
     let texels =
         Arc::new(ContactFieldTexels::new(vec![0u8; 7 * 4], 7, 1).expect("a 7x1 packed field"));
     let subject_field = ContactLayerField {
@@ -803,9 +804,9 @@ fn hovering_the_reading_panels_paints_no_field_readout() {
     };
     frame(None).drop_without_applying_deltas();
     let scene_key = SceneKey::INITIAL;
-    let bar = super::occupied_contact_bar_rect(&ctx, scene_key)
+    let bar = occupied_contact_bar_rect(&ctx, scene_key)
         .expect("the strip publishes its rect");
-    let details = super::contact_details_rect(&ctx, scene_key)
+    let details = occupied_contact_details_rect(&ctx, scene_key)
         .expect("the popover publishes its rect");
 
     let over_strip = frame(Some(bar.center()));

@@ -115,7 +115,7 @@ impl SceneContext<'_> {
                     .contains(point))
                 || super::contact::occupied_contact_bar_rect(ctx, self.scene_key)
                     .is_some_and(|rect| rect.contains(point))
-                || super::contact::contact_details_rect(ctx, self.scene_key)
+                || super::contact::occupied_contact_details_rect(ctx, self.scene_key)
                     .is_some_and(|rect| rect.contains(point))
                 || ctx
                     .layer_id_at(point)
@@ -504,7 +504,7 @@ mod tests {
                             super::super::workspace::id::SceneKey::INITIAL,
                         )
                         .expect("bar drawn");
-                        let details = super::super::contact::contact_details_rect(
+                        let details = super::super::contact::occupied_contact_details_rect(
                             &ctx,
                             super::super::workspace::id::SceneKey::INITIAL,
                         )
@@ -521,7 +521,7 @@ mod tests {
                             .expect("live test scene")
                             .viewport_press_owned(&ctx, &response, details.center()));
                     } else {
-                        assert!(super::super::contact::contact_details_rect(
+                        assert!(super::super::contact::occupied_contact_details_rect(
                             &ctx,
                             super::super::workspace::id::SceneKey::INITIAL
                         )
