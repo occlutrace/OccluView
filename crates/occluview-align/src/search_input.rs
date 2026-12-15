@@ -23,9 +23,9 @@ pub enum NormalPolicy {
 /// Group of input scalars that validation names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputField {
-    /// Moving mesh vertex positions in mm.
+    /// Moving vertex positions, mm.
     MovingPositions,
-    /// Fixed mesh vertex positions in mm.
+    /// Fixed vertex positions, mm.
     FixedPositions,
     /// Moving `world_from_local` entries.
     MovingAffine,
@@ -50,8 +50,7 @@ pub enum AlignmentInputError {
     NonFinite {
         /// Group containing the scalar.
         field: InputField,
-        /// Offset within that field's scalar sequence, across all seeds or
-        /// landmarks.
+        /// Offset across all seeds or landmarks.
         index: usize,
     },
 }
@@ -72,8 +71,7 @@ pub enum RegionPolicy {
     /// Every unmasked triangle.
     #[default]
     AllEligible,
-    /// No reference ROI mask is part of the input, so this policy selects every
-    /// unmasked triangle like `AllEligible`.
+    /// Every unmasked triangle; no ROI mask is part of the input.
     ReferenceRoi,
 }
 
@@ -88,14 +86,12 @@ pub struct SearchSettings {
     pub top_k: usize,
     /// Which triangles may match.
     pub reference_regions: RegionPolicy,
-    /// Wall allowance including validation; the effective limit is the smaller
-    /// of this and `SearchControl`'s wall limit.
+    /// Wall allowance including validation, capped by `SearchControl`'s limit.
     pub wall_limit: Duration,
 }
 
 impl SearchSettings {
-    /// Settings for `profile` with the default normal and region policies, five
-    /// poses, and the wall allowance of that profile.
+    /// Settings for `profile`: default policies, five poses, profile wall allowance.
     pub fn for_profile(profile: SearchProfile) -> Self {
         Self {
             normal_policy: NormalPolicy::Match,

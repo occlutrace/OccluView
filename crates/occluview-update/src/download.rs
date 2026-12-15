@@ -14,8 +14,7 @@ use super::{
 };
 
 /// Fetch and verify the manifest; `Ok(None)` when current or newer.
-/// # Errors
-/// Returns [`UpdateError`] when the fetch, signature, schema or version check fails.
+/// # Errors: [`UpdateError`] when fetch, signature, schema or version check fails.
 pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>, UpdateError> {
     check_with(
         MANIFEST_URL,
@@ -25,10 +24,8 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
     )
 }
 
-/// Fetch and verify a manifest from explicit URLs and keys; one of `pubkeys` must
-/// verify the signature.
-/// # Errors
-/// Same failures as [`check_for_update`].
+/// Fetch and verify a manifest from explicit URLs and keys.
+/// # Errors: same as [`check_for_update`].
 pub fn check_with(
     manifest_url: &str,
     manifest_sig_url: &str,
@@ -68,9 +65,8 @@ pub fn check_with(
     }))
 }
 
-/// Download and verify the installer for `update` into `dest_dir`, using [`UPDATE_PUBKEYS`].
-/// # Errors
-/// See [`download_with`].
+/// Download and verify the installer into `dest_dir` with [`UPDATE_PUBKEYS`].
+/// # Errors: see [`download_with`].
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -79,11 +75,8 @@ pub fn download_update(
     download_with(update, UPDATE_PUBKEYS, dest_dir, progress)
 }
 
-/// Download and verify the installer for `update` into `dest_dir` with explicit keys;
-/// `progress` receives `(downloaded, announced_total)`, a hint that does not bound the transfer.
-/// # Errors
-/// A missing asset, unsafe directory, bad name, HTTP or transport failure, oversized body,
-/// IO failure, or failed hash or signature check.
+/// Download and verify the installer with explicit keys; `progress` gets `(downloaded, announced_total)`.
+/// # Errors: missing asset, unsafe directory, bad name, HTTP, oversized body, IO, hash or signature.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],
@@ -95,7 +88,6 @@ pub fn download_with(
         .as_ref()
         .ok_or(UpdateError::NoPlatformAsset)?;
 
-    // The artifact name is untrusted: one URL segment, never `.`, `..`, or a separator.
     let file_name = artifact
         .url
         .rsplit('/')
@@ -111,7 +103,6 @@ pub fn download_with(
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));
 
-    // A cleanup error is ignored; the next attempt truncates the same name.
     match stream_and_verify(
         response,
         &temp_path,
@@ -138,7 +129,6 @@ pub(super) struct ArtifactVerification<'a> {
     pub(super) max_bytes: u64,
 }
 
-/// Write the body to `temp_path`, then check its hash and signature.
 pub(super) fn stream_and_verify(
     response: ureq::http::Response<ureq::Body>,
     temp_path: &Path,
@@ -176,7 +166,7 @@ pub(super) fn stream_and_verify(
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Flush and sync so a delayed write error surfaces before the read-back.
+    // Sync so a delayed write error surfaces before the read-back.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);
@@ -204,7 +194,6 @@ pub(super) fn read_artifact(path: &Path, max_bytes: u64) -> Result<Vec<u8>, Upda
     Ok(bytes)
 }
 
-/// Create a missing download directory; on Unix, use mode `0o700` and refuse an unsafe existing one.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -248,7 +237,6 @@ fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
         .timeout_connect(Some(METADATA_TIMEOUT))
         .timeout_recv_response(Some(METADATA_TIMEOUT))
         .max_redirects(5)
-        // HTTPS only, including redirect hops.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
@@ -263,7 +251,6 @@ pub(super) fn artifact_agent() -> ureq::Agent {
     agent_with_timeout(ARTIFACT_TIMEOUT)
 }
 
-/// GET `url`, retrying once when the connection was reset or aborted.
 fn call_get(
     agent: &ureq::Agent,
     url: &str,
@@ -306,7 +293,6 @@ pub(super) fn fetch_bytes(
     Ok(bytes)
 }
 
-/// Parse a version string, tolerating a leading `v` and surrounding whitespace.
 pub(super) fn parse_version(raw: &str) -> Result<semver::Version, UpdateError> {
     let trimmed = raw.trim();
     semver::Version::parse(trimmed.strip_prefix('v').unwrap_or(trimmed))

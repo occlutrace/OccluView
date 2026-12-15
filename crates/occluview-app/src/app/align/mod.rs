@@ -30,8 +30,8 @@ use crate::i18n::message_id;
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
-    /// One frame of the tool; returns whether it consumed viewport input.
-    /// `suppress_click` consumes a press another overlay already claimed.
+    /// One frame of the tool; true when it consumed viewport input. `suppress_click`
+    /// consumes a press another overlay already claimed.
     pub(super) fn show_align_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -75,7 +75,6 @@ impl SceneContext<'_> {
         if self.handle_align_brush_wheel(response, ctx) {
             return true;
         }
-        // A right-click is an undo before the brush and the drag see it.
         if self.handle_align_undo_click(response, ctx) {
             return true;
         }
@@ -172,7 +171,7 @@ impl SceneContext<'_> {
         self.tools.align.constraint = DragConstraint::default();
     }
 
-    /// Display name of a live layer, or `None` when it is not in the scene.
+    /// Display name of a live layer, or `None` when absent.
     pub(super) fn layer_display_name(&self, layer: SceneMeshId) -> Option<String> {
         let scene = self.document.scene.as_ref()?;
         let index = scene
@@ -187,7 +186,6 @@ impl SceneContext<'_> {
         ))
     }
 
-    /// True while the Align Scans tool is armed.
     pub(super) fn align_active(&self) -> bool {
         self.tools.align.tool.is_armed()
     }
@@ -205,7 +203,7 @@ impl SceneContext<'_> {
         self.tools.align.tool.imply_pair(&eligible);
     }
 
-    /// Route one primary click onto a surface; true when the armed tool consumed it.
+    /// Route one primary click onto a surface; true when consumed.
     fn handle_align_click(
         &mut self,
         response: &egui::Response,
@@ -214,7 +212,6 @@ impl SceneContext<'_> {
         if !response.clicked_by(egui::PointerButton::Primary) {
             return false;
         }
-        // Only the Automatically tab places landmarks; the other tabs still consume the click.
         if self.tools.align.tab != AlignTab::Automatically {
             return true;
         }
@@ -225,7 +222,6 @@ impl SceneContext<'_> {
             return false;
         };
         let Some(hit) = pick_scene_hit(&camera, response.rect, pointer, &scene) else {
-            // An off-mesh click still belongs to the armed tool.
             return true;
         };
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
@@ -244,7 +240,6 @@ impl SceneContext<'_> {
         let point = AlignPoint {
             layer: hit.layer_id,
             local: inverse.transform_point3(hit.point),
-            // `triangle_normal` is already local.
             normal: triangle_normal(entry, hit.triangle_index),
         };
 
@@ -256,7 +251,6 @@ impl SceneContext<'_> {
             self.abandon_align_jobs();
             self.tools.align.rejected.clear();
         }
-        // A role swap invalidates exactly what the panel's swap button does.
         if self.tools.align.tool.take_role_swap() {
             self.adopt_swapped_roles(
                 self.ui
@@ -287,8 +281,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// A stationary right-click removes the last pending point or pair; returns whether it
-    /// consumed the click.
+    /// Stationary right-click removes the last pending point or pair; true when consumed.
     fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
@@ -301,7 +294,6 @@ impl SceneContext<'_> {
                 input.pointer.motion().unwrap_or(input.pointer.delta()),
             )
         });
-        // Track the gesture here too: a consumed click never reaches the camera path.
         if pressed {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
@@ -368,7 +360,7 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Measure, Vec::new());
     }
 
-    /// Whether a job of `kind` is still authorized; a measurement also needs a visible, authorized map.
+    /// Whether a job of `kind` is authorized; measurement also needs a visible, authorized map.
     fn align_measure_allowed(&self, kind: AlignJobKind) -> bool {
         kind != AlignJobKind::Measure
             || (self.alignment_measurement_ready() && self.tools.align.settings.show_deviation)
@@ -414,7 +406,6 @@ impl SceneContext<'_> {
         if !self.align_measure_allowed(kind) {
             return;
         }
-        // A failed worker is replaced first; only a failed spawn refuses this job.
         let worker_alive = !self.align_worker_mut().has_failed();
         if !worker_alive {
             return;
@@ -434,7 +425,6 @@ impl SceneContext<'_> {
         else {
             return;
         };
-        // A hidden scan cannot be fitted or measured; report it by name.
         if !moving.visible || !fixed.visible {
             let hidden = if moving.visible { fixed_id } else { moving_id };
             let name = self.layer_display_name(hidden).unwrap_or_else(|| {
@@ -461,12 +451,10 @@ impl SceneContext<'_> {
         let pose = rigid_pose.unwrap_or(Rigid::IDENTITY);
         let fit_key = self.current_fit_key();
 
-        // Geometry, not topology: a sculpt mints a fresh geometry id.
         let markings = &self.tools.align.markings;
         let geometry = &mut self.tools.align.geometry;
         let mask_revision = markings.revision();
         let moving_key = (moving.mesh.geometry_id(), transform_key(moving.transform));
-        // Markings are part of the fixed surface's identity.
         let fixed_key = SurfaceKey {
             geometry: fixed.mesh.geometry_id(),
             pose: transform_key(fixed.transform),
@@ -476,7 +464,6 @@ impl SceneContext<'_> {
         let moving_indices = geometry.indices(moving);
         let fixed_world_positions = geometry.world_positions(fixed);
         let fixed_indices = geometry.indices(fixed);
-        // A mask is used only when painted on this geometry at this vertex count.
         let moving_marked = mask_identity(moving);
         let fixed_marked = mask_identity(fixed);
         let stale = [
@@ -521,14 +508,12 @@ impl SceneContext<'_> {
             );
             return;
         }
-        // Accepted work schedules the next frame; nothing else polls the idle loop.
         self.ui.repaint_ctx.request_repaint();
         if kind != AlignJobKind::Measure {
             self.tools.align.pending_fit = fit_key;
             // The previous heatmap belongs to the previous fit.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
-            // Clear only a map overlay; the brush preview still applies.
             if self.tools.align.overlay == AlignOverlay::Map {
                 self.clear_align_overlay();
             }
@@ -557,7 +542,7 @@ impl SceneContext<'_> {
         });
     }
 
-    /// The align worker; a failed one refuses every job, so it is respawned.
+    /// The align worker; a failed one is respawned.
     fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools
@@ -566,7 +551,6 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(AlignWorker::has_failed)
         {
-            // Dropping it stops the thread and clears its queue.
             self.tools.align.worker = None;
         }
         let repaint_ctx = self.ui.repaint_ctx.clone();
@@ -577,12 +561,10 @@ impl SceneContext<'_> {
     }
 }
 
-/// The entry in `scene` whose layer id is `id`, or `None` when it is absent.
 pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
     scene.meshes().iter().find(|entry| entry.id() == id)
 }
 
-/// The geometry id and vertex count that key a painted mask.
 fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     MaskIdentity {
         geometry: entry.mesh.geometry_id(),
@@ -590,8 +572,7 @@ fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     }
 }
 
-/// The geometric normal of one triangle, in the layer's local frame. Falls back to +Z
-/// for an out-of-range index, a degenerate triangle, or a non-finite normal.
+/// Geometric normal of one triangle in the layer's local frame; +Z when invalid.
 fn triangle_normal(entry: &SceneMesh, triangle: usize) -> Vec3 {
     entry
         .mesh
@@ -603,7 +584,7 @@ fn to_dvec3(value: Vec3) -> DVec3 {
     DVec3::new(f64::from(value.x), f64::from(value.y), f64::from(value.z))
 }
 
-/// World form of a normal under a possibly scaled instance; zero when the result is zero or non-finite.
+/// World form of a normal under a potentially scaled instance; zero when the result is zero or non-finite.
 fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
     let world = Vec3::from(transform.matrix3.inverse().transpose() * Vec3A::from(local));
     world.normalize_or_zero()

@@ -6,8 +6,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
 
-/// Whether `bytes` starts with `solid`, followed by a space, newline, carriage return or tab,
-/// and its first 512 bytes hold no control byte other than ASCII whitespace.
+/// Whether `bytes` starts with `solid` and its first 512 bytes hold no non-whitespace control bytes.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -25,7 +24,7 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
         .all(|&b| !b.is_ascii_control() || b.is_ascii_whitespace())
 }
 
-/// Read an ASCII STL from `bytes`; the bytes must start with `solid`, with no BOM stripped.
+/// Read an ASCII STL from `bytes`; no BOM is stripped and the bytes must start with `solid`.
 /// # Errors
 /// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget estimate, or a mesh failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {

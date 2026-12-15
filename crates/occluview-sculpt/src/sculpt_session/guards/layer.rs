@@ -3,11 +3,9 @@ use glam::DVec3;
 use super::triangle::TriangleMeasure;
 use super::*;
 
-/// Maximum rollback retry waves before the fallback restores every proposal.
 const MAX_ROLLBACK_WAVES: usize = 24;
 
 impl SculptSession {
-    /// Fill `out` with the distinct faces incident to `groups`.
     fn touched_triangles(&mut self, groups: &[u32], out: &mut Vec<u32>) {
         out.clear();
         let epoch = self.next_tri_stamp();
@@ -21,7 +19,6 @@ impl SculptSession {
         }
     }
 
-    /// Fill `out` with the faces in `triangles` that fail the safety test for `mode`.
     fn unsafe_triangles(
         &self,
         triangles: &[u32],
@@ -56,7 +53,6 @@ impl SculptSession {
         );
     }
 
-    /// Fill `out` with the corners of `triangle` present in the pre-dab snapshot.
     fn snapshot_controls(&self, triangle: u32, out: &mut Vec<u32>) {
         out.clear();
         let Some(corners) = self.topology.triangle(triangle) else {
@@ -69,8 +65,7 @@ impl SculptSession {
         }
     }
 
-    /// Propagate rollback caps from `seeds` across snapshot neighbors: a neighbor
-    /// is capped at its parent's factor plus `ROLLBACK_FACTOR_STEP`, at most 1.
+    /// Cap snapshot neighbors at their parent's factor plus one step, at most 1.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
 
@@ -109,8 +104,7 @@ impl SculptSession {
         }
     }
 
-    /// Whether moved `triangle` fails the safety rules for `mode`; a missing face
-    /// or one whose three corners kept their coordinates is safe.
+    /// Whether moved `triangle` fails the safety rules for `mode`.
     fn layer_triangle_is_unsafe(&self, triangle: u32, mode: BrushMode) -> bool {
         let Some(corners) = self.topology.triangle(triangle) else {
             return false;
@@ -134,7 +128,7 @@ impl SculptSession {
                 !Self::triangle_editable_after_move_measured(pre, now)
             }
             BrushMode::Deposit => {
-                // Growth may elongate triangles until the remesh; keep winding and paintable area.
+                // Growth may elongate until remesh; keep winding and paintable area.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if now.double_area + tolerance
@@ -159,16 +153,14 @@ impl SculptSession {
                 false
             }
             BrushMode::Flatten => {
-                // Flatten bypasses this path; fail closed if it is ever routed here.
+                // Flatten bypasses this path; fail closed.
                 debug_assert!(false, "Flatten bypasses commit_even_layer");
                 true
             }
         }
     }
 
-    /// Commit `proposals` as full-dose `(group, target)` positions in millimeters;
-    /// unsafe corners back off through an edge-continuous taper, and after the
-    /// wave cap the proposals return to their pre-dab positions.
+    /// Commit `proposals`; unsafe corners back off through an edge-continuous taper.
     pub(in crate::sculpt_session) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],

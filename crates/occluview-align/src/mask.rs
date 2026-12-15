@@ -1,4 +1,4 @@
-//! Per-vertex exclusion mask: one byte per vertex, nonzero excludes it from matching and statistics.
+//! Per-vertex exclusion mask: one byte per vertex, nonzero excludes it.
 
 use glam::DVec3;
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
@@ -6,29 +6,27 @@ use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
 use crate::sample::vertex_at;
 use crate::Rigid;
 
-/// Mask value that excludes a vertex from matching and statistics.
+/// Mask value that excludes a vertex.
 pub const EXCLUDED: u8 = 1;
 
-/// Mask value that includes a vertex in matching and statistics.
+/// Mask value that includes a vertex.
 pub const INCLUDED: u8 = 0;
 
 /// One brush dab applied by [`apply_brush`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaskEdit {
-    /// Brush center in the posed (world) frame, in millimeters; a non-finite value makes the dab a no-op.
+    /// Brush center in the posed frame, in millimeters; non-finite makes the dab a no-op.
     pub center: DVec3,
-    /// Brush radius in millimeters; the dab does nothing unless it is finite and positive.
+    /// Brush radius in millimeters; must be finite and positive.
     pub radius_mm: f64,
-    /// True clears exclusion for vertices at or inside the brush, false excludes them.
+    /// True clears exclusion inside the brush, false sets it.
     pub erase: bool,
 }
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
 /// Applies one dab in the posed frame; appends changed vertex indices to `touched` in
-/// ascending order without clearing it and returns their count. The radius is inclusive;
-/// vertices without a finite posed position or already at the target are skipped, and a
-/// non-finite center or radius, or a radius at or below zero, changes nothing.
+/// ascending order and returns their count. Invalid inputs and unchanged vertices are skipped.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

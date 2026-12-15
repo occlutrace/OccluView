@@ -20,8 +20,7 @@ impl PreparedSceneEntry {
 }
 
 impl PreparedScene {
-    /// Draw visible entries in entry order through the opaque pass, the blended pass,
-    /// and the wireframe pass for triangle meshes; no clipping plane is applied.
+    /// Draw visible entries in entry order through opaque, blended, and wireframe passes with no clipping.
     pub fn draw(
         &self,
         renderer: &Renderer,
@@ -33,8 +32,7 @@ impl PreparedScene {
         self.draw_with_clip(renderer, rpass, camera_bg, fallback_texture_bg, clip_bg);
     }
 
-    /// Draw visible entries in entry order through the opaque pass, the blended pass,
-    /// and the wireframe pass for triangle meshes with `clip_bg`.
+    /// Draw visible entries in entry order through opaque, blended, and wireframe passes with `clip_bg`.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_with_clip(
         &self,

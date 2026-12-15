@@ -1,5 +1,4 @@
-//! Exclusion marks on either scan: brush input, the brush footprint, and the
-//! whole-mesh mask commands that repaint the mark overlay.
+//! Exclusion marks on either scan: brush input, its footprint, and whole-mesh mask commands.
 
 use glam::DVec3;
 
@@ -94,7 +93,6 @@ impl SceneContext<'_> {
             .erases(ctx.input(|input| input.modifiers.shift));
         let radius_mm = f64::from(self.tools.align.brush.radius_mm());
         let mut painted_layers = Vec::new();
-        // The scene handle ends before the mark colors attach, or the overlay write copies the scene.
         {
             let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
                 return false;
@@ -125,7 +123,6 @@ impl SceneContext<'_> {
                     f64::from(hit.point.y),
                     f64::from(hit.point.z),
                 );
-                // Cached: rebuilding positions per dab copies the whole vertex array.
                 let positions = self.tools.align.geometry.local_positions(entry);
                 let mesh = marked_mesh(entry, &positions, pose);
                 let changed = self.tools.align.markings.dab(
@@ -161,8 +158,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Resize the armed brush by a Shift wheel notch over the bare viewport.
-    /// Returns whether the wheel was consumed.
+    /// Resize the armed brush by a Shift wheel notch; returns whether the wheel was consumed.
     pub(super) fn handle_align_brush_wheel(
         &mut self,
         response: &egui::Response,
@@ -229,9 +225,7 @@ impl SceneContext<'_> {
         canvas.circle_filled(pointer, 1.5, ink.gamma_multiply(0.7));
     }
 
-    /// Apply one whole-mesh command to every side the brush target covers. A side
-    /// without a layer is skipped, and reaching no side reports why. Reaching a
-    /// side repaints its mark overlay and revokes the landed fit and its map.
+    /// Apply one whole-mesh command to every side the target covers, repainting the mark overlay.
     pub(super) fn apply_align_mask_command(&mut self, command: MaskCommand) {
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
@@ -305,7 +299,6 @@ impl SceneContext<'_> {
             .tr_with(command.report_side_key(), &[("name", &name)])
     }
 
-    /// Run one command against one side.
     fn apply_mask_command_to_side(
         &mut self,
         command: MaskCommand,
@@ -362,8 +355,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Repaint the mark overlay for the current brush state; a closed brush drops
-    /// the marks overlay and re-runs an authorized measurement.
+    /// Repaint the mark overlay for the current brush state.
     pub(super) fn refresh_marks_overlay(&mut self) {
         if !self.tools.align.brush.is_armed() {
             if self.tools.align.overlay == AlignOverlay::Marks {
@@ -390,7 +382,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Whether the layer still carries a mark on `side`.
     fn layer_has_marks(&self, layer: SceneMeshId, side: AlignSide) -> bool {
         self.document
             .scene
@@ -399,7 +390,6 @@ impl SceneContext<'_> {
             .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)))
     }
 
-    /// Full rebuild, or detach when the last mark is gone.
     fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
         if !self.layer_has_marks(layer, side) {
             self.detach_overlay(layer);
@@ -411,13 +401,11 @@ impl SceneContext<'_> {
         self.attach_overlay_colors(layer, colors, AlignOverlay::Marks)
     }
 
-    /// Patch the vertices the last dab touched; an emptied mask detaches the overlay.
     fn patch_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) {
         if !self.layer_has_marks(layer, side) {
             self.detach_overlay(layer);
             return;
         }
-        // Copied: `colors_for_touched` takes `&mut self` while the marking list is borrowed.
         let touched = self.tools.align.markings.touched(side).to_vec();
         let Some(patched) = self.colors_for_touched(layer, side, &touched) else {
             self.repaint_marks_overlay(layer, side);
@@ -428,7 +416,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Compute colors without retaining a scene handle across the in-place edit.
     fn colors_for_touched(
         &mut self,
         layer: SceneMeshId,
@@ -447,7 +434,6 @@ impl SceneContext<'_> {
         )
     }
 
-    /// One color per vertex: marked blue where excluded.
     fn colors_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, layer)?;
@@ -463,9 +449,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// One RGBA color: `MARKED_OUT_COLOR` when excluded, else the scan's RGB with
-/// alpha 0, the paint weight that leaves the scan color. An index without a
-/// vertex yields white at that weight.
 fn region_color(
     vertices: &[Vertex],
     mask: Option<&[u8]>,

@@ -1,26 +1,26 @@
-//! Group-2 resources for an occlusal contact field: packed measurements and their bind group.
+//! Group-2 resources for an occlusal contact field.
 
 use crate::pipeline::Renderer;
 use crate::texture::{texture_bind_group, white_base, GpuTexture};
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
-/// Sentinel for an unmeasured vertex or an unused texel, in millimeters; it lies past every law's paint gate and is not a measurement.
+/// Sentinel for an unmeasured vertex or unused texel, in millimeters; past every paint gate.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 /// Signed contact measurements, one little-endian `f32` per texel, in millimeters.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactFieldTexels {
-    /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
+    /// Packed row-major `f32` bytes, `width * height * 4` long.
     pub rgba: Vec<u8>,
-    /// Texture width in texels.
+    /// Width in texels.
     pub width: u32,
-    /// Texture height in texels.
+    /// Height in texels.
     pub height: u32,
 }
 
 impl ContactFieldTexels {
-    /// Build a field from packed bytes; `None` unless both dimensions are non-zero and `rgba.len() == width * height * 4`.
+    /// Build from packed bytes; `None` unless dimensions are non-zero and the length matches.
     #[must_use]
     pub fn new(rgba: Vec<u8>, width: u32, height: u32) -> Option<Self> {
         if width == 0 || height == 0 {
@@ -60,7 +60,7 @@ impl ContactFieldTexels {
         Self::new(rgba, width, height)
     }
 
-    /// One-texel field holding the far sentinel, so nothing paints.
+
     #[must_use]
     fn inert() -> Self {
         Self {
@@ -71,7 +71,7 @@ impl ContactFieldTexels {
     }
 }
 
-/// Group-2 bind group pairing a base color texture with a packed contact field.
+
 pub(crate) struct GpuContactMaterial {
     _base_owned: Option<WhiteBase>,
     _field_texture: wgpu::Texture,
@@ -79,7 +79,7 @@ pub(crate) struct GpuContactMaterial {
     bind_group: wgpu::BindGroup,
 }
 
-/// White 1x1 base texture, view and sampler kept alive by a contact bind group.
+
 struct WhiteBase {
     _texture: wgpu::Texture,
     _view: wgpu::TextureView,
@@ -87,7 +87,7 @@ struct WhiteBase {
 }
 
 impl GpuContactMaterial {
-    /// Upload the field and bind it with `base`, or a white texel when `base` is `None`.
+
     #[must_use]
     pub(crate) fn upload(
         renderer: &Renderer,
@@ -112,7 +112,6 @@ impl GpuContactMaterial {
                 bind_group,
             };
         }
-        // Untextured layers still need a complete group.
         let (texture, view, sampler) = white_base(device, queue);
         let (field_texture, field_view, bind_group) =
             build_bind_group(renderer, device, queue, field, &view, &sampler);
@@ -175,7 +174,6 @@ fn upload_field_texture(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        // Not sRGB: the texels are `f32` bytes and group 2 holds a filtering sampler.
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],

@@ -39,7 +39,6 @@ pub fn write_mesh_overwrite(
     write_via_temp(path, mesh, format, options, false)
 }
 
-/// Stage the export in a temporary sibling of the destination, sync it, publish it, removing the temporary on failure.
 fn write_via_temp(
     path: &Path,
     mesh: &Mesh,

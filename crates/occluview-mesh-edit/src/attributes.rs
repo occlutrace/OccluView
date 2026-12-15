@@ -53,7 +53,6 @@ pub fn remap_triangle_indices(
     Ok(remapped)
 }
 
-/// Drop unreferenced vertices and return how many were removed.
 pub(crate) fn remove_unreferenced_vertices(
     mesh: &mut MeshEditBuffers,
 ) -> Result<usize, MeshEditError> {

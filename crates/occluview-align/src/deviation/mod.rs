@@ -14,9 +14,7 @@ pub use stats::deviation_stats;
 /// Sign convention applied to each measured distance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Orientation {
-    /// Positive on the side the fixed pseudonormal points to: the facet normal on a
-    /// face, the normalized sum of unit face normals on an edge (the facet normal if
-    /// that sum cancels), and the angle-weighted vertex normal at a corner.
+    /// Positive on the side the fixed pseudonormal points to.
     #[default]
     Match,
     /// Negates the sign.
@@ -35,8 +33,7 @@ pub enum Validity {
     Measured,
     /// No fixed surface in reach, or the query was cancelled.
     OutOfReach,
-    /// Nearest point is on the fixed rim and the offset is more than about 15 degrees
-    /// from the pseudonormal axis.
+    /// Nearest point is on the fixed rim and the offset is well off the pseudonormal axis.
     BeyondBorder,
     /// Nearest fixed normal has near-zero length.
     DegenerateNormal,
@@ -49,9 +46,7 @@ pub enum Validity {
 /// Inputs for one deviation pass over the moving mesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviationSettings {
-    /// Maximum accepted distance to the fixed surface, in millimeters; a hit at
-    /// exactly this distance counts. Non-positive or non-finite values leave no
-    /// vertex [`Validity::Measured`].
+    /// Maximum accepted distance in mm, inclusive; non-positive or non-finite leaves no [`Validity::Measured`].
     pub influence_radius_mm: f64,
     /// Sign convention applied to each measured distance.
     pub orientation: Orientation,
@@ -121,7 +116,7 @@ pub struct DeviationSummary {
     pub rms: f64,
     /// Median signed deviation in millimeters.
     pub median: f64,
-    /// 95th percentile of absolute deviation: the `ceil(0.95 n)`-th smallest magnitude.
+    /// 95th percentile of absolute deviation.
     pub p95: f64,
     /// Largest absolute deviation in millimeters.
     pub max_abs: f64,
@@ -140,9 +135,9 @@ pub enum RampMode {
 /// Display and tolerance settings for coloring a deviation map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RampSettings {
-    /// Lower end of the color range, in millimeters; `NaN` reads as 0 and a positive finite `scale_mm` clamps it into `0..=scale_mm`.
+    /// Lower end of the color range in mm; `NaN` reads as 0.
     pub min_mm: f64,
-    /// Magnitude reaching a ramp end, in millimeters; non-positive or non-finite maps every non-zero magnitude to an end stop.
+    /// Magnitude reaching a ramp end in mm; non-positive or non-finite maps every non-zero magnitude to an end stop.
     pub scale_mm: f64,
     /// Tolerance carried from the caller's settings; the color mapping ignores it.
     pub tolerance_mm: f64,

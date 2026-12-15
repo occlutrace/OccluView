@@ -1,5 +1,4 @@
-//! Triangle-grid ray caster for the Remove wall reserve; faces outside the grid are
-//! tested by every ray.
+//! Triangle-grid ray caster for the Remove wall reserve.
 
 use glam::DVec3;
 
@@ -12,7 +11,6 @@ const PROBE_CELL_MM: f64 = 0.3;
 const MAX_PROBE_CELLS: f64 = 16_000_000.0;
 /// Largest cell box one face may occupy; broader faces are tested by every ray.
 const MAX_TRIANGLE_CELLS: u64 = 1024;
-/// Largest total triangle-reference count in the grid; later faces are spilled.
 const MAX_GRID_ENTRIES: u64 = 16_000_000;
 
 fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
@@ -65,10 +63,8 @@ pub(super) struct WallProbe {
     cell_size: f64,
     origin: DVec3,
     dimensions: (i32, i32, i32),
-    /// CSR offsets into `cell_triangles`, one entry per cell plus the end.
     cell_offsets: Vec<u32>,
     cell_triangles: Vec<u32>,
-    /// Faces left out of the grid; every cone ray tests them.
     spilled_triangles: Vec<u32>,
 }
 
@@ -243,8 +239,7 @@ impl WallProbe {
         )
     }
 
-    /// Test the spilled faces, then walk the grid along `dir`. Returns the nearest
-    /// opposing exit within `reach`; a nearer non-opposing exit suppresses any wall.
+    /// Nearest opposing exit within `reach`; a nearer non-opposing exit suppresses any wall.
     fn cast(&self, origin: DVec3, dir: DVec3, inward: DVec3, reach: f64) -> Option<f64> {
         let rel = origin - self.origin;
         let mut cell_at = (
@@ -336,8 +331,7 @@ impl WallProbe {
         (u, w)
     }
 
-    /// Upper-median wall thickness in mm. Returns `max_mm` for a zero normal or
-    /// when fewer than half the rays find a wall.
+    /// Upper-median wall thickness in mm; `max_mm` for a zero normal or too few hits.
     pub(super) fn thickness_at_pose(&self, origin: DVec3, normal: DVec3) -> f32 {
         let length = normal.length();
         if length < 1e-12 {

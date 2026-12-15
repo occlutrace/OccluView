@@ -1,6 +1,5 @@
-//! Signed, offer-only update checks. Fetches and verifies `latest.json` and offers
-//! a release only above the running semver; nothing is installed without an
-//! explicit handoff call, and plain HTTP is refused.
+//! Signed, offer-only update checks: fetches and verifies `latest.json`; nothing
+//! installs without an explicit handoff call.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used))]
@@ -26,13 +25,12 @@ pub const MANIFEST_SIG_URL: &str =
 /// Minisign public key for release manifests and installer artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
-/// Every key an installed copy accepts.
+/// Keys this build accepts.
 pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
-/// Manifest platform keys a release can carry; macOS appears only when notarized.
+/// Platform keys a release can carry.
 pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "macos-aarch64"];
 
-/// Wire-format version of `latest.json`; a field changing meaning bumps it.
 const MANIFEST_SCHEMA: u32 = 1;
 
 fn default_manifest_schema() -> u32 {
@@ -59,24 +57,17 @@ pub const PLATFORM: &str = "macos-aarch64";
 )))]
 pub const PLATFORM: &str = "unsupported";
 
-/// End-to-end bound for one manifest or signature request, including the body; also the
-/// resolve, connect, and response-header bound for every request.
 const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// End-to-end bound for one artifact download, including the response body; the resolve,
-/// connect, and response-header stages use `METADATA_TIMEOUT`.
 const ARTIFACT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
-/// Largest installer the updater downloads or verifies, in bytes.
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 
-/// Largest `latest.json` body the updater accepts, in bytes.
 const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
 
-/// Largest detached signature body the updater accepts, in bytes.
 const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
 
-/// Failures raised while checking, downloading, verifying, or launching an update.
+/// Failures from checking, downloading, verifying, or launching an update.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
     /// Transport, HTTP status, or size-limit failure, with its message.
@@ -126,7 +117,7 @@ struct Manifest {
 pub struct AvailableUpdate {
     /// Version of the available release.
     pub version: semver::Version,
-    /// Release notes text, when the manifest carries one.
+    /// Release notes, when present.
     pub notes: Option<String>,
     /// `None` when the release has no artifact for [`PLATFORM`].
     artifact: Option<PlatformArtifact>,
@@ -146,7 +137,7 @@ impl AvailableUpdate {
         self.artifact.is_some()
     }
 
-    /// Direct download URL of the installer artifact, when one exists.
+    /// Download URL of the installer, when one exists.
     #[must_use]
     pub fn url(&self) -> Option<&str> {
         self.artifact.as_ref().map(|artifact| artifact.url.as_str())

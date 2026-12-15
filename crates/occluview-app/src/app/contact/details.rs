@@ -15,7 +15,6 @@ use crate::i18n::message_id;
 use crate::ui::chip::chip;
 use crate::ui::ui_theme;
 
-/// Occupied rect the details popover published in egui temp memory, if it painted.
 pub(in crate::app) fn occupied_contact_details_rect(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -23,14 +22,11 @@ pub(in crate::app) fn occupied_contact_details_rect(
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_details_occupied_rect", scene_key))))
 }
 
-/// Width of the details popover, in points.
 const DETAILS_WIDTH: f32 = 268.0;
 
-/// Space kept between the popover and the viewport edge, in points.
 const DETAILS_EDGE_MARGIN: f32 = 4.0;
 
 impl SceneContext<'_> {
-    /// Paint the details popover below the strip and apply its actions.
     pub(super) fn show_contact_details(
         &mut self,
         ui: &mut egui::Ui,
@@ -195,17 +191,13 @@ fn paint_antagonist_picker(
     pick
 }
 
-/// Statistics and status sentence shown in the details popover.
 #[derive(Clone, Copy)]
 pub(super) struct DetailsContent {
-    /// Latest measured statistics for the open reading.
     pub(super) numbers: Option<ContactStats>,
-    /// Latest status sentence for the open reading.
     pub(super) sentence: Option<ContactStatus>,
 }
 
-/// Contact area, contact count, deepest penetration, and the area split left
-/// and right of the subject's mean x.
+/// Contact area, contact count, deepest penetration, and the left-right area split.
 fn paint_stats(
     ui: &mut egui::Ui,
     stats: ContactStats,
@@ -247,7 +239,7 @@ fn paint_stats(
                         .size(11.0)
                         .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
                 );
-                // The balance row splits contact area at the subject's mean vertex x, not by contact count.
+                // Balance row splits contact area at the subject's mean vertex x, not by contact count.
                 if key == message_id!("contact-stats-balance") {
                     label.on_hover_text(locale.tr(message_id!("contact-stats-balance-hover")));
                 }

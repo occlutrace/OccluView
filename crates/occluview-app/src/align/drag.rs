@@ -6,7 +6,6 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 use crate::i18n::MessageId;
 use crate::ui::icons::AppIcon;
 
-/// Largest turn one `turn_following_grab` call may apply, in radians.
 const MAX_TILT_STEP_RAD: f32 = 0.18;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,19 +42,15 @@ impl DragConstraint {
     }
 }
 
-/// Millimeters per pixel for an orthographic view: camera height over viewport height,
-/// with the height floored at `f32::EPSILON` and the viewport height floored at 1.0.
 pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f32 {
     orthographic_height.max(f32::EPSILON) / viewport_height.max(1.0)
 }
 
-/// Below this, Z-only drag stops and the XY plane slides along its intersection with the view.
+/// Below this, Z-only drag stops and the XY plane slides along the view intersection.
 const MIN_CONSTRAINT_FORESHORTENING: f32 = 0.2;
 
-/// World translation, in millimeters, for cursor motion along `constraint`.
-/// `delta` is cursor travel across the view plane, in millimeters, and `toward_viewer`
-/// the view-plane normal. A plane seen edge-on slides only along the line the view
-/// shares with it.
+/// World translation in millimeters for cursor motion along `constraint`.
+/// `delta` is view-plane travel and `toward_viewer` the view-plane normal.
 pub(crate) fn constrain_translation(
     delta: Vec3,
     constraint: DragConstraint,
@@ -95,9 +90,7 @@ pub(crate) fn constrain_translation(
     }
 }
 
-/// World translation for a screen drag across the view plane, in millimeters; zero on bad input.
-/// `camera_right` and `camera_up` are unit world axes, and `world_per_pixel` is millimeters
-/// per pixel.
+/// World translation in millimeters for a screen drag; zero on bad input.
 pub(crate) fn screen_delta_to_world(
     delta_px: egui::Vec2,
     camera_right: Vec3,
@@ -121,12 +114,9 @@ pub(crate) fn screen_delta_to_world(
     }
 }
 
-/// A grab beyond this many radii from the center is read as a center grab.
 const MAX_GRAB_RADII: f32 = 4.0;
 
-/// The camera axes and the scan as it stands, for one Ctrl-drag step.
-/// The axes are world vectors; `centre` is the scan bound center and `radius` its bound
-/// radius, both in millimeters.
+/// Camera axes and scan bounds for one Ctrl-drag step; lengths in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct TurnFrame {
     pub(crate) toward_viewer: Vec3,
@@ -152,8 +142,6 @@ impl TurnFrame {
     }
 }
 
-/// Point on the turn ball above a view-plane offset; outside the outline the surface
-/// continues without reaching the view plane.
 fn ball_point(offset: Vec2, radius: f32) -> Vec3 {
     let reach = offset.length();
     let height = if reach < radius * std::f32::consts::FRAC_1_SQRT_2 {
@@ -166,7 +154,6 @@ fn ball_point(offset: Vec2, radius: f32) -> Vec3 {
 
 /// Rotation that moves the grabbed point by `travel`, capped at `MAX_TILT_STEP_RAD`.
 /// Identity when the frame is unusable or `travel` is not finite.
-/// An unusable grab turns as the frame center does.
 pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame) -> Quat {
     let Some([right, up, toward]) = frame.axes() else {
         return Quat::IDENTITY;
@@ -191,7 +178,6 @@ pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame)
     Quat::from_axis_angle(world_axis, angle.min(MAX_TILT_STEP_RAD))
 }
 
-/// Rotation about `pivot`; identity on non-finite input.
 pub(crate) fn rotation_about_pivot(turn: Quat, pivot: Vec3) -> Affine3A {
     if !pivot.is_finite() || !turn.is_finite() {
         return Affine3A::IDENTITY;

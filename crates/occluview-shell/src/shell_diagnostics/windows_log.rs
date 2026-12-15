@@ -14,14 +14,12 @@ use super::{
 };
 use crate::ShellError;
 
-/// Events buffered for the writer thread; new events are dropped while it is full.
 const DIAGNOSTIC_QUEUE_CAPACITY: usize = 16;
 
 const DIAGNOSTIC_REGISTRY_KEY: PCWSTR = w!("Software\\OccluTrace\\OccluView\\Diagnostics");
 
 const DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("ShellEventLogEnabled");
 
-/// Alternate switch name.
 const LEGACY_DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("PreviewFailureLogEnabled");
 
 const ERROR_SUCCESS: u32 = 0;
@@ -30,12 +28,10 @@ static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<Event>> = OnceLock::new();
 
 static DIAGNOSTIC_WRITER_INIT: OnceLock<Mutex<()>> = OnceLock::new();
 
-/// Start the writer thread when the registry switch enables diagnostics.
 pub(crate) fn prepare_writer() {
     let _ = diagnostic_sender();
 }
 
-/// Queue a fixed lifecycle event; no I/O on the COM callback.
 pub(crate) fn record_event(
     component: Component,
     stage: Stage,
@@ -55,7 +51,6 @@ pub(crate) fn record_event(
     ));
 }
 
-/// Queue a failure event, reduced to its class; the error message is not recorded.
 pub(crate) fn record_shell_error(
     error: &ShellError,
     component: Component,
@@ -72,7 +67,6 @@ pub(crate) fn record_shell_error(
     );
 }
 
-/// Queue a failure event with `error_class`; the error message is not recorded.
 pub(crate) fn record_shell_failure(
     component: Component,
     stage: Stage,
@@ -111,7 +105,6 @@ fn diagnostic_sender() -> Option<&'static mpsc::SyncSender<Event>> {
         return Some(sender);
     }
 
-    // The writer thread outlives the activation, so pin the DLL module before spawning it.
     crate::com::own_pinned_dll_module().ok()?;
     let (sender, receiver) = mpsc::sync_channel(DIAGNOSTIC_QUEUE_CAPACITY);
     std::thread::Builder::new()

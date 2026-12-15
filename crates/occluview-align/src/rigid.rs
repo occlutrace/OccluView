@@ -8,9 +8,9 @@ const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 /// A rotation followed by a translation in millimeters; no scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rigid {
-    /// Rotation quaternion; unit for finite nonzero input to `Rigid::new` and for `IDENTITY`.
+    /// Rotation quaternion.
     pub rotation: DQuat,
-    /// In millimeters.
+    /// Translation in millimeters.
     pub translation: DVec3,
 }
 
@@ -27,8 +27,7 @@ impl Rigid {
         translation: DVec3::ZERO,
     };
 
-    /// Build a pose from a quaternion and a translation in millimeters.
-    /// The quaternion is normalized; a zero or non-finite one is not rejected here.
+    /// Build a pose from a quaternion and a translation in millimeters; the quaternion is normalized.
     #[must_use]
     pub fn new(rotation: DQuat, translation: DVec3) -> Self {
         Self {
@@ -43,13 +42,13 @@ impl Rigid {
         self.rotation * point + self.translation
     }
 
-    /// Rotate a direction, leaving translation out.
+    /// Rotate a direction without translating.
     #[must_use]
     pub fn apply_normal(&self, normal: DVec3) -> DVec3 {
         self.rotation * normal
     }
 
-    /// `self` applied after `other`.
+    /// Apply `self` after `other`.
     #[must_use]
     pub fn compose(&self, other: &Self) -> Self {
         Self::new(
@@ -65,7 +64,7 @@ impl Rigid {
         Self::new(rotation, -(rotation * self.translation))
     }
 
-    /// True when every rotation and translation component is finite.
+    /// True when every component is finite.
     #[must_use]
     pub fn is_finite(&self) -> bool {
         self.translation.is_finite()
@@ -75,7 +74,7 @@ impl Rigid {
             && self.rotation.w.is_finite()
     }
 
-    /// Convert to a single-precision `Affine3A`; rotation renormalized in f32, translation cast.
+    /// Convert to single-precision `Affine3A`; rotation renormalized in f32.
     #[must_use]
     #[allow(clippy::cast_possible_truncation)]
     pub fn to_affine(&self) -> Affine3A {
@@ -89,8 +88,7 @@ impl Rigid {
         Affine3A::from_rotation_translation(rotation, self.translation.as_vec3())
     }
 
-    /// Read a pose back from a scene transform.
-    /// Returns `None` for a mirror, a non-orthonormal basis, or a non-finite value.
+    /// Read a pose back from a scene transform; `None` for a mirror, non-orthonormal basis or non-finite value.
     #[must_use]
     pub fn from_affine(transform: &Affine3A) -> Option<Self> {
         let basis: Mat3 = transform.matrix3.into();

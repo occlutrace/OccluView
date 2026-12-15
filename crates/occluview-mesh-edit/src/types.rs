@@ -112,7 +112,7 @@ impl MeshEditOptions {
     /// Validate option values.
     ///
     /// # Errors
-    /// Returns [`MeshEditError::InvalidOptions`] when `max_boundary_loop` is zero or `max_rim_perimeter_mm` is not finite and positive.
+    /// [`MeshEditError::InvalidOptions`] when a loop is zero or a perimeter cap is not positive and finite.
     pub fn validate(self) -> Result<Self, MeshEditError> {
         if self.max_boundary_loop == 0 {
             return Err(MeshEditError::InvalidOptions {
@@ -173,7 +173,7 @@ impl FaceSelection {
     /// Require one entry per triangle.
     ///
     /// # Errors
-    /// Returns [`MeshEditError::InvalidSelectionLength`] when the mask length differs from `triangle_count`.
+    /// [`MeshEditError::InvalidSelectionLength`] when the length differs from `triangle_count`.
     pub fn validate_for_triangle_count(&self, triangle_count: usize) -> Result<(), MeshEditError> {
         let actual = self.len();
         if actual != triangle_count {

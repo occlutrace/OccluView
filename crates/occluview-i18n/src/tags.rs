@@ -3,7 +3,6 @@
 /// Catalog tag returned when no preferred language maps.
 pub const FALLBACK_TAG: &str = "en";
 
-/// Canonical tags the resolver may return; unavailable ones render English.
 const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
 ];
@@ -97,7 +96,6 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
                 return Some("zh-Hans");
             }
             if script.is_some_and(|script| script.eq_ignore_ascii_case("hant")) {
-                // Traditional never falls back to Simplified.
                 return None;
             }
             match region.map(str::to_ascii_uppercase).as_deref() {

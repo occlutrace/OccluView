@@ -1,5 +1,4 @@
-//! Stateless geometry for the cut disc: follow orientation, normal smoothing,
-//! radius scaling, hit-testing and drag transforms.
+//! Stateless geometry for the cut disc: orientation, normal smoothing, radius scaling, hit-testing and drags.
 
 use crate::cut::cut_manipulator::{
     ArchFrame, CutCursor, CutFrameInput, DiscDrag, DiscPose, CENTER_GRAB_RADIUS_PX,
@@ -8,7 +7,6 @@ use crate::cut::cut_manipulator::{
 use eframe::egui::Pos2;
 use glam::{Quat, Vec2, Vec3};
 
-/// Blend range on the sine of the angle between normal and view.
 const FOLLOW_BLEND_START: f32 = 0.015;
 const FOLLOW_BLEND_END: f32 = 0.12;
 
@@ -161,8 +159,7 @@ pub(crate) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameIn
     }
 }
 
-/// Move the disc in the screen plane, keeping orientation and along-normal
-/// offset.
+/// Move the disc in the screen plane, keeping orientation and along-normal offset.
 pub(crate) fn translate_in_plane(
     center0: Vec3,
     ray_origin0: Vec3,
@@ -186,8 +183,7 @@ pub(crate) fn push_pull(
     center0 + normal * along
 }
 
-/// Rotation carrying the press point to the current point on a screen-space
-/// sphere of the disc's radius.
+/// Rotation carrying the press point to the current point on a screen-space sphere.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn arcball_rotation(
     center: Pos2,
@@ -242,8 +238,7 @@ fn arcball_sphere_vec(
         - view_dir.normalize_or_zero() * sz
 }
 
-/// Closest parameter on `a`–`b` to `point` and squared pixel distance. A
-/// degenerate segment yields `t = 0`.
+/// Closest parameter on the segment `a` to `b` to `point` and squared pixel distance; a degenerate segment yields `t = 0`.
 pub(crate) fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f32) {
     occluview_geometry::closest_param_on_segment_2d(
         Vec2::new(point.x, point.y),
@@ -252,8 +247,7 @@ pub(crate) fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f
     )
 }
 
-/// Snap `click` to the nearest point on a projected segment within `radius_px`
-/// panel pixels, interpolated in world space.
+/// Snap `click` to the nearest point on a projected segment within `radius_px`, in world space.
 pub(crate) fn snap_to_contour<I>(
     click: Pos2,
     segments: I,

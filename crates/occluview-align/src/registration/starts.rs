@@ -12,38 +12,29 @@ use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
 
-/// Descriptor radii of the two scales, in cloud spacings.
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
 
-/// Most points per cloud whose nearest description is searched.
 const ASKED_PER_SIDE: usize = 4_000;
 
-/// Most matches kept from a description comparison.
 const MATCH_LIMIT: usize = 6_000;
 
-/// Most look-alike motions returned for seating.
 const MOTION_LIMIT: usize = 12;
 
-/// Largest number of probes compared when measuring the distance between poses.
 const COMPARED: usize = 512;
 
-/// A motion to seat, in the work frame.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Start {
     pub pose: Rigid,
     pub origin: SeedOrigin,
-    /// Ordinal within `origin`.
     pub proposal: u32,
-    /// 1 when the surfaces are to meet facing the same way, -1 when opposite.
+    /// 1 when the surfaces meet facing the same way, -1 when opposite.
     pub sign: f64,
-    /// True when `origin` is `Start` or `Landmarks`.
     given: bool,
-    /// Tukey-weighted probe area in both directions, in square millimeters.
+    /// Tukey-weighted probe area both ways, in square millimeters.
     pub support: f64,
     pub termination: RefinementTermination,
 }
 
-/// Starts in insertion order, with a per-family proposal ordinal.
 #[derive(Default)]
 pub(super) struct Starts(pub Vec<Start>);
 
@@ -67,8 +58,7 @@ impl Starts {
     }
 }
 
-/// RMS displacement of at most `COMPARED` evenly spaced probes under the two
-/// poses; zero when `probes` is empty.
+/// RMS displacement of at most `COMPARED` evenly spaced probes; zero when `probes` is empty.
 pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     let stride = probes.len().div_ceil(COMPARED).max(1);
     let (mut sum, mut count) = (0., 0.);
@@ -85,8 +75,7 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts plus `given` starts that are not twins;
-/// same-sign kept starts stay at least `same` apart.
+/// Keep the best-supported `most` starts plus non-twin `given` starts; same-sign kept starts stay `same` apart.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -107,7 +96,7 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Poses turning `moving`'s principal axes onto `fixed`'s, centered; up to four finite sign flips.
+/// Poses turning `moving`'s principal axes onto `fixed`'s, centered.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -145,7 +134,6 @@ pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     .collect()
 }
 
-/// A cloud with one descriptor per point at the two descriptor scales.
 pub(super) struct Described<'a> {
     cloud: &'a Cloud,
     descriptions: Vec<Descriptor>,
@@ -196,9 +184,7 @@ pub(super) fn look_alike(
     consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
-/// The operator's landmarks as a motion in the work frame; `None` when
-/// `input.landmarks` is empty, `Some(Err)` when the fit refuses them. Normals
-/// enter the fit only when every pair supplies them.
+/// The operator's landmarks as a motion; `None` when empty, `Some(Err)` when the fit refuses them.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,
