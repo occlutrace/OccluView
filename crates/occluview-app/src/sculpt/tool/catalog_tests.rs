@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
+#![expect(clippy::float_cmp, reason = "Catalog and detent tests compare exact binary float values.")]
 use super::*;
 
 #[test]

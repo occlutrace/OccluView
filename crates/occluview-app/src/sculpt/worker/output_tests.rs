@@ -246,3 +246,38 @@ fn restoring_an_update_under_a_busy_publication_boundary_falls_back_to_full_sync
     let update = worker.take_update().expect("the fallback update must drain");
     assert!(update.full_sync);
 }
+
+#[test]
+fn stale_busy_and_poisoned_commits_leave_the_uncommitted_flag_set() {
+    let worker = test_worker();
+    worker.state.geometry_dirty.store(true, Ordering::Release);
+    worker.state.geometry_revision.store(2, Ordering::Release);
+    worker.mark_geometry_committed(1);
+    assert!(worker.has_uncommitted_geometry());
+
+    let held = worker
+        .state
+        .publish_boundary
+        .lock()
+        .expect("test holds the publication boundary");
+    worker.mark_geometry_committed(2);
+    assert!(worker.has_uncommitted_geometry());
+    drop(held);
+
+    worker.mark_geometry_committed(2);
+    assert!(!worker.has_uncommitted_geometry());
+
+    worker.state.geometry_dirty.store(true, Ordering::Release);
+    worker.poison_publication_for_tests();
+    worker.mark_geometry_committed(2);
+    assert!(worker.has_uncommitted_geometry());
+}
+
+#[test]
+fn live_geometry_is_unavailable_while_a_geometry_update_is_open() {
+    let worker = test_worker();
+    worker.state.begin_geometry_update();
+    assert!(worker.live_geometry().is_none());
+    worker.state.finish_geometry_update();
+    assert!(worker.live_geometry().is_some());
+}

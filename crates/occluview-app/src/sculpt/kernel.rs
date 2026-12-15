@@ -66,16 +66,16 @@ struct KernelStep {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct BrushStrokeOutcome {
+pub(in crate::sculpt) struct BrushStrokeOutcome {
     /// Vertex ids whose position or normal changed, sorted and deduplicated.
-    pub(crate) touched_vertices: Vec<usize>,
-    pub(crate) dirty_triangles: Vec<usize>,
-    pub(crate) topology_delta: Option<SculptTopologyDelta>,
+    pub(in crate::sculpt) touched_vertices: Vec<usize>,
+    pub(in crate::sculpt) dirty_triangles: Vec<usize>,
+    pub(in crate::sculpt) topology_delta: Option<SculptTopologyDelta>,
 }
 
 impl BrushStrokeOutcome {
     #[must_use]
-    pub(crate) fn topology_changed(&self) -> bool {
+    pub(in crate::sculpt) fn topology_changed(&self) -> bool {
         self.topology_delta.is_some()
     }
 }
@@ -193,14 +193,10 @@ impl BrushSession {
         let base_vertex_count = self.vertices.len();
         let base_index_count = self.indices.len();
         let clips = step.clip_plane.iter().copied().collect::<Vec<_>>();
-        self.kernel
-            .set_brush_tip(TipStamp::from_u32(step.tip.kernel_stamp()).unwrap_or(TipStamp::Ball));
+        self.kernel.set_brush_tip(kernel_tip(step.tip));
         self.kernel.set_dab_elapsed_ms(elapsed_ms);
         self.kernel.set_preserve_skirt(step.preserve_skirt);
-        self.kernel
-            .set_dab_axis(step.axis.map(|axis| {
-                DVec3::new(f64::from(axis[0]), f64::from(axis[1]), f64::from(axis[2]))
-            }));
+        self.kernel.set_dab_axis(kernel_axis(step.axis));
         let origin = DVec3::new(
             f64::from(step.origin[0]),
             f64::from(step.origin[1]),
@@ -407,6 +403,14 @@ fn kernel_mode(mode: BrushMode) -> KernelMode {
     }
 }
 
+fn kernel_tip(tip: SculptTip) -> TipStamp {
+    TipStamp::from_u32(tip.kernel_stamp()).unwrap_or(TipStamp::Ball)
+}
+
+fn kernel_axis(axis: Option<[f32; 3]>) -> Option<DVec3> {
+    axis.map(|axis| DVec3::new(f64::from(axis[0]), f64::from(axis[1]), f64::from(axis[2])))
+}
+
 /// Starting attributes for a split vertex: mid-edge position and UVs, color 50/50.
 fn blend_parents(a: Option<&EditVertex>, b: Option<&EditVertex>) -> EditVertex {
     let (Some(a), Some(b)) = (a, b) else {
@@ -432,8 +436,10 @@ fn blend_parents(a: Option<&EditVertex>, b: Option<&EditVertex>) -> EditVertex {
     }
 }
 
-// The midpoint of two u8 values cannot exceed 255, so the narrowing is exact.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "The midpoint of two u8 values cannot exceed 255, so the narrowing is exact."
+)]
 fn blend_channel(a: u8, b: u8) -> u8 {
     u16::midpoint(u16::from(a), u16::from(b)) as u8
 }
