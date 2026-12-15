@@ -132,7 +132,7 @@ fn selection_overlay_vertex(vertex: Vertex) -> Vertex {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::float_cmp)]
+    #![expect(clippy::float_cmp, reason = "fixture positions and model matrices are exact values")]
 
     use super::*;
     use glam::{Affine3A, Vec3};

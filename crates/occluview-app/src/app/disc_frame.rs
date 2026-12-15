@@ -93,6 +93,7 @@ pub(super) fn section_panel_wheel(
     }
 }
 
+/// Camera basis and ray origin for one disc frame.
 pub(super) struct DiscViewGeometry {
     pub(super) eye: Vec3,
     pub(super) view_dir: Vec3,

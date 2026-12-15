@@ -193,6 +193,7 @@ impl DocumentState {
         self.clear_unsaved_mesh_edits();
         self.hidden_layer_stack.clear();
         self.translucent_layer_restore.clear();
+        self.focused_layer_id = None;
         self.scene = None;
     }
 
@@ -309,5 +310,15 @@ mod tests {
 
         assert_eq!(document.current_paths, vec![fresh_path]);
         assert!(document.hidden_layer_stack.is_empty());
+    }
+
+    #[test]
+    fn clearing_scene_content_clears_the_focused_layer() {
+        let mut document = DocumentState::new();
+        document.focused_layer_id = Some(layer_id());
+
+        document.clear_scene_content();
+
+        assert!(document.focused_layer_id.is_none());
     }
 }

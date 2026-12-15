@@ -34,7 +34,7 @@ const FOREGROUND_PULSE_DURATION: Duration = Duration::from_millis(250);
 #[cfg(not(windows))]
 const NON_WINDOWS_OPEN_REQUEST_REPAINT_INTERVAL: Duration = Duration::from_millis(50);
 
-pub(crate) mod align;
+mod align;
 
 #[cfg(test)]
 mod app_accessibility_tests;
