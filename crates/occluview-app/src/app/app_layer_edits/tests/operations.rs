@@ -1,4 +1,9 @@
+use std::sync::Arc;
+
 use occluview_core::CoreError;
+
+use crate::edit_mode::BusyFinish;
+use crate::layer_actions::next_layer_tint;
 
 use super::super::selection_ops::run_face_edit;
 use super::super::whole_mesh::apply_layer_mesh_edit;
@@ -117,7 +122,7 @@ fn undo_leaves_the_restored_layer_with_a_cached_bounding_box() {
         panic!("required test setup or expected result was missing");
     };
     assert!(!cold.bbox_is_cached(), "the fixture should start cold");
-    scene.meshes_mut()[0].mesh = std::sync::Arc::new(cold);
+    scene.meshes_mut()[0].mesh = Arc::new(cold);
 
     let request = request(&scene, 0, LayerContextAction::InvertNormals);
     let mut edit_mode = EditModeController::new(4, 1_000_000);
@@ -168,7 +173,7 @@ fn undo_layer_mesh_edit_restores_geometry_and_keeps_current_display_state() {
     assert!(apply.scene_changed);
     assert_eq!(
         edit_mode.finish_layer_edit_success(token),
-        crate::edit_mode::BusyFinish::Applied
+        BusyFinish::Applied
     );
     assert_ne!(scene.meshes()[0].mesh.indices(), before_indices.as_slice());
 
@@ -212,7 +217,7 @@ fn undo_layer_mesh_edit_ignores_stale_layer_identity_without_popping_history() {
     };
     assert_eq!(
         edit_mode.finish_layer_edit_success(token),
-        crate::edit_mode::BusyFinish::Applied
+        BusyFinish::Applied
     );
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     let before_triangle_count = scene.meshes()[0].mesh.triangle_count();
@@ -408,7 +413,7 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     // A coincident part in the source tint is invisible, so it steps the palette.
     assert_same_color(
         scene.meshes()[1].tint,
-        crate::layer_actions::next_layer_tint(before_tint),
+        next_layer_tint(before_tint),
     );
     assert_eq!(
         scene.meshes()[1].opacity.to_bits(),
@@ -525,11 +530,11 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     assert_eq!(scene.meshes()[1].transform, before_transform);
     assert_eq!(scene.meshes()[2].transform, before_transform);
     // Spawned parts step the palette so the divide is visible on screen.
-    let first_part_tint = crate::layer_actions::next_layer_tint(before_tint);
+    let first_part_tint = next_layer_tint(before_tint);
     assert_same_color(scene.meshes()[1].tint, first_part_tint);
     assert_same_color(
         scene.meshes()[2].tint,
-        crate::layer_actions::next_layer_tint(first_part_tint),
+        next_layer_tint(first_part_tint),
     );
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
     edit_mode.sync_to_scene(&scene);

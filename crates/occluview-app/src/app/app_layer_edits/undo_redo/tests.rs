@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use glam::Vec3;
+
 use occluview_core::test_support::two_triangle_mesh;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, UnitConfidence, UnitInterpretation, Vertex};
 

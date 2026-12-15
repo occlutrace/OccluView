@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
+
 use occluview_core::{Mesh, SceneMesh, UnitInterpretation, Vertex};
 use occluview_formats::units::{recommend_glb_scale, GlbScaleRecommendation};
 use occluview_mesh_edit::{BridgeSplitReport, CoreBridgeSplitResult};
