@@ -108,7 +108,7 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     Quat::from_axis_angle(surface_normal, angle) * base
 }
 
-/// World-space normal of the picked triangle, facing the camera; `None` for a stale hit or a
+/// World-space normal, facing the camera; `None` for a stale hit or a
 /// degenerate triangle or transform.
 pub(super) fn sculpt_face_normal(
     scene: &Scene,
