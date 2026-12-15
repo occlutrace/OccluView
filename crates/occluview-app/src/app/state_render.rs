@@ -43,11 +43,13 @@ pub(super) struct RenderState {
 }
 
 impl RenderState {
+    /// Drop the prepared scene and selection overlay caches.
     pub(super) fn drop_prepared_scene(&mut self) {
         self.prepared_scene = None;
         self.prepared_selection_overlay = None;
     }
 
+    /// Clear the camera, rendered frame, and invalidation flags.
     pub(super) fn clear_camera_and_frame(&mut self) {
         self.camera = None;
         self.rendered = None;

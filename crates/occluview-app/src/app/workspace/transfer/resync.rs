@@ -19,12 +19,11 @@ impl OccluViewApp {
         }
         for key in [source, destination] {
             if let Some(mut scene) = self.scene_context(key) {
-                scene.render.prepared_scene = None;
-                scene.render.prepared_selection_overlay = None;
+                scene.render.drop_prepared_scene();
                 scene.render.rendered = None;
-                scene.render.section_cache = occluview_mesh_edit::scene::SectionCache::new();
+                scene.render.section_cache.clear();
                 scene.render.invalidation.scene_geometry_changed();
-                scene.document.mesh_selection_drag = None;
+                scene.document.clear_mesh_selection_drag();
                 let contact_pair = scene.tools.contacts.pair();
                 if contact_pair.is_some_and(|pair| {
                     layer_ids.contains(&pair.subject) || layer_ids.contains(&pair.antagonist)
@@ -75,13 +74,7 @@ impl OccluViewApp {
                 if let Some(scene_data) = scene.document.scene.as_deref() {
                     scene.document.edit_mode.sync_after_transfer(scene_data);
                 }
-                let has_measurable_layer = scene.document.scene.as_deref().is_some_and(|scene| {
-                    scene
-                        .meshes()
-                        .iter()
-                        .any(|layer| layer.visible && !layer.mesh.is_point_cloud())
-                });
-                if has_measurable_layer {
+                if scene.has_measurable_layer() {
                     scene.enrol_align_arrivals();
                 }
                 if key == removed_from {

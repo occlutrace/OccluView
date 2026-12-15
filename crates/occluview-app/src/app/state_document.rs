@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_core::{Scene, SceneMeshId};
+use occluview_core::{OverlayKind, Scene, SceneMeshId};
 
 use crate::edit_mode::EditModeController;
 use crate::scene_loading::{replace_result_requires_guard, LoadQueueCameraReset};
@@ -48,21 +48,6 @@ pub(super) enum MeshSelectionDrag {
     Lasso {
         points: Vec<egui::Pos2>,
     },
-}
-
-impl MeshSelectionDrag {
-    pub(super) fn rect(&self) -> egui::Rect {
-        match self {
-            Self::Rect { origin, current } => egui::Rect::from_two_pos(*origin, *current),
-            Self::Lasso { points } => {
-                let mut bbox = egui::Rect::NOTHING;
-                for &point in points {
-                    bbox.extend_with(point);
-                }
-                bbox
-            }
-        }
-    }
 }
 
 /// Report an unexpected shared scene handle once per process.
@@ -181,7 +166,7 @@ impl DocumentState {
         self.unsaved_sculpt_stroke = false;
         // A measured map describes one pose, so it must not survive an install.
         for entry in scene.meshes_mut() {
-            if entry.overlay_kind() == Some(occluview_core::OverlayKind::Measured) {
+            if entry.overlay_kind() == Some(OverlayKind::Measured) {
                 entry.clear_overlay();
             }
         }
@@ -309,7 +294,7 @@ mod tests {
     #[test]
     fn scene_clear_discards_captured_edit_metadata() {
         let mut document = DocumentState::new();
-        document.current_paths = vec![std::path::PathBuf::from("stale.stl")];
+        document.current_paths = vec![PathBuf::from("stale.stl")];
         document.hidden_layer_stack = vec![layer_id()];
         document.capture_edit_metadata();
 
@@ -317,7 +302,7 @@ mod tests {
         document.clear_scene_paths();
         document.finish_scene_clear();
 
-        let fresh_path = std::path::PathBuf::from("fresh.stl");
+        let fresh_path = PathBuf::from("fresh.stl");
         document.current_paths = vec![fresh_path.clone()];
         document.capture_edit_metadata();
         document.restore_edit_metadata();

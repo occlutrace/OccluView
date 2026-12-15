@@ -51,7 +51,7 @@ impl SceneContext<'_> {
             ctx.request_repaint();
             return false;
         }
-        // Cut View must not end an open edit session; refuse.
+        // Refuse Cut while edit, sculpt, or align is active.
         if next == ViewportTool::Cut && self.editing_blocks_cut_view() {
             self.scene_ui.status_message = Some(
                 self.ui

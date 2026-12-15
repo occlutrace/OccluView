@@ -16,8 +16,8 @@ impl SceneContext<'_> {
         };
         let accent = ThemeTokens::from_ui(ui).accent();
         match drag {
-            MeshSelectionDrag::Rect { .. } => {
-                let rect = drag.rect();
+            MeshSelectionDrag::Rect { origin, current } => {
+                let rect = egui::Rect::from_two_pos(*origin, *current);
                 ui.painter()
                     .rect_filled(rect, 3.0, accent.gamma_multiply(0.08));
                 ui.painter().rect_stroke(
