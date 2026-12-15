@@ -62,7 +62,7 @@ pub enum SearchProfile {
     /// All seed families with full verification.
     #[default]
     Standard,
-    /// Only the caller's seeds and landmarks; never Verified.
+    /// Only the caller's seeds and landmarks; `Verified` requires `Standard`.
     Local,
 }
 
@@ -94,7 +94,8 @@ pub struct SearchSettings {
 }
 
 impl SearchSettings {
-    /// Settings for `profile` with the default policy, five poses, and its wall allowance.
+    /// Settings for `profile` with the default normal and region policies, five
+    /// poses, and the wall allowance of that profile.
     pub fn for_profile(profile: SearchProfile) -> Self {
         Self {
             normal_policy: NormalPolicy::Match,

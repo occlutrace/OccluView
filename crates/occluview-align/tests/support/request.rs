@@ -1,6 +1,11 @@
+use std::time::Duration;
+
 use glam::DAffine3;
 
 use occluview_align::{AlignmentInput, MeshInput, Soup};
+
+/// Safety wall allowance for correctness searches in the alignment tests.
+pub const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 /// Moving revision 1, fixed revision 2.
 pub fn alignment_input<'a>(moving: Soup<'a>, fixed: Soup<'a>) -> AlignmentInput<'a> {

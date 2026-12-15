@@ -1,5 +1,7 @@
 //! Cloud binning, area, and nearest-point lookup tests.
 
+use glam::DVec3;
+
 use super::*;
 
 /// A 10 x 10 mm square in the plane z = 0, as quads of half a millimeter.
