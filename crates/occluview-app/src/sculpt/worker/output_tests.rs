@@ -63,7 +63,8 @@ fn drained_update_is_not_lost_on_shadow_contention() {
     worker.restore_update(drained);
     drop(write_guard);
     let retry = worker.take_update().expect("the drained update must retry");
-    assert!(retry.full_sync || !retry.touched.is_empty());
+    assert!(!retry.full_sync);
+    assert_eq!(retry.touched, vec![0, 1, 2]);
 }
 
 #[test]
