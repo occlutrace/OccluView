@@ -3,6 +3,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use glam::Vec3;
+
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::Vertex;
 use occluview_render::{SculptFaceUpdate, SculptTopologyDelta};
@@ -17,7 +18,7 @@ fn queue_face_delta(worker: &SculptWorker, triangle: u32, indices: [u32; 3]) {
         updated_vertices: Vec::new(),
         base_index_count: pick.indices.len(),
         live_index_count: pick.indices.len(),
-        face_updates: vec![occluview_render::SculptFaceUpdate { triangle, indices }],
+        face_updates: vec![SculptFaceUpdate { triangle, indices }],
         dirty_triangles: vec![triangle as usize],
     };
     drop(pick);
@@ -62,7 +63,8 @@ fn drained_update_is_not_lost_on_shadow_contention() {
     worker.restore_update(drained);
     drop(write_guard);
     let retry = worker.take_update().expect("the drained update must retry");
-    assert!(retry.full_sync || !retry.touched.is_empty());
+    assert!(!retry.full_sync);
+    assert_eq!(retry.touched, vec![0, 1, 2]);
 }
 
 #[test]
@@ -92,6 +94,24 @@ fn quiescence_counts_a_pending_full_sync() {
     assert!(!worker.is_quiescent());
     let update = worker.take_update().expect("the flag must drain");
     assert!(update.full_sync);
+    assert!(worker.is_quiescent());
+}
+
+#[test]
+fn quiescence_counts_an_undrained_completion() {
+    let worker = test_worker();
+    let mesh = Arc::new(coarse_ridge_mesh().expect("ridge mesh"));
+    assert!(worker.state.push_completion(SculptCompletion {
+        before: Arc::clone(&mesh),
+        mesh,
+        geometry_revision: worker.state.geometry_revision.load(Ordering::Acquire),
+    }));
+    assert!(!worker.is_quiescent());
+    let (_, completions, update) = worker
+        .take_ordered_outputs()
+        .expect("ordered output boundary must be available");
+    assert_eq!(completions.len(), 1);
+    assert!(update.is_none());
     assert!(worker.is_quiescent());
 }
 
@@ -207,5 +227,22 @@ fn restore_overflow_escalates_to_full_sync() {
         full_sync: false,
     });
     let update = worker.take_update().expect("overflow must stay visible");
+    assert!(update.full_sync);
+}
+
+#[test]
+fn restoring_an_update_under_a_busy_publication_boundary_falls_back_to_full_sync() {
+    let worker = test_worker();
+    let held = worker
+        .state
+        .publish_boundary
+        .lock()
+        .expect("test holds the publication boundary");
+    worker.restore_update(SculptUpdate {
+        touched: vec![1],
+        full_sync: false,
+    });
+    drop(held);
+    let update = worker.take_update().expect("the fallback update must drain");
     assert!(update.full_sync);
 }

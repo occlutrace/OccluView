@@ -1,9 +1,10 @@
+use glam::{Affine3A, Vec3};
+use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh, UnitInterpretation, Vertex};
+use occluview_mesh_edit::{BridgeSplitReport, CoreBridgeSplitResult};
+
+use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController, StructuralHistoryStep};
 use super::scene_apply::{BridgeSplitSceneApplyError, BridgeSplitSceneResult};
 use super::{apply_preview_to_scene, BridgeSplitTarget};
-use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController, StructuralHistoryStep};
-use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, Scene, SceneMesh, UnitInterpretation, Vertex};
-use occluview_mesh_edit::{BridgeSplitReport, CoreBridgeSplitResult};
 
 fn mesh(name: &str, z: f32) -> Option<Mesh> {
     Mesh::new(
@@ -226,6 +227,11 @@ fn bridge_split_undo_restores_the_exact_pre_split_scene_without_part_b() {
             restored_entry.mesh.topology_id(),
             original_entry.mesh.topology_id()
         );
+        assert_eq!(
+            restored_entry.mesh.geometry_id(),
+            original_entry.mesh.geometry_id()
+        );
+        assert_eq!(restored_entry.transform, original_entry.transform);
     }
 }
 
@@ -292,4 +298,30 @@ fn scene_apply_rejects_a_target_layer_that_is_gone() {
         apply_preview_to_scene(&scene, target, &result),
         Err(BridgeSplitSceneApplyError::TargetUnavailable)
     ));
+}
+
+#[test]
+fn scene_apply_drops_a_target_layer_overlay_that_indexes_old_vertices() {
+    let Some(bridge) = mesh("Bridge", 0.0) else {
+        panic!("missing bridge fixture");
+    };
+    let Some(result) = split_result() else {
+        panic!("missing preview fixture");
+    };
+    let mut scene = Scene::new();
+    let index = scene.add(
+        SceneMesh::new(bridge).with_overlay(
+            OverlayKind::Paint,
+            Some(std::sync::Arc::new(vec![[1u8, 2, 3, 255]; 3])),
+        ),
+    );
+    let target = BridgeSplitTarget::capture(&scene.meshes()[index]);
+
+    let Ok(applied) = apply_preview_to_scene(&scene, target, &result) else {
+        panic!("valid preview should apply");
+    };
+    assert!(
+        applied.scene.meshes()[index].overlay_kind().is_none(),
+        "replacing the mesh must drop the vertex-indexed overlay"
+    );
 }

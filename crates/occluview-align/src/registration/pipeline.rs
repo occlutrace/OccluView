@@ -466,8 +466,9 @@ impl Search<'_> {
 }
 
 /// Fine and coarse cloud spacings in millimeters from the two eligible areas: fine
-/// from the larger area with a `FINE_MM` floor, coarse from the smaller area clamped
-/// to `COARSE_RANGE`, at least 1.5 fine spacings and the larger-area spacing cap.
+/// from the larger area with a `FINE_MM` floor; coarse from the smaller area clamped
+/// to `COARSE_RANGE`, then raised to at least 1.5 fine spacings and to the spacing
+/// that caps the larger area at `COARSE_MAX_POINTS`.
 fn spacings(areas: [f64; 2]) -> [f64; 2] {
     let spacing = |area: f64, points: f64| (area * POINTS_PER_CELL / points).sqrt();
     let (smaller, larger) = (areas[0].min(areas[1]), areas[0].max(areas[1]));

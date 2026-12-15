@@ -21,6 +21,7 @@ use crate::ui::ui_theme;
 const WINDOW_WIDTH: f32 = 320.0;
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
 
+/// The tab open in the Align window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignTab {
     #[default]
@@ -55,7 +56,6 @@ pub(crate) enum AlignPanelAction {
 }
 
 /// One frame of window state; the mutable fields carry the operator's edits back.
-// These flags represent independent session facts.
 #[expect(clippy::struct_excessive_bools)]
 pub(crate) struct AlignPanelView<'a> {
     pub(crate) tool: &'a AlignTool,
@@ -262,7 +262,6 @@ fn automatic_tab(
 }
 
 /// The Manually tab: the three drag constraints and the history buttons.
-// The window inputs have no shared owner.
 #[expect(clippy::too_many_arguments)]
 fn manual_tab(
     ui: &mut egui::Ui,
@@ -296,7 +295,6 @@ fn manual_tab(
     });
     muted_line(ui, &locale.tr(constraint.label_key()));
     ui.add_space(2.0);
-    // Plain drag moves a scan; Ctrl+drag turns it about its center.
     muted_line(
         ui,
         &locale.tr(crate::i18n::message_id!("align-manual-drag-hint")),
@@ -518,7 +516,6 @@ fn commit(
 }
 
 /// A full-width fit button: glyph, then label.
-// The button geometry and labels are independent inputs.
 #[expect(clippy::too_many_arguments)]
 fn fit_button(
     ui: &mut egui::Ui,
@@ -588,7 +585,6 @@ fn fit_button(
     response
 }
 
-/// A tall commit button.
 fn tall_button(ui: &mut egui::Ui, width: f32, label: &str, primary: bool) -> egui::Response {
     if primary {
         let button = egui::Button::new(

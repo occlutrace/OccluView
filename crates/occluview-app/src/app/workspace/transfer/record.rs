@@ -5,13 +5,14 @@ use std::mem::size_of;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::app::scene::commit::reconcile_scene_paths;
+use occluview_core::{Scene, SceneMeshId};
+
+use crate::app::scene::reconcile_scene_paths;
 use crate::app::state_document::DocumentState;
 use crate::app::workspace::commands::LayerIds;
 use crate::app::workspace::history::{AutoCreatedDestination, TransferRecord, TransferredLayer};
 use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
-use occluview_core::{Scene, SceneMeshId};
 
 /// Direction a transfer record is replayed in; `Apply` and `Redo` both move layers forward.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,9 +93,9 @@ impl DocumentDraft {
 }
 
 impl OccluViewApp {
-    /// Builds the record for `intent` from the live documents.
-    /// Fails when the source scene is gone or has no document, or a selected
-    /// layer is missing, listed twice, or already in the destination.
+    /// Builds the record for `intent` from the live documents; fails when either scene is
+    /// gone, the source has no document, or a selected layer is missing, listed twice, or
+    /// already in the destination.
     pub(super) fn make_transfer_record(
         &self,
         intent: TransferIntent<'_>,

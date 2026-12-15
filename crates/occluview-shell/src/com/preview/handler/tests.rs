@@ -187,6 +187,8 @@ fn an_over_cap_stream_renders_a_placeholder_without_a_scene_error() {
         .render_preview_pixels([16, 16], [0.0, 0.0, 0.0, 1.0], [0, 0, 0, 255])
         .expect("over-cap stream returns its placeholder");
     assert_eq!(pixels.len(), 16 * 16 * 4);
+    assert!(handler.preview_scene.borrow().is_none());
+    assert!(handler.oversize_stream_len.get().is_some());
 }
 
 #[test]
@@ -416,4 +418,40 @@ fn preview_size_saturates_an_extreme_rectangle() {
         bottom: i32::MAX,
     };
     assert_eq!(handler.preview_size_u16(), [2048, 2048]);
+}
+
+#[test]
+fn extreme_pane_rectangle_is_clamped_to_i32_window_dimensions() {
+    let handler = PreviewHandler::new();
+    *handler.rect.borrow_mut() = windows::Win32::Foundation::RECT {
+        left: i32::MIN,
+        top: i32::MIN,
+        right: i32::MAX,
+        bottom: i32::MAX,
+    };
+    assert_eq!(
+        handler.preview_size(),
+        (i32::MAX as u32, i32::MAX as u32)
+    );
+}
+
+#[test]
+fn an_expired_preview_stream_deadline_returns_timed_out() {
+    let stream: IStream = OversizeStream.into();
+    let deadline = std::time::Instant::now()
+        .checked_sub(std::time::Duration::from_secs(1))
+        .expect("monotonic clock has elapsed");
+    let result = read_preview_stream_until(&stream, deadline)
+        .expect("an expired deadline is not an I/O error");
+    assert_eq!(result, StreamRead::TimedOut);
+}
+
+#[test]
+fn initializing_a_source_clears_a_stale_drag() {
+    let handler = PreviewHandler::new();
+    handler.begin_drag(PreviewDragMode::Orbit, POINT { x: 0, y: 0 });
+    handler.drag_moved.set(true);
+    handler.initialize_path(std::path::PathBuf::from("next.obj"));
+    assert_eq!(handler.drag_mode.get(), PreviewDragMode::None);
+    assert!(!handler.drag_moved.get());
 }

@@ -2,17 +2,6 @@
 use super::*;
 
 #[test]
-fn toggling_a_tool_arms_it_and_toggling_again_disarms() {
-    let mut tool = SculptTool::default();
-    tool.toggle(SculptToolKind::AddRemove);
-    assert_eq!(tool.armed, Some(SculptToolKind::AddRemove));
-    tool.toggle(SculptToolKind::Smooth);
-    assert_eq!(tool.armed, Some(SculptToolKind::Smooth));
-    tool.toggle(SculptToolKind::Smooth);
-    assert_eq!(tool.armed, None);
-}
-
-#[test]
 fn shift_flips_add_to_remove_and_forces_smooth() {
     assert_eq!(
         SculptToolKind::AddRemove.brush_mode(false, false),
@@ -94,5 +83,19 @@ fn every_catalog_tip_has_a_kernel_stamp() {
         let stamp = occluview_sculpt::TipStamp::from_u32(tip.kernel_stamp())
             .expect("every catalog tip must decode in the kernel");
         assert_eq!(stamp as u32, tip.kernel_stamp());
+    }
+}
+
+#[test]
+fn every_catalog_tip_decodes_to_the_matching_kernel_tip() {
+    for (tip, expected) in [
+        (SculptTip::Ball, occluview_sculpt::TipStamp::Ball),
+        (SculptTip::Knife, occluview_sculpt::TipStamp::Knife),
+        (SculptTip::Cylinder, occluview_sculpt::TipStamp::Cylinder),
+    ] {
+        assert_eq!(
+            occluview_sculpt::TipStamp::from_u32(tip.kernel_stamp()),
+            Some(expected)
+        );
     }
 }

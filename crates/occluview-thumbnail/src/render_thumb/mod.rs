@@ -4,16 +4,16 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 
 use crate::ThumbnailError;
 
-use loading::load_thumbnail_mesh_from_bytes;
-use concurrency::{
-    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
-    render_coalesced_thumbnail_by, run_thumbnail_job_with_permit, run_thumbnail_job_by_deadline,
-};
 use cache::{
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey,
     thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
     thumbnail_file_content_key, thumbnail_stream_cache,
 };
+use concurrency::{
+    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
+    render_coalesced_thumbnail_by, run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
+};
+use loading::load_thumbnail_mesh_from_bytes;
 
 mod cache;
 mod concurrency;

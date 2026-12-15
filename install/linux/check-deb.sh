@@ -20,7 +20,7 @@ trap cleanup EXIT
 require_path() {
   local root="$1"
   local rel="$2"
-  if [[ ! -e "$root/$rel" ]]; then
+  if [[ ! -f "$root/$rel" || -L "$root/$rel" ]]; then
     echo "missing package path: $rel" >&2
     exit 1
   fi
@@ -89,15 +89,25 @@ for deb in "$@"; do
   dpkg-deb --control "$deb" "$control"
   dpkg-deb -x "$deb" "$root"
 
-  grep -F "Package: occluview" "$control/control" >/dev/null
-  grep -F "Maintainer: Dental Cloud Technologies" "$control/control" >/dev/null
-  grep -F "Architecture:" "$control/control" >/dev/null
-  grep -F "Version:" "$control/control" >/dev/null
-  grep -F "Depends:" "$control/control" >/dev/null
-  grep -F "libegl1" "$control/control" >/dev/null
-  grep -F "libstdc++6" "$control/control" >/dev/null
-  grep -F "libxkbcommon-x11-0" "$control/control" >/dev/null
-  grep -F "Recommends: xdg-desktop-portal, libnotify-bin" "$control/control" >/dev/null
+  grep -Fxq "Package: occluview" "$control/control"
+  grep -Eq '^Maintainer: Dental Cloud Technologies <[^<>[:space:]]+@occlutrace\.ai>$' "$control/control"
+  grep -Eq '^Architecture: [A-Za-z0-9_-]+$' "$control/control"
+  grep -Eq '^Version: [0-9][A-Za-z0-9.+~-]*$' "$control/control"
+  grep -Eq '^Depends: .+' "$control/control"
+  for required_dep in libegl1 libstdc++6 libxkbcommon-x11-0; do
+    awk -v required_dep="$required_dep" -F': ' '
+      $1 == "Depends" {
+        count = split($2, tokens, ", ")
+        for (i = 1; i <= count; i++) {
+          if (tokens[i] == required_dep) {
+            found = 1
+          }
+        }
+      }
+      END { exit !found }
+    ' "$control/control" >/dev/null
+  done
+  grep -Fxq "Recommends: xdg-desktop-portal, libnotify-bin" "$control/control"
 
   sh -n "$control/postinst"
   sh -n "$control/postrm"
@@ -155,9 +165,9 @@ for deb in "$@"; do
     grep -F "$native" "$root/usr/share/doc/occluview/THIRD-PARTY-NOTICES-NATIVE.md" >/dev/null
   done
 
-  grep -F "Exec=occluview %F" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
+  grep -Fxq "Exec=occluview %F" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
   grep -Fqx "MimeType=model/stl;model/obj;model/gltf-binary;application/x-ply;application/x-off;" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
-  grep -F "Exec=occluview-cli thumbnail %i -o %o --size %s" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
+  grep -Fxq "Exec=occluview-cli thumbnail %i -o %o --size %s" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
   grep -Fqx "MimeType=model/stl;model/obj;model/gltf-binary;application/x-ply;application/x-off;" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
 
   if command -v desktop-file-validate >/dev/null 2>&1; then

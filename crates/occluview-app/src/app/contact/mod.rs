@@ -14,7 +14,7 @@ mod tests;
 mod layout_tests;
 
 pub(in crate::app) use bar::occupied_contact_bar_rect;
-pub(in crate::app) use details::contact_details_rect;
+pub(in crate::app) use details::occupied_contact_details_rect;
 
 use std::sync::Arc;
 
@@ -28,14 +28,14 @@ use occluview_render::{
 
 use super::SceneContext;
 use crate::app_settings::UnitDisplay;
-use crate::contact::worker::{ContactCompletion, ContactFailure, ContactJob, ContactOutcome};
-use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::contact::state::{
     ContactLayerField, ContactPair, ContactRequest, ContactState, ContactStatus,
 };
+use crate::contact::worker::{ContactCompletion, ContactFailure, ContactJob, ContactOutcome};
 use crate::contact::{
     can_read_contacts, contact_job_keys, is_measurable_surface, CONTACT_FIELD_TEXTURE_WIDTH,
 };
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 impl SceneContext<'_> {
     pub(super) fn apply_contact_context_action(
@@ -79,7 +79,7 @@ impl SceneContext<'_> {
         }
     }
 
-    pub(super) fn begin_contacts_from_layer(&mut self, scene: &Scene, layer: SceneMeshId) -> bool {
+    fn begin_contacts_from_layer(&mut self, scene: &Scene, layer: SceneMeshId) -> bool {
         let Some(antagonist) = crate::contact::antagonist_for(scene, layer) else {
             // The scene may have changed since the menu was drawn.
             self.scene_ui.status_message = Some(
@@ -93,7 +93,7 @@ impl SceneContext<'_> {
         if self.tools.align.settings.show_deviation
             || !matches!(
                 self.tools.align.overlay,
-                super::align::display::AlignOverlay::Nothing
+                crate::align::state::AlignOverlay::Nothing
             )
         {
             self.tools.align.settings.show_deviation = false;
@@ -120,7 +120,7 @@ impl SceneContext<'_> {
     }
 
     /// Change the patch rule; stored fields are dropped and the reading is measured again.
-    pub(super) fn set_contacts_flatten_patches(&mut self, next: bool) {
+    fn set_contacts_flatten_patches(&mut self, next: bool) {
         if !self.tools.contacts.set_flatten_patches(next) {
             return;
         }
@@ -209,7 +209,7 @@ impl SceneContext<'_> {
         self.tools.align.drag.is_some()
     }
 
-    pub(super) fn submit_contacts_job(&mut self) {
+    fn submit_contacts_job(&mut self) {
         let Some(scene) = self.document.scene.clone() else {
             return;
         };
@@ -438,7 +438,7 @@ impl SceneContext<'_> {
     ) -> (GpuMeshUniform, Option<ContactPaintSource>) {
         let scale = self.tools.contacts.scale();
         let field = self.tools.contacts.field_for(entry.id());
-        let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
+        let mut uniform = super::render::scene_mesh_uniform_with_contact(
             entry,
             field.map(|_| &scale),
             field_texel_width(field),
@@ -456,7 +456,7 @@ fn contact_length_unit(unit: UnitDisplay) -> ContactLengthUnit {
     }
 }
 
-pub(super) fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
+fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
     match status {
         ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
         // A drag, a moved scene, or a discarded answer leaves a measurement owed.

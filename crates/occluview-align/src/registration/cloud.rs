@@ -71,6 +71,7 @@ pub(super) struct CloudBuilder {
 }
 
 impl CloudBuilder {
+    /// Empty builder sampling at `spacing`, in millimeters; `spacing` must be finite and positive.
     pub(super) fn new(spacing: f64) -> Self {
         Self {
             spacing,
@@ -119,7 +120,7 @@ impl CloudBuilder {
     }
 
     /// Add one triangle split into at most [`MAX_SPLIT`] steps per edge; zero-area or non-finite
-    /// triangles add nothing; `authored_normal` must be finite and replaces the world-winding normal.
+    /// triangles add nothing; `authored_normal` must be a finite unit normal and replaces the world-winding normal.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -376,9 +377,10 @@ impl Cloud {
         }
     }
 
-    /// Absolute offset along the nearest representative's normal, within
-    /// `radius` plus one spacing; `None` when it exceeds `radius`, the hit is
-    /// more than one and a half spacings beside `position`, or none is found.
+    /// Ordinal of the hit and its absolute offset, in millimeters, along the nearest
+    /// representative's normal; the search radius is `radius` plus one spacing.
+    /// `None` when the offset exceeds `radius`, the hit is more than one and a half
+    /// spacings beside `position`, or none is found.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
         let point = &self.points[ordinal as usize];

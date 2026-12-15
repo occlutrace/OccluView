@@ -4,11 +4,35 @@
 
 use std::mem::{offset_of, size_of};
 
+use glam::DVec3;
+use occluview_geometry::{stamp_weight, TipStamp, KNIFE_AXIS_MIN_LENGTH};
+
 use super::{
-    unit_tube_geometry, sculpt_footprint_field, sculpt_surface_light_intensity, sculpt_tool_length,
-    tool_vertex_layout, SculptBrushUniform, SculptFeedbackStyle, SculptTipStamp, SculptToolShape,
+    unit_tube_geometry, sculpt_surface_light_intensity, sculpt_tool_length,
+    tool_vertex_layout, SculptBrushUniform, SculptFeedbackStyle, SculptToolShape,
     SculptToolUniform, SculptToolVertex, SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
 };
+
+/// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
+#[must_use]
+fn sculpt_footprint_field(
+    tip: TipStamp,
+    offset: [f32; 3],
+    radius: f32,
+    axis: [f32; 3],
+) -> f32 {
+    if !radius.is_finite() || radius <= 0.0 {
+        return 0.0;
+    }
+    let offset = DVec3::new(
+        f64::from(offset[0]),
+        f64::from(offset[1]),
+        f64::from(offset[2]),
+    );
+    let axis = DVec3::new(f64::from(axis[0]), f64::from(axis[1]), f64::from(axis[2]));
+    let axis = (axis.is_finite() && axis.length() > KNIFE_AXIS_MIN_LENGTH).then_some(axis);
+    stamp_weight(tip, offset, offset.length(), axis, f64::from(radius)) as f32
+}
 
 fn shader_struct_layout(source: &str, name: &str) -> (Vec<usize>, usize) {
     let module = naga::front::wgsl::parse_str(source).expect("shader parses");
@@ -46,7 +70,7 @@ fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {
 fn ball_footprint_fades_from_the_centre_to_the_rim() {
     let field = |radius_share: f32| {
         sculpt_footprint_field(
-            SculptTipStamp::Ball,
+            TipStamp::Ball,
             [radius_share, 0.0, 0.0],
             1.0,
             [0.0; 3],
@@ -62,7 +86,7 @@ fn ball_footprint_fades_from_the_centre_to_the_rim() {
 
 #[test]
 fn footprint_field_is_zero_for_non_finite_input_or_non_positive_radius() {
-    let tips = [SculptTipStamp::Ball, SculptTipStamp::Knife, SculptTipStamp::Cylinder];
+    let tips = [TipStamp::Ball, TipStamp::Knife, TipStamp::Cylinder];
     for tip in tips {
         for radius in [0.0, -1.0, f32::NAN, f32::INFINITY] {
             assert_eq!(
@@ -84,34 +108,34 @@ fn footprint_field_is_zero_for_non_finite_input_or_non_positive_radius() {
 #[test]
 fn knife_footprint_is_longer_along_its_axis_than_across() {
     let axis = [1.0, 0.0, 0.0];
-    let along = sculpt_footprint_field(SculptTipStamp::Knife, [0.6, 0.0, 0.0], 1.0, axis);
-    let across = sculpt_footprint_field(SculptTipStamp::Knife, [0.0, 0.6, 0.0], 1.0, axis);
+    let along = sculpt_footprint_field(TipStamp::Knife, [0.6, 0.0, 0.0], 1.0, axis);
+    let across = sculpt_footprint_field(TipStamp::Knife, [0.0, 0.6, 0.0], 1.0, axis);
     assert!(along > 0.0, "the blade must still cut along its bearing");
     assert_eq!(across, 0.0, "the blade is narrower than 0.6 r across");
     assert!(across < along);
-    assert!(sculpt_footprint_field(SculptTipStamp::Knife, [0.0, 0.5, 0.0], 1.0, axis) > 0.0);
+    assert!(sculpt_footprint_field(TipStamp::Knife, [0.0, 0.5, 0.0], 1.0, axis) > 0.0);
     assert_eq!(
         sculpt_footprint_field(
-            SculptTipStamp::Knife,
+            TipStamp::Knife,
             [0.0, SCULPT_KNIFE_CROSS_SHARE + 0.01, 0.0],
             1.0,
             axis
         ),
         0.0
     );
-    let no_axis = sculpt_footprint_field(SculptTipStamp::Knife, [0.0, 0.6, 0.0], 1.0, [0.0; 3]);
-    let ball = sculpt_footprint_field(SculptTipStamp::Ball, [0.0, 0.6, 0.0], 1.0, [0.0; 3]);
+    let no_axis = sculpt_footprint_field(TipStamp::Knife, [0.0, 0.6, 0.0], 1.0, [0.0; 3]);
+    let ball = sculpt_footprint_field(TipStamp::Ball, [0.0, 0.6, 0.0], 1.0, [0.0; 3]);
     assert!(
         no_axis > 0.0 && no_axis < ball,
         "got {no_axis} against {ball}"
     );
     assert_eq!(
-        sculpt_footprint_field(SculptTipStamp::Knife, [0.8, 0.0, 0.0], 1.0, [0.0; 3]),
+        sculpt_footprint_field(TipStamp::Knife, [0.8, 0.0, 0.0], 1.0, [0.0; 3]),
         0.0
     );
     assert_eq!(
-        sculpt_footprint_field(SculptTipStamp::Knife, [0.0, 0.2, 0.0], 1.0, [0.0; 3]),
-        sculpt_footprint_field(SculptTipStamp::Knife, [0.2, 0.0, 0.0], 1.0, [0.0; 3])
+        sculpt_footprint_field(TipStamp::Knife, [0.0, 0.2, 0.0], 1.0, [0.0; 3]),
+        sculpt_footprint_field(TipStamp::Knife, [0.2, 0.0, 0.0], 1.0, [0.0; 3])
     );
 }
 
@@ -119,7 +143,7 @@ fn knife_footprint_is_longer_along_its_axis_than_across() {
 fn cylinder_footprint_is_a_plateau_with_a_soft_rim() {
     let field = |radius_share: f32| {
         sculpt_footprint_field(
-            SculptTipStamp::Cylinder,
+            TipStamp::Cylinder,
             [radius_share, 0.0, 0.0],
             1.0,
             [0.0; 3],
@@ -184,6 +208,25 @@ fn tool_geometry_is_open_and_uses_bounded_static_buffers() {
     assert!(indices
         .iter()
         .all(|&index| (index as usize) < vertices.len()));
+    for vertex in &vertices {
+        let radius = vertex.position[0].hypot(vertex.position[1]);
+        assert!(
+            (radius - 1.0).abs() < 1e-6,
+            "vertex outside the unit ring: {vertex:?}"
+        );
+        assert!(
+            vertex.position[2] == 0.0 || vertex.position[2] == 1.0,
+            "vertex outside the two open ring levels: {vertex:?}"
+        );
+    }
+    assert_eq!(
+        vertices.iter().filter(|v| v.position[2] == 0.0).count(),
+        32 * 2
+    );
+    assert_eq!(
+        vertices.iter().filter(|v| v.position[2] == 1.0).count(),
+        32 * 2
+    );
 }
 
 #[test]

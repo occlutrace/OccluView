@@ -20,7 +20,7 @@ pub(crate) enum PreviewMenuIcon {
 }
 
 impl PreviewMenuIcon {
-    /// Rasterize this glyph to a top-down RGBA buffer of `size_px * size_px * 4` bytes.
+    /// Rasterize this glyph to a top-down RGBA buffer; `size_px` is raised to at least 1.
     pub(crate) fn rasterize(self, size_px: u32) -> Vec<u8> {
         let mut raster = Raster::new(size_px.max(1) as usize);
         self.paint(&mut raster);
@@ -187,6 +187,14 @@ mod tests {
                     "icon {icon:?} at {size}px should fill the buffer"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_zero_size_icon_rasterizes_a_single_pixel() {
+        for icon in ALL_ICONS {
+            let pixels = icon.rasterize(0);
+            assert_eq!(pixels.len(), 4, "icon {icon:?} at 0px should clamp to one pixel");
         }
     }
 

@@ -1,6 +1,6 @@
 use glam::Affine3A;
 
-/// Mean of the three axis lengths, or 1.0 for a degenerate or non-finite transform.
+/// Mean of the three axis lengths, or 1.0 if that mean is non-finite or at most `f32::EPSILON`.
 pub(crate) fn mean_uniform_scale(transform: &Affine3A) -> f32 {
     let m = transform.matrix3;
     let mean = (m.x_axis.length() + m.y_axis.length() + m.z_axis.length()) / 3.0;

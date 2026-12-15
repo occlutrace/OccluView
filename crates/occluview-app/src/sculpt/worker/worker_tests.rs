@@ -7,15 +7,16 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use glam::{Affine3A, DVec3, Vec3};
+
 use occluview_core::test_support::{coarse_ridge_mesh, quad_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
-use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
+use occluview_render::{PreparedSceneTopology, SculptFaceUpdate, SculptTopologyDelta};
 
-use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
 use crate::sculpt::kernel::BrushSession;
-use crate::sculpt::tool::{mean_uniform_scale, SculptTip};
+use crate::sculpt::tool::mean_uniform_scale;
+use super::*;
 
 fn session_for(mesh: &Mesh) -> SculptSession {
     let entry = SceneMesh::new(mesh.clone());
@@ -44,7 +45,7 @@ fn dispatch_clock_doses_elapsed_time_once_and_survives_stroke_boundaries() {
     assert_eq!(
         clock.next_elapsed_ms(start),
         occluview_sculpt::DWELL_FULL_DOSE_MS,
-        "the first worker-applied dab matches the donor's lastDabAt=0"
+        "the first dispatched dab reports the full dose window"
     );
     assert_eq!(
         clock.next_elapsed_ms(start + Duration::from_millis(30)),
@@ -71,19 +72,19 @@ fn test_worker() -> SculptWorker {
     worker_for(&quad_mesh(Some("worker-test")).expect("test mesh"))
 }
 
-fn dab() -> BrushStroke {
+fn ridge_stroke() -> BrushStroke {
     BrushStroke {
-        center: [0.0, 0.0, 0.0],
-        radius_mm: 2.0,
+        center: [0.0, 0.0, 4.0],
+        radius_mm: 3.5,
         strength: 1.0,
         view_dir: [0.0, 0.0, -1.0],
     }
 }
 
-fn ridge_stroke() -> BrushStroke {
+fn dab() -> BrushStroke {
     BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
+        center: [0.0, 0.0, 0.0],
+        radius_mm: 2.0,
         strength: 1.0,
         view_dir: [0.0, 0.0, -1.0],
     }
@@ -452,16 +453,16 @@ fn a_pending_topology_delta_leaves_the_worker_token_frozen() {
     assert!(worker.live_geometry().expect("live geometry").0.len() > 4);
 }
 
+fn open_queued_stroke(worker: &SculptWorker) {
+    let Ok(mut state) = worker.queue.state.lock() else {
+        panic!("worker queue state");
+    };
+    state.next_stroke_id = state.next_stroke_id.wrapping_add(1);
+    state.open_stroke = Some(state.next_stroke_id);
+}
+
 #[test]
 fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
-    let open_queued_stroke = |worker: &SculptWorker| {
-        let Ok(mut state) = worker.queue.state.lock() else {
-            panic!("worker queue state");
-        };
-        state.next_stroke_id = state.next_stroke_id.wrapping_add(1);
-        state.open_stroke = Some(state.next_stroke_id);
-    };
-
     let mut session = session_for(&quad_mesh(Some("worker-test")).expect("test mesh"));
     session.dirty_stroke = true;
     session.stroke_start_mesh = None;
@@ -487,6 +488,32 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
         wait_for_error(&worker),
         Some(SculptFailure::VertexCountChanged),
         "a shadow with the wrong shape must be reported, not committed"
+    );
+    assert_no_further_output(&worker);
+}
+
+#[test]
+fn finish_with_a_poisoned_pick_lock_publishes_no_completion_and_stops_the_worker() {
+    let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
+    let mut session = session_for(&mesh);
+    session.dirty_stroke = true;
+    session.stroke_start_mesh = Some(Arc::new(mesh));
+    let worker = SculptWorker::spawn(session);
+    let pick = Arc::clone(&worker.state.pick);
+    let poison = thread::spawn(move || {
+        let _guard = pick.write().expect("pick lock");
+        panic!("test poison");
+    });
+    assert!(poison.join().is_err());
+    open_queued_stroke(&worker);
+    assert!(worker.finish_stroke());
+    assert_eq!(
+        wait_for_error(&worker),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
+    assert!(
+        worker.take_completion().is_none(),
+        "a poisoned pick state must not publish a completion"
     );
     assert_no_further_output(&worker);
 }
@@ -607,6 +634,26 @@ fn malformed_topology_delta_is_rejected_before_publication() {
 }
 
 #[test]
+fn a_rejected_face_update_leaves_pick_indices_unchanged() {
+    let worker = test_worker();
+    let before = worker.live_geometry().expect("base live geometry");
+    worker.state.record_topology(SculptTopologyDelta {
+        base_vertex_count: before.0.len(),
+        appended_vertices: Vec::new(),
+        updated_vertices: Vec::new(),
+        base_index_count: before.1.len(),
+        live_index_count: before.1.len(),
+        face_updates: vec![SculptFaceUpdate {
+            triangle: 0,
+            indices: [0, 1, before.0.len() as u32],
+        }],
+        dirty_triangles: Vec::new(),
+    });
+    assert_eq!(worker.take_error(), Some(SculptFailure::InvalidVertexIndex));
+    assert_eq!(worker.live_geometry().expect("geometry stays valid"), before);
+}
+
+#[test]
 fn worker_entry_converts_panics_to_a_visible_failure() {
     let worker = SculptWorker::spawn_panicking(session_for(
         &quad_mesh(Some("worker-test")).expect("test mesh"),
@@ -639,7 +686,28 @@ fn wall_prime_rejects_non_finite_inputs_and_an_empty_budget() {
     assert!(!worker.try_prime_wall_region(DVec3::ZERO, 1.0, 0));
 }
 
-#[path = "worker_output_tests.rs"]
+#[test]
+fn a_poisoned_pick_lock_leaves_geometry_revision_even() {
+    let worker = test_worker();
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    assert!(worker.wait_until_idle(Duration::from_secs(2)));
+    let pick = Arc::clone(&worker.state.pick);
+    let poison = thread::spawn(move || {
+        let _guard = pick.write().expect("pick lock");
+        panic!("test poison");
+    });
+    assert!(poison.join().is_err());
+    assert!(worker.finish_stroke());
+    assert!(worker.wait_until_idle(Duration::from_secs(2)));
+    assert_eq!(worker.take_error(), Some(SculptFailure::WorkerStatePoisoned));
+    assert!(worker
+        .state
+        .geometry_revision
+        .load(Ordering::Acquire)
+        .is_multiple_of(2));
+}
+
+#[path = "output_tests.rs"]
 mod output_tests;
 
 #[path = "queue_tests.rs"]

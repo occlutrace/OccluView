@@ -10,6 +10,7 @@ use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline, RenderError};
 
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
+use crate::i18n::message_id;
 
 const OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
 pub(super) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
@@ -19,10 +20,6 @@ fn terminal_offscreen_render_error(error: &RenderError) -> bool {
         RenderError::Surface(_) | RenderError::NoAdapter => true,
         RenderError::ReadbackTimeout { .. } => false,
     }
-}
-
-fn retryable_offscreen_render_error(error: &RenderError) -> bool {
-    !terminal_offscreen_render_error(error)
 }
 
 /// Why the offscreen path declined to start a frame.
@@ -124,9 +121,7 @@ impl SceneContext<'_> {
             self.render.offscreen_retry_after = None;
             return;
         }
-        if retryable_offscreen_render_error(error) {
-            self.render.offscreen_retry_after = Some(Instant::now() + OFFSCREEN_RETRY_DELAY);
-        }
+        self.render.offscreen_retry_after = Some(Instant::now() + OFFSCREEN_RETRY_DELAY);
     }
 
     /// Clear the latched graphics fault and request a repaint. Only this call clears the latch,
@@ -147,7 +142,7 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("gpu-retry-status")),
+                .tr(message_id!("gpu-retry-status")),
         );
         self.render.invalidation.request_redraw();
         ctx.request_repaint();
@@ -172,45 +167,22 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("gpu-failed-status")),
+                .tr(message_id!("gpu-failed-status")),
         );
         if self.ui.app_error.is_none() {
             self.ui.app_error = Some(AppErrorDialog {
                 title: self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("gpu-failed-title")),
+                    .tr(message_id!("gpu-failed-title")),
                 summary: self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("gpu-failed-summary")),
+                    .tr(message_id!("gpu-failed-summary")),
                 details: format!("wgpu uncaptured error\n\n{error}"),
                 action: AppErrorAction::RetryGraphics,
             });
         }
         true
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_offscreen_render_error_is_classified_exactly_once() {
-        let variants = [
-            RenderError::Surface("x".to_string()),
-            RenderError::ReadbackTimeout {
-                timeout: Duration::ZERO,
-            },
-            RenderError::NoAdapter,
-        ];
-        for error in &variants {
-            assert_ne!(
-                terminal_offscreen_render_error(error),
-                retryable_offscreen_render_error(error),
-                "{error:?} must have exactly one classification"
-            );
-        }
     }
 }

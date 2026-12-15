@@ -50,7 +50,7 @@ pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
     Ok(offscreen)
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(windows)]
 /// Create the shared renderer now; a failure is ignored because the next load retries.
 pub(crate) fn prewarm_shared_shell_offscreen() {
     let _ = shared_shell_offscreen();
@@ -71,8 +71,9 @@ pub(crate) fn discard_shared_shell_offscreen(sick: &Arc<Offscreen>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{discard_shared_shell_offscreen, shared_shell_offscreen};
     use std::sync::Arc;
+
+    use super::{discard_shared_shell_offscreen, shared_shell_offscreen};
 
     #[test]
     fn the_shared_renderer_is_reused_until_it_is_discarded() {

@@ -1,8 +1,8 @@
-//! Analytic dental-arch surfaces with exact derivatives and normals.
+//! Analytic dental-arch surfaces with closed-form partial derivatives and normals.
 
 use glam::DVec3;
 
-use super::super::Rng;
+use crate::support::rng::Rng;
 
 /// Analytic arch parameters. `theta_range` is radians; lengths are millimeters.
 #[derive(Clone, Debug)]
@@ -44,7 +44,8 @@ impl Default for ArchSpec {
     }
 }
 
-/// Point and its theta and v partial derivatives on the gum/tooth band, in mm.
+/// Point and theta/v partial derivatives on the gum/tooth band, in mm, returned
+/// as `(point, d/dtheta, d/dv)`.
 pub fn band(spec: &ArchSpec, theta: f64, v: f64) -> (DVec3, DVec3, DVec3) {
     let phase = 0.2;
     let mut z = spec.crest_mm * (0.85 * theta).cos() - 0.1 * v * v
@@ -82,7 +83,9 @@ pub fn band(spec: &ArchSpec, theta: f64, v: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Point and theta/r partials on the palate dome, in mm; at `r = 1` it meets [`band`].
+/// Point and theta/r partials on the palate dome, in mm, returned as
+/// `(point, d/dtheta, d/dr)`; at `r = 1` it meets [`band`] at
+/// `v = -spec.gum_half_width_mm`.
 pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     let (rim, dt, _) = band(spec, theta, -spec.gum_half_width_mm);
     let z = r * rim.z - spec.palate_mm * (1. - r * r) + 0.6 * r * (1. - r) * (3. * theta).sin();
@@ -102,8 +105,9 @@ pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
 }
 
 /// Surface normal at `uv`, normalized; zero where the surface is degenerate.
-/// Region 0 is the band, every other region the palate. A negative `v` in region 1
-/// is read as `r = 1` with the sign flipped; `spec.winding` flips the result.
+/// Region 0 is the band; region 1 is the palate with its normal negated and a
+/// negative `v` read as `r = 1`; any other region is the palate without
+/// negation. `spec.winding` negates the result.
 pub fn analytic_normal(spec: &ArchSpec, uv: [f64; 2], region: u16) -> DVec3 {
     let mut uv = uv;
     if region == 1 && uv[1] < 0. {

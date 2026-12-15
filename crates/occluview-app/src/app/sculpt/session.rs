@@ -123,6 +123,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Whether the unsaved sculpt stroke marker is set.
     pub(in crate::app) fn sculpt_has_live_work(&self) -> bool {
         self.document.unsaved_sculpt_stroke
     }
@@ -166,7 +167,7 @@ impl SceneContext<'_> {
         }
         // A finishing stroke still owns the wheel until its history lands.
         if self.tools.sculpt.is_busy() {
-            return wheel::has_modified_sculpt_wheel(ctx, self.scene_key);
+            return wheel::claim_modified_sculpt_wheel(ctx, self.scene_key);
         }
         if !apply_sculpt_wheel_settings(ctx, self.scene_key, Some(kind)) {
             return false;

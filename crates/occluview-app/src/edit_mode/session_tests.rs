@@ -192,7 +192,7 @@ fn cancel_edit_session_reverts_structural_edit_and_clears_history() {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(
-        controller.finish_layer_edit_success(token),
+        controller.finish_scene_edit_success(token, &scene),
         BusyFinish::Applied
     );
     scene.add(SceneMesh::new(Mesh::empty()));
@@ -627,4 +627,27 @@ fn cancel_after_history_scope_close_leaves_no_open_session() {
     assert_eq!(controller.selected_layer_id(), None);
     assert!(!controller.is_dirty());
     assert!(!controller.lasso_armed());
+}
+
+#[test]
+fn completion_after_cancel_is_not_busy_and_leaves_no_history() {
+    let layer = SceneMesh::new(
+        simple_triangle_mesh(Some("canceled")).expect("valid triangle mesh"),
+    );
+    let mut scene = Scene::new();
+    scene.add(layer.clone());
+    let mut controller = EditModeController::new(4, 1_000_000);
+    assert!(controller.begin_face_selection(&layer, &scene));
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("layer edit starts");
+    assert!(controller.cancel_edit_session().is_some());
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::NotBusy
+    );
+    assert!(!controller.is_busy());
+    assert!(!controller.is_dirty());
+    assert!(!controller.has_active_session());
+    assert_eq!(controller.undo_len(), 0);
 }

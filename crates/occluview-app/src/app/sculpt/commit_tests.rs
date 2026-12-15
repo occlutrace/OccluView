@@ -14,7 +14,7 @@ use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
-use crate::app::align::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
 use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};

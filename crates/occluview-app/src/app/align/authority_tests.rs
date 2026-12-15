@@ -2,7 +2,7 @@
 //! and which edits revoke a landed fit.
 //!
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "Fixtures and assertions expect live scenes and test lookups.")]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,12 +12,14 @@ use glam::Vec3;
 use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
 use occluview_core::SceneMeshId;
 
+use crate::align::panel::AlignTab;
+use crate::align::state::AlignOverlay;
+use crate::align::tool::AlignPoint;
 use crate::align::worker::{AlignOutcome, AlignWorker};
-use crate::app::align::display::AlignOverlay;
+use crate::app::align::test_support::{app_with_a_landed_fit, candidate_result};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
-
-use super::super::test_support::{app_with_a_landed_fit, candidate_result};
+use crate::i18n::message_id;
 
 fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: SceneMeshId) {
     for (moving, fixed) in [
@@ -28,7 +30,7 @@ fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: Sce
             .tools
             .align
             .tool
-            .click(crate::align::tool::AlignPoint {
+            .click(AlignPoint {
                 layer: moving_id,
                 local: moving,
                 normal: Vec3::Z,
@@ -37,7 +39,7 @@ fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: Sce
             .tools
             .align
             .tool
-            .click(crate::align::tool::AlignPoint {
+            .click(AlignPoint {
                 layer: fixed_id,
                 local: fixed,
                 normal: Vec3::Z,
@@ -52,7 +54,7 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
     assert_eq!(app.workspace.scenes[0].tools.align.tool.pairs().len(), 2);
     let pairs = app.workspace.scenes[0].tools.align.tool.pairs().to_vec();
 
-    app.workspace.scenes[0].tools.align.tab = crate::align::panel::AlignTab::Manually;
+    app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
     app.active_context()
         .expect("live test scene")
         .settle_align_tab_change();
@@ -73,9 +75,9 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
     for tab in [
-        crate::align::panel::AlignTab::Automatically,
-        crate::align::panel::AlignTab::Manually,
-        crate::align::panel::AlignTab::Automatically,
+        AlignTab::Automatically,
+        AlignTab::Manually,
+        AlignTab::Automatically,
     ] {
         app.workspace.scenes[0].tools.align.tab = tab;
         app.active_context()
@@ -203,16 +205,41 @@ fn sample_stats() -> DeviationStats {
     }
 }
 
-// The fixture mirrors the optional observation the apply path receives.
-#[expect(clippy::unnecessary_wraps)]
-fn observability_fixture() -> Option<Observability> {
-    Some(Observability {
+fn observability_fixture() -> Observability {
+    Observability {
         sensitivity: [1.0; 6],
         blind_rotation: glam::DVec3::ZERO,
         blind_translation: glam::DVec3::ZERO,
         pivot: glam::DVec3::ZERO,
         samples: 64,
-    })
+    }
+}
+
+#[test]
+fn a_failed_worker_clears_rejected_pairs() {
+    let (mut app, _moving_id, _fixed_id) =
+        app_with_a_landed_fit("align-failed-worker-clears-rejected");
+    app.workspace.scenes[0].tools.align.rejected = vec![0];
+    app.active_context()
+        .expect("live test scene")
+        .align_worker_mut()
+        .poison_queue_for_tests();
+    assert!(
+        app.workspace.scenes[0]
+            .tools
+            .align
+            .worker
+            .as_ref()
+            .is_some_and(AlignWorker::has_failed),
+        "the worker must be marked failed, or this test proves nothing"
+    );
+    app.active_context()
+        .expect("live test scene")
+        .drain_align_worker(&egui::Context::default());
+    assert!(
+        app.workspace.scenes[0].tools.align.rejected.is_empty(),
+        "outlier marks of a fit revoked by worker failure must go"
+    );
 }
 
 #[test]
@@ -261,14 +288,14 @@ fn a_geometry_change_forgets_the_whole_fit() {
     let reason = app
         .ui
         .locale
-        .tr(crate::i18n::message_id!("align-status-scan-changed"));
+        .tr(message_id!("align-status-scan-changed"));
     assert_eq!(
         app.workspace.scenes[0].tools.align.status.as_deref(),
         Some(
             app.ui
                 .locale
                 .tr_with(
-                    crate::i18n::message_id!("align-status-remeasure"),
+                    message_id!("align-status-remeasure"),
                     &[("reason", &reason)]
                 )
                 .as_str()
@@ -326,7 +353,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
         .apply_measured_outcome(
             colors.clone(),
             sample_stats(),
-            observability_fixture(),
+            Some(observability_fixture()),
             0.2,
         );
     assert_eq!(
@@ -349,7 +376,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
     app.workspace.scenes[0].tools.align.fitted = None;
     app.active_context()
         .expect("live test scene")
-        .apply_measured_outcome(colors, sample_stats(), observability_fixture(), 0.2);
+        .apply_measured_outcome(colors, sample_stats(), Some(observability_fixture()), 0.2);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Nothing
@@ -370,7 +397,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
     let colors = placeholder_colors(&app, moving_id);
     app.active_context()
         .expect("live test scene")
-        .apply_measured_outcome(colors, sample_stats(), observability_fixture(), 0.2);
+        .apply_measured_outcome(colors, sample_stats(), Some(observability_fixture()), 0.2);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Map
@@ -380,7 +407,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
         Some(
             app.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-measured"))
+                .tr(message_id!("align-status-measured"))
                 .as_str()
         )
     );
@@ -401,7 +428,7 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     let colors = placeholder_colors(&app, moving_id);
     app.active_context()
         .expect("live test scene")
-        .apply_measured_outcome(colors, stats, observability_fixture(), 0.2);
+        .apply_measured_outcome(colors, stats, Some(observability_fixture()), 0.2);
 
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
@@ -421,7 +448,7 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
         Some(
             app.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-no-summary"))
+                .tr(message_id!("align-status-no-summary"))
                 .as_str()
         )
     );
@@ -464,7 +491,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     let reason = app
         .ui
         .locale
-        .tr(crate::i18n::message_id!("align-status-scan-changed"));
+        .tr(message_id!("align-status-scan-changed"));
     app.active_context()
         .expect("live test scene")
         .invalidate_deviation_map(&reason);
@@ -540,7 +567,7 @@ fn measurement_requires_a_landed_refined_match() {
         Some(
             app.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-job-measure"))
+                .tr(message_id!("align-job-measure"))
                 .as_str()
         ),
         "the same call does submit once the refined match has landed"
@@ -566,7 +593,7 @@ fn a_click_that_turns_the_pair_around_invalidates_the_fit() {
     let status = app
         .ui
         .locale
-        .tr(crate::i18n::message_id!("align-status-turned"));
+        .tr(message_id!("align-status-turned"));
     app.active_context()
         .expect("live test scene")
         .adopt_swapped_roles(status);
@@ -601,7 +628,7 @@ fn optimizer_setting_changes_drop_the_refined_authority() {
     let reason = app
         .ui
         .locale
-        .tr(crate::i18n::message_id!("align-status-scan-changed"));
+        .tr(message_id!("align-status-scan-changed"));
     app.active_context()
         .expect("live test scene")
         .forget_align_fit(&reason);
@@ -659,7 +686,7 @@ fn returning_to_automatic_does_not_measure_implicitly() {
             .apply_deviation_colors(colors),
         "a map is up to be dropped"
     );
-    app.workspace.scenes[0].tools.align.tab = crate::align::panel::AlignTab::Automatically;
+    app.workspace.scenes[0].tools.align.tab = AlignTab::Automatically;
 
     app.active_context()
         .expect("live test scene")
@@ -675,7 +702,7 @@ fn returning_to_automatic_does_not_measure_implicitly() {
         Some(
             app.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-job-measure"))
+                .tr(message_id!("align-job-measure"))
                 .as_str()
         ),
         "returning to the tab must not submit a measurement"

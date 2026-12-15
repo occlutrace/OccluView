@@ -4,17 +4,16 @@ use occluview_core::{Mesh, MeshKind};
 
 use crate::camera::GpuCamera;
 use crate::clipping::{ClipPlane, CutViewSpec};
-use crate::contact_texture::{ContactFieldTexels, GpuContactMaterial};
-use crate::gpu::GpuMesh;
+use crate::contact_texture::ContactFieldTexels;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
 
-use super::RenderDeadline;
+use super::{PreparedScene, RenderDeadline};
 
 /// One mesh, its styling, and an optional texture for a single offscreen draw.
 pub struct SceneDrawEntry<'a> {
-    /// Geometry and texture source for the draw.
+    /// Geometry to draw.
     pub mesh: &'a Mesh,
     /// Material, transform and display flags applied to the mesh.
     pub uniform: &'a GpuMeshUniform,
@@ -30,7 +29,7 @@ pub struct PreparedSceneSource<'a> {
     pub uniform: GpuMeshUniform,
     /// Whether the layer is drawn.
     pub visible: bool,
-    /// Draw triangle edges instead of filled surfaces.
+    /// Also draw wireframe edges.
     pub wireframe: bool,
     /// Contact paint uploaded with the layer, if any.
     pub contact: Option<ContactPaintSource>,
@@ -68,13 +67,13 @@ impl ContactPaintSource {
 /// Per-frame material and visibility update for a prepared scene.
 #[derive(Clone, Debug)]
 pub struct PreparedSceneUpdate {
-    /// Identity the entry must match, or the update is skipped.
+    /// Entry identity; any mismatch rejects the update.
     pub topology: PreparedSceneTopology,
     /// Material and transform written to the layer uniform buffer.
     pub uniform: GpuMeshUniform,
     /// Whether the layer is drawn.
     pub visible: bool,
-    /// Enabling this requires the entry to hold wireframe indices.
+    /// Also draw edges; live triangle meshes need stored wireframe indices.
     pub wireframe: bool,
     /// Contact paint uploaded with the layer; `None` clears it.
     pub contact: Option<ContactPaintSource>,
@@ -102,30 +101,6 @@ impl PreparedSceneTopology {
             has_texture: mesh.texture().is_some(),
         }
     }
-}
-
-/// Multi-mesh scene uploaded once to GPU memory.
-pub struct PreparedScene {
-    pub(super) entries: Vec<PreparedSceneEntry>,
-}
-
-/// GPU buffers and draw state for one prepared layer.
-pub(super) struct PreparedSceneEntry {
-    pub(super) mesh: GpuMesh,
-    pub(super) uniform_buffer: wgpu::Buffer,
-    pub(super) mesh_bind_group: wgpu::BindGroup,
-    pub(super) texture: Option<GpuTexture>,
-    pub(super) contact: Option<EntryContact>,
-    pub(super) kind: MeshKind,
-    pub(super) topology: PreparedSceneTopology,
-    pub(super) opacity: f32,
-    pub(super) visible: bool,
-    pub(super) wireframe: bool,
-}
-
-pub(super) struct EntryContact {
-    pub(super) material: GpuContactMaterial,
-    pub(super) revision: u64,
 }
 
 /// Square output size and clear color for an offscreen render.

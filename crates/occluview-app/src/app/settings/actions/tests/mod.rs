@@ -9,7 +9,7 @@ use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::os::OsLocaleSource;
 use crate::i18n::preference::UiLanguagePreference;
-use crate::ui::modal_surface::show_information_modal;
+use crate::i18n::LocaleManager;
 
 mod popup;
 mod language;
@@ -24,8 +24,8 @@ impl OsLocaleSource for FixedLocales {
     }
 }
 
-fn locale_from_system_languages(tags: &'static [&'static str]) -> crate::i18n::LocaleManager {
-    crate::i18n::LocaleManager::startup(None, &FixedLocales(tags)).0
+fn locale_from_system_languages(tags: &'static [&'static str]) -> LocaleManager {
+    LocaleManager::startup(None, &FixedLocales(tags)).0
 }
 
 fn standard_screen() -> egui::Rect {
@@ -43,14 +43,14 @@ fn run_toolbar_frame(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
 ) -> anyhow::Result<ToolbarFrame> {
-    let locale = crate::i18n::LocaleManager::for_tests();
+    let locale = LocaleManager::for_tests();
     run_toolbar_frame_with_locale(ctx, events, &locale)
 }
 
 fn run_toolbar_frame_with_locale(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> anyhow::Result<ToolbarFrame> {
     run_toolbar_frame_at(ctx, events, locale, standard_screen())
 }
@@ -59,7 +59,7 @@ fn run_toolbar_frame_with_locale(
 fn run_toolbar_frame_at(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     screen: egui::Rect,
 ) -> anyhow::Result<ToolbarFrame> {
     run_toolbar_frame_at_with_settings(ctx, events, locale, screen, &Settings::default())
@@ -68,7 +68,7 @@ fn run_toolbar_frame_at(
 fn run_toolbar_frame_at_with_settings(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     screen: egui::Rect,
     settings: &Settings,
 ) -> anyhow::Result<ToolbarFrame> {
@@ -163,7 +163,7 @@ fn pointer_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
 fn click(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
     click_with_locale(
         ctx,
-        &crate::i18n::LocaleManager::for_tests(),
+        &LocaleManager::for_tests(),
         standard_screen(),
         position,
     )
@@ -171,7 +171,7 @@ fn click(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFra
 
 fn click_with_locale(
     ctx: &egui::Context,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     screen: egui::Rect,
     position: egui::Pos2,
 ) -> anyhow::Result<ToolbarFrame> {
@@ -230,14 +230,14 @@ fn run_tall_toolbar_frame(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
 ) -> anyhow::Result<ToolbarFrame> {
-    let locale = crate::i18n::LocaleManager::for_tests();
+    let locale = LocaleManager::for_tests();
     run_tall_toolbar_frame_with_locale(ctx, events, &locale)
 }
 
 fn run_tall_toolbar_frame_with_locale(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> anyhow::Result<ToolbarFrame> {
     run_toolbar_frame_at(ctx, events, locale, tall_screen())
 }
@@ -245,7 +245,7 @@ fn run_tall_toolbar_frame_with_locale(
 fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
     click_with_locale(
         ctx,
-        &crate::i18n::LocaleManager::for_tests(),
+        &LocaleManager::for_tests(),
         tall_screen(),
         position,
     )
@@ -253,7 +253,7 @@ fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Resul
 
 fn click_tall_screen_with_locale(
     ctx: &egui::Context,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     position: egui::Pos2,
 ) -> anyhow::Result<ToolbarFrame> {
     click_with_locale(ctx, locale, tall_screen(), position)
@@ -307,25 +307,4 @@ fn text_center_containing(
 fn popup_rect(ctx: &egui::Context, id: egui::Id) -> anyhow::Result<egui::Rect> {
     ctx.memory(|memory| memory.area_rect(id))
         .ok_or_else(|| anyhow::anyhow!("the production popup {id:?} should render"))
-}
-
-fn responsive_information_modal_frame(
-    ctx: &egui::Context,
-    screen: egui::Rect,
-) -> anyhow::Result<egui::Rect> {
-    let id = egui::Id::new("information-modal-resize-contract");
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(screen),
-            ..Default::default()
-        },
-        |ui| {
-            show_information_modal(ui.ctx(), id, egui::vec2(560.0, 420.0), "Close", |ui| {
-                ui.set_width(304.0_f32.min(ui.available_width()));
-                ui.set_min_height(180.0_f32.min(ui.available_height()));
-            });
-        },
-    )
-    .drop_without_applying_deltas();
-    popup_rect(ctx, id)
 }

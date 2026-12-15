@@ -114,7 +114,7 @@ impl TopoJournal {
     /// Encode the topology records past `mark` as a standalone journal based at `base`;
     /// material edits are not included and the result is empty when no topology record
     /// lies past `mark` and `base.revision == next_revision`.
-    pub fn encode_slice_u32(
+    pub(crate) fn encode_slice_u32(
         &self,
         mark: &TopoSliceMark,
         base: &TopoSliceBase,
@@ -182,7 +182,7 @@ impl TopoJournal {
     }
 
     /// The f32 half of a slice: 15 floats per appended vertex past `mark`.
-    pub fn encode_slice_f32(&self, mark: &TopoSliceMark) -> Vec<f32> {
+    pub(crate) fn encode_slice_f32(&self, mark: &TopoSliceMark) -> Vec<f32> {
         let start = mark.added_verts.min(self.added_verts.len());
         let mut out = Vec::with_capacity((self.added_verts.len() - start) * 15);
         for added in &self.added_verts[start..] {

@@ -77,7 +77,7 @@ pub(crate) fn texture_bind_group(
 }
 
 /// Linear magnification and minification, nearest mipmap, clamp-to-edge on all axes.
-pub(crate) fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
+fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some(label),
         address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -206,6 +206,12 @@ impl GpuTexture {
         if tex.width == 0 || tex.height == 0 {
             return Self::fallback(renderer, device, queue);
         }
+        let expected = (tex.width as usize)
+            .checked_mul(tex.height as usize)
+            .and_then(|pixels| pixels.checked_mul(4));
+        if expected != Some(tex.rgba.len()) {
+            return Self::fallback(renderer, device, queue);
+        }
         let fitted = fit_to_device(tex, device.limits().max_texture_dimension_2d);
         let tex = fitted.as_ref().unwrap_or(tex);
 
@@ -316,6 +322,25 @@ mod tests {
     }
 
     #[test]
+    fn boxing_down_averages_a_partial_edge_block_by_its_texel_count() {
+        let texture = occluview_core::MeshTexture::new(
+            3,
+            2,
+            vec![
+                0, 0, 0, 255,
+                0, 0, 0, 255,
+                200, 200, 200, 255,
+                0, 0, 0, 255,
+                0, 0, 0, 255,
+                200, 200, 200, 255,
+            ],
+        );
+        let fitted = super::fit_to_device(&texture, 2).expect("3 px is over a 2 px limit");
+        assert_eq!((fitted.width, fitted.height), (2, 1));
+        assert_eq!(fitted.rgba, vec![0, 0, 0, 255, 200, 200, 200, 255]);
+    }
+
+    #[test]
     fn a_zero_sized_mesh_texture_uploads_the_fallback_without_a_gpu_error() {
         let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
         let renderer = pollster::block_on(crate::Renderer::new_headless(
@@ -329,6 +354,28 @@ mod tests {
             renderer.take_gpu_error(),
             None,
             "a zero-sized texture must not create a zero-sized GPU texture"
+        );
+        drop(gpu);
+    }
+
+    #[test]
+    fn an_upload_with_a_mismatched_pixel_buffer_uses_the_fallback() {
+        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+        let renderer = pollster::block_on(crate::Renderer::new_headless(
+            wgpu::TextureFormat::Rgba8Unorm,
+        ))
+        .expect("a headless renderer");
+        let texture = occluview_core::MeshTexture {
+            width: 4,
+            height: 4,
+            rgba: Vec::new(),
+        };
+        let gpu =
+            super::GpuTexture::upload(&renderer, renderer.device(), renderer.queue(), &texture);
+        assert_eq!(
+            renderer.take_gpu_error(),
+            None,
+            "a mismatched texture buffer must take the fallback without a GPU error"
         );
         drop(gpu);
     }

@@ -1,22 +1,18 @@
-//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and test-only CPU falloff.
+//! Sculpt brush cursor: display-only uniform blocks and tool profile mesh.
 
 use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
-use occluview_geometry::{CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE};
 
-#[cfg(test)]
-use glam::DVec3;
-#[cfg(test)]
-use occluview_geometry::stamp_weight;
-
-pub(crate) use occluview_geometry::TipStamp as SculptTipStamp;
+use occluview_geometry::{
+    CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE, TipStamp,
+};
 
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
-pub(crate) const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
 
 /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
-pub(crate) const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 
 const SEGMENTS: usize = 32;
 
@@ -93,7 +89,7 @@ impl SculptBrushUniform {
             normal: [0.0, 0.0, 1.0],
             intensity: 0.0,
             axis: [0.0; 3],
-            tip: SculptTipStamp::Ball as u32,
+            tip: TipStamp::Ball as u32,
             color: [0.0; 4],
             visible: 0,
             knife_cross_share: SCULPT_KNIFE_CROSS_SHARE,
@@ -105,28 +101,6 @@ impl SculptBrushUniform {
             padding_2: 0,
         }
     }
-}
-
-/// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
-#[must_use]
-#[cfg(test)]
-pub(crate) fn sculpt_footprint_field(
-    tip: SculptTipStamp,
-    offset: [f32; 3],
-    radius: f32,
-    axis: [f32; 3],
-) -> f32 {
-    if !radius.is_finite() || radius <= 0.0 {
-        return 0.0;
-    }
-    let offset = DVec3::new(
-        f64::from(offset[0]),
-        f64::from(offset[1]),
-        f64::from(offset[2]),
-    );
-    let axis = DVec3::new(f64::from(axis[0]), f64::from(axis[1]), f64::from(axis[2]));
-    let axis = (axis.is_finite() && axis.length() > KNIFE_AXIS_MIN_LENGTH).then_some(axis);
-    stamp_weight(tip, offset, offset.length(), axis, f64::from(radius)) as f32
 }
 
 /// Uniform block for the display-only tool volume.

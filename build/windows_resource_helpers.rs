@@ -4,7 +4,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-/// Locate `rc.exe` from `$RC`, then `PATH`, then the newest Windows Kits x64.
+/// Locate rc.exe or llvm-rc: $RC, then PATH, then Windows Kits x64.
 pub(super) fn find_resource_compiler() -> Result<PathBuf, Box<dyn std::error::Error>> {
     if let Some(rc) = env::var_os("RC") {
         return Ok(PathBuf::from(rc));

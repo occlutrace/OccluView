@@ -69,7 +69,7 @@ started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 run_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 revision="$(git rev-parse HEAD)"
 receipt="${OCCLUVIEW_RECEIPT:-dist/private-acceptance-${revision}-${run_stamp}.json}"
-if [[ -e "$receipt" ]]; then
+if [[ -e "$receipt" || -L "$receipt" ]]; then
   echo "private acceptance receipt path already exists; choose a new path" >&2
   exit 2
 fi
@@ -77,9 +77,7 @@ fi
 scratch="$(mktemp -d -t occluview-private-acceptance-XXXXXX)"
 result_path="$scratch/results.json"
 log_path="$scratch/test.log"
-receipt_tmp=""
 cleanup() {
-  [[ -z "$receipt_tmp" ]] || rm -f -- "$receipt_tmp"
   rm -rf -- "$scratch"
 }
 trap cleanup EXIT
@@ -128,15 +126,23 @@ try:
     result = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
 except (OSError, ValueError):
     raise SystemExit(0)
+if not isinstance(result, dict) or not isinstance(result.get("cases"), list):
+    raise SystemExit(0)
 print("structured results for cases actually invoked:")
-for case in result.get("cases", []):
-    print(json.dumps({key: case.get(key) for key in (
-        "case_id", "passed", "completion", "confidence", "reasons",
-        "candidate_family", "candidate_proposal", "candidate_evidence",
-        "rotation_error_deg", "translation_error_mm",
-        "maximum_control_landmark_error_mm", "overlap_smaller",
-        "rms_mm", "p95_mm", "examined_poses", "iterations", "elapsed_ms",
-    )}, allow_nan=False))
+for case in result["cases"]:
+    if not isinstance(case, dict):
+        continue
+    try:
+        line = json.dumps({key: case.get(key) for key in (
+            "case_id", "passed", "completion", "confidence", "reasons",
+            "candidate_family", "candidate_proposal", "candidate_evidence",
+            "rotation_error_deg", "translation_error_mm",
+            "maximum_control_landmark_error_mm", "overlap_smaller",
+            "rms_mm", "p95_mm", "examined_poses", "iterations", "elapsed_ms",
+        )}, allow_nan=False)
+    except (TypeError, ValueError):
+        continue
+    print(line)
 PYTHON
   fi
   exit "$status"
@@ -155,16 +161,11 @@ if [[ "$before_tree" != "$after_tree" || "$revision" != "$after_revision" ]]; th
 fi
 
 mkdir -p -- "$(dirname "$receipt")"
-receipt_tmp="${receipt}.tmp.$$"
-if [[ -e "$receipt_tmp" ]]; then
-  echo "private acceptance temporary receipt path already exists" >&2
-  exit 2
-fi
 
 PRIVATE_MANIFEST="$manifest" \
 PRIVATE_CORPUS="$corpus" \
 PRIVATE_RESULT="$result_path" \
-PRIVATE_RECEIPT="$receipt_tmp" \
+PRIVATE_RECEIPT="$receipt" \
 PRIVATE_STARTED="$started_at" \
 PRIVATE_FINISHED="$finished_at" \
 PRIVATE_REVISION="$revision" \
@@ -175,13 +176,6 @@ PRIVATE_PROFILE="$profile" \
 PRIVATE_FEATURES="$features" \
 python3 scripts/write-private-acceptance-receipt.py
 
-python3 - "$receipt_tmp" "$receipt" <<'PYTHON'
-import os
-import sys
-os.link(sys.argv[1], sys.argv[2])
-os.unlink(sys.argv[1])
-PYTHON
-receipt_tmp=""
 case_count="$(python3 - "$receipt" <<'PYTHON'
 import json
 import sys

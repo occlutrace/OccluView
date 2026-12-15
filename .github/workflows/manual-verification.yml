@@ -54,6 +54,7 @@ jobs:
         with:
           toolchain: "1.98.0"
           targets: x86_64-pc-windows-gnu
+          components: clippy
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
       - name: Install mingw
         run: sudo apt-get update && sudo apt-get install -y mingw-w64
@@ -86,6 +87,9 @@ jobs:
       - name: Enable long Git paths for native dependency sources
         shell: pwsh
         run: git config --global core.longpaths true
+      - name: Verify build-msi environment restoration
+        shell: pwsh
+        run: ./install/test-build-msi-env.ps1
       - name: Build diagnostic MSI from the current shell source
         shell: pwsh
         run: ./install/build-msi.ps1 -Configuration diagnostic -SignMode none
@@ -215,6 +219,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
         with:
           toolchain: "1.98.0"
+          components: clippy
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
       - name: Install Lavapipe Vulkan adapter
         run: |
@@ -277,7 +282,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-about
-          # Avoid reusing host binaries across runner-image changes.
+          # Keep cached binaries specific to OS, architecture, and runner type.
           key: cargo-about-0.8.4-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}
       - name: Install cargo-about
         if: steps.cache-cargo-about.outputs.cache-hit != 'true'
@@ -339,7 +344,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-fuzz
-          # Avoid reusing host binaries across runner-image changes.
+          # Keep cached binaries specific to OS, architecture, and runner type.
           key: cargo-fuzz-0.12.0-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}
       - name: Install cargo-fuzz
         if: steps.cache-cargo-fuzz.outputs.cache-hit != 'true'

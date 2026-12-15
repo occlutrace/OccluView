@@ -15,7 +15,7 @@ use glam::{Affine3A, DVec3, Vec3, Vec3A};
 use occluview_align::Rigid;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use self::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use super::SceneContext;
 use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::transform_key;
@@ -148,12 +148,13 @@ impl SceneContext<'_> {
     }
 
     /// Disarm and drop all tool state; an open drag is committed first.
-    pub(in crate::app::align) fn disarm_align_tool(&mut self, ctx: &egui::Context) {
+    fn disarm_align_tool(&mut self, ctx: &egui::Context) {
         self.finish_align_drag();
         self.reset_align_state_for_scene_clear();
         ctx.request_repaint();
     }
 
+    /// Clear align tool state, overlays, masks, jobs, and session poses.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
@@ -171,6 +172,7 @@ impl SceneContext<'_> {
         self.tools.align.constraint = DragConstraint::default();
     }
 
+    /// Display name of a live layer, or `None` when it is not in the scene.
     pub(super) fn layer_display_name(&self, layer: SceneMeshId) -> Option<String> {
         let scene = self.document.scene.as_ref()?;
         let index = scene
@@ -185,6 +187,7 @@ impl SceneContext<'_> {
         ))
     }
 
+    /// True while the Align Scans tool is armed.
     pub(super) fn align_active(&self) -> bool {
         self.tools.align.tool.is_armed()
     }
@@ -203,7 +206,7 @@ impl SceneContext<'_> {
     }
 
     /// Route one primary click onto a surface; true when the armed tool consumed it.
-    pub(in crate::app::align) fn handle_align_click(
+    fn handle_align_click(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -284,7 +287,61 @@ impl SceneContext<'_> {
         true
     }
 
-    pub(in crate::app::align) fn run_align_fit(&mut self) {
+    /// A stationary right-click removes the last pending point or pair; returns whether it
+    /// consumed the click.
+    fn handle_align_undo_click(
+        &mut self,
+        response: &egui::Response,
+        ctx: &egui::Context,
+    ) -> bool {
+        let (pressed, down, motion) = ctx.input(|input| {
+            (
+                input.pointer.button_pressed(egui::PointerButton::Secondary),
+                input.pointer.button_down(egui::PointerButton::Secondary),
+                input.pointer.motion().unwrap_or(input.pointer.delta()),
+            )
+        });
+        // Track the gesture here too: a consumed click never reaches the camera path.
+        if pressed {
+            self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
+        }
+        if down && motion.length_sq() > f32::EPSILON {
+            self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
+        }
+        if !response.secondary_clicked()
+            || self.scene_ui.viewport_secondary_gesture_moved_since_press
+        {
+            return false;
+        }
+        if !self.undo_align_arrow() {
+            return false;
+        }
+        ctx.request_repaint();
+        true
+    }
+
+    /// Drop the half-placed point, else the last whole arrow.
+    fn undo_align_arrow(&mut self) -> bool {
+        if !self.tools.align.tool.back() {
+            return false;
+        }
+        self.abandon_align_jobs();
+        self.tools.align.rejected.clear();
+        self.tools.align.status = Some(match self.tools.align.tool.pairs().len() {
+            0 if self.tools.align.tool.pending().is_none() => self
+                .ui
+                .locale
+                .tr(message_id!("align-status-click-alternate")),
+            remaining => self.ui.locale.tr_plural(
+                message_id!("align-arrow-removed"),
+                &[],
+                &[("n", remaining)],
+            ),
+        });
+        true
+    }
+
+    fn run_align_fit(&mut self) {
         if self.tools.align.tool.pairs().len() > occluview_align::MAX_PAIRS {
             self.tools.align.status = Some(
                 self.ui
@@ -300,11 +357,11 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Align, pairs);
     }
 
-    pub(in crate::app::align) fn run_align_refine(&mut self) {
+    fn run_align_refine(&mut self) {
         self.submit_align_job(AlignJobKind::Refine, Vec::new());
     }
 
-    pub(in crate::app::align) fn run_align_measure(&mut self) {
+    fn run_align_measure(&mut self) {
         if !self.align_measure_allowed(AlignJobKind::Measure) {
             return;
         }
@@ -501,7 +558,7 @@ impl SceneContext<'_> {
     }
 
     /// The align worker; a failed one refuses every job, so it is respawned.
-    pub(in crate::app::align) fn align_worker_mut(&mut self) -> &mut AlignWorker {
+    fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools
             .align
@@ -520,12 +577,13 @@ impl SceneContext<'_> {
     }
 }
 
+/// The entry in `scene` whose layer id is `id`, or `None` when it is absent.
 pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
     scene.meshes().iter().find(|entry| entry.id() == id)
 }
 
 /// The geometry id and vertex count that key a painted mask.
-pub(in crate::app::align) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
+fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     MaskIdentity {
         geometry: entry.mesh.geometry_id(),
         vertex_count: entry.mesh.vertices().len(),

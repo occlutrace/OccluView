@@ -1,20 +1,44 @@
 //! Per-scene state for Align Scans: tool, worker, settings, fit bookkeeping, caches,
 //! markings, overlay and drag.
 
+use std::sync::Arc;
+
+use glam::{Affine3A, Vec3};
+use occluview_core::SceneMeshId;
+
 use crate::align::brush::AlignBrush;
 use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::{AlignGeometry, PaintedVertexCache};
 use crate::align::markings::Markings;
 use crate::align::panel::AlignTab;
+use crate::align::settings::AlignSettings;
 use crate::align::tool::AlignTool;
 use crate::align::worker::AlignWorker;
-use crate::align::settings::AlignSettings;
-use crate::app::align::display::AlignOverlay;
-use crate::app::align::drag::AlignDrag;
-use glam::Affine3A;
-use occluview_core::SceneMeshId;
-use std::sync::Arc;
 
+/// The overlay drawn on the live scene: a measured map, brush marks, or none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum AlignOverlay {
+    #[default]
+    /// No overlay is drawn.
+    Nothing,
+    /// Measured deviation colors are drawn.
+    Map,
+    /// Brush mark colors are drawn.
+    Marks,
+}
+
+/// An open hand drag: the layer, its start pose, and the grabbed surface point.
+#[derive(Clone, Copy)]
+pub(crate) struct AlignDrag {
+    /// The layer the gesture moves.
+    pub(crate) layer: SceneMeshId,
+    /// Its pose when the gesture began, so the whole drag is one undo step.
+    pub(crate) start: Affine3A,
+    /// The grabbed surface point in the layer's local frame; Ctrl steps map it through the live pose.
+    pub(crate) grab_local: Vec3,
+}
+
+/// Align Scans session state for one scene.
 #[derive(Default)]
 pub(crate) struct AlignState {
     pub(crate) tool: AlignTool,
@@ -43,7 +67,7 @@ pub(crate) struct AlignState {
     pub(crate) constraint: DragConstraint,
     pub(crate) brush: AlignBrush,
     pub(crate) overlay: AlignOverlay,
-    /// Poses at arm time, one per layer, so the session can be reverted as one step.
+    /// Poses, one per layer, so the session can be reverted as one step.
     pub(crate) session_poses: Vec<(SceneMeshId, Affine3A)>,
     pub(crate) tab: AlignTab,
     /// Layers faded while the map is up; never written into the scene.
@@ -68,7 +92,7 @@ pub(crate) struct FitKey {
     pub(crate) mask_revision: u64,
     /// The influence radius in raw f64 bits, so the key compares exactly.
     pub(crate) influence_radius_bits: u64,
-    /// How fixed normals are compared.
+    /// Normal policy for the fit and sign convention for the measured deviation.
     pub(crate) orientation: occluview_align::Orientation,
 }
 

@@ -2,9 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
+/// Activation generation; a token matches only the activation that issued it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
+/// Staged stream or path for one shell activation; staging or clearing advances the token.
 #[derive(Debug)]
 pub(crate) struct DeferredSource<S> {
     pending_stream: Option<S>,
@@ -30,6 +32,7 @@ impl<S> DeferredSource<S> {
         self.generation = self.generation.wrapping_add(1);
     }
 
+    /// Stage `stream`, clear path metadata, advance the token and return the replaced stream.
     pub(crate) fn initialize_stream(&mut self, stream: S) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.replace(stream);
@@ -38,6 +41,7 @@ impl<S> DeferredSource<S> {
         retired
     }
 
+    /// Stage `path` and `extension`, advance the token and return the replaced stream.
     pub(crate) fn initialize_path(&mut self, path: PathBuf, extension: Option<String>) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();
@@ -62,12 +66,14 @@ impl<S> DeferredSource<S> {
         self.generation == token.0
     }
 
+    /// Take the staged stream once with its extension and current token.
     pub(crate) fn take_pending_stream(&mut self) -> Option<(S, Option<String>, SourceToken)> {
         let stream = self.pending_stream.take()?;
         let extension = self.extension.clone();
         Some((stream, extension, self.token()))
     }
 
+    /// Clear the staged source, advance the token and return the staged stream.
     pub(crate) fn clear_all(&mut self) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();

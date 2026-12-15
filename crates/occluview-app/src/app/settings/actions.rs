@@ -28,29 +28,25 @@ impl SceneContext<'_> {
                 self.persistence.settings_persistence.mark_dirty();
             }
             SettingsAction::SetUpdateCheckOnStart(enabled) => {
-                self.persistence.settings.update_check_on_start = enabled;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.update_check_on_start = enabled);
             }
             SettingsAction::SetFrameSceneOnOpen(enabled) => {
-                self.persistence.settings.frame_scene_on_open = enabled;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.frame_scene_on_open = enabled);
             }
             SettingsAction::SetDoubleClickFocus(enabled) => {
-                self.persistence.settings.double_click_resets_camera = enabled;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| {
+                    settings.double_click_resets_camera = enabled
+                });
             }
             SettingsAction::SetOrbitSensitivity(value) => {
-                self.persistence.settings.orbit_sensitivity = value;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.orbit_sensitivity = value);
             }
             SettingsAction::SetZoomSensitivity(value) => {
-                self.persistence.settings.zoom_sensitivity = value;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.zoom_sensitivity = value);
             }
             #[cfg(target_os = "macos")]
             SettingsAction::SetScrollBehavior(behavior) => {
-                self.persistence.settings.scroll_behavior = behavior;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.scroll_behavior = behavior);
             }
             SettingsAction::SetViewportBackground(background) => {
                 self.persistence.settings.viewport_background = background;
@@ -63,16 +59,13 @@ impl SceneContext<'_> {
                 self.persistence.settings_persistence.mark_dirty();
             }
             SettingsAction::SetUnitDisplay(unit) => {
-                self.persistence.settings.unit_display = unit;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.unit_display = unit);
             }
             SettingsAction::SetRulerLineAngle(angle) => {
-                self.persistence.settings.ruler_line_angle = angle;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.ruler_line_angle = angle);
             }
             SettingsAction::SetTheme(theme) => {
-                self.persistence.settings.theme = theme;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.theme = theme);
             }
             SettingsAction::SetUiScale { value, commit } => {
                 self.persistence.settings.ui_scale = value;
@@ -81,8 +74,7 @@ impl SceneContext<'_> {
                 }
             }
             SettingsAction::SetRememberSculptBrush(enabled) => {
-                self.persistence.settings.remember_sculpt_brush = enabled;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_persisted_setting(|settings| settings.remember_sculpt_brush = enabled);
             }
             SettingsAction::CheckForUpdates => {
                 self.persistence.update_notice.request_check(&trigger.ctx);
@@ -108,6 +100,14 @@ impl SceneContext<'_> {
                 self.ui.information_dialog = InformationDialog::KeyboardMouse;
             }
         }
+    }
+
+    fn update_persisted_setting(
+        &mut self,
+        update: impl FnOnce(&mut crate::app_settings::Settings),
+    ) {
+        update(&mut self.persistence.settings);
+        self.persistence.settings_persistence.mark_dirty();
     }
 
     fn mark_language_changed(&mut self) {

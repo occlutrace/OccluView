@@ -4,8 +4,10 @@
 mod presses;
 
 use eframe::egui;
+
 use crate::sculpt::kernel::BrushRayStep;
 use crate::sculpt::tool::HOLD_DAB_INTERVAL_SEC;
+
 use super::super::SceneContext;
 use super::input::{
     collect_sculpt_pointer_events, pointer_changed, SculptDispatchResult, SculptEventState,

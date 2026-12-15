@@ -51,3 +51,74 @@ pub(super) fn text_button(
     .min_size(egui::vec2(width, ROW_H));
     ui.add_enabled(enabled, button)
 }
+
+pub(super) fn section_heading(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    title_key: crate::i18n::MessageId,
+) {
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let label_color = ui.visuals().weak_text_color();
+        ui.label(
+            egui::RichText::new(locale.tr(title_key))
+                .size(10.0)
+                .color(label_color),
+        );
+        let avail = ui.available_width();
+        if avail > 6.0 {
+            let hairline = ui.visuals().widgets.noninteractive.bg_stroke;
+            let (line_rect, _) =
+                ui.allocate_exact_size(egui::vec2(avail, 1.0), egui::Sense::hover());
+            ui.painter()
+                .hline(line_rect.x_range(), line_rect.center().y, hairline);
+        }
+    });
+    ui.add_space(2.0);
+}
+
+/// Width in pixels of one of `count` equal columns, never below 24.
+#[expect(clippy::cast_precision_loss, reason = "row counts are 2 to 4, exactly representable in f32")]
+fn cell_width(available: f32, count: usize, spacing: f32) -> f32 {
+    let denominator = count.max(1) as f32;
+    ((available - spacing * (denominator - 1.0)) / denominator).max(24.0)
+}
+
+/// Lay out `count` equal-width controls on one row, passing each its width.
+pub(super) fn cell_row(ui: &mut egui::Ui, count: usize, add_contents: impl FnOnce(&mut egui::Ui, f32)) {
+    ui.horizontal(|ui| {
+        let spacing = ui.spacing().item_spacing.x;
+        let width = cell_width(ui.available_width(), count, spacing);
+        add_contents(ui, width);
+    });
+    ui.add_space(2.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cell_width_splits_a_row_into_equal_columns() {
+        let width = cell_width(212.0, 4, 6.0);
+        assert!((width - 48.5).abs() < 0.01, "unexpected cell width {width}");
+        assert!((4.0 * width + 3.0 * 6.0 - 212.0).abs() < 0.01);
+        assert!(
+            cell_width(212.0, 3, 6.0) > cell_width(212.0, 4, 6.0),
+            "fewer controls in the same row means wider cells"
+        );
+        assert!(
+            cell_width(212.0, 4, 6.0) > cell_width(212.0, 4, 12.0),
+            "a wider gap leaves less for each cell"
+        );
+        assert!(
+            cell_width(300.0, 4, 6.0) > cell_width(212.0, 4, 6.0),
+            "a wider row means wider cells"
+        );
+    }
+
+    #[test]
+    fn cell_width_never_collapses_below_a_legible_minimum() {
+        assert!(cell_width(10.0, 4, 6.0) >= 24.0);
+    }
+}

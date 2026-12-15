@@ -132,6 +132,23 @@ fn vertices_without_a_position_are_skipped() {
 }
 
 #[test]
+fn a_non_finite_position_is_skipped() {
+    let positions = [0.0, 0.0, 0.0, f32::NAN, 0.0, 0.0, 2.0, 0.0, 0.0];
+    let mut mask = vec![INCLUDED; 3];
+    let mut touched = Vec::new();
+    let changed = apply_brush(
+        &mut mask,
+        &positions,
+        Rigid::IDENTITY,
+        &dab(0.0, 10.0, false),
+        &mut touched,
+    );
+    assert_eq!(changed, 2);
+    assert_eq!(touched, vec![0, 2]);
+    assert_eq!(mask, vec![EXCLUDED, INCLUDED, EXCLUDED]);
+}
+
+#[test]
 fn a_non_finite_or_empty_brush_is_ignored() {
     let positions = line(10);
     let mut mask = vec![INCLUDED; 10];

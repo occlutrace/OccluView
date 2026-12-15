@@ -6,8 +6,7 @@ use crate::layer_actions::LayerContextAction;
 use crate::mesh_editor::overlay::EditorTab;
 
 impl SceneContext<'_> {
-    /// Runs the edit hotkeys without the guards in `handle_edit_shortcuts`:
-    /// input ownership, modal dialogs, keyboard focus and the bridge tool.
+    /// Runs the edit hotkeys without the guards in `handle_edit_shortcuts`.
     pub(in crate::app) fn handle_edit_shortcuts_unguarded(&mut self, ctx: &egui::Context) {
         // Sculpt hotkeys first so they claim the digit keys.
         if self.handle_sculpt_hotkeys(ctx) {
@@ -46,19 +45,20 @@ impl SceneContext<'_> {
         }
 
         // Redo before undo: Ctrl+Shift+Z must not fall through to plain Ctrl+Z.
-        let redo_pressed = self
-            .document
-            .edit_mode
-            .next_history_step(HistoryDirection::Redo)
-            .is_some()
-            && ctx.input_mut(|input| {
-                input.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)
-                    || input.consume_key(
-                        egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
-                        egui::Key::Z,
-                    )
-            });
-        let undo_pressed = !redo_pressed
+        let redo_shortcut = ctx.input_mut(|input| {
+            input.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)
+                || input.consume_key(
+                    egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                    egui::Key::Z,
+                )
+        });
+        let redo_pressed = redo_shortcut
+            && self
+                .document
+                .edit_mode
+                .next_history_step(HistoryDirection::Redo)
+                .is_some();
+        let undo_pressed = !redo_shortcut
             && self
                 .document
                 .edit_mode

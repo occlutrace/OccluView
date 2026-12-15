@@ -1,12 +1,16 @@
+use std::fs;
+
+use windows::core::HSTRING;
+
+use crate::registration::paths::utf16_to_string;
+use crate::THUMBNAIL_PROVIDER_CATEGORY;
+use crate::registration::test_support::unique_temp_dir;
+
 use super::{
     format_file_type_name, format_icon_value, format_legacy_progid, format_open_command,
     format_progid, is_occluview_default_icon_value, is_registered_icon_value,
-    system_file_association_shell_ex_key, utf16_to_string, THUMBNAIL_PROVIDER_CATEGORY,
+    system_file_association_shell_ex_key,
 };
-use std::fs;
-use windows::core::HSTRING;
-
-use crate::registration::test_support::unique_temp_dir;
 
 #[test]
 fn format_icon_value_prefers_sibling_icon_when_present() {

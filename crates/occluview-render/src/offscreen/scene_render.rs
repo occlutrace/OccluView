@@ -2,10 +2,10 @@ use occluview_core::MeshKind;
 
 use super::prepared_scene::draw::uses_blended_pass;
 use super::{
-    readback::padded_bytes_per_row,
+    readback::encode_color_readback,
     targets::{
-        extent, extent_rect, make_color_target, make_color_target_extent, make_depth_target,
-        make_depth_target_extent,
+        begin_clear_color_depth_pass, extent, extent_rect, make_color_target,
+        make_color_target_extent, make_depth_target, make_depth_target_extent,
     },
     Offscreen, PreparedScene, PreparedSceneClipRequest, PreparedViewportClipRequest,
     PreparedViewportRequest, RenderDeadline, SceneDrawEntry, ThumbnailSpec, ViewportSpec,
@@ -33,7 +33,7 @@ impl Offscreen {
         .await
     }
 
-    /// Render a multi-mesh scene; opaque groups draw first, each group in slice order.
+    /// Render a multi-mesh scene; opaque entries then blended entries, each pass in slice order.
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     #[allow(
@@ -84,37 +84,13 @@ impl Offscreen {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("occluview offscene encoder"),
         });
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("occluview offscene pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: spec.background[0],
-                        g: spec.background[1],
-                        b: spec.background[2],
-                        a: spec.background[3],
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut rpass = begin_clear_color_depth_pass(
+            &mut encoder,
+            &color_view,
+            &depth_view,
+            spec.background,
+            "occluview offscene pass",
+        );
         let clip_bg = self.renderer.disabled_clip_bind_group();
         for (index, (gpu_mesh, _, mesh_bg, kind, tex_bg)) in uploaded.iter().enumerate() {
             if uses_blended_pass(entries[index].uniform.opacity) {
@@ -136,29 +112,12 @@ impl Offscreen {
         }
         drop(rpass);
 
-        let padded = padded_bytes_per_row(size);
-        let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview offscene readback"),
-            size: u64::from(padded) * u64::from(size),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &color_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(size),
-                },
-            },
+        let (output_buffer, padded) = encode_color_readback(
+            device,
+            &mut encoder,
+            &color_texture,
             extent(size),
+            "occluview offscene readback",
         );
         queue.submit(std::iter::once(encoder.finish()));
 
@@ -204,37 +163,13 @@ impl Offscreen {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("occluview prepared clipped scene encoder"),
         });
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("occluview prepared clipped scene pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: spec.background[0],
-                        g: spec.background[1],
-                        b: spec.background[2],
-                        a: spec.background[3],
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut rpass = begin_clear_color_depth_pass(
+            &mut encoder,
+            &color_view,
+            &depth_view,
+            spec.background,
+            "occluview prepared clipped scene pass",
+        );
         scene.draw_with_clip(
             &self.renderer,
             &mut rpass,
@@ -244,29 +179,12 @@ impl Offscreen {
         );
         drop(rpass);
 
-        let padded = padded_bytes_per_row(size);
-        let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview prepared clipped scene readback"),
-            size: u64::from(padded) * u64::from(size),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &color_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(size),
-                },
-            },
+        let (output_buffer, padded) = encode_color_readback(
+            device,
+            &mut encoder,
+            &color_texture,
             extent(size),
+            "occluview prepared clipped scene readback",
         );
         queue.submit(std::iter::once(encoder.finish()));
 
@@ -330,37 +248,13 @@ impl Offscreen {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("occluview prepared viewport encoder"),
         });
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("occluview prepared viewport pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: spec.background[0],
-                        g: spec.background[1],
-                        b: spec.background[2],
-                        a: spec.background[3],
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut rpass = begin_clear_color_depth_pass(
+            &mut encoder,
+            &color_view,
+            &depth_view,
+            spec.background,
+            "occluview prepared viewport pass",
+        );
         scene.draw(
             &self.renderer,
             &mut rpass,
@@ -377,29 +271,12 @@ impl Offscreen {
         }
         drop(rpass);
 
-        let padded = padded_bytes_per_row(width);
-        let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview prepared viewport readback"),
-            size: u64::from(padded) * u64::from(height),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &color_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(height),
-                },
-            },
+        let (output_buffer, padded) = encode_color_readback(
+            device,
+            &mut encoder,
+            &color_texture,
             extent_rect(width, height),
+            "occluview prepared viewport readback",
         );
         queue.submit(std::iter::once(encoder.finish()));
 
@@ -449,37 +326,13 @@ impl Offscreen {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("occluview prepared clipped viewport encoder"),
         });
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("occluview prepared clipped viewport pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: spec.background[0],
-                        g: spec.background[1],
-                        b: spec.background[2],
-                        a: spec.background[3],
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut rpass = begin_clear_color_depth_pass(
+            &mut encoder,
+            &color_view,
+            &depth_view,
+            spec.background,
+            "occluview prepared clipped viewport pass",
+        );
         scene.draw_with_clip(
             &self.renderer,
             &mut rpass,
@@ -507,29 +360,12 @@ impl Offscreen {
         }
         drop(rpass);
 
-        let padded = padded_bytes_per_row(width);
-        let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview prepared clipped viewport readback"),
-            size: u64::from(padded) * u64::from(height),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &color_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(height),
-                },
-            },
+        let (output_buffer, padded) = encode_color_readback(
+            device,
+            &mut encoder,
+            &color_texture,
             extent_rect(width, height),
+            "occluview prepared clipped viewport readback",
         );
         queue.submit(std::iter::once(encoder.finish()));
 

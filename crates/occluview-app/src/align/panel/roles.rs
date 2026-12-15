@@ -4,10 +4,10 @@ use eframe::egui;
 
 use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
+use crate::ui::text::shorten_tail;
 use crate::ui::ui_theme;
 
-const NAME_BUDGET: usize = 13;
-
+/// Scan names for the role row; `implied` marks a guess from scene order.
 #[derive(Clone)]
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
@@ -40,6 +40,7 @@ impl AlignRoles {
         )
     }
 
+    /// Shortened display name for the moving or fixed scan.
     pub(crate) fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),
@@ -48,18 +49,7 @@ impl AlignRoles {
     }
 }
 
-pub(crate) fn shorten_tail(name: &str) -> String {
-    let name = name.trim();
-    let characters: Vec<char> = name.chars().collect();
-    if characters.len() <= NAME_BUDGET {
-        return name.to_owned();
-    }
-    let tail: String = characters[characters.len() - (NAME_BUDGET - 1)..]
-        .iter()
-        .collect();
-    format!("…{tail}")
-}
-
+/// Show the role row; returns whether the operator asked to swap roles.
 pub(super) fn show(
     ui: &mut egui::Ui,
     roles: Option<&AlignRoles>,

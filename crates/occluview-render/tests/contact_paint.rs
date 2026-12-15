@@ -7,11 +7,12 @@ mod common;
 use std::sync::{Arc, MutexGuard};
 
 use glam::Vec3;
+
 use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{
-    ContactFieldTexels, ContactPaintSource, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene,
-    PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, ViewportSpec,
+    ContactFieldTexels, ContactPaintSource, FIELD_FAR_SENTINEL_MM, GpuCamera, GpuMeshUniform, Offscreen,
+    PreparedScene, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, ViewportSpec,
 };
 
 use common::{test_render_deadline, DARK_TEST_BACKGROUND, SIZE};
@@ -150,7 +151,7 @@ fn channel_gap(left: [u8; 3], right: [u8; 3]) -> i32 {
         .expect("three channels")
 }
 
-/// Compare shade and hue; a highlight scales and brightens the ramp colour.
+/// Compare shade and hue; a highlight brightens the ramp color.
 fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
     let dominant = (0..3)
         .max_by_key(|channel| expected[*channel])
@@ -307,7 +308,7 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
         "the tightened load stop clamps the mid-ramp depth",
     );
 
-    let cleared = packed_field(&[0.5; 4]);
+    let cleared = packed_field(&[FIELD_FAR_SENTINEL_MM; 4]);
     assert!(
         scene.update(
             offscreen.renderer(),
@@ -336,7 +337,7 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
                 uniform: contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
                 visible: true,
                 wireframe: false,
-                contact: Some(ContactPaintSource::new(packed_field(&[0.5; 4]), 2)),
+                contact: Some(ContactPaintSource::new(packed_field(&[FIELD_FAR_SENTINEL_MM; 4]), 2)),
             }],
         ),
         "a new field revision reconciles onto the same topology"
@@ -407,5 +408,52 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
     assert!(
         compared > 40,
         "the sweep compared {compared} opaque columns; the fixture stopped covering the ramp"
+    );
+}
+
+#[test]
+fn clearing_the_contact_source_removes_the_paint() {
+    let _gpu = gpu_test_lock();
+
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mesh = field_quad();
+    let topology = PreparedSceneTopology::from_mesh(&mesh);
+    let mut scene = prepare(
+        &offscreen,
+        &mesh,
+        &contact_uniform(&[TOUCH_STOP_OKLAB, LOAD_STOP_OKLAB]),
+        Some(ContactPaintSource::new(packed_field(&field_values()), 1)),
+    );
+    let painted = render(&offscreen, &scene);
+    let bare = render(
+        &offscreen,
+        &prepare(&offscreen, &mesh, &bare_uniform(), None),
+    );
+    assert!(
+        channel_gap(
+            pixel(&painted, MID_RAMP_PX, SAMPLE_ROW),
+            pixel(&bare, MID_RAMP_PX, SAMPLE_ROW),
+        ) > 8,
+        "the painted scene must differ from the bare surface before the clear"
+    );
+
+    assert!(
+        scene.update(
+            offscreen.renderer(),
+            &[PreparedSceneUpdate {
+                topology,
+                uniform: contact_uniform(&[TOUCH_STOP_OKLAB, LOAD_STOP_OKLAB]),
+                visible: true,
+                wireframe: false,
+                contact: None,
+            }],
+        ),
+        "clearing the contact source must reconcile onto the same topology"
+    );
+    let cleared = render(&offscreen, &scene);
+    assert_eq!(
+        pixel(&cleared, MID_RAMP_PX, SAMPLE_ROW),
+        pixel(&bare, MID_RAMP_PX, SAMPLE_ROW),
+        "a cleared contact source must render exactly like no field"
     );
 }

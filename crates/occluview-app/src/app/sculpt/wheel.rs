@@ -9,7 +9,7 @@ const WHEEL_NOTCH_POINTS: f32 = 40.0;
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
 /// Claim the frame's modified wheel input for the sculpt tool; `true` when any is present.
-pub(super) fn has_modified_sculpt_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
+pub(super) fn claim_modified_sculpt_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
     collect_sculpt_wheel_notches(ctx, scene_key).0
 }
 

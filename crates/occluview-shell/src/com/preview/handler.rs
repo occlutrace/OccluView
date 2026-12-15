@@ -1,11 +1,11 @@
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::Ordering;
-#[cfg(feature = "diagnostic-logs")]
 use std::time::Instant;
 
 use glam::Vec2;
-use windows::core::{implement, w, HRESULT, IUnknown};
+use windows::core::{implement, w, Error, HRESULT, IUnknown, Weak};
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleDC, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
@@ -17,14 +17,16 @@ use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
 use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
 use windows::Win32::UI::Shell::{IInitializeWithItem, IPreviewHandler};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, GWLP_USERDATA, MoveWindow, WINDOW_EX_STYLE, WS_CHILD,
-    WS_CLIPSIBLINGS, WS_VISIBLE,
+    CreateWindowExW, DestroyWindow, GWLP_USERDATA, MoveWindow, SetWindowLongPtrW, WINDOW_EX_STYLE,
+    WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
 #[cfg(feature = "diagnostic-logs")]
 use occluview_render::AdapterResult;
 use occluview_render::ThumbnailSpec;
-use occluview_thumbnail::render_thumb::placeholder_for_oversize_input;
+use occluview_thumbnail::render_thumb::{
+    placeholder_for_oversize_input, DEFAULT_THUMBNAIL_TIMEOUT,
+};
 use occluview_thumbnail::stream_read::StreamRead;
 
 use crate::com::dib::pixels_to_hbitmap;
@@ -59,9 +61,19 @@ fn source_changed_error() -> ShellError {
 }
 
 fn read_preview_stream(stream: &IStream) -> Result<StreamRead, ShellError> {
+    let deadline = Instant::now()
+        .checked_add(DEFAULT_THUMBNAIL_TIMEOUT)
+        .unwrap_or_else(Instant::now);
+    read_preview_stream_until(stream, deadline)
+}
+
+fn read_preview_stream_until(
+    stream: &IStream,
+    deadline: Instant,
+) -> Result<StreamRead, ShellError> {
     stream::rewind(stream)
         .map_err(|_| ShellError::Platform("rewinding preview stream failed".to_string()))?;
-    stream::read(stream)
+    stream::read_until(stream, deadline)
         .map_err(|_| ShellError::Platform("reading preview stream failed".to_string()))
 }
 
@@ -85,19 +97,19 @@ pub(super) enum PreviewDragMode {
     Agile = false
 )]
 pub struct PreviewHandler {
-    pub(super) owner: std::cell::RefCell<windows::core::Weak<IPreviewHandler>>,
-    pub(super) source: std::cell::RefCell<DeferredSource<IStream>>,
-    oversize_stream_len: std::cell::Cell<Option<usize>>,
-    parent_hwnd: std::cell::Cell<HWND>,
-    pub(super) preview_hwnd: std::cell::Cell<HWND>,
-    pub(super) preview_bitmap: std::cell::RefCell<Option<HBITMAP>>,
-    pub(super) preview_scene: std::cell::RefCell<Option<PreviewSceneState>>,
-    rect: std::cell::RefCell<RECT>,
-    site: std::cell::RefCell<Option<Rc<IUnknown>>>,
-    site_generation: std::cell::Cell<u64>,
-    pub(super) drag_mode: std::cell::Cell<PreviewDragMode>,
-    last_pointer: std::cell::Cell<POINT>,
-    pub(super) drag_moved: std::cell::Cell<bool>,
+    pub(super) owner: RefCell<Weak<IPreviewHandler>>,
+    pub(super) source: RefCell<DeferredSource<IStream>>,
+    oversize_stream_len: Cell<Option<usize>>,
+    parent_hwnd: Cell<HWND>,
+    pub(super) preview_hwnd: Cell<HWND>,
+    pub(super) preview_bitmap: RefCell<Option<HBITMAP>>,
+    pub(super) preview_scene: RefCell<Option<PreviewSceneState>>,
+    rect: RefCell<RECT>,
+    site: RefCell<Option<Rc<IUnknown>>>,
+    site_generation: Cell<u64>,
+    pub(super) drag_mode: Cell<PreviewDragMode>,
+    last_pointer: Cell<POINT>,
+    pub(super) drag_moved: Cell<bool>,
 }
 
 impl PreviewHandler {
@@ -105,19 +117,19 @@ impl PreviewHandler {
     pub(in crate::com) fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
-            owner: std::cell::RefCell::new(windows::core::Weak::new()),
-            source: std::cell::RefCell::new(DeferredSource::default()),
-            oversize_stream_len: std::cell::Cell::new(None),
-            parent_hwnd: std::cell::Cell::new(HWND::default()),
-            preview_hwnd: std::cell::Cell::new(HWND::default()),
-            preview_bitmap: std::cell::RefCell::new(None),
-            preview_scene: std::cell::RefCell::new(None),
-            rect: std::cell::RefCell::new(RECT::default()),
-            site: std::cell::RefCell::new(None),
-            site_generation: std::cell::Cell::new(0),
-            drag_mode: std::cell::Cell::new(PreviewDragMode::None),
-            last_pointer: std::cell::Cell::new(POINT::default()),
-            drag_moved: std::cell::Cell::new(false),
+            owner: RefCell::new(Weak::new()),
+            source: RefCell::new(DeferredSource::default()),
+            oversize_stream_len: Cell::new(None),
+            parent_hwnd: Cell::new(HWND::default()),
+            preview_hwnd: Cell::new(HWND::default()),
+            preview_bitmap: RefCell::new(None),
+            preview_scene: RefCell::new(None),
+            rect: RefCell::new(RECT::default()),
+            site: RefCell::new(None),
+            site_generation: Cell::new(0),
+            drag_mode: Cell::new(PreviewDragMode::None),
+            last_pointer: Cell::new(POINT::default()),
+            drag_moved: Cell::new(false),
         }
     }
 
@@ -128,15 +140,16 @@ impl PreviewHandler {
             .initialize_path(path.clone(), path_extension(&path));
         self.oversize_stream_len.set(None);
         self.preview_scene.borrow_mut().take();
+        self.reset_drag();
         drop(retired);
     }
 
-    /// Pane size from the stored rectangle, each edge at least one pixel.
+    /// Pane size from the stored rectangle, each edge in `1..=i32::MAX`.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
-            rect.right.abs_diff(rect.left).max(1),
-            rect.bottom.abs_diff(rect.top).max(1),
+            rect.right.abs_diff(rect.left).clamp(1, i32::MAX as u32),
+            rect.bottom.abs_diff(rect.top).clamp(1, i32::MAX as u32),
         )
     }
 
@@ -181,13 +194,9 @@ impl PreviewHandler {
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
                 self.preview_scene.borrow_mut().take();
-                if let Some(byte_len) = self.oversize_stream_len.get() {
-                    oversize_preview_placeholder(width, height, byte_len, theme.canvas_rgba())
-                } else {
-                    centered_preview_placeholder(width, height, theme.canvas_rgba(), |spec| {
-                        occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
-                    })
-                }
+                centered_preview_placeholder(width, height, theme.canvas_rgba(), |spec| {
+                    occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
+                })
             }
         };
         pixels_to_hbitmap(&pixels, width, height)
@@ -273,7 +282,7 @@ impl PreviewHandler {
 
     /// Load the path or staged stream once and install the scene. An over-cap stream
     /// records its length instead; a result installs only while its activation is current.
-    pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
+    fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
         }
@@ -412,7 +421,7 @@ impl PreviewHandler {
             // Clear `GWLP_USERDATA` so a surviving window cannot hold a dangling pointer.
             // SAFETY: `hwnd` is a child window created by this object.
             unsafe {
-                windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0)
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0)
             };
             // SAFETY: `hwnd` is a child window created by this object.
             let _ = unsafe { DestroyWindow(hwnd) };
@@ -427,9 +436,13 @@ impl PreviewHandler {
         let retired = self.source.borrow_mut().clear_all();
         self.oversize_stream_len.set(None);
         self.preview_scene.borrow_mut().take();
+        self.reset_drag();
+        drop(retired);
+    }
+
+    fn reset_drag(&self) {
         self.drag_mode.set(PreviewDragMode::None);
         self.drag_moved.set(false);
-        drop(retired);
     }
 
     pub(super) fn begin_drag(&self, mode: PreviewDragMode, pointer: POINT) {
@@ -458,7 +471,7 @@ impl PreviewHandler {
             };
             match self.drag_mode.get() {
                 PreviewDragMode::Orbit => {
-                    // Raw motion maps to the shared camera; presentation corrects vertical.
+                    // Raw motion maps to the shared camera.
                     state.orbit_drag_delta(delta, size_px)
                 }
                 PreviewDragMode::Pan => state.pan_drag(delta, size_px),
@@ -636,8 +649,8 @@ impl Drop for PreviewHandler {
     }
 }
 
-fn shell_error_to_hresult(error: ShellError) -> windows::core::Error {
-    windows::core::Error::new(HRESULT(0x8000_4005_u32 as i32), format!("{error}"))
+fn shell_error_to_hresult(error: ShellError) -> Error {
+    Error::new(HRESULT(0x8000_4005_u32 as i32), format!("{error}"))
 }
 
 #[cfg(test)]

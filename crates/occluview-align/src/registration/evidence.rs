@@ -187,9 +187,8 @@ pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     })
 }
 
-/// Signed relative size change of the moving surface that best fits the fixed
-/// surface near `pose`, as a share of its size; `None` with fewer than
-/// [`SIZE_PAIRS`] pairs, an RMS radius at or below [`MIN_RADIUS_MM`], or no solve.
+/// Signed share of the moving RMS radius that fits the moving surface to the fixed one near `pose` at
+/// reach `reach` in millimeters, positive to grow; `None` below [`SIZE_PAIRS`] pairs, at or below [`MIN_RADIUS_MM`] RMS radius, or with no solve.
 pub(super) fn size_trend<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -237,13 +236,11 @@ pub(super) fn size_trend<T: Target>(
             }
         }
     }
-    // The size term is in units of the radius: a share of the surface's size.
     solve_symmetric(&matrix, &right).map(|found| found[6] / radius)
 }
 
-/// Largest center drift in millimeters and largest turn in degrees when each
-/// non-empty eighth of the surface is left out of seating; `None` when a
-/// leave-out seating ends for another reason.
+/// Largest center drift in millimeters and largest turn in degrees when each non-empty eighth of the
+/// probes around `centre` is left out of seating; `None` when `probes` is empty or a leave-out seating ends for another reason.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -287,8 +284,8 @@ pub(super) fn left_out_drift<T: Target>(
     Some(drift)
 }
 
-/// Join both directions into the evidence of one pose; `areas` are the eligible areas in
-/// square mm, moving then fixed. Ratios stay unmeasured when either area is not positive.
+/// Join both directions into the evidence of one pose; `areas` are the eligible areas in square
+/// millimeters, moving then fixed. When either is not positive, only `eligible_area_mm2` is measured; information metrics use `forward` only.
 pub(super) fn combine_readings(
     forward: &Reading,
     backward: &Reading,

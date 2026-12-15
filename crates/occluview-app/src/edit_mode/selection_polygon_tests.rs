@@ -1,24 +1,19 @@
-use occluview_core::{Mesh, Vertex};
+use eframe::egui;
+use glam::Vec3;
+use occluview_core::test_support::two_triangle_mesh;
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 
-use super::super::screen_polygon::{
-    polygon_contains, triangle_intersects_polygon, ScreenPoint,
-};
 use super::super::test_fixtures::{
     box_polygon, dense_lasso_fixture, grid_mesh, lasso_over_dense_mesh, ortho_camera,
     polygon_selected, viewport_rect,
 };
-use super::*;
-
-fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
-    let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
-    polygon_contains(ScreenPoint::new(point), &polygon)
-}
+use super::{FaceSelectionState, ScreenPolygonSelectionRequest};
 
 #[test]
 fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() {
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(
-        occluview_core::test_support::two_triangle_mesh(Some("invalid outline"))
+        two_triangle_mesh(Some("invalid outline"))
             .unwrap_or_else(|| panic!("valid fixture mesh")),
     ));
     let Some(mut selection) = FaceSelectionState::empty_for_layer(scene.meshes()[0].id(), 2) else {
@@ -40,8 +35,57 @@ fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() 
                         viewport_rect: viewport,
                         polygon_px: &polygon,
                         unmark,
-                        through_mesh: true
-                    }
+                        through_mesh: true,
+                    },
+                ),
+                None
+            );
+            assert_eq!(selection, before);
+        }
+    }
+}
+
+#[test]
+fn screen_polygon_selection_rejects_outlines_that_are_short_or_degenerate() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(
+        two_triangle_mesh(Some("invalid outline"))
+            .unwrap_or_else(|| panic!("valid fixture mesh")),
+    ));
+    let Some(mut selection) = FaceSelectionState::empty_for_layer(scene.meshes()[0].id(), 2) else {
+        panic!("nonempty fixture selection");
+    };
+    selection.write_face(0, true);
+    let before = selection.clone();
+    let camera = ortho_camera();
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    let outlines = [
+        Vec::new(),
+        vec![egui::pos2(150.0, 150.0)],
+        vec![egui::pos2(100.0, 100.0), egui::pos2(200.0, 100.0)],
+        vec![
+            egui::pos2(100.0, 100.0),
+            egui::pos2(200.0, 100.0),
+            egui::pos2(300.0, 100.0),
+        ],
+        vec![
+            egui::pos2(500.0, 500.0),
+            egui::pos2(600.0, 500.0),
+            egui::pos2(600.0, 600.0),
+        ],
+    ];
+    for polygon in &outlines {
+        for unmark in [false, true] {
+            assert_eq!(
+                selection.select_screen_polygon(
+                    &scene,
+                    &camera,
+                    ScreenPolygonSelectionRequest {
+                        viewport_rect: viewport,
+                        polygon_px: polygon,
+                        unmark,
+                        through_mesh: true,
+                    },
                 ),
                 None
             );
@@ -401,36 +445,4 @@ fn a_dense_lasso_selects_the_region_it_covers() {
             "the r={radius} lasso must select the disk it covers"
         );
     }
-}
-
-#[test]
-fn point_in_polygon_handles_box_and_concave_outlines() {
-    let box_poly = box_polygon(egui::pos2(10.0, 10.0), egui::pos2(20.0, 30.0));
-    assert!(point_in_polygon(egui::pos2(15.0, 20.0), &box_poly));
-    assert!(!point_in_polygon(egui::pos2(5.0, 20.0), &box_poly));
-    assert!(!point_in_polygon(egui::pos2(25.0, 20.0), &box_poly));
-    // Only strict interior and exterior are asserted.
-    assert!(!point_in_polygon(egui::pos2(15.0, 40.0), &box_poly));
-
-    let concave = vec![
-        egui::pos2(0.0, 0.0),
-        egui::pos2(30.0, 0.0),
-        egui::pos2(30.0, 10.0),
-        egui::pos2(10.0, 10.0),
-        egui::pos2(10.0, 30.0),
-        egui::pos2(0.0, 30.0),
-    ];
-    assert!(point_in_polygon(egui::pos2(5.0, 20.0), &concave));
-    assert!(point_in_polygon(egui::pos2(20.0, 5.0), &concave));
-    assert!(!point_in_polygon(egui::pos2(20.0, 20.0), &concave));
-}
-
-#[test]
-fn an_empty_outline_intersects_no_triangle() {
-    assert!(!triangle_intersects_polygon(
-        ScreenPoint::new(egui::pos2(0.0, 0.0)),
-        ScreenPoint::new(egui::pos2(10.0, 0.0)),
-        ScreenPoint::new(egui::pos2(0.0, 10.0)),
-        &[]
-    ));
 }

@@ -9,7 +9,7 @@
 mod support;
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use glam::{DQuat, DVec3};
 use serde::Deserialize;
@@ -21,14 +21,12 @@ use occluview_align::{
 
 use support::{
     alignment_input, arch, identity::request_sha256, metrics, operators, SyntheticMesh,
+    TEST_SEARCH_SAFETY_ALLOWANCE,
 };
 
 /// Triangle-count lower bound and expected `original_surface_exact` per case;
 /// the larger scan exceeds the surface memory allowance and is searched on sampled clouds.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
-
-/// Wall allowance for every search in this target. A safety timeout, not a performance budget.
-const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 const BENCH_WARMUP_RUNS: usize = 1;
 

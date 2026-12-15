@@ -1,6 +1,7 @@
-use super::*;
 use windows::Win32::Foundation::{SetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_HANDLE};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+
+use super::*;
 
 #[test]
 fn registry_errors_use_the_returned_win32_code() {
@@ -101,6 +102,17 @@ fn registry_value_guards_delete_only_matching_values() {
         None
     );
 
+    drop(key);
+    delete_tree_at(HKEY_CURRENT_USER, &name).expect("remove test key");
+}
+
+#[test]
+fn oversized_registry_string_values_are_ignored() {
+    let name = HSTRING::from(format!("Software\\OccluViewOversizeTest-{}", std::process::id()));
+    let key = create_key_at(HKEY_CURRENT_USER, &name).expect("test key");
+    let oversized = HSTRING::from_wide(&vec![u16::from(b'a'); MAX_STRING_VALUE_BYTES as usize / 2]);
+    set_string(key.raw(), None, &oversized).expect("write oversized value");
+    assert_eq!(query_string_value(key.raw(), None).expect("query oversized value"), None);
     drop(key);
     delete_tree_at(HKEY_CURRENT_USER, &name).expect("remove test key");
 }

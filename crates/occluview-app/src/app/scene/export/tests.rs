@@ -4,12 +4,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 use glam::Vec3;
-use occluview_core::{Mesh, MeshTexture, Scene, SceneMesh, Vertex};
+use occluview_core::{Mesh, MeshKind, MeshTexture, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 
-use super::{
-    merged_scene_mesh, scene_export_format, write_layer_export_new_with_retry, SceneMergeError,
-};
+use super::{merged_scene_mesh, write_layer_export_new_with_retry, SceneMergeError};
+use crate::app::layer_export::format_for_mesh_payload;
 
 #[test]
 fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
@@ -26,12 +25,12 @@ fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() 
     let cloud = Mesh::point_cloud(Some("points".to_owned()), vec![Vertex::at(Vec3::ZERO)]);
 
     assert_eq!(
-        scene_export_format(&triangle),
+        format_for_mesh_payload(&triangle),
         MeshWriteFormat::StlBinary,
         "a merged geometry-only triangle scene is written as STL"
     );
     assert_eq!(
-        scene_export_format(&cloud),
+        format_for_mesh_payload(&cloud),
         MeshWriteFormat::PlyBinaryLittleEndian,
         "a merged point cloud cannot be written as STL, so it clamps to PLY"
     );
@@ -39,7 +38,7 @@ fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() 
     let mut textured = triangle;
     textured.set_texture(MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
     assert_eq!(
-        scene_export_format(&textured),
+        format_for_mesh_payload(&textured),
         MeshWriteFormat::PlyBinaryLittleEndian,
         "a merged scene with colour keeps it in PLY instead of losing it in STL"
     );
@@ -100,6 +99,34 @@ fn a_scene_export_rejects_mixed_triangle_and_point_cloud_layers() -> Result<()> 
         merged_scene_mesh(&scene),
         Err(SceneMergeError::MixedGeometryKinds)
     ));
+    Ok(())
+}
+
+#[test]
+fn merging_point_cloud_layers_keeps_a_point_cloud_with_every_vertex() -> Result<()> {
+    let mesh = Mesh::point_cloud(Some("points".to_owned()), vec![v(1.0, 0.0, 0.0)]);
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh.clone()));
+    scene.add(
+        SceneMesh::new(mesh)
+            .with_transform(glam::Affine3A::from_translation(Vec3::new(0.0, 2.0, 0.0))),
+    );
+
+    let merged = merged_scene_mesh(&scene)
+        .expect("scene merge")
+        .expect("two visible point clouds merge");
+
+    assert_eq!(merged.kind(), MeshKind::PointCloud);
+    assert_eq!(merged.vertices().len(), 2);
+    assert!(merged.indices().is_empty());
+    assert!(
+        merged
+            .vertices()
+            .iter()
+            .any(|vertex| vertex.position.map(f32::to_bits)
+                == [1.0_f32, 2.0, 0.0].map(f32::to_bits)),
+        "the posed point must keep its transformed position"
+    );
     Ok(())
 }
 

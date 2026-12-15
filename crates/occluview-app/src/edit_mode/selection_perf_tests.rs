@@ -1,16 +1,16 @@
-use super::*;
+use std::time::{Duration, Instant};
 
 use super::super::test_fixtures::{dense_lasso_fixture, lasso_over_dense_mesh};
 
-#[allow(clippy::print_stderr)]
+#[expect(clippy::print_stderr, reason = "the ignored smoke test prints its medians")]
 #[test]
 #[ignore = "wall-clock smoke: run deliberately, on a quiet machine"]
 fn dense_lasso_prune_keeps_a_regional_lasso_twice_as_fast() {
     let (scene, layer_id, camera, viewport) = dense_lasso_fixture();
 
     // Alternate case order and compare medians to reduce scheduler noise.
-    let mut regional_samples = [std::time::Duration::ZERO; 5];
-    let mut wide_samples = [std::time::Duration::ZERO; 5];
+    let mut regional_samples = [Duration::ZERO; 5];
+    let mut wide_samples = [Duration::ZERO; 5];
     for sample in 0..5 {
         let cases = if sample % 2 == 0 {
             [("regional", 55.0_f32), ("wide", 120.0_f32)]
@@ -18,7 +18,7 @@ fn dense_lasso_prune_keeps_a_regional_lasso_twice_as_fast() {
             [("wide", 120.0_f32), ("regional", 55.0_f32)]
         };
         for &(label, radius) in &cases {
-            let started = std::time::Instant::now();
+            let started = Instant::now();
             let _ = lasso_over_dense_mesh(&scene, layer_id, &camera, viewport, radius);
             let elapsed = started.elapsed();
             if label == "regional" {

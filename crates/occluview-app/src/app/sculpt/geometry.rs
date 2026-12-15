@@ -3,9 +3,11 @@
 use eframe::egui;
 use glam::{Quat, Vec3};
 use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
+
 use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
 use crate::sculpt::worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
+
 use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 
@@ -46,7 +48,7 @@ impl SceneContext<'_> {
             let in_visible_range = |point| {
                 local_ray_hit_is_visible(point, local_origin, local_direction, far_mm, clip_plane)
             };
-            // A pick without a worker needs the warmed BVH.
+            // Avoid building the BVH on the frame thread.
             if worker.is_none() && !entry.mesh.bvh_is_ready() {
                 return None;
             }
@@ -93,6 +95,9 @@ impl SceneContext<'_> {
 /// Rotates `base` about `surface_normal` so its `+Y` follows `requested_axis` in the tangent
 /// plane; returns `base` for a degenerate input.
 pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis: Vec3) -> Quat {
+    if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
+        return base;
+    }
     let target =
         (requested_axis - surface_normal * requested_axis.dot(surface_normal)).normalize_or_zero();
     let current = (base * Vec3::Y).normalize_or_zero();
@@ -151,7 +156,7 @@ pub(super) fn sculpt_face_normal(
     }
 }
 
-/// Index and id of the layer a brush may edit; the first visible triangle mesh when no layer is
+/// Index and id of the layer a brush may edit; the first sculptable layer when no layer is
 /// preferred. `None` when the preferred layer is not sculptable.
 pub(super) fn sculpt_target(
     scene: &Scene,

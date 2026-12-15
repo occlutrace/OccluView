@@ -1,13 +1,11 @@
-use super::{app_exe_path, sibling_path};
 use std::fs;
+
 use windows::core::HSTRING;
 
+use crate::com::sibling_path;
 use crate::registration::test_support::unique_temp_dir;
 
-#[test]
-fn sibling_path_returns_none_without_a_directory_separator() {
-    assert_eq!(sibling_path(&HSTRING::from("occluview.exe"), "icon.ico"), None);
-}
+use super::app_exe_path;
 
 #[test]
 fn app_exe_path_requires_the_executable_beside_the_dll() {

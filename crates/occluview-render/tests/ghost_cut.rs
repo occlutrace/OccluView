@@ -15,7 +15,8 @@
 mod common;
 
 use glam::Vec3;
-use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
+
+use occluview_core::{CoreError, Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{
     ClipPlane, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneClipRequest,
     PreparedSceneSource, PreparedViewportClipRequest, ThumbnailSpec, ViewportSpec,
@@ -24,19 +25,28 @@ use occluview_render::{
 use common::{gpu_test_lock, identity_uniform, test_render_deadline};
 
 const SIZE: u16 = 128;
+
 const DARK_BG: [f64; 4] = [0.04, 0.04, 0.04, 1.0];
 
-/// A warm off-white UV sphere, so the ghost's desaturation is visible.
-fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
+fn uv_sphere_with(
+    radius: f32,
+    stacks: usize,
+    slices: usize,
+    color: [u8; 4],
+    with_uv: bool,
+) -> Result<Mesh, CoreError> {
     let mut b = MeshBuilder::new();
-    let color = [214, 202, 188, 255];
     let mut grid = vec![vec![0u32; slices + 1]; stacks + 1];
     for (i, row) in grid.iter_mut().enumerate() {
         let phi = (i as f32 / stacks as f32) * std::f32::consts::PI;
         for (j, cell) in row.iter_mut().enumerate() {
             let theta = (j as f32 / slices as f32) * std::f32::consts::TAU;
             let n = Vec3::new(phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin());
-            *cell = b.push_vertex(Vertex::at(n * radius).with_normal(n).with_color(color));
+            let mut vertex = Vertex::at(n * radius).with_normal(n).with_color(color);
+            if with_uv {
+                vertex = vertex.with_uv([j as f32 / slices as f32, i as f32 / stacks as f32]);
+            }
+            *cell = b.push_vertex(vertex);
         }
     }
     for i in 0..stacks {
@@ -49,38 +59,19 @@ fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
             b.push_triangle(d, c, e);
         }
     }
-    b.build().expect("valid sphere mesh")
+    b.build()
+}
+
+/// A warm off-white UV sphere, so the ghost's desaturation is visible.
+fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
+    uv_sphere_with(radius, stacks, slices, [214, 202, 188, 255], false)
+        .expect("valid sphere mesh")
 }
 
 /// A UV sphere with white vertex color, so only the texture colors it.
 fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
-    let mut b = MeshBuilder::new();
-    let white = [255, 255, 255, 255];
-    let mut grid = vec![vec![0u32; slices + 1]; stacks + 1];
-    for (i, row) in grid.iter_mut().enumerate() {
-        let phi = (i as f32 / stacks as f32) * std::f32::consts::PI;
-        for (j, cell) in row.iter_mut().enumerate() {
-            let theta = (j as f32 / slices as f32) * std::f32::consts::TAU;
-            let n = Vec3::new(phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin());
-            *cell = b.push_vertex(
-                Vertex::at(n * radius)
-                    .with_normal(n)
-                    .with_color(white)
-                    .with_uv([j as f32 / slices as f32, i as f32 / stacks as f32]),
-            );
-        }
-    }
-    for i in 0..stacks {
-        for j in 0..slices {
-            let a = grid[i][j];
-            let c = grid[i + 1][j];
-            let d = grid[i][j + 1];
-            let e = grid[i + 1][j + 1];
-            b.push_triangle(a, c, d);
-            b.push_triangle(d, c, e);
-        }
-    }
-    b.build().expect("valid textured sphere mesh")
+    uv_sphere_with(radius, stacks, slices, [255, 255, 255, 255], true)
+        .expect("valid textured sphere mesh")
 }
 
 fn solid_texture(rgba: [u8; 4]) -> MeshTexture {
@@ -275,6 +266,89 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
     assert_eq!(
         ghost_path, plain,
         "disabled clip must render identically with and without the ghost path"
+    );
+}
+
+#[test]
+fn ghost_setting_off_hides_the_removed_side() {
+    let _gpu = gpu_test_lock();
+    let mesh = uv_sphere(1.0, 32, 48);
+    let cam = camera(4.0);
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let scene = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
+    let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
+    let spec = ViewportSpec {
+        size_px: [SIZE, SIZE],
+        background: DARK_BG,
+    };
+    let render = |show_ghost: bool| {
+        pollster::block_on(
+            offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
+                PreparedViewportClipRequest {
+                    scene: &scene,
+                    overlay: None,
+                    camera: &cam,
+                    clip: &clip,
+                    spec,
+                    show_ghost,
+                    deadline: test_render_deadline(),
+                },
+            ),
+        )
+        .expect("clipped prepared viewport render")
+    };
+    let without_ghost = render(false);
+    let with_ghost = render(true);
+    let cutaway = region_mean_luma(&without_ghost, SIZE, 0.22, 0.40, 0.40, 0.60);
+    let background = region_mean_luma(&without_ghost, SIZE, 0.02, 0.12, 0.02, 0.12);
+    let ghosted = region_mean_luma(&with_ghost, SIZE, 0.22, 0.40, 0.40, 0.60);
+
+    assert!(
+        cutaway < background + 12.0,
+        "show_ghost false left geometry on the removed side: cutaway={cutaway} bg={background}"
+    );
+    assert!(
+        ghosted > cutaway + 10.0,
+        "show_ghost true did not draw the removed side: ghost={ghosted} off={cutaway}"
+    );
+}
+
+#[test]
+fn clipped_prepared_viewport_draws_selection_overlay() {
+    let _gpu = gpu_test_lock();
+    let mesh = uv_sphere(1.0, 16, 24);
+    let cam = camera(4.0);
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let base = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
+    let overlay = prepared(&offscreen, &mesh, identity_uniform([1.0, 0.0, 0.0, 1.0], 0.5));
+    let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
+    let spec = ViewportSpec {
+        size_px: [SIZE, SIZE],
+        background: DARK_BG,
+    };
+    let render = |overlay: Option<&PreparedScene>| {
+        pollster::block_on(
+            offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
+                PreparedViewportClipRequest {
+                    scene: &base,
+                    overlay,
+                    camera: &cam,
+                    clip: &clip,
+                    spec,
+                    show_ghost: false,
+                    deadline: test_render_deadline(),
+                },
+            ),
+        )
+        .expect("clipped prepared viewport render")
+    };
+
+    let base_pixels = render(None);
+    let overlay_pixels = render(Some(&overlay));
+
+    assert_ne!(
+        base_pixels, overlay_pixels,
+        "an overlay passed to the clipped viewport render must change the output"
     );
 }
 

@@ -6,7 +6,7 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 use crate::i18n::MessageId;
 use crate::ui::icons::AppIcon;
 
-/// Largest turn one Ctrl-drag frame may apply, in radians.
+/// Largest turn one `turn_following_grab` call may apply, in radians.
 const MAX_TILT_STEP_RAD: f32 = 0.18;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub(crate) enum DragConstraint {
 }
 
 impl DragConstraint {
-    pub(crate) fn label_key(self) -> MessageId {
+    pub(in crate::align) fn label_key(self) -> MessageId {
         match self {
             Self::Free => crate::i18n::message_id!("align-constraint-free"),
             Self::ZOnly => crate::i18n::message_id!("align-constraint-z"),
@@ -26,7 +26,7 @@ impl DragConstraint {
         }
     }
 
-    pub(crate) fn icon(self) -> AppIcon {
+    pub(in crate::align) fn icon(self) -> AppIcon {
         match self {
             Self::Free => AppIcon::MoveLayer,
             Self::ZOnly => AppIcon::MoveVertical,
@@ -34,7 +34,7 @@ impl DragConstraint {
         }
     }
 
-    pub(crate) fn hint_key(self) -> MessageId {
+    pub(in crate::align) fn hint_key(self) -> MessageId {
         match self {
             Self::Free => crate::i18n::message_id!("align-constraint-free-hint"),
             Self::ZOnly => crate::i18n::message_id!("align-constraint-z-hint"),
@@ -44,12 +44,12 @@ impl DragConstraint {
 }
 
 /// Millimeters per pixel for an orthographic view: camera height over viewport height,
-/// each clamped positive.
+/// with the height floored at `f32::EPSILON` and the viewport height floored at 1.0.
 pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f32 {
     orthographic_height.max(f32::EPSILON) / viewport_height.max(1.0)
 }
 
-/// How short a constrained axis, or how flat a plane, may look and still be dragged.
+/// Below this, Z-only drag stops and the XY plane slides along its intersection with the view.
 const MIN_CONSTRAINT_FORESHORTENING: f32 = 0.2;
 
 /// World translation, in millimeters, for cursor motion along `constraint`.
@@ -137,8 +137,7 @@ pub(crate) struct TurnFrame {
 }
 
 impl TurnFrame {
-    /// Unit camera axes, or `None` when their handedness is below 0.99, `centre` is not
-    /// finite, or `radius` is not above 1e-3 mm.
+    /// Unit camera axes unless handedness is below 0.99, a field is non-finite, or `radius` is at most 1e-3 mm.
     fn axes(self) -> Option<[Vec3; 3]> {
         let right = self.camera_right.normalize_or_zero();
         let up = self.camera_up.normalize_or_zero();

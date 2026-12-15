@@ -9,7 +9,6 @@ use std::{
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::error::RenderError;
-use crate::offscreen::{adapter_result_for_device_type, AdapterResult};
 use crate::sculpt_cursor::{
     unit_tube_geometry, SculptBrushUniform, SculptToolUniform, SculptToolVertex,
 };
@@ -25,7 +24,8 @@ use super::{
         mesh_uniform_bind_layout, sculpt_brush_bind_layout, sculpt_tool_bind_layout,
         texture_bind_layout,
     },
-    multisample_state, Renderer, CAP_SHADER_SRC, DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
+    multisample_state, record_gpu_fault, GpuErrorLatch, Renderer, CAP_SHADER_SRC,
+    DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
 };
 
 /// Depth/stencil format of the live render pass.
@@ -35,65 +35,6 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a headless renderer on the fallback (software or virtual) adapter.
-    pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
-        Self::new_headless_with(target_format, true, None).await
-    }
-
-    /// Create a headless renderer on one explicit adapter kind; errors when it is missing or differs.
-    pub(crate) async fn new_headless_on_adapter(
-        target_format: wgpu::TextureFormat,
-        expected: AdapterResult,
-    ) -> Result<Self, RenderError> {
-        let force_fallback_adapter = matches!(expected, AdapterResult::Fallback);
-        Self::new_headless_with(target_format, force_fallback_adapter, Some(expected)).await
-    }
-
-    async fn new_headless_with(
-        target_format: wgpu::TextureFormat,
-        force_fallback_adapter: bool,
-        expected: Option<AdapterResult>,
-    ) -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: if force_fallback_adapter {
-                    wgpu::PowerPreference::LowPower
-                } else {
-                    wgpu::PowerPreference::HighPerformance
-                },
-                force_fallback_adapter,
-                compatible_surface: None,
-                apply_limit_buckets: false,
-            })
-            .await
-            .map_err(|_| RenderError::NoAdapter)?;
-        // Reject a mismatched adapter before creating any device.
-        let adapter_result =
-            adapter_result_for_device_type(adapter.get_info().device_type);
-        if expected.is_some_and(|required| required != adapter_result) {
-            return Err(RenderError::NoAdapter);
-        }
-
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("occluview headless device"),
-                required_features: wgpu::Features::empty(),
-                // `downlevel_defaults` caps textures at 2048 px; raise the limits to the adapter's.
-                required_limits: wgpu::Limits {
-                    max_buffer_size: adapter.limits().max_buffer_size,
-                    ..wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
-                },
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::default(),
-                trace: wgpu::Trace::Off,
-            })
-            .await
-            .map_err(|e| RenderError::Surface(e.to_string()))?;
-
-        Self::with_device(device, queue, target_format)
-    }
-
     /// Create a renderer on an owned device and queue; `target_format` must match the color attachment.
     pub fn with_device(
         device: wgpu::Device,
@@ -103,7 +44,7 @@ impl Renderer {
         Self::with_shared_device(Arc::new(device), Arc::new(queue), target_format)
     }
 
-    /// Create a renderer on a device and queue shared behind `Arc`.
+    /// Create a renderer on a shared device and queue; installs the device-wide error handlers that [`Renderer::new_peer`] shares.
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -112,8 +53,7 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Create a renderer with an explicit sample count, which must match the pass eframe
-    /// creates; 0 means 1.
+    /// Create a renderer with an explicit sample count (0 means 1) matching eframe's draw pass; installs the device-wide error handlers shared by [`Renderer::new_peer`].
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
@@ -127,7 +67,7 @@ impl Renderer {
 
         let (gpu_error, gpu_faulted) = install_fault_handlers(&device);
 
-        let layouts = create_pipeline_layouts(&device);
+        let layouts = create_pipeline_resources(&device);
         let pipelines = create_pipelines(
             &device,
             &layouts,
@@ -135,7 +75,7 @@ impl Renderer {
             depth_format,
             multisample,
         );
-        let PipelineLayouts {
+        let PipelineResources {
             camera_layout,
             mesh_layout,
             texture_layout,
@@ -264,7 +204,7 @@ impl Renderer {
         })
     }
 
-    /// Create a sibling viewport renderer on the same device and queue; errors if it is faulted.
+    /// Create a sibling viewport renderer on the same device, queue and fault latch; errors when the device is faulted.
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(
@@ -344,14 +284,14 @@ impl Renderer {
 }
 
 /// Install the uncaptured-error and device-lost handlers, returning their latch and fault flag.
-fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<AtomicBool>) {
-    let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
+fn install_fault_handlers(device: &wgpu::Device) -> (GpuErrorLatch, Arc<AtomicBool>) {
+    let gpu_error: GpuErrorLatch = Arc::new(Mutex::new(None));
     let gpu_faulted = Arc::new(AtomicBool::new(false));
     {
         let sink = Arc::clone(&gpu_error);
         let faulted = Arc::clone(&gpu_faulted);
         device.on_uncaptured_error(Arc::new(move |error| {
-            super::record_gpu_fault(&sink, &faulted, error.to_string());
+            record_gpu_fault(&sink, &faulted, error.to_string());
         }));
     }
     {
@@ -362,7 +302,7 @@ fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<A
             if matches!(reason, wgpu::DeviceLostReason::Destroyed) {
                 return;
             }
-            super::record_gpu_fault(
+            record_gpu_fault(
                 &sink,
                 &faulted,
                 format!("graphics device lost ({reason:?}): {message}"),
@@ -372,7 +312,7 @@ fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<A
     (gpu_error, gpu_faulted)
 }
 
-struct PipelineLayouts {
+struct PipelineResources {
     shader: wgpu::ShaderModule,
     cap_shader: wgpu::ShaderModule,
     camera_layout: wgpu::BindGroupLayout,
@@ -402,7 +342,7 @@ struct RendererPipelines {
     cap_pipeline: wgpu::RenderPipeline,
 }
 
-fn create_pipeline_layouts(device: &wgpu::Device) -> PipelineLayouts {
+fn create_pipeline_resources(device: &wgpu::Device) -> PipelineResources {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("occluview mesh shader"),
         source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SHADER_SRC)),
@@ -457,7 +397,7 @@ fn create_pipeline_layouts(device: &wgpu::Device) -> PipelineLayouts {
         immediate_size: 0,
     });
 
-    PipelineLayouts {
+    PipelineResources {
         shader,
         cap_shader,
         camera_layout,
@@ -476,7 +416,7 @@ fn create_pipeline_layouts(device: &wgpu::Device) -> PipelineLayouts {
 
 fn create_pipelines(
     device: &wgpu::Device,
-    layouts: &PipelineLayouts,
+    layouts: &PipelineResources,
     target_format: wgpu::TextureFormat,
     depth_format: wgpu::TextureFormat,
     multisample: wgpu::MultisampleState,

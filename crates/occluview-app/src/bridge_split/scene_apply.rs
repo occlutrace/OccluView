@@ -3,7 +3,6 @@
 
 use occluview_core::{Scene, SceneMeshId};
 use occluview_mesh_edit::CoreBridgeSplitResult;
-use std::sync::Arc;
 
 use crate::layer_actions::clone_layer_with_mesh;
 use super::BridgeSplitTarget;
@@ -56,7 +55,7 @@ pub(crate) fn apply_preview_to_scene(
         return Err(BridgeSplitSceneApplyError::TargetChanged);
     }
 
-    draft.meshes_mut()[index].mesh = Arc::new(preview.part_a.clone());
+    draft.meshes_mut()[index] = source.with_mesh(preview.part_a.clone());
     let source_layer_id = source.id();
     let part_b = clone_layer_with_mesh(&source, preview.part_b.clone());
     let part_b_layer_id = part_b.id();
