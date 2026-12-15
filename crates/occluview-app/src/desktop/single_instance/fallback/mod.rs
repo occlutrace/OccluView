@@ -271,14 +271,10 @@ fn take_open_requests_in(dir: &Path) -> Vec<QueuedOpenRequest> {
             Ok(bytes) => match parse_request(&bytes) {
                 Ok(request) if !request.paths.is_empty() => {
                     if is_native_request(&bytes) {
-                        let Some(nonce) = path.file_stem().and_then(|stem| stem.to_str()) else {
+                        let Some(nonce) = valid_request_nonce_from_path(&path) else {
                             let _ = std::fs::remove_file(&path);
                             continue;
                         };
-                        if !valid_request_nonce(nonce) {
-                            let _ = std::fs::remove_file(&path);
-                            continue;
-                        }
                         let processing_path = path.with_extension("processing");
                         if let Err(error) = std::fs::rename(&path, &processing_path) {
                             tracing::warn!(?error, request = %name, "single-instance native request claim failed");
@@ -323,14 +319,10 @@ fn process_native_probes_in(dir: &Path) {
         if path.extension().and_then(|ext| ext.to_str()) != Some("probe") {
             continue;
         }
-        let Some(nonce) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            let _ = std::fs::remove_file(path);
+        let Some(nonce) = valid_request_nonce_from_path(&path) else {
+            let _ = std::fs::remove_file(&path);
             continue;
         };
-        if !valid_request_nonce(nonce) {
-            let _ = std::fs::remove_file(path);
-            continue;
-        }
         match read_bounded_file(&path, CAPABILITY_PROBE.len()) {
             Ok(bytes) if is_capability_probe(&bytes) => {
                 let ack_path = path.with_extension("ack");
@@ -366,6 +358,11 @@ fn valid_request_nonce(nonce: &str) -> bool {
         && nonce
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+fn valid_request_nonce_from_path(path: &Path) -> Option<&str> {
+    let nonce = path.file_stem()?.to_str()?;
+    valid_request_nonce(nonce).then_some(nonce)
 }
 
 fn cleanup_orphaned_native_files(dir: &Path) {

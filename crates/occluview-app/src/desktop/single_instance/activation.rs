@@ -32,7 +32,7 @@ use x11rb::protocol::xproto::{
 #[cfg(target_os = "linux")]
 use x11rb::COPY_FROM_PARENT;
 
-/// Top-level window handle captured at startup that can raise itself.
+/// Top-level window activation target captured at startup.
 #[derive(Default)]
 pub(crate) struct RaiseTarget {
     /// X11 window id, when the session is X11.
