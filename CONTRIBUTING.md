@@ -6,8 +6,8 @@ Small, focused changes are easiest to review.
 
 Pull requests run the checks in `.github/workflows/pr.yml`: formatting for the
 workspace and the fuzz crate, clippy with all features, the workspace and doc
-tests, documentation with warnings denied, dependency policy, and the layer-rank
-check.
+tests, documentation with warnings denied, the script tests, dependency policy,
+and the layer-rank check.
 
 The same commands are available for a local verification run:
 
@@ -25,14 +25,20 @@ python3 scripts/check-layer-ranks.py
 The script tests run from the repository root and need no Rust toolchain:
 
 ```bash
-bash scripts/tests/test-report-shell-pin.sh
-python3 -m unittest discover --start-directory scripts/tests --verbose
+python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
+for test in scripts/tests/test-*.sh; do
+  status=0
+  bash "$test" || status=$?
+  if [[ $status -ne 0 && $status -ne 77 ]]; then exit "$status"; fi
+done
 ```
+This runs `test-build-deb-reproducible.sh`, `test-gen-third-party.sh`, `test-report-shell-pin.sh`, and `test-test-linux.sh`.
 
 The `Manual verification` GitHub Actions workflow is started on demand. It is
 not a pull-request or release gate and adds Windows and macOS checks, parser
 fuzz smoke tests, and package builds. The minimum supported Rust version is
-pinned in `rust-toolchain.toml`.
+`rust-version` in `Cargo.toml`; `rust-toolchain.toml` pins the matching
+toolchain.
 
 Headless render tests need a usable adapter: Lavapipe on Linux, WARP on Windows,
 and Metal on the macOS lane. A lane without one reports a skip as described under
@@ -96,7 +102,7 @@ Do not restate the next statement, narrate a change, or argue for a design.
 
 ## Unsafe code
 
-Most crates are `#![forbid(unsafe_code)]`. A crate with an FFI boundary uses `#![deny(unsafe_code)]` and relaxes the lint only in the boundary module or function, with a comment naming that boundary; `occluview-shell` and `occluview-thumbnail` deny unsafe code outside tests. Every `unsafe` block carries a `SAFETY:` comment that states the invariant that makes the call sound. Treat these as review requirements; the current workspace does not automatically check every crate gate or `SAFETY:` comment.
+Most crates are `#![forbid(unsafe_code)]`. A crate with an FFI boundary uses `#![deny(unsafe_code)]` and relaxes the lint only in the boundary module or function, with a comment naming that boundary; `occluview-shell` denies unsafe code outside tests; `occluview-thumbnail` denies it throughout. Every `unsafe` block carries a `SAFETY:` comment that states the invariant that makes the call sound. Treat these as review requirements; the current workspace does not automatically check every crate gate or `SAFETY:` comment.
 
 ## Logging
 
