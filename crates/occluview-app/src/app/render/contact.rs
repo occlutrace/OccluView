@@ -93,4 +93,19 @@ mod tests {
             "the row stride the field was packed with must reach the uniform"
         );
     }
+
+    #[test]
+    fn a_missing_contact_scale_leaves_the_layer_unpainted() {
+        let entry = triangle_entry();
+        let plain = super::scene_mesh_uniform(&entry);
+        let unpainted = super::scene_mesh_uniform_with_contact(&entry, None, 1024);
+        assert_eq!(
+            unpainted.contact_map, 0,
+            "no contact scale must leave the layer unpainted"
+        );
+        assert!(
+            unpainted.tint.map(f32::to_bits) == plain.tint.map(f32::to_bits),
+            "no contact scale must keep the layer tint"
+        );
+    }
 }

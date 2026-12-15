@@ -457,3 +457,38 @@ fn ctrl_a_reports_a_selection_that_spans_layers() {
         Some(expected.as_str())
     );
 }
+
+#[test]
+fn ctrl_shift_z_applies_a_pending_redo() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &ctx);
+    context.apply_history_navigation(false, &ctx);
+    assert!(context.document.scene.as_ref().is_some_and(|scene| scene
+        .meshes()
+        .iter()
+        .all(|entry| entry.mesh.triangle_count() == 2)));
+
+    let raw = egui::RawInput {
+        events: vec![egui::Event::Key {
+            key: egui::Key::Z,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(raw, |ui| {
+        context.handle_edit_shortcuts_unguarded(ui.ctx());
+    })
+    .drop_without_applying_deltas();
+
+    assert!(context.document.scene.as_ref().is_some_and(|scene| scene
+        .meshes()
+        .iter()
+        .all(|entry| entry.mesh.triangle_count() == 1)));
+}
