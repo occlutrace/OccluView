@@ -3,7 +3,7 @@ use occluview_formats::ply::header::{self, Format as PlyFormat, Property, Scalar
 use occluview_formats::FormatError;
 
 use super::cluster::{sample_stride, FAST_POINT_CLOUD_TARGET};
-use super::{parse_color_channel, push_finite_point};
+use super::push_finite_point;
 
 /// Read a PLY point cloud; surface PLYs and unsupported vertex layouts return
 /// `Err(Deferred)`.
@@ -22,8 +22,6 @@ pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
             reason: "fast thumbnail path requires vertex element first".to_string(),
         });
     }
-    // This fast reader emits point clouds only. Defer surface PLYs to the full
-    // reader so their faces are triangulated before rendering.
     if parsed.elements.iter().any(|element| element.name == "face") {
         return Err(FormatError::Deferred {
             format: "PLY",
@@ -93,9 +91,9 @@ impl PlyVertexLayout {
                 "x" => x = Some(field),
                 "y" => y = Some(field),
                 "z" => z = Some(field),
-                "red" => red = Some(field),
-                "green" => green = Some(field),
-                "blue" => blue = Some(field),
+                "red" | "r" => red = Some(field),
+                "green" | "g" => green = Some(field),
+                "blue" | "b" => blue = Some(field),
                 _ => {}
             }
             row_size = row_size
@@ -163,6 +161,13 @@ fn fast_ply_ascii_vertices(
         }
         push_finite_point(builder, vertex);
     }
+    if lines.any(|line| line.split_ascii_whitespace().next().is_some()) {
+        return Err(FormatError::Malformed {
+            format: "PLY",
+            offset: 0,
+            reason: "data remains after the declared elements".to_string(),
+        });
+    }
     Ok(())
 }
 
@@ -194,13 +199,13 @@ fn parse_ply_ascii_color(
     let Some(blue) = layout.blue else {
         return Ok(None);
     };
-    let r = parse_color_field(tokens.get(red.property_index).copied())?;
-    let g = parse_color_field(tokens.get(green.property_index).copied())?;
-    let b = parse_color_field(tokens.get(blue.property_index).copied())?;
+    let r = parse_color_field(tokens.get(red.property_index).copied(), red.ty)?;
+    let g = parse_color_field(tokens.get(green.property_index).copied(), green.ty)?;
+    let b = parse_color_field(tokens.get(blue.property_index).copied(), blue.ty)?;
     Ok(Some([r, g, b, 255]))
 }
 
-fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
+fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatError> {
     let Some(token) = token else {
         return Err(FormatError::Malformed {
             format: "PLY",
@@ -208,7 +213,16 @@ fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
             reason: "vertex line ended before color field".to_string(),
         });
     };
-    parse_color_channel(token).ok_or_else(|| FormatError::Malformed {
+    let channel = if matches!(ty, ScalarType::Float | ScalarType::Double) {
+        token
+            .parse::<f32>()
+            .ok()
+            .filter(|value| value.is_finite())
+            .map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u8)
+    } else {
+        token.parse::<i64>().ok().map(|value| value.clamp(0, 255) as u8)
+    };
+    channel.ok_or_else(|| FormatError::Malformed {
         format: "PLY",
         offset: 0,
         reason: format!("bad color field {token:?}"),
@@ -231,6 +245,13 @@ fn fast_ply_binary_vertices(
             offset: 0,
             reason: "vertex data length overflowed".to_string(),
         })?;
+    if parsed.data.len() > expected_len {
+        return Err(FormatError::Malformed {
+            format: "PLY",
+            offset: expected_len,
+            reason: "data remains after the declared elements".to_string(),
+        });
+    }
     if parsed.data.len() < expected_len {
         return Err(FormatError::Truncated {
             format: "PLY",
@@ -304,6 +325,13 @@ fn read_scalar_f32(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<
 
 fn read_scalar_u8(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<u8, FormatError> {
     let value = read_scalar_f32(row, field, endian)?;
+    if !value.is_finite() {
+        return Err(FormatError::Malformed {
+            format: "PLY",
+            offset: 0,
+            reason: format!("bad color field {value:?}"),
+        });
+    }
     Ok(if matches!(field.ty, ScalarType::Float | ScalarType::Double) {
         (value.clamp(0.0, 1.0) * 255.0).round() as u8
     } else {

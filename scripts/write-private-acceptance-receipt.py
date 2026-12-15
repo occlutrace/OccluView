@@ -5,9 +5,7 @@ Inputs: ``PRIVATE_MANIFEST`` and ``PRIVATE_CORPUS`` (validated) name the manifes
 and corpus root, ``PRIVATE_RESULT`` the target's results file, ``PRIVATE_RECEIPT``
 the output path, and ``PRIVATE_STARTED``, ``PRIVATE_FINISHED``, ``PRIVATE_REVISION``,
 ``PRIVATE_TREE``, ``PRIVATE_RUSTC``, ``PRIVATE_CARGO``, ``PRIVATE_PROFILE`` and ``PRIVATE_FEATURES`` run facts.
-The receipt is written only when every manifest, corpus and result check passes;
-any failure exits non-zero with ``<cause>; no receipt was written`` before the
-output file is touched.
+The receipt is written only when every manifest, corpus and result check passes.
 """
 
 import hashlib
@@ -17,6 +15,7 @@ import os
 import pathlib
 import re
 import stat
+import tempfile
 
 CONFIDENCE_RANK = {"weak": 0, "ambiguous": 1, "probable": 2, "verified": 3}
 KNOWN_REASONS = {
@@ -33,6 +32,7 @@ KNOWN_REASONS = {
     "uniqueness_not_established",
     "invalid_topology",
 }
+MANIFEST_REASONS = KNOWN_REASONS - {"unvalidated_input", "budget_exhausted", "invalid_seed", "landmark_rejected"}
 NUMERIC_FIELDS = (
     "rotation_error_deg",
     "translation_error_mm",
@@ -59,6 +59,7 @@ except ValueError:
     raise SystemExit("private acceptance manifest schema is invalid; no receipt was written") from None
 if (
     not isinstance(manifest, dict)
+    or type(manifest.get("schema_version")) is not int
     or manifest.get("schema_version") != 1
     or not isinstance(manifest.get("cases"), list)
 ):
@@ -81,6 +82,18 @@ if len(set(case_ids)) != len(case_ids):
 def update_field(digest, value):
     digest.update(len(value).to_bytes(8, "big"))
     digest.update(value)
+
+def manifest_bound(container, key, default):
+    value = container.get(key, default)
+    if type(value) not in (int, float):
+        raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
+    try:
+        finite = math.isfinite(value)
+    except OverflowError:
+        finite = False
+    if not finite:
+        raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
+    return value
 
 def resolve_asset(relative):
     candidate = corpus_root
@@ -122,6 +135,23 @@ def hash_checked_asset(relative):
         raise SystemExit("private acceptance asset changed during receipt validation; no receipt was written")
     return digest.digest()
 
+def write_receipt(path: pathlib.Path, text: str) -> None:
+    try:
+        descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    except OSError:
+        raise SystemExit("private acceptance receipt path is unavailable; no receipt was written") from None
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            raise SystemExit("private acceptance receipt path already exists; no receipt was written") from None
+        except OSError:
+            raise SystemExit("private acceptance receipt path is unavailable; no receipt was written") from None
+    finally:
+        os.unlink(temporary)
+
 corpus_digest = hashlib.sha256()
 update_field(corpus_digest, b"occluview-private-acceptance-corpus-v1")
 update_field(corpus_digest, manifest_sha)
@@ -132,7 +162,7 @@ for case in cases:
         if not isinstance(asset.get("file"), str):
             raise SystemExit("private acceptance manifest has an invalid asset path; no receipt was written")
         relative = pathlib.PurePosixPath(asset["file"])
-        if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts):
+        if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts) or asset["file"].startswith("./"):
             raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")
         if "\\" in asset["file"] or ":" in asset["file"]:
             raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")
@@ -143,11 +173,13 @@ for case in cases:
 
 try:
     result = json.loads(pathlib.Path(os.environ["PRIVATE_RESULT"]).read_bytes())
-except ValueError:
+except (OSError, ValueError):
     raise SystemExit("private acceptance result is invalid; no receipt was written") from None
 if not isinstance(result, dict):
     raise SystemExit("private acceptance result is invalid; no receipt was written")
-if result.get("schema_version") != 1 or result.get("all_passed") is not True:
+if type(result.get("schema_version")) is not int or result.get("schema_version") != 1:
+    raise SystemExit("private acceptance result is invalid; no receipt was written")
+if result.get("all_passed") is not True:
     raise SystemExit("private acceptance result is incomplete or failed; no receipt was written")
 if result.get("manifest_sha256") != manifest_sha.hex():
     raise SystemExit("private acceptance manifest changed during execution; no receipt was written")
@@ -206,27 +238,44 @@ for planned, observed in zip(cases, actual, strict=True):
         raise SystemExit("private acceptance selected candidate does not match its evidence; no receipt was written")
     for field in NUMERIC_FIELDS:
         value = observed.get(field)
-        if value is not None and (type(value) not in (int, float) or not math.isfinite(value)):
+        if value is None:
+            continue
+        if type(value) not in (int, float):
+            raise SystemExit("private acceptance contains a non-finite result; no receipt was written")
+        try:
+            finite = math.isfinite(value)
+        except OverflowError:
+            finite = False
+        if not finite:
             raise SystemExit("private acceptance contains a non-finite result; no receipt was written")
     expectation = planned.get("expectation", {})
+    if not isinstance(expectation, dict):
+        raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
     kind = expectation.get("type")
     if kind == "pose":
         tolerance = expectation.get("transform_tolerance", {})
         quality = expectation.get("quality", {})
+        if not isinstance(tolerance, dict) or not isinstance(quality, dict):
+            raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
+        minimum_confidence = quality.get("minimum_confidence")
+        if not isinstance(minimum_confidence, str) or minimum_confidence not in CONFIDENCE_RANK:
+            raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
         checks = (
             observed.get("rotation_error_deg") is not None
-            and observed["rotation_error_deg"] <= tolerance.get("rotation_deg", -1)
+            and observed["rotation_error_deg"] <= manifest_bound(tolerance, "rotation_deg", -1)
             and observed.get("translation_error_mm") is not None
-            and observed["translation_error_mm"] <= tolerance.get("translation_mm", -1)
+            and observed["translation_error_mm"] <= manifest_bound(tolerance, "translation_mm", -1)
             and observed.get("maximum_control_landmark_error_mm") is not None
-            and observed["maximum_control_landmark_error_mm"] <= expectation.get("maximum_control_landmark_error_mm", -1)
+            and observed["maximum_control_landmark_error_mm"] <= manifest_bound(
+                expectation, "maximum_control_landmark_error_mm", -1
+            )
             and observed.get("overlap_smaller") is not None
-            and observed["overlap_smaller"] >= quality.get("minimum_overlap_smaller", 2)
+            and observed["overlap_smaller"] >= manifest_bound(quality, "minimum_overlap_smaller", 2)
             and observed.get("rms_mm") is not None
-            and observed["rms_mm"] <= quality.get("maximum_rms_mm", -1)
+            and observed["rms_mm"] <= manifest_bound(quality, "maximum_rms_mm", -1)
             and observed.get("p95_mm") is not None
-            and observed["p95_mm"] <= quality.get("maximum_p95_mm", -1)
-            and CONFIDENCE_RANK[confidence] >= CONFIDENCE_RANK.get(quality.get("minimum_confidence"), 99)
+            and observed["p95_mm"] <= manifest_bound(quality, "maximum_p95_mm", -1)
+            and CONFIDENCE_RANK[confidence] >= CONFIDENCE_RANK.get(minimum_confidence, 99)
         )
         if not checks:
             raise SystemExit("private acceptance pose result no longer satisfies its manifest; no receipt was written")
@@ -245,7 +294,9 @@ for planned, observed in zip(cases, actual, strict=True):
             raise SystemExit(
                 "private acceptance rejection result does not meet the all-candidate confidence cap; no receipt was written"
             )
-        if not isinstance(required_reason, str) or required_reason not in selected["reasons"]:
+        if not isinstance(required_reason, str) or required_reason not in MANIFEST_REASONS:
+            raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
+        if required_reason not in selected["reasons"]:
             raise SystemExit("private acceptance rejection reason is missing; no receipt was written")
     else:
         raise SystemExit("private acceptance manifest has an unknown expectation; no receipt was written")
@@ -294,7 +345,4 @@ receipt = {
     "cases": receipt_cases,
     "verdict": "passed",
 }
-pathlib.Path(os.environ["PRIVATE_RECEIPT"]).write_text(
-    json.dumps(receipt, indent=2, allow_nan=False) + "\n",
-    encoding="utf-8",
-)
+write_receipt(pathlib.Path(os.environ["PRIVATE_RECEIPT"]), json.dumps(receipt, indent=2, allow_nan=False) + "\n")

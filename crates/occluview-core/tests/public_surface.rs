@@ -17,6 +17,14 @@ fn scene_public_surface_stays_reexported_from_core_root_and_scene_module() {
 
     scene.add(layer.with_tint(ROOT_DEFAULT_UNTEXTURED_MESH_TINT));
 
+    let _: occluview_core::scene::Scene = scene.clone();
+    let module_layer: occluview_core::scene::SceneMesh = RootSceneMesh::new(Mesh::empty());
+    let _: occluview_core::scene::SceneMeshId = module_layer.id();
+    assert_eq!(
+        occluview_core::scene::DEFAULT_UNTEXTURED_MESH_TINT,
+        ROOT_DEFAULT_UNTEXTURED_MESH_TINT
+    );
+
     assert_eq!(scene.meshes().len(), 1);
     assert_eq!(DEFAULT_COLORED_MESH_TINT, [1.0, 1.0, 1.0, 1.0]);
 }

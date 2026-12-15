@@ -5,6 +5,9 @@ use super::*;
 /// Largest fraction of a group's altitude budget one dab step may take.
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
+/// Minimum fraction of a neighbor's pre-step distance a step keeps.
+const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
+
 impl SculptSession {
     /// Smallest incident-face altitude per group, in millimeters; 1 mm when no usable face.
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {

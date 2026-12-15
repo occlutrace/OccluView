@@ -1,14 +1,16 @@
 //! Placement of the contact strip and details popover.
 #![allow(clippy::expect_used)]
 
+use std::sync::Arc;
+
 use eframe::egui;
 use occluview_core::{Scene, SceneMesh};
-use std::sync::Arc;
 
 use super::bar::{LEGEND_MIN_WIDTH, contact_bar_legend_width, contact_bar_rect};
 use super::details::contact_details_rect;
 use super::tests::{open_contacts_on, triangle};
 use crate::app::app_test_support::test_app;
+use crate::app::workspace::id::SceneKey;
 
 #[test]
 fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
@@ -73,7 +75,7 @@ fn contact_details_popover_stays_inside_a_short_viewport() {
     )
     .drop_without_applying_deltas();
 
-    let details = contact_details_rect(&ctx, super::super::workspace::id::SceneKey::INITIAL)
+    let details = contact_details_rect(&ctx, SceneKey::INITIAL)
         .expect("details drawn");
     assert!(
         viewport.contains_rect(details),
@@ -111,7 +113,7 @@ fn contact_details_stay_inside_a_narrow_viewport() {
     )
     .drop_without_applying_deltas();
 
-    let details = contact_details_rect(&ctx, super::super::workspace::id::SceneKey::INITIAL)
+    let details = contact_details_rect(&ctx, SceneKey::INITIAL)
         .expect("details drawn");
     assert!(
         viewport.contains_rect(details),

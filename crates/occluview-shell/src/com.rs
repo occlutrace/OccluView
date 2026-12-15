@@ -38,20 +38,25 @@ use preview::PreviewHandler;
 pub(crate) use module::{own_pinned_dll_module, own_unpinned_dll_module};
 pub(crate) use thumbnail_provider::ThumbnailProvider;
 
+/// Registry string for the thumbnail provider class ID; must match `OCCLUVIEW_THUMBNAIL_GUID`.
 pub(crate) const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
 
+/// Registry string for the preview handler class ID; must match `OCCLUVIEW_PREVIEW_GUID`.
 pub(crate) const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
 
 const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3045);
+
 const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3046);
 
 /// Largest edge in pixels that a thumbnail or preview frame may render.
 pub(in crate::com) const MAX_OFFSCREEN_EDGE: u32 = 2048;
 
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
+
 static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
 
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
+
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 
 fn spawn_renderer_warmup(class: &GUID) {
@@ -142,7 +147,12 @@ pub extern "system" fn DllGetClassObject(
         "DllGetClassObject",
         || E_FAIL,
         || {
-            if ppv.is_null() || riid.is_null() || rclsid.is_null() {
+            if ppv.is_null() {
+                return E_POINTER;
+            }
+            // SAFETY: ppv is a caller-provided out-pointer.
+            unsafe { *ppv = std::ptr::null_mut() };
+            if riid.is_null() || rclsid.is_null() {
                 return E_POINTER;
             }
             // SAFETY: `rclsid` points to a GUID supplied by COM.

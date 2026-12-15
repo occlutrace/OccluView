@@ -73,6 +73,14 @@ class ReleaseSourceTests(unittest.TestCase):
             str(raised.exception), "The remote tag does not match the build source."
         )
 
+    def test_release_tag_mismatch_is_rejected(self):
+        with mock.patch.object(publish_release, "api", return_value={"sha": SHA}):
+            with self.assertRaises(SystemExit) as raised:
+                publish_release.validate_source(
+                    "occlutrace/OccluView", release(), "v1.2.4", SHA
+                )
+        self.assertEqual(str(raised.exception), "The release tag changed.")
+
 
 if __name__ == "__main__":
     unittest.main()

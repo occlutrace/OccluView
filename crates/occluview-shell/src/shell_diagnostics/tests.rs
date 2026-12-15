@@ -28,16 +28,8 @@ fn timeout_event_is_fixed_field_and_has_no_error_text() {
 
 #[test]
 fn bounded_diagnostic_log_preserves_existing_data_when_next_event_does_not_fit() {
-    let root = std::env::temp_dir().join(format!(
-        "occluview-shell-diagnostics-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos(),
-    ));
+    let (root, log) = temporary_log("next_event_does_not_fit");
     std::fs::create_dir_all(&root).expect("temporary diagnostic directory");
-    let log = root.join("shell-events.jsonl");
     let seed_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
         .expect("diagnostic log ceiling fits in usize")
         - 1;
@@ -183,6 +175,24 @@ fn append_keeps_existing_lines_when_the_file_has_room() {
     assert_eq!(
         std::fs::read(&log).expect("read appended diagnostic log"),
         format!("first\n{}", event.json_line()).into_bytes()
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn append_rejects_a_line_when_the_file_is_already_at_the_cap() {
+    let (root, log) = temporary_log("at_cap");
+    std::fs::create_dir_all(&root).expect("temporary diagnostic directory");
+    let cap_len =
+        usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES).expect("diagnostic log ceiling fits in usize");
+    let seed = vec![b'c'; cap_len];
+    std::fs::write(&log, &seed).expect("seed full diagnostic log");
+
+    append_diagnostic_line(&log, "x").expect("full log is a no-op");
+
+    assert_eq!(
+        std::fs::read(&log).expect("read full diagnostic log"),
+        seed
     );
     let _ = std::fs::remove_dir_all(root);
 }

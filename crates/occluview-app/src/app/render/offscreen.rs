@@ -18,6 +18,7 @@ use crate::cut::cut_tool::CutTool;
 use crate::sculpt::worker::SculptWorker;
 use crate::viewer::gpu_camera;
 
+/// Deadline for one offscreen render and readback.
 pub(super) const OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Upload the sculpt worker's live geometry; after a scene rebuild, ask for a
@@ -53,6 +54,7 @@ impl SceneContext<'_> {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
 
+    /// Render one offscreen viewport frame into the scene texture and record any failure.
     pub(super) fn render_now(&mut self, ctx: &egui::Context) {
         let render_started_at = Instant::now();
         let (spec, pixels) = match self.render_scene_pixels() {
@@ -112,6 +114,7 @@ impl SceneContext<'_> {
         );
     }
 
+    /// Render the Cut View slice into the section texture; disable Cut View when no scene is loaded.
     pub(in crate::app) fn render_cut_now(&mut self, ctx: &egui::Context) {
         let Some(scene) = self.document.scene.clone() else {
             self.tools.cut_view.disable();
@@ -124,13 +127,14 @@ impl SceneContext<'_> {
         let (focus, half_extent) = self.tools.cut_view.cut_view_focus(bbox);
         let basis = self.tools.cut_view.slice_basis();
         let Some((color_image, slice_cam)) =
-            self.render_section_pixels(&scene, cut.plane, focus, half_extent, basis)
+            self.render_section_pixels(&scene, bbox, cut.plane, focus, half_extent, basis)
         else {
             return;
         };
         self.tools.cut_view.store_slice(ctx, color_image, slice_cam);
     }
 
+    /// Render the bridge-split section slice when the active panel needs a Mesh-mode frame.
     pub(in crate::app) fn maybe_render_bridge_split_section(&mut self, ctx: &egui::Context) {
         if !(self.tools.bridge_split_active()
             && self.tools.bridge_split_section.take_needs_render()
@@ -145,14 +149,11 @@ impl SceneContext<'_> {
             return;
         };
         let bbox = self.effective_scene_bbox(&scene);
-        let plane = occluview_render::ClipPlane::new(
-            frame.normal().to_array(),
-            frame.normal().dot(frame.pose().center),
-        );
+        let plane = frame.clip_plane();
         let (focus, half_extent) = self.tools.bridge_split_section.focus(bbox);
         let basis = self.tools.bridge_split_section.slice_basis();
         let Some((color_image, slice_cam)) =
-            self.render_section_pixels(&scene, plane, focus, half_extent, basis)
+            self.render_section_pixels(&scene, bbox, plane, focus, half_extent, basis)
         else {
             return;
         };
@@ -165,18 +166,19 @@ impl SceneContext<'_> {
     fn render_section_pixels(
         &mut self,
         scene: &Scene,
+        bbox: Aabb,
         plane: occluview_render::ClipPlane,
         focus: glam::Vec3,
         half_extent: f32,
         basis: crate::cut::cut_ruler::SliceBasis,
     ) -> Option<(egui::ColorImage, crate::cut::cut_ruler::SliceCam)> {
-        let bbox = self.effective_scene_bbox(scene);
         if let Err(e) = self.ensure_offscreen() {
             tracing::error!(error = ?e, "section-view offscreen init failed");
             self.note_render_failure(&e);
             return None;
         }
         self.refresh_offscreen_scene(scene);
+        let size_px = CutTool::preview_size_px();
         let pixels = {
             let offscreen = self.render.offscreen.as_ref()?;
             let prepared = self.render.prepared_scene.as_ref()?;
@@ -188,7 +190,7 @@ impl SceneContext<'_> {
                 basis.up,
             );
             let spec = ThumbnailSpec {
-                size_px: CutTool::preview_size_px(),
+                size_px,
                 background: self.persistence.settings.viewport_background.linear(),
             };
             match pollster::block_on(offscreen.render_prepared_scene_with_clip_with_deadline(
@@ -208,7 +210,7 @@ impl SceneContext<'_> {
                 }
             }
         };
-        let preview_size = usize::from(CutTool::preview_size_px());
+        let preview_size = usize::from(size_px);
         let color_image =
             egui::ColorImage::from_rgba_unmultiplied([preview_size, preview_size], &pixels);
         let slice_cam = crate::cut::cut_ruler::SliceCam {
@@ -262,6 +264,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Bridge-split clip plane while that tool is active (disabled without a frame), else Cut View's.
     pub(in crate::app) fn active_viewport_clip_plane(
         &self,
         bbox: Aabb,
@@ -269,31 +272,10 @@ impl SceneContext<'_> {
         if self.tools.bridge_split_active() {
             return self.tools.bridge_split_section.frame().map_or_else(
                 occluview_render::ClipPlane::disabled,
-                |frame| {
-                    occluview_render::ClipPlane::new(
-                        frame.normal().to_array(),
-                        frame.normal().dot(frame.pose().center),
-                    )
-                },
+                |frame| frame.clip_plane(),
             );
         }
         self.tools.cut_view.viewport_clip_plane(bbox)
-    }
-
-    pub(in crate::app) fn active_section_panel_rect(
-        &self,
-        viewport_rect: egui::Rect,
-    ) -> Option<egui::Rect> {
-        let visible = if self.tools.bridge_split_active() {
-            self.tools.bridge_split_section.slice_visible()
-        } else {
-            self.tools.cut_view.is_active() && self.tools.cut_view.slice_visible()
-        };
-        visible.then(|| crate::cut::cut_ruler::section_panel_rect(viewport_rect))?
-    }
-
-    pub(in crate::app) fn axis_gizmo_is_hidden(&self) -> bool {
-        self.tools.cut_view.is_active() && self.tools.cut_view.slice_visible()
     }
 
     // Preparation, overlay restore and readback share one frame boundary.

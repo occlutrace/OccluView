@@ -196,7 +196,7 @@ fn every_terminal_failure_exit_raises_the_dialog_and_disarms() {
             .is_some(),
         "the status line says so too"
     );
-    let detail = app.ui.locale.text(crate::i18n::message_id!(
+    let detail = app.ui.locale.tr(crate::i18n::message_id!(
         "sculpt-failure-worker-state-poisoned"
     ));
     assert!(
@@ -244,7 +244,7 @@ fn every_terminal_failure_exit_raises_the_dialog_and_disarms() {
     let detail = app
         .ui
         .locale
-        .text(crate::i18n::message_id!("sculpt-failure-shadow-poisoned"));
+        .tr(crate::i18n::message_id!("sculpt-failure-shadow-poisoned"));
     assert!(
         app.ui
             .app_error

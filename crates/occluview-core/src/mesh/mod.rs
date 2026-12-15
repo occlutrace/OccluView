@@ -184,7 +184,7 @@ impl Mesh {
     ) -> Result<Self, CoreError> {
         Self::validate_shape(&vertices, &indices)?;
         if !indices.is_empty() && matches!(normal_policy, MeshNormalPolicy::RepairForEditing) {
-            normals::repair_missing_normals(&mut vertices, &indices);
+            normals::repair_vertex_normals(&mut vertices, &indices);
         }
         let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =

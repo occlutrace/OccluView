@@ -36,7 +36,7 @@ const MEASURED_MAP_FORM: f32 = 0.42;
 // A scalar gloss term gives cusps a controlled highlight without adding white
 // to the measured RGB channels and corrupting the deviation hue.
 const MEASURED_MAP_GLOSS: f32 = 0.30;
-// Floor for the ramp division, so the diffuse factor cannot reach zero.
+// Floor for the ramp's light divisor; lit * form_contrast stays above 0.46.
 const CONTACT_LIGHT_FLOOR: f32 = 1e-3;
 
 struct Camera {
@@ -69,9 +69,9 @@ struct MeshUniform {
     // (paint gate far edge mm, feather width mm, 0, 0)
     contact_gap: vec4<f32>,
     // (mm, L, a, b) per stop in Oklab, descending in mm. Produced on the CPU by
-    // occluview_contact::stop_table.
+    // `occluview_contact::ContactScale::stop_table`.
     contact_stops: array<vec4<f32>, 16>,
-    // Stops in use; at least 1, so the `stop_count - 1` walk stays in range.
+    // Stops in use, 1..=16, so the walk indexes contact_stops in range.
     contact_stop_count: u32,
     // 1 = this layer's overlay colors are paint, not a measurement. The RGB is
     // the paint color and the alpha is the weight over the surface's own
@@ -166,6 +166,14 @@ fn point_splat_corner(vertex_index: u32) -> vec2<f32> {
     return vec2<f32>(1.0, 1.0);
 }
 
+fn normalize_or_z(v: vec3<f32>) -> vec3<f32> {
+    let len = length(v);
+    if len < 0.001 {
+        return vec3<f32>(0.0, 0.0, 1.0);
+    }
+    return normalize(v);
+}
+
 // Base color before tint and light: neutral material, texture, or vertex color.
 // `fs_main` and `fs_ghost` share it so the ghost matches the solid pass.
 fn surface_base_color(vertex_color: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
@@ -242,9 +250,8 @@ fn vs_point_splat(in: VertexIn, @builtin(vertex_index) vertex_index: u32) -> Ver
     return vertex_out(in, clip_pos, world_pos, corner, 1.0, 0.0);
 }
 
-// Contact ramp: interpolate the Oklab stops from `occluview_contact::stop_table`
-// (pinned against the CPU `ContactScale::color_at`), then encode back to sRGB
-// because the CPU samples and the render target are display sRGB.
+// Contact ramp: interpolate the Oklab stops from `ContactScale::stop_table`
+// (pinned against the CPU `ContactScale::color_at`), then encode to display sRGB.
 
 fn oklab_to_linear_contact(oklab: vec3<f32>) -> vec3<f32> {
     let l3 = oklab.x + 0.3963377774 * oklab.y + 0.2158037573 * oklab.z;
@@ -320,20 +327,8 @@ fn fs_main(
     // Studio clay material. Dental scans need readable cusps/fissures without
     // heavy cast shadows, so use two-sided normals, soft key/fill/rim lighting,
     // and restrained highlights instead of a flat ambient wash.
-    var n = in.normal;
-    let n_len = length(n);
-    if (n_len < 0.001) {
-        n = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        n = normalize(n);
-    }
-    var view_dir = camera.camera_pos - in.world_pos;
-    let view_len = length(view_dir);
-    if (view_len < 0.001) {
-        view_dir = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        view_dir = normalize(view_dir);
-    }
+    var n = normalize_or_z(in.normal);
+    var view_dir = normalize_or_z(camera.camera_pos - in.world_pos);
     // Two-sided shading: flip the normal to face the viewer so a grazing or
     // slightly inverted face lights evenly, with no cast shadows.
     if (dot(n, view_dir) < 0.0) {
@@ -352,8 +347,8 @@ fn fs_main(
     let tight_specular = pow(half_dot, 96.0);
     let broad_specular = pow(half_dot, 30.0);
     let view_form = pow(clamp(dot(n, view_dir), 0.0, 1.0), 0.62);
-    // Form-giving studio light: a lit floor keeps every visible face out of cast
-    // shadow, while the key/fill/rim swing gives the side walls depth.
+    // Form-giving studio light: a lit floor keeps every visible face at or above
+    // the 0.48 floor, while the key/fill/rim swing gives the side walls depth.
     let lit = clamp(
         0.50 + 0.36 * wrapped_key + 0.095 * fill_lit + 0.018 * rim_lit,
         0.48,
@@ -371,8 +366,7 @@ fn fs_main(
         base_rgb = mix(base_rgb, in.color.rgb, clamp(in.color.a, 0.0, 1.0));
     }
 
-    // Contact paint goes into the base color before lighting, so the studio
-    // light and the highlight act on the ramp like they do on enamel.
+    // Contact paint goes into the base color before lighting.
     let form_contrast = 0.96 + 0.055 * view_form + 0.018 * fresnel;
     var paint_srgb = base_rgb;
     let contact = select(0.0, 1.0, mesh_uniform.contact_map != 0u);
@@ -405,7 +399,7 @@ fn fs_main(
         return vec4<f32>(base_rgb * shade, base_a * mesh_uniform.opacity * splat_coverage);
     }
 
-    // The paint is already in `base_rgb`, so the tint and light act on the ramp.
+    // The paint is already in `base_rgb`, so the tint acts on the ramp.
     let tinted = vec4<f32>(base_rgb, base_a) * mesh_uniform.tint;
     // Neutral material reads as matte stone, never the textured glaze.
     let textured = mesh_uniform.has_texture != 0u
@@ -454,27 +448,14 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     if (clip.enabled == 0u) {
         discard;
     }
-    // Inverted clip test: keep the removed (below) side and discard the kept
-    // side (already drawn opaque by fs_main). The conditions are complementary
-    // (fs_main discards `< 0.0`, this discards `>= 0.0`), so the two passes
-    // never shade the same fragment at the seam, so no z-fighting.
+    // Inverted clip test: keep the removed side; the kept side is already drawn
+    // opaque by fs_main. The conditions are complementary (fs_main discards
+    // `< 0.0`, this discards `>= 0.0`), so no fragment is shaded twice.
     if (dot(in.world_pos, clip.normal) - clip.distance >= 0.0) {
         discard;
     }
-    var n = in.normal;
-    let n_len = length(n);
-    if (n_len < 0.001) {
-        n = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        n = normalize(n);
-    }
-    var view_dir = camera.camera_pos - in.world_pos;
-    let view_len = length(view_dir);
-    if (view_len < 0.001) {
-        view_dir = vec3<f32>(0.0, 0.0, 1.0);
-    } else {
-        view_dir = normalize(view_dir);
-    }
+    var n = normalize_or_z(in.normal);
+    var view_dir = normalize_or_z(camera.camera_pos - in.world_pos);
     // Two-sided: face the normal toward the viewer so the shell shades evenly.
     if (dot(n, view_dir) < 0.0) {
         n = -n;
@@ -484,10 +465,10 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     // volume rather than a flat wash.
     let form = 0.55 + 0.35 * ndotv;
     let fresnel = pow(1.0 - ndotv, 2.4);
-    // Base color as `fs_main` picks it: the texture for textured meshes (GLB
-    // dental scans carry color there with a white vertex color), else the
-    // vertex color. Ghosting the vertex color alone paints a textured scan a
-    // flat cool-white shell.
+    // Base color from `surface_base_color`, as `fs_main` picks it: the neutral
+    // material when vertex colors are hidden, else the texture when shown and
+    // bound, else the vertex color. Ghosting the vertex color alone paints a
+    // textured scan a flat cool-white shell.
     let base_rgb = surface_base_color(in.color, in.uv).rgb;
     let base = base_rgb * mesh_uniform.tint.rgb;
     let luma = dot(base, vec3<f32>(0.299, 0.587, 0.114));

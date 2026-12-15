@@ -36,7 +36,7 @@ update-dismiss = Descartar
 error-open-title = No se puede abrir el archivo
 error-add-title = No se puede añadir el archivo
 
-## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
+## Help surface.
 
 help-title = Controles de teclado y ratón
 help-close = Cerrar
@@ -469,7 +469,7 @@ align-orientation-title = La orientación debe coincidir
 align-orientation-match = La orientación debe coincidir
 align-orientation-inverted = La orientación debe coincidir invertida
 align-orientation-ignored = Se ignora la orientación
-align-orientation-either-hint = Acepta ambas caras. El cálculo suele tardar más
+align-orientation-either-hint = Acepta ambos sentidos. El cálculo suele tardar más
 align-orientation-facing-hint = Cómo se enfrentan ambas superficies
 align-exclude = Ajuste: excluir partes marcadas
 align-exclude-hint = Pintar la superficie que el ajuste debe ignorar
@@ -556,8 +556,8 @@ align-status-measured = Mapa de calor actualizado
 align-status-aligned-points = Alineado por puntos
 align-status-aligned = Alineado por puntos — ejecuta Ajuste fino para asentar las superficies.
 align-status-refined = Ajuste fino listo
-align-status-remeasure = { $reason } — ejecuta el ajuste fino para medir de nuevo
-align-status-settings-changed = Ajustes de matching cambiados
+align-status-remeasure = { $reason } — ejecuta Ajuste fino para medir de nuevo
+align-status-settings-changed = Ajustes de coincidencia cambiados
 align-status-visibility-changed = Cambió la visibilidad de un escaneo seleccionado
 align-drag-moving = Moviendo { $name } a mano
 align-drag-unrecorded = Movido a mano, pero este paso no quedó en el historial — Ctrl+Z no lo deshará
@@ -901,7 +901,6 @@ align-status-stepped = Pasos por el historial
 align-status-moving-hand = Moviendo a mano
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostrar contactos
 layer-menu-hide-contacts = Ocultar contactos
 

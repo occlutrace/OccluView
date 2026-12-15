@@ -5,9 +5,11 @@ use windows::Win32::System::Registry::{
     REG_VALUE_TYPE,
 };
 
+/// Owned registry key handle closed on drop.
 pub(super) struct RegistryKey(HKEY);
 
 impl RegistryKey {
+    /// Raw handle valid until this guard is dropped.
     pub(super) const fn raw(&self) -> HKEY {
         self.0
     }
@@ -38,10 +40,6 @@ pub(super) fn create_key_at(root: HKEY, subkey: &HSTRING) -> windows::core::Resu
     } else {
         Err(r.into())
     }
-}
-
-fn open_key_for_value_update(subkey: &HSTRING) -> windows::core::Result<Option<RegistryKey>> {
-    open_key_for_value_update_at(HKEY_CLASSES_ROOT, subkey)
 }
 
 fn open_key_for_value_update_at(
@@ -128,7 +126,16 @@ pub(super) fn delete_value_if_matches(
     name: Option<&HSTRING>,
     expected: &HSTRING,
 ) -> windows::core::Result<()> {
-    let Some(hkey) = open_key_for_value_update(subkey)? else {
+    delete_value_if_matches_at(HKEY_CLASSES_ROOT, subkey, name, expected)
+}
+
+fn delete_value_if_matches_at(
+    root: HKEY,
+    subkey: &HSTRING,
+    name: Option<&HSTRING>,
+    expected: &HSTRING,
+) -> windows::core::Result<()> {
+    let Some(hkey) = open_key_for_value_update_at(root, subkey)? else {
         return Ok(());
     };
     let current = query_string_value(hkey.raw(), name)?;
@@ -144,7 +151,15 @@ pub(super) fn delete_default_value_if(
     subkey: &HSTRING,
     matches: impl FnOnce(&HSTRING) -> bool,
 ) -> windows::core::Result<()> {
-    let Some(hkey) = open_key_for_value_update(subkey)? else {
+    delete_default_value_if_at(HKEY_CLASSES_ROOT, subkey, matches)
+}
+
+fn delete_default_value_if_at(
+    root: HKEY,
+    subkey: &HSTRING,
+    matches: impl FnOnce(&HSTRING) -> bool,
+) -> windows::core::Result<()> {
+    let Some(hkey) = open_key_for_value_update_at(root, subkey)? else {
         return Ok(());
     };
     let current = query_string_value(hkey.raw(), None)?;
@@ -171,7 +186,15 @@ pub(super) fn key_default_matches(
     subkey: &HSTRING,
     expected: &HSTRING,
 ) -> windows::core::Result<bool> {
-    let Some(hkey) = open_key_for_value_update(subkey)? else {
+    key_default_matches_at(HKEY_CLASSES_ROOT, subkey, expected)
+}
+
+fn key_default_matches_at(
+    root: HKEY,
+    subkey: &HSTRING,
+    expected: &HSTRING,
+) -> windows::core::Result<bool> {
+    let Some(hkey) = open_key_for_value_update_at(root, subkey)? else {
         return Ok(false);
     };
     let current = query_string_value(hkey.raw(), None)?;

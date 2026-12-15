@@ -64,7 +64,7 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
     }
 }
 
-// Exact brush settings only; an epsilon could change the operation or strength.
+/// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
 #[allow(clippy::float_cmp)]
 pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
@@ -78,7 +78,7 @@ pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.clip_plane == b.clip_plane
 }
 
-// Rays coalesce when local origins are within 1e-3 mm and normalized directions have a dot product of at least 1 - 1e-6.
+/// Whether two samples coalesce: origins within 1e-3 mm and a direction dot product of at least 1 - 1e-6; zero directions do not match.
 pub(crate) fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
@@ -91,12 +91,13 @@ enum SculptCommand {
     RayStep {
         stroke_id: u64,
         step: BrushRayStep,
-        /// Keep the first sample if later ones arrive before the worker starts it.
+        /// First sample of the stroke; a queued later sample never replaces it.
         first: bool,
     },
     BreakPath {
         stroke_id: u64,
     },
+    /// Warm the wall cache around a local-millimeter center, within a local-millimeter radius, up to `budget` brush-grid groups.
     PrimeWallRegion {
         center: DVec3,
         radius_mm: f64,
@@ -486,13 +487,15 @@ impl WorkerState {
 pub(crate) struct SculptCompletion {
     pub(crate) before: Arc<Mesh>,
     pub(crate) mesh: Arc<Mesh>,
-    /// Display revision sealed by this stroke; later dabs still need restoration.
+    /// Display revision after this stroke's commit; the uncommitted flag clears only while it is current.
     pub(crate) geometry_revision: u64,
 }
 
 /// Sparse live update accumulated by the worker between UI frames.
 pub(crate) struct SculptUpdate {
+    /// Vertex ids to re-upload; unsorted and not deduplicated.
     pub(crate) touched: Vec<usize>,
+    /// Re-read and upload the whole live geometry instead of `touched`.
     pub(crate) full_sync: bool,
 }
 
@@ -616,11 +619,14 @@ impl SculptWorker {
         accepted
     }
 
+    /// Queue a break in the swept pointer path; `false` only when the queue is full or shut down.
     pub(crate) fn try_break_ray_path(&self) -> bool {
         self.queue.push_break_path()
     }
 
-    /// Warm a bounded opposite-wall cache from the idle hover cursor.
+    /// Warm a bounded opposite-wall cache from the idle hover cursor; a repeat within
+    /// half the radius and ten percent of the radius returns `true` without queuing,
+    /// and invalid arguments, an open stroke, a busy worker or a full queue return `false`.
     pub(crate) fn try_prime_wall_region(
         &self,
         center: DVec3,
@@ -664,7 +670,7 @@ impl SculptWorker {
     }
 
     /// Clear the uncommitted flag when `geometry_revision` is still the newest;
-    /// a busy publication lock leaves it set.
+    /// a busy or poisoned publication lock leaves it set.
     pub(crate) fn mark_geometry_committed(&self, geometry_revision: u64) {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return;
@@ -675,8 +681,8 @@ impl SculptWorker {
         }
     }
 
-    /// Copy the latest display arrays; `None` while a worker mutation is in flight
-    /// or a lock is poisoned.
+    /// Copy the latest display arrays; `None` while a worker mutation is in flight,
+    /// starts during the copy, or a lock is poisoned.
     pub(crate) fn live_geometry(&self) -> Option<(Vec<Vertex>, Vec<u32>)> {
         let before = self.state.geometry_revision.load(Ordering::Acquire);
         if !before.is_multiple_of(2) {

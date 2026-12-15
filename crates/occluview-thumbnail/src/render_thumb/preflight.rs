@@ -6,7 +6,7 @@ use crate::thumbnail_format::infer_thumbnail_format;
 use crate::ThumbnailError;
 
 use super::cache::{self, ThumbnailFileCacheKey, ThumbnailFileMetadata, ThumbnailStreamCacheKey};
-use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
+use super::limits::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
 
 #[derive(Debug)]
 pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
@@ -51,7 +51,8 @@ pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Pat
         })
 }
 
-/// Gate a file: regular file, at most `MAX_THUMBNAIL_FILE_BYTES`; keys come from the snapshot.
+/// Gate a file: supported extension, regular file, at most `MAX_THUMBNAIL_FILE_BYTES`;
+/// the cache key comes from the snapshot.
 pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     path: &Path,
 ) -> Result<FileThumbnailRenderPlan, FileThumbnailPreflightError> {

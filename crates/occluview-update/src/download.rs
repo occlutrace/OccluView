@@ -82,7 +82,8 @@ pub fn download_update(
 /// Download and verify the installer for `update` into `dest_dir` with explicit keys;
 /// `progress` receives `(downloaded, announced_total)`, a hint that does not bound the transfer.
 /// # Errors
-/// A missing asset, unsafe directory, bad name, oversized body, IO failure, or failed verification.
+/// A missing asset, unsafe directory, bad name, HTTP or transport failure, oversized body,
+/// IO failure, or failed hash or signature check.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],
@@ -185,7 +186,7 @@ pub(super) fn stream_and_verify(
     if actual != artifact.sha256 {
         return Err(UpdateError::BadHash);
     }
-    let payload = std::fs::read(temp_path)?;
+    let payload = read_artifact(temp_path, max_bytes)?;
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
@@ -203,7 +204,7 @@ pub(super) fn read_artifact(path: &Path, max_bytes: u64) -> Result<Vec<u8>, Upda
     Ok(bytes)
 }
 
-/// Create a missing download directory with mode `0o700`; on Unix, refuse an unsafe one.
+/// Create a missing download directory; on Unix, use mode `0o700` and refuse an unsafe existing one.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -247,7 +248,7 @@ fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
         .timeout_connect(Some(METADATA_TIMEOUT))
         .timeout_recv_response(Some(METADATA_TIMEOUT))
         .max_redirects(5)
-        // HTTPS only, including redirect hops; tests allow loopback HTTP.
+        // HTTPS only, including redirect hops.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
@@ -307,7 +308,8 @@ pub(super) fn fetch_bytes(
 
 /// Parse a version string, tolerating a leading `v` and surrounding whitespace.
 pub(super) fn parse_version(raw: &str) -> Result<semver::Version, UpdateError> {
-    semver::Version::parse(raw.trim().trim_start_matches('v'))
+    let trimmed = raw.trim();
+    semver::Version::parse(trimmed.strip_prefix('v').unwrap_or(trimmed))
         .map_err(|error| UpdateError::BadManifest(format!("bad version {raw:?}: {error}")))
 }
 

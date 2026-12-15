@@ -10,7 +10,7 @@ pub use sculpt_buffers::{
 };
 
 /// Vertex and index buffers for one mesh, plus optional wireframe indices.
-pub struct GpuMesh {
+pub(crate) struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
     pub(crate) index_count: u32,
@@ -25,12 +25,12 @@ pub struct GpuMesh {
 
 impl GpuMesh {
     /// Upload a CPU mesh into fresh buffers with `COPY_DST` usage.
-    pub fn upload(device: &wgpu::Device, queue: &wgpu::Queue, mesh: &Mesh) -> Self {
+    pub(crate) fn upload(device: &wgpu::Device, queue: &wgpu::Queue, mesh: &Mesh) -> Self {
         Self::upload_with_wireframe(device, queue, mesh, false)
     }
 
     /// Upload a CPU mesh, optionally with line indices for wireframe drawing.
-    pub fn upload_with_wireframe(
+    pub(crate) fn upload_with_wireframe(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         mesh: &Mesh,
@@ -179,9 +179,9 @@ fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{wireframe_indices_for_triangle_mesh, GpuMesh, Vertex};
-
     use core::mem::{offset_of, size_of};
+    use occluview_core::Vertex;
+    use super::{wireframe_indices_for_triangle_mesh, GpuMesh};
 
     #[test]
     fn wireframe_indices_expand_triangles_to_line_pairs() {

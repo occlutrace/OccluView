@@ -1,4 +1,8 @@
+use core::mem::{offset_of, size_of};
+use std::sync::Arc;
+
 use glam::Mat4;
+use occluview_core::Vertex;
 
 use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
 
@@ -121,8 +125,8 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
         None,
         "renderer construction must not record a GPU error"
     );
-    let device = std::sync::Arc::clone(&single.device);
-    let queue = std::sync::Arc::clone(&single.queue);
+    let device = Arc::clone(&single.device);
+    let queue = Arc::clone(&single.queue);
 
     // Skip when the adapter cannot create 4x targets.
     let size = wgpu::Extent3d {
@@ -174,13 +178,14 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
 #[test]
 #[allow(clippy::expect_used)]
 fn a_zero_sample_count_is_treated_as_one() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let single = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
     .expect("a headless renderer");
     let clamped = crate::Renderer::with_shared_device_sample_count(
-        std::sync::Arc::clone(&single.device),
-        std::sync::Arc::clone(&single.queue),
+        Arc::clone(&single.device),
+        Arc::clone(&single.queue),
         wgpu::TextureFormat::Rgba8Unorm,
         0,
     )
@@ -192,4 +197,27 @@ fn a_zero_sample_count_is_treated_as_one() {
         None,
         "sample count 0 must be clamped before the pipelines are built"
     );
+}
+
+#[test]
+fn point_instance_layout_matches_the_cpu_vertex() {
+    let layout = crate::pipeline::point_instance_layout();
+    assert_eq!(layout.array_stride, size_of::<Vertex>() as u64);
+    assert_eq!(layout.step_mode, wgpu::VertexStepMode::Instance);
+
+    let expected = [
+        (offset_of!(Vertex, position), 0, wgpu::VertexFormat::Float32x3),
+        (offset_of!(Vertex, normal), 1, wgpu::VertexFormat::Float32x3),
+        (offset_of!(Vertex, color), 2, wgpu::VertexFormat::Uint8x4),
+        (offset_of!(Vertex, uv), 3, wgpu::VertexFormat::Float32x2),
+    ];
+    assert_eq!(layout.attributes.len(), expected.len());
+    for (attribute, (offset, shader_location, format)) in
+        layout.attributes.iter().zip(expected)
+    {
+        assert_eq!(
+            (attribute.offset, attribute.shader_location, attribute.format),
+            (offset as u64, shader_location, format)
+        );
+    }
 }

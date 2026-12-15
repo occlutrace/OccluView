@@ -82,4 +82,12 @@ mod tests {
         );
         assert_eq!(canvas[3], 255, "the pane's canvas stays opaque");
     }
+
+    #[test]
+    fn a_short_square_buffer_draws_only_the_background() {
+        let canvas = center_square_on_canvas(&[], 1, 2, 2, LIGHT);
+        for pixel in canvas.as_chunks::<4>().0 {
+            assert_eq!(*pixel, LIGHT);
+        }
+    }
 }

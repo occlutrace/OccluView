@@ -13,6 +13,7 @@ use crate::ui::ui_theme;
 pub(super) const ABOUT_DIALOG_ID: &str = "occluview-about-dialog-v2";
 
 impl SceneContext<'_> {
+    /// Show the About card while About is the active information dialog.
     pub(in crate::app) fn show_about_dialog(&mut self, ctx: &egui::Context) {
         if self.ui.information_dialog != InformationDialog::About {
             return;
@@ -96,7 +97,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// The logo, the name, what the program is for, and what it runs on.
+/// The logo, name, tagline, version and graphics adapter.
 fn about_header(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
@@ -108,13 +109,13 @@ fn about_header(
             ui.add(egui::Image::new((logo.id(), egui::vec2(48.0, 48.0))));
         }
         ui.label(
-            egui::RichText::new(locale.text(message_id!("about-title")))
+            egui::RichText::new(locale.tr(message_id!("about-title")))
                 .size(19.0)
                 .strong()
                 .color(ui_theme::ThemeTokens::from_ui(ui).text()),
         );
         ui.label(
-            egui::RichText::new(locale.text(message_id!("about-tagline")))
+            egui::RichText::new(locale.tr(message_id!("about-tagline")))
                 .size(12.0)
                 .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
         );

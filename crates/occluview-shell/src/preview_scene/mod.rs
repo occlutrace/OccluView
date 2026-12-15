@@ -1,8 +1,7 @@
-//! Preview-pane scene: one mesh, its camera and per-frame GPU sources; Win32
+//! Preview-pane scene: one mesh, its camera and GPU-prepared scene data; Win32
 //! windows and COM interfaces stay in `com::preview`.
 
 #![cfg_attr(not(windows), allow(dead_code))]
-#![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::expect_used))]
 
 mod interaction;
 mod load;

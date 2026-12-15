@@ -7,7 +7,7 @@ use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 /// Draw one icon-over-caption cell and return its response.
 ///
-/// A disabled cell keeps hover feedback and its tooltip but ignores clicks.
+/// A disabled cell ignores clicks but keeps its tooltip.
 #[expect(clippy::too_many_arguments, reason = "the cell needs its glyph, accessible label, tooltip, size and two flags")]
 pub(super) fn icon_button(
     ui: &mut Ui,

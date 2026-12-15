@@ -133,8 +133,7 @@ def logo_mark(logo, height, bg):
 def logo_ink(logo):
     """RGBA of the ink only (ring + dot) on a transparent field.
 
-    Alpha follows darkness so the near-white tile drops out; used faint as a
-    watermark. Kept neutral-ish; the red dot survives at reduced alpha.
+    Alpha follows darkness; used faint as a watermark.
     """
     tile = LOGO_TILE
     bg = Image.new("RGBA", logo.size, tile + (255,))

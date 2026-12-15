@@ -18,18 +18,25 @@ mod undo;
 
 #[cfg(test)]
 mod controller_tests;
+
 #[cfg(test)]
 mod multi_layer_selection_tests;
+
 #[cfg(test)]
 mod scene_sync_tests;
+
 #[cfg(test)]
 mod session_multi_layer_tests;
+
 #[cfg(test)]
 mod session_tests;
+
 #[cfg(test)]
 mod state_tests;
+
 #[cfg(test)]
 mod test_accessors;
+
 #[cfg(test)]
 mod test_fixtures;
 

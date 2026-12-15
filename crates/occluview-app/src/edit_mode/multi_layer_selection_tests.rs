@@ -229,3 +229,37 @@ fn a_menu_action_targets_every_marked_visible_layer() {
         );
     }
 }
+
+#[test]
+fn lasso_skips_hidden_layers() {
+    let Some(mesh_a) = simple_triangle_mesh(Some("A")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let Some(mesh_b) = simple_triangle_mesh(Some("B")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let index_a = scene.add(SceneMesh::new(mesh_a));
+    let index_b = scene.add(SceneMesh::new(mesh_b));
+    let id_a = scene.meshes()[index_a].id();
+    scene.meshes_mut()[index_b].visible = false;
+    let polygon = [
+        egui::pos2(0.0, 0.0),
+        egui::pos2(400.0, 0.0),
+        egui::pos2(400.0, 400.0),
+        egui::pos2(0.0, 400.0),
+    ];
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(controller.select_faces_in_screen_polygon(
+        &scene,
+        &ortho_camera(),
+        full_viewport_request(&polygon),
+    ));
+
+    assert_eq!(controller.total_selected_face_count(), 1);
+    assert_eq!(controller.total_selected_layer_count(), 1);
+    let plan = controller.visible_selection_plan(&scene);
+    assert_eq!(plan.len(), 1);
+    assert_eq!(plan[0].layer_id, id_a);
+}

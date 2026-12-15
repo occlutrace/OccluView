@@ -6,21 +6,21 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use crate::placeholder::placeholder_thumbnail;
 use crate::ThumbnailError;
 
+use super::cache::{ThumbnailRequestKey, thumbnail_background_key, thumbnail_stream_cache};
+use super::concurrency::{
+    self, ThumbnailJobPermit, ThumbnailJobProgress, render_coalesced_thumbnail_by,
+    run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
+};
 use super::fallback::placeholder_for_oversize_input;
 use super::loading::load_thumbnail_mesh_from_bytes_kind;
+use super::outcome::{
+    ThumbnailAttempt, thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
+};
 use super::preflight::{
     StreamThumbnailPreflightError, StreamThumbnailRenderPlan, prepare_stream_thumbnail_render,
 };
-use super::outcome::{
-    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
-};
-use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobPermit,
-    ThumbnailJobProgress, ThumbnailRenderRequest,
-    ThumbnailRequestKey, concurrency, render_coalesced_thumbnail_by, rendering,
-    thumbnail_background_key, thumbnail_stream_cache, run_thumbnail_job_with_permit,
-    run_thumbnail_job_by_deadline,
-};
+use super::rendering;
+use super::request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest};
 
 /// A reserved stream job lane; dropping it unused releases the lane.
 pub struct ThumbnailJobReservation {
@@ -47,9 +47,7 @@ pub fn render_thumbnail_or_placeholder(
     bytes: &[u8],
     spec: ThumbnailSpec,
 ) -> Vec<u8> {
-    let extension = extension.map(ToOwned::to_owned);
-    let bytes = Arc::<[u8]>::from(bytes.to_vec());
-    render_thumbnail_shared_or_placeholder_with_timeout(
+    render_thumbnail_or_placeholder_with_timeout(
         extension,
         bytes,
         spec,
@@ -67,16 +65,6 @@ pub fn render_thumbnail_or_placeholder_with_timeout(
 ) -> Vec<u8> {
     let extension = extension.map(ToOwned::to_owned);
     let bytes = Arc::<[u8]>::from(bytes.to_vec());
-    render_thumbnail_shared_or_placeholder_with_timeout(extension, bytes, spec, timeout)
-}
-
-#[must_use]
-fn render_thumbnail_shared_or_placeholder_with_timeout(
-    extension: Option<String>,
-    bytes: Arc<[u8]>,
-    spec: ThumbnailSpec,
-    timeout: Duration,
-) -> Vec<u8> {
     try_render_thumbnail_shared_with_request(
         extension,
         bytes,
@@ -102,8 +90,10 @@ pub fn try_render_thumbnail_shared(
     )
 }
 
-/// Render shared bytes on a worker bounded by `request`'s response deadline. A reproducible
-/// decode failure returns a placeholder; any other failure returns `TransientFailure`.
+/// Render shared bytes on a worker bounded by `request`'s response deadline. Oversize input
+/// and reproducible decode failures return placeholder bitmaps; a deferred source, an I/O
+/// error during decode, a render failure, or a missed deadline returns
+/// [`ThumbnailAttempt::TransientFailure`].
 #[must_use]
 pub fn try_render_thumbnail_shared_with_request(
     extension: Option<String>,
@@ -162,14 +152,19 @@ fn try_render_thumbnail_shared_impl(
     };
     let outcome = match reservation {
         Some(reserved) => {
-            run_thumbnail_job_with_permit(reserved.permit, reserved.request.response_deadline(), work)
+            run_thumbnail_job_with_permit(
+                reserved.permit,
+                reserved.request.response_deadline(),
+                work,
+            )
         }
         None => run_thumbnail_job_by_deadline(request.response_deadline(), work),
     };
     thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")
 }
 
-/// Worker body for one stream thumbnail. Sends exactly one `Finished` progress message.
+/// Worker body for one stream thumbnail; sends a `Finished` progress message on every
+/// return path.
 pub(super) fn render_stream_thumbnail_worker<F>(
     extension: Option<String>,
     bytes: Arc<[u8]>,

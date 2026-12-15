@@ -20,6 +20,11 @@ fn packed_contact_fields_respect_both_device_dimensions() {
         }
         assert!(contact_field_width((limit * limit + 1) as usize, limit).is_none());
     }
+    assert_eq!(
+        contact_field_width(1, 0),
+        None,
+        "a zero limit cannot pack a texel"
+    );
 }
 
 /// A scan too large for the preferred row width widens its rows within the device limit.

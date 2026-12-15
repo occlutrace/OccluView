@@ -211,21 +211,6 @@ mod tests {
     }
 
     #[test]
-    fn binary_layout_matches_size_formula() {
-        let mut bytes = occluview_core::test_support::binary_stl(&[[0.0; 12]; 3]);
-        assert!(crate::stl::binary_layout_matches(&bytes));
-
-        bytes.pop();
-        assert!(!crate::stl::binary_layout_matches(&bytes));
-
-        assert!(!crate::stl::binary_layout_matches(&[0u8; 10]));
-
-        let mut bad = vec![0u8; 84];
-        bad[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert!(!crate::stl::binary_layout_matches(&bad));
-    }
-
-    #[test]
     fn probe_recognizes_uppercase_ascii_stl_solid_magic() {
         assert_eq!(
             probe(None, b"SOLID name\nfacet normal 0 0 1\n").unwrap(),

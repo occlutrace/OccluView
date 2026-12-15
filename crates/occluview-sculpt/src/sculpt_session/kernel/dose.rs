@@ -12,8 +12,8 @@ pub(super) fn smooth_rate(strength: f64) -> f64 {
     strength * 0.55
 }
 
-/// Layer depth in millimeters for one full-dose dab of a `radius` mm brush at
-/// `strength`; `strength` is clamped to `0..=1` and a non-positive or NaN value gives zero.
+/// Layer depth in millimeters for one full-dose dab of a `radius` mm brush at `strength`;
+/// non-positive or NaN `radius` or `strength` gives zero and `strength` is clamped to `0..=1`.
 pub(super) fn layer_depth_mm(radius: f64, strength: f64) -> f64 {
     (radius * 0.12 * strength.clamp(0.0, 1.0)).max(0.0)
 }

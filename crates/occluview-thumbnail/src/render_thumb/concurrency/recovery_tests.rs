@@ -1,12 +1,10 @@
 //! Poisoned locks, renderer panics, stalled workers, arrival order, and lane capacity.
 
-use super::*;
-
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use crate::ThumbnailError;
+use super::*;
 
 mod capacity_tests {
     use super::*;
@@ -76,11 +74,34 @@ mod capacity_tests {
         first.join().expect("first waiter thread");
         second.join().expect("second waiter thread");
     }
+
+    #[test]
+    fn a_timed_out_waiter_is_removed_from_the_queue() {
+        let gate = ThumbnailJobGate::new(1);
+        let held = gate
+            .acquire_timeout(Duration::from_millis(10))
+            .expect("initial permit");
+        assert!(
+            gate.acquire_timeout(Duration::from_millis(20)).is_none(),
+            "the held lane leaves no second permit"
+        );
+        assert!(
+            lock_recover(&gate.inner.state).waiters.is_empty(),
+            "a timed-out waiter must leave the queue so later waiters can pass"
+        );
+        drop(held);
+        let _next = gate
+            .acquire_timeout(Duration::from_millis(200))
+            .expect("the next acquirer takes the released lane");
+    }
 }
 
 mod poison_recovery_tests {
-    use super::*;
     use occluview_render::RenderError;
+
+    use crate::ThumbnailError;
+
+    use super::*;
 
     fn poison<T>(mutex: &Mutex<T>) {
         let _ = panic::catch_unwind(AssertUnwindSafe(|| {
@@ -152,9 +173,10 @@ mod poison_recovery_tests {
 }
 
 mod bounded_worker_tests {
-    use super::super::{run_thumbnail_job_with_permit, ThumbnailJobGate, ThumbnailJobOutcome};
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
+
+    use super::super::{run_thumbnail_job_with_permit, ThumbnailJobGate, ThumbnailJobOutcome};
 
     #[test]
     fn a_blocked_read_keeps_its_bounded_lane_after_the_caller_times_out() {
@@ -195,10 +217,64 @@ mod bounded_worker_tests {
     }
 }
 
-mod renderer_pool_recovery_tests {
-    use super::{ThumbnailError, ThumbnailRendererPool, lock_recover};
-    use occluview_render::{AdapterPolicy, RenderDeadline, RenderError};
+mod panic_recovery_tests {
     use std::time::{Duration, Instant};
+
+    use occluview_formats::FormatKind;
+
+    use crate::render_thumb::ThumbnailAttempt;
+    use crate::render_thumb::cache::{ThumbnailRequestKey, ThumbnailStreamCacheKey};
+
+    use super::super::{
+        ThumbnailJobGate, ThumbnailJobOutcome, render_coalesced_thumbnail,
+        run_thumbnail_job_with_permit,
+    };
+
+    #[test]
+    fn a_panicking_worker_releases_its_lane_and_reports_failed() {
+        let gate = ThumbnailJobGate::new(1);
+        let permit = gate
+            .acquire_by(Instant::now() + Duration::from_secs(1))
+            .expect("idle gate hands out its permit");
+        let outcome: ThumbnailJobOutcome<()> = run_thumbnail_job_with_permit(
+            permit,
+            Instant::now() + Duration::from_secs(1),
+            |_progress| -> () { panic!("worker body panics") },
+        );
+        assert!(matches!(outcome, ThumbnailJobOutcome::Failed));
+        let _regained = gate
+            .acquire_by(Instant::now() + Duration::from_secs(1))
+            .expect("lane returns after worker panic");
+    }
+
+    #[test]
+    fn a_panicking_leader_releases_the_inflight_key_for_the_next_request() {
+        let key = ThumbnailRequestKey::Stream {
+            cache_key: ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nf 1 1 1\n"),
+            size_px: 32,
+            background: [0; 4],
+        };
+        let panicked = render_coalesced_thumbnail(
+            key.clone(),
+            Duration::from_secs(1),
+            || -> ThumbnailAttempt { panic!("leader render panics") },
+        );
+        assert_eq!(panicked, ThumbnailAttempt::TransientFailure);
+        let rendered = render_coalesced_thumbnail(key, Duration::from_secs(1), || {
+            ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4])
+        });
+        assert_eq!(rendered, ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4]));
+    }
+}
+
+mod renderer_pool_recovery_tests {
+    use std::time::{Duration, Instant};
+
+    use occluview_render::{AdapterPolicy, RenderDeadline, RenderError};
+
+    use crate::ThumbnailError;
+
+    use super::{ThumbnailRendererPool, lock_recover};
 
     fn refuses(
         _deadline: RenderDeadline,
@@ -306,14 +382,52 @@ mod renderer_pool_recovery_tests {
             state.total_renderers
         );
     }
+
+    #[test]
+    fn a_failed_render_retires_its_device_instead_of_returning_it() {
+        let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
+        let pool = ThumbnailRendererPool::new(1);
+        let renderer = match pool.checkout_renderer_within_budget(Duration::from_secs(20)) {
+            Ok(renderer) => renderer,
+            Err(ThumbnailError::Render(RenderError::NoAdapter)) => {
+                occluview_core::test_support::report_gpu_test_skip(
+                    "a_failed_render_retires_its_device_instead_of_returning_it",
+                    "no GPU adapter",
+                );
+                return;
+            }
+            Err(error) => panic!("renderer checkout failed before the error test: {error}"),
+        };
+        drop(super::ThumbnailRendererLease::new(&pool, renderer));
+
+        let result = pool.with_renderer(
+            RenderDeadline::after(Duration::from_secs(20)),
+            AdapterPolicy::FallbackOnly,
+            |_| -> Result<(), ThumbnailError> {
+                Err(ThumbnailError::Render(RenderError::Surface(
+                    "a device fault mid-render".to_string(),
+                )))
+            },
+        );
+        assert!(result.is_err(), "the render error must reach the caller");
+
+        let state = super::lock_recover(&pool.state);
+        assert!(
+            state.idle.is_empty() && state.total_renderers == 0,
+            "the failed device must be retired, not parked: idle={} total={}",
+            state.idle.len(),
+            state.total_renderers
+        );
+    }
 }
 
 mod one_budget_tests {
+    use std::time::{Duration, Instant};
+
     use super::super::{
         default_thumbnail_job_capacity, run_thumbnail_job_within, ThumbnailJobGate,
         ThumbnailJobOutcome, ThumbnailJobProgress,
     };
-    use std::time::{Duration, Instant};
 
     #[test]
     fn a_wait_for_a_slot_comes_out_of_the_request_budget() {

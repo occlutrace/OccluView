@@ -1,6 +1,6 @@
 //! Mesh editor tool window: Edit Mesh and Sculpt tabs over a shared status and
 //! commit bar. Buttons map to a [`MeshEditorAction`] that `app::mesh_edit`
-//! applies; tool sections render in `sections`, the bars in `session`.
+//! applies; tool sections render in `sections` and `sculpt_section`, the bars in `session`.
 
 use eframe::egui;
 
@@ -13,7 +13,7 @@ pub(crate) use super::settings::{
     close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
 };
-pub(in crate::mesh_editor) use super::settings::{
+use super::settings::{
     close_holes_limit_enabled, close_holes_limit_value_mm, set_close_holes_limit_enabled,
     set_close_holes_limit_mm, CLOSE_HOLES_LIMIT_DEFAULT_MM, CLOSE_HOLES_LIMIT_MAX_MM,
     CLOSE_HOLES_LIMIT_MIN_MM,
@@ -21,6 +21,7 @@ pub(in crate::mesh_editor) use super::settings::{
 
 mod controls;
 mod icon_cell;
+mod sculpt_section;
 mod sections;
 mod session;
 
@@ -118,7 +119,7 @@ pub(crate) fn show(
     let mut action = None;
     crate::ui::ui_theme::window(
         crate::ui::ui_theme::ThemeTokens::from_context(ctx),
-        locale.text(crate::i18n::message_id!("meshedit-window-title")),
+        locale.tr(crate::i18n::message_id!("meshedit-window-title")),
         width,
     )
     .id(scoped_id("occluview_mesh_editor_window", scene_key))
@@ -148,7 +149,7 @@ fn window_body(
     // Structural operations wait for a running write; Done and Cancel depend only on `busy`.
     let ops_enabled = !state.busy && !state.sculpt_pending;
 
-    // Every section renders each frame; the first emitted action wins.
+    // The first emitted action wins.
     let mut action = sections::tab_strip(ui, &state, locale);
     ui.add_space(4.0);
     match state.active_tab {
@@ -164,7 +165,7 @@ fn window_body(
             ));
         }
         EditorTab::Sculpt => {
-            action = action.or(sections::sculpt(ui, scene_key, &state, ops_enabled, locale));
+            action = action.or(sculpt_section::sculpt(ui, scene_key, &state, ops_enabled, locale));
         }
     }
     session::status_line(ui, &state, locale);

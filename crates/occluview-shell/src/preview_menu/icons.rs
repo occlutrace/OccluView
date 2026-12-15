@@ -15,12 +15,12 @@ use glam::Vec2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuIcon {
     Open,
-    FitFrame,
+    FitView,
     Wireframe,
 }
 
 impl PreviewMenuIcon {
-    /// Rasterize this glyph to a top-down RGBA buffer of `size_px * size_px * 4` bytes.
+    /// Rasterize this glyph to a top-down RGBA buffer; `size_px` is raised to at least 1.
     pub(crate) fn rasterize(self, size_px: u32) -> Vec<u8> {
         let mut raster = Raster::new(size_px.max(1) as usize);
         self.paint(&mut raster);
@@ -31,7 +31,7 @@ impl PreviewMenuIcon {
         let hw = 0.045;
         match self {
             Self::Open => paint_open(r, hw),
-            Self::FitFrame => paint_fit(r, hw),
+            Self::FitView => paint_fit(r, hw),
             Self::Wireframe => paint_wireframe(r, hw),
         }
     }
@@ -168,7 +168,7 @@ mod tests {
 
     const ALL_ICONS: [PreviewMenuIcon; 3] = [
         PreviewMenuIcon::Open,
-        PreviewMenuIcon::FitFrame,
+        PreviewMenuIcon::FitView,
         PreviewMenuIcon::Wireframe,
     ];
 

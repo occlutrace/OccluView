@@ -275,6 +275,7 @@ impl TopoJournal {
         }
         let n_retired = take(&mut cursor, 1)?[0] as usize;
         journal.retired = take(&mut cursor, n_retired)?;
+        // An encoding without an events section is accepted only when it has no topology record.
         if cursor < words.len() {
             let n_events = take(&mut cursor, 1)?[0] as usize;
             for _ in 0..n_events {
@@ -330,6 +331,7 @@ impl TopoJournal {
                 reference: [field(9), field(10), field(11)],
                 budget: field(12),
                 area: field(13),
+                // Component ids ride the float stream and must be exact; every integer below 2^24 is representable.
                 component: {
                     let c = field(14);
                     if !c.is_finite() || c < 0.0 || c >= 16_777_216.0 || c.fract() != 0.0 {

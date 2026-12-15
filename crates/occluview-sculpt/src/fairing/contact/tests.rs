@@ -296,3 +296,35 @@ fn constraint_clamps_the_public_solve_and_runs_the_active_set() {
     assert!((x0.x - 0.5).abs() < 1e-12, "{x0:?}");
     assert!((x1.x - 0.75).abs() < 1e-7, "{x1:?}");
 }
+
+#[test]
+fn constraint_clamp_respects_fractional_weight_scale() {
+    let mut out = Vec::new();
+    fair_selection_with_constraint(
+        &Segment,
+        &[(0, 1.0), (1, 0.5)],
+        1.0,
+        &mut FairingScratch::default(),
+        &mut out,
+        |vertex, _, proposed| {
+            let mut contact = FairingContact::free(proposed);
+            if vertex == 1 && proposed.x < 0.9 {
+                contact.position.x = 0.9;
+                contact.block_normal(DVec3::X);
+            }
+            contact
+        },
+    );
+    let x0 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 0)
+        .expect("the free vertex moves")
+        .1;
+    let x1 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the clamped vertex moves")
+        .1;
+    assert!((x0.x - 0.4).abs() < 1e-7, "{x0:?}");
+    assert!((x1.x - 0.9).abs() < 1e-7, "{x1:?}");
+}

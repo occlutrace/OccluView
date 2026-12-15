@@ -1,6 +1,6 @@
-//! STL reading: binary when the byte length matches an 80-byte header, a little-endian count
-//! and 50-byte records; ASCII when `solid` plus whitespace leads and the first 512 bytes
-//! hold no control byte but whitespace; else binary. A leading UTF-8 BOM is tolerated.
+//! STL reading: binary when the byte length equals an 80-byte header, a 4-byte little-endian
+//! count and 50-byte records; ASCII when `solid` plus space, tab, CR or LF leads and the first
+//! 512 bytes hold no control byte but whitespace; else binary. A leading UTF-8 BOM is tolerated.
 
 use occluview_core::Mesh;
 
@@ -75,4 +75,22 @@ pub(crate) fn binary_layout_matches(bytes: &[u8]) -> bool {
         .checked_mul(TRIANGLE)
         .and_then(|payload| (HEADER + COUNT).checked_add(payload))
         == Some(bytes.len())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn binary_layout_matches_size_formula() {
+        let mut bytes = occluview_core::test_support::binary_stl(&[[0.0; 12]; 3]);
+        assert!(crate::stl::binary_layout_matches(&bytes));
+
+        bytes.pop();
+        assert!(!crate::stl::binary_layout_matches(&bytes));
+
+        assert!(!crate::stl::binary_layout_matches(&[0u8; 10]));
+
+        let mut bad = vec![0u8; 84];
+        bad[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(!crate::stl::binary_layout_matches(&bad));
+    }
 }

@@ -5,62 +5,18 @@
 
 mod common;
 
+use std::sync::MutexGuard;
+
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_render::{GpuCamera, GpuMeshUniform, Offscreen, RenderDeadline, ThumbnailSpec};
-use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+use occluview_render::{GpuMeshUniform, Offscreen, SceneDrawEntry};
 
-const SIZE: u16 = 64;
-const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
+use common::{
+    camera_looking_at_origin, dark_thumbnail_spec, identity_uniform, test_render_deadline, SIZE,
+};
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("measured-map GPU test lock is not poisoned")
-}
-
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
-
-fn dark_thumbnail_spec() -> ThumbnailSpec {
-    ThumbnailSpec {
-        size_px: SIZE,
-        background: DARK_TEST_BACKGROUND,
-    }
-}
-
-fn camera_looking_at_origin() -> GpuCamera {
-    let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO, Vec3::Y);
-    let proj = glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 1.0, 0.1, 100.0);
-    GpuCamera::new(
-        view,
-        proj,
-        Vec3::new(0.0, 0.0, 1.0),
-        Vec3::new(0.0, 0.0, 2.0),
-    )
-}
-
-fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
-    GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint,
-        opacity,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
-        ..GpuMeshUniform::identity()
-    }
+    common::gpu_test_lock_for("measured-map GPU test lock is not poisoned")
 }
 
 fn dome_mesh(ring: usize, color_at: impl Fn(usize) -> [u8; 4]) -> Mesh {
@@ -121,7 +77,7 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
         // A measured map must ignore the default scan tint.
         ..identity_uniform([0.98, 0.90, 0.80, 1.0], 1.0)
     };
-    let entries = [occluview_render::SceneDrawEntry {
+    let entries = [SceneDrawEntry {
         mesh,
         uniform: &uniform,
         texture: None,
@@ -237,7 +193,7 @@ fn render_scene_with_deadline_blends_a_translucent_entry() {
     let mesh = colored_dome_mesh([255, 0, 0, 255]);
     let render = |opacity: f32| {
         let uniform = identity_uniform([1.0, 0.0, 0.0, 1.0], opacity);
-        let entries = [occluview_render::SceneDrawEntry {
+        let entries = [SceneDrawEntry {
             mesh: &mesh,
             uniform: &uniform,
             texture: None,
@@ -279,7 +235,7 @@ fn blended_entry_listed_first_composites_over_an_opaque_entry() {
     let mut blended_uniform = identity_uniform([1.0, 1.0, 1.0, 1.0], 0.5);
     // Column-major model matrix: lift the blended quad 0.2 toward the camera.
     blended_uniform.model[14] = 0.2;
-    let render = |entries: &[occluview_render::SceneDrawEntry<'_>]| {
+    let render = |entries: &[SceneDrawEntry<'_>]| {
         pollster::block_on(offscreen.render_scene_with_deadline(
             entries,
             &cam,
@@ -288,18 +244,18 @@ fn blended_entry_listed_first_composites_over_an_opaque_entry() {
         ))
         .expect("render scene")
     };
-    let opaque_only = render(&[occluview_render::SceneDrawEntry {
+    let opaque_only = render(&[SceneDrawEntry {
         mesh: &opaque_mesh,
         uniform: &opaque_uniform,
         texture: None,
     }]);
     let combined = render(&[
-        occluview_render::SceneDrawEntry {
+        SceneDrawEntry {
             mesh: &blended_mesh,
             uniform: &blended_uniform,
             texture: None,
         },
-        occluview_render::SceneDrawEntry {
+        SceneDrawEntry {
             mesh: &opaque_mesh,
             uniform: &opaque_uniform,
             texture: None,

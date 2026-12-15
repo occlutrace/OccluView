@@ -1,5 +1,14 @@
 #![allow(clippy::expect_used)]
 
+use std::sync::Arc;
+
+use eframe::egui;
+use glam::{Affine3A, Quat, Vec3};
+
+use crate::align::panel::AlignTab;
+use crate::app::app_test_support::push_named_layer;
+use crate::viewer::project_world_to_viewport;
+
 use super::*;
 
 #[test]
@@ -167,13 +176,13 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
         .find(|entry| entry.id() == layer)
         .expect("jaw")
         .transform = pose;
-    app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
     let camera = frame_camera(&app);
     app.workspace.scenes[0].render.camera = Some(camera);
 
     let target_local = Vec3::new(12.0, 12.0, 0.0);
     let target_world = pose.transform_point3(target_local);
-    let (press_at, _) = crate::viewer::project_world_to_viewport(&camera, rect, target_world)
+    let (press_at, _) = project_world_to_viewport(&camera, rect, target_world)
         .expect("the transformed surface point projects into the viewport");
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
     assert!(drive_frame(
@@ -308,8 +317,8 @@ fn a_surface_click_without_motion_keeps_the_landed_fit() {
         .as_ref()
         .clone();
     let grabbed = scene.meshes()[0].id();
-    let partner = crate::app::app_test_support::push_named_layer(&mut scene, "partner", 500.0);
-    app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
+    let partner = push_named_layer(&mut scene, "partner", 500.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
     app.workspace.scenes[0]
         .tools
         .align
@@ -484,7 +493,7 @@ fn cancel_discards_an_open_ctrl_drag_and_records_only_the_restore() {
     app.active_context()
         .expect("live test scene")
         .arm_align_tool(&ctx);
-    app.workspace.scenes[0].tools.align.tab = crate::align::panel::AlignTab::Manually;
+    app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
     let moved_at = press_at + egui::vec2(50.0, -16.0);
     assert!(drive_frame(

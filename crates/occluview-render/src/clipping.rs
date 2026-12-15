@@ -3,7 +3,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3; `dot(p, normal) - distance < 0` is cut away.
+/// Half-space clip plane matching WGSL `ClipPlane`; `dot(p, normal) - distance < 0` is cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
@@ -11,7 +11,7 @@ pub struct ClipPlane {
     pub normal: [f32; 3],
     /// Signed offset from the origin along `normal`.
     pub distance: f32,
-    /// `0` disables clipping; `1` clips.
+    /// `0` disables clipping; nonzero clips.
     pub enabled: u32,
     /// Trailing bytes that no shader reads; keeps the buffer at 32 bytes.
     pub pad: [u32; 3],
@@ -140,6 +140,9 @@ mod plane_basis {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used, clippy::panic)]
+
+    use core::mem::offset_of;
     use super::*;
 
     #[test]
@@ -168,6 +171,56 @@ mod tests {
     #[test]
     fn clip_plane_is_32_bytes_std140() {
         assert_eq!(size_of::<ClipPlane>(), 32);
+    }
+
+    #[test]
+    fn clip_plane_layout_matches_every_shader() {
+        let sources = [
+            ("mesh", include_str!("../shaders/mesh.wgsl")),
+            ("sculpt_tool", include_str!("../shaders/sculpt_tool.wgsl")),
+            (
+                "sculpt_feedback",
+                crate::sculpt_cursor::SCULPT_FEEDBACK_SHADER_SRC,
+            ),
+        ];
+        for (name, source) in sources {
+            let module = naga::front::wgsl::parse_str(source).expect("clip shader parses");
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .expect("clip shader validates");
+            let (_, ty) = module
+                .types
+                .iter()
+                .find(|(_, ty)| ty.name.as_deref() == Some("ClipPlane"))
+                .expect("shader declares the ClipPlane struct");
+            let naga::TypeInner::Struct { members, span } = &ty.inner else {
+                panic!("ClipPlane is a struct");
+            };
+            let offsets = members
+                .iter()
+                .map(|member| {
+                    usize::try_from(member.offset).expect("ClipPlane member offset fits usize")
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                offsets,
+                [
+                    offset_of!(ClipPlane, normal),
+                    offset_of!(ClipPlane, distance),
+                    offset_of!(ClipPlane, enabled),
+                    offset_of!(ClipPlane, pad),
+                ],
+                "{name} ClipPlane member offsets"
+            );
+            assert_eq!(
+                usize::try_from(*span).expect("ClipPlane span fits usize"),
+                size_of::<ClipPlane>(),
+                "{name} ClipPlane size"
+            );
+        }
     }
 
     #[test]
@@ -223,6 +276,28 @@ mod tests {
 
         for v in &verts {
             assert!((v[2] - 5.0).abs() < 1e-5, "vert not on the z = 5 plane: {v:?}");
+        }
+    }
+
+    #[test]
+    fn cap_quad_is_centered_on_the_plane_projection_of_center() {
+        let plane = ClipPlane::new([0.0, 0.0, 1.0], 2.0);
+        let (verts, _indices) = cap_quad(&plane, [1.0, 2.0, 5.0], 3.0);
+        let center = [
+            verts.iter().map(|v| v[0]).sum::<f32>() / 4.0,
+            verts.iter().map(|v| v[1]).sum::<f32>() / 4.0,
+            verts.iter().map(|v| v[2]).sum::<f32>() / 4.0,
+        ];
+        for (got, expected) in center.iter().zip([1.0_f32, 2.0, 2.0]) {
+            assert!((got - expected).abs() < 1e-5, "cap center {center:?}");
+        }
+        let corner = (3.0_f32 * 3.0 + 3.0_f32 * 3.0).sqrt();
+        for v in &verts {
+            let d = ((v[0] - center[0]).powi(2)
+                + (v[1] - center[1]).powi(2)
+                + (v[2] - center[2]).powi(2))
+            .sqrt();
+            assert!((d - corner).abs() < 1e-5, "corner distance {d}, want {corner}");
         }
     }
 

@@ -18,17 +18,17 @@ pub(crate) struct TopoSliceBase {
     pub revision: u32,
 }
 
-/// Journal records past a mark, packed into integer and float streams.
+/// Journal records past a mark, packed into integer and float streams; material edits are not included.
 #[derive(Clone, Debug, Default)]
 pub struct TopoSlice {
     /// Integer stream: header, rewires, added corners and origins, collapses, retires, events.
     pub words: Vec<u32>,
-    /// Fifteen floats per appended vertex: position, normals, opening point, budget, area, component.
+    /// Fifteen floats per appended vertex: position, brush normal, reference normal, reference point, budget, area, component.
     pub floats: Vec<f32>,
 }
 
 impl TopoSlice {
-    /// Both streams empty, so no record lies past the mark and the revision did not change.
+    /// Both streams empty, which `publish_topology_slice` produces when no topology record lies past the mark and the revision is unchanged.
     pub fn is_empty(&self) -> bool {
         self.words.is_empty() && self.floats.is_empty()
     }

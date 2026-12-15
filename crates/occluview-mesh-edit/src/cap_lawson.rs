@@ -10,8 +10,10 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
+/// Flip budget per triangle in the starting cap.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
+/// Minimum flip budget for one repair call.
 const MIN_FLIP_BUDGET: usize = 1024;
 
 #[inline]
@@ -19,6 +21,7 @@ fn edge_key(u: usize, v: usize) -> (usize, usize) {
     (u.min(v), u.max(v))
 }
 
+/// Cap triangle slots with an edge-to-owner map and the surface triangles flips must avoid.
 pub(super) struct CapMesh {
     triangles: Vec<[usize; 3]>,
     owners: HashMap<(usize, usize), Vec<usize>>,
@@ -31,6 +34,7 @@ impl CapMesh {
         Self::with_taken(triangles, TakenTriangles::new())
     }
 
+    /// Build from `triangles`; Lawson flips never introduce a triangle in `taken`.
     pub(super) fn with_taken(triangles: Vec<[usize; 3]>, taken: TakenTriangles) -> Self {
         let mut owners: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
         for (slot, &[a, b, c]) in triangles.iter().enumerate() {
@@ -108,7 +112,8 @@ impl CapMesh {
         }
     }
 
-    /// 2:4 bisection of interior edge `(u, v)` at fresh vertex `midpoint_index`; new edges join `suspects`.
+    /// 2:4 bisection of interior edge `(u, v)` at fresh vertex `midpoint_index`; edges touching
+    /// `u`, `v`, `midpoint_index` or an apex join `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -152,7 +157,11 @@ impl CapMesh {
     }
 
     /// Same as `lawson`, with each candidate quad parameterized from 3D `positions`.
-    pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
+    pub(super) fn lawson_in_space(
+        &mut self,
+        positions: &[Vec3],
+        suspects: BTreeSet<(usize, usize)>,
+    ) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)
         });
@@ -216,7 +225,7 @@ impl CapMesh {
             let flip = match verdict {
                 CircleVerdict::Inside => true,
                 CircleVerdict::Tie => {
-                    // A tie flips only when the other diagonal is clearly shorter.
+                    // A tie flips only when the other diagonal is more than 0.1% shorter in squared length.
                     let old_len = quad[0].distance_squared(quad[1]);
                     let new_len = quad[2].distance_squared(quad[3]);
                     new_len < old_len * 0.999

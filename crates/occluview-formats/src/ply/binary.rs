@@ -1,6 +1,6 @@
 //! PLY binary reader for little- and big-endian files; unknown elements are refused.
 // Scalars narrow into f32 fields; colors clamp to 0..=255; list counts and indices are range-checked.
-#![allow(
+#![expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss

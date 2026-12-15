@@ -1,8 +1,9 @@
-//! Repository contract tests: the Debian package checker, workflow secret
-//! handling and the macOS LaunchServices sample inputs.
+//! Repository contract tests.
 #![allow(clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;
+
+use roxmltree::Document;
 
 fn repo_file(path: &str) -> String {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -168,9 +169,13 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
         sample_assignment < first_use,
         "the sample input is assigned before its first use"
     );
+    let warm_first_use = lines
+        .iter()
+        .position(|line| line.contains("$warm_sample"))
+        .expect("the step uses the warm sample input");
     assert!(
-        warm_assignment < first_use,
-        "the warm sample input is assigned before the first sample use"
+        warm_assignment < warm_first_use,
+        "the warm sample input is assigned before its first use"
     );
 
     let sample = lines[sample_assignment]
@@ -197,7 +202,10 @@ fn workflow_secrets_and_tokens_stay_in_their_steps() {
     let mut workflows = std::fs::read_dir(&root)
         .expect("the workflow directory is readable")
         .map(|entry| entry.expect("the workflow entry is readable").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "yml" || extension == "yaml")
+        })
         .collect::<Vec<_>>();
     workflows.sort();
     assert!(!workflows.is_empty(), "the repository has workflow files");
@@ -241,4 +249,66 @@ fn assert_environment_is_free(env: &serde_yaml_ng::Value, file: &str, scope: &st
             "{file}: the {scope} environment must not carry {key}"
         );
     }
+}
+
+#[test]
+fn linux_mime_metadata_preserves_supported_types() {
+    let source = repo_file("install/linux/occluview-mime.xml");
+    let mime = Document::parse(&source).expect("shared MIME metadata is well-formed XML");
+    let wavefront = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("model/obj")
+        })
+        .expect("the Wavefront MIME type is declared");
+    for pattern in ["*.obj", "*.OBJ"] {
+        assert!(wavefront.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+                && node.attribute("weight") == Some("60")
+        }));
+    }
+
+    let ply = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("application/x-ply")
+        })
+        .expect("the PLY MIME type is declared");
+    for pattern in ["*.ply", "*.PLY"] {
+        assert!(ply.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+        }));
+    }
+
+    let off = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("application/x-off")
+        })
+        .expect("the OFF MIME type is declared");
+    for pattern in ["*.off", "*.OFF"] {
+        assert!(off.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+        }));
+    }
+}
+
+#[test]
+fn workspace_repository_is_the_public_repository() {
+    assert_eq!(
+        env!("CARGO_PKG_REPOSITORY"),
+        "https://github.com/occlutrace/OccluView"
+    );
 }

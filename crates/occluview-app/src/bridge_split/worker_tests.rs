@@ -133,9 +133,6 @@ fn dropping_worker_does_not_wait_for_active_compute() {
 
     let drop_before_release = drop_done_rx.recv_timeout(timeout);
     assert!(release_tx.send(()).is_ok());
-    if drop_before_release.is_err() {
-        assert_eq!(drop_done_rx.recv_timeout(timeout), Ok(()));
-    }
     assert_eq!(worker_exited_rx.recv_timeout(timeout), Ok(()));
     assert!(dropper.join().is_ok());
     assert_eq!(drop_before_release, Ok(()));

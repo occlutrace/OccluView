@@ -30,7 +30,7 @@ impl PreviewSceneState {
         true
     }
 
-    /// Zoom by a wheel scroll in points; `false` when the factor is 1.0.
+    /// Zoom by a wheel scroll in points; `false` for a factor within `f32::EPSILON` of 1.0.
     pub(crate) fn zoom_scroll(&mut self, scroll_y: f32) -> bool {
         let scale = zoom_factor_from_scroll(scroll_y);
         if (scale - 1.0).abs() <= f32::EPSILON {
@@ -40,22 +40,28 @@ impl PreviewSceneState {
         true
     }
 
-    /// Recenter and refit onto the scene bounds, keeping the orientation; `false` for an empty scene.
+    /// Recenter and refit onto the scene bounds, keeping the orientation; `false` for an empty
+    /// scene or non-finite or overflowing bounds.
     pub(crate) fn fit_view(&mut self) -> bool {
         let bbox = self.scene.bbox();
-        if bbox.is_empty() {
+        if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
             return false;
         }
         let radius = (0.5 * bbox.size().length()).max(1.0);
         let half_fov = 0.5 * self.camera.fovy;
-        self.camera.focus_on(bbox.center());
-        self.camera.orthographic_height =
+        let orthographic_height =
             (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
-        self.camera.distance = if half_fov > 1e-5 {
+        let distance = if half_fov > 1e-5 {
             radius / half_fov.tan() / BBOX_FRAME_FILL
         } else {
             radius * 2.0
         };
+        if !orthographic_height.is_finite() || !distance.is_finite() {
+            return false;
+        }
+        self.camera.focus_on(bbox.center());
+        self.camera.orthographic_height = orthographic_height;
+        self.camera.distance = distance;
         self.camera.fit_clip_planes_to_bbox(bbox);
         true
     }

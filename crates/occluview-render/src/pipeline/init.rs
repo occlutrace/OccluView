@@ -9,6 +9,7 @@ use std::{
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::error::RenderError;
+use crate::offscreen::{adapter_result_for_device_type, AdapterResult};
 use crate::sculpt_cursor::{
     unit_tube_geometry, SculptBrushUniform, SculptToolUniform, SculptToolVertex,
 };
@@ -42,16 +43,16 @@ impl Renderer {
     /// Create a headless renderer on one explicit adapter kind; errors when it is missing or differs.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
-        expected: crate::offscreen::AdapterResult,
+        expected: AdapterResult,
     ) -> Result<Self, RenderError> {
-        let force_fallback_adapter = matches!(expected, crate::offscreen::AdapterResult::Fallback);
+        let force_fallback_adapter = matches!(expected, AdapterResult::Fallback);
         Self::new_headless_with(target_format, force_fallback_adapter, Some(expected)).await
     }
 
     async fn new_headless_with(
         target_format: wgpu::TextureFormat,
         force_fallback_adapter: bool,
-        expected: Option<crate::offscreen::AdapterResult>,
+        expected: Option<AdapterResult>,
     ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = instance
@@ -69,7 +70,7 @@ impl Renderer {
             .map_err(|_| RenderError::NoAdapter)?;
         // Reject a mismatched adapter before creating any device.
         let adapter_result =
-            crate::offscreen::adapter_result_for_device_type(adapter.get_info().device_type);
+            adapter_result_for_device_type(adapter.get_info().device_type);
         if expected.is_some_and(|required| required != adapter_result) {
             return Err(RenderError::NoAdapter);
         }
@@ -126,162 +127,66 @@ impl Renderer {
 
         let (gpu_error, gpu_faulted) = install_fault_handlers(&device);
 
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("occluview mesh shader"),
-            source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SHADER_SRC)),
-        });
-
-        let camera_layout = camera_bind_layout(&device);
-        let mesh_layout = mesh_uniform_bind_layout(&device);
-        let texture_layout = texture_bind_layout(&device);
-        let clip_layout = clip_plane_bind_layout(&device);
-        let sculpt_brush_layout = sculpt_brush_bind_layout(&device);
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("occluview pipeline layout"),
-            bind_group_layouts: &[
-                Some(&camera_layout),
-                Some(&mesh_layout),
-                Some(&texture_layout),
-                Some(&clip_layout),
-            ],
-            immediate_size: 0,
-        });
-        let sculpt_feedback_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("occluview sculpt feedback pipeline layout"),
-                bind_group_layouts: &[
-                    Some(&camera_layout),
-                    Some(&mesh_layout),
-                    Some(&clip_layout),
-                    Some(&sculpt_brush_layout),
-                ],
-                immediate_size: 0,
-            });
-        let sculpt_tool_layout = sculpt_tool_bind_layout(&device);
-        let sculpt_tool_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("occluview sculpt tool pipeline layout"),
-                bind_group_layouts: &[
-                    Some(&camera_layout),
-                    Some(&sculpt_tool_layout),
-                    Some(&clip_layout),
-                ],
-                immediate_size: 0,
-            });
-
-        let LivePipelines {
-            triangle: triangle_pipeline,
-            point: point_pipeline,
-            transparent_triangle: transparent_pipeline,
-            transparent_point: transparent_point_pipeline,
-            wireframe: wireframe_pipeline,
-        } = build_live_pipelines(
+        let layouts = create_pipeline_layouts(&device);
+        let pipelines = create_pipelines(
             &device,
-            &pipeline_layout,
-            &shader,
+            &layouts,
             target_format,
             depth_format,
             multisample,
         );
-
-        let ghost_pipeline = build_ghost_pipeline(
-            &device,
-            &pipeline_layout,
-            &shader,
-            target_format,
-            depth_format,
-            multisample,
-        );
-
-        let sculpt_feedback_pipeline = build_sculpt_feedback_pipeline(
-            &device, &sculpt_feedback_pipeline_layout, target_format, depth_format, multisample,
-        );
-        let sculpt_tool_pipeline = build_sculpt_tool_pipeline(
-            &device, &sculpt_tool_pipeline_layout, target_format, depth_format, multisample,
-        );
-
-        let cap_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("occluview cap shader"),
-            source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(CAP_SHADER_SRC)),
-        });
-        let cap_uniform_layout = cap_uniform_bind_layout(&device);
-        let cap_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("occluview cap pipeline layout"),
-            bind_group_layouts: &[Some(&camera_layout), Some(&cap_uniform_layout)],
-            immediate_size: 0,
-        });
-
-        let stencil_back_faces_pipeline = build_stencil_back_faces_pipeline(
-            &device, &shader, &pipeline_layout, target_format, depth_format, multisample,
-        );
-        let stencil_front_faces_pipeline = build_stencil_front_faces_pipeline(
-            &device, &shader, &pipeline_layout, target_format, depth_format, multisample,
-        );
-        let cap_pipeline = build_cap_pipeline(
-            &device, &cap_shader, &cap_pipeline_layout, target_format, depth_format, multisample,
-        );
+        let PipelineLayouts {
+            camera_layout,
+            mesh_layout,
+            texture_layout,
+            clip_layout,
+            sculpt_brush_layout,
+            sculpt_tool_layout,
+            cap_uniform_layout,
+            ..
+        } = layouts;
+        let RendererPipelines {
+            triangle_pipeline,
+            point_pipeline,
+            transparent_pipeline,
+            transparent_point_pipeline,
+            wireframe_pipeline,
+            ghost_pipeline,
+            sculpt_feedback_pipeline,
+            sculpt_tool_pipeline,
+            stencil_back_faces_pipeline,
+            stencil_front_faces_pipeline,
+            cap_pipeline,
+        } = pipelines;
 
         let camera_buffer = camera_uniform_buffer(&device, "occluview camera uniform")?;
 
-        let disabled_clip_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview clip plane (disabled)"),
-            size: size_of::<ClipPlane>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        queue.write_buffer(
-            &disabled_clip_buffer,
-            0,
-            bytemuck::bytes_of(&ClipPlane::disabled()),
+        let (disabled_clip_buffer, disabled_clip_bind_group) = uniform_binding(
+            &device,
+            &queue,
+            &clip_layout,
+            "occluview clip plane (disabled)",
+            "occluview clip bind group (disabled)",
+            &ClipPlane::disabled(),
         );
-        let disabled_clip_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occluview clip bind group (disabled)"),
-            layout: &clip_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: disabled_clip_buffer.as_entire_binding(),
-            }],
-        });
 
-        let sculpt_brush_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview sculpt brush uniform"),
-            size: size_of::<SculptBrushUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        queue.write_buffer(
-            &sculpt_brush_buffer,
-            0,
-            bytemuck::bytes_of(&SculptBrushUniform::hidden()),
+        let (sculpt_brush_buffer, sculpt_brush_bind_group) = uniform_binding(
+            &device,
+            &queue,
+            &sculpt_brush_layout,
+            "occluview sculpt brush uniform",
+            "occluview sculpt brush bind group",
+            &SculptBrushUniform::hidden(),
         );
-        let sculpt_brush_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occluview sculpt brush bind group"),
-            layout: &sculpt_brush_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: sculpt_brush_buffer.as_entire_binding(),
-            }],
-        });
 
-        let sculpt_tool_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview sculpt tool uniform"),
-            size: size_of::<SculptToolUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        queue.write_buffer(
-            &sculpt_tool_buffer,
-            0,
-            bytemuck::bytes_of(&SculptToolUniform::hidden()),
+        let (sculpt_tool_buffer, sculpt_tool_bind_group) = uniform_binding(
+            &device,
+            &queue,
+            &sculpt_tool_layout,
+            "occluview sculpt tool uniform",
+            "occluview sculpt tool bind group",
+            &SculptToolUniform::hidden(),
         );
-        let sculpt_tool_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occluview sculpt tool bind group"),
-            layout: &sculpt_tool_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: sculpt_tool_buffer.as_entire_binding(),
-            }],
-        });
 
         // All tool shapes draw this unit-cylinder profile; the shader derives the shape.
         let (tool_vertices, tool_indices) = unit_tube_geometry();
@@ -368,45 +273,23 @@ impl Renderer {
         }
 
         let camera_buffer = camera_uniform_buffer(&self.device, "occluview peer camera uniform")?;
-        let sculpt_brush_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview peer sculpt brush uniform"),
-            size: size_of::<SculptBrushUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        self.queue.write_buffer(
-            &sculpt_brush_buffer,
-            0,
-            bytemuck::bytes_of(&SculptBrushUniform::hidden()),
+        let (sculpt_brush_buffer, sculpt_brush_bind_group) = uniform_binding(
+            &self.device,
+            &self.queue,
+            &self.sculpt_brush_layout,
+            "occluview peer sculpt brush uniform",
+            "occluview peer sculpt brush bind group",
+            &SculptBrushUniform::hidden(),
         );
-        let sculpt_brush_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occluview peer sculpt brush bind group"),
-            layout: &self.sculpt_brush_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: sculpt_brush_buffer.as_entire_binding(),
-            }],
-        });
 
-        let sculpt_tool_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview peer sculpt tool uniform"),
-            size: size_of::<SculptToolUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        self.queue.write_buffer(
-            &sculpt_tool_buffer,
-            0,
-            bytemuck::bytes_of(&SculptToolUniform::hidden()),
+        let (sculpt_tool_buffer, sculpt_tool_bind_group) = uniform_binding(
+            &self.device,
+            &self.queue,
+            &self.sculpt_tool_layout,
+            "occluview peer sculpt tool uniform",
+            "occluview peer sculpt tool bind group",
+            &SculptToolUniform::hidden(),
         );
-        let sculpt_tool_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occluview peer sculpt tool bind group"),
-            layout: &self.sculpt_tool_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: sculpt_tool_buffer.as_entire_binding(),
-            }],
-        });
 
         Ok(Self {
             device: Arc::clone(&self.device),
@@ -489,6 +372,194 @@ fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<A
     (gpu_error, gpu_faulted)
 }
 
+struct PipelineLayouts {
+    shader: wgpu::ShaderModule,
+    cap_shader: wgpu::ShaderModule,
+    camera_layout: wgpu::BindGroupLayout,
+    mesh_layout: wgpu::BindGroupLayout,
+    texture_layout: wgpu::BindGroupLayout,
+    clip_layout: wgpu::BindGroupLayout,
+    sculpt_brush_layout: wgpu::BindGroupLayout,
+    sculpt_tool_layout: wgpu::BindGroupLayout,
+    cap_uniform_layout: wgpu::BindGroupLayout,
+    pipeline_layout: wgpu::PipelineLayout,
+    sculpt_feedback_pipeline_layout: wgpu::PipelineLayout,
+    sculpt_tool_pipeline_layout: wgpu::PipelineLayout,
+    cap_pipeline_layout: wgpu::PipelineLayout,
+}
+
+struct RendererPipelines {
+    triangle_pipeline: wgpu::RenderPipeline,
+    point_pipeline: wgpu::RenderPipeline,
+    transparent_pipeline: wgpu::RenderPipeline,
+    transparent_point_pipeline: wgpu::RenderPipeline,
+    wireframe_pipeline: wgpu::RenderPipeline,
+    ghost_pipeline: wgpu::RenderPipeline,
+    sculpt_feedback_pipeline: wgpu::RenderPipeline,
+    sculpt_tool_pipeline: wgpu::RenderPipeline,
+    stencil_back_faces_pipeline: wgpu::RenderPipeline,
+    stencil_front_faces_pipeline: wgpu::RenderPipeline,
+    cap_pipeline: wgpu::RenderPipeline,
+}
+
+fn create_pipeline_layouts(device: &wgpu::Device) -> PipelineLayouts {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("occluview mesh shader"),
+        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SHADER_SRC)),
+    });
+
+    let camera_layout = camera_bind_layout(device);
+    let mesh_layout = mesh_uniform_bind_layout(device);
+    let texture_layout = texture_bind_layout(device);
+    let clip_layout = clip_plane_bind_layout(device);
+    let sculpt_brush_layout = sculpt_brush_bind_layout(device);
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("occluview pipeline layout"),
+        bind_group_layouts: &[
+            Some(&camera_layout),
+            Some(&mesh_layout),
+            Some(&texture_layout),
+            Some(&clip_layout),
+        ],
+        immediate_size: 0,
+    });
+    let sculpt_feedback_pipeline_layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("occluview sculpt feedback pipeline layout"),
+            bind_group_layouts: &[
+                Some(&camera_layout),
+                Some(&mesh_layout),
+                Some(&clip_layout),
+                Some(&sculpt_brush_layout),
+            ],
+            immediate_size: 0,
+        });
+    let sculpt_tool_layout = sculpt_tool_bind_layout(device);
+    let sculpt_tool_pipeline_layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("occluview sculpt tool pipeline layout"),
+            bind_group_layouts: &[
+                Some(&camera_layout),
+                Some(&sculpt_tool_layout),
+                Some(&clip_layout),
+            ],
+            immediate_size: 0,
+        });
+
+    let cap_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("occluview cap shader"),
+        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(CAP_SHADER_SRC)),
+    });
+    let cap_uniform_layout = cap_uniform_bind_layout(device);
+    let cap_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("occluview cap pipeline layout"),
+        bind_group_layouts: &[Some(&camera_layout), Some(&cap_uniform_layout)],
+        immediate_size: 0,
+    });
+
+    PipelineLayouts {
+        shader,
+        cap_shader,
+        camera_layout,
+        mesh_layout,
+        texture_layout,
+        clip_layout,
+        sculpt_brush_layout,
+        sculpt_tool_layout,
+        cap_uniform_layout,
+        pipeline_layout,
+        sculpt_feedback_pipeline_layout,
+        sculpt_tool_pipeline_layout,
+        cap_pipeline_layout,
+    }
+}
+
+fn create_pipelines(
+    device: &wgpu::Device,
+    layouts: &PipelineLayouts,
+    target_format: wgpu::TextureFormat,
+    depth_format: wgpu::TextureFormat,
+    multisample: wgpu::MultisampleState,
+) -> RendererPipelines {
+    let LivePipelines {
+        triangle: triangle_pipeline,
+        point: point_pipeline,
+        transparent_triangle: transparent_pipeline,
+        transparent_point: transparent_point_pipeline,
+        wireframe: wireframe_pipeline,
+    } = build_live_pipelines(
+        device,
+        &layouts.pipeline_layout,
+        &layouts.shader,
+        target_format,
+        depth_format,
+        multisample,
+    );
+
+    let ghost_pipeline = build_ghost_pipeline(
+        device,
+        &layouts.pipeline_layout,
+        &layouts.shader,
+        target_format,
+        depth_format,
+        multisample,
+    );
+
+    let sculpt_feedback_pipeline = build_sculpt_feedback_pipeline(
+        device,
+        &layouts.sculpt_feedback_pipeline_layout,
+        target_format,
+        depth_format,
+        multisample,
+    );
+    let sculpt_tool_pipeline = build_sculpt_tool_pipeline(
+        device,
+        &layouts.sculpt_tool_pipeline_layout,
+        target_format,
+        depth_format,
+        multisample,
+    );
+
+    let stencil_back_faces_pipeline = build_stencil_back_faces_pipeline(
+        device,
+        &layouts.shader,
+        &layouts.pipeline_layout,
+        target_format,
+        depth_format,
+        multisample,
+    );
+    let stencil_front_faces_pipeline = build_stencil_front_faces_pipeline(
+        device,
+        &layouts.shader,
+        &layouts.pipeline_layout,
+        target_format,
+        depth_format,
+        multisample,
+    );
+    let cap_pipeline = build_cap_pipeline(
+        device,
+        &layouts.cap_shader,
+        &layouts.cap_pipeline_layout,
+        target_format,
+        depth_format,
+        multisample,
+    );
+
+    RendererPipelines {
+        triangle_pipeline,
+        point_pipeline,
+        transparent_pipeline,
+        transparent_point_pipeline,
+        wireframe_pipeline,
+        ghost_pipeline,
+        sculpt_feedback_pipeline,
+        sculpt_tool_pipeline,
+        stencil_back_faces_pipeline,
+        stencil_front_faces_pipeline,
+        cap_pipeline,
+    }
+}
+
 fn camera_uniform_buffer(device: &wgpu::Device, label: &str) -> Result<wgpu::Buffer, RenderError> {
     let size = size_of::<GpuCamera>() as u64;
     if size == 0 {
@@ -500,6 +571,33 @@ fn camera_uniform_buffer(device: &wgpu::Device, label: &str) -> Result<wgpu::Buf
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn uniform_binding<T: bytemuck::Pod>(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+    buffer_label: &str,
+    bind_group_label: &str,
+    value: &T,
+) -> (wgpu::Buffer, wgpu::BindGroup) {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(buffer_label),
+        size: size_of::<T>() as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    queue.write_buffer(&buffer, 0, bytemuck::bytes_of(value));
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(bind_group_label),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
+    });
+    (buffer, bind_group)
 }
 
 /// Upload vertices followed by indices into one buffer; returns the vertex byte length.

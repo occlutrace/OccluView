@@ -3,6 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use glam::Vec3;
+
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
 
@@ -29,6 +31,7 @@ impl DirectedEdgeOwners {
                 edges.push((Self::key(from, to), owner));
             }
         }
+        // Stable sort: equal keys keep triangle order, so the last duplicate keeps the highest triangle index.
         edges.sort_by_key(|(key, _)| *key);
         let mut deduped: Vec<(u64, u32)> = Vec::with_capacity(edges.len());
         for entry in edges {
@@ -70,6 +73,21 @@ impl DirectedEdgeOwners {
 pub(crate) enum BoundaryWalk {
     Rim(Vec<usize>),
     Open { path: Vec<usize>, stopped_at: usize },
+}
+
+pub(crate) fn vertex_position(
+    mesh: &MeshEditBuffers,
+    vertex_index: usize,
+) -> Result<Vec3, MeshEditError> {
+    mesh.vertices
+        .get(vertex_index)
+        .map(|vertex| Vec3::from_array(vertex.position))
+        .ok_or_else(|| MeshEditError::MalformedMesh {
+            reason: format!(
+                "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
+                mesh.vertices.len()
+            ),
+        })
 }
 
 /// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`.
@@ -234,7 +252,7 @@ fn triangle_vertices_as_usize(
 
 #[cfg(test)]
 mod tests {
-    use super::{first_valid_coincident_pair, split_loop_at_coincident_positions};
+    use super::{first_valid_coincident_pair, split_loop_at_coincident_positions, DirectedEdgeOwners};
     use crate::{EditVertex, MeshEditBuffers};
 
     const RIM_VERTICES: usize = 20_000;
@@ -325,5 +343,15 @@ mod tests {
             first_valid_coincident_pair(&mesh, &boundary_loop),
             Some((0, 3))
         );
+    }
+
+    #[test]
+    fn repeated_directed_edge_keeps_the_highest_triangle_owner() {
+        let mesh = MeshEditBuffers {
+            indices: vec![0, 1, 2, 0, 1, 3],
+            ..MeshEditBuffers::default()
+        };
+        let owners = DirectedEdgeOwners::from_mesh(&mesh).expect("indices fit in usize");
+        assert_eq!(owners.owner(0, 1), Some(1));
     }
 }

@@ -1,11 +1,18 @@
 //! Robustness against unusual inputs: outlier, non-finite, and degenerate
 //! meshes, named pipes, and files that change between metadata and read.
 
-use super::*;
+use std::fs;
+use std::time::{Duration, Instant};
+
+use occluview_formats::{FormatError, FormatKind};
+use occluview_render::{RenderDeadline, ThumbnailSpec};
+
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
-use crate::placeholder::{placeholder_thumbnail_kind, PlaceholderKind};
-use occluview_formats::FormatKind;
+use crate::placeholder::{PlaceholderKind, placeholder_thumbnail, placeholder_thumbnail_kind};
+use crate::ThumbnailError;
+
+use super::*;
 
 #[test]
 fn canonical_file_reader_rechecks_thumbnail_cap_after_preflight() {
@@ -326,6 +333,38 @@ fn a_file_that_changed_since_it_was_measured_is_transient_not_corrupt() {
     assert!(
         matches!(moving, ThumbnailAttempt::TransientFailure),
         "a file that changed while it was read must be asked about again"
+    );
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn a_same_size_timestamp_change_is_transient_not_corrupt() {
+    let path = fixtures::write_temp_fixture("stl", &fixtures::binary_stl_cube());
+    let spec = ThumbnailSpec {
+        size_px: 32,
+        ..Default::default()
+    };
+    let measured = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
+    let keys = || FileThumbnailCacheKeys {
+        path: Some(ThumbnailFileCacheKey::new(&path, &measured)),
+        content: None,
+    };
+    let stale = ThumbnailFileMetadata {
+        byte_len: measured.byte_len,
+        modified_nanos: measured.modified_nanos.wrapping_add(1),
+    };
+
+    let moving = render_file_thumbnail_job(
+        path.clone(),
+        stale,
+        keys(),
+        spec,
+        ThumbnailRenderRequest::new(Duration::from_secs(6)),
+    );
+
+    assert!(
+        matches!(moving, ThumbnailAttempt::TransientFailure),
+        "a file whose timestamp changed while it was read must be asked about again"
     );
     let _ = fs::remove_file(path);
 }

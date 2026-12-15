@@ -22,12 +22,15 @@ use super::handler::PreviewDragMode;
 use super::PreviewHandler;
 
 const VK_F: u32 = 0x46;
+
 const VK_W: u32 = 0x57;
 
+/// Window class name of the preview child window.
 pub(super) const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
 
 static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 
+/// Register the preview child window class once per process.
 pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     let init = PREVIEW_WINDOW_CLASS.get_or_init(|| {
         let module = own_pinned_dll_module().map_err(|_| e_fail())?;
@@ -203,6 +206,7 @@ unsafe fn preview_window_proc_body(
     unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
 
+/// Whether `hwnd` stores `handler` in its `GWLP_USERDATA` slot.
 pub(super) fn window_owns_handler(hwnd: HWND, handler: *const PreviewHandler) -> bool {
     // SAFETY: reads the back-pointer slot this module sets at WM_NCCREATE.
     let stored = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler };
@@ -256,12 +260,13 @@ fn wheel_delta_from_wparam(wparam: WPARAM) -> i16 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use windows::core::{ComObject, Interface};
     use windows::Win32::UI::Shell::IPreviewHandler;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, WINDOW_EX_STYLE, WINDOW_STYLE,
     };
+
+    use super::*;
 
     #[test]
     fn auto_repeat_key_messages_are_recognized() {

@@ -1,14 +1,18 @@
 //! Painting for Align Scans: clicked pairs, the Ctrl-drag turn ball, and the deviation legend.
 //! Pair markers re-project from local coordinates, so a fit leaves them on their surface.
 
+use std::cmp::Ordering;
+
 use eframe::egui;
-use glam::Affine3A;
-use occluview_align::RampMode;
+use glam::{Affine3A, Vec3};
+
+use occluview_align::{ramp_color, RampMode, RampSettings, NO_DATA_COLOR};
 use occluview_core::{Camera, Scene, SceneMeshId};
 
-use crate::align::tool::AlignTool;
 use crate::align::settings::AlignSettings;
+use crate::align::tool::AlignTool;
 use crate::i18n::catalog::NumberFormat;
+use crate::i18n::LocaleManager;
 use crate::measure::measure_draw;
 use crate::ui::ui_theme;
 use crate::viewer::project_world_to_viewport;
@@ -52,7 +56,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
             .find(|entry| entry.id() == layer)
             .map(|entry| entry.transform)
     };
-    let project = |layer: SceneMeshId, local: glam::Vec3| -> Option<egui::Pos2> {
+    let project = |layer: SceneMeshId, local: Vec3| -> Option<egui::Pos2> {
         let pose = pose_of(layer)?;
         project_world_to_viewport(camera, viewport_rect, pose.transform_point3(local))
             .map(|(pos, _)| pos)
@@ -151,7 +155,7 @@ fn marker(
 
 const LEGEND_STEPS: usize = 64;
 
-/// Value at `step` of `steps` along the legend bar, in millimetres. Magnitude runs
+/// Value at `step` of `steps` along the legend bar, in millimeters. Magnitude runs
 /// from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`; `steps` below 2 are read as 2.
 pub(in crate::align) fn legend_value_mm(
     step: usize, steps: usize, mode: RampMode, scale_mm: f64,
@@ -164,7 +168,7 @@ pub(in crate::align) fn legend_value_mm(
     }
 }
 
-/// Numbers under the legend ends, in millimetres.
+/// Numbers under the legend ends, in millimeters.
 fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> (String, String) {
     match mode {
         RampMode::Magnitude if scale_mm <= 0.0 => (
@@ -186,7 +190,7 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
 fn legend_color_at(
     step: usize,
     steps: usize,
-    ramp: &occluview_align::RampSettings,
+    ramp: &RampSettings,
 ) -> [u8; 4] {
     if ramp.scale_mm <= 0.0 {
         let value = match ramp.mode {
@@ -200,13 +204,13 @@ fn legend_color_at(
             RampMode::Signed => {
                 let centre = steps / 2;
                 match step.cmp(&centre) {
-                    std::cmp::Ordering::Less => f64::NEG_INFINITY,
-                    std::cmp::Ordering::Equal => 0.0,
-                    std::cmp::Ordering::Greater => f64::INFINITY,
+                    Ordering::Less => f64::NEG_INFINITY,
+                    Ordering::Equal => 0.0,
+                    Ordering::Greater => f64::INFINITY,
                 }
             }
         };
-        return occluview_align::ramp_color(value, ramp);
+        return ramp_color(value, ramp);
     }
     let baseline = legend_value_mm(step, steps, ramp.mode, ramp.scale_mm);
     let value = match ramp.mode {
@@ -215,13 +219,13 @@ fn legend_color_at(
         }
         RampMode::Signed => baseline,
     };
-    occluview_align::ramp_color(value, ramp)
+    ramp_color(value, ramp)
 }
 
 pub(in crate::align) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     const WIDTH: f32 = 200.0;
     const HEIGHT: f32 = 12.0;
@@ -268,13 +272,13 @@ pub(in crate::align) fn paint_legend(
     no_data_key(ui, locale);
 }
 
-/// Grey swatch and label for vertices with no opposing surface within reach.
-fn no_data_key(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) {
+/// Gray swatch and label for vertices without a measured deviation.
+fn no_data_key(ui: &mut egui::Ui, locale: &LocaleManager) {
     const SWATCH: f32 = 9.0;
 
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(SWATCH, SWATCH), egui::Sense::hover());
-        let grey = occluview_align::NO_DATA_COLOR;
+        let grey = NO_DATA_COLOR;
         ui.painter().rect_filled(
             rect,
             1.5,

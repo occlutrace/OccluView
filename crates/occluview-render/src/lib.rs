@@ -16,7 +16,7 @@ pub mod clipping;
 pub mod contact_texture;
 pub mod cut_camera;
 pub mod error;
-pub mod gpu;
+mod gpu;
 pub mod mesh_uniform;
 pub mod offscreen;
 pub mod pipeline;
@@ -25,14 +25,14 @@ pub mod texture;
 
 pub use camera::{camera_ortho_proj_matrix, camera_view_matrix, GpuCamera};
 pub use clipping::{ClipPlane, CutViewSpec};
-pub use contact_texture::{ContactFieldTexels, GpuContactMaterial, FIELD_FAR_SENTINEL_MM};
+pub use contact_texture::{ContactFieldTexels, FIELD_FAR_SENTINEL_MM};
 pub use cut_camera::{
     cut_view_camera, cut_view_camera_focused, cut_view_camera_focused_with_up, slice_view_basis,
     slice_view_basis_with_up,
 };
 pub use error::RenderError;
 pub use gpu::{
-    GpuMesh, SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
+    SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
 };
 pub use mesh_uniform::{GpuMeshUniform, CONTACT_STOP_CAPACITY};
 pub use offscreen::{

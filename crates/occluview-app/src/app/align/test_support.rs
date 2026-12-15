@@ -39,7 +39,6 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
         .expect("live test scene")
         .mark_fitted_for_tests();
     app.workspace.scenes[0].tools.align.settings.show_deviation = true;
-    // Spawn the worker so a test can publish completions into it, or drain it.
     app.active_context()
         .expect("live test scene")
         .align_worker_mut();
@@ -76,6 +75,7 @@ pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchRes
 }
 
 impl SceneContext<'_> {
+    /// Publish `outcome` at the current generation for the current fit key and drain it.
     pub(in crate::app::align) fn land_fit_for_tests(&mut self, outcome: AlignOutcome) {
         self.tools.align.pending_fit = self.current_fit_key();
         let worker = self.align_worker_mut();

@@ -64,13 +64,8 @@ fn preview_orbit_matches_main_viewer_direction_for_right_and_down_drags() {
         let before = state.camera;
         let viewport = [320, 180];
         let viewport_vec = Vec2::new(f32::from(viewport[0]), f32::from(viewport[1]));
-        let orbit_delta = orbit_delta_from_pointer_motion(drag_delta_px, viewport_vec);
-        assert!(
-            orbit_delta.is_some(),
-            "drag should map to a main-viewer orbit delta"
-        );
-        let Some(orbit_delta) = orbit_delta else {
-            panic!("required test setup or expected result was missing");
+        let Some(orbit_delta) = orbit_delta_from_pointer_motion(drag_delta_px, viewport_vec) else {
+            panic!("drag should map to a main-viewer orbit delta");
         };
 
         let mut reference = before;
@@ -182,4 +177,48 @@ fn fit_view_recenters_on_the_scene_after_panning_away() {
         state.camera.orthographic_height.is_finite() && state.camera.orthographic_height > 0.0,
         "fit should restore a sane orthographic height"
     );
+}
+
+#[test]
+fn ignored_interaction_input_leaves_the_camera_unchanged() {
+    let mut state =
+        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let before = state.camera;
+
+    assert!(!state.orbit_drag_delta(Vec2::ZERO, [320, 180]));
+    assert!(!state.pan_drag(Vec2::ZERO, [320, 180]));
+    assert!(!state.zoom_scroll(0.0));
+    assert!(!state.focus_pointer(Vec2::new(f32::NAN, 0.0), [320, 180]));
+    assert_eq!(state.camera, before);
+}
+
+#[test]
+fn fit_view_reports_an_empty_scene() {
+    let mut state =
+        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    state.scene = occluview_core::Scene::new();
+    assert!(!state.fit_view());
+}
+
+#[test]
+fn fit_view_rejects_bounds_whose_framing_overflows() {
+    let mut state =
+        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mesh = occluview_core::Mesh::new(
+        None,
+        vec![
+            occluview_core::Vertex::at(Vec3::new(1.0e30, 0.0, 0.0)),
+            occluview_core::Vertex::at(Vec3::new(-1.0e30, 0.0, 0.0)),
+            occluview_core::Vertex::at(Vec3::new(0.0, 1.0e30, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("large triangle mesh should build");
+    let mut scene = occluview_core::Scene::new();
+    scene.add(occluview_core::SceneMesh::new(mesh));
+    state.scene = scene;
+    let before = state.camera;
+
+    assert!(!state.fit_view());
+    assert_eq!(state.camera, before);
 }

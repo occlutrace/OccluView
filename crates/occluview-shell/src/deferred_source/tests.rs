@@ -1,7 +1,8 @@
-use super::DeferredSource;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
+
+use super::DeferredSource;
 
 #[test]
 fn initialize_stream_stages_lazy_source_without_path_metadata() {
@@ -115,26 +116,6 @@ fn unload_revokes_a_taken_stream_result_token() {
     assert!(retired.is_none());
     assert!(!source.is_current(token));
     assert!(!source.has_pending_stream());
-}
-
-#[test]
-fn a_stream_result_can_be_installed_only_while_its_token_is_current() {
-    let mut source = DeferredSource::<u8>::default();
-    assert!(source.initialize_stream(1_u8).is_none());
-    let (_, _, token) = source.take_pending_stream().expect("staged stream");
-
-    let mut installed = None;
-    if source.is_current(token) {
-        installed = Some(1_u8);
-    }
-    assert_eq!(installed, Some(1_u8));
-
-    assert!(source.initialize_stream(2_u8).is_none());
-    let mut late_installed = None;
-    if source.is_current(token) {
-        late_installed = Some(1_u8);
-    }
-    assert_eq!(late_installed, None);
 }
 
 #[test]

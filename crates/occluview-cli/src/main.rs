@@ -7,11 +7,13 @@
 
 mod commands;
 mod export;
+mod output_path;
 mod png_output;
 
-use anyhow::{Result, anyhow};
 use std::ffi::OsString;
 use std::path::PathBuf;
+
+use anyhow::{Result, anyhow};
 
 fn main() {
     install_tracing();

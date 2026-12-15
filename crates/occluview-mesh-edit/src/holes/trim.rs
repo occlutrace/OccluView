@@ -1,4 +1,4 @@
-//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains.
+//! Rim trimming: drop loose pieces from holes and teeth from rims.
 
 use glam::Vec3;
 
@@ -32,7 +32,7 @@ pub(super) fn mesh_without_faces(
     }
 }
 
-/// Axis-aligned bounds (min, max) of the rim vertex positions, in mesh space.
+/// Axis-aligned bounds (min, max) of the rim positions in mesh space; missing vertices are ignored.
 pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for &vertex in rim {

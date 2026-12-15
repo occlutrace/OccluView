@@ -61,6 +61,10 @@ fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
         );
     }
     assert!(
+        !ctx.has_requested_repaint(),
+        "a latched offscreen frame must not request another repaint"
+    );
+    assert!(
         app.workspace.scenes[0].render.rendered.is_none(),
         "no frame reached the renderer, so nothing was produced from a broken device"
     );
@@ -325,6 +329,21 @@ fn the_graphics_fault_dialog_offers_the_retry_action() {
 }
 
 #[test]
+fn rendering_a_cut_slice_without_a_scene_disables_cut_view() {
+    let mut app = test_app("cut-render-without-scene");
+    let mut scene = app.active_context().expect("live test scene");
+    scene.tools.cut_view.enable();
+    assert!(scene.tools.cut_view.is_active());
+
+    scene.render_cut_now(&egui::Context::default());
+
+    assert!(
+        !scene.tools.cut_view.is_active(),
+        "a missing scene leaves nothing to cut, so Cut View must stand down"
+    );
+}
+
+#[test]
 fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
     use crate::app::align::display::AlignOverlay;
 
@@ -367,6 +386,12 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
         .render
         .invalidation
         .scene_geometry_changed();
+    app.workspace.scenes[0]
+        .render
+        .rendered
+        .as_mut()
+        .expect("measured frame")
+        .pixels = vec![0; measured_frame.len()];
     let rebuilt_frame = render_frame(&mut app, &ctx).expect("the rebuilt scan must render");
 
     assert_eq!(
@@ -418,7 +443,7 @@ impl InfoCapture {
         self.0
             .lock()
             .map(|events| events.clone())
-            .unwrap_or_default()
+            .expect("info capture lock")
     }
 }
 

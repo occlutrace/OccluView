@@ -59,7 +59,7 @@ pub(super) fn load_error_dialog(
     error: &Error,
     paths: &[PathBuf],
 ) -> AppErrorDialog {
-    let title = locale.text(match action {
+    let title = locale.tr(match action {
         LoadAction::Add => crate::i18n::message_id!("error-add-title"),
         LoadAction::Open => crate::i18n::message_id!("error-open-title"),
     });

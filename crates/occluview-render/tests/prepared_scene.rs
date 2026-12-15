@@ -1,19 +1,21 @@
-//! Prepared-scene render-pass tests.
+//! Prepared-scene tests.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
-use common::{
-    camera_at, camera_looking_at_origin, gpu_test_lock, identity_uniform, pixel_at,
-    point_cloud_mesh, test_render_deadline, SIZE,
-};
 use glam::Vec3;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{
     GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneSource,
-    PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, ViewportSpec,
+    PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, SculptFaceUpdate,
+    SculptTopologyDelta, ViewportSpec,
+};
+
+use common::{
+    camera_at, camera_looking_at_origin, count_lit_pixels, gpu_test_lock, identity_uniform,
+    pixel_at, pixel_luma, point_cloud_mesh, test_render_deadline, SIZE,
 };
 
 fn opposite_normal_triangles() -> Mesh {
@@ -43,10 +45,6 @@ fn reversed_winding_triangle() -> Mesh {
     let c = builder.push_vertex(Vertex::at(Vec3::new(0.5, -0.45, 0.0)).with_normal(Vec3::Z));
     builder.push_triangle(a, b, c);
     builder.build().expect("valid reversed-winding mesh")
-}
-
-fn pixel_luma(pixel: &[u8]) -> i32 {
-    i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
 }
 
 fn render_lighting_view(
@@ -126,6 +124,66 @@ fn prepared_scene_rejects_same_length_different_mesh_topology() {
 }
 
 #[test]
+fn rejected_topology_update_leaves_every_entry_unchanged() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let other = render_triangle_mesh().expect("valid triangle mesh");
+    let cam = camera_at(2.0);
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mut prepared = offscreen.prepare_scene(&[
+        studio_source(&mesh),
+        studio_source(&mesh),
+    ]);
+    let spec = ViewportSpec {
+        size_px: [96, 64],
+        background: [0.78, 0.80, 0.82, 1.0],
+    };
+    let before = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &prepared,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render before rejected update");
+
+    let updated = prepared.update(
+        offscreen.renderer(),
+        &[
+            PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&mesh),
+                uniform: identity_uniform([1.0, 0.0, 0.0, 1.0], 1.0),
+                visible: false,
+                wireframe: false,
+                contact: None,
+            },
+            PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&other),
+                uniform: identity_uniform([0.0, 1.0, 0.0, 1.0], 1.0),
+                visible: false,
+                wireframe: false,
+                contact: None,
+            },
+        ],
+    );
+    assert!(
+        !updated,
+        "a differing second topology must reject the whole update"
+    );
+    let after = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &prepared,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render after rejected update");
+
+    assert_eq!(
+        before, after,
+        "a rejected update must not write any entry"
+    );
+}
+
+#[test]
 fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
@@ -177,6 +235,64 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
 }
 
 #[test]
+fn a_point_cloud_wireframe_flag_does_not_force_a_scene_rebuild() {
+    let _gpu = gpu_test_lock();
+    let mesh = point_cloud_mesh();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: true,
+        contact: None,
+    }]);
+
+    assert!(
+        prepared.update(
+            offscreen.renderer(),
+            &[PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&mesh),
+                uniform,
+                visible: true,
+                wireframe: true,
+                contact: None,
+            }],
+        ),
+        "a point cloud wireframe flag must not force a scene rebuild"
+    );
+}
+
+#[test]
+fn an_empty_triangle_mesh_wireframe_flag_does_not_force_a_scene_rebuild() {
+    let _gpu = gpu_test_lock();
+    let mesh = Mesh::empty();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: true,
+        contact: None,
+    }]);
+
+    assert!(
+        prepared.update(
+            offscreen.renderer(),
+            &[PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&mesh),
+                uniform,
+                visible: true,
+                wireframe: true,
+                contact: None,
+            }],
+        ),
+        "an empty triangle mesh wireframe flag must not force a scene rebuild"
+    );
+}
+
+#[test]
 fn prepared_scene_refuses_wireframe_without_stored_wireframe_indices() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
@@ -204,6 +320,67 @@ fn prepared_scene_refuses_wireframe_without_stored_wireframe_indices() {
     assert!(
         !updated,
         "enabling wireframe on an entry prepared without line indices must rebuild the scene"
+    );
+}
+
+#[test]
+fn sculpt_delta_validation_rejects_inconsistent_updates() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mut prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
+    let topology = PreparedSceneTopology::from_mesh(&mesh);
+    let renderer = offscreen.renderer();
+    let valid = SculptTopologyDelta {
+        base_vertex_count: mesh.vertices().len(),
+        appended_vertices: Vec::new(),
+        updated_vertices: Vec::new(),
+        base_index_count: mesh.indices().len(),
+        live_index_count: mesh.indices().len(),
+        face_updates: vec![SculptFaceUpdate {
+            triangle: 0,
+            indices: [0, 1, 2],
+        }],
+        dirty_triangles: Vec::new(),
+    };
+    let mut stale_base = valid.clone();
+    stale_base.base_vertex_count += 1;
+    let mut ragged_live_indices = valid.clone();
+    ragged_live_indices.live_index_count += 1;
+    let mut missing_new_triangle = valid.clone();
+    missing_new_triangle.live_index_count += 3;
+    let mut unsorted_faces = valid.clone();
+    unsorted_faces.live_index_count += 3;
+    unsorted_faces.face_updates = vec![
+        SculptFaceUpdate {
+            triangle: 1,
+            indices: [0, 1, 2],
+        },
+        SculptFaceUpdate {
+            triangle: 0,
+            indices: [0, 1, 2],
+        },
+    ];
+    let mut out_of_range_face = valid.clone();
+    out_of_range_face.face_updates[0].indices[0] =
+        u32::try_from(mesh.vertices().len()).expect("vertex count fits u32");
+    for invalid in [
+        stale_base,
+        ragged_live_indices,
+        missing_new_triangle,
+        unsorted_faces,
+        out_of_range_face,
+    ] {
+        assert!(
+            prepared
+                .write_entry_sculpt_delta(renderer, &topology, &invalid)
+                .is_none()
+        );
+    }
+    assert!(
+        prepared
+            .write_entry_sculpt_delta(renderer, &topology, &valid)
+            .is_some()
     );
 }
 
@@ -356,12 +533,7 @@ fn prepared_scene_point_cloud_uses_readable_splats() {
     ))
     .expect("render prepared point cloud");
 
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(
         non_bg > 80,
         "prepared point cloud stayed sparse ({non_bg} non-bg pixels); expected readable splats"
@@ -464,5 +636,76 @@ fn prepared_scene_opacity_blends_with_background() {
     assert!(
         transparent_center[0] < opaque_center[0],
         "opacity did not reduce red channel: transparent={transparent_center:?} opaque={opaque_center:?}"
+    );
+}
+
+#[test]
+fn a_delta_does_not_restore_wireframe_after_a_non_wireframe_geometry_rebuild() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: true,
+        contact: None,
+    }]);
+    let topology = PreparedSceneTopology::from_mesh(&mesh);
+    assert!(
+        prepared.update(
+            offscreen.renderer(),
+            &[PreparedSceneUpdate {
+                topology,
+                uniform,
+                visible: true,
+                wireframe: false,
+                contact: None,
+            }],
+        ),
+        "disabling wireframe must succeed"
+    );
+    assert!(
+        prepared
+            .write_entry_sculpt_geometry(
+                offscreen.renderer(),
+                &topology,
+                mesh.vertices(),
+                mesh.indices(),
+            )
+            .is_some(),
+        "geometry write without wireframe must succeed"
+    );
+    let delta = SculptTopologyDelta {
+        base_vertex_count: mesh.vertices().len(),
+        appended_vertices: Vec::new(),
+        updated_vertices: Vec::new(),
+        base_index_count: mesh.indices().len(),
+        live_index_count: mesh.indices().len(),
+        face_updates: vec![SculptFaceUpdate {
+            triangle: 0,
+            indices: [mesh.indices()[0], mesh.indices()[1], mesh.indices()[2]],
+        }],
+        dirty_triangles: Vec::new(),
+    };
+    assert!(
+        prepared
+            .write_entry_sculpt_delta(offscreen.renderer(), &topology, &delta)
+            .is_some(),
+        "the delta must apply to the rebuilt entry"
+    );
+    assert!(
+        !prepared.update(
+            offscreen.renderer(),
+            &[PreparedSceneUpdate {
+                topology,
+                uniform,
+                visible: true,
+                wireframe: true,
+                contact: None,
+            }],
+        ),
+        "a delta after a geometry write without wireframe must leave the entry without valid wireframe indices"
     );
 }

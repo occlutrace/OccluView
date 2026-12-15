@@ -1,7 +1,7 @@
 //! Densify: the split stage of the isotropic cycle, run under the live dab.
 //!
-//! Edges over the target split at their f32-rounded midpoint, so no existing
-//! vertex moves. The journal records rewires, appended faces and minted vertices.
+//! Edges past the policy split threshold split at their f32-rounded midpoint, so
+//! no existing vertex moves. The journal records rewires, appended faces and minted vertices.
 
 use super::*;
 use super::topology_journal::{TopoAddedVert, TopoRewire};
@@ -18,7 +18,7 @@ struct EdgeSplitFace {
 
 fn midpoint_f32(a: DVec3, b: DVec3) -> Option<DVec3> {
     let mid = (a + b) * 0.5;
-    // f32-rounded like open-time positions, never projected or relaxed.
+    // f32-rounded like open-time positions, not projected or relaxed.
     let rounded = DVec3::new(
         mid.x as f32 as f64,
         mid.y as f32 as f64,
@@ -154,14 +154,14 @@ impl SculptSession {
                 after: in_place,
             });
             journal.push_added_tri(added);
-            // Appends extend the dense live prefix, so collapses never touch them.
+            // Appends extend the dense live prefix.
             self.live_tris += 1;
             journal.live_tris += 1;
             let origin = self.face_origin[tri as usize];
             self.face_origin.push(origin);
             journal.added_origins.push(origin);
             new_tris.push(new_id);
-            // Keep incident rows exact; stale membership breaks solver symmetry.
+            // Keep the incident rows in sync with each rewritten and added face.
             let added_triple = [
                 self.topology.group_of(added[0]),
                 self.topology.group_of(added[1]),
@@ -240,7 +240,8 @@ impl SculptSession {
         true
     }
 
-    /// Exact-position vertex on the edge's sheet that the midpoint can weld onto.
+    /// Lowest-id live group on `a_group`'s sheet at `mid`'s stored f32 position; signed
+    /// zeros compare equal. Excludes the edge ends; `None` when no live group matches.
     fn grid_snapped_group(&self, mid: DVec3, a_group: u32, b_group: u32) -> Option<u32> {
         let mut nearby = Vec::new();
         self.brush_grid.query_radius(mid, 1e-4, &mut nearby);
@@ -261,7 +262,8 @@ impl SculptSession {
         found
     }
 
-    /// Split welded edge (a, b) at its midpoint; `None` when a child falls below the floor.
+    /// Split or weld edge (a, b) at its midpoint, returning the new or reused group;
+    /// `None` for more than two faces, an empty plan, an unusable midpoint or a low-quality child.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,
@@ -290,22 +292,13 @@ impl SculptSession {
         if let Some(existing) = snap
             .get(&position_key(mid))
             .copied()
-            .filter(|&existing| {
-                existing != a_group
-                    && existing != b_group
-                    && self.sheet_component.get(existing as usize).copied()
-                        == self.sheet_component.get(a_group as usize).copied()
-                    && self.group_is_live(existing)
-                    && self.weld_is_manifold_preserving(existing, a_group, b_group)
-            })
+            .filter(|&existing| self.weld_candidate(existing, a_group, b_group))
             .or_else(|| {
                 self.grid_snapped_group(mid, a_group, b_group)
-                    .filter(|&existing| {
-                        self.weld_is_manifold_preserving(existing, a_group, b_group)
-                    })
+                    .filter(|&existing| self.weld_candidate(existing, a_group, b_group))
             })
         {
-            // Never mint a duplicate at an exact weld.
+            // Reuse a manifold-compatible group already at the midpoint.
             let vertex = self.topology.representative(existing);
             self.rewire_edge_split(&plan, journal, a_group, b_group, vertex, existing, new_tris);
             return Some(existing);
@@ -369,7 +362,17 @@ impl SculptSession {
 }
 
 impl SculptSession {
-    /// Whether welding `existing` into the edge keeps one fan.
+    /// Whether `existing` can replace the edge as a live same-sheet group with a manifold link.
+    fn weld_candidate(&self, existing: u32, a_group: u32, b_group: u32) -> bool {
+        existing != a_group
+            && existing != b_group
+            && self.sheet_component.get(existing as usize).copied()
+                == self.sheet_component.get(a_group as usize).copied()
+            && self.group_is_live(existing)
+            && self.weld_is_manifold_preserving(existing, a_group, b_group)
+    }
+
+    /// Whether `existing` is live and either has no incident face or is adjacent to both `a` and `b`.
     fn weld_is_manifold_preserving(&self, existing: u32, a: u32, b: u32) -> bool {
         if !self.group_is_live(existing) {
             return false;
@@ -381,7 +384,7 @@ impl SculptSession {
             && self.topology.neighbors(existing).contains(&b)
     }
 
-    /// Split footprint edges longer than the dab target, longest first, within budget.
+    /// Split footprint edges past the policy split threshold, longest first, within budget.
     #[allow(clippy::too_many_lines)]
     pub(super) fn split_footprint_edges(
         &mut self,
@@ -406,7 +409,7 @@ impl SculptSession {
         {
             return;
         }
-        // Footprint groups only; the context band would take zero weight.
+        // Unique groups of the footprint in region order; split children join during the sweeps.
         let mut region_set: HashSet<u32> = HashSet::default();
         let mut region_list: Vec<u32> = Vec::new();
         for point in &self.region_points {
@@ -442,7 +445,7 @@ impl SculptSession {
             let mut candidates: Vec<(f64, (u32, u32))> = Vec::new();
             for &group in &region_list {
                 for &neighbor in self.topology.neighbors(group) {
-                    // Either endpoint may lie outside the region; the midpoint decides.
+                    // The neighbor may lie outside the region and still split.
                     let key = if group <= neighbor {
                         (group, neighbor)
                     } else {
@@ -451,7 +454,7 @@ impl SculptSession {
                     if !seen.insert(key) {
                         continue;
                     }
-                    // Retired groups have no faces; separate sheets never fuse.
+                    // Retired groups have no faces; only same-component edges split.
                     if !self.group_is_live(group)
                         || !self.group_is_live(neighbor)
                         || self.sheet_component.get(group as usize).copied()
@@ -471,7 +474,7 @@ impl SculptSession {
             if candidates.is_empty() {
                 break;
             }
-            // Longest first; `total_cmp` keeps NaN from affecting the order.
+            // Longest first; equal lengths break ties by edge key.
             let order = |left: &(f64, (u32, u32)), right: &(f64, (u32, u32))| {
                 right
                     .0
@@ -538,7 +541,7 @@ impl SculptSession {
             self.tri_marks.push(0);
             self.ray_test_marks.push(0);
         }
-        // Index appended faces before any cell update; later sweeps may rewire them.
+        // Index appended faces from the final buffers, then move rewired faces.
         self.rays
             .insert_triangles(&self.verts, &self.tris, tri_base, self.live_tris);
         // Rewired faces move cells.
@@ -576,7 +579,7 @@ impl SculptSession {
                 self.brush_normals[vertex + 1] = normal.y as f32;
                 self.brush_normals[vertex + 2] = normal.z as f32;
             }
-            // Subdivision changes sampling, not the dose: inherit the parent field.
+            // Inherit the midpoint of the parents' step budgets, floored at the shortest edge.
             let inherited_budget =
                 f32::midpoint(self.step_budget[a as usize], self.step_budget[b as usize]);
             let budget = inherited_budget.max(self.shortest_incident_edge(group) as f32);
