@@ -1,6 +1,10 @@
 //! Input ownership for the sculpt brush and align tool: hotkey routing,
 //! pointer and overlay gates, and how modifiers shape a queued brush sample.
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![expect(
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "fixtures expect valid meshes and worker state; tests compare strengths exactly"
+)]
 
 mod gesture_routing;
 
@@ -158,17 +162,27 @@ fn spawn_sculpt_worker(entry: &SceneMesh) -> SculptWorker {
 }
 
 fn drain_sculpt_worker(app: &mut OccluViewApp, ctx: &egui::Context, failure_message: &str) {
+    drain_sculpt_worker_until(app, ctx, failure_message, |_| true);
+}
+
+fn drain_sculpt_worker_until(
+    app: &mut OccluViewApp,
+    ctx: &egui::Context,
+    failure_message: &str,
+    done: impl Fn(&OccluViewApp) -> bool,
+) {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         app.active_context()
             .expect("live test scene")
             .poll_sculpt_worker(ctx);
-        if app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .is_some_and(SculptWorker::is_quiescent)
+        if done(app)
+            && app.workspace.scenes[0]
+                .tools
+                .sculpt
+                .worker
+                .as_ref()
+                .is_some_and(SculptWorker::is_quiescent)
         {
             app.active_context()
                 .expect("live test scene")
@@ -589,35 +603,9 @@ fn saturated_active_input_retains_modifier_samples_across_a_path_break_before_fi
         .as_ref()
         .expect("worker")
         .set_queue_paused_for_tests(false);
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        app.active_context()
-            .expect("live test scene")
-            .poll_sculpt_worker(&ctx);
-        let finished = app.workspace.scenes[0].tools.sculpt.stroke.is_none()
-            && app.workspace.scenes[0]
-                .tools
-                .sculpt
-                .worker
-                .as_ref()
-                .is_some_and(SculptWorker::is_quiescent);
-        if finished {
-            app.active_context()
-                .expect("live test scene")
-                .poll_sculpt_worker(&ctx);
-            break;
-        }
-        let worker = app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .expect("worker");
-        assert!(
-            worker.wait_until_idle(deadline.saturating_duration_since(Instant::now())),
-            "retained samples did not finish"
-        );
-    }
+    drain_sculpt_worker_until(&mut app, &ctx, "retained samples did not finish", |app| {
+        app.workspace.scenes[0].tools.sculpt.stroke.is_none()
+    });
 
     let trace = app.workspace.scenes[0]
         .tools
