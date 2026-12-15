@@ -330,4 +330,49 @@ mod tests {
             "the raw-wheel contract reads each native event regardless of trackpad phase"
         );
     }
+
+    #[test]
+    fn take_raw_point_wheel_delta_for_pan_consumes_point_events_only_when_panning() {
+        let ctx = egui::Context::default();
+        let pointer = egui::pos2(12.0, 18.0);
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            events: vec![
+                egui::Event::PointerMoved(pointer),
+                wheel(
+                    egui::MouseWheelUnit::Point,
+                    egui::vec2(0.0, 50.0),
+                    egui::Modifiers::NONE,
+                ),
+            ],
+            ..Default::default()
+        };
+        let mut ignored = None;
+        let mut taken = None;
+        let mut remaining = Vec::new();
+        let mut smooth = None;
+
+        ctx.run_ui(input, |ui| {
+            ignored = Some(take_raw_point_wheel_delta_for_pan(
+                ui.ctx(),
+                ScrollBehavior::Zoom,
+            ));
+            taken = Some(take_raw_point_wheel_delta_for_pan(
+                ui.ctx(),
+                ScrollBehavior::Pan,
+            ));
+            remaining = ui.ctx().input(|input| input.raw.events.clone());
+            smooth = Some(ui.ctx().input(|input| input.smooth_scroll_delta));
+        })
+        .drop_without_applying_deltas();
+
+        assert_eq!(ignored, Some(egui::Vec2::ZERO));
+        assert_eq!(taken, Some(egui::vec2(0.0, 50.0)));
+        assert_eq!(remaining.len(), 1);
+        assert!(matches!(remaining[0], egui::Event::PointerMoved(pos) if pos == pointer));
+        assert_eq!(smooth, Some(egui::Vec2::ZERO));
+    }
 }

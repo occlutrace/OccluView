@@ -1,9 +1,8 @@
 //! Unsaved-work guard sizing test.
 
-use anyhow::Context as _;
+use eframe::egui;
 
 use super::guard_dialog::{show_guard_dialog, GuardDialogSpec};
-use super::*;
 
 #[test]
 fn production_guard_dialog_stays_content_sized() -> anyhow::Result<()> {
