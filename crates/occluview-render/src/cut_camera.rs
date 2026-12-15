@@ -1,12 +1,15 @@
 //! Orthographic cut-view cameras fitted to the cross-section; not steerable.
 
 use glam::Vec3;
+
 use occluview_core::Aabb;
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 
-/// Orthographic camera on the cut normal at the bbox center, framed to the section.
+/// Orthographic camera on the cut-away side of `plane`, at the bbox center,
+/// framed to `bbox`; `plane.normal` must be unit length. An empty bbox returns
+/// a fixed camera at `(0, 0, 100)` looking at the origin.
 #[must_use]
 pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     if bbox.is_empty() {
@@ -123,7 +126,9 @@ pub fn cut_view_camera_focused_with_up(
 #[cfg(test)]
 mod tests {
     use glam::Vec3;
+
     use occluview_core::Aabb;
+
     use super::*;
 
     fn unit_bbox() -> Aabb {
@@ -149,7 +154,8 @@ mod tests {
     #[test]
     fn cut_camera_empty_bbox_does_not_panic() {
         let plane = ClipPlane::new([0.0, 1.0, 0.0], 0.0);
-        let _ = cut_view_camera(&plane, Aabb::EMPTY);
+        let cam = cut_view_camera(&plane, Aabb::EMPTY);
+        assert_eq!(cam.camera_pos, [0.0, 0.0, 100.0]);
     }
 
     #[test]
@@ -190,5 +196,15 @@ mod tests {
         assert!((up - Vec3::X).length() < 1e-5, "up={up}");
         assert!(right.dot(Vec3::Z).abs() < 1e-5);
         assert!(up.dot(Vec3::Z).abs() < 1e-5);
+    }
+
+    #[test]
+    fn slice_basis_falls_back_when_the_up_hint_is_parallel_to_the_normal() {
+        let (right, up) = slice_view_basis_with_up(Vec3::Z, Vec3::Z);
+        assert!((right.length() - 1.0).abs() < 1e-5, "right={right}");
+        assert!((up.length() - 1.0).abs() < 1e-5, "up={up}");
+        assert!(right.dot(Vec3::Z).abs() < 1e-5);
+        assert!(up.dot(Vec3::Z).abs() < 1e-5);
+        assert!(right.dot(up).abs() < 1e-5);
     }
 }

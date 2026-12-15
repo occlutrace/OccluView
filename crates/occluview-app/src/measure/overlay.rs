@@ -7,26 +7,30 @@ use glam::Vec3;
 use occluview_core::Camera;
 
 use crate::app_settings::{RulerLineAngle, UnitDisplay};
-use crate::i18n::LocaleManager;
+use crate::cut::cut_geometry::closest_param_on_segment;
+use crate::i18n::catalog::NumberFormat;
+use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::measure_draw::{self, LABEL_LIFT_PX};
 use crate::measure::measure_ruler::{self, LinePlacement, RulerSegment};
 use crate::measure::measure_tool::{
     format_angle, format_length, MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe,
     ThicknessReading,
 };
-use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
 
+/// Pointer distance that grabs a ruler end for dragging.
 const RULER_ANCHOR_GRAB_RADIUS_PX: f32 = 10.0;
+
 /// Pointer distance that ends the pending ruler on a drawn line. Tighter than the
 /// anchor grab radius, so an end stays a drag handle.
 const RULER_LINE_SNAP_PX: f32 = 6.0;
-/// A free angle within this of 90 degrees gets the right-angle mark.
+
+/// A free angle within this of 90 degrees (inclusive) gets the right-angle mark.
 const SQUARE_TOLERANCE_DEG: f64 = 0.05;
 
 /// Catalog key naming a [`RulerLineAngle`] choice.
-pub(crate) const fn ruler_line_angle_key(angle: RulerLineAngle) -> crate::i18n::MessageId {
+pub(crate) const fn ruler_line_angle_key(angle: RulerLineAngle) -> MessageId {
     match angle {
         RulerLineAngle::Free => crate::i18n::message_id!("measure-line-angle-free"),
         RulerLineAngle::Perpendicular => crate::i18n::message_id!("measure-line-angle-right"),
@@ -34,7 +38,7 @@ pub(crate) const fn ruler_line_angle_key(angle: RulerLineAngle) -> crate::i18n::
 }
 
 /// Paint every live measurement overlay.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "a painter, a camera, a viewport rect, the tool, its unit, the hover pointer, its line angle and the locale")]
 pub(crate) fn paint_measurements(
     painter: &egui::Painter,
     camera: &Camera,
@@ -83,6 +87,7 @@ pub(crate) fn paint_measurements(
     }
 }
 
+/// The ruler end at most [`RULER_ANCHOR_GRAB_RADIUS_PX`] from `pointer`, nearest first, or `None`.
 pub(crate) fn ruler_anchor_at(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -168,7 +173,7 @@ fn ruler_line_index_under(
         if depth_a <= 0.0 || depth_b <= 0.0 {
             continue;
         }
-        let distance = crate::cut::cut_geometry::closest_param_on_segment(pointer, a, b)
+        let distance = closest_param_on_segment(pointer, a, b)
             .1
             .sqrt();
         if distance <= RULER_LINE_SNAP_PX && closest.is_none_or(|(best, _)| distance < best) {
@@ -192,7 +197,7 @@ struct RulerPainter<'a, P> {
     project: P,
     segments: &'a [RulerSegment],
     unit: UnitDisplay,
-    number_format: crate::i18n::catalog::NumberFormat,
+    number_format: NumberFormat,
 }
 
 impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
@@ -339,17 +344,18 @@ fn paint_probe(
     let label_anchor = egui::pos2(entry.x, entry.y - LABEL_LIFT_PX);
     match probe.reading {
         ThicknessReading::Wall { exit, thickness_mm } => {
+            let label = format_length(f64::from(thickness_mm), unit, locale.number_format());
             if let Some((exit_px, _)) = project_world_to_viewport(camera, viewport_rect, exit) {
-                measure_draw::segment(painter, entry, exit_px);
-                measure_draw::accent_dot(painter, exit_px);
+                measure_draw::thickness_ray(painter, entry, exit_px, &label);
+            } else {
+                measure_draw::anchor_dot(painter, entry);
+                measure_draw::label_chip(
+                    painter,
+                    label_anchor,
+                    &label,
+                    ui_theme::ThemeTokens::from_painter(painter).text(),
+                );
             }
-            measure_draw::anchor_dot(painter, entry);
-            measure_draw::label_chip(
-                painter,
-                label_anchor,
-                &format_length(f64::from(thickness_mm), unit, locale.number_format()),
-                ui_theme::ThemeTokens::from_painter(painter).text(),
-            );
         }
         ThicknessReading::Open => {
             measure_draw::anchor_dot(painter, entry);

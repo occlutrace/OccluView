@@ -1,4 +1,4 @@
-//! Rim pre-cleaning before the hole-fill walk: dangling triangles and near-coincident rim vertices.
+//! Rim pre-cleaning: dangling and needle triangles, and near-coincident boundary vertices.
 
 use std::collections::{HashMap, HashSet};
 
@@ -20,7 +20,7 @@ pub(crate) struct RimHealOutcome {
 }
 
 /// Heal dangling and needle triangles and near-coincident boundary vertices; `Some` when any repair
-/// ran. With `selection`, only selected triangles are dropped and unselected vertices are not welded.
+/// ran. With `selection`, only selected triangles are dropped; unselected vertices are not welded.
 pub(crate) fn heal_boundary_rims(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -123,7 +123,7 @@ fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     doomed
 }
 
-/// Whether the shortest altitude is under the needle fraction of the longest edge; non-finite or zero-length counts as a needle.
+/// Whether the shortest altitude is under the needle fraction; a non-finite or zero longest counts.
 fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     let p: [Vec3; 3] = [
         Vec3::from_array(mesh.vertices[tri[0] as usize].position),
@@ -248,7 +248,7 @@ fn weld_boundary_vertices(
     (remap, welded)
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "grid cell indices saturate to the i64 range")]
 fn grid_cell(p: Vec3, tol: f32) -> [i64; 3] {
     [
         (p.x / tol).floor() as i64,

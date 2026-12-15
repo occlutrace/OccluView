@@ -118,6 +118,21 @@ fn repeated_file_backed_thumbnail_requests_stay_real_across_shell_sizes() {
 }
 
 #[test]
+fn uppercase_file_extension_renders_a_real_thumbnail() {
+    let path = fixtures::write_temp_fixture("STL", &fixtures::binary_stl_cube());
+    let spec = ThumbnailSpec {
+        size_px: 64,
+        ..Default::default()
+    };
+
+    let pixels = render_thumbnail_file_or_placeholder(&path, spec);
+
+    assert_ne!(pixels, placeholder_thumbnail(spec));
+    assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
+    let _ = fs::remove_file(path);
+}
+
+#[test]
 fn noisy_obj_thumbnail_at_small_shell_size_stays_visible_not_edge_on() {
     let bytes = fixtures::noisy_obj_with_early_faces(128 * 1024);
     let path = fixtures::write_temp_fixture("obj", &bytes);

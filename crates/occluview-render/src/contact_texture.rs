@@ -1,7 +1,7 @@
 //! Group-2 resources for an occlusal contact field: packed measurements and their bind group.
 
 use crate::pipeline::Renderer;
-use crate::texture::{linear_clamp_sampler, texture_bind_group, GpuTexture};
+use crate::texture::{texture_bind_group, white_base, GpuTexture};
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
@@ -62,7 +62,7 @@ impl ContactFieldTexels {
 
     /// One-texel field holding the far sentinel, so nothing paints.
     #[must_use]
-    pub(crate) fn inert() -> Self {
+    fn inert() -> Self {
         Self {
             rgba: FIELD_FAR_SENTINEL_MM.to_le_bytes().to_vec(),
             width: 1,
@@ -72,30 +72,24 @@ impl ContactFieldTexels {
 }
 
 /// Group-2 bind group pairing a base color texture with a packed contact field.
-pub struct GpuContactMaterial {
-    #[allow(dead_code)]
-    base_owned: Option<WhiteBase>,
-    #[allow(dead_code)]
-    field_texture: wgpu::Texture,
-    #[allow(dead_code)]
-    field_view: wgpu::TextureView,
+pub(crate) struct GpuContactMaterial {
+    _base_owned: Option<WhiteBase>,
+    _field_texture: wgpu::Texture,
+    _field_view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
 }
 
 /// White 1x1 base texture, view and sampler kept alive by a contact bind group.
 struct WhiteBase {
-    #[allow(dead_code)]
-    texture: wgpu::Texture,
-    #[allow(dead_code)]
-    view: wgpu::TextureView,
-    #[allow(dead_code)]
-    sampler: wgpu::Sampler,
+    _texture: wgpu::Texture,
+    _view: wgpu::TextureView,
+    _sampler: wgpu::Sampler,
 }
 
 impl GpuContactMaterial {
     /// Upload the field and bind it with `base`, or a white texel when `base` is `None`.
     #[must_use]
-    pub fn upload(
+    pub(crate) fn upload(
         renderer: &Renderer,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -112,9 +106,9 @@ impl GpuContactMaterial {
                 texture.sampler(),
             );
             return Self {
-                base_owned: None,
-                field_texture,
-                field_view,
+                _base_owned: None,
+                _field_texture: field_texture,
+                _field_view: field_view,
                 bind_group,
             };
         }
@@ -123,13 +117,13 @@ impl GpuContactMaterial {
         let (field_texture, field_view, bind_group) =
             build_bind_group(renderer, device, queue, field, &view, &sampler);
         Self {
-            base_owned: Some(WhiteBase {
-                texture,
-                view,
-                sampler,
+            _base_owned: Some(WhiteBase {
+                _texture: texture,
+                _view: view,
+                _sampler: sampler,
             }),
-            field_texture,
-            field_view,
+            _field_texture: field_texture,
+            _field_view: field_view,
             bind_group,
         }
     }
@@ -157,48 +151,6 @@ fn build_bind_group(
         &field_view,
     );
     (field_texture, field_view, bind_group)
-}
-
-pub(crate) fn white_base(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-) -> (wgpu::Texture, wgpu::TextureView, wgpu::Sampler) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("occluview white base texture"),
-        size: wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
-            texture: &texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        &[255, 255, 255, 255],
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(4),
-            rows_per_image: Some(1),
-        },
-        wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-    );
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = linear_clamp_sampler(device, "occluview contact sampler");
-    (texture, view, sampler)
 }
 
 pub(crate) fn inert_field_texture(
@@ -324,6 +276,8 @@ mod tests {
         assert!(ContactFieldTexels::new(vec![0; 8], 2, 1).is_some());
         assert!(ContactFieldTexels::new(Vec::new(), 0, 1).is_none());
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
+        assert!(ContactFieldTexels::new(Vec::new(), 1, 0).is_none());
+        assert!(ContactFieldTexels::from_values(&[0.5; 4], 0).is_none());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for scripts/report-shell-pin.sh.
+# Tests for scripts/report-shell-pin.sh.
 # Usage: bash scripts/tests/test-report-shell-pin.sh
 set -euo pipefail
 
@@ -123,6 +123,35 @@ JSON
   fi
 }
 
+test_malformed_pin_json_is_rejected() {
+  printf '{"revision":' > "$fixture/install/shell-pin.json"
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "malformed pin JSON was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "is not valid JSON" "$work/stderr" || fail "stderr does not report the invalid pin JSON"
+  grep -q "report-shell-pin:" "$work/stderr" || fail "stderr does not prefix the pin error with report-shell-pin"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
+test_non_object_pin_is_rejected() {
+  printf 'null\n' > "$fixture/install/shell-pin.json"
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a non-object pin was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "is not a JSON object" "$work/stderr" || fail "stderr does not reject the non-object pin"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
 test_rewritten_clone_measures_from_matching_tree() {
   build_fixture "$work/rewritten"
   local pin_revision rewritten
@@ -159,11 +188,70 @@ assert report["remote_tag"] == "v-annotated", report["remote_tag"]
 PY
 }
 
+test_crate_commit_is_counted_in_delta() {
+  build_fixture "$work/delta"
+  local base
+  base="$(git -C "$fixture" rev-parse HEAD)"
+  printf 'note\n' > "$fixture/crates/occluview-core/note.txt"
+  git -C "$fixture" add crates/occluview-core/note.txt
+  git -C "$fixture" commit --quiet -m "touch shell crate"
+  printf 'readme\n' > "$fixture/README.md"
+  git -C "$fixture" add README.md
+  git -C "$fixture" commit --quiet -m "touch other file"
+  revision="$base"
+  write_pin '["occluview-core"]'
+  report="$(cd "$fixture" && bash scripts/report-shell-pin.sh)"
+  python3 - "$report" <<'PY' || fail "the crate commit was not counted in the delta"
+import json
+import sys
+
+report = json.loads(sys.argv[1])
+assert report["commits_behind"] == 1, report["commits_behind"]
+assert len(report["commits"]) == 1, report["commits"]
+assert report["commits"][0].endswith(" touch shell crate"), report["commits"]
+PY
+}
+
+test_missing_pinned_revision_is_rejected() {
+  revision="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  write_pin '["occluview-core"]'
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a missing pinned revision was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "is not in this clone" "$work/stderr" || fail "stderr does not report the missing pinned revision"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
+test_revision_that_is_not_a_commit_sha_is_rejected() {
+  revision="HEAD"
+  write_pin '["occluview-core"]'
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a revision that is not a commit SHA was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q 'has an invalid "revision" field' "$work/stderr" || fail "stderr does not reject the non-SHA revision"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
 test_report_writes_output_file
 test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
 test_path_like_shell_crate_is_rejected
 test_missing_pin_field_is_rejected
+test_malformed_pin_json_is_rejected
+test_non_object_pin_is_rejected
 test_rewritten_clone_measures_from_matching_tree
 test_annotated_tag_is_reported
+test_crate_commit_is_counted_in_delta
+test_missing_pinned_revision_is_rejected
+test_revision_that_is_not_a_commit_sha_is_rejected
 echo "report-shell-pin tests passed."

@@ -4,8 +4,10 @@
 mod presses;
 
 use eframe::egui;
+
 use crate::sculpt::kernel::BrushRayStep;
 use crate::sculpt::tool::HOLD_DAB_INTERVAL_SEC;
+
 use super::super::SceneContext;
 use super::input::{
     collect_sculpt_pointer_events, pointer_changed, SculptDispatchResult, SculptEventState,
@@ -383,7 +385,7 @@ impl SceneContext<'_> {
         state.active_drag_sampling = false;
     }
 
-    pub(super) fn break_path(&mut self) {
+    fn break_path(&mut self) {
         if let Some(pending) = self
             .tools
             .sculpt
@@ -397,6 +399,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Local ray step for one sample; `None` without a worker or a resolvable ray.
     pub(super) fn sculpt_pointer_ray_step(
         &self,
         ctx: &egui::Context,

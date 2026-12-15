@@ -1,12 +1,14 @@
-use anyhow::{Context, Result, anyhow};
 use std::ffi::OsString;
 use std::path::PathBuf;
+
+use anyhow::{Context, Result, anyhow};
 
 use crate::png_output::{implicit_path, normalize_path, write_atomically};
 use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
 
 const MAX_CLI_THUMBNAIL_SIZE: u16 = 4096;
 
+/// Parse `--size` as a square PNG edge length from 1 to `MAX_CLI_THUMBNAIL_SIZE` pixels.
 pub(crate) fn validate_thumbnail_size(arguments: &str) -> Result<u16> {
     let size: u32 = arguments.parse().context("--size must be a number")?;
     if !(1..=u32::from(MAX_CLI_THUMBNAIL_SIZE)).contains(&size) {

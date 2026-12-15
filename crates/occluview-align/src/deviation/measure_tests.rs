@@ -174,7 +174,12 @@ fn a_painted_out_vertex_is_excluded_from_the_map_and_the_numbers() {
     })
     .unwrap();
     let moving = lifted(&fixed_positions, 0.1);
-    let mask = [0u8, 1, 0, 0];
+    let mask = [
+        crate::INCLUDED,
+        crate::EXCLUDED,
+        crate::INCLUDED,
+        crate::INCLUDED,
+    ];
     let map = deviation(
         Soup {
             positions: &moving,
@@ -266,4 +271,23 @@ fn a_cancelled_run_marks_everything_unmeasured() {
         .validity
         .iter()
         .all(|state| *state == Validity::OutOfReach));
+}
+
+#[test]
+fn a_non_positive_or_non_finite_influence_radius_measures_nothing() {
+    let (positions, indices) = sheet();
+    for radius in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        let map = map_of(
+            &positions,
+            &indices,
+            &DeviationSettings {
+                influence_radius_mm: radius,
+                ..settings()
+            },
+        );
+        assert!(
+            map.validity.iter().all(|state| *state == Validity::OutOfReach),
+            "radius {radius} must measure no vertex"
+        );
+    }
 }

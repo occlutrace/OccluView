@@ -157,6 +157,10 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         occluview_formats::probe::by_extension(extension).is_some(),
         "Explorer must not advertise an extension without a reader: {extension}"
     );
+    let shell_ex_entries = [
+        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
+        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
+    ];
     let class = progid_class(extension);
     let progid = format!("MeshFile.{class}");
     let progid_key = format!("Software\\Classes\\{progid}");
@@ -172,10 +176,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         "the registered file type name must describe {extension}"
     );
 
-    for (category, expected) in [
-        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
-        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
-    ] {
+    for (category, expected) in shell_ex_entries {
         let key = format!("{progid_key}\\ShellEx\\{category}");
         assert!(registry_key(wix, &key).is_some());
         assert_eq!(registry_value(wix, &key, None).as_deref(), Some(expected));
@@ -190,10 +191,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
     if !owned {
         assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
     }
-    for (category, expected) in [
-        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
-        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
-    ] {
+    for (category, expected) in shell_ex_entries {
         let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
         let system = format!(
             "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
@@ -373,21 +371,29 @@ fn open_with_lists_cover_every_supported_extension() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
     let manual = repo_file("install/occluview-shell-registration.reg");
-    let key = "Software\\Classes\\Applications\\occluview.exe\\SupportedTypes";
-    let manual_key = "HKEY_CLASSES_ROOT\\Applications\\occluview.exe\\SupportedTypes";
+    let key = format!("Software\\Classes\\Applications\\{APP_EXE_NAME}\\SupportedTypes");
+    let manual_key = format!("HKEY_CLASSES_ROOT\\Applications\\{APP_EXE_NAME}\\SupportedTypes");
     for extension in SUPPORTED_EXTENSIONS {
         let name = format!(".{extension}");
         assert_eq!(
-            registry_value(&wix, key, Some(name.as_str())).as_deref(),
+            registry_value(&wix, &key, Some(name.as_str())).as_deref(),
             Some(""),
             "the MSI Open with list offers {name}"
         );
         assert_eq!(
-            registry_string_value(&manual, manual_key, name.as_str()).as_deref(),
+            registry_string_value(&manual, &manual_key, name.as_str()).as_deref(),
             Some(""),
             "the manual registration Open with list offers {name}"
         );
     }
+}
+
+#[test]
+fn owns_extension_accepts_only_lowercase_supported_extensions() {
+    assert!(owns_extension("stl"));
+    assert!(!owns_extension("STL"));
+    assert!(!owns_extension(".stl"));
+    assert!(!owns_extension(""));
 }
 
 /// The installer's icon entries and this crate's declared list are
@@ -455,6 +461,14 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
     );
 
     let prog_ids = smoke_script_map(&source, "formatProgIds");
+    let mut keys: Vec<&str> = prog_ids.iter().map(|(key, _)| key.as_str()).collect();
+    keys.sort_unstable();
+    let mut expected: Vec<&str> = SUPPORTED_EXTENSIONS.to_vec();
+    expected.sort_unstable();
+    assert_eq!(
+        keys, expected,
+        "the smoke formatProgIds map covers every supported extension exactly once"
+    );
     for extension in SUPPORTED_EXTENSIONS {
         let prog_id = format!("MeshFile.{}", progid_class(extension));
         let actual = prog_ids
@@ -482,6 +496,50 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
             "the smoke must name {prog_id} as {friendly_name}"
         );
     }
+}
+
+#[test]
+fn shell_smoke_scripts_match_installer_registration_values() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let product_name = wix_variable(&wix, "ProductName").expect("ProductName is defined");
+    let shell_clsid = wix_variable(&wix, "ShellClsid").expect("ShellClsid is defined");
+    let preview_clsid = wix_variable(&wix, "PreviewClsid").expect("PreviewClsid is defined");
+    let thumbnail_category =
+        wix_variable(&wix, "ThumbnailProviderCategory").expect("ThumbnailProviderCategory is defined");
+    let preview_category =
+        wix_variable(&wix, "PreviewHandlerCategory").expect("PreviewHandlerCategory is defined");
+    let prevhost_app_id = wix_variable(&wix, "PrevhostAppId").expect("PrevhostAppId is defined");
+
+    let lifecycle = repo_file("install/test-msi-lifecycle.ps1");
+    for expected in [
+        format!("$thumbnailCategory = \"{thumbnail_category}\""),
+        format!("$previewCategory = \"{preview_category}\""),
+        format!("$shellClsid = \"{shell_clsid}\""),
+        format!("$previewClsid = \"{preview_clsid}\""),
+        format!("$prevhostAppId = \"{prevhost_app_id}\""),
+        format!("$productName = \"{product_name}\""),
+    ] {
+        assert!(
+            lifecycle.lines().any(|line| line.trim() == expected),
+            "test-msi-lifecycle.ps1 must contain {expected}"
+        );
+    }
+
+    let preview = repo_file("install/test-preview-handler.ps1");
+    assert!(
+        preview
+            .contains(&format!("[string]$PreviewClsid = \"{preview_clsid}\"")),
+        "test-preview-handler.ps1 must use the installer PreviewClsid"
+    );
+
+    let thumbnail = repo_file("install/test-thumbnail-provider.ps1");
+    assert!(
+        thumbnail
+            .lines()
+            .any(|line| line.trim() == format!("$thumbnailProviderClsid = \"{shell_clsid}\"")),
+        "test-thumbnail-provider.ps1 must use the installer ShellClsid"
+    );
 }
 
 #[test]

@@ -23,6 +23,7 @@ use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard}
 /// scheduler for the whole process.
 const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
+/// One preview job: mesh snapshot, layer transform, request, and guard.
 #[derive(Debug)]
 pub(crate) struct BridgeSplitJobInput {
     pub(super) mesh: Arc<Mesh>,
@@ -31,6 +32,7 @@ pub(crate) struct BridgeSplitJobInput {
     pub(super) guard: BridgeSplitGuard,
 }
 
+/// Preview result paired with the guard of the request it answers.
 #[derive(Debug)]
 pub(crate) struct BridgeSplitJobOutput {
     pub(super) guard: BridgeSplitGuard,
@@ -185,15 +187,15 @@ fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
     }
 }
 
-/// Lock a worker mutex; a poisoned lock is recovered so one failed job cannot
-/// stop later ones.
+/// Lock one of this module's mutexes; a poisoned lock is recovered so one
+/// failed job cannot stop later ones.
 fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Handle to one worker mailbox: at most one pending preview, which the newest
-/// submit replaces; `MAX_ACTIVE_BRIDGE_JOBS` jobs run at once on their own threads,
-/// and the newest finished result is latched for `poll`.
+/// Handle to one worker mailbox: at most one pending preview, replaced by the
+/// newest submit; the scheduler admits at most `MAX_ACTIVE_BRIDGE_JOBS` jobs at
+/// once, and only the current preview's result is latched for `poll`.
 pub(crate) struct BridgeSplitWorker {
     scheduler: Arc<BridgeSplitScheduler>,
     mailbox: Arc<WorkerMailbox>,
@@ -220,8 +222,8 @@ impl BridgeSplitWorker {
         Self::spawn_with_compute(compute)
     }
 
-    /// Worker with a caller-supplied preview step; `spawn` supplies the Bridge
-    /// Split kernel and the mesh warm-up.
+    /// Worker with a caller-supplied preview step and a `warm_bvh` warm-up;
+    /// `spawn` supplies the Bridge Split kernel.
     pub(super) fn spawn_with_compute<F>(compute: F) -> Self
     where
         F: Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync + 'static,
@@ -262,7 +264,7 @@ impl BridgeSplitWorker {
     }
 
     /// Queue picking-tree warming through the same bounded scheduler as previews.
-    pub(crate) fn warm_source(
+    pub(super) fn warm_source(
         &self,
         mesh: Arc<Mesh>,
         guard: BridgeSplitWarmGuard,
@@ -328,7 +330,7 @@ impl BridgeSplitWorker {
     }
 
     /// Replace the pending preview with `input`; `Err` when the warm-up for its target failed.
-    pub(crate) fn submit(
+    pub(super) fn submit(
         &mut self,
         input: BridgeSplitJobInput,
     ) -> Result<(), BridgeSplitToolError> {
@@ -366,7 +368,7 @@ impl BridgeSplitWorker {
     }
 
     /// Invalidate the current session; queued work is discarded, a running job keeps its slot.
-    pub(crate) fn cancel(&mut self) {
+    pub(super) fn cancel(&mut self) {
         let mut scheduler = lock_recover(&self.scheduler.state);
         lock_recover(&self.mailbox.state).clear_session();
         remove_ready(&mut scheduler, self.mailbox.id);
@@ -376,8 +378,8 @@ impl BridgeSplitWorker {
         invoke_wakes(wakes);
     }
 
-    /// Take the latched preview result; empty when no job finished since the last call.
-    pub(crate) fn poll(&mut self) -> Vec<BridgeSplitJobOutput> {
+    /// Take the latched result of the current preview, if one is waiting.
+    pub(super) fn poll(&mut self) -> Vec<BridgeSplitJobOutput> {
         lock_recover(&self.mailbox.state)
             .output
             .take()
@@ -391,7 +393,7 @@ impl BridgeSplitWorker {
     }
 
     #[cfg(test)]
-    pub(crate) fn active_guard(&self) -> Option<BridgeSplitGuard> {
+    pub(super) fn active_guard(&self) -> Option<BridgeSplitGuard> {
         lock_recover(&self.mailbox.state)
             .active
             .iter()
@@ -402,7 +404,7 @@ impl BridgeSplitWorker {
     }
 
     #[cfg(test)]
-    pub(crate) fn queued_guard(&self) -> Option<BridgeSplitGuard> {
+    pub(super) fn queued_guard(&self) -> Option<BridgeSplitGuard> {
         lock_recover(&self.mailbox.state)
             .pending
             .as_ref()
@@ -653,7 +655,6 @@ fn launch_work(
                 scheduler.finish(worker_id, active, WorkCompletion::Preview(result));
             }
             ScheduledWork::Warm { mesh, .. } => {
-                // A caught panic becomes `WorkerStopped`; a poisoned source-cache lock does too.
                 let result = catch_unwind(AssertUnwindSafe(|| (warm)(mesh)))
                     .unwrap_or(Err(BridgeSplitToolError::WorkerStopped));
                 scheduler.finish(worker_id, active, WorkCompletion::Warm(result));

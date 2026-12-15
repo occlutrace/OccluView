@@ -28,16 +28,8 @@ fn timeout_event_is_fixed_field_and_has_no_error_text() {
 
 #[test]
 fn bounded_diagnostic_log_preserves_existing_data_when_next_event_does_not_fit() {
-    let root = std::env::temp_dir().join(format!(
-        "occluview-shell-diagnostics-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos(),
-    ));
+    let (root, log) = temporary_log("next_event_does_not_fit");
     std::fs::create_dir_all(&root).expect("temporary diagnostic directory");
-    let log = root.join("shell-events.jsonl");
     let seed_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
         .expect("diagnostic log ceiling fits in usize")
         - 1;
@@ -251,6 +243,28 @@ fn diagnostic_events_keep_a_fixed_privacy_safe_shape() {
     )
     .json_line();
     let parsed: serde_json::Value = serde_json::from_str(&event).expect("diagnostic JSON parses");
+    let mut keys: Vec<&str> = parsed
+        .as_object()
+        .expect("diagnostic event is a JSON object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "adapter",
+            "component",
+            "elapsed_ms",
+            "error_class",
+            "outcome",
+            "pid",
+            "process_role",
+            "stage",
+            "timestamp_unix_ms",
+        ],
+        "diagnostic events carry only the fixed schema fields"
+    );
 
     for (field, expected) in [
         ("component", "preview"),

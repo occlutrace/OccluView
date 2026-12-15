@@ -14,7 +14,9 @@ pub use stats::deviation_stats;
 /// Sign convention applied to each measured distance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Orientation {
-    /// Positive on the side the fixed facet normals point to.
+    /// Positive on the side the fixed pseudonormal points to: the facet normal on a
+    /// face, the normalized sum of unit face normals on an edge (the facet normal if
+    /// that sum cancels), and the angle-weighted vertex normal at a corner.
     #[default]
     Match,
     /// Negates the sign.
@@ -33,7 +35,8 @@ pub enum Validity {
     Measured,
     /// No fixed surface in reach, or the query was cancelled.
     OutOfReach,
-    /// Nearest point is on the fixed rim and the vertex does not stand over it.
+    /// Nearest point is on the fixed rim and the offset is more than about 15 degrees
+    /// from the pseudonormal axis.
     BeyondBorder,
     /// Nearest fixed normal has near-zero length.
     DegenerateNormal,
@@ -46,7 +49,9 @@ pub enum Validity {
 /// Inputs for one deviation pass over the moving mesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviationSettings {
-    /// Maximum accepted distance to the fixed surface, in millimeters.
+    /// Maximum accepted distance to the fixed surface, in millimeters; a hit at
+    /// exactly this distance counts. Non-positive or non-finite values leave no
+    /// vertex [`Validity::Measured`].
     pub influence_radius_mm: f64,
     /// Sign convention applied to each measured distance.
     pub orientation: Orientation,
@@ -75,7 +80,7 @@ pub struct DeviationMap {
 pub struct Unmeasured {
     /// Vertices masked out before measurement.
     pub excluded: u32,
-    /// Vertices with no surface in reach, beyond the border, or left unmeasured.
+    /// Vertices with no surface in reach, beyond the border, or cancelled.
     pub out_of_reach: u32,
     /// Vertices with a non-finite value, degenerate normal or non-finite distance.
     pub unusable: u32,
@@ -135,7 +140,7 @@ pub enum RampMode {
 /// Display and tolerance settings for coloring a deviation map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RampSettings {
-    /// Lower end of the color range, in millimeters; a positive finite `scale_mm` clamps it into `0..=scale_mm`.
+    /// Lower end of the color range, in millimeters; `NaN` reads as 0 and a positive finite `scale_mm` clamps it into `0..=scale_mm`.
     pub min_mm: f64,
     /// Magnitude reaching a ramp end, in millimeters; non-positive or non-finite maps every non-zero magnitude to an end stop.
     pub scale_mm: f64,
@@ -161,11 +166,15 @@ impl Default for RampSettings {
 
 #[cfg(test)]
 mod border_tests;
+
 #[cfg(test)]
 mod measure_tests;
+
 #[cfg(test)]
 mod ramp_tests;
+
 #[cfg(test)]
 mod stats_tests;
+
 #[cfg(test)]
 mod test_support;

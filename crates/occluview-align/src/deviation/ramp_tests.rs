@@ -329,3 +329,36 @@ fn the_suggested_scale_falls_back_to_the_floor_without_a_usable_p95() {
     infinite.summary.as_mut().unwrap().p95 = f64::INFINITY;
     assert_eq!(suggested_scale_mm(&infinite), 0.01);
 }
+
+#[test]
+fn a_non_finite_value_clamps_to_the_hot_stop() {
+    let ramp = RampSettings::default();
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(ramp_color(value, &ramp), HOT_RGBA, "value {value}");
+    }
+}
+
+#[test]
+fn a_non_finite_or_negative_scale_maps_nonzero_magnitudes_to_the_hot_stop() {
+    for scale_mm in [-0.1, f64::NAN, f64::INFINITY] {
+        let ramp = RampSettings {
+            scale_mm,
+            mode: RampMode::Magnitude,
+            ..RampSettings::default()
+        };
+        assert_eq!(ramp_color(0.0, &ramp), ZERO_RGBA, "scale {scale_mm}");
+        assert_eq!(ramp_color(0.001, &ramp), HOT_RGBA, "scale {scale_mm}");
+        assert_eq!(ramp_color(-0.001, &ramp), HOT_RGBA, "scale {scale_mm}");
+    }
+}
+
+#[test]
+fn deviation_colors_keeps_one_color_per_signed_value_with_a_short_validity() {
+    let map = DeviationMap {
+        signed_mm: vec![0.05, 0.05],
+        validity: vec![Validity::Measured],
+    };
+    let colors = deviation_colors(&map, &RampSettings::default());
+    assert_eq!(colors.len(), 2);
+    assert_eq!(colors[1], NO_DATA_COLOR);
+}

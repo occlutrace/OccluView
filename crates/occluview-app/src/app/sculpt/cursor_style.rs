@@ -1,7 +1,9 @@
 //! Color, height and action of the sculpt cursor per brush mode.
 
 use eframe::egui;
+
 use occluview_render::sculpt_tool_length;
+
 use crate::sculpt::kernel::BrushMode;
 
 /// Height of the flat Relax and Smooth bodies as a share of the brush radius.

@@ -55,4 +55,19 @@ mod tests {
         let error = ShellError::Platform("a preview call failed".to_string());
         assert_eq!(error.to_string(), "a preview call failed");
     }
+
+    #[test]
+    fn thumbnail_errors_keep_their_format_and_render_classification() {
+        let format = ShellError::from(occluview_thumbnail::ThumbnailError::Format(
+            occluview_formats::FormatError::Unsupported {
+                extension: String::new(),
+            },
+        ));
+        assert!(matches!(format, ShellError::Format(_)));
+
+        let render = ShellError::from(occluview_thumbnail::ThumbnailError::Render(
+            occluview_render::RenderError::NoAdapter,
+        ));
+        assert!(matches!(render, ShellError::Render(_)));
+    }
 }

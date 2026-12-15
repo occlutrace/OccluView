@@ -52,6 +52,7 @@ impl Support {
         })
     }
 
+    /// True when overlap is at least 0.20, common area at least 25 square millimeters, cells at least 64, and residual median, root mean square and p95 at most 0.15, 0.25 and 0.50 millimeters.
     pub(crate) fn sufficient(&self) -> bool {
         self.overlap >= 0.20
             && self.area >= 25.
@@ -132,11 +133,15 @@ pub(crate) fn classify_candidate(
     let Some(inlier) = finite_non_negative(evidence.inlier_ratio).filter(|v| *v <= 1.) else {
         return;
     };
-    let Some(orientation) = finite_non_negative(evidence.orientation_fraction).filter(|v| *v <= 1.) else {
+    let Some(orientation) =
+        finite_non_negative(evidence.orientation_fraction).filter(|v| *v <= 1.)
+    else {
         push_reason(candidate, EvidenceReason::MissingNormals);
         return;
     };
-    let Some(reciprocal) = finite_non_negative(evidence.reciprocal_fraction).filter(|v| *v <= 1.) else {
+    let Some(reciprocal) =
+        finite_non_negative(evidence.reciprocal_fraction).filter(|v| *v <= 1.)
+    else {
         return;
     };
     let Some(holdout) = finite_non_negative(evidence.holdout_ratio) else {
@@ -174,7 +179,9 @@ pub(crate) fn classify_candidate(
     } else {
         Confidence::Probable
     };
-    if !verified && (gap.is_none() || !evidence.rival_probes_complete || profile == SearchProfile::Local) {
+    if !verified
+        && (gap.is_none() || !evidence.rival_probes_complete || profile == SearchProfile::Local)
+    {
         push_reason(candidate, EvidenceReason::UniquenessNotEstablished);
     }
     if completion != Completion::Complete {

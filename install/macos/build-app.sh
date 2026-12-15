@@ -2,6 +2,7 @@
 # Builds the arm64 release binaries and assembles an ad-hoc signed
 # OccluView.app bundle. Usage: build-app.sh [--no-build]
 set -euo pipefail
+umask 022
 
 build_release=1
 for arg in "$@"; do

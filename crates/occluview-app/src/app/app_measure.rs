@@ -9,6 +9,7 @@ use crate::app_settings::RulerLineAngle;
 use crate::cut::probe_section;
 use crate::measure::measure_overlay;
 use crate::measure::measure_tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
+use crate::measure::wall_probe;
 
 impl SceneContext<'_> {
     /// Advance the armed measure tool one frame; returns whether the pointer
@@ -325,7 +326,7 @@ impl SceneContext<'_> {
         if entry.id() != hit.layer_id {
             return;
         }
-        match measure_tool::probe_wall_thickness(entry, hit.triangle_index, hit.point) {
+        match wall_probe::probe_wall_thickness(entry, hit.triangle_index, hit.point) {
             Some(probe) => {
                 self.scene_ui.status_message = Some(match probe.reading {
                     ThicknessReading::Wall { thickness_mm, .. } => self.ui.locale.tr_with(

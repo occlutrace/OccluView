@@ -1,7 +1,7 @@
-//! Per-layer face marks keyed by layer id, mesh topology id and triangle count;
-//! hidden, point-cloud and empty layers are not selectable, though marks outlive hiding.
+//! Per-layer face marks keyed by layer id and mesh topology id; hidden, point-cloud
+//! and empty layers are not selectable, though marks outlive hiding.
 
-use std::collections::HashMap;
+use std::collections::{hash_map::Entry, HashMap};
 
 use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
@@ -247,8 +247,8 @@ impl FaceSelectionSet {
         self.entries
             .retain(|existing, _| existing.layer_id != key.layer_id || *existing == key);
         match self.entries.entry(key) {
-            std::collections::hash_map::Entry::Occupied(selection) => Some(selection.into_mut()),
-            std::collections::hash_map::Entry::Vacant(slot) => {
+            Entry::Occupied(selection) => Some(selection.into_mut()),
+            Entry::Vacant(slot) => {
                 let selection =
                     FaceSelectionState::empty_for_layer(entry.id(), entry.mesh.triangle_count())?;
                 Some(slot.insert(selection))

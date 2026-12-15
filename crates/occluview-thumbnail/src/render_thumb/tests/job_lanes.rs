@@ -1,10 +1,15 @@
 //! Job gate, worker deadlines, in-flight coalescing, and preflight guards.
 
+use std::fs;
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use occluview_formats::dispatch::read_opened_file_bytes_with_limit;
 use occluview_formats::{FormatError, FormatKind};
+use occluview_render::ThumbnailSpec;
 
 use crate::render_thumb::preflight::{
     FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,
@@ -103,7 +108,7 @@ fn a_timed_out_worker_keeps_its_lane_until_it_really_finishes() {
 
 #[test]
 fn file_preflight_returns_only_file_metadata_and_cache_identity() {
-    let path = fixtures::write_temp_fixture("obj", b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    let path = fixtures::write_temp_fixture("obj", fixtures::triangle_obj());
     let plan = prepare_file_thumbnail_render(&path)
         .expect("supported mesh file should produce a render plan");
     let expected_metadata = cache::thumbnail_file_metadata(&path).expect("fresh metadata");
@@ -118,7 +123,7 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
 
 #[test]
 fn stream_preflight_returns_only_format_and_cache_identity() {
-    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let bytes = fixtures::triangle_obj();
     let plan = prepare_stream_thumbnail_render(Some("obj"), bytes)
         .expect("supported thumbnail stream should produce a render plan");
     assert_eq!(
@@ -149,7 +154,7 @@ fn stream_thumbnail_format_preflight_runs_before_worker_startup() {
     ));
 
     let plan =
-        prepare_stream_thumbnail_render(Some("obj"), b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+        prepare_stream_thumbnail_render(Some("obj"), fixtures::triangle_obj())
             .expect("supported OBJ bytes should infer before worker startup");
     assert_eq!(plan.kind, FormatKind::Obj);
 }
@@ -182,7 +187,7 @@ fn thumbnail_job_gate_releases_permits_after_drop() {
 
 #[test]
 fn inflight_thumbnail_coalesces_duplicate_requests() {
-    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let bytes = fixtures::triangle_obj();
     let key = ThumbnailRequestKey::Stream {
         cache_key: cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, bytes),
         size_px: 96,
@@ -234,8 +239,33 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
 }
 
 #[test]
+fn a_finished_inflight_leader_releases_its_key_for_the_next_request() {
+    let key = ThumbnailRequestKey::Stream {
+        cache_key: cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"),
+        size_px: 97,
+        background: [0; 4],
+    };
+    let first = render_coalesced_thumbnail(key.clone(), TEST_WAIT, || {
+        ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4])
+    });
+    assert_eq!(first, ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4]));
+    let runs = Arc::new(AtomicUsize::new(0));
+    let second_runs = runs.clone();
+    let second = render_coalesced_thumbnail(key, TEST_WAIT, move || {
+        second_runs.fetch_add(1, Ordering::SeqCst);
+        ThumbnailAttempt::Bitmap(vec![5, 6, 7, 8])
+    });
+    assert_eq!(second, ThumbnailAttempt::Bitmap(vec![5, 6, 7, 8]));
+    assert_eq!(
+        runs.load(Ordering::SeqCst),
+        1,
+        "a finished leader must remove its in-flight key so the next request renders"
+    );
+}
+
+#[test]
 fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplicate_render() {
-    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let bytes = fixtures::triangle_obj();
     let key = ThumbnailRequestKey::Stream {
         cache_key: cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, bytes),
         size_px: 128,

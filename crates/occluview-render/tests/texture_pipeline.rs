@@ -79,3 +79,61 @@ fn textured_triangle_renders_checkerboard() {
          (expected both > 5 — texture sampling may be broken)"
     );
 }
+
+#[test]
+fn attached_checkerboard_is_ignored_when_texture_sampling_is_disabled() {
+    let _gpu = gpu_test_lock();
+    let mesh = textured_triangle_mesh();
+    let cam = camera_looking_at_origin();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let gpu_tex = GpuTexture::upload(
+        offscreen.renderer(),
+        offscreen.renderer().device(),
+        offscreen.renderer().queue(),
+        &checkerboard_texture(),
+    );
+
+    for uniform in [
+        GpuMeshUniform {
+            has_texture: 1,
+            show_texture: 0,
+            ..GpuMeshUniform::identity()
+        },
+        GpuMeshUniform {
+            has_texture: 0,
+            show_texture: 1,
+            ..GpuMeshUniform::identity()
+        },
+    ] {
+        let entries = [SceneDrawEntry {
+            mesh: &mesh,
+            uniform: &uniform,
+            texture: Some(&gpu_tex),
+        }];
+        let pixels = pollster::block_on(offscreen.render_scene_with_deadline(
+            &entries,
+            &cam,
+            dark_thumbnail_spec(),
+            test_render_deadline(),
+        ))
+        .expect("render scene");
+
+        let mut non_bg = 0usize;
+        let mut coloured = 0usize;
+        for px in pixels.as_chunks::<4>().0 {
+            if px[0] == 10 && px[1] == 10 && px[2] == 10 {
+                continue;
+            }
+            non_bg += 1;
+            let (r, g) = (i32::from(px[0]), i32::from(px[1]));
+            if r > g + 20 || g > r + 20 {
+                coloured += 1;
+            }
+        }
+        assert!(non_bg > 50, "untextured triangle rendered almost nothing");
+        assert_eq!(
+            coloured, 0,
+            "a disabled texture flag must not sample the attached checkerboard"
+        );
+    }
+}

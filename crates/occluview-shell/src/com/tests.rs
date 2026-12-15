@@ -1,12 +1,24 @@
 use std::sync::atomic::Ordering;
 
-use windows::core::{BOOL, GUID};
+use windows::core::{BOOL, GUID, HSTRING};
+use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::System::Com::IClassFactory;
 
 use super::{
-    OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID, OCCLUVIEW_THUMBNAIL_CLSID,
-    OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS, ThumbnailProvider, com_entry,
+    DllGetClassObject, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID,
+    OCCLUVIEW_THUMBNAIL_CLSID, OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS, ThumbnailProvider,
+    com_entry, sibling_path,
 };
+
+#[test]
+fn dll_get_class_object_clears_the_out_pointer_on_rejected_arguments() {
+    let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    let hr = DllGetClassObject(std::ptr::null(), std::ptr::null(), &mut out);
+    assert_eq!(hr, E_POINTER);
+    assert!(out.is_null());
+    let hr = DllGetClassObject(std::ptr::null(), std::ptr::null(), std::ptr::null_mut());
+    assert_eq!(hr, E_POINTER);
+}
 
 #[test]
 fn com_entry_returns_the_fallback_when_the_body_panics() {
@@ -53,4 +65,9 @@ fn thumbnail_server_lock_keeps_the_dll_loaded() {
         before,
         "LockServer(FALSE) must release the lock"
     );
+}
+
+#[test]
+fn sibling_path_returns_none_without_a_directory_separator() {
+    assert_eq!(sibling_path(&HSTRING::from("occluview.exe"), "icon.ico"), None);
 }

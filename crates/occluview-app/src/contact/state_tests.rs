@@ -1,12 +1,14 @@
 //! Tests for contact state.
 
-// Exact float comparisons are intentional: law load depths.
+// Exact float comparisons are intentional.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use occluview_core::SceneMesh;
+use occluview_contact::{ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
+use occluview_core::{SceneMesh, SceneMeshId};
 
 use crate::contact::contact_job_keys;
 use crate::contact::test_fixtures::{field, request, scene_of, slab};
+use crate::contact::worker::ContactFailure;
 use super::*;
 
 #[test]
@@ -348,5 +350,24 @@ fn clearing_an_unusable_status_without_a_reading_leaves_no_status() {
         state.status(),
         None,
         "no stored fields means no remeasure sentence"
+    );
+}
+
+#[test]
+fn closing_a_reading_closes_its_details_popover() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.toggle_details();
+    assert!(state.details_open());
+    assert!(state.close().is_some(), "the reading was open");
+    assert!(
+        !state.details_open(),
+        "closing the reading closes the details popover"
     );
 }

@@ -20,7 +20,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: package-${{ github.ref }}-${{ inputs.windows_configuration || 'release' }}
@@ -81,7 +80,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      actions: read
     env:
       OCCLUVIEW_SIGN_TIMESTAMP_URL: ${{ vars.OCCLUVIEW_SIGN_TIMESTAMP_URL }}
     steps:
@@ -189,8 +187,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $pfxPath = $env:OCCLUVIEW_SIGN_PFX_PATH
-          if (-not [string]::IsNullOrWhiteSpace($pfxPath) -and (Test-Path $pfxPath)) {
+          $pfxPath = Join-Path $env:RUNNER_TEMP "occluview-signing.pfx"
+          if (Test-Path -LiteralPath $pfxPath) {
             Remove-Item -LiteralPath $pfxPath -Force
           }
       - name: Record the shipped Explorer shell revision
@@ -392,7 +390,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/occluview-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/notary.p8"
+          rm -f "$RUNNER_TEMP/app.p12" "$RUNNER_TEMP/installer.p12" "$RUNNER_TEMP/notary.p8"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -438,13 +436,15 @@ jobs:
             printf '%s\n\n' 'A native desktop viewer for dental 3D scans.'
             printf '%s\n\n' 'Supported inputs: STL, PLY, OBJ, GLB, and OFF. Export protected scans to an unencrypted supported format using the source software.'
             printf 'Source SHA: [%s](%s/%s/commit/%s)\n\n' "$RELEASE_SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RELEASE_SOURCE_SHA"
+            shell_pin="$(python3 -c 'import json; print(json.load(open("dist/occluview-shell-revision.json", encoding="utf-8"))["summary"])')"
+            printf 'Explorer shell: %s\n\n' "$shell_pin"
             printf '%s\n' '## Downloads'
-            printf '%s\n' '- **OccluView-Windows-Setup.msi** — installs the viewer and Explorer integration.'
-            printf '%s\n' '- **OccluView-Windows-Portable.zip** — runs without installation.'
-            printf '%s\n' '- **OccluView-Linux.deb** — Debian and Ubuntu package.'
+            printf '%s\n' '- **OccluView-Windows-Setup.msi** - installs the viewer and Explorer integration.'
+            printf '%s\n' '- **OccluView-Windows-Portable.zip** - runs without installation.'
+            printf '%s\n' '- **OccluView-Linux.deb** - Debian and Ubuntu package.'
             if [[ "$MACOS_NOTARIZED" == true ]]; then
-              printf '%s\n' '- **OccluView-macOS-AppleSilicon.dmg** — signed, notarized application image.'
-              printf '%s\n' '- **OccluView-macOS-AppleSilicon.pkg** — signed, notarized installer.'
+              printf '%s\n' '- **OccluView-macOS-AppleSilicon.dmg** - signed, notarized application image.'
+              printf '%s\n' '- **OccluView-macOS-AppleSilicon.pkg** - signed, notarized installer.'
             fi
           } > dist/release-notes.md
       - name: Install release signing tools
@@ -569,7 +569,7 @@ jobs:
           (
             cd ./dist
             shopt -s nullglob
-            material=( *.sha256 *.minisig latest.json sbom-*.json occluview.pub )
+            material=( *.sha256 *.minisig latest.json sbom-*.json occluview-shell-revision.json occluview.pub )
             if [[ "${#material[@]}" -eq 0 ]]; then
               echo "No verification material was produced." >&2
               exit 1

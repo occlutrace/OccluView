@@ -1,10 +1,10 @@
 use eframe::egui;
-use glam::{Affine3A, Vec3};
+use glam::{Affine3A, Quat, Vec3};
 use occluview_core::{Camera, Mesh, Scene, SceneMesh, ScenePickHit, Vertex};
 
 use crate::sculpt::tool::SculptToolKind;
 
-use super::geometry::{sculpt_face_normal, sculpt_target};
+use super::geometry::{orient_tool_axis, sculpt_face_normal, sculpt_target};
 use super::input::{SculptRaySample, SculptTargetRaySample};
 
 #[test]
@@ -221,4 +221,24 @@ fn sculpt_face_normal_rejects_a_hit_past_the_last_triangle() -> anyhow::Result<(
 
     assert!(sculpt_face_normal(&scene, &hit, &camera, None).is_none());
     Ok(())
+}
+
+#[test]
+fn orient_tool_axis_aligns_y_with_the_projected_request() {
+    let oriented = orient_tool_axis(Quat::IDENTITY, Vec3::Z, Vec3::X + Vec3::Z);
+    let axis = oriented * Vec3::Y;
+    assert!(axis.dot(Vec3::X) > 0.9999);
+    assert!(axis.dot(Vec3::Z).abs() < 1e-5);
+}
+
+#[test]
+fn orient_tool_axis_returns_base_for_a_degenerate_request() {
+    let base = Quat::from_rotation_z(0.25);
+    assert_eq!(orient_tool_axis(base, Vec3::Z, Vec3::Z), base);
+}
+
+#[test]
+fn orient_tool_axis_returns_base_for_a_zero_normal() {
+    let base = Quat::from_rotation_z(0.25);
+    assert_eq!(orient_tool_axis(base, Vec3::ZERO, Vec3::NEG_Y), base);
 }

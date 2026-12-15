@@ -27,7 +27,7 @@ pub(crate) use session::{DabFailure, DabOutcome, SculptSession};
 /// Seconds between repeated dabs while the pointer is held still.
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 /// Refused pointer samples retained for replay during one stroke.
-pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
 /// Presses kept while no session exists; further presses are refused.
 const MAX_PENDING_SCULPT_PRESSES: usize = 64;
 
@@ -51,6 +51,7 @@ pub(crate) struct SculptTool {
     retired_preparations: Vec<thread::JoinHandle<()>>,
 }
 
+/// Pointer press queued until its layer session and worker are ready.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PendingSculptPress {
     pub(crate) layer_id: SceneMeshId,
@@ -76,7 +77,7 @@ struct PendingSculptPreparation {
     thread: thread::JoinHandle<()>,
 }
 
-/// Whether a layer is a visible triangle mesh a sculpt session can prepare.
+/// Whether a layer is a visible triangle mesh.
 pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
@@ -299,6 +300,7 @@ pub(crate) struct StrokeState {
     pub(crate) retained_samples: VecDeque<RetainedSculptSample>,
 }
 
+/// One refused pointer sample retained for replay.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RetainedSculptSample {
     pub(crate) step: BrushRayStep,
@@ -311,17 +313,9 @@ impl StrokeState {
     /// Returns `false` when the queue is full and the sample is dropped.
     pub(crate) fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
         if let Some(previous) = self.retained_samples.back_mut() {
-            let both_travel = !previous.step.hold && !sample.step.hold;
-            let same_stationary_ray = previous.step.hold
-                && sample.step.hold
-                && crate::sculpt::worker::same_ray(&previous.step, &sample.step);
             if !previous.break_before
                 && !sample.break_before
-                && crate::sculpt::worker::same_brush_and_clip(
-                    &previous.step,
-                    &sample.step,
-                )
-                && (both_travel || same_stationary_ray)
+                && crate::sculpt::worker::ray_samples_coalesce(&previous.step, &sample.step)
             {
                 let input_pointer = sample.pointer;
                 *previous = sample;
@@ -345,3 +339,6 @@ mod catalog_tests;
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod session_tests;
+
+#[cfg(test)]
+mod tests;

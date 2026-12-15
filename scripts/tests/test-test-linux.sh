@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for scripts/test-linux.sh: the Vulkan runtime directory is
+# Test for scripts/test-linux.sh: the Vulkan runtime directory is
 # private and removed when the script exits.
 # Usage: bash scripts/tests/test-test-linux.sh
 set -euo pipefail

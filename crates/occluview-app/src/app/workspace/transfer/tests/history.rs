@@ -9,7 +9,7 @@ use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 
-use super::{app_with_layer, move_to_new_scene, reserved_destination};
+use super::{app_with_layer, move_to_new_scene, reserved_destination, scene, scene_mut};
 
 #[test]
 fn transfer_undo_keeps_previously_committed_scene_history() {
@@ -64,23 +64,13 @@ fn transfer_undo_keeps_previously_committed_scene_history() {
 fn undo_preserves_a_touched_auto_created_destination_for_redo() {
     let (mut app, source, layer_id, _) = app_with_layer();
     let destination = move_to_new_scene(&mut app, source, layer_id);
-    let destination_scene = app
-        .workspace
-        .scenes
-        .iter_mut()
-        .find(|scene| scene.key == destination)
-        .unwrap();
+    let destination_scene = scene_mut(&mut app, destination);
     destination_scene.name = "Edited destination".to_owned();
     destination_scene.preserve_on_transfer_undo = true;
 
     app.navigate_workspace_history(destination, HistoryDirection::Undo)
         .unwrap();
-    let retained = app
-        .workspace
-        .scenes
-        .iter()
-        .find(|scene| scene.key == destination)
-        .unwrap();
+    let retained = scene(&app, destination);
     assert_eq!(retained.name, "Edited destination");
     assert!(retained.preserve_on_transfer_undo);
     assert!(retained
@@ -94,12 +84,7 @@ fn undo_preserves_a_touched_auto_created_destination_for_redo() {
     app.navigate_workspace_history(source, HistoryDirection::Redo)
         .unwrap();
     assert_eq!(app.workspace.scenes.len(), 2);
-    let retained = app
-        .workspace
-        .scenes
-        .iter()
-        .find(|scene| scene.key == destination)
-        .unwrap();
+    let retained = scene(&app, destination);
     assert_eq!(retained.name, "Edited destination");
     assert_eq!(
         retained.document.scene.as_ref().unwrap().meshes()[0].id(),
@@ -130,12 +115,7 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
         .unwrap();
 
     assert_eq!(app.workspace.scenes.len(), 2);
-    let retained = app
-        .workspace
-        .scenes
-        .iter()
-        .find(|scene| scene.key == destination)
-        .unwrap();
+    let retained = scene(&app, destination);
     assert!(retained
         .document
         .scene
@@ -159,17 +139,7 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 
     app.navigate_workspace_history(destination, HistoryDirection::Redo)
         .unwrap();
-    let destination_scene = app
-        .workspace
-        .scenes
-        .iter()
-        .find(|scene| scene.key == destination)
-        .unwrap()
-        .document
-        .scene
-        .as_ref()
-        .unwrap()
-        .clone();
+    let destination_scene = scene(&app, destination).document.scene.as_ref().unwrap().clone();
     assert!(destination_scene
         .meshes()
         .iter()
@@ -185,55 +155,33 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     let (mut app, source, layer_id, original_mesh) = app_with_layer();
     let destination = move_to_new_scene(&mut app, source, layer_id);
-    let layer = app
-        .workspace
-        .scenes
-        .iter()
-        .find(|scene| scene.key == destination)
-        .unwrap()
+    let layer = scene(&app, destination)
         .document
         .scene
         .as_ref()
         .unwrap()
         .meshes()[0]
         .clone();
-    let token = app
-        .workspace
-        .scenes
-        .iter_mut()
-        .find(|scene| scene.key == destination)
-        .unwrap()
+    let token = scene_mut(&mut app, destination)
         .document
         .edit_mode
         .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
         .unwrap();
     let changed_mesh = Arc::new(Mesh::empty());
-    app.workspace
-        .scenes
-        .iter_mut()
-        .find(|scene| scene.key == destination)
-        .unwrap()
+    scene_mut(&mut app, destination)
         .document
         .live_scene_mut()
         .unwrap()
         .meshes_mut()[0]
         .mesh = Arc::clone(&changed_mesh);
     assert_eq!(
-        app.workspace
-            .scenes
-            .iter_mut()
-            .find(|scene| scene.key == destination)
-            .unwrap()
+        scene_mut(&mut app, destination)
             .document
             .edit_mode
             .finish_layer_edit_success(token),
         BusyFinish::Applied
     );
-    app.workspace
-        .scenes
-        .iter_mut()
-        .find(|scene| scene.key == destination)
-        .unwrap()
+    scene_mut(&mut app, destination)
         .document
         .edit_mode
         .finish_edit_session();
@@ -241,11 +189,7 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     app.navigate_workspace_history(destination, HistoryDirection::Undo)
         .unwrap();
     assert!(Arc::ptr_eq(
-        &app.workspace
-            .scenes
-            .iter()
-            .find(|scene| scene.key == destination)
-            .unwrap()
+        &scene(&app, destination)
             .document
             .scene
             .as_ref()
@@ -257,12 +201,7 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     app.navigate_workspace_history(destination, HistoryDirection::Undo)
         .unwrap();
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert!(app
-        .workspace
-        .scenes
-        .iter()
-        .find(|scene| scene.key == destination)
-        .unwrap()
+    assert!(scene(&app, destination)
         .document
         .scene
         .as_ref()
@@ -275,11 +214,7 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     assert_eq!(app.workspace.scenes.len(), 2);
     assert_eq!(app.workspace.scenes[1].key, destination);
     assert_eq!(
-        app.workspace
-            .scenes
-            .iter()
-            .find(|scene| scene.key == destination)
-            .unwrap()
+        scene(&app, destination)
             .document
             .scene
             .as_ref()
@@ -289,11 +224,7 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
         layer_id
     );
     assert!(Arc::ptr_eq(
-        &app.workspace
-            .scenes
-            .iter()
-            .find(|scene| scene.key == destination)
-            .unwrap()
+        &scene(&app, destination)
             .document
             .scene
             .as_ref()
@@ -305,11 +236,7 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     app.navigate_workspace_history(destination, HistoryDirection::Redo)
         .unwrap();
     assert!(Arc::ptr_eq(
-        &app.workspace
-            .scenes
-            .iter()
-            .find(|scene| scene.key == destination)
-            .unwrap()
+        &scene(&app, destination)
             .document
             .scene
             .as_ref()
@@ -333,6 +260,38 @@ fn edit_checkpoint_in_either_participant_blocks_linked_undo() {
 
     assert!(app
         .navigate_workspace_history(source, HistoryDirection::Undo)
+        .is_err());
+    assert_eq!(app.workspace.scenes.len(), 2);
+    assert_eq!(
+        app.workspace
+            .history
+            .borrow()
+            .top_step(Some(source), HistoryDirection::Undo)
+            .unwrap()
+            .kind,
+        HistoryStepKind::Transfer
+    );
+    assert!(app
+        .workspace
+        .history
+        .borrow_mut()
+        .cancel_edit_checkpoint(checkpoint)
+        .is_some());
+}
+
+#[test]
+fn edit_checkpoint_in_source_scene_blocks_linked_undo_from_destination() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    let destination = move_to_new_scene(&mut app, source, layer_id);
+    let checkpoint = app
+        .workspace
+        .history
+        .borrow_mut()
+        .begin_edit_checkpoint(Some(source), Scene::new(), 1)
+        .unwrap();
+
+    assert!(app
+        .navigate_workspace_history(destination, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
     assert_eq!(

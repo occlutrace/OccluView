@@ -1,6 +1,7 @@
 //! Render failures shared by the viewport, preview and thumbnail paths.
 
 use std::time::Duration;
+
 use thiserror::Error;
 
 /// GPU surface, readback, and adapter failures.
@@ -10,8 +11,8 @@ pub enum RenderError {
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
-    /// A GPU readback missed its deadline; retryable under load.
-    #[error("offscreen GPU readback timed out after {timeout:?}")]
+    /// A GPU readback missed its deadline.
+    #[error("offscreen GPU readback timed out (requested wait {timeout:?})")]
     ReadbackTimeout {
         /// Requested wait, not elapsed time; `ZERO` for an absolute deadline or a zero wait.
         timeout: Duration,
@@ -43,5 +44,11 @@ mod tests {
                 "operator message names an internal crate: {message:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_zero_requested_wait_does_not_claim_an_elapsed_duration() {
+        let message = RenderError::ReadbackTimeout { timeout: Duration::ZERO }.to_string();
+        assert!(!message.contains("after 0"), "{message}");
     }
 }

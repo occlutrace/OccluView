@@ -110,7 +110,6 @@ impl SceneContext<'_> {
                 } else if pointer_over_viewport {
                     render_contextual_hint(
                         ui,
-                        rect,
                         ContextualHint {
                             context: self.interaction_hint_context(),
                             scroll_behavior: self.persistence.settings.scroll_behavior,

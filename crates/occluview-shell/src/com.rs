@@ -17,14 +17,19 @@
     missing_docs
 )]
 
+use std::ffi::c_void;
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
-use windows::core::{HSTRING, IUnknown, Interface, GUID, HRESULT};
+use windows::core::{Error, HSTRING, IUnknown, Interface, GUID, HRESULT};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::UI::Shell::{IShellItem, SIGDN_FILESYSPATH};
 
 mod app_launch;
 mod dib;
@@ -45,15 +50,18 @@ pub(crate) const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0
 pub(crate) const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
 
 const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3045);
+
 const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3046);
 
 /// Largest edge in pixels that a thumbnail or preview frame may render.
 pub(in crate::com) const MAX_OFFSCREEN_EDGE: u32 = 2048;
 
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
+
 static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
 
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
+
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 
 fn spawn_renderer_warmup(class: &GUID) {
@@ -84,6 +92,19 @@ fn path_extension(path: &Path) -> Option<String> {
         .filter(|ext| !ext.is_empty())
 }
 
+fn shell_item_path(item: &IShellItem) -> windows::core::Result<PathBuf> {
+    // SAFETY: `GetDisplayName` returns a CoTaskMem UTF-16 path; copy before freeing.
+    let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
+    if path_ptr.is_null() {
+        return Err(e_fail());
+    }
+    // SAFETY: GetDisplayName returned a live NUL-terminated path; copy it.
+    let path = OsString::from_wide(unsafe { path_ptr.as_wide() });
+    // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
+    unsafe { CoTaskMemFree(Some(path_ptr.as_ptr().cast())) };
+    Ok(PathBuf::from(path))
+}
+
 /// Replace the final component of path with filename; None without a backslash.
 pub(crate) fn sibling_path(path: &HSTRING, filename: &str) -> Option<HSTRING> {
     let wide: &[u16] = path;
@@ -103,21 +124,21 @@ fn lock_server(flock: bool) {
     }
 }
 
-fn e_fail() -> windows::core::Error {
-    windows::core::Error::from_hresult(E_FAIL)
+fn e_fail() -> Error {
+    Error::from_hresult(E_FAIL)
 }
 
-fn e_pointer() -> windows::core::Error {
-    windows::core::Error::from_hresult(E_POINTER)
+fn e_pointer() -> Error {
+    Error::from_hresult(E_POINTER)
 }
 
-fn e_notimpl() -> windows::core::Error {
-    windows::core::Error::from_hresult(E_NOTIMPL)
+fn e_notimpl() -> Error {
+    Error::from_hresult(E_NOTIMPL)
 }
 
 /// `S_FALSE` as an error, the non-fatal "not handled" status.
-fn s_false() -> windows::core::Error {
-    windows::core::Error::from_hresult(S_FALSE)
+fn s_false() -> Error {
+    Error::from_hresult(S_FALSE)
 }
 
 /// Run a COM entry body, turning a panic into `fallback`; a panic through the vtable aborts.
@@ -136,15 +157,20 @@ pub(crate) fn com_entry<T>(
 /// `CLASS_E_CLASSNOTAVAILABLE` otherwise, `E_POINTER` for null arguments, `E_FAIL` on panic.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
-    rclsid: *const std::ffi::c_void,
-    riid: *const std::ffi::c_void,
-    ppv: *mut *mut std::ffi::c_void,
+    rclsid: *const c_void,
+    riid: *const c_void,
+    ppv: *mut *mut c_void,
 ) -> HRESULT {
     com_entry(
         "DllGetClassObject",
         || E_FAIL,
         || {
-            if ppv.is_null() || riid.is_null() || rclsid.is_null() {
+            if ppv.is_null() {
+                return E_POINTER;
+            }
+            // SAFETY: ppv is a caller-provided out-pointer.
+            unsafe { *ppv = std::ptr::null_mut() };
+            if riid.is_null() || rclsid.is_null() {
                 return E_POINTER;
             }
             // SAFETY: `rclsid` points to a GUID supplied by COM.

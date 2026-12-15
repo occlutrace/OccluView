@@ -5,9 +5,9 @@ use std::mem::size_of;
 use std::sync::mpsc;
 
 use glam::DVec3;
-use occluview_geometry::stamp_weight;
+use occluview_geometry::{stamp_weight, TipStamp};
 
-use super::{SculptBrushUniform, SculptTipStamp};
+use super::SculptBrushUniform;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -35,37 +35,37 @@ fn gpu_sculpt_feedback_field_matches_the_kernel_field() {
 }
 
 fn field_probes(brush: SculptBrushUniform) -> [FieldProbe; 12] {
-    let mut zero_radius = field_probe(SculptTipStamp::Ball, [0.0; 3], [0.0; 3], brush);
+    let mut zero_radius = field_probe(TipStamp::Ball, [0.0; 3], [0.0; 3], brush);
     zero_radius.offset_radius[3] = 0.0;
     let mut sub_tenth_mm_radius =
-        field_probe(SculptTipStamp::Ball, [0.000_075, 0.0, 0.0], [0.0; 3], brush);
+        field_probe(TipStamp::Ball, [0.000_075, 0.0, 0.0], [0.0; 3], brush);
     sub_tenth_mm_radius.offset_radius[3] = 0.000_05;
     [
-        field_probe(SculptTipStamp::Ball, [0.0, 0.0, 0.0], [0.0; 3], brush),
-        field_probe(SculptTipStamp::Ball, [0.4, 0.0, 0.0], [0.0; 3], brush),
-        field_probe(SculptTipStamp::Ball, [0.9, 0.0, 0.0], [0.0; 3], brush),
+        field_probe(TipStamp::Ball, [0.0, 0.0, 0.0], [0.0; 3], brush),
+        field_probe(TipStamp::Ball, [0.4, 0.0, 0.0], [0.0; 3], brush),
+        field_probe(TipStamp::Ball, [0.9, 0.0, 0.0], [0.0; 3], brush),
         field_probe(
-            SculptTipStamp::Knife,
+            TipStamp::Knife,
             [0.6, 0.0, 0.0],
             [1.0, 0.0, 0.0],
             brush,
         ),
         field_probe(
-            SculptTipStamp::Knife,
+            TipStamp::Knife,
             [0.0, 0.5, 0.0],
             [1.0, 0.0, 0.0],
             brush,
         ),
         field_probe(
-            SculptTipStamp::Knife,
+            TipStamp::Knife,
             [0.0, 0.57, 0.0],
             [1.0, 0.0, 0.0],
             brush,
         ),
-        field_probe(SculptTipStamp::Knife, [0.0, 0.6, 0.0], [0.0; 3], brush),
-        field_probe(SculptTipStamp::Cylinder, [0.7, 0.0, 0.0], [0.0; 3], brush),
-        field_probe(SculptTipStamp::Cylinder, [0.9, 0.0, 0.0], [0.0; 3], brush),
-        field_probe(SculptTipStamp::Cylinder, [1.0, 0.0, 0.0], [0.0; 3], brush),
+        field_probe(TipStamp::Knife, [0.0, 0.6, 0.0], [0.0; 3], brush),
+        field_probe(TipStamp::Cylinder, [0.7, 0.0, 0.0], [0.0; 3], brush),
+        field_probe(TipStamp::Cylinder, [0.9, 0.0, 0.0], [0.0; 3], brush),
+        field_probe(TipStamp::Cylinder, [1.0, 0.0, 0.0], [0.0; 3], brush),
         zero_radius,
         sub_tenth_mm_radius,
     ]
@@ -163,7 +163,9 @@ fn gpu_field_values(renderer: &crate::Renderer, probes: &[FieldProbe]) -> Vec<f3
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
-    let _ = device.poll(wgpu::PollType::wait_indefinitely());
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("GPU field probe poll");
     receiver
         .recv()
         .expect("GPU map callback")
@@ -177,7 +179,6 @@ fn gpu_field_values(renderer: &crate::Renderer, probes: &[FieldProbe]) -> Vec<f3
     actual
 }
 
-#[allow(clippy::expect_used)]
 fn field_probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
     let source = format!(
         "{}\n{}",
@@ -221,7 +222,7 @@ fn assert_field_values(probes: &[FieldProbe], actual: &[f32]) {
         );
         let axis = axis.is_finite().then_some(axis);
         let expected = stamp_weight(
-            SculptTipStamp::from_u32(probe.tip).expect("known tip tag"),
+            TipStamp::from_u32(probe.tip).expect("known tip tag"),
             offset,
             offset.length(),
             axis,
@@ -235,7 +236,7 @@ fn assert_field_values(probes: &[FieldProbe], actual: &[f32]) {
 }
 
 fn field_probe(
-    tip: SculptTipStamp,
+    tip: TipStamp,
     offset: [f32; 3],
     axis: [f32; 3],
     brush: SculptBrushUniform,

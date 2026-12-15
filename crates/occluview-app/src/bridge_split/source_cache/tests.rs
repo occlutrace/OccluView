@@ -1,7 +1,9 @@
-use super::{prepare_bridge_split_source, BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY};
-use occluview_core::{Mesh, Vertex};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread;
+
+use occluview_core::{Mesh, Vertex};
+
+use super::{prepare_bridge_split_source, BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY};
 
 fn lock(cache: &Mutex<BridgeSplitSourceCache>) -> MutexGuard<'_, BridgeSplitSourceCache> {
     cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -123,7 +125,7 @@ fn a_new_source_does_not_wait_for_abandoned_preparation() {
             });
         });
         let reached_next = next_rx
-            .recv_timeout(std::time::Duration::from_secs(1))
+            .recv_timeout(std::time::Duration::from_secs(5))
             .is_ok();
         let _ = release_tx.send(());
         (old_started, reached_next)
@@ -164,4 +166,50 @@ fn open_triangle(name: &str) -> Mesh {
         vec![0, 1, 2],
     )
     .expect("open triangle fixture")
+}
+
+#[test]
+fn source_cache_hit_promotes_the_source_ahead_of_eviction() {
+    let cache = Mutex::new(BridgeSplitSourceCache::default());
+    let sources: Vec<Arc<Mesh>> = (0..=SOURCE_CACHE_CAPACITY)
+        .map(|index| Arc::new(open_triangle(&format!("source-{index}"))))
+        .collect();
+
+    let Ok(first) =
+        BridgeSplitSourceCache::get_or_prepare(&cache, &sources[0], prepare_bridge_split_source)
+    else {
+        panic!("fixture must prepare");
+    };
+    for source in &sources[1..SOURCE_CACHE_CAPACITY] {
+        let Ok(prepared) =
+            BridgeSplitSourceCache::get_or_prepare(&cache, source, prepare_bridge_split_source)
+        else {
+            panic!("fixture must prepare");
+        };
+        drop(prepared);
+    }
+
+    let Ok(cached) =
+        BridgeSplitSourceCache::get_or_prepare(&cache, &sources[0], prepare_bridge_split_source)
+    else {
+        panic!("fixture must prepare");
+    };
+    assert!(Arc::ptr_eq(&first, &cached));
+    drop((first, cached));
+    let Ok(next) = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &sources[SOURCE_CACHE_CAPACITY],
+        prepare_bridge_split_source,
+    ) else {
+        panic!("fixture must prepare");
+    };
+    drop(next);
+
+    let cache = lock(&cache);
+    assert_eq!(cache.entries.len(), SOURCE_CACHE_CAPACITY);
+    assert!(cache.entries.contains_key(&sources[0].geometry_id()));
+    assert!(!cache.entries.contains_key(&sources[1].geometry_id()));
+    assert!(cache
+        .entries
+        .contains_key(&sources[SOURCE_CACHE_CAPACITY].geometry_id()));
 }

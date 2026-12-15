@@ -4,16 +4,18 @@ use occluview_formats::FormatError;
 use occluview_render::ThumbnailSpec;
 
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
+use crate::ThumbnailError;
 
+use super::concurrency::ThumbnailJobOutcome;
 use super::fallback::placeholder_kind_for_error;
-use super::{ThumbnailError, ThumbnailJobOutcome};
+use super::request::ThumbnailRenderRequest;
 
 /// Result of one request; a transient failure is never cached.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ThumbnailAttempt {
     /// RGBA8 pixels of one square image, rows top to bottom.
     Bitmap(Vec<u8>),
-    /// No verdict inside the budget; the caller reports a failure for this request.
+    /// No cacheable verdict; the caller reports a failure for this request.
     TransientFailure,
 }
 
@@ -30,7 +32,7 @@ impl ThumbnailAttempt {
 
 pub(super) fn thumbnail_attempt_for_worker_outcome(
     outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
-    request: super::ThumbnailRenderRequest,
+    request: ThumbnailRenderRequest,
     source: &'static str,
 ) -> ThumbnailAttempt {
     let timeout = request.response_timeout();

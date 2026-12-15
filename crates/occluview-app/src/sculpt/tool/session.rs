@@ -38,10 +38,12 @@ pub(crate) struct SculptSession {
 pub(crate) enum DabFailure {
     /// The shadow lock was poisoned; the live geometry is unreadable.
     ShadowPoisoned,
+    /// The shadow and kernel shapes differ, or the topology delta does not match the shadow.
     ShadowShapeMismatch {
         shadow_count: usize,
         live_count: usize,
     },
+    /// A moved vertex id is at or past the kernel vertex count.
     InvalidVertexIndex {
         vertex_id: usize,
         vertex_count: usize,
@@ -51,9 +53,13 @@ pub(crate) enum DabFailure {
 /// One dab's result: published vertex and triangle changes, or a terminal failure.
 #[derive(Default)]
 pub(crate) struct DabOutcome {
+    /// Vertex ids whose shadow positions or normals were written.
     pub(crate) touched: Vec<usize>,
+    /// Triangle ids the kernel marked dirty.
     pub(crate) dirty_triangles: Vec<usize>,
+    /// Appended vertices and changed faces when the dab changed topology.
     pub(crate) topology_delta: Option<SculptTopologyDelta>,
+    /// Terminal failure; on `Some`, no geometry was published.
     pub(crate) failure: Option<DabFailure>,
 }
 
@@ -119,7 +125,7 @@ impl SculptSession {
     }
 
     /// Apply one ray step; `None` means the stop flag fired and the session must be discarded.
-    pub(crate) fn apply_ray_step_cancellable(
+    pub(in crate::sculpt) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
         elapsed_ms: f64,
@@ -184,7 +190,7 @@ impl SculptSession {
         let shadow = self.shadow.read().map_err(|_| DabFailure::ShadowPoisoned)?;
         let shadow_count = shadow.len();
         let live_count = self.session.vertices().len();
-        if shadow_count != live_count || self.base_mesh.vertices().len() != live_count {
+        if shadow_count != live_count {
             return Err(DabFailure::ShadowShapeMismatch {
                 shadow_count,
                 live_count,
@@ -195,7 +201,7 @@ impl SculptSession {
             .map(Arc::new)
             .ok_or(DabFailure::ShadowShapeMismatch {
                 shadow_count,
-                live_count: self.base_mesh.vertices().len(),
+                live_count,
             })
     }
 

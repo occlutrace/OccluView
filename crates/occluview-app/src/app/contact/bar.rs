@@ -3,9 +3,10 @@
 use eframe::egui;
 use occluview_contact::{ContactScale, LOAD_MAX_MM, LOAD_MIN_MM};
 
-use super::super::SceneContext;
+use super::SceneContext;
 use super::details::DetailsContent;
 use super::status_hint_key;
+use crate::app::workspace::id::SceneKey;
 use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
@@ -15,11 +16,11 @@ const BAR_HEIGHT: f32 = 42.0;
 const BAR_TOP_INSET: f32 = 10.0;
 const LEGEND_HEIGHT: f32 = 10.0;
 const LEGEND_LABEL_HEIGHT: f32 = 11.0;
-/// Narrowest ramp that can show both end labels without them meeting.
+/// Width below which the ramp paints no end labels.
 const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
 pub(super) const LEGEND_MIN_WIDTH: f32 = 100.0;
 const LEGEND_MAX_WIDTH: f32 = 260.0;
-/// Samples along the ramp; 96 keeps band edges off a visible step.
+/// Cells painted along the ramp.
 const LEGEND_STEPS: usize = 96;
 const MODE_BUTTON_WIDTH: f32 = 88.0;
 const SLIDER_WIDTH: f32 = 196.0;
@@ -43,7 +44,6 @@ struct ContactBarRequest {
     close: bool,
     mode: Option<ContactMode>,
     load_mm: Option<f64>,
-    flatten: Option<bool>,
     retry: bool,
     open_details: bool,
 }
@@ -135,6 +135,7 @@ impl SceneContext<'_> {
         hovered
     }
 
+    /// Rect the bar occupies at this viewport, clear of the Layers panel.
     pub(in crate::app) fn scene_contact_bar_rect(
         &self,
         ctx: &egui::Context,
@@ -162,10 +163,6 @@ impl SceneContext<'_> {
         let load_changed = request.load_mm.is_some_and(|mm| self.tools.contacts.set_load_mm(mm));
         if mode_changed || load_changed {
             self.mark_scene_materials_changed();
-        }
-        // Changing the patch rule requires a new measurement.
-        if let Some(next) = request.flatten {
-            self.set_contacts_flatten_patches(next);
         }
         if request.retry {
             self.tools.contacts.forget_failure();
@@ -271,49 +268,63 @@ fn paint_strip(
         ui.scope_builder(egui::UiBuilder::new().max_rect(actions_rect), |ui| {
             ui.set_width(actions_width);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (close_rect, close_response) = ui.allocate_exact_size(
-                    egui::vec2(CLOSE_BUTTON_WIDTH, CHIP_HEIGHT),
-                    egui::Sense::click(),
-                );
-                crate::ui::accessibility::button(
-                    &close_response,
-                    &locale.tr(crate::i18n::message_id!("contact-close-hint")),
-                    true,
-                    None,
-                );
-                crate::ui::icons::paint(
-                    ui.painter(),
-                    close_rect.shrink(5.0),
-                    AppIcon::Close,
-                    if close_response.hovered() {
-                        ui_theme::ThemeTokens::from_ui(ui).accent()
-                    } else {
-                        ui_theme::ThemeTokens::from_ui(ui).text_weak()
-                    },
-                );
-                if close_response
-                    .on_hover_text(locale.tr(crate::i18n::message_id!("contact-close-hint")))
-                    .clicked()
-                {
-                    request.close = true;
-                }
+                paint_close_control(ui, locale, request);
                 paint_details_toggle(ui, locale, view.details_open, request);
-                if view.refused
-                    && crate::ui::chip::chip(
-                        ui,
-                        78.0,
-                        None,
-                        &locale.tr(crate::i18n::message_id!("contact-retry")),
-                        !view.busy,
-                        false,
-                    )
-                    .clicked()
-                {
+                if view.refused && paint_retry_chip(ui, locale, !view.busy) {
                     request.retry = true;
                 }
             });
         });
     });
+}
+
+fn paint_close_control(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    request: &mut ContactBarRequest,
+) {
+    let (close_rect, close_response) = ui.allocate_exact_size(
+        egui::vec2(CLOSE_BUTTON_WIDTH, CHIP_HEIGHT),
+        egui::Sense::click(),
+    );
+    crate::ui::accessibility::button(
+        &close_response,
+        &locale.tr(crate::i18n::message_id!("contact-close-hint")),
+        true,
+        None,
+    );
+    crate::ui::icons::paint(
+        ui.painter(),
+        close_rect.shrink(5.0),
+        AppIcon::Close,
+        if close_response.hovered() {
+            ui_theme::ThemeTokens::from_ui(ui).accent()
+        } else {
+            ui_theme::ThemeTokens::from_ui(ui).text_weak()
+        },
+    );
+    if close_response
+        .on_hover_text(locale.tr(crate::i18n::message_id!("contact-close-hint")))
+        .clicked()
+    {
+        request.close = true;
+    }
+}
+
+fn paint_retry_chip(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    enabled: bool,
+) -> bool {
+    crate::ui::chip::chip(
+        ui,
+        78.0,
+        None,
+        &locale.tr(crate::i18n::message_id!("contact-retry")),
+        enabled,
+        false,
+    )
+    .clicked()
 }
 
 /// Width the legend may take before it crowds the depth slider and pinned actions.
@@ -496,7 +507,6 @@ fn paint_legend(
     );
     response.on_hover_text(format!("{gap_label}\n{penetration_label}"));
     let ramp = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), LEGEND_HEIGHT));
-    let rect = ramp;
     let painter = ui.painter();
     #[allow(clippy::cast_precision_loss)]
     let steps = LEGEND_STEPS as f32;
@@ -506,8 +516,8 @@ fn paint_legend(
         let signed = f64::from(fraction).mul_add(deepest - far, far);
         let [red, green, blue, alpha] = scale.color_at(signed);
         let cell = egui::Rect::from_min_size(
-            egui::pos2(rect.left() + fraction * rect.width(), rect.top()),
-            egui::vec2(rect.width() / steps + 1.0, rect.height()),
+            egui::pos2(ramp.left() + fraction * ramp.width(), ramp.top()),
+            egui::vec2(ramp.width() / steps + 1.0, ramp.height()),
         );
         painter.rect_filled(cell, 0.0, ui_theme::ThemeTokens::from_ui(ui).panel_fill());
         painter.rect_filled(
@@ -517,7 +527,7 @@ fn paint_legend(
         );
     }
     painter.rect_stroke(
-        rect,
+        ramp,
         2.0,
         egui::Stroke::new(1.0, ui_theme::ThemeTokens::from_ui(ui).hairline()),
         egui::StrokeKind::Inside,
@@ -544,9 +554,10 @@ fn paint_legend(
     );
 }
 
+/// Occupied rect the strip published in egui temp memory, if it painted.
 pub(in crate::app) fn occupied_contact_bar_rect(
     ctx: &egui::Context,
-    scene_key: super::super::workspace::id::SceneKey,
+    scene_key: SceneKey,
 ) -> Option<egui::Rect> {
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_bar_occupied_rect", scene_key))))
 }

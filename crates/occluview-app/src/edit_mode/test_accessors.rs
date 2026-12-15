@@ -22,13 +22,13 @@ impl EditModeController {
         self.select_face_hit_with_mode(scene, hit, false)
     }
 
-    pub(crate) fn selected_face_count(&self) -> usize {
+    pub(in crate::edit_mode) fn selected_face_count(&self) -> usize {
         self.active_layer_id
             .and_then(|layer_id| self.selections.selection_for_layer(layer_id))
             .map_or(0, |selection| selection.selected_count())
     }
 
-    pub(crate) fn clear_face_selection(&mut self) -> bool {
+    pub(in crate::edit_mode) fn clear_face_selection(&mut self) -> bool {
         self.selections.clear_layer(self.active_layer_id)
     }
 
@@ -36,19 +36,19 @@ impl EditModeController {
         self.selections.select_all_layer(self.active_layer_id)
     }
 
-    pub(crate) fn invert_face_selection(&mut self) -> bool {
+    pub(in crate::edit_mode) fn invert_face_selection(&mut self) -> bool {
         self.selections.invert_layer(self.active_layer_id)
     }
 
-    pub(crate) fn total_selected_face_count(&self) -> usize {
+    pub(in crate::edit_mode) fn total_selected_face_count(&self) -> usize {
         self.selections.total_selected_face_count()
     }
 
-    pub(crate) fn total_selected_layer_count(&self) -> usize {
+    pub(in crate::edit_mode) fn total_selected_layer_count(&self) -> usize {
         self.selections.total_selected_layer_count()
     }
 
-    pub(crate) fn visible_selections<'a>(
+    pub(in crate::edit_mode) fn visible_selections<'a>(
         &'a self,
         scene: &'a Scene,
     ) -> impl Iterator<Item = &'a super::face_selection::FaceSelectionState> + 'a {

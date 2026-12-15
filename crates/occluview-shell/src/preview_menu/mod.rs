@@ -2,11 +2,9 @@
 
 mod icons;
 
-#[cfg(test)]
-mod dib;
-
 pub(crate) use icons::PreviewMenuIcon;
 
+/// Actionable command in the preview context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuCommand {
     Open,
@@ -62,12 +60,14 @@ const MENU_COMMANDS: [PreviewMenuCommand; 3] = [
     PreviewMenuCommand::ToggleWireframe,
 ];
 
+/// Preview context-menu entry: a command or a separator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuEntry {
     Separator,
     Command(PreviewMenuCommand),
 }
 
+/// Menu entries in display order.
 pub(crate) const PREVIEW_MENU_LAYOUT: &[PreviewMenuEntry] = &[
     PreviewMenuEntry::Command(PreviewMenuCommand::Open),
     PreviewMenuEntry::Separator,
@@ -87,5 +87,28 @@ mod tests {
         for command in MENU_COMMANDS {
             assert_eq!(PreviewMenuCommand::from_id(command.id()), Some(command));
         }
+    }
+
+    #[test]
+    fn layout_commands_resolve_and_have_unique_ids() {
+        let mut ids = Vec::new();
+        for entry in PREVIEW_MENU_LAYOUT {
+            if let PreviewMenuEntry::Command(command) = entry {
+                assert!(!ids.contains(&command.id()));
+                ids.push(command.id());
+                assert_eq!(PreviewMenuCommand::from_id(command.id()), Some(*command));
+            }
+        }
+        assert_eq!(ids.len(), MENU_COMMANDS.len());
+    }
+
+    #[test]
+    fn open_is_default_and_wireframe_is_the_only_checkable_command() {
+        assert!(PreviewMenuCommand::Open.is_default());
+        assert!(!PreviewMenuCommand::FitView.is_default());
+        assert!(!PreviewMenuCommand::ToggleWireframe.is_default());
+        assert!(PreviewMenuCommand::ToggleWireframe.is_checkable());
+        assert!(!PreviewMenuCommand::Open.is_checkable());
+        assert!(!PreviewMenuCommand::FitView.is_checkable());
     }
 }

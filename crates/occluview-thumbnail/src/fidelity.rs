@@ -2,16 +2,16 @@
 
 use occluview_formats::{FormatKind, probe};
 
-/// Largest STL the preview reads whole.
+/// Preview STL cutoff, in bytes.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
-/// Cutoff for every other format.
+/// Preview full-parse cutoff for all formats except STL, in bytes.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
-/// Largest file the thumbnail path reads at full fidelity, in bytes; one cutoff for every format.
+/// Thumbnail full-parse cutoff for all formats, in bytes.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
-/// Largest file read at full fidelity for `kind`, in bytes.
+/// Full-parse cutoff in bytes for `kind`.
 #[must_use]
 pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     match kind {
@@ -40,20 +40,26 @@ mod tests {
         FormatKind::Off,
     ];
 
+    fn variant_index(kind: FormatKind) -> usize {
+        match kind {
+            FormatKind::Stl => 0,
+            FormatKind::Ply => 1,
+            FormatKind::Obj => 2,
+            FormatKind::Gltf => 3,
+            FormatKind::Threemf => 4,
+            FormatKind::Off => 5,
+        }
+    }
+
     #[test]
     fn every_kind_table_covers_every_variant() {
-        let every_kind = EVERY_KIND;
-        assert_eq!(every_kind.len(), 6);
-        for kind in [
-            FormatKind::Stl,
-            FormatKind::Ply,
-            FormatKind::Obj,
-            FormatKind::Gltf,
-            FormatKind::Threemf,
-            FormatKind::Off,
-        ] {
-            assert!(every_kind.contains(&kind), "{kind:?}");
+        let mut seen = [false; 6];
+        for kind in EVERY_KIND {
+            let index = variant_index(kind);
+            assert!(!seen[index], "duplicate kind {kind:?}");
+            seen[index] = true;
         }
+        assert!(seen.iter().all(|covered| *covered), "missing variant");
     }
 
     #[test]

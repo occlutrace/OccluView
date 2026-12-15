@@ -1,12 +1,13 @@
 use eframe::egui;
+
 use super::super::SceneContext;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::tool::SculptToolKind;
 
 impl SceneContext<'_> {
     /// Toggle `kind` for the viewport: commit any live stroke first, arm or disarm the brush,
-    /// remember the armed tool as the last one, and keep the Sculpt tab, the mesh selection, the
-    /// status line, and the prepared session in step.
+    /// remember the armed tool as the last one, and keep the Sculpt tab, the status line, and
+    /// the prepared session in step.
     /// A commit that cannot finish cancels the toggle and leaves the arming untouched.
     pub(in crate::app) fn toggle_sculpt_tool(&mut self, kind: SculptToolKind, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
@@ -20,7 +21,7 @@ impl SceneContext<'_> {
                     self.persistence.settings_persistence.mark_dirty();
                 }
             }
-            // Arming shows the Sculpt tab and drops selection.
+            // Arming shows the Sculpt tab.
             self.tools.editor_tab = EditorTab::Sculpt;
             self.document.mesh_selection_drag = None;
             self.prepare_armed_sculpt_session();

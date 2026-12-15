@@ -1,10 +1,10 @@
 use eframe::egui;
-use glam::Vec3;
-use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit};
+use glam::{Affine3A, Vec3};
+use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
 
-use super::screen_polygon::{triangle_intersects_polygon, ScreenPoint};
 use crate::viewer::OrthoProjector;
+use super::screen_polygon::{triangle_intersects_polygon, ScreenPoint};
 
 /// Lasso or marquee region request in screen coordinates.
 #[derive(Clone, Debug)]
@@ -15,12 +15,12 @@ pub(crate) struct ScreenPolygonSelectionRequest<'a> {
     pub(crate) polygon_px: &'a [egui::Pos2],
     /// Clear covered marks instead of setting them.
     pub(crate) unmark: bool,
-    /// Select back-facing triangles as well as front-facing ones.
+    /// Select back-facing and degenerate triangles as well as front-facing ones.
     pub(crate) through_mesh: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct FaceSelectionState {
+pub(super) struct FaceSelectionState {
     layer_id: SceneMeshId,
     selected_faces: Vec<bool>,
     selected_count: usize,
@@ -44,8 +44,7 @@ impl FaceSelectionState {
         let entry = scene.meshes().get(hit.layer_index)?;
         (entry.id() == self.layer_id
             && hit.layer_id == self.layer_id
-            && entry.visible
-            && !entry.mesh.is_point_cloud()
+            && is_selectable(entry)
             && entry.mesh.triangle_count() == self.selected_faces.len())
             .then_some(entry)
     }
@@ -151,7 +150,7 @@ impl FaceSelectionState {
         let polygon_bbox = outline_bounds(polygon, request.viewport_rect)?;
         let polygon_pts: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
 
-        // One basis per call; `toward_viewer` is the constant view direction.
+        // One basis per call; `toward_viewer` is the constant direction toward the viewer.
         let projector = OrthoProjector::new(camera, request.viewport_rect)?;
         let toward_viewer = projector.toward_viewer();
         let mark = !request.unmark;
@@ -213,7 +212,7 @@ impl FaceSelectionState {
         Some(())
     }
 
-    pub(crate) fn to_face_selection(&self) -> FaceSelection {
+    pub(super) fn to_face_selection(&self) -> FaceSelection {
         FaceSelection::new(self.selected_faces.clone())
     }
 }
@@ -231,9 +230,9 @@ fn component_triangles(entry: &SceneMesh, triangle_index: usize) -> Option<Vec<u
 }
 
 fn triangle_world_points(
-    vertices: &[occluview_core::Vertex],
+    vertices: &[Vertex],
     triangle: &[u32],
-    transform: glam::Affine3A,
+    transform: Affine3A,
 ) -> Option<[Vec3; 3]> {
     let ia = usize::try_from(*triangle.first()?).ok()?;
     let ib = usize::try_from(*triangle.get(1)?).ok()?;
@@ -275,9 +274,11 @@ fn faces_viewer(a: Vec3, b: Vec3, c: Vec3, toward_viewer: Vec3) -> bool {
 #[cfg(test)]
 #[path = "selection_polygon_tests.rs"]
 mod polygon_tests;
+
 #[cfg(test)]
 #[path = "selection_projection_tests.rs"]
 mod projection_tests;
+
 #[cfg(test)]
 #[path = "selection_perf_tests.rs"]
 mod perf_tests;

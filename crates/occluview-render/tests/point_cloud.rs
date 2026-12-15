@@ -4,11 +4,12 @@
 
 mod common;
 
-use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, point_cloud_mesh,
-    test_render_deadline,
-};
 use occluview_render::Offscreen;
+
+use common::{
+    camera_looking_at_origin, count_lit_pixels, dark_thumbnail_spec, gpu_test_lock, pixel_luma,
+    point_cloud_mesh, test_render_deadline,
+};
 
 fn render_point_cloud_to_pixels() -> Vec<u8> {
     let _gpu = gpu_test_lock();
@@ -23,12 +24,7 @@ fn render_point_cloud_to_pixels() -> Vec<u8> {
 #[test]
 fn point_cloud_renders_readable_splats() {
     let pixels = render_point_cloud_to_pixels();
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(
         non_bg > 80,
         "point cloud stayed sparse ({non_bg} non-bg pixels); expected readable splats"
@@ -46,7 +42,7 @@ fn point_cloud_splat_edges_use_fractional_coverage() {
         .as_chunks::<4>()
         .0
         .iter()
-        .map(|pixel| i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2]))
+        .map(|pixel| pixel_luma(pixel))
         .collect();
     let background = *lumas.iter().min().expect("point-cloud pixels");
     let peak = *lumas.iter().max().expect("point-cloud pixels");

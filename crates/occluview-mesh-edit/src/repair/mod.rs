@@ -27,14 +27,15 @@ mod tests;
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct RepairOptions {
     /// Weld quantization step, in mm; capped at `1e-3` of the bounding-box
-    /// diagonal of all vertices when that diagonal is finite and positive.
+    /// diagonal of all vertices when that diagonal is finite and positive. Vertices
+    /// merge only when their color and UV bit patterns also match.
     pub weld_epsilon: f32,
-    /// Merge only vertices with equal positions (`-0.0` equals `0.0`) instead of
-    /// quantizing by `weld_epsilon`.
+    /// Merge only vertices with equal positions (`-0.0` equals `0.0`), equal color
+    /// and identical UV bits instead of quantizing by `weld_epsilon`.
     pub exact_weld_only: bool,
     /// Largest rim, in edges, that gets filled; larger rims stay open.
     pub tiny_hole_max_edges: usize,
-    /// Debris test: face count below this fraction of the largest component.
+    /// Debris test: face count below this fraction of the largest component's face count.
     pub debris_face_fraction: f32,
     /// Debris test: component bounding-box diagonal below this fraction of the
     /// bounding-box diagonal of all referenced vertices.
@@ -60,7 +61,8 @@ impl RepairOptions {
     /// Validate option values.
     /// # Errors
     /// [`MeshEditError::InvalidOptions`] when `weld_epsilon` is not finite or not positive,
-    /// `tiny_hole_max_edges` is zero, or a debris fraction is outside `0.0..=1.0`.
+    /// `tiny_hole_max_edges` is zero, or a debris fraction is not finite or outside
+    /// `0.0..=1.0`.
     pub fn validate(self) -> Result<Self, MeshEditError> {
         if !self.weld_epsilon.is_finite() || self.weld_epsilon <= 0.0 {
             return Err(MeshEditError::InvalidOptions {
@@ -153,7 +155,8 @@ pub struct RepairResult {
     pub report: RepairReport,
 }
 
-/// Run the full repair pipeline in pass order; an unchanged run returns a clone.
+/// Run the full repair pipeline in pass order; an unchanged run returns an exact
+/// clone with input normals untouched, and a changed mesh has normals recomputed.
 /// # Errors
 /// [`MeshEditError::InvalidOptions`], [`MeshEditError::UnsupportedPointCloud`] and
 /// [`MeshEditError::MalformedMesh`] for malformed buffers, non-finite positions or index overflow.

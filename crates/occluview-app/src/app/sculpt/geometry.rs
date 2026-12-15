@@ -46,7 +46,7 @@ impl SceneContext<'_> {
             let in_visible_range = |point| {
                 local_ray_hit_is_visible(point, local_origin, local_direction, far_mm, clip_plane)
             };
-            // A pick without a worker needs the warmed BVH.
+            // Avoid building the BVH on the frame thread.
             if worker.is_none() && !entry.mesh.bvh_is_ready() {
                 return None;
             }
@@ -93,6 +93,9 @@ impl SceneContext<'_> {
 /// Rotates `base` about `surface_normal` so its `+Y` follows `requested_axis` in the tangent
 /// plane; returns `base` for a degenerate input.
 pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis: Vec3) -> Quat {
+    if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
+        return base;
+    }
     let target =
         (requested_axis - surface_normal * requested_axis.dot(surface_normal)).normalize_or_zero();
     let current = (base * Vec3::Y).normalize_or_zero();
@@ -108,7 +111,7 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     Quat::from_axis_angle(surface_normal, angle) * base
 }
 
-/// World-space normal of the picked triangle, facing the camera; `None` for a stale hit or a
+/// World-space normal, facing the camera; `None` for a stale hit or a
 /// degenerate triangle or transform.
 pub(super) fn sculpt_face_normal(
     scene: &Scene,
@@ -120,25 +123,12 @@ pub(super) fn sculpt_face_normal(
     if entry.id() != hit.layer_id {
         return None;
     }
-    let local = worker_local_normal.unwrap_or_else(|| {
-        let base = hit.triangle_index.saturating_mul(3);
-        let Some(indices) = entry.mesh.indices().get(base..base.saturating_add(3)) else {
-            return Vec3::ZERO;
-        };
-        let vertex = |index: u32| {
-            entry
-                .mesh
-                .vertices()
-                .get(usize::try_from(index).ok()?)
-                .map(|vertex| Vec3::from_array(vertex.position))
-        };
-        let (Some(a), Some(b), Some(c)) =
-            (vertex(indices[0]), vertex(indices[1]), vertex(indices[2]))
-        else {
-            return Vec3::ZERO;
-        };
-        (b - a).cross(c - a).normalize_or_zero()
-    });
+    let local = match worker_local_normal {
+        Some(normal) => normal,
+        None => entry
+            .mesh
+            .triangle_normal_local_with_vertices(entry.mesh.vertices(), hit.triangle_index)?,
+    };
     if !local.is_finite() || local.length_squared() <= f32::EPSILON {
         return None;
     }
@@ -164,7 +154,7 @@ pub(super) fn sculpt_face_normal(
     }
 }
 
-/// Index and id of the layer a brush may edit; the first visible triangle mesh when no layer is
+/// Index and id of the layer a brush may edit; the first sculptable layer when no layer is
 /// preferred. `None` when the preferred layer is not sculptable.
 pub(super) fn sculpt_target(
     scene: &Scene,

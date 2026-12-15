@@ -2,12 +2,12 @@
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use occluview_geometry::surface::{BuildOutcome, GeometryControl, Soup};
+use occluview_geometry::surface::{BuildOutcome, GeometryControl, Soup, SurfaceIndex};
 
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
-use crate::{MeshInput, SurfaceIndex};
+use crate::MeshInput;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Layout {
@@ -80,6 +80,7 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
 }
 
+/// Eligible triangle area in square millimeters and its area-weighted centroid in the world frame.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
     for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {
@@ -168,8 +169,10 @@ pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use occluview_geometry::surface::Soup;
+
     use super::*;
-    use crate::{SearchControl, SearchSettings, Soup};
+    use crate::{SearchControl, SearchSettings};
 
     fn layout() -> Layout {
         Layout {

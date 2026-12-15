@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use occluview_align::CancelFlag;
-use occluview_contact::ContactSettings;
+use occluview_contact::{ContactSettings, SEARCH_RADIUS_MM};
 
 use super::*;
 
@@ -39,25 +39,14 @@ fn make_job(worker: &ContactWorker, offset: u64, z_gap: f32) -> ContactJob {
         antagonist_positions,
         antagonist_indices,
         settings: ContactSettings {
-            search_radius_mm: occluview_contact::SEARCH_RADIUS_MM,
+            search_radius_mm: SEARCH_RADIUS_MM,
             flatten_patches: false,
         },
     }
 }
 
 fn completion_for(worker: &ContactWorker, offset: u64, z_gap: f32) -> ContactCompletion {
-    let (subject_positions, subject_indices) = plate(0.0, 1.0);
-    let (antagonist_positions, antagonist_indices) = plate(z_gap, 1.0);
-    let job = ContactJob {
-        generation: worker.generation(),
-        request_id: 0,
-        keys: job_keys(offset, false),
-        subject_positions,
-        subject_indices,
-        antagonist_positions,
-        antagonist_indices,
-        settings: ContactSettings::default(),
-    };
+    let job = make_job(worker, offset, z_gap);
     let outcome = execute(&job, &CancelFlag::new());
     ContactCompletion {
         generation: job.generation,
@@ -269,6 +258,57 @@ fn a_panicking_worker_latches_a_failure_and_stops_looking_busy() {
 }
 
 #[test]
+fn a_poisoned_completion_lock_marks_the_worker_failed() {
+    let worker = ContactWorker::spawn();
+    let completions = Arc::clone(&worker.completions);
+    let _ = thread::spawn(move || {
+        let _held = completions.lock().expect("completion lock");
+        panic!("poison the completion queue");
+    })
+    .join();
+    assert!(
+        worker.completions.lock().is_err(),
+        "the completion lock must be poisoned"
+    );
+    let _ = worker.submit(make_job(&worker, 0, -0.1));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !worker.has_failed() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        worker.has_failed(),
+        "a poisoned completion lock must mark the worker failed"
+    );
+    assert!(
+        worker.submit(make_job(&worker, 0, -0.1)).is_none(),
+        "no new work may be queued for a dead worker"
+    );
+}
+
+#[test]
+fn a_poisoned_queue_lock_marks_the_worker_failed() {
+    let worker = ContactWorker::spawn_with(|_, _, _, _, _| {
+        thread::Builder::new()
+            .name("occluview-contacts-poison-test".into())
+            .spawn(|| {})
+    });
+    let queue = Arc::clone(&worker.queue);
+    let _ = thread::spawn(move || {
+        let _held = queue.state.lock().expect("queue lock");
+        panic!("poison the queue lock");
+    })
+    .join();
+    assert!(
+        !worker.is_busy(),
+        "a worker with a poisoned queue lock is not busy"
+    );
+    assert!(
+        worker.has_failed(),
+        "a poisoned queue lock must mark the worker failed"
+    );
+}
+
+#[test]
 fn a_generation_bump_discards_in_flight_work() {
     let worker = ContactWorker::spawn();
     let _ = worker.submit(make_job(&worker, 0, -0.1));
@@ -310,7 +350,7 @@ fn dropping_the_worker_stops_it_cleanly() {
     drop(worker);
 }
 
-/// A submit paused at its queue lock cancels the token published after dequeue.
+/// A submit paused before its queue lock cancels the token published after dequeue.
 #[test]
 fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     let (dequeued_tx, dequeued_rx) = mpsc::channel();
@@ -411,8 +451,37 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
 
 #[test]
 fn the_worker_reports_itself_busy() {
-    let worker = ContactWorker::spawn();
+    let (started_tx, started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
+        thread::Builder::new()
+            .name("occluview-contacts-busy-test".into())
+            .spawn(move || {
+                run_guarded(&failed, || {
+                    run_worker_with_hooks(
+                        &queue,
+                        &completions,
+                        &running,
+                        &busy,
+                        &failed,
+                        || {},
+                        move || {
+                            let _ = started_tx.send(());
+                            let _ = release_rx.recv();
+                        },
+                    );
+                });
+                signal_waiters(&queue);
+            })
+    });
+
     let _ = worker.submit(make_job(&worker, 0, -0.1));
-    assert!(worker.is_busy());
+    assert_eq!(
+        started_rx.recv_timeout(Duration::from_secs(5)),
+        Ok(()),
+        "the job must reach its execution gate"
+    );
+    assert!(worker.is_busy(), "a registered running job makes the worker busy");
+    assert!(release_tx.send(()).is_ok());
     let _ = wait_for_completion(&worker, Duration::from_secs(20));
 }
