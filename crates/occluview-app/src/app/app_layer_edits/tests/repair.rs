@@ -189,6 +189,19 @@ fn repair_status_lines_report_only_what_happened() {
 }
 
 #[test]
+fn repair_status_lists_flipped_components_and_unused_vertices() {
+    let report = RepairReport {
+        flipped_components: 3,
+        removed_unreferenced_vertices: 7,
+        ..RepairReport::default()
+    };
+    assert_eq!(
+        repaired_status("scan.stl", &report, &test_locale()),
+        "Repaired \u{2068}scan.stl\u{2069}: \u{2068}flipped \u{2068}3\u{2069} inside-out parts, removed \u{2068}7\u{2069} unused vertices\u{2069}"
+    );
+}
+
+#[test]
 fn repair_stale_index_resolves_without_touching_undo() {
     let Some(mut scene) = commit_scene() else {
         panic!("commit fixture builds");

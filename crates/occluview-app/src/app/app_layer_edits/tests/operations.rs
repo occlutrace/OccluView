@@ -1,3 +1,6 @@
+use occluview_core::CoreError;
+
+use super::super::selection_ops::run_face_edit;
 use super::super::whole_mesh::apply_layer_mesh_edit;
 use super::*;
 
@@ -551,9 +554,6 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
 
 #[test]
 fn non_face_edit_action_errors_instead_of_aborting() {
-    use super::super::selection_ops::run_face_edit;
-    use occluview_core::CoreError;
-
     let Ok(mesh) = Mesh::new(
         Some("m".into()),
         vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
