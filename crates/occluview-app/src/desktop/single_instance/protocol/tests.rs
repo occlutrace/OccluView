@@ -262,6 +262,11 @@ fn fallback_ack_requires_the_matching_nonce_and_kind() {
     assert!(is_fallback_ack(&ack, CAPABILITY_ACK, "123-45-6"));
     assert!(!is_fallback_ack(&ack, CAPABILITY_ACK, "123-45-7"));
     assert!(!is_fallback_ack(&ack, OPEN_REQUEST_ACK, "123-45-6"));
+    let truncated = &ack[..ack.len() - 1];
+    assert!(!is_fallback_ack(truncated, CAPABILITY_ACK, "123-45-6"));
+    let mut extended = ack.clone();
+    extended.push(b'x');
+    assert!(!is_fallback_ack(&extended, CAPABILITY_ACK, "123-45-6"));
 }
 
 #[cfg(unix)]
@@ -556,6 +561,55 @@ fn windows_native_envelope_with_odd_utf16_path_length_is_rejected() {
     };
     assert!(
         error.to_string().contains("odd byte length"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn request_parser_rejects_non_utf8_token() {
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
+    payload.extend_from_slice(&0_u16.to_le_bytes());
+    payload.extend_from_slice(&6_u32.to_le_bytes());
+    payload.extend_from_slice(&2_u32.to_le_bytes());
+    payload.extend_from_slice(&[0xff, b't']);
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "a non-UTF-8 token must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("not valid utf-8"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn empty_activation_token_is_rejected() {
+    let serialized = serialize_request(&request(&["/tmp/a.stl"], Some("")));
+    assert!(serialized.is_err(), "an empty token must not serialize: {serialized:?}");
+    let Err(error) = serialized else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("activation token is empty"),
+        "unexpected error: {error:?}"
+    );
+
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
+    payload.extend_from_slice(&0_u16.to_le_bytes());
+    payload.extend_from_slice(&4_u32.to_le_bytes());
+    payload.extend_from_slice(&0_u32.to_le_bytes());
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "an empty token must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("activation token is empty"),
         "unexpected error: {error:?}"
     );
 }

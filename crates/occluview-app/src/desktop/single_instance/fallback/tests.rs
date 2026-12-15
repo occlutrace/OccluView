@@ -373,3 +373,26 @@ fn valid_request_nonce_accepts_generated_ids_and_rejects_path_characters() {
     assert!(!valid_request_nonce("a.b"));
     assert!(!valid_request_nonce(&"a".repeat(65)));
 }
+
+#[test]
+fn failed_publish_removes_the_partial_queue_file() -> Result<()> {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-failed-publish-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let target = dir.join("request.open");
+    std::fs::create_dir(&target)?;
+
+    let result = publish_request_file(&target, b"payload", write_private_file);
+
+    assert!(result.is_err(), "publishing over a directory must fail");
+    assert!(
+        !target.with_extension("partial").exists(),
+        "a failed rename removes the partial queue file"
+    );
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
