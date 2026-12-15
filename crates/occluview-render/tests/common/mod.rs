@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
+use occluview_render::{
+    GpuCamera, GpuMeshUniform, PreparedSceneSource, RenderDeadline, ThumbnailSpec,
+};
 
 pub(crate) const SIZE: u16 = 64;
 
@@ -176,6 +178,17 @@ pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
         tint,
         opacity,
         ..GpuMeshUniform::identity()
+    }
+}
+
+/// Source for `mesh` with the studio tint used by most prepared-scene tests.
+pub(crate) fn studio_source(mesh: &Mesh) -> PreparedSceneSource<'_> {
+    PreparedSceneSource {
+        mesh,
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+        visible: true,
+        wireframe: false,
+        contact: None,
     }
 }
 
