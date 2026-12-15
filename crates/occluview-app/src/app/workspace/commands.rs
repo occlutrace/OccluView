@@ -33,7 +33,7 @@ impl LayerIds {
     }
 
     #[cfg(test)]
-    pub(crate) fn many(ids: Vec<SceneMeshId>) -> Self {
+    pub(in crate::app::workspace) fn many(ids: Vec<SceneMeshId>) -> Self {
         Self(ids)
     }
 
