@@ -11,12 +11,14 @@ use crate::ui::ui_theme;
 
 const WINDOW_WIDTH: f32 = 236.0;
 
+/// What the operator asked for in the Brush window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BrushPanelAction {
     Mask(MaskCommand),
     Close,
 }
 
+/// One frame of Brush window state; the brush is edited in place.
 pub(crate) struct BrushPanelView<'a> {
     pub(crate) viewport_rect: egui::Rect,
     pub(crate) brush: &'a mut AlignBrush,
@@ -30,6 +32,7 @@ fn brush_default_pos(viewport_rect: egui::Rect) -> egui::Pos2 {
     egui::pos2(align_left - 16.0 - WINDOW_WIDTH, viewport_rect.top() + 16.0)
 }
 
+/// Show the Brush window; returns what the operator asked for.
 pub(crate) fn show(
     ctx: &egui::Context,
     scope: egui::Id,
