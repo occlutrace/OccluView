@@ -91,7 +91,7 @@ enum SculptCommand {
     RayStep {
         stroke_id: u64,
         step: BrushRayStep,
-        /// Keep the first sample if later ones arrive before the worker starts it.
+        /// First sample of the stroke; a queued later sample never replaces it.
         first: bool,
     },
     BreakPath {
@@ -624,7 +624,9 @@ impl SculptWorker {
         self.queue.push_break_path()
     }
 
-    /// Warm a bounded opposite-wall cache from the idle hover cursor; `false` for invalid arguments, an open stroke, a busy worker or a full queue.
+    /// Warm a bounded opposite-wall cache from the idle hover cursor; a repeat within
+    /// half the radius and ten percent of the radius returns `true` without queuing,
+    /// and invalid arguments, an open stroke, a busy worker or a full queue return `false`.
     pub(crate) fn try_prime_wall_region(
         &self,
         center: DVec3,
@@ -668,7 +670,7 @@ impl SculptWorker {
     }
 
     /// Clear the uncommitted flag when `geometry_revision` is still the newest;
-    /// a busy publication lock leaves it set.
+    /// a busy or poisoned publication lock leaves it set.
     pub(crate) fn mark_geometry_committed(&self, geometry_revision: u64) {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return;
@@ -679,8 +681,8 @@ impl SculptWorker {
         }
     }
 
-    /// Copy the latest display arrays; `None` while a worker mutation is in flight
-    /// or a lock is poisoned.
+    /// Copy the latest display arrays; `None` while a worker mutation is in flight,
+    /// starts during the copy, or a lock is poisoned.
     pub(crate) fn live_geometry(&self) -> Option<(Vec<Vertex>, Vec<u32>)> {
         let before = self.state.geometry_revision.load(Ordering::Acquire);
         if !before.is_multiple_of(2) {

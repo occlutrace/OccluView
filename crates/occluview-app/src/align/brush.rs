@@ -2,7 +2,9 @@
 
 use crate::align::markings::AlignSide;
 
+/// Smallest brush radius, in millimeters.
 pub(in crate::align) const MIN_RADIUS_MM: f32 = 0.1;
+/// Largest brush radius, in millimeters.
 pub(in crate::align) const MAX_RADIUS_MM: f32 = 20.0;
 const DEFAULT_RADIUS_MM: f32 = 1.5;
 const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
@@ -18,7 +20,7 @@ pub(crate) enum BrushTarget {
 }
 
 impl BrushTarget {
-    pub(crate) const ALL: [Self; 3] = [Self::Both, Self::Moving, Self::Fixed];
+    pub(in crate::align) const ALL: [Self; 3] = [Self::Both, Self::Moving, Self::Fixed];
 
     pub(crate) fn sides(self) -> &'static [AlignSide] {
         match self {
@@ -28,7 +30,7 @@ impl BrushTarget {
         }
     }
 
-    pub(crate) fn swapped(self) -> Self {
+    fn swapped(self) -> Self {
         match self {
             Self::Both => Self::Both,
             Self::Moving => Self::Fixed,
@@ -37,6 +39,7 @@ impl BrushTarget {
     }
 }
 
+/// Exclusion brush state; radii are in millimeters and clamped to the radius limits.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct AlignBrush {
     armed: bool,
@@ -71,7 +74,7 @@ impl AlignBrush {
         self.target
     }
 
-    pub(crate) fn set_target(&mut self, target: BrushTarget) {
+    pub(in crate::align) fn set_target(&mut self, target: BrushTarget) {
         self.target = target;
     }
 
@@ -83,11 +86,11 @@ impl AlignBrush {
         self.target = BrushTarget::default();
     }
 
-    pub(crate) fn is_inverse(self) -> bool {
+    pub(in crate::align) fn is_inverse(self) -> bool {
         self.inverse
     }
 
-    pub(crate) fn set_inverse(&mut self, inverse: bool) {
+    pub(in crate::align) fn set_inverse(&mut self, inverse: bool) {
         self.inverse = inverse;
     }
 
@@ -108,7 +111,7 @@ impl AlignBrush {
         self.auto_radius_mm
     }
 
-    pub(crate) fn set_auto_radius_mm(&mut self, radius_mm: f32) {
+    pub(in crate::align) fn set_auto_radius_mm(&mut self, radius_mm: f32) {
         self.auto_radius_mm = clamp_radius(radius_mm, DEFAULT_AUTO_RADIUS_MM);
     }
 

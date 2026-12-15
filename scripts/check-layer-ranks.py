@@ -71,7 +71,11 @@ def main():
         )
         print(message, file=sys.stderr)
         return 2
-    metadata = json.loads(result.stdout)
+    try:
+        metadata = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        print(f"layer ranks: cargo metadata returned invalid JSON: {error}", file=sys.stderr)
+        return 2
     problems = check_ranks(metadata)
     for problem in problems:
         print(problem, file=sys.stderr)

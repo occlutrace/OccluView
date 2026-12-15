@@ -10,7 +10,7 @@ pub enum RenderError {
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
-    /// A GPU readback missed its deadline; retryable under load.
+    /// A GPU readback missed its deadline.
     #[error("offscreen GPU readback timed out after {timeout:?}")]
     ReadbackTimeout {
         /// Requested wait, not elapsed time; `ZERO` for an absolute deadline or a zero wait.

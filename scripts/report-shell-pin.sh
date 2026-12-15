@@ -21,8 +21,13 @@ import re
 import sys
 
 pin_path = sys.argv[1]
-with open(pin_path, encoding="utf-8") as source:
-    pin = json.load(source)
+try:
+    with open(pin_path, encoding="utf-8") as source:
+        pin = json.load(source)
+except (OSError, ValueError):
+    raise SystemExit(f"report-shell-pin: {pin_path} is not valid JSON") from None
+if not isinstance(pin, dict):
+    raise SystemExit(f"report-shell-pin: {pin_path} is not a JSON object")
 
 
 def reject(key, problem):

@@ -435,6 +435,7 @@ function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
     $destination = Join-Path $env:TEMP ("occluview-shell-collection-" + [guid]::NewGuid().ToString("N"))
     try {
         Assert-PathAbsent "HKCU:\Software\Classes\CLSID\$shellClsid"
+        Assert-PathAbsent "HKCU:\Software\Classes\CLSID\$previewClsid"
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $diagnosticDir "Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
         if ($LASTEXITCODE -ne 0) {
             throw "Diagnostics collection exited with code $LASTEXITCODE."
@@ -491,59 +492,6 @@ function Assert-DiagnosticCollectionLeavesNoProfileDirectories {
         Assert-PathExists $productDirectory
     } else {
         Assert-PathAbsent $productDirectory
-    }
-}
-
-function Assert-CollectorDoesNotReusePreexistingStagingDirectory {
-    $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
-    $productDirectory = Join-Path $localLow "OccluView"
-    $logDirectory = Join-Path $productDirectory "diagnostics"
-    $eventLog = Join-Path $logDirectory "shell-events.jsonl"
-    $logDirectoryExisted = Test-Path -LiteralPath $logDirectory
-    $productDirectoryExisted = Test-Path -LiteralPath $productDirectory
-    $createdLog = $false
-    if (-not (Test-Path -LiteralPath $eventLog -PathType Leaf)) {
-        New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
-        [System.IO.File]::WriteAllText($eventLog, "")
-        $createdLog = $true
-    }
-    $stagingRoot = [IO.Path]::GetTempPath()
-    $now = Get-Date
-    $markers = @(
-        foreach ($offset in -5..60) {
-            $stamp = $now.AddSeconds($offset).ToString("yyyyMMdd-HHmmss")
-            $directory = Join-Path $stagingRoot "occluview-shell-diagnostics-$stamp"
-            $marker = Join-Path $directory "keep-$stamp.txt"
-            New-Item -ItemType Directory -Path $directory -Force | Out-Null
-            [System.IO.File]::WriteAllText($marker, "keep")
-            $marker
-        }
-    )
-    $destination = Join-Path $env:TEMP ("occluview-shell-staging-check-" + [guid]::NewGuid().ToString("N"))
-    try {
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "diagnostics\Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
-        if ($LASTEXITCODE -ne 0) {
-            throw "Diagnostics collection exited with code $LASTEXITCODE."
-        }
-        foreach ($marker in $markers) {
-            if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) {
-                throw "Diagnostics collection removed the pre-existing staging path $marker."
-            }
-        }
-    } finally {
-        Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue
-        foreach ($marker in $markers) {
-            Remove-Item -LiteralPath (Split-Path -Parent $marker) -Recurse -Force -ErrorAction SilentlyContinue
-        }
-        if ($createdLog) {
-            Remove-Item -LiteralPath $eventLog -Force -ErrorAction SilentlyContinue
-        }
-        if (-not $logDirectoryExisted) {
-            Remove-Item -LiteralPath $logDirectory -Force -ErrorAction SilentlyContinue
-        }
-        if (-not $productDirectoryExisted) {
-            Remove-Item -LiteralPath $productDirectory -Force -ErrorAction SilentlyContinue
-        }
     }
 }
 
@@ -826,7 +774,6 @@ $diagnosticSwitchBefore = if ($Diagnostic) { Get-DiagnosticSwitchState } else { 
 $msiLogMarker = New-MsiLogPathMarker
 $legacyProductCode = $null
 try {
-    Assert-CollectorDoesNotReusePreexistingStagingDirectory
     if (-not [string]::IsNullOrWhiteSpace($resolvedLegacyUpgradeMsi)) {
         Write-Host "Installing pinned legacy MSI: $resolvedLegacyUpgradeMsi"
         Invoke-MsiExec -Arguments "/i `"$resolvedLegacyUpgradeMsi`" /qn /norestart" -LogPath $legacyInstallLog

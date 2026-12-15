@@ -3,6 +3,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use glam::Vec3;
+
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::Vertex;
 use occluview_render::{SculptFaceUpdate, SculptTopologyDelta};
@@ -17,7 +18,7 @@ fn queue_face_delta(worker: &SculptWorker, triangle: u32, indices: [u32; 3]) {
         updated_vertices: Vec::new(),
         base_index_count: pick.indices.len(),
         live_index_count: pick.indices.len(),
-        face_updates: vec![occluview_render::SculptFaceUpdate { triangle, indices }],
+        face_updates: vec![SculptFaceUpdate { triangle, indices }],
         dirty_triangles: vec![triangle as usize],
     };
     drop(pick);

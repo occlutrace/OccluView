@@ -279,6 +279,45 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
 }
 
 #[test]
+fn clipped_prepared_viewport_draws_selection_overlay() {
+    let _gpu = gpu_test_lock();
+    let mesh = uv_sphere(1.0, 16, 24);
+    let cam = camera(4.0);
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let base = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
+    let overlay = prepared(&offscreen, &mesh, identity_uniform([1.0, 0.0, 0.0, 1.0], 0.5));
+    let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
+    let spec = ViewportSpec {
+        size_px: [SIZE, SIZE],
+        background: DARK_BG,
+    };
+    let render = |overlay: Option<&PreparedScene>| {
+        pollster::block_on(
+            offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
+                PreparedViewportClipRequest {
+                    scene: &base,
+                    overlay,
+                    camera: &cam,
+                    clip: &clip,
+                    spec,
+                    show_ghost: false,
+                    deadline: test_render_deadline(),
+                },
+            ),
+        )
+        .expect("clipped prepared viewport render")
+    };
+
+    let base_pixels = render(None);
+    let overlay_pixels = render(Some(&overlay));
+
+    assert_ne!(
+        base_pixels, overlay_pixels,
+        "an overlay passed to the clipped viewport render must change the output"
+    );
+}
+
+#[test]
 fn textured_ghost_tracks_texture_not_flat_shell() {
     let _gpu = gpu_test_lock();
     let mesh = uv_sphere_textured(1.0, 48, 64);

@@ -61,7 +61,34 @@ fn file_thumbnail_cache_downscales_the_smallest_divisible_larger_size() {
     let small = vec![7_u8; 4 * 4 * 4];
     cache.insert(key.clone(), 8, &large);
     cache.insert(key.clone(), 4, &small);
-    assert_eq!(cache.get(&key, 2), Some(vec![7_u8; 4]));
+    assert_eq!(cache.get(&key, 2), Some(vec![7_u8; 2 * 2 * 4]));
+}
+
+#[test]
+fn thumbnail_cache_get_refreshes_recency_before_eviction() {
+    let mut cache = cache::ThumbnailFileCache::new(2, 4 * 1024 * 1024);
+    let first = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/lru-first.stl"),
+        byte_len: 10,
+        modified_nanos: 1,
+    };
+    let second = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/lru-second.stl"),
+        byte_len: 11,
+        modified_nanos: 2,
+    };
+    let third = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/lru-third.stl"),
+        byte_len: 12,
+        modified_nanos: 3,
+    };
+    let pixels = vec![1_u8; 4 * 4 * 4];
+    cache.insert(first.clone(), 4, &pixels);
+    cache.insert(second.clone(), 4, &pixels);
+    assert_eq!(cache.get(&first, 4), Some(pixels.clone()));
+    cache.insert(third.clone(), 4, &pixels);
+    assert_eq!(cache.get(&first, 4), Some(pixels.clone()));
+    assert!(cache.get(&second, 4).is_none());
 }
 
 #[test]
@@ -83,6 +110,19 @@ fn thumbnail_cache_keeps_background_variants_isolated() {
         cache.get_with_background(&key, 16, [1, 0, 0, 0]),
         Some(light)
     );
+}
+
+#[test]
+fn thumbnail_cache_skips_larger_sizes_that_do_not_divide_evenly() {
+    let mut cache = cache::ThumbnailFileCache::default();
+    let key = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/nondivisible.stl"),
+        byte_len: 123,
+        modified_nanos: 456,
+    };
+    let pixels = vec![1_u8; 4 * 4 * 4];
+    cache.insert(key.clone(), 4, &pixels);
+    assert_eq!(cache.get(&key, 3), None);
 }
 
 #[test]
@@ -123,26 +163,6 @@ fn thumbnail_cache_evicts_oldest_entry_when_byte_budget_is_exceeded() {
     cache.insert(second.clone(), 4, &pixels);
     assert!(cache.get(&first, 4).is_none());
     assert_eq!(cache.get(&second, 4), Some(pixels));
-}
-
-#[test]
-fn file_thumbnail_cache_evicts_entries_to_stay_under_the_byte_budget() {
-    let mut cache = cache::ThumbnailFileCache::new(8, 1536);
-    let first = ThumbnailFileCacheKey {
-        path: PathBuf::from("/tmp/byte-budget-first.stl"),
-        byte_len: 10,
-        modified_nanos: 1,
-    };
-    let second = ThumbnailFileCacheKey {
-        path: PathBuf::from("/tmp/byte-budget-second.stl"),
-        byte_len: 11,
-        modified_nanos: 2,
-    };
-    let pixels = vec![1_u8; 16 * 16 * 4];
-    cache.insert(first.clone(), 16, &pixels);
-    cache.insert(second.clone(), 16, &pixels);
-    assert!(cache.get(&first, 16).is_none());
-    assert_eq!(cache.get(&second, 16), Some(pixels));
 }
 
 #[test]
@@ -491,4 +511,19 @@ fn large_content_keys_track_geometry_across_moments_and_copies() {
     );
     let _ = fs::remove_file(copy_path);
     let _ = fs::remove_file(path);
+}
+
+#[test]
+fn thumbnail_cache_insert_replaces_the_same_size_and_background() {
+    let mut cache = cache::ThumbnailFileCache::new(4, 4 * 4 * 4);
+    let key = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/replacement.stl"),
+        byte_len: 123,
+        modified_nanos: 456,
+    };
+    let first = vec![1_u8; 4 * 4 * 4];
+    let second = vec![2_u8; 4 * 4 * 4];
+    cache.insert(key.clone(), 4, &first);
+    cache.insert(key.clone(), 4, &second);
+    assert_eq!(cache.get(&key, 4), Some(second));
 }

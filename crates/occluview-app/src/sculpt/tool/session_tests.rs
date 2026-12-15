@@ -1,9 +1,12 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
-use super::*;
+use std::thread;
+
 use glam::Vec3;
+
 use occluview_core::test_support::quad_mesh;
 use occluview_core::{Mesh, SceneMesh, Vertex};
-use std::thread;
+
+use super::*;
 
 #[test]
 fn persistent_session_accepts_a_second_stroke_after_first_commit() {

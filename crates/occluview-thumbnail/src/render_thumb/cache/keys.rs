@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use occluview_formats::FormatKind;
 use sha2::{Digest, Sha256};
+
+use occluview_formats::FormatKind;
 
 use super::metadata::ThumbnailFileMetadata;
 

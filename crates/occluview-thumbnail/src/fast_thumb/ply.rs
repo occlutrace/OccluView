@@ -3,7 +3,7 @@ use occluview_formats::ply::header::{self, Format as PlyFormat, Property, Scalar
 use occluview_formats::FormatError;
 
 use super::cluster::{sample_stride, FAST_POINT_CLOUD_TARGET};
-use super::{parse_color_channel, push_finite_point};
+use super::push_finite_point;
 
 /// Read a PLY point cloud; surface PLYs and unsupported vertex layouts return
 /// `Err(Deferred)`.
@@ -91,9 +91,9 @@ impl PlyVertexLayout {
                 "x" => x = Some(field),
                 "y" => y = Some(field),
                 "z" => z = Some(field),
-                "red" => red = Some(field),
-                "green" => green = Some(field),
-                "blue" => blue = Some(field),
+                "red" | "r" => red = Some(field),
+                "green" | "g" => green = Some(field),
+                "blue" | "b" => blue = Some(field),
                 _ => {}
             }
             row_size = row_size
@@ -217,9 +217,10 @@ fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatEr
         token
             .parse::<f32>()
             .ok()
+            .filter(|value| value.is_finite())
             .map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u8)
     } else {
-        parse_color_channel(token)
+        token.parse::<i64>().ok().map(|value| value.clamp(0, 255) as u8)
     };
     channel.ok_or_else(|| FormatError::Malformed {
         format: "PLY",
@@ -324,6 +325,13 @@ fn read_scalar_f32(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<
 
 fn read_scalar_u8(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<u8, FormatError> {
     let value = read_scalar_f32(row, field, endian)?;
+    if !value.is_finite() {
+        return Err(FormatError::Malformed {
+            format: "PLY",
+            offset: 0,
+            reason: format!("bad color field {value:?}"),
+        });
+    }
     Ok(if matches!(field.ty, ScalarType::Float | ScalarType::Double) {
         (value.clamp(0.0, 1.0) * 255.0).round() as u8
     } else {

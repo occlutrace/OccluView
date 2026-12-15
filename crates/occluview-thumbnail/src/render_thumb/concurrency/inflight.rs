@@ -16,32 +16,7 @@ struct InflightThumbnail {
 
 enum InflightThumbnailState {
     Running,
-    Finished(InflightThumbnailResult),
-}
-
-/// Leader verdict handed to coalesced followers.
-#[derive(Clone)]
-enum InflightThumbnailResult {
-    Bitmap(Vec<u8>),
-    TransientFailure,
-}
-
-impl From<ThumbnailAttempt> for InflightThumbnailResult {
-    fn from(attempt: ThumbnailAttempt) -> Self {
-        match attempt {
-            ThumbnailAttempt::Bitmap(pixels) => Self::Bitmap(pixels),
-            ThumbnailAttempt::TransientFailure => Self::TransientFailure,
-        }
-    }
-}
-
-impl From<InflightThumbnailResult> for ThumbnailAttempt {
-    fn from(result: InflightThumbnailResult) -> Self {
-        match result {
-            InflightThumbnailResult::Bitmap(pixels) => Self::Bitmap(pixels),
-            InflightThumbnailResult::TransientFailure => Self::TransientFailure,
-        }
-    }
+    Finished(ThumbnailAttempt),
 }
 
 enum InflightThumbnailLease {
@@ -79,7 +54,7 @@ fn acquire_inflight_thumbnail(key: &ThumbnailRequestKey) -> InflightThumbnailLea
 fn finish_inflight_thumbnail(
     key: &ThumbnailRequestKey,
     entry: &Arc<InflightThumbnail>,
-    result: InflightThumbnailResult,
+    result: ThumbnailAttempt,
 ) {
     {
         let mut state = lock_recover(&entry.state);
@@ -99,7 +74,7 @@ fn finish_inflight_thumbnail(
 fn wait_for_inflight_thumbnail_by(
     entry: &Arc<InflightThumbnail>,
     deadline: Instant,
-) -> Option<InflightThumbnailResult> {
+) -> Option<ThumbnailAttempt> {
     let mut state = lock_recover(&entry.state);
 
     loop {
@@ -151,9 +126,9 @@ pub(in crate::render_thumb) fn render_coalesced_thumbnail_by(
     render_coalesced_thumbnail_by_inner(key, deadline, render, || {})
 }
 
-fn attempt_before(deadline: Instant, result: InflightThumbnailResult) -> ThumbnailAttempt {
+fn attempt_before(deadline: Instant, result: ThumbnailAttempt) -> ThumbnailAttempt {
     if Instant::now() < deadline {
-        result.into()
+        result
     } else {
         ThumbnailAttempt::TransientFailure
     }
@@ -174,7 +149,7 @@ fn render_coalesced_thumbnail_by_inner(
                 );
                 ThumbnailAttempt::TransientFailure
             });
-            let result = InflightThumbnailResult::from(attempt);
+            let result = attempt;
             finish_inflight_thumbnail(&key, &entry, result.clone());
             attempt_before(deadline, result)
         }

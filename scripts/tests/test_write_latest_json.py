@@ -55,6 +55,47 @@ class WriteLatestJsonTests(unittest.TestCase):
                 self.assertNotIn("Traceback", completed.stderr)
                 self.assertFalse(output.exists())
 
+    def test_unreadable_signature_file_is_rejected_without_traceback(self):
+        for kind in ("missing", "directory", "non-utf8"):
+            with self.subTest(kind=kind):
+                directory = tempfile.TemporaryDirectory()
+                self.addCleanup(directory.cleanup)
+                root = Path(directory.name)
+                linux_signature = root / "OccluView-Linux.deb.minisig"
+                linux_signature.write_text("linux signature", encoding="utf-8")
+                if kind == "missing":
+                    windows_signature = root / "missing.minisig"
+                elif kind == "directory":
+                    windows_signature = root / "signatures"
+                    windows_signature.mkdir()
+                else:
+                    windows_signature = root / "OccluView-Windows-Setup.msi.minisig"
+                    windows_signature.write_bytes(b"\xff\xfe")
+                output = root / "dist" / "latest.json"
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        str(SCRIPT),
+                        "1.3.0",
+                        "v1.3.0",
+                        "OccluView-Windows-Setup.msi",
+                        "0" * 64,
+                        str(windows_signature),
+                        "OccluView-Linux.deb",
+                        "0" * 64,
+                        str(linux_signature),
+                        "--output",
+                        str(output),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(completed.returncode, 2)
+                self.assertIn("signature file is unreadable", completed.stderr)
+                self.assertNotIn("Traceback", completed.stderr)
+                self.assertFalse(output.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

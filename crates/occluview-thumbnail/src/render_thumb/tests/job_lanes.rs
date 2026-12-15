@@ -239,6 +239,31 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
 }
 
 #[test]
+fn a_finished_inflight_leader_releases_its_key_for_the_next_request() {
+    let key = ThumbnailRequestKey::Stream {
+        cache_key: cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"),
+        size_px: 97,
+        background: [0; 4],
+    };
+    let first = render_coalesced_thumbnail(key.clone(), TEST_WAIT, || {
+        ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4])
+    });
+    assert_eq!(first, ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4]));
+    let runs = Arc::new(AtomicUsize::new(0));
+    let second_runs = runs.clone();
+    let second = render_coalesced_thumbnail(key, TEST_WAIT, move || {
+        second_runs.fetch_add(1, Ordering::SeqCst);
+        ThumbnailAttempt::Bitmap(vec![5, 6, 7, 8])
+    });
+    assert_eq!(second, ThumbnailAttempt::Bitmap(vec![5, 6, 7, 8]));
+    assert_eq!(
+        runs.load(Ordering::SeqCst),
+        1,
+        "a finished leader must remove its in-flight key so the next request renders"
+    );
+}
+
+#[test]
 fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplicate_render() {
     let bytes = fixtures::triangle_obj();
     let key = ThumbnailRequestKey::Stream {

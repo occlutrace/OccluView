@@ -347,4 +347,13 @@ mod tests {
             assert!(any_opaque, "size {size} placeholder rendered nothing");
         }
     }
+
+    #[test]
+    fn zero_size_placeholder_clamps_to_one_pixel() {
+        for kind in [PlaceholderKind::Plain, PlaceholderKind::Corrupt] {
+            let pixels = placeholder_thumbnail_kind(spec(0), kind);
+            assert_eq!(pixels.len(), 4, "{kind:?} placeholder size");
+            assert!(pixels[3] > 0, "{kind:?} placeholder rendered nothing");
+        }
+    }
 }

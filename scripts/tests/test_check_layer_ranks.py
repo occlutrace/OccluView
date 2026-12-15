@@ -153,6 +153,15 @@ class CheckRanksTests(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertIn("lock file", stderr.getvalue())
 
+    def test_invalid_cargo_metadata_json_is_reported(self):
+        result = subprocess.CompletedProcess(["cargo"], 0, stdout="{")
+        with mock.patch.object(
+            check_layer_ranks.subprocess, "run", return_value=result
+        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+            status = check_layer_ranks.main()
+        self.assertEqual(status, 2)
+        self.assertIn("invalid JSON", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
