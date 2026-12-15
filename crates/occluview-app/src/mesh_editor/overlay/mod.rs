@@ -5,7 +5,10 @@
 use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
+use crate::i18n::{message_id, LocaleManager};
 use crate::sculpt::tool::SculptToolKind;
+use crate::ui::app_chrome::status_overlay_rect;
+use crate::ui::ui_theme::{window, window_contents, ThemeTokens};
 
 pub(crate) use self::settings::{
     close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,
@@ -91,7 +94,7 @@ fn window_width(viewport: egui::Rect) -> f32 {
 
 /// The part of the viewport the window may cover: everything above the status strip.
 fn window_bounds(viewport: egui::Rect) -> egui::Rect {
-    let floor = crate::ui::app_chrome::status_overlay_rect(viewport).top() - 6.0;
+    let floor = status_overlay_rect(viewport).top() - 6.0;
     egui::Rect::from_min_max(
         viewport.min,
         egui::pos2(viewport.max.x, floor.max(viewport.min.y)),
@@ -112,13 +115,13 @@ pub(crate) fn show(
     scene_key: SceneKey,
     viewport_rect: egui::Rect,
     state: MeshEditorPanelState,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let width = window_width(viewport_rect);
     let mut action = None;
-    crate::ui::ui_theme::window(
-        crate::ui::ui_theme::ThemeTokens::from_context(ctx),
-        locale.tr(crate::i18n::message_id!("meshedit-window-title")),
+    window(
+        ThemeTokens::from_context(ctx),
+        locale.tr(message_id!("meshedit-window-title")),
         width,
     )
     .id(scoped_id("occluview_mesh_editor_window", scene_key))
@@ -129,7 +132,7 @@ pub(crate) fn show(
     .show(ctx, |ui| {
         ui.set_min_width(width - 24.0);
         ui.set_width(width - 24.0);
-        action = crate::ui::ui_theme::window_contents(ui, viewport_rect.height(), |ui| {
+        action = window_contents(ui, viewport_rect.height(), |ui| {
             window_body(ui, scene_key, state, locale)
         });
     });
@@ -140,10 +143,10 @@ fn window_body(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
     state: MeshEditorPanelState,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     ui.spacing_mut().item_spacing = egui::vec2(6.0, 3.0);
-    // Snappier hover/press for this dense tool palette than the global chrome.
+    // Hover and press transitions are shorter than the egui default.
     ui.style_mut().animation_time = 0.05;
     // Structural operations wait for a running write; Done and Cancel depend only on `busy`.
     let ops_enabled = !state.busy && !state.sculpt_pending;

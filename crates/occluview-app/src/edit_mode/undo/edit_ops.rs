@@ -66,7 +66,7 @@ impl EditModeController {
         if finish != BusyFinish::Applied {
             return finish;
         }
-        // Commit the pre-op snapshot and drop the displaced redo history.
+        // Commit the pre-op snapshot.
         self.commit_applied_edit();
         finish
     }

@@ -89,10 +89,12 @@ impl EditModeController {
         self.selections.visible_selected_face_count(scene)
     }
 
+    /// Visible selectable layers with at least one mark.
     pub(crate) fn visible_selected_layer_count(&self, scene: &Scene) -> usize {
         self.selections.visible_selected_layer_count(scene)
     }
 
+    /// Owned marks per visible selectable layer with marks, in scene order; stale counts skipped.
     pub(crate) fn visible_selection_plan(&self, scene: &Scene) -> Vec<VisibleFaceSelection> {
         self.selections.visible_selection_plan(scene)
     }
