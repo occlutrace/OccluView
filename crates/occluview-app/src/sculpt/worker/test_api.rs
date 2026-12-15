@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use occluview_render::SculptTopologyDelta;
 
-use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushStroke, DabDose};
 use crate::sculpt::tool::{SculptSession, SculptTip};
 
 use super::{SculptCompletion, SculptUpdate, SculptWorker, SculptWorkerInput};
@@ -153,5 +153,31 @@ impl SculptWorker {
             self.state.completion_wake.notify_one();
         }
         completion
+    }
+}
+
+pub(super) fn dab() -> BrushStroke {
+    BrushStroke {
+        center: [0.0, 0.0, 0.0],
+        radius_mm: 2.0,
+        strength: 1.0,
+        view_dir: [0.0, 0.0, -1.0],
+    }
+}
+
+pub(super) fn ray_step(x: f32, mode: BrushMode, radius_mm: f32, dose: DabDose) -> BrushRayStep {
+    BrushRayStep {
+        origin: [x, 0.0, 5.0],
+        direction: [0.0, 0.0, -1.0],
+        near_mm: 0.0,
+        far_mm: 10.0,
+        clip_plane: None,
+        radius_mm,
+        strength: 0.5,
+        mode,
+        tip: SculptTip::Ball,
+        axis: None,
+        hold: dose.hold,
+        preserve_skirt: false,
     }
 }

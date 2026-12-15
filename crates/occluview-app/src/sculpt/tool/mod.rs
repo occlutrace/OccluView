@@ -313,17 +313,9 @@ impl StrokeState {
     /// Returns `false` when the queue is full and the sample is dropped.
     pub(crate) fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
         if let Some(previous) = self.retained_samples.back_mut() {
-            let both_travel = !previous.step.hold && !sample.step.hold;
-            let same_stationary_ray = previous.step.hold
-                && sample.step.hold
-                && crate::sculpt::worker::same_ray(&previous.step, &sample.step);
             if !previous.break_before
                 && !sample.break_before
-                && crate::sculpt::worker::same_brush_and_clip(
-                    &previous.step,
-                    &sample.step,
-                )
-                && (both_travel || same_stationary_ray)
+                && crate::sculpt::worker::ray_samples_coalesce(&previous.step, &sample.step)
             {
                 let input_pointer = sample.pointer;
                 *previous = sample;

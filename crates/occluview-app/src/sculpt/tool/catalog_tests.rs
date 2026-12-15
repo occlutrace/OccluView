@@ -85,3 +85,17 @@ fn every_catalog_tip_has_a_kernel_stamp() {
         assert_eq!(stamp as u32, tip.kernel_stamp());
     }
 }
+
+#[test]
+fn every_catalog_tip_decodes_to_the_matching_kernel_tip() {
+    for (tip, expected) in [
+        (SculptTip::Ball, occluview_sculpt::TipStamp::Ball),
+        (SculptTip::Knife, occluview_sculpt::TipStamp::Knife),
+        (SculptTip::Cylinder, occluview_sculpt::TipStamp::Cylinder),
+    ] {
+        assert_eq!(
+            occluview_sculpt::TipStamp::from_u32(tip.kernel_stamp()),
+            Some(expected)
+        );
+    }
+}

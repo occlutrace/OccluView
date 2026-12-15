@@ -11,8 +11,8 @@ use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 use crate::sculpt::tool::SculptTip;
 
 use super::{
-    record_failure, same_brush_and_clip, same_ray, SculptCommand, SculptFailure,
-    MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE,
+    ray_samples_coalesce, record_failure, SculptCommand, SculptFailure, MAX_QUEUED_COMMANDS,
+    MAX_RAY_STEPS_PER_STROKE,
 };
 
 pub(super) struct QueueState {
@@ -110,10 +110,7 @@ impl SculptCommandQueue {
                 ..
             }) = state.commands.get_mut(position)
             {
-                let same_settings = same_brush_and_clip(previous, &step);
-                let both_travel = !previous.hold && !step.hold;
-                let same_held_ray = previous.hold && step.hold && same_ray(previous, &step);
-                if !*first && same_settings && (both_travel || same_held_ray) {
+                if !*first && ray_samples_coalesce(previous, &step) {
                     *previous = step;
                     self.wake.notify_one();
                     return true;
