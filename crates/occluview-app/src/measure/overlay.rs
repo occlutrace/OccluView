@@ -326,7 +326,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
 }
 
 /// The thickness probe: entry marker, wall chord, and a label that reads "open" with no exit.
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "a painter, a camera, a viewport rect, the probe, its unit and the locale"
 )]
