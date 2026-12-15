@@ -1,5 +1,6 @@
-//! Turns a finished contact reading into one layer's per-mesh uniform.
+//! Applies the contact paint stops to one layer's per-mesh uniform.
 
+use occluview_contact::ContactScale;
 use occluview_core::SceneMesh;
 use occluview_render::GpuMeshUniform;
 
@@ -8,7 +9,7 @@ use super::uniform::scene_mesh_uniform;
 /// Per-mesh uniform with the contact stops applied; `field_width` is the field stride in texels.
 pub(in crate::app) fn scene_mesh_uniform_with_contact(
     scene_mesh: &SceneMesh,
-    contact: Option<&occluview_contact::ContactScale>,
+    contact: Option<&ContactScale>,
     field_width: u32,
 ) -> GpuMeshUniform {
     let mut uniform = scene_mesh_uniform(scene_mesh);
@@ -29,6 +30,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::float_cmp)]
 
     use glam::Vec3;
+    use occluview_contact::{ContactScale, TIGHTNESS};
     use occluview_core::{Mesh, SceneMesh, Vertex};
 
     fn triangle_entry() -> SceneMesh {
@@ -47,10 +49,8 @@ mod tests {
 
     #[test]
     fn a_reading_does_not_restyle_the_layer_it_measures() {
-        use occluview_contact::ContactScale;
-
         let entry = triangle_entry();
-        let scale = ContactScale::new(&occluview_contact::TIGHTNESS, 0.22);
+        let scale = ContactScale::new(&TIGHTNESS, 0.22);
 
         let plain = super::scene_mesh_uniform(&entry);
         assert_eq!(
@@ -84,10 +84,8 @@ mod tests {
 
     #[test]
     fn the_uniform_carries_the_field_width_it_was_given() {
-        use occluview_contact::ContactScale;
-
         let entry = triangle_entry();
-        let scale = ContactScale::new(&occluview_contact::TIGHTNESS, 0.22);
+        let scale = ContactScale::new(&TIGHTNESS, 0.22);
 
         let uniform = super::scene_mesh_uniform_with_contact(&entry, Some(&scale), 37);
         assert_eq!(

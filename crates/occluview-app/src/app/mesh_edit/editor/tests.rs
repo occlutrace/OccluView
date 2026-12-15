@@ -334,6 +334,38 @@ fn finish_session_keeps_the_edits_and_closes_the_session() {
 }
 
 #[test]
+fn empty_selection_edit_requests_a_repaint_for_the_status() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    let Some(scene) = context.document.scene.clone() else {
+        panic!("scene");
+    };
+    assert!(context.document.edit_mode.clear_visible_selections(&scene));
+    drop(scene);
+
+    let repaint_ctx = egui::Context::default();
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &repaint_ctx);
+
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(
+            context
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("edit-select-faces-first"))
+                .as_str()
+        )
+    );
+    assert!(
+        repaint_ctx.has_requested_repaint(),
+        "a status-only refusal must repaint the status line"
+    );
+}
+
+#[test]
 fn cancel_session_restores_the_scene_and_the_pre_session_metadata() {
     let ctx = egui::Context::default();
     let (mut app, _) = scene_with_marked_faces(&ctx);
