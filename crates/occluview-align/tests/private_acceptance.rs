@@ -5,8 +5,10 @@
 #![allow(clippy::cast_possible_truncation)] // asset coordinates are narrowed to f32
 #[path = "private_acceptance/case.rs"]
 mod case;
+
 #[path = "private_acceptance/manifest.rs"]
 mod manifest;
+
 #[path = "private_acceptance/receipt.rs"]
 mod receipt;
 

@@ -171,7 +171,7 @@ pub struct ResidualSummary {
 pub struct CandidateEvidence {
     /// Eligible surface area of each scan in square mm, moving then fixed.
     pub eligible_area_mm2: Metric<[f64; 2]>,
-    /// True when measured on triangles, false on an even cloud; moving then fixed.
+    /// True when the scan's exact surface index was built, false when it fell back to the fine cloud; moving then fixed.
     pub original_surface_exact: [bool; 2],
     /// Share of each eligible area within 0.2 mm and facing as the policy asks, moving then fixed.
     pub coverage_02: Metric<[f64; 2]>,
@@ -197,7 +197,7 @@ pub struct CandidateEvidence {
     pub info_eigenvectors: Metric<[[f64; 6]; 6]>,
     /// Directions the common surface leaves unconstrained.
     pub weak_twists: Vec<[f64; 6]>,
-    /// Score lead over the best rival as a share of own score, capped at one.
+    /// Score lead over the strongest rival, kept poses and dropped shortlist starts included, as a share of own score; missing when the score is not positive.
     pub rival_gap: Metric<f64>,
     /// Held-out RMS over seating RMS, the seating RMS floored at 0.02 mm.
     pub holdout_ratio: Metric<f64>,
@@ -207,7 +207,7 @@ pub struct CandidateEvidence {
     pub score: Metric<f64>,
     /// Signed relative size change of the moving surface fitting the fixed one, as a share of size.
     pub size_trend: Metric<f64>,
-    /// Whether holdout and jackknife measures both finished within the budget.
+    /// Whether holdout and jackknife both completed and the search had not stopped when ranking began.
     pub verification_complete: bool,
     /// Whether residual RMS was available for both training and held-out probes.
     pub holdout_complete: bool,
