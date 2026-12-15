@@ -109,6 +109,54 @@ fn confidence_cutoffs_and_precedence_are_fixed() {
 }
 
 #[test]
+fn a_verification_cutoff_miss_alone_keeps_the_candidate_probable() {
+    let base = clause_fixture();
+    let downgrades: [fn(&mut CandidateEvidence); 13] = [
+        |e| e.overlap_smaller = Metric::Measured(0.59),
+        |e| e.common_area_mm2 = Metric::Measured(99.),
+        |e| e.effective_cells = Metric::Measured(127),
+        |e| {
+            e.euclidean_mm = Metric::Measured(ResidualSummary {
+                median: 0.06,
+                rms: 0.07,
+                p95: 0.1,
+            });
+        },
+        |e| {
+            e.euclidean_mm = Metric::Measured(ResidualSummary {
+                median: 0.01,
+                rms: 0.09,
+                p95: 0.12,
+            });
+        },
+        |e| {
+            e.euclidean_mm = Metric::Measured(ResidualSummary {
+                median: 0.01,
+                rms: 0.02,
+                p95: 0.16,
+            });
+        },
+        |e| e.inlier_ratio = Metric::Measured(0.89),
+        |e| e.orientation_fraction = Metric::Measured(0.89),
+        |e| e.reciprocal_fraction = Metric::Measured(0.89),
+        |e| e.holdout_ratio = Metric::Measured(1.26),
+        |e| e.jackknife_mm_deg = Metric::Measured([0.11, 0.05]),
+        |e| e.jackknife_mm_deg = Metric::Measured([0.01, 0.26]),
+        |e| e.info_eigenvalues = Metric::Measured([0.001, 0.01, 0.05, 0.2, 0.3, 0.4]),
+    ];
+    for change in downgrades {
+        let mut candidate = base.clone();
+        change(&mut candidate.evidence);
+        classify(&mut candidate);
+        assert_eq!(candidate.confidence, Confidence::Probable);
+    }
+    let mut incomplete = base;
+    incomplete.evidence.verification_complete = false;
+    classify(&mut incomplete);
+    assert_eq!(incomplete.confidence, Confidence::Probable);
+}
+
+#[test]
 fn a_degenerate_information_metric_is_ambiguous() {
     let mut candidate = clause_fixture();
     candidate.evidence.info_eigenvalues = Metric::Missing(MissingReason::Degenerate);
@@ -175,4 +223,27 @@ fn confidence_missing_and_incomplete_evidence_never_certifies() {
         SearchProfile::Standard,
     );
     assert_eq!(c.confidence, Confidence::Weak);
+}
+
+#[test]
+fn exact_verification_cutoffs_still_verify() {
+    let mut candidate = clause_fixture();
+    candidate.evidence.overlap_smaller = Metric::Measured(0.60);
+    candidate.evidence.common_area_mm2 = Metric::Measured(100.);
+    candidate.evidence.effective_cells = Metric::Measured(128);
+    candidate.evidence.euclidean_mm = Metric::Measured(ResidualSummary {
+        median: 0.05,
+        rms: 0.08,
+        p95: 0.15,
+    });
+    candidate.evidence.inlier_ratio = Metric::Measured(0.90);
+    candidate.evidence.orientation_fraction = Metric::Measured(0.90);
+    candidate.evidence.reciprocal_fraction = Metric::Measured(0.90);
+    candidate.evidence.rival_gap = Metric::Measured(0.15);
+    candidate.evidence.holdout_ratio = Metric::Measured(1.25);
+    candidate.evidence.jackknife_mm_deg = Metric::Measured([0.10, 0.25]);
+    candidate.evidence.info_eigenvalues =
+        Metric::Measured([0.002, 0.01, 0.05, 0.2, 0.3, 0.4]);
+    classify(&mut candidate);
+    assert_eq!(candidate.confidence, Confidence::Verified);
 }
