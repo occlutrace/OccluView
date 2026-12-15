@@ -86,6 +86,8 @@ pub(crate) enum AlignFailure {
     MovingSurfaceMissing,
     /// No map to show: partial build, canceled job, or no cached map.
     MeasurementUnavailable,
+    /// The map does not expose enough rigid motion to confirm the match.
+    MeasurementUnobservable,
 }
 
 pub(crate) enum AlignOutcome {
