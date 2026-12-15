@@ -1,7 +1,7 @@
 mod color;
 mod label;
+mod layer_menu;
 mod layout;
-mod menu;
 mod row;
 mod scene_menu;
 
@@ -21,7 +21,7 @@ pub(crate) use layout::{
     layer_overlay_desired_height, layer_overlay_rect, LAYER_OVERLAY_BOTTOM_RESERVE_PX,
     LAYER_OVERLAY_TOP_OFFSET_PX,
 };
-pub(crate) use menu::{show_layer_context_menu, LayerMenuTarget};
+pub(crate) use layer_menu::{show_layer_context_menu, LayerMenuTarget};
 use row::{show_layer_row, LayerRowIds, LayerRowView};
 pub(crate) use row::LayerRowChange;
 pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};

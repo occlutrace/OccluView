@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::expect_used, reason = "catalog test helpers expect the English source and parsed fixtures")]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -423,6 +423,16 @@ fn validator_catches_flat_string_where_en_selects() {
     assert_eq!(base.entries["n"].select_shapes.len(), 1);
     assert_eq!(flat.entries["n"].select_shapes.len(), 0);
     assert_eq!(base.entries["n"].variables, flat.entries["n"].variables);
+}
+
+#[test]
+fn validate_sources_reports_select_shape_drift() {
+    let base = "n = { $count ->\n    [one] { $count } thing\n   *[other] { $count } things\n}\n";
+    let flat = "n = Stuff: { $count }\n";
+    assert_eq!(
+        validate_sources(&[("en", base), ("de", flat)]),
+        vec!["de: select-shape drift on 'n' (en [{\"one\", \"other\"}], de [])".to_owned()]
+    );
 }
 
 #[test]

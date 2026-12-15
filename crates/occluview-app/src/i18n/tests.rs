@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used, reason = "test setup expects fixed catalog renders and temp directories")]
 
 use super::catalog::args;
 use super::os::OsLocaleSource;

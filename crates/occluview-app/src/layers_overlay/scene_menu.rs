@@ -6,7 +6,7 @@ use eframe::egui;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-use super::menu::menu_item;
+use super::layer_menu::menu_item;
 use super::CONTEXT_MENU_WIDTH;
 
 /// Command chosen from the empty-viewport context menu.

@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::expect_used, reason = "the temp-dir helper expects the clock and directory creation")]
 
 use super::*;
 use crate::i18n::tests::Fixed;

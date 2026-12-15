@@ -13,7 +13,7 @@ use super::layout::{
     LAYER_ROW_GAP_PX, LAYER_ROW_HEIGHT_PX, LAYER_ROW_REMOVE_WIDTH_PX, LAYER_ROW_SLIDER_WIDTH_PX,
     LAYER_ROW_TINT_WIDTH_PX,
 };
-use super::menu::{attach_layer_context_menu, LayerMenuTarget};
+use super::layer_menu::{attach_layer_context_menu, LayerMenuTarget};
 use super::{LayerOverlaySceneAction, LayerSceneTabs};
 
 pub(super) struct LayerRowIds<'a> {
@@ -131,6 +131,18 @@ pub(super) fn show_layer_row(
         can_read_contacts: state.can_read_contacts,
         unverified_units_extent: state.unverified_units_extent,
     };
+    let mut attach_menu = |response: egui::Response,
+                           visible: bool,
+                           context_request: &mut Option<LayerContextRequest>| {
+        attach_layer_context_menu(
+            response,
+            &menu_target(visible),
+            context_request,
+            scene_tabs,
+            scene_action,
+            locale,
+        );
+    };
 
     // Catch-all under the controls: a right-click in the gaps opens the layer menu.
     let row_hit = ui.interact(
@@ -186,14 +198,7 @@ pub(super) fn show_layer_row(
                 visible = !visible;
                 changed = true;
             }
-            attach_layer_context_menu(
-                eye_response,
-                &menu_target(visible),
-                context_request,
-                scene_tabs,
-                scene_action,
-                locale,
-            );
+            attach_menu(eye_response, visible, context_request);
 
             ui.add_space(LAYER_ROW_GAP_PX);
 
@@ -244,14 +249,7 @@ pub(super) fn show_layer_row(
                 (Some(hover), false) => label_response.on_hover_text(hover),
                 (None, _) => label_response,
             };
-            attach_layer_context_menu(
-                label_response,
-                &menu_target(visible),
-                context_request,
-                scene_tabs,
-                scene_action,
-                locale,
-            );
+            attach_menu(label_response, visible, context_request);
 
             ui.add_space(LAYER_ROW_GAP_PX);
 
@@ -280,14 +278,7 @@ pub(super) fn show_layer_row(
                 f64::from(opacity),
             );
             changed |= slider_response.changed();
-            attach_layer_context_menu(
-                slider_response,
-                &menu_target(visible),
-                context_request,
-                scene_tabs,
-                scene_action,
-                locale,
-            );
+            attach_menu(slider_response, visible, context_request);
 
             ui.add_space(LAYER_ROW_GAP_PX);
 
@@ -298,14 +289,7 @@ pub(super) fn show_layer_row(
                 changed = true;
                 tint_clicked = true;
             }
-            attach_layer_context_menu(
-                swatch_response,
-                &menu_target(visible),
-                context_request,
-                scene_tabs,
-                scene_action,
-                locale,
-            );
+            attach_menu(swatch_response, visible, context_request);
 
             ui.add_space(LAYER_ROW_REMOVE_GAP_PX);
 
@@ -338,24 +322,10 @@ pub(super) fn show_layer_row(
                     action: LayerContextAction::Remove,
                 });
             }
-            attach_layer_context_menu(
-                remove_response,
-                &menu_target(visible),
-                context_request,
-                scene_tabs,
-                scene_action,
-                locale,
-            );
+            attach_menu(remove_response, visible, context_request);
         },
     );
-    attach_layer_context_menu(
-        row_hit,
-        &menu_target(visible),
-        context_request,
-        scene_tabs,
-        scene_action,
-        locale,
-    );
+    attach_menu(row_hit, visible, context_request);
 
     LayerRowInteraction {
         edit: changed.then_some(LayerRowChange {

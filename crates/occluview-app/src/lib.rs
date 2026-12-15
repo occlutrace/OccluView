@@ -7,7 +7,7 @@
 #![deny(unsafe_code)]
 
 mod align;
-pub(crate) mod app;
+mod app;
 mod app_bootstrap;
 mod app_files;
 mod app_settings;
@@ -17,7 +17,7 @@ mod contact;
 mod cut;
 mod desktop;
 mod edit_mode;
-pub(crate) mod i18n;
+mod i18n;
 pub mod invalidation;
 mod layer_actions;
 mod layers_overlay;
@@ -32,9 +32,7 @@ mod ui;
 mod viewer;
 
 pub use app_bootstrap::main_entry;
-pub use startup::{
-    file_extensions, parse_args, parse_args_from, should_append_incoming_open_state, StartupArgs,
-};
+pub(crate) use startup::{file_extensions, parse_args, StartupArgs};
 
 /// Windows AppUserModelID for the process, jump list, and installer shortcut.
 #[cfg(windows)]
