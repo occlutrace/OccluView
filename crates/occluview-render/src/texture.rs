@@ -77,7 +77,7 @@ pub(crate) fn texture_bind_group(
 }
 
 /// Linear magnification and minification, nearest mipmap, clamp-to-edge on all axes.
-pub(crate) fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
+fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some(label),
         address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -313,6 +313,25 @@ mod tests {
         let fitted = super::fit_to_device(&texture, 1).expect("2 px is over a 1 px limit");
         assert_eq!((fitted.width, fitted.height), (1, 1));
         assert_eq!(fitted.rgba, vec![138, 138, 138, 255]);
+    }
+
+    #[test]
+    fn boxing_down_averages_a_partial_edge_block_by_its_texel_count() {
+        let texture = occluview_core::MeshTexture::new(
+            3,
+            2,
+            vec![
+                0, 0, 0, 255,
+                0, 0, 0, 255,
+                200, 200, 200, 255,
+                0, 0, 0, 255,
+                0, 0, 0, 255,
+                200, 200, 200, 255,
+            ],
+        );
+        let fitted = super::fit_to_device(&texture, 2).expect("3 px is over a 2 px limit");
+        assert_eq!((fitted.width, fitted.height), (2, 1));
+        assert_eq!(fitted.rgba, vec![0, 0, 0, 255, 200, 200, 200, 255]);
     }
 
     #[test]

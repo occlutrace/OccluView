@@ -1,5 +1,5 @@
 use core::mem::{offset_of, size_of};
-use std::sync::Arc;
+use std::sync::{atomic::Ordering, Arc};
 
 use glam::Mat4;
 use occluview_core::Vertex;
@@ -232,4 +232,26 @@ fn cap_vertex_layout_matches_the_cap_shader_vertex_input() {
     assert_eq!(attribute.offset, 0);
     assert_eq!(attribute.shader_location, 0);
     assert_eq!(attribute.format, wgpu::VertexFormat::Float32x3);
+}
+
+#[test]
+#[allow(clippy::expect_used)]
+fn zero_point_splat_viewport_is_clamped_to_one() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+    let renderer = pollster::block_on(crate::Renderer::new_headless(
+        wgpu::TextureFormat::Rgba8Unorm,
+    ))
+    .expect("a headless renderer");
+
+    renderer.set_point_splat_viewport(0, 0);
+    assert_eq!(
+        f32::from_bits(renderer.point_splat_viewport_width_bits.load(Ordering::Relaxed)),
+        1.0,
+        "zero width clamps to one pixel"
+    );
+    assert_eq!(
+        f32::from_bits(renderer.point_splat_viewport_height_bits.load(Ordering::Relaxed)),
+        1.0,
+        "zero height clamps to one pixel"
+    );
 }
