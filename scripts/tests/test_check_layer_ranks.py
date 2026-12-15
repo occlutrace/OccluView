@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import subprocess
 import unittest
 from unittest import mock
@@ -161,6 +162,63 @@ class CheckRanksTests(unittest.TestCase):
             status = check_layer_ranks.main()
         self.assertEqual(status, 2)
         self.assertIn("invalid JSON", stderr.getvalue())
+
+    def test_cargo_metadata_is_decoded_as_utf8(self):
+        result = subprocess.CompletedProcess(
+            ["cargo"],
+            0,
+            stdout='{"packages": [], "metadata": {"layer-ranks": {}}}',
+        )
+        with mock.patch.object(
+            check_layer_ranks.subprocess, "run", return_value=result
+        ) as run:
+            status = check_layer_ranks.main()
+        self.assertEqual(status, 0)
+        self.assertEqual(run.call_args.kwargs["encoding"], "utf-8")
+
+    def test_main_returns_zero_for_sound_ranks(self):
+        result = subprocess.CompletedProcess(
+            ["cargo"],
+            0,
+            stdout=json.dumps(
+                {
+                    "packages": [
+                        package("a", ("b", "normal")),
+                        package("b"),
+                    ],
+                    "metadata": {"layer-ranks": {"a": 1, "b": 0}},
+                }
+            ),
+        )
+        with mock.patch.object(
+            check_layer_ranks.subprocess, "run", return_value=result
+        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+            status = check_layer_ranks.main()
+        self.assertEqual(status, 0)
+        self.assertEqual(stderr.getvalue(), "")
+
+    def test_main_reports_rank_problem_with_exit_status_one(self):
+        result = subprocess.CompletedProcess(
+            ["cargo"],
+            0,
+            stdout=json.dumps(
+                {
+                    "packages": [
+                        package("a", ("b", "normal")),
+                        package("b"),
+                    ],
+                    "metadata": {"layer-ranks": {"a": 1, "b": 1}},
+                }
+            ),
+        )
+        with mock.patch.object(
+            check_layer_ranks.subprocess, "run", return_value=result
+        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+            status = check_layer_ranks.main()
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            stderr.getvalue().strip(), "a (1) depends on b (1, normal)"
+        )
 
 
 if __name__ == "__main__":

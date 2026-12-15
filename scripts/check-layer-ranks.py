@@ -58,6 +58,7 @@ def main():
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
     except FileNotFoundError:
         print("layer ranks: cargo was not found on PATH", file=sys.stderr)
