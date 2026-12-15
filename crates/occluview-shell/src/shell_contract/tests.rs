@@ -157,6 +157,10 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         occluview_formats::probe::by_extension(extension).is_some(),
         "Explorer must not advertise an extension without a reader: {extension}"
     );
+    let shell_ex_entries = [
+        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
+        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
+    ];
     let class = progid_class(extension);
     let progid = format!("MeshFile.{class}");
     let progid_key = format!("Software\\Classes\\{progid}");
@@ -172,10 +176,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         "the registered file type name must describe {extension}"
     );
 
-    for (category, expected) in [
-        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
-        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
-    ] {
+    for (category, expected) in shell_ex_entries {
         let key = format!("{progid_key}\\ShellEx\\{category}");
         assert!(registry_key(wix, &key).is_some());
         assert_eq!(registry_value(wix, &key, None).as_deref(), Some(expected));
@@ -190,10 +191,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
     if !owned {
         assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
     }
-    for (category, expected) in [
-        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
-        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
-    ] {
+    for (category, expected) in shell_ex_entries {
         let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
         let system = format!(
             "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"

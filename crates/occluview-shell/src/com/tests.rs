@@ -1,13 +1,13 @@
 use std::sync::atomic::Ordering;
 
-use windows::core::{BOOL, GUID};
+use windows::core::{BOOL, GUID, HSTRING};
 use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::System::Com::IClassFactory;
 
 use super::{
     DllGetClassObject, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID,
     OCCLUVIEW_THUMBNAIL_CLSID, OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS, ThumbnailProvider,
-    com_entry,
+    com_entry, sibling_path,
 };
 
 #[test]
@@ -65,4 +65,9 @@ fn thumbnail_server_lock_keeps_the_dll_loaded() {
         before,
         "LockServer(FALSE) must release the lock"
     );
+}
+
+#[test]
+fn sibling_path_returns_none_without_a_directory_separator() {
+    assert_eq!(sibling_path(&HSTRING::from("occluview.exe"), "icon.ico"), None);
 }

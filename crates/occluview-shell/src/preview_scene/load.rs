@@ -198,6 +198,11 @@ f 1 2 3
             state.is_ok(),
             "preview should recover OBJ geometry through the fast surrogate before falling back to placeholder"
         );
+        let state = state.expect("preview OBJ mesh should load");
+        assert!(
+            state.scene.meshes().first().is_some_and(|entry| entry.mesh.triangle_count() > 0),
+            "fast surrogate should recover at least one triangle from the 800 KiB OBJ"
+        );
     }
 
     #[test]
@@ -218,6 +223,11 @@ f 1 2 3
         assert!(
             state.is_ok(),
             "Explorer preview streams should recover noisy OBJ geometry without relying on a file extension hint"
+        );
+        let state = state.expect("preview OBJ mesh should load");
+        assert!(
+            state.scene.meshes().first().is_some_and(|entry| entry.mesh.triangle_count() > 0),
+            "fast surrogate should recover at least one triangle from the 800 KiB OBJ"
         );
     }
 
