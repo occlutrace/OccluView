@@ -64,7 +64,7 @@ impl LoadCoordinator {
     }
 
     /// Drop requests for the old scene lifetime and move its later Appends to `new_key`.
-    pub(crate) fn advance_scene_lifetime_after_replace(
+    pub(in crate::app) fn advance_scene_lifetime_after_replace(
         &mut self,
         old_key: SceneKey,
         new_key: SceneKey,
@@ -83,12 +83,12 @@ impl LoadCoordinator {
     }
 
     /// Put `request` at the head, ahead of `requested_at` order, so it resumes first.
-    pub(crate) fn requeue_front(&mut self, request: SceneLoadRequest) {
+    pub(in crate::app) fn requeue_front(&mut self, request: SceneLoadRequest) {
         self.queued.push_front(request);
     }
 
     /// Retire queued, parked, and active work for `scene_key`.
-    pub(crate) fn supersede_scene(&mut self, scene_key: SceneKey) {
+    pub(in crate::app) fn supersede_scene(&mut self, scene_key: SceneKey) {
         if let Some(active) = self.active.as_mut() {
             if active.scene_key == scene_key {
                 active.superseded = true;
@@ -106,7 +106,7 @@ impl LoadCoordinator {
 
     /// Remove the earliest eligible request when it belongs to `scene_key`; a blocked Append
     /// holds its place.
-    pub(crate) fn take_next_for(
+    pub(in crate::app) fn take_next_for(
         &mut self,
         scene_key: SceneKey,
         append_blocked_scenes: &[SceneKey],
@@ -132,7 +132,7 @@ impl LoadCoordinator {
     }
 
     /// Whether an active or parked load occupies the decoder slot; queued work does not count.
-    pub(crate) fn is_busy(&self) -> bool {
+    pub(in crate::app) fn is_busy(&self) -> bool {
         self.active.is_some() || self.decoded.is_some()
     }
 
@@ -146,7 +146,7 @@ impl LoadCoordinator {
         })
     }
 
-    pub(crate) fn active_for(&self, scene_key: SceneKey) -> bool {
+    pub(in crate::app) fn active_for(&self, scene_key: SceneKey) -> bool {
         self.active
             .as_ref()
             .is_some_and(|active| active.scene_key == scene_key)
@@ -185,13 +185,16 @@ impl LoadCoordinator {
         }
     }
 
-    pub(crate) fn decoded_for(&self, scene_key: SceneKey) -> bool {
+    pub(in crate::app) fn decoded_for(&self, scene_key: SceneKey) -> bool {
         self.decoded
             .as_ref()
             .is_some_and(|decoded| decoded.pending.scene_key == scene_key)
     }
 
-    pub(crate) fn take_decoded_for(&mut self, scene_key: SceneKey) -> Option<DecodedSceneLoad> {
+    pub(in crate::app) fn take_decoded_for(
+        &mut self,
+        scene_key: SceneKey,
+    ) -> Option<DecodedSceneLoad> {
         self.decoded
             .as_ref()
             .is_some_and(|decoded| decoded.pending.scene_key == scene_key)
@@ -200,7 +203,7 @@ impl LoadCoordinator {
     }
 
     /// Drop work for scenes no longer in `live_keys`; an active load keeps its slot until it returns.
-    pub(crate) fn reap_retired(&mut self, live_keys: &[SceneKey]) {
+    pub(in crate::app) fn reap_retired(&mut self, live_keys: &[SceneKey]) {
         self.queued
             .retain(|request| live_keys.contains(&request.scene_key));
         if self
@@ -239,25 +242,25 @@ impl LoadCoordinator {
     }
 
     /// Park `decoded`; caller guarantees no active or parked load.
-    pub(crate) fn park_decoded(&mut self, decoded: DecodedSceneLoad) {
+    pub(in crate::app) fn park_decoded(&mut self, decoded: DecodedSceneLoad) {
         debug_assert!(self.active.is_none());
         debug_assert!(self.decoded.is_none());
         self.decoded = Some(decoded);
     }
 
-    pub(crate) fn has_queued_append_for(&self, scene_key: SceneKey) -> bool {
+    pub(in crate::app) fn has_queued_append_for(&self, scene_key: SceneKey) -> bool {
         self.queued.iter().any(|request| {
             request.scene_key == scene_key && request.mode == SceneLoadMode::Append
         })
     }
 
-    pub(crate) fn has_queued_for(&self, scene_key: SceneKey) -> bool {
+    pub(in crate::app) fn has_queued_for(&self, scene_key: SceneKey) -> bool {
         self.queued
             .iter()
             .any(|request| request.scene_key == scene_key)
     }
 
-    pub(crate) fn has_work_for(&self, scene_key: SceneKey) -> bool {
+    pub(in crate::app) fn has_work_for(&self, scene_key: SceneKey) -> bool {
         self.active_for(scene_key) || self.decoded_for(scene_key) || self.has_queued_for(scene_key)
     }
 
@@ -266,17 +269,17 @@ impl LoadCoordinator {
     }
 
     #[cfg(test)]
-    pub(crate) fn active_for_test(&self) -> Option<&PendingSceneLoad> {
+    pub(crate) fn active_load_for_test(&self) -> Option<&PendingSceneLoad> {
         self.active.as_ref()
     }
 
     #[cfg(test)]
-    pub(crate) fn decoded_for_test(&self) -> Option<&DecodedSceneLoad> {
+    pub(in crate::app) fn decoded_load_for_test(&self) -> Option<&DecodedSceneLoad> {
         self.decoded.as_ref()
     }
 
     #[cfg(test)]
-    pub(crate) fn take_active_for_test(
+    pub(in crate::app) fn take_active_for_test(
         &mut self,
         scene_key: SceneKey,
     ) -> Option<PendingSceneLoad> {

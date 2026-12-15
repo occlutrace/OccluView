@@ -462,7 +462,7 @@ fn undo_commits_while_pointer_button_is_fenced() {
     let target = scene(&app, destination).target();
     app.workspace
         .input
-        .begin_safe_gesture(target, GestureKind::CameraOrbit);
+        .begin_camera_gesture(target, GestureKind::CameraOrbit);
     let _ = app.workspace.input.escape(PointerButtons {
         primary: true,
         ..PointerButtons::default()

@@ -153,12 +153,12 @@ impl OccluViewApp {
                         let _ = self
                             .workspace
                             .input
-                            .begin_safe_gesture(target, GestureKind::CameraOrbit);
+                            .begin_camera_gesture(target, GestureKind::CameraOrbit);
                     } else if middle_pressed {
                         let _ = self
                             .workspace
                             .input
-                            .begin_safe_gesture(target, GestureKind::CameraPan);
+                            .begin_camera_gesture(target, GestureKind::CameraPan);
                     }
                 }
             } else if !in_divider && !in_layers_panel && !in_workspace_chrome && !over_noncentral_ui
@@ -360,13 +360,13 @@ impl OccluViewApp {
             let _ = self
                 .workspace
                 .input
-                .safe_gesture_released(GestureKind::CameraOrbit);
+                .camera_gesture_released(GestureKind::CameraOrbit);
         }
         if middle_released {
             let _ = self
                 .workspace
                 .input
-                .safe_gesture_released(GestureKind::CameraPan);
+                .camera_gesture_released(GestureKind::CameraPan);
         }
         self.workspace.input.synchronize_pointer_state(buttons);
     }

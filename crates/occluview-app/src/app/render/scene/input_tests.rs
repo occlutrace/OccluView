@@ -2,8 +2,18 @@ use std::time::Instant;
 
 use occluview_core::Scene;
 
+use crate::align::state::AlignOverlay;
 use crate::app::app_test_support::named_scene;
+use crate::app::information_dialog::InformationDialog;
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog, PendingReplaceOpen};
+use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
+use crate::app::workspace::state::CloseRequest;
 use crate::app::OccluViewApp;
+use crate::bridge_split::BridgeSplitMode;
+use crate::measure::tool::MeasureMode;
+use crate::mesh_editor::overlay::EditorTab;
+use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
+use crate::viewer::project_world_to_viewport;
 
 use super::test_support::{
     click_control, control_point, frame, frame_with_focus, has_control, input_app, key,
@@ -46,8 +56,6 @@ fn empty_pane_right_click_opens_scene_menu_before_any_render() {
 
 #[test]
 fn decoded_open_routes_restore_active_input_and_panel_buttons() -> anyhow::Result<()> {
-    use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
-
     for (source, mode) in [
         ("startup", SceneLoadMode::Replace),
         ("open", SceneLoadMode::Replace),
@@ -124,7 +132,7 @@ fn decoded_open_routes_restore_active_input_and_panel_buttons() -> anyhow::Resul
             .render
             .camera
             .ok_or_else(|| anyhow::anyhow!("{source}: loaded camera"))?;
-        let (on_model, _) = crate::viewer::project_world_to_viewport(
+        let (on_model, _) = project_world_to_viewport(
             &camera,
             viewport,
             glam::vec3(0.25, 0.25, 0.0),
@@ -166,8 +174,7 @@ fn window_focus_and_information_dialog_release_the_edit_panel() -> anyhow::Resul
     assert!(!has_control(&unfocused, "All"));
     let focused = frame_with_focus(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
     assert!(has_control(&focused, "All"));
-    app.ui.information_dialog =
-        crate::app::information_dialog::InformationDialog::KeyboardMouse;
+    app.ui.information_dialog = InformationDialog::KeyboardMouse;
     assert!(!has_control(&frame(&mut app, &ctx, vec![]), "All"));
     frame(&mut app, &ctx, vec![key(egui::Key::Escape)]);
     assert!(!app.ui.information_dialog.is_open());
@@ -178,8 +185,6 @@ fn window_focus_and_information_dialog_release_the_edit_panel() -> anyhow::Resul
 
 #[test]
 fn scene_creation_switching_and_close_keep_the_active_input_target() -> anyhow::Result<()> {
-    use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
-
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let mut app = input_app(&ctx);
@@ -263,7 +268,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             arm_previous_tool(&mut app, &ctx, previous, &model)?;
             // A retained Sculpt tab must not determine the new session's owner.
             app.workspace.scenes[0].tools.editor_tab =
-                crate::mesh_editor::overlay::EditorTab::Sculpt;
+                EditorTab::Sculpt;
             match route {
                 "toolbar" => click_control(&mut app, &ctx, "Edit")?,
                 "key" => {
@@ -294,11 +299,11 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             );
             assert_eq!(
                 scene.tools.bridge_split.session().mode(),
-                crate::bridge_split::BridgeSplitMode::Off
+                BridgeSplitMode::Off
             );
             assert_eq!(
                 scene.tools.editor_tab,
-                crate::mesh_editor::overlay::EditorTab::EditMesh
+                EditorTab::EditMesh
             );
             rest_editor_control(&mut app, &ctx, "Lasso")?;
             click_control(&mut app, &ctx, "Lasso")?;
@@ -306,7 +311,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
                 .render
                 .camera
                 .ok_or_else(|| anyhow::anyhow!("camera"))?;
-            let (point, _) = crate::viewer::project_world_to_viewport(
+            let (point, _) = project_world_to_viewport(
                 &camera,
                 viewport,
                 glam::vec3(0.25, 0.25, 0.0),
@@ -348,7 +353,7 @@ fn arm_previous_tool(
         "measure" => scene
             .tools
             .measure
-            .arm(crate::measure::tool::MeasureMode::Ruler),
+            .arm(MeasureMode::Ruler),
         _ => scene.begin_bridge_split_from_layer(model, model.meshes()[0].id()),
     }
     Ok(())
@@ -453,7 +458,7 @@ fn editing_keeps_alignment_poses_without_restoring_its_display_on_cancel() -> an
         assert!(scene.attach_overlay_colors(
             layer,
             vec![[255, 0, 0, 255]; 3],
-            crate::align::state::AlignOverlay::Map
+            AlignOverlay::Map
         ));
         scene
             .document
@@ -498,11 +503,11 @@ fn decision_dialogs_block_layer_controls_until_dismissed() -> anyhow::Result<()>
         match dialog {
             "close" => {
                 app.workspace.close_request =
-                    Some(crate::app::workspace::state::CloseRequest::Scene(scene_key));
+                    Some(CloseRequest::Scene(scene_key));
                 app.ui.close_guard_open = true;
             }
             "replace" => {
-                app.ui.pending_replace_open = Some(crate::app::state_ui::PendingReplaceOpen {
+                app.ui.pending_replace_open = Some(PendingReplaceOpen {
                     scene_key,
                     paths: vec![std::path::PathBuf::from("replacement.stl")],
                     source: "open",
@@ -510,11 +515,11 @@ fn decision_dialogs_block_layer_controls_until_dismissed() -> anyhow::Result<()>
                 });
             }
             _ => {
-                app.ui.app_error = Some(crate::app::state_ui::AppErrorDialog {
+                app.ui.app_error = Some(AppErrorDialog {
                     title: "Load error".to_owned(),
                     summary: "The file could not be loaded.".to_owned(),
                     details: "Invalid mesh".to_owned(),
-                    action: crate::app::state_ui::AppErrorAction::None,
+                    action: AppErrorAction::None,
                 });
             }
         }

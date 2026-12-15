@@ -186,6 +186,6 @@ impl OccluViewApp {
     fn ensure_single_layout_matches_active(&mut self) -> bool {
         self.workspace
             .layout
-            .collapse_to_active_pane(self.workspace.input.active().pane)
+            .retarget_single_pane(self.workspace.input.active().pane)
     }
 }

@@ -48,7 +48,7 @@ pub(in crate::app) struct GestureOwner {
 
 impl GestureOwner {
     #[must_use]
-    pub(in crate::app) fn divider_initial_ratio(self) -> Option<f32> {
+    pub(super) fn divider_initial_ratio(self) -> Option<f32> {
         match self.start {
             GestureStart::DividerResize { initial_ratio_bits } => {
                 Some(f32::from_bits(initial_ratio_bits))
@@ -64,14 +64,14 @@ enum GestureStart {
     /// Divider drag start; the ratio is stored as bits so `GestureOwner` keeps `Eq`.
     DividerResize { initial_ratio_bits: u32 },
     /// Camera orbit or pan begun on the hovered pane, which activates that pane.
-    SafeGesture,
+    CameraGesture,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::app) struct PointerButtons {
-    pub(in crate::app) primary: bool,
-    pub(in crate::app) secondary: bool,
-    pub(in crate::app) middle: bool,
+pub(super) struct PointerButtons {
+    pub(super) primary: bool,
+    pub(super) secondary: bool,
+    pub(super) middle: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +83,7 @@ pub(in crate::app) enum ActivationResult {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::app) enum PressResult {
+pub(super) enum PressResult {
     Begin(GestureOwner),
     ActivateOnly(PaneTarget),
     RouteToCapture(GestureOwner),
@@ -98,7 +98,7 @@ pub(in crate::app) enum PointerRoute {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::app) enum ReleaseResult {
+pub(super) enum ReleaseResult {
     Finished(GestureOwner),
     Suppressed,
     Unclaimed,
@@ -146,7 +146,7 @@ impl InputArbiter {
 
     #[must_use]
     #[cfg(test)]
-    pub(in crate::app) const fn suppresses_primary(&self) -> bool {
+    const fn suppresses_primary(&self) -> bool {
         self.suppress_primary_until_release
     }
 
@@ -175,7 +175,7 @@ impl InputArbiter {
     }
 
     /// A press on an inactive pane activates it and consumes the whole press/release.
-    pub(in crate::app) fn primary_pressed(
+    pub(super) fn primary_pressed(
         &mut self,
         target: PaneTarget,
         kind: GestureKind,
@@ -197,7 +197,7 @@ impl InputArbiter {
         PressResult::Begin(owner)
     }
 
-    pub(in crate::app) fn begin_divider_resize(
+    pub(super) fn begin_divider_resize(
         &mut self,
         target: PaneTarget,
         initial_ratio: f32,
@@ -214,7 +214,7 @@ impl InputArbiter {
         }
     }
 
-    pub(in crate::app) fn begin_safe_gesture(
+    pub(super) fn begin_camera_gesture(
         &mut self,
         target: PaneTarget,
         kind: GestureKind,
@@ -226,13 +226,13 @@ impl InputArbiter {
         let owner = GestureOwner {
             target,
             kind,
-            start: GestureStart::SafeGesture,
+            start: GestureStart::CameraGesture,
         };
         self.capture = Some(owner);
         PressResult::Begin(owner)
     }
 
-    pub(in crate::app) fn activate_under_pointer(&mut self, target: PaneTarget) -> ActivationResult {
+    pub(super) fn activate_under_pointer(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             return ActivationResult::IgnoredWhileInputFenced;
         }
@@ -254,14 +254,14 @@ impl InputArbiter {
         }
     }
 
-    pub(in crate::app) fn gesture_finished(&mut self) -> Option<GestureOwner> {
+    pub(super) fn gesture_finished(&mut self) -> Option<GestureOwner> {
         let owner = self.capture.take()?;
         self.apply_pending_activation_if_idle();
         Some(owner)
     }
 
     /// Cancel the owner and fence held buttons so their releases are consumed.
-    pub(in crate::app) fn escape(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
+    pub(super) fn escape(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
         let owner = self.capture.take();
         self.suppress_down_buttons(buttons);
         if let Some(owner) = owner {
@@ -269,7 +269,7 @@ impl InputArbiter {
                 GestureStart::PrimaryPress | GestureStart::DividerResize { .. } => {
                     self.suppress_primary_until_release = true;
                 }
-                GestureStart::SafeGesture => match owner.kind {
+                GestureStart::CameraGesture => match owner.kind {
                     GestureKind::CameraOrbit => self.suppress_secondary_until_release = true,
                     GestureKind::CameraPan => self.suppress_middle_until_release = true,
                     _ => {}
@@ -280,7 +280,7 @@ impl InputArbiter {
         owner
     }
 
-    pub(in crate::app) fn focus_lost(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
+    pub(super) fn focus_lost(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
         self.focused = false;
         let owner = self.capture.take();
         self.suppress_down_buttons(buttons);
@@ -288,7 +288,7 @@ impl InputArbiter {
         owner
     }
 
-    pub(in crate::app) fn focus_gained(&mut self, buttons: PointerButtons) {
+    pub(super) fn focus_gained(&mut self, buttons: PointerButtons) {
         let regained_focus = !self.focused;
         self.focused = true;
         if regained_focus && self.capture.is_none() {
@@ -296,7 +296,7 @@ impl InputArbiter {
         }
     }
 
-    pub(in crate::app) fn primary_released(&mut self) -> ReleaseResult {
+    pub(super) fn primary_released(&mut self) -> ReleaseResult {
         if self.suppress_primary_until_release {
             self.suppress_primary_until_release = false;
             self.apply_pending_activation_if_idle();
@@ -317,19 +317,19 @@ impl InputArbiter {
     }
 
     /// Finish a camera gesture only on its own button; chords must not transfer it.
-    pub(in crate::app) fn safe_gesture_released(&mut self, kind: GestureKind) -> ReleaseResult {
+    pub(super) fn camera_gesture_released(&mut self, kind: GestureKind) -> ReleaseResult {
         if !matches!(kind, GestureKind::CameraOrbit | GestureKind::CameraPan) {
             return ReleaseResult::Unclaimed;
         }
         match self.capture {
-            Some(owner) if owner.kind == kind && owner.start == GestureStart::SafeGesture => self
+            Some(owner) if owner.kind == kind && owner.start == GestureStart::CameraGesture => self
                 .gesture_finished()
                 .map_or(ReleaseResult::Unclaimed, ReleaseResult::Finished),
             _ => ReleaseResult::Unclaimed,
         }
     }
 
-    pub(in crate::app) fn synchronize_pointer_state(&mut self, buttons: PointerButtons) {
+    pub(super) fn synchronize_pointer_state(&mut self, buttons: PointerButtons) {
         if !buttons.primary {
             self.suppress_primary_until_release = false;
         }
@@ -348,7 +348,7 @@ impl InputArbiter {
         self.suppress_middle_until_release |= buttons.middle;
     }
 
-    pub(in crate::app) fn suppress_non_primary_buttons_until_release(&mut self, buttons: PointerButtons) {
+    pub(super) fn suppress_non_primary_buttons_until_release(&mut self, buttons: PointerButtons) {
         self.suppress_secondary_until_release |= buttons.secondary;
         self.suppress_middle_until_release |= buttons.middle;
     }
