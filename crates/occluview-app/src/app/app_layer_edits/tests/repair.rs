@@ -1,15 +1,20 @@
 use std::sync::Arc;
 
+use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_mesh_edit::{MeshEditWarning, RepairReport};
 
 use crate::app::OccluViewApp;
+use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
 use crate::i18n::LocaleManager;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 use super::super::repair::{
     apply_layer_repair_action, apply_layer_repair_action_with_status, clean_mesh_status,
     repaired_status, LayerRepairOutcome,
 };
-use super::*;
+use super::super::undo_redo::apply_layer_undo;
+use super::commit_scene;
+use super::{clean_tetrahedron, request, vertex};
 
 /// A tetrahedron with one duplicated face, otherwise clean.
 fn dirty_tetrahedron() -> Option<Mesh> {
@@ -54,7 +59,7 @@ fn repair_layer_action_repairs_defects_and_records_single_undo() {
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
     assert_eq!(
         edit_mode.finish_layer_edit_success(token),
-        crate::edit_mode::BusyFinish::Applied
+        BusyFinish::Applied
     );
     assert_eq!(edit_mode.undo_len(), 1);
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));

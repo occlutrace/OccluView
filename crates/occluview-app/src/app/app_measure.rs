@@ -126,6 +126,15 @@ impl SceneContext<'_> {
         if self.layers_panel_rect(ctx, viewport_rect).contains(pos) {
             return false;
         }
+        if (self.tools.contacts.is_open()
+            && self.scene_contact_bar_rect(ctx, viewport_rect).contains(pos))
+            || super::contact::occupied_contact_bar_rect(ctx, self.scene_key)
+                .is_some_and(|rect| rect.contains(pos))
+            || super::contact::occupied_contact_details_rect(ctx, self.scene_key)
+                .is_some_and(|rect| rect.contains(pos))
+        {
+            return false;
+        }
         ctx.layer_id_at(pos)
             .is_none_or(|layer| layer.order == egui::Order::Background)
     }
@@ -430,9 +439,25 @@ mod tests {
     fn dragged_line_end_uses_the_configured_line_angle() {
         let viewport =
             egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
-        for (setting, modifiers) in [
-            (RulerLineAngle::Perpendicular, egui::Modifiers::NONE),
-            (RulerLineAngle::Free, egui::Modifiers::SHIFT),
+        for (setting, modifiers, expected_end, tolerance) in [
+            (
+                RulerLineAngle::Perpendicular,
+                egui::Modifiers::NONE,
+                Vec3::new(3.0, 0.0, 0.0),
+                1.0e-4,
+            ),
+            (
+                RulerLineAngle::Free,
+                egui::Modifiers::NONE,
+                Vec3::new(7.0, 0.0, 0.0),
+                1.0e-3,
+            ),
+            (
+                RulerLineAngle::Free,
+                egui::Modifiers::SHIFT,
+                Vec3::new(3.0, 0.0, 0.0),
+                1.0e-4,
+            ),
         ] {
             let mut app = test_app("dragged-line-end-angle");
             app.workspace.scenes[0].document.scene = Some(Arc::new(named_scene("jaw", 0.0)));
@@ -509,9 +534,32 @@ mod tests {
                 .expect("second ruler")
                 .b;
             assert!(
-                (end - Vec3::new(3.0, 0.0, 0.0)).length() < 1.0e-4,
+                (end - expected_end).length() < tolerance,
                 "{setting:?} with {modifiers:?}: end {end:?}"
             );
         }
+    }
+
+    #[test]
+    fn pointer_over_the_contact_bar_is_not_bare_viewport() {
+        let mut app = test_app("measure-contact-bar");
+        let model = named_scene("jaw", 0.0);
+        let layer_id = model.meshes()[0].id();
+        app.workspace.scenes[0].document.scene = Some(Arc::new(model));
+        let ctx = egui::Context::default();
+        let viewport =
+            egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
+        let mut scene = app.active_context().expect("scene");
+        scene.tools.contacts.open(crate::contact::state::ContactPair {
+            subject: layer_id,
+            antagonist: layer_id,
+        });
+        let bar = scene.scene_contact_bar_rect(&ctx, viewport);
+        assert!(!scene.pointer_on_bare_viewport(&ctx, viewport, bar.center()));
+        assert!(scene.pointer_on_bare_viewport(
+            &ctx,
+            viewport,
+            egui::pos2(viewport.max.x - 16.0, viewport.max.y - 16.0)
+        ));
     }
 }

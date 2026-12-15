@@ -1,4 +1,4 @@
-#![expect(clippy::expect_used, clippy::print_stdout, reason = "perf tests print timings and expect the label fixture to succeed")]
+#![expect(clippy::print_stdout, reason = "perf tests print timings")]
 
 use std::time::{Duration, Instant};
 
@@ -23,7 +23,7 @@ fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) 
 }
 
 /// Panics when a perf case takes 10 seconds or longer.
-fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
+fn assert_perf_ceiling(elapsed: Duration, case: &str) {
     let ceiling = Duration::from_secs(10);
     assert!(
         elapsed < ceiling,
