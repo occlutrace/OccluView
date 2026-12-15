@@ -123,6 +123,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Whether the unsaved sculpt stroke marker is set.
     pub(in crate::app) fn sculpt_has_live_work(&self) -> bool {
         self.document.unsaved_sculpt_stroke
     }

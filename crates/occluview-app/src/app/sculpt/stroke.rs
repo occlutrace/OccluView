@@ -27,7 +27,7 @@ pub(super) struct BrushSettings {
     pub(super) hold: bool,
 }
 
-/// Brush ray step in mesh-local millimetres, with the radius clamped to the tip range.
+/// Brush ray step in mesh-local millimeters, with the radius clamped to the tip range.
 pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<BrushRayStep> {
     let LocalBrushRayInput {
         camera,
