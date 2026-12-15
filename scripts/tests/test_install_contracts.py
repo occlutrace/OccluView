@@ -105,6 +105,22 @@ class InstallContractTests(unittest.TestCase):
             with self.subTest(script=name):
                 self.assertEqual(sizes, hicolor)
 
+    def test_check_deb_requires_exact_exec_lines(self):
+        script = (ROOT / "install" / "linux" / "check-deb.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'grep -Fxq "Exec=occluview %F" '
+            '"$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null',
+            script,
+        )
+        self.assertIn(
+            'grep -Fxq "Exec=occluview-cli thumbnail %i -o %o --size %s" '
+            '"$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null',
+            script,
+        )
+        self.assertNotIn('grep -F "Exec=', script)
+
     def test_build_msi_join_path_lines_use_single_separators(self):
         script = ROOT / "install" / "build-msi.ps1"
         join_path_lines = [

@@ -165,9 +165,9 @@ for deb in "$@"; do
     grep -F "$native" "$root/usr/share/doc/occluview/THIRD-PARTY-NOTICES-NATIVE.md" >/dev/null
   done
 
-  grep -F "Exec=occluview %F" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
+  grep -Fxq "Exec=occluview %F" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
   grep -Fqx "MimeType=model/stl;model/obj;model/gltf-binary;application/x-ply;application/x-off;" "$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null
-  grep -F "Exec=occluview-cli thumbnail %i -o %o --size %s" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
+  grep -Fxq "Exec=occluview-cli thumbnail %i -o %o --size %s" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
   grep -Fqx "MimeType=model/stl;model/obj;model/gltf-binary;application/x-ply;application/x-off;" "$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null
 
   if command -v desktop-file-validate >/dev/null 2>&1; then

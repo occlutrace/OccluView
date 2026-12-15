@@ -58,8 +58,6 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $supportedExtensions = @("stl", "ply", "obj", "glb", "off")
 # Extensions whose associations and ShellEx keys the installer owns machine-wide.
 $ownedExtensions = @("stl", "ply", "obj", "glb", "off")
-# Empty while every supported extension is owned; the branch below keeps the
-# check for offered-only extensions when one returns.
 $offeredOnlyExtensions = @()
 # Extensions checked to stay unregistered: no thumbnail or preview ShellEx
 # entry and no OpenWith ProgID for a shipped format.
