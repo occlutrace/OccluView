@@ -1,5 +1,4 @@
 //! Border, masked-hole, and ridge-sign tests for the deviation map.
-#![allow(clippy::expect_used)]
 
 use super::test_support::{grid, map_against};
 use super::{deviation_stats, Validity};

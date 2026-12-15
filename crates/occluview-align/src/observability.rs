@@ -35,7 +35,7 @@ type Matrix6 = [[f64; 6]; 6];
 pub struct Observability {
     /// Sensitivities of the six rigid modes, smallest first, clipped into `0.0..=1.0`.
     pub sensitivity: [f64; 6],
-    /// Rotation of the least visible mode, in radians about [`Self::pivot`]; the pair is scaled to 1 mm RMS over the samples, sign arbitrary.
+    /// Rotation of the least visible mode, in radians about [`Self::pivot`]; with [`Self::blind_translation`] it moves the samples by 1 mm RMS, sign arbitrary.
     pub blind_rotation: DVec3,
     /// Translation of the least visible mode, in millimeters, scaled with [`Self::blind_rotation`].
     pub blind_translation: DVec3,
@@ -76,8 +76,8 @@ impl Observability {
 }
 
 /// Measure what the deviation map for this pair can and cannot see; `pose` places `moving`
-/// in the frame of `fixed`; only unmasked finite vertices are sampled. `settings.orientation`
-/// is ignored. `None` when too few measured hits remain, the modes are not spanned, or `cancel` fires.
+/// in the frame of `fixed`, sampling only unmasked finite vertices. Queries use `settings.influence_radius_mm`;
+/// `settings.orientation` is ignored. `None` when too few measured hits remain, the modes are not spanned, or `cancel` fires.
 #[must_use]
 pub fn observability(
     moving: Soup<'_>,

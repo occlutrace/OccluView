@@ -291,3 +291,27 @@ fn a_non_positive_or_non_finite_influence_radius_measures_nothing() {
         );
     }
 }
+
+#[test]
+fn a_non_finite_pose_reports_every_vertex_non_finite() {
+    let (positions, indices) = sheet();
+    let index = SurfaceIndex::build(Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: None,
+    })
+    .unwrap();
+    let map = deviation(
+        Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: None,
+        },
+        &index,
+        Rigid::new(glam::DQuat::IDENTITY, glam::DVec3::new(f64::NAN, 0., 0.)),
+        &settings(),
+        &CancelFlag::new(),
+    );
+    assert!(map.validity.iter().all(|state| *state == Validity::NonFinite));
+    assert!(map.signed_mm.iter().all(|value| *value == 0.));
+}

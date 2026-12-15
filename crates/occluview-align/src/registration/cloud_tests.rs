@@ -99,6 +99,22 @@ fn nearest_agrees_with_a_full_scan() {
 }
 
 #[test]
+fn nearest_and_within_treat_the_radius_as_inclusive() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+    let at = DVec3::new(1., 0., 0.);
+    assert_eq!(cloud.nearest(at, 1.), Some((0, 1.)));
+    assert!(cloud.nearest(DVec3::new(1. + 1e-9, 0., 0.), 1.).is_none());
+    let mut inside = 0;
+    cloud.within(at, 1., |_, _| inside += 1);
+    assert_eq!(inside, 1);
+    let mut outside = 0;
+    cloud.within(DVec3::new(1. + 1e-9, 0., 0.), 1., |_, _| outside += 1);
+    assert_eq!(outside, 0);
+}
+
+#[test]
 fn equal_distances_resolve_to_the_lower_ordinal() {
     let mut gather = CloudBuilder::new(1.);
     gather.add(DVec3::new(0., 0., 0.), DVec3::Z, 1., DVec3::ZERO);
@@ -137,6 +153,17 @@ fn surface_distance_accepts_hits_on_the_radius_and_beside_limits() {
     assert!(cloud
         .surface_distance(DVec3::new(1.5 + 1e-9, 0., 0.), 2.)
         .is_none());
+}
+
+#[test]
+fn surface_distance_searches_one_spacing_beyond_the_radius() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+    assert_eq!(
+        cloud.surface_distance(DVec3::new(1., 0., 0.4), 0.5),
+        Some((0, 0.4))
+    );
 }
 
 #[test]
@@ -198,6 +225,16 @@ fn an_empty_cloud_has_zero_bounds() {
 }
 
 #[test]
+fn a_non_finite_query_has_no_neighbor() {
+    let cloud = sheet(0.5);
+    let query = DVec3::new(f64::NAN, 0., 0.);
+    assert_eq!(cloud.nearest(query, 3.), None);
+    let mut visited = 0;
+    cloud.within(query, 3., |_, _| visited += 1);
+    assert_eq!(visited, 0);
+}
+
+#[test]
 fn an_authored_normal_replaces_the_winding_normal() {
     let mut gather = CloudBuilder::new(1.);
     gather.add_triangle_with_normal(
@@ -228,4 +265,16 @@ fn a_zero_area_or_non_finite_triangle_adds_nothing() {
     ]);
     assert_eq!(gather.area(), 0.);
     assert!(gather.finish().points.is_empty());
+}
+
+#[test]
+fn representatives_keep_first_fill_order_and_bounds() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::new(5., 0., 0.), DVec3::Z, 1., DVec3::new(5., 0., 0.));
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+    assert_eq!(cloud.points.len(), 2);
+    assert_eq!(cloud.points[0].position, DVec3::new(5., 0., 0.));
+    assert_eq!(cloud.points[1].position, DVec3::ZERO);
+    assert_eq!(cloud.bounds(), (DVec3::ZERO, DVec3::new(5., 0., 0.)));
 }
