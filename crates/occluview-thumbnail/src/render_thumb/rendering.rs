@@ -5,7 +5,9 @@ use occluview_render::{
     SceneDrawEntry, ThumbnailSpec,
 };
 
-use super::{ThumbnailError, ThumbnailRendererPool};
+use crate::ThumbnailError;
+
+use super::concurrency::ThumbnailRendererPool;
 
 const THUMBNAIL_PROJECTED_BBOX_FILL: f32 = 0.86;
 

@@ -128,6 +128,22 @@ impl SceneContext<'_> {
             over_viewport: over_rect && !over_egui,
         }
     }
+
+    pub(in crate::app) fn active_section_panel_rect(
+        &self,
+        viewport_rect: egui::Rect,
+    ) -> Option<egui::Rect> {
+        let visible = if self.tools.bridge_split_active() {
+            self.tools.bridge_split_section.slice_visible()
+        } else {
+            self.tools.cut_view.is_active() && self.tools.cut_view.slice_visible()
+        };
+        visible.then(|| crate::cut::cut_ruler::section_panel_rect(viewport_rect))?
+    }
+
+    pub(in crate::app) fn axis_gizmo_is_hidden(&self) -> bool {
+        self.tools.cut_view.is_active() && self.tools.cut_view.slice_visible()
+    }
 }
 
 impl SceneContext<'_> {

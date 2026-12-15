@@ -31,6 +31,13 @@ fn controller_sync_to_scene_clears_stale_or_hidden_selection() {
     scene.meshes_mut()[0].visible = false;
     controller.sync_to_scene(&scene);
     assert_eq!(controller.selected_layer_id(), None);
+    assert_eq!(
+        controller
+            .selected_faces_for_layer(layer_id)
+            .map(|marks| marks.selected_count()),
+        Some(1),
+        "hiding the layer keeps its cached marks"
+    );
 }
 
 #[test]
@@ -60,6 +67,11 @@ fn controller_sync_to_scene_clears_selection_when_topology_changes() {
     scene.meshes_mut()[0].mesh = std::sync::Arc::new(single_triangle);
     controller.sync_to_scene(&scene);
     assert_eq!(controller.selected_layer_id(), None);
+    assert_eq!(
+        controller.selected_faces_for_layer(layer_id),
+        None,
+        "a topology change drops the cached marks"
+    );
 }
 
 #[test]

@@ -72,7 +72,7 @@ impl ContactFieldTexels {
 }
 
 /// Group-2 bind group pairing a base color texture with a packed contact field.
-pub struct GpuContactMaterial {
+pub(crate) struct GpuContactMaterial {
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,
     #[allow(dead_code)]
@@ -95,7 +95,7 @@ struct WhiteBase {
 impl GpuContactMaterial {
     /// Upload the field and bind it with `base`, or a white texel when `base` is `None`.
     #[must_use]
-    pub fn upload(
+    pub(crate) fn upload(
         renderer: &Renderer,
         device: &wgpu::Device,
         queue: &wgpu::Queue,

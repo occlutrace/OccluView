@@ -1,4 +1,5 @@
-//! Align result application: worker completions, pose commits, and the claims a scene change revokes.
+//! Align result application: worker completions, pose commits, and the claims a scene
+//! change revokes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
@@ -20,6 +21,7 @@ fn change_affects_pair(
 }
 
 impl SceneContext<'_> {
+    /// Drop the landed fit, shown map, and jobs when a visibility change touches the current pair.
     pub(in crate::app) fn invalidate_alignment_for_visibility_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -37,6 +39,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Drop the landed fit, rejected pairs, shown map, and jobs when a geometry change touches the current pair.
     pub(in crate::app) fn invalidate_alignment_for_geometry_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -227,7 +230,6 @@ impl SceneContext<'_> {
             );
             return;
         };
-        // No reliable observability estimate; drop any previous map and say why.
         if seen.is_none() {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -257,9 +259,9 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Re-run the measurement when the map is enabled, the fit is authorized, and the brush is closed.
+    /// Re-run the measurement when the brush is closed, the fit is authorized, the map
+    /// is shown, and both roles are named.
     pub(super) fn measure_if_shown(&mut self) {
-        // Not while the brush is open: markings and map share vertex colors.
         if self.tools.align.brush.is_armed() {
             return;
         }
@@ -271,13 +273,13 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Drop the landed fit, shown map, and jobs for `reason`; operator markings stay.
     pub(super) fn invalidate_deviation_map(&mut self, reason: &str) {
         // Cancel work for the previous pose before clearing its map.
         self.abandon_align_jobs();
         // The claim describes the same pose, so clear it even with no visible map.
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
-        // Preserve operator markings; only the derived map is stale.
         if self.tools.align.overlay != AlignOverlay::Map {
             return;
         }
@@ -296,8 +298,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Commit an open drag and drop the fit, map, and jobs for a tab switch.
     pub(super) fn settle_align_tab_change(&mut self) {
-        // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
@@ -341,6 +343,7 @@ impl SceneContext<'_> {
         true
     }
 
+    /// Clear rejected pairs and drop the landed fit and map for `reason`.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
         self.invalidate_deviation_map(reason);

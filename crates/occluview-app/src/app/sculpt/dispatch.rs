@@ -383,7 +383,7 @@ impl SceneContext<'_> {
         state.active_drag_sampling = false;
     }
 
-    pub(super) fn break_path(&mut self) {
+    fn break_path(&mut self) {
         if let Some(pending) = self
             .tools
             .sculpt
@@ -397,6 +397,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Local ray step for one sample; `None` without a worker or a resolvable ray.
     pub(super) fn sculpt_pointer_ray_step(
         &self,
         ctx: &egui::Context,

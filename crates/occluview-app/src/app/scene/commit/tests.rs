@@ -1,8 +1,9 @@
 #![allow(clippy::expect_used)]
 
-use super::*;
 use glam::Vec3;
 use occluview_core::{Mesh, SceneMesh, Vertex};
+
+use super::*;
 
 fn vertex(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
@@ -219,4 +220,23 @@ fn committing_an_empty_draft_clears_the_scene_and_its_paths() {
         context.document.departed_layer_paths.is_empty(),
         "a cleared scene must keep no path for a removed layer"
     );
+}
+
+#[test]
+fn a_structural_commit_without_a_previous_scene_starts_with_blank_paths() {
+    let layer = named_layer("Lower");
+    let scene = scene_with_layers([layer]);
+    let mut app = crate::app::app_test_support::test_app("first-structural-commit");
+    let ctx = egui::Context::default();
+    let mut context = app.active_context().expect("live test scene");
+    context.document.current_paths = vec![PathBuf::from("/cases/stale.stl")];
+
+    context.commit_structural_scene(None, scene, &ctx);
+
+    assert_eq!(
+        context.document.current_paths,
+        vec![PathBuf::new()],
+        "a first commit has no previous layer files to inherit"
+    );
+    assert!(context.document.scene.is_some(), "the draft becomes the live scene");
 }

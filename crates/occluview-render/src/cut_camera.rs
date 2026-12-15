@@ -151,7 +151,8 @@ mod tests {
     #[test]
     fn cut_camera_empty_bbox_does_not_panic() {
         let plane = ClipPlane::new([0.0, 1.0, 0.0], 0.0);
-        let _ = cut_view_camera(&plane, Aabb::EMPTY);
+        let cam = cut_view_camera(&plane, Aabb::EMPTY);
+        assert_eq!(cam.camera_pos, [0.0, 0.0, 100.0]);
     }
 
     #[test]

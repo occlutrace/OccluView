@@ -155,6 +155,19 @@ pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8]
     &pixels[start..start + 4]
 }
 
+pub(crate) fn count_lit_pixels(pixels: &[u8]) -> usize {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count()
+}
+
+pub(crate) fn pixel_luma(pixel: &[u8]) -> i32 {
+    i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     #![allow(clippy::expect_used)]

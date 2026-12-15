@@ -6,18 +6,21 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use crate::placeholder::placeholder_thumbnail;
 use crate::ThumbnailError;
 
+use super::cache::{ThumbnailRequestKey, thumbnail_background_key, thumbnail_stream_cache};
+use super::concurrency::{
+    self, ThumbnailJobPermit, ThumbnailJobProgress, render_coalesced_thumbnail_by,
+    run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
+};
 use super::fallback::placeholder_for_oversize_input;
 use super::loading::load_thumbnail_mesh_from_bytes_kind;
-use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
+use super::outcome::{
+    ThumbnailAttempt, thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
+};
 use super::preflight::{
     StreamThumbnailPreflightError, StreamThumbnailRenderPlan, prepare_stream_thumbnail_render,
 };
-use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobPermit, ThumbnailJobProgress,
-    ThumbnailRenderRequest, ThumbnailRequestKey, concurrency, render_coalesced_thumbnail_by,
-    rendering, run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
-    thumbnail_background_key, thumbnail_stream_cache,
-};
+use super::rendering;
+use super::request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest};
 
 /// A reserved stream job lane; dropping it unused releases the lane.
 pub struct ThumbnailJobReservation {

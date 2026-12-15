@@ -3,7 +3,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3; `dot(p, normal) - distance < 0` is cut away.
+/// Half-space clip plane matching WGSL `ClipPlane`; `dot(p, normal) - distance < 0` is cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
@@ -140,6 +140,9 @@ mod plane_basis {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used, clippy::panic)]
+
+    use core::mem::offset_of;
     use super::*;
 
     #[test]
@@ -168,6 +171,56 @@ mod tests {
     #[test]
     fn clip_plane_is_32_bytes_std140() {
         assert_eq!(size_of::<ClipPlane>(), 32);
+    }
+
+    #[test]
+    fn clip_plane_layout_matches_every_shader() {
+        let sources = [
+            ("mesh", include_str!("../shaders/mesh.wgsl")),
+            ("sculpt_tool", include_str!("../shaders/sculpt_tool.wgsl")),
+            (
+                "sculpt_feedback",
+                crate::sculpt_cursor::SCULPT_FEEDBACK_SHADER_SRC,
+            ),
+        ];
+        for (name, source) in sources {
+            let module = naga::front::wgsl::parse_str(source).expect("clip shader parses");
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .expect("clip shader validates");
+            let (_, ty) = module
+                .types
+                .iter()
+                .find(|(_, ty)| ty.name.as_deref() == Some("ClipPlane"))
+                .expect("shader declares the ClipPlane struct");
+            let naga::TypeInner::Struct { members, span } = &ty.inner else {
+                panic!("ClipPlane is a struct");
+            };
+            let offsets = members
+                .iter()
+                .map(|member| {
+                    usize::try_from(member.offset).expect("ClipPlane member offset fits usize")
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                offsets,
+                [
+                    offset_of!(ClipPlane, normal),
+                    offset_of!(ClipPlane, distance),
+                    offset_of!(ClipPlane, enabled),
+                    offset_of!(ClipPlane, pad),
+                ],
+                "{name} ClipPlane member offsets"
+            );
+            assert_eq!(
+                usize::try_from(*span).expect("ClipPlane span fits usize"),
+                size_of::<ClipPlane>(),
+                "{name} ClipPlane size"
+            );
+        }
     }
 
     #[test]

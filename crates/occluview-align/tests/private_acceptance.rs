@@ -272,6 +272,11 @@ fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
 
     // With the rival capped at `Ambiguous`, every candidate meets the ceiling.
     result.candidates[1].confidence = Confidence::Ambiguous;
+    assert!(!not_verified_candidates_pass(
+        &result,
+        Confidence::Probable,
+        "close_rival",
+    ));
     assert!(not_verified_candidates_pass(
         &result,
         Confidence::Probable,
@@ -440,6 +445,26 @@ fn manifest_validation_rejects_top_k_above_five() {
 }
 
 #[test]
+#[should_panic(expected = "minimum overlap bound must be between zero and one")]
+fn manifest_validation_rejects_an_out_of_range_overlap_bound() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose { quality, .. } = &mut case.expectation {
+        quality.minimum_overlap_smaller = 1.5;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "maximum RMS bound must be finite and nonnegative")]
+fn manifest_validation_rejects_a_negative_rms_bound() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose { quality, .. } = &mut case.expectation {
+        quality.maximum_rms_mm = -0.5;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
 #[should_panic(expected = "wall_limit_ms must be positive")]
 fn manifest_validation_rejects_a_zero_wall_limit() {
     let mut case = valid_pose_case("case_0123456789ab");
@@ -529,4 +554,17 @@ fn a_symlinked_private_asset_fails_closed() {
         scale_to_mm: 1.0,
     };
     let _ = resolve_asset(&root.0, &asset);
+}
+
+#[test]
+#[should_panic(expected = "case asset is not a file")]
+fn a_directory_private_asset_fails_closed() {
+    let root = TempDir::new();
+    let root_path = root.0.canonicalize().expect("fixture root canonicalizes");
+    fs::create_dir(root_path.join("scan.stl")).expect("fixture directory creates");
+    let asset = AssetSpec {
+        file: "scan.stl".into(),
+        scale_to_mm: 1.0,
+    };
+    let _ = resolve_asset(&root_path, &asset);
 }
