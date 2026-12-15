@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use occluview_align::CancelFlag;
-use occluview_contact::ContactSettings;
+use occluview_contact::{ContactSettings, SEARCH_RADIUS_MM};
 
 use super::*;
 
@@ -39,25 +39,14 @@ fn make_job(worker: &ContactWorker, offset: u64, z_gap: f32) -> ContactJob {
         antagonist_positions,
         antagonist_indices,
         settings: ContactSettings {
-            search_radius_mm: occluview_contact::SEARCH_RADIUS_MM,
+            search_radius_mm: SEARCH_RADIUS_MM,
             flatten_patches: false,
         },
     }
 }
 
 fn completion_for(worker: &ContactWorker, offset: u64, z_gap: f32) -> ContactCompletion {
-    let (subject_positions, subject_indices) = plate(0.0, 1.0);
-    let (antagonist_positions, antagonist_indices) = plate(z_gap, 1.0);
-    let job = ContactJob {
-        generation: worker.generation(),
-        request_id: 0,
-        keys: job_keys(offset, false),
-        subject_positions,
-        subject_indices,
-        antagonist_positions,
-        antagonist_indices,
-        settings: ContactSettings::default(),
-    };
+    let job = make_job(worker, offset, z_gap);
     let outcome = execute(&job, &CancelFlag::new());
     ContactCompletion {
         generation: job.generation,

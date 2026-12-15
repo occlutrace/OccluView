@@ -162,13 +162,11 @@ impl ContactWorker {
     }
 
     #[cfg(test)]
-    #[allow(clippy::panic)]
     pub(crate) fn spawn_panicking() -> Self {
         Self::spawn_with(|queue, _, _, _, failed| {
             thread::Builder::new()
                 .name("occluview-contacts-panic-test".into())
                 .spawn(move || {
-                    wait_for_queued_job(&queue, Duration::from_secs(5));
                     run_guarded(&failed, || panic!("a contact job body panicked"));
                     signal_waiters(&queue);
                 })
@@ -454,16 +452,6 @@ fn cancel_running(running: &Option<CancelFlag>) {
     if let Some(flag) = running {
         flag.cancel();
     }
-}
-
-#[cfg(test)]
-fn wait_for_queued_job(queue: &JobQueue, timeout: Duration) {
-    let Ok(state) = queue.state.lock() else {
-        return;
-    };
-    let _ = queue
-        .wake
-        .wait_timeout_while(state, timeout, |state| state.jobs.is_empty());
 }
 
 #[cfg(test)]
