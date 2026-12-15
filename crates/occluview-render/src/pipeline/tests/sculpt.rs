@@ -20,9 +20,9 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
         wgpu::TextureFormat::Rgba8Unorm,
     ))
     .expect("a headless renderer");
-    let add = render_sculpt_tool_profile(&renderer, [0.0, 0.0]);
-    let remove = render_sculpt_tool_profile(&renderer, [1.0, 0.0]);
-    let iron = render_sculpt_tool_profile(&renderer, [0.0, 1.0]);
+    let add = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 0.0]);
+    let remove = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [1.0, 0.0]);
+    let iron = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 1.0]);
 
     assert!(
         different_pixels(&add, &remove) > 16,
@@ -38,7 +38,25 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
     );
 }
 
-fn render_sculpt_tool_profile(renderer: &Renderer, action: [f32; 2]) -> Vec<[u8; 4]> {
+#[test]
+#[allow(clippy::expect_used)]
+fn sculpt_tool_shapes_render_distinct_body_profiles() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+    let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
+        .expect("a headless renderer");
+    let cone = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 0.0]);
+    let cylinder = render_sculpt_tool_profile(&renderer, SculptToolShape::Cylinder, [0.0, 0.0]);
+    let knife = render_sculpt_tool_profile(&renderer, SculptToolShape::Knife, [0.0, 0.0]);
+    assert!(different_pixels(&cone, &cylinder) > 16, "Cone and Cylinder bodies match");
+    assert!(different_pixels(&cone, &knife) > 16, "Cone and Knife bodies match");
+    assert!(different_pixels(&cylinder, &knife) > 16, "Cylinder and Knife bodies match");
+}
+
+fn render_sculpt_tool_profile(
+    renderer: &Renderer,
+    shape: SculptToolShape,
+    action: [f32; 2],
+) -> Vec<[u8; 4]> {
     let target = SculptProfileTarget::new(renderer);
 
     let eye = Vec3::new(3.0, 0.0, 0.4);
@@ -53,7 +71,7 @@ fn render_sculpt_tool_profile(renderer: &Renderer, action: [f32; 2]) -> Vec<[u8;
         model: Mat4::from_scale(Vec3::new(0.55, 0.55, 0.8)).to_cols_array(),
         color: [0.9, 0.9, 0.9, 1.0],
         opacity: 0.8,
-        shape: SculptToolShape::Cone as u32,
+        shape: shape as u32,
         action,
     });
 
