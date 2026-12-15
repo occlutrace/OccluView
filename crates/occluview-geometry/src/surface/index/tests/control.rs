@@ -3,11 +3,25 @@ use std::time::{Duration, Instant};
 use glam::{DAffine3, DVec3};
 
 use super::support::{awkward_mesh, brute_nearest, plane, soup};
-use crate::surface::index::samples::radical_inverse;
 use crate::surface::{
     BuildOutcome, CancelFlag, GeometryControl, GeometryLimits, GeometryStop, QueryOutcome,
     SurfaceIndex, SurfaceQueryScratch,
 };
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "test sample index and base are small integers"
+)]
+fn radical_inverse(mut index: usize, base: usize) -> f64 {
+    let mut result = 0.0;
+    let mut scale = 1.0 / base as f64;
+    while index > 0 {
+        result += (index % base) as f64 * scale;
+        index /= base;
+        scale /= base as f64;
+    }
+    result
+}
 
 #[test]
 fn controlled_queries_agree_on_ten_thousand_probes() {

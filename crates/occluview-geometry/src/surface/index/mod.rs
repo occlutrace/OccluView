@@ -11,9 +11,6 @@ use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOu
 use crate::{closest_feature_on_triangle, ClosestTriangleFeature};
 
 mod build;
-mod samples;
-
-pub use samples::{feature_voxel_key, FeaturePoint, SurfaceSample, FEATURE_VOXEL_MM};
 
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
@@ -167,7 +164,6 @@ pub struct SurfaceIndex {
     blocks: [i64; 3],
     gaps: Vec<u8>,
     components: Vec<(DVec3, DVec3)>,
-    triangle_components: Vec<usize>,
     topology: Topology,
     surface_area_mm2: f64,
     memory: Vec<GeometryMemory>,

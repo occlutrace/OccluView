@@ -134,7 +134,7 @@ struct ComApartment;
 
 impl ComApartment {
     fn init() -> windows::core::Result<Self> {
-        // SAFETY: We request STA for the current thread before using Shell COM.
+        // SAFETY: STA is requested for the current thread before using Shell COM.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
         Ok(Self)
     }

@@ -161,4 +161,12 @@ impl EditModeController {
         }
         self.last_snapshot_stored = false;
     }
+
+    /// Whether the pending pre-operation snapshot fits the history byte budget.
+    pub(crate) fn pending_snapshot_fits_budget(&self) -> bool {
+        let Some(command_id) = self.pending_history_command else {
+            return false;
+        };
+        self.history.borrow().pending_fits_byte_budget(command_id)
+    }
 }

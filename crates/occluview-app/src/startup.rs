@@ -6,21 +6,21 @@ use std::path::PathBuf;
 /// Parsed process arguments: launcher flags plus candidate file paths.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct StartupArgs {
+pub(crate) struct StartupArgs {
     /// Usage output requested with `--help` or `-h`.
-    pub help: bool,
+    pub(crate) help: bool,
     /// A shell refresh requested with `--shell-refresh`.
-    pub shell_refresh: bool,
+    pub(crate) shell_refresh: bool,
     /// Version output requested with `--version` or `-V`.
-    pub version: bool,
+    pub(crate) version: bool,
     /// Diagnostics output requested with `--diagnostics`.
-    pub diagnostics: bool,
+    pub(crate) diagnostics: bool,
     /// Candidate file paths in argument order.
-    pub files: Vec<PathBuf>,
+    pub(crate) files: Vec<PathBuf>,
 }
 
 /// Parse launcher flags and file paths from argument values after the executable name.
-pub fn parse_args_from<I, S>(args: I) -> StartupArgs
+pub(crate) fn parse_args_from<I, S>(args: I) -> StartupArgs
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
@@ -41,12 +41,12 @@ where
 }
 
 /// Parse the process arguments, skipping the executable name.
-pub fn parse_args() -> StartupArgs {
+pub(crate) fn parse_args() -> StartupArgs {
     parse_args_from(std::env::args_os().skip(1))
 }
 
 /// Distinct lowercase extensions of `files`, sorted.
-pub fn file_extensions(files: &[PathBuf]) -> Vec<String> {
+pub(crate) fn file_extensions(files: &[PathBuf]) -> Vec<String> {
     let mut extensions: Vec<String> = files
         .iter()
         .filter_map(|path| path.extension())

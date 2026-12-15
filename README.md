@@ -66,7 +66,7 @@ supported.
 | STL | Yes | Yes | Binary STL export. |
 | PLY | Yes | Yes | Binary export; imported textures can name a companion image. |
 | OBJ | Yes | Yes | Imported textures can use a material library; export bakes color per vertex. |
-| GLB | Yes | No | `.gltf` JSON is not read. |
+| GLB | Yes | No | `.gltf` JSON is not read; the formats library API writes textured GLB. |
 | OFF | Yes | No | |
 
 ## Build

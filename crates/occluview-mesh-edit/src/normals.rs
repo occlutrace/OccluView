@@ -1,7 +1,7 @@
 use glam::{DVec3, Vec3};
 use occluview_geometry::{average_duplicate_normal_group, coincident_position_key};
 
-pub use occluview_geometry::DEGENERATE_AREA_SIN;
+pub(crate) use occluview_geometry::DEGENERATE_AREA_SIN;
 use std::collections::HashMap;
 
 use super::{validate_triangle_mesh_data, EditVertex, MeshEditError};

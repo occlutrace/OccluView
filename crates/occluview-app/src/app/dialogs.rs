@@ -167,18 +167,22 @@ impl SceneContext<'_> {
                     .wrap(),
                 );
                 ui.add_space(8.0);
+                let mut details = error.details.clone();
+                let details_label = self.ui.locale.tr(crate::i18n::message_id!("error-details"));
                 egui::ScrollArea::vertical()
                     .id_salt("error-details")
                     .max_height((ctx.content_rect().height() - 240.0).clamp(48.0, 240.0))
                     .show(ui, |ui| {
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(&error.details)
-                                    .size(12.0)
-                                    .color(theme::ThemeTokens::from_context(ctx).text_weak()),
-                            )
-                            .wrap()
-                            .selectable(false),
+                        let response = ui.add(
+                            egui::TextEdit::multiline(&mut details)
+                                .desired_rows(8)
+                                .desired_width(f32::INFINITY)
+                                .interactive(false),
+                        );
+                        crate::ui::accessibility::read_only_text(
+                            &response,
+                            &details_label,
+                            &details,
                         );
                     });
                 ui.add_space(8.0);
@@ -206,13 +210,23 @@ impl SceneContext<'_> {
                     {
                         retry_clicked = true;
                     }
+                    if ui
+                        .button(
+                            self.ui
+                                .locale
+                                .tr(crate::i18n::message_id!("error-copy-details")),
+                        )
+                        .clicked()
+                    {
+                        ui.ctx().copy_text(error.details.clone());
+                    }
                 });
                 if retry_clicked {
                     retry = true;
                 }
             },
         );
-        if modal.should_close() || close_clicked || retry {
+        if crate::ui::modal_surface::explicit_dismiss(&modal, ctx) || close_clicked || retry {
             self.ui.app_error = None;
         }
         if retry {

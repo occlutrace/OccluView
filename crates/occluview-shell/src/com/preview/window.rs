@@ -49,6 +49,9 @@ pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
 }
 
 /// Preview child wndproc; `com_entry` turns a panic into `LRESULT(0)`.
+///
+/// # Safety
+/// Windows calls it with a live `hwnd` and the message parameters for that window.
 unsafe extern "system" fn preview_window_proc(
     hwnd: HWND,
     message: u32,
@@ -63,6 +66,10 @@ unsafe extern "system" fn preview_window_proc(
     )
 }
 
+/// Handle one message delivered to the preview child window.
+///
+/// # Safety
+/// `hwnd` must be the live preview window and `lparam` must match the message contract.
 #[expect(clippy::too_many_lines, reason = "one arm per window message")]
 unsafe fn preview_window_proc_body(
     hwnd: HWND,

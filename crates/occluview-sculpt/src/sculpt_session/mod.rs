@@ -319,6 +319,7 @@ pub struct SculptSession {
     snapshot_generation: u32,
     step_budget: Vec<f32>,
     smooth_stroke_travel: Vec<f32>,
+    stroke_open: bool,
     stroke_mark: Vec<u32>,
     stroke_epoch: u32,
     stroke_indices: Vec<u32>,

@@ -6,6 +6,12 @@ use crate::ui::theme;
 
 const BACKDROP_ALPHA: u8 = 88;
 
+#[derive(Clone, Copy)]
+struct ModalShape {
+    default_size: egui::Vec2,
+    margin: i8,
+}
+
 /// Show a centered modal card over a clickable backdrop and return its response.
 pub(crate) fn show_information_modal<T>(
     ctx: &egui::Context,
@@ -14,11 +20,51 @@ pub(crate) fn show_information_modal<T>(
     close_label: &str,
     add_contents: impl FnOnce(&mut egui::Ui) -> T,
 ) -> egui::ModalResponse<T> {
+    show_information_modal_with_margin(
+        ctx,
+        id,
+        ModalShape {
+            default_size,
+            margin: 20,
+        },
+        close_label,
+        add_contents,
+    )
+}
+
+/// Show a compact centered modal card with a smaller inner margin.
+pub(crate) fn show_compact_information_modal<T>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    default_size: egui::Vec2,
+    close_label: &str,
+    add_contents: impl FnOnce(&mut egui::Ui) -> T,
+) -> egui::ModalResponse<T> {
+    show_information_modal_with_margin(
+        ctx,
+        id,
+        ModalShape {
+            default_size,
+            margin: 12,
+        },
+        close_label,
+        add_contents,
+    )
+}
+
+fn show_information_modal_with_margin<T>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    shape: ModalShape,
+    close_label: &str,
+    add_contents: impl FnOnce(&mut egui::Ui) -> T,
+) -> egui::ModalResponse<T> {
     let viewport = ctx.content_rect();
     let bounds = viewport.shrink(16.0);
     let theme = theme::ThemeTokens::from_context(ctx);
-    let frame = theme::window_frame(theme).inner_margin(egui::Margin::same(20));
-    let preferred_size = default_size.min(bounds.size());
+    let frame = theme::window_frame(theme).inner_margin(egui::Margin::same(shape.margin));
+    let frame_margin = frame.total_margin().sum();
+    let preferred_size = shape.default_size.min(bounds.size());
     let modal_layer = egui::LayerId::new(egui::Order::Foreground, id);
     let is_top_modal = ctx.memory_mut(|memory| {
         memory.set_modal_layer(modal_layer);
@@ -81,7 +127,7 @@ pub(crate) fn show_information_modal<T>(
                     .show(ui, |ui| {
                         // Window surface, so labels use theme ink, not button ink.
                         ui.visuals_mut().override_text_color = Some(theme.text());
-                        ui.set_width((preferred_size.x - 40.0).max(0.0));
+                        ui.set_width((preferred_size.x - frame_margin.x).max(0.0));
                         ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                         ui.style_mut().interaction.selectable_labels = false;
                         ui.style_mut().interaction.multi_widget_text_select = false;
@@ -100,6 +146,15 @@ pub(crate) fn show_information_modal<T>(
         is_top_modal,
         any_popup_open,
     }
+}
+
+/// Whether a dialog should close from an explicit close request or Escape,
+/// ignoring clicks on the backdrop that block the controls behind it.
+pub(crate) fn explicit_dismiss<T>(modal: &egui::ModalResponse<T>, ctx: &egui::Context) -> bool {
+    let escape = modal.is_top_modal
+        && !modal.any_popup_open
+        && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    modal.response.should_close() || escape
 }
 
 #[cfg(test)]

@@ -665,6 +665,7 @@ guard-cancel = Отмена
 error-retry-graphics = Попробовать снова
 error-close = Закрыть
 error-details = Сведения об ошибке
+error-copy-details = Копировать сведения
 
 about-website = Сайт
 about-source = Исходники

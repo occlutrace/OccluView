@@ -191,6 +191,16 @@ fn payload_memory(payload: &dyn HistoryPayload, declared_bytes: usize) -> Memory
 }
 
 impl WorkspaceHistory {
+    /// Whether the pending snapshot described by `id` fits inside the byte target on its own.
+    pub(crate) fn pending_fits_byte_budget(&self, id: HistoryCommandId) -> bool {
+        let Some(entry) = self.pending.get(&id) else {
+            return false;
+        };
+        let mut ledger = MemoryLedger::default();
+        ledger.add_command(id, payload_memory(entry.payload.as_ref(), entry.bytes));
+        ledger.used_bytes <= self.max_bytes
+    }
+
     /// Lower both limits (they never rise) and trim to the new budget.
     pub(crate) fn constrain_limits(&mut self, max_count: usize, max_bytes: usize) {
         self.max_count = self.max_count.min(max_count);

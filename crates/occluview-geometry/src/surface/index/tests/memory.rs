@@ -23,7 +23,6 @@ fn cached_facet_bounds_fit_resident_admission() {
         capacity_bytes(index.items.capacity(), size_of::<u32>()),
         index.gaps.capacity(),
         capacity_bytes(index.components.capacity(), size_of::<(DVec3, DVec3)>()),
-        capacity_bytes(index.triangle_components.capacity(), size_of::<usize>()),
         capacity_bytes(
             index.topology.triangle_vertices.capacity(),
             size_of::<[u32; 3]>(),

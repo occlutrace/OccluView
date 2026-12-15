@@ -26,6 +26,7 @@ impl SculptSession {
     /// Open a stroke: arm remeshing and start a fresh undo record.
     pub fn start_stroke(&mut self) {
         self.remesh_armed = true;
+        self.stroke_open = true;
         self.topo_touched.clear();
         self.stroke_topo_bytes = 0;
         self.topo_budget_open = true;
@@ -60,6 +61,7 @@ impl SculptSession {
 
     fn finish_stroke_record(&mut self) -> StrokeRecord {
         self.dab_axis = None;
+        self.stroke_open = false;
         self.stroke_path = None;
         self.invalidate_sheet_state(false);
         let count = self.stroke_indices.len();

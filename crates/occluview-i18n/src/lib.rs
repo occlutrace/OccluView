@@ -1,6 +1,6 @@
-#![forbid(unsafe_code)]
-
 //! Shared Fluent catalogs, locale resolution, and number formatting for the viewer and shell.
+
+#![forbid(unsafe_code)]
 
 pub mod tags;
 

@@ -101,12 +101,12 @@ Only the latest tagged release is supported with security fixes.
 ## Disclosure process
 
 - Reports are acknowledged within 5 business days.
-- We aim to provide a fix or mitigation within 90 days and to coordinate disclosure with the reporter.
-- Please allow us time to prepare a release before public disclosure.
+- Fixes or mitigations are targeted within 90 days, coordinated with the reporter.
+- Public disclosure follows a prepared release.
 
 ## Severity model
 
-We triage by impact on confidentiality, integrity, and availability, with
+Issues are triaged by impact on confidentiality, integrity, and availability, with
 priority for Explorer thumbnail/preview (automatic file handling) and installer
 trust boundaries. Dependency advisories are tracked via `cargo deny`.
 

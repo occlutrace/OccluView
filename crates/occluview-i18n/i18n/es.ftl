@@ -588,6 +588,7 @@ guard-cancel = Cancelar
 error-retry-graphics = Intentar de nuevo
 error-close = Cerrar
 error-details = Detalles del error
+error-copy-details = Copiar detalles
 
 about-website = Sitio web
 about-source = Código

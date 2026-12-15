@@ -350,7 +350,7 @@ public static class OccluViewShellPreviewSmoke
     // actual CLSCTX_LOCAL_SERVER proxy and proves that DoPreview has installed
     // a paintable first frame before it returns. It deliberately does not
     // retry or pump a second message queue: a later frame would hide the
-    // exact regression this guard exists to catch.
+    // exact failure this guard exists to catch.
     public static string ProbePrevhost(
         string previewClsid,
         string path,

@@ -408,7 +408,10 @@ fn active_move_uses_its_modifier_state_even_when_release_clears_shift_same_frame
 
     assert_eq!(
         sampled_strength,
-        Some(SculptToolKind::Smooth.default_strength() * 2.0),
+        Some(SculptToolKind::Smooth.dab_strength(
+            std::hint::black_box(SculptToolKind::Smooth.default_strength()),
+            true,
+        )),
         "the accepted worker ray uses Shift from the move, even though the frame ends unshifted"
     );
 

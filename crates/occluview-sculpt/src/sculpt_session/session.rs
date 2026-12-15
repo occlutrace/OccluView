@@ -62,6 +62,7 @@ impl SculptSession {
             snapshot_stamp: vec![0; group_count],
             step_budget: Vec::new(),
             smooth_stroke_travel: vec![0.0; group_count],
+            stroke_open: false,
             stroke_mark: vec![0; nv],
             material_mark: vec![0; nv],
             stroke_epoch: 0,

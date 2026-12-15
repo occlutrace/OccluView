@@ -247,7 +247,7 @@ fn commit_planned_edits(
     let Some(token) = edit_mode.begin_scene_edit(scene, focus_layer_id, command) else {
         return Err(SelectionBatchRefusal::Busy);
     };
-    if !edit_mode.last_edit_undoable() {
+    if !edit_mode.last_edit_undoable() || !edit_mode.pending_snapshot_fits_budget() {
         let _ = edit_mode.finish_edit_noop(token);
         return Err(SelectionBatchRefusal::HistoryBudget);
     }

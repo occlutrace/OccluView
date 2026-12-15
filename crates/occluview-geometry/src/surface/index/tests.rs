@@ -1,5 +1,4 @@
-//! Tests for the nearest-surface index: build rules, exact queries, masks, sampling,
-//! control and memory.
+//! Tests for the nearest-surface index: build rules, exact queries, masks, control and memory.
 
 #![allow(clippy::float_cmp)]
 
@@ -11,7 +10,7 @@ mod support;
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::surface::{BuildOutcome, CancelFlag, GeometryControl, GeometryStop, Soup, SurfaceIndex};
+use crate::surface::{BuildOutcome, GeometryControl, GeometryStop, Soup, SurfaceIndex};
 use support::{plane, soup};
 
 #[test]
@@ -200,72 +199,6 @@ fn signed_zero_duplicate_positions_weld_into_one_component() {
 }
 
 #[test]
-fn representative_surface_samples_are_bounded_and_keep_normals() {
-    let (positions, indices) = plane(4, 1.0);
-    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-
-    let samples = index.representative_samples(2);
-
-    assert_eq!(samples.len(), 2);
-    assert!(samples
-        .iter()
-        .all(|sample| sample.normal.dot(DVec3::Z) > 0.99));
-    assert!(samples
-        .iter()
-        .all(|sample| sample.point.x >= 0.0 && sample.point.x <= 4.0));
-}
-
-#[test]
-fn representative_samples_keep_their_triangle_component() {
-    // Each sample must keep the component of the triangle it came from.
-    let positions = vec![
-        100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0,
-        0.0,
-    ];
-    let indices = vec![0, 1, 2, 3, 4, 5];
-    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-    let samples = index.representative_samples(2);
-
-    assert_eq!(index.component_bounds().len(), 2);
-    for sample in samples {
-        let (low, high) = index.component_bounds()[sample.component];
-        assert!(
-            sample.point.x >= low.x - 1e-9 && sample.point.x <= high.x + 1e-9,
-            "sample at x={} was tagged as component {} with bounds {low:?}..{high:?}",
-            sample.point.x,
-            sample.component,
-        );
-    }
-}
-
-#[test]
-fn representative_samples_honor_zero_and_above_count_budgets() {
-    let (positions, indices) = plane(4, 1.0);
-    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-    assert!(index.representative_samples(0).is_empty());
-    assert_eq!(index.representative_samples(100).len(), 32);
-}
-
-#[test]
-fn representative_samples_seed_each_component_before_striding() {
-    let (mut positions, mut indices) = plane(4, 1.0);
-    let far = u32::try_from(positions.len() / 3).unwrap();
-    positions.extend_from_slice(&[100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0]);
-    indices.extend_from_slice(&[far, far + 1, far + 2]);
-    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-    assert_eq!(index.component_bounds().len(), 2);
-    let samples = index.representative_samples(2);
-    let mut components: Vec<usize> = samples.iter().map(|sample| sample.component).collect();
-    components.sort_unstable();
-    components.dedup();
-    assert_eq!(
-        components.len(),
-        2,
-        "budget 2 across two components must sample both"
-    );
-}
-
-#[test]
 fn the_cell_size_follows_triangle_size() {
     let (coarse_positions, coarse_indices) = plane(4, 4.0);
     let (fine_positions, fine_indices) = plane(32, 0.25);
@@ -297,49 +230,4 @@ fn repeated_builds_answer_identically() {
         );
         assert_eq!(a, b);
     }
-}
-
-#[test]
-fn feature_cloud_is_empty_below_ten_thousand_triangles() {
-    let (positions, indices) = plane(10, 1.0);
-    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-    assert!(index.feature_cloud().is_empty());
-}
-
-#[test]
-fn feature_cloud_is_deterministic_bounded_and_keeps_unit_normals() {
-    let (positions, indices) = plane(100, 1.0);
-    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-    let first = index.feature_cloud();
-    let second = index.feature_cloud();
-    assert!(!first.is_empty());
-    assert!(first.len() <= 4096);
-    assert_eq!(first.len(), second.len());
-    for (left, right) in first.iter().zip(&second) {
-        assert_eq!(left.position.to_array(), right.position.to_array());
-        assert_eq!(left.normal.to_array(), right.normal.to_array());
-        assert!((left.normal.length() - 1.0).abs() < 1e-12);
-        assert!(left.normal.dot(DVec3::Z) > 0.99);
-        assert!(left.position.z.abs() < 1e-12);
-    }
-}
-
-#[test]
-fn feature_cloud_returns_empty_when_the_query_control_is_stopped() {
-    let (positions, indices) = plane(100, 1.0);
-    let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-    let cancel = CancelFlag::new();
-    index.set_query_control(GeometryControl::cancellable(cancel.clone()));
-    cancel.cancel();
-    assert!(index.feature_cloud().is_empty());
-}
-
-#[test]
-fn feature_voxel_key_rejects_non_finite_and_out_of_range_coordinates() {
-    assert_eq!(
-        crate::surface::feature_voxel_key(DVec3::ZERO),
-        Some((0, 0, 0))
-    );
-    assert!(crate::surface::feature_voxel_key(DVec3::new(f64::NAN, 0.0, 0.0)).is_none());
-    assert!(crate::surface::feature_voxel_key(DVec3::new(1.0e9, 0.0, 0.0)).is_none());
 }

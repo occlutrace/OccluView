@@ -1,4 +1,4 @@
-# occluview-formats — file format readers/writers.
+# occluview-formats: file format readers/writers.
 # Layering: depends on occluview-core and occluview-geometry.
 [package]
 name = "occluview-formats"

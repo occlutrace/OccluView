@@ -404,7 +404,7 @@ impl PreviewHandler {
     pub(super) fn destroy_preview_window(&self) {
         let hwnd = self.preview_hwnd.replace(HWND::default());
         if !hwnd.0.is_null() {
-            // SAFETY: `hwnd` is our child window; clear `GWLP_USERDATA` so it cannot hold a dangling pointer.
+            // SAFETY: `hwnd` is this object's child window; clear `GWLP_USERDATA` so it cannot hold a dangling pointer.
             unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) };
             // SAFETY: `hwnd` is a child window created by this object.
             let _ = unsafe { DestroyWindow(hwnd) };

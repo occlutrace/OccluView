@@ -377,6 +377,7 @@ fn set_window_keeps_the_previous_parent_when_reparenting_fails() {
         .preview_hwnd
         .set(windows::Win32::Foundation::HWND(2));
     let preview: IPreviewHandler = handler.to_interface();
+    // SAFETY: the preview interface and handler stay live for the duration of the call.
     let result = unsafe {
         preview.SetWindow(
             windows::Win32::Foundation::HWND(1),

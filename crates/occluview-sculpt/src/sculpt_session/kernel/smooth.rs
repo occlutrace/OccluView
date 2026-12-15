@@ -78,10 +78,12 @@ impl SculptSession {
         let proposals = self.plan_smooth_targets(&targets, &weighted, feature_size_mm);
         self.live_kin.proposals = proposals.len() as u32;
         self.commit_even_layer(&proposals, BrushMode::Smooth);
-        for &(group, _) in &proposals {
-            let moved = (self.group_v(group) - self.pre_group(group)).length();
-            if let Some(slot) = self.smooth_stroke_travel.get_mut(group as usize) {
-                *slot += moved as f32;
+        if self.stroke_open {
+            for &(group, _) in &proposals {
+                let moved = (self.group_v(group) - self.pre_group(group)).length();
+                if let Some(slot) = self.smooth_stroke_travel.get_mut(group as usize) {
+                    *slot += moved as f32;
+                }
             }
         }
         self.proposals = proposals;
@@ -140,11 +142,14 @@ impl SculptSession {
                 here + normal * (target - here).dot(normal)
             };
             let weight = travel_weight.get(&group).copied().unwrap_or(1.0);
-            let travelled = self
-                .smooth_stroke_travel
-                .get(group as usize)
-                .copied()
-                .unwrap_or(0.0) as f64;
+            let travelled = if self.stroke_open {
+                self.smooth_stroke_travel
+                    .get(group as usize)
+                    .copied()
+                    .unwrap_or(0.0) as f64
+            } else {
+                0.0
+            };
             let remaining = (travel_scale * weight - travelled).max(0.0);
             if remaining <= 0.0 {
                 continue;

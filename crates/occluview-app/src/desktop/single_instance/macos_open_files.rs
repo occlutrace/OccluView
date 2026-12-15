@@ -189,6 +189,10 @@ fn queue_open_paths(paths: Vec<PathBuf>) -> bool {
     }
 }
 
+/// AppKit callback for `application:openURLs:`.
+///
+/// # Safety
+/// AppKit calls it with live delegate, application and URL objects using the selector's object-pair ABI.
 unsafe extern "C-unwind" fn application_open_urls(
     _delegate: &AnyObject,
     _selector: Sel,
@@ -201,6 +205,10 @@ unsafe extern "C-unwind" fn application_open_urls(
     }
 }
 
+/// AppKit callback for `application:openFiles:`.
+///
+/// # Safety
+/// AppKit calls it with live delegate, application and filename objects using the selector's object-pair ABI.
 unsafe extern "C-unwind" fn application_open_files(
     _delegate: &AnyObject,
     _selector: Sel,

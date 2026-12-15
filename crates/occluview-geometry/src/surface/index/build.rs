@@ -70,13 +70,11 @@ impl SurfaceIndex {
         let mut parent: Vec<usize> = allocated_vec(vertices, control)?;
         let mut sizes = allocated_vec(vertices, control)?;
         let mut bounds = allocated_vec(vertices, control)?;
-        let mut roots = allocated_vec(vertices, control)?;
         for vertex in 0..vertices {
             control.charge_operations(1)?;
             parent.push(vertex);
             sizes.push(1usize);
             bounds.push(None::<(DVec3, DVec3)>);
-            roots.push(usize::MAX);
         }
         let mut positions = HashMap::<[u64; 3], usize>::new();
         positions
@@ -158,17 +156,11 @@ impl SurfaceIndex {
             *entry = Some(entry.map_or((low, high), |(a, b)| (a.min(low), b.max(high))));
         }
         let mut components = allocated_vec(corners.len().min(vertices), control)?;
-        for (root, bound) in bounds.into_iter().enumerate() {
+        for bound in bounds {
             control.charge_operations(1)?;
             if let Some(bound) = bound {
-                roots[root] = components.len();
                 components.push(bound);
             }
-        }
-        let mut triangle_components = allocated_vec(corners.len(), control)?;
-        for anchor in anchors {
-            control.charge_operations(1)?;
-            triangle_components.push(roots[root_of(&mut parent, anchor)]);
         }
         let extent = max - min;
         if !extent.is_finite() || !extent.length().is_finite() {
@@ -179,7 +171,6 @@ impl SurfaceIndex {
         drop(parent);
         drop(sizes);
         drop(positions);
-        drop(roots);
         // Scratch is dropped; charge resident arrays.
         let resident = corners
             .capacity()
@@ -203,7 +194,6 @@ impl SurfaceIndex {
             blocks: [1; 3],
             gaps: Vec::new(),
             components,
-            triangle_components,
             topology,
             surface_area_mm2: area,
             memory,

@@ -15,11 +15,11 @@ the shipped profiles, and the `[workspace.metadata.layer-ranks]` table.
 | `occluview-sculpt` | 1 | Surface sculpting kernel: brush sessions, fairing, and undo state over caller-supplied welded meshes. |
 | `occluview-core` | 1 | Pure data model: units, bounding boxes, mesh, scene, camera, and errors. No I/O, GPU, or platform code. |
 | `occluview-mesh-edit` | 2 | Product-neutral mesh editing kernels plus the adapter to core meshes: selection, repair, holes, bridge split, section, and repair pipeline. |
-| `occluview-align` | 2 | Scan-to-scan registration and signed deviation metrology. |
 | `occluview-contact` | 2 | Occlusal contact measurement and visualization: gap and penetration depth per vertex, color law, and readouts. |
 | `occluview-formats` | 3 | Readers and writers for the supported scan formats, dispatch, unit interpretation, and import memory accounting. |
 | `occluview-render` | 3 | wgpu renderer for the live viewport, the shell preview pane, and the offscreen thumbnail path. |
 | `occluview-thumbnail` | 4 | Platform-neutral thumbnail loading, rendering, caching, and placeholder fallback. |
+| `occluview-align` | 4 | Scan-to-scan registration and signed deviation metrology. |
 | `occluview-shell` | 5 | Windows COM shell extension: thumbnail provider and preview handler. |
 | `occluview-app` | 5 | Desktop viewer library and the `occluview` binary, built with egui and wgpu. |
 | `occluview-cli` | 5 | Headless `occluview-cli` helper. |
@@ -213,7 +213,7 @@ temporary directory on their first call, point `XDG_RUNTIME_DIR` at it when the
 variable is unset, and refuse a symlink at that path.
 
 Manual verification is the command set in `CONTRIBUTING.md`: `cargo fmt --all
---check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
+--check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`,
 `cargo test --workspace --all-targets --locked`, and `RUSTDOCFLAGS="-D warnings"
 cargo doc --workspace --no-deps --all-features --locked`. The `Manual
 verification` GitHub Actions workflow runs on demand, not on pull requests or

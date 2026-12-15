@@ -10,6 +10,7 @@ use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 
 const WINDOW_WIDTH: f32 = 236.0;
+const CLOSE_LABEL: &str = "Close the brush — the markings are kept";
 
 /// What the operator asked for in the Brush window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +40,6 @@ pub(crate) fn show(
     view: BrushPanelView<'_>,
 ) -> Option<BrushPanelAction> {
     let mut action = None;
-    let mut open = true;
     theme::window(
         theme::ThemeTokens::from_context(ctx),
         view.locale
@@ -47,18 +47,58 @@ pub(crate) fn show(
         WINDOW_WIDTH,
     )
     .id(scope.with("occluview_align_brush_window"))
-    .open(&mut open)
+    .title_bar(false)
     .default_pos(brush_default_pos(view.viewport_rect))
     .constrain_to(view.viewport_rect)
     .show(ctx, |ui| {
         super::prepare_window_body(ui, WINDOW_WIDTH);
-        action = theme::window_contents(ui, view.viewport_rect.height(), |ui| {
+        action = header(ui, view.locale);
+        let body_action = theme::window_contents(ui, view.viewport_rect.height(), |ui| {
             body(ui, view.brush, view.roles, view.enabled, view.locale)
         });
+        action = action.or(body_action);
     });
-    if !open {
-        action = Some(BrushPanelAction::Close);
-    }
+    action
+}
+
+fn header(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> Option<BrushPanelAction> {
+    let mut action = None;
+    let tokens = theme::ThemeTokens::from_ui(ui);
+    ui.horizontal(|ui| {
+        let (glyph, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+        crate::ui::icons::paint(ui.painter(), glyph, AppIcon::MaskBrush, tokens.accent());
+        ui.label(
+            egui::RichText::new(locale.tr(crate::i18n::message_id!("align-brush-title")))
+                .size(13.0)
+                .color(tokens.text()),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let (close_rect, close_response) =
+                ui.allocate_exact_size(egui::vec2(22.0, 20.0), egui::Sense::click());
+            crate::ui::icons::paint(
+                ui.painter(),
+                close_rect,
+                AppIcon::Close,
+                if close_response.hovered() {
+                    tokens.text()
+                } else {
+                    tokens.text_weak()
+                },
+            );
+            if close_response.has_focus() {
+                ui.painter().rect_stroke(
+                    close_rect,
+                    4.0,
+                    egui::Stroke::new(1.2_f32, tokens.accent()),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            crate::ui::accessibility::button(&close_response, CLOSE_LABEL, true, None);
+            if close_response.on_hover_text(CLOSE_LABEL).clicked() {
+                action = Some(BrushPanelAction::Close);
+            }
+        });
+    });
     action
 }
 

@@ -119,7 +119,8 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
             .ok_or_else(|| anyhow::anyhow!("active scene"))?
             .queue_new_scene(SplitSide::Right);
         frame(&mut app, &ctx, vec![]);
-        frame(&mut app, &ctx, vec![secondary_button(point, true)]);
+        let capture_point = egui::pos2(viewport.center().x + viewport.width() / 4.0, point.y);
+        frame(&mut app, &ctx, vec![secondary_button(capture_point, true)]);
         frame(
             &mut app,
             &ctx,
