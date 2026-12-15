@@ -490,3 +490,36 @@ fn a_delta_after_a_non_wireframe_geometry_write_skips_wireframe_bytes() {
         .expect("the delta must apply to the rebuilt entry");
     assert_eq!(stats.bytes_written, 12);
 }
+
+#[test]
+fn visible_sculpt_target_requires_a_visible_matching_triangle_mesh() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let cloud = point_cloud_mesh();
+    let other = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0);
+    let prepared = offscreen.prepare_scene(&[
+        studio_source(&mesh),
+        PreparedSceneSource {
+            mesh: &cloud,
+            uniform,
+            visible: true,
+            wireframe: false,
+            contact: None,
+        },
+        PreparedSceneSource {
+            mesh: &mesh,
+            uniform,
+            visible: false,
+            wireframe: false,
+            contact: None,
+        },
+    ]);
+    let mesh_topology = PreparedSceneTopology::from_mesh(&mesh);
+    assert!(prepared.has_visible_sculpt_target(0, &mesh_topology));
+    assert!(!prepared.has_visible_sculpt_target(1, &PreparedSceneTopology::from_mesh(&cloud)));
+    assert!(!prepared.has_visible_sculpt_target(2, &mesh_topology));
+    assert!(!prepared.has_visible_sculpt_target(3, &mesh_topology));
+    assert!(!prepared.has_visible_sculpt_target(0, &PreparedSceneTopology::from_mesh(&other)));
+}
