@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use occluview_core::{Scene, SceneMeshId};
 
-use crate::app::scene::commit::reconcile_scene_paths;
+use crate::app::scene::reconcile_scene_paths;
 use crate::app::state_document::DocumentState;
 use crate::app::workspace::commands::LayerIds;
 use crate::app::workspace::history::{AutoCreatedDestination, TransferRecord, TransferredLayer};
