@@ -110,7 +110,9 @@ impl AgreementBits {
     }
 }
 
-/// Up to `limit` distinct motions, best supported first; `stop` is polled before the pair agreement and between seeds.
+/// Up to `limit` motions from `pairs` (work-frame millimeters), best supported first, dropping a
+/// motion when every sampled pair moves within [`FOLLOW`] spacings of one already found; `stop` is
+/// polled before the pair agreement and between seeds.
 pub(super) fn consensus(
     pairs: &[Pairing],
     spacing: f64,
@@ -187,7 +189,7 @@ pub(super) fn consensus(
     found
 }
 
-/// Refit `pose` to every pair whose moving point lands within `follow` of its fixed target, at most [`REFITS`] passes.
+/// Refit `pose` to every pair whose moving point lands at or within `follow` millimeters of its fixed target, at most [`REFITS`] passes; returns the pose and the followers of the last pass.
 fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid, Vec<usize>) {
     let mut followers = Vec::new();
     for _ in 0..REFITS {
@@ -321,5 +323,23 @@ mod tests {
         let far = Rigid::new(DQuat::IDENTITY, DVec3::new(2., 0., 0.));
         assert!(repeats(&found, &all, edge, 1.5, 1));
         assert!(!repeats(&found, &all, far, 1.5, 1));
+    }
+
+    #[test]
+    fn pairs_at_the_minimum_apart_distance_agree() {
+        let a = Pairing {
+            moving: DVec3::ZERO,
+            moving_normal: DVec3::Z,
+            fixed: DVec3::ZERO,
+            fixed_normal: DVec3::Z,
+        };
+        let at = |x: f64| Pairing {
+            moving: DVec3::new(x, 0., 0.),
+            moving_normal: DVec3::Z,
+            fixed: DVec3::new(x, 0., 0.),
+            fixed_normal: DVec3::Z,
+        };
+        assert!(agree(&a, &at(4.), 1.));
+        assert!(!agree(&a, &at(3.999), 1.));
     }
 }

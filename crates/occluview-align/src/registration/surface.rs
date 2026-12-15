@@ -9,17 +9,13 @@ use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
 use crate::MeshInput;
 
+/// World origin and cloud spacings for one search; lengths are in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Layout {
+    /// World-frame origin subtracted from every position, in millimeters.
     pub origin: DVec3,
     pub fine_mm: f64,
     pub coarse_mm: f64,
-}
-
-fn triangle_eligible(soup: Soup<'_>, corners: [u32; 3]) -> bool {
-    corners.iter().all(|&corner| {
-        (corner as usize) < soup.vertex_count() && !soup.is_excluded(corner as usize)
-    })
 }
 
 /// Eligible triangles in world with `origin` subtracted; an out-of-range id bumps `omitted`.
@@ -42,7 +38,7 @@ fn world_triangles<'a>(
                 *omitted += 1;
                 return None;
             }
-            if !triangle_eligible(mesh.soup, *ids) {
+            if ids.iter().any(|&id| mesh.soup.is_excluded(id as usize)) {
                 return None;
             }
             let local = [
@@ -93,17 +89,20 @@ pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     (area, centre)
 }
 
+/// One scan read into work-frame clouds, with its triangle index when built.
 pub(super) struct ReadScan {
     pub fine: Cloud,
     pub coarse: Cloud,
+    /// Eligible triangle area added to the fine cloud, in square millimeters.
     pub area: f64,
+    /// Triangles skipped for naming a vertex outside the mesh.
     pub omitted: usize,
     exact: Option<SurfaceIndex>,
     admission: GeometryControl,
 }
 
 impl ReadScan {
-    /// Read `mesh` into clouds and index its triangles when `admission` allows; a partial build leaves `exact` unset.
+    /// Read `mesh` into work-frame clouds and index its triangles when `admission` allows; a partial or empty build leaves `exact` unset.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -141,12 +140,14 @@ impl ReadScan {
         })
     }
 
+    /// Winding and normal-frame coherence of the complete index, or `None` when no complete index was built.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }
 }
 
-/// One probe per `stride` cloud points, carrying its anchor and `stride` times its area.
+/// One probe for every `stride`-th cloud point, carrying its anchor and `stride` times its area;
+/// a `most` budget of zero keeps one probe from a non-empty cloud.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -163,6 +164,7 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
+/// Cloud-point step that keeps the probe count at most `most`, treating zero as one.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }
@@ -272,6 +274,23 @@ mod tests {
             1,
             "a zero budget keeps one probe"
         );
+    }
+
+    #[test]
+    fn a_zero_probe_budget_keeps_one_probe_from_many_points() {
+        let mut gather = CloudBuilder::new(0.5);
+        for i in 0..40u32 {
+            let x = f64::from(i) * 0.5;
+            gather.add_triangle([
+                DVec3::new(x, 0., 0.),
+                DVec3::new(x + 0.5, 0., 0.),
+                DVec3::new(x, 0.5, 0.),
+            ]);
+        }
+        let cloud = gather.finish();
+        let kept = probes(&cloud, 0);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].position, cloud.points[0].anchor);
     }
 
     #[test]

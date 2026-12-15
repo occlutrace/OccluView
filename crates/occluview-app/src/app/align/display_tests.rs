@@ -4,10 +4,11 @@ use std::sync::Arc;
 
 use occluview_core::{OverlayKind, Scene, SceneMesh, SceneMeshId};
 
+use crate::align::state::AlignOverlay;
 use crate::app::align::test_support::app_with_a_pair;
 use crate::app::OccluViewApp;
 
-use super::{AlignOverlay, sparse_overlay_indices_valid, write_overlay_colors};
+use super::{sparse_overlay_indices_valid, write_overlay_colors};
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &SceneMesh {
     app.workspace.scenes[0]
@@ -58,10 +59,10 @@ fn an_overlay_never_touches_the_cpu_mesh() {
     let _ = app
         .active_context()
         .expect("live test scene")
-        .push_deviation_colors();
+        .push_overlay_colors();
     app.active_context()
         .expect("live test scene")
-        .clear_deviation_overlay();
+        .clear_align_overlay();
     assert!(layer_entry(&app, moving).overlay_colors().is_none());
     assert!(
         layer_entry(&app, moving)
@@ -121,7 +122,7 @@ fn showing_and_hiding_an_overlay_never_replaces_the_scene() {
 
     app.active_context()
         .expect("live test scene")
-        .clear_deviation_overlay();
+        .clear_align_overlay();
     assert_eq!(
         Arc::as_ptr(
             app.workspace.scenes[0]
@@ -245,7 +246,7 @@ fn the_upload_buffer_is_repainted_not_rebuilt() {
 
     app.active_context()
         .expect("live test scene")
-        .clear_deviation_overlay();
+        .clear_align_overlay();
     assert!(
         !app.workspace.scenes[0].tools.align.painted.has_slot_for(&mesh, 3),
         "dropping the overlay must drop the scratch buffer with it"
@@ -259,9 +260,9 @@ fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
 
     app.active_context()
         .expect("live test scene")
-        .clear_deviation_overlay();
+        .clear_align_overlay();
     assert!(
-        !app.workspace.scenes[0].tools.align.deviation_push_pending,
+        !app.workspace.scenes[0].tools.align.overlay_push_pending,
         "a clear with no overlay must not queue an upload"
     );
 
@@ -279,7 +280,7 @@ fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
 
     app.active_context()
         .expect("live test scene")
-        .clear_deviation_overlay();
+        .clear_align_overlay();
 
     assert!(app.workspace.scenes[0]
         .tools
@@ -296,7 +297,7 @@ fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
         "and at its own opacity, not the ghost's"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.deviation_push_pending,
+        app.workspace.scenes[0].tools.align.overlay_push_pending,
         "the layers' own colours still have to reach the GPU"
     );
     assert!(
@@ -336,7 +337,7 @@ fn a_rejected_sparse_overlay_upload_is_not_reported_as_success() {
         "a sparse overlay write with nowhere to land must report failure"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.deviation_push_pending,
+        app.workspace.scenes[0].tools.align.overlay_push_pending,
         "and the full repaint stays owed, so the colours are not silently lost"
     );
 }
@@ -433,7 +434,7 @@ fn the_map_fade_is_drawn_not_written_into_the_scene() {
     drop(scene);
     app.active_context()
         .expect("live test scene")
-        .clear_deviation_overlay();
+        .clear_align_overlay();
     let scene = app.workspace.scenes[0]
         .document
         .scene
@@ -531,7 +532,7 @@ fn detaching_the_last_mark_overlay_clears_the_overlay_state() {
 
     app.active_context()
         .expect("live test scene")
-        .detach_marks_overlay(moving);
+        .detach_overlay(moving);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Marks
@@ -543,7 +544,7 @@ fn detaching_the_last_mark_overlay_clears_the_overlay_state() {
 
     app.active_context()
         .expect("live test scene")
-        .detach_marks_overlay(fixed);
+        .detach_overlay(fixed);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Nothing

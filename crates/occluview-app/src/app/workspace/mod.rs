@@ -12,8 +12,8 @@ pub(crate) mod loading;
 mod pane;
 mod pane_geometry;
 mod pointer;
-mod show;
 mod session;
+mod show;
 pub(in crate::app) mod state;
 #[cfg(test)]
 mod tests;

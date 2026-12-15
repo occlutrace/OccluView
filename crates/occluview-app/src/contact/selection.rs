@@ -87,7 +87,7 @@ pub(crate) fn can_read_contacts(scene: &Scene, layer: SceneMeshId) -> bool {
 }
 
 /// Build the identity of a measurement from its pair, geometry, poses, and
-/// rule; `None` when either layer is no longer in the scene.
+/// rule; `None` when either layer is absent from the scene.
 pub(crate) fn contact_job_keys(
     scene: &Scene,
     pair: ContactPair,

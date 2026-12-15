@@ -31,7 +31,7 @@ pub(super) struct WorkerState {
     pub(super) completions: Mutex<VecDeque<SculptCompletion>>,
     /// Serializes publication and draining of geometry updates and completions.
     pub(super) publish_boundary: Mutex<()>,
-    /// Odd while the worker mutates the shared display geometry.
+    /// Odd while a geometry update is open.
     pub(super) geometry_revision: AtomicU64,
     pub(super) geometry_dirty: AtomicBool,
     pub(super) completion_wake: Condvar,
@@ -261,8 +261,7 @@ impl WorkerState {
         }
     }
 
-    /// Re-queue a drained update the frame path could not apply; never blocks,
-    /// and a busy publication or backlog lock marks the next drain as a full sync.
+    /// Re-queue a drained update the frame path could not apply; a busy publication or backlog lock marks the next drain as a full sync.
     pub(super) fn restore_update(&self, update: SculptUpdate) {
         let _publish = match self.publish_boundary.try_lock() {
             Ok(publish) => publish,

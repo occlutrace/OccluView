@@ -5,6 +5,7 @@ use occluview_core::{Mesh, Scene, SceneMesh};
 
 use crate::app::workspace::commands::{LayerIds, TransferDestination};
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
+use crate::app::workspace::input::{GestureKind, PointerButtons};
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
@@ -452,4 +453,27 @@ fn undo_returns_an_uninitialized_destination_to_no_scene() {
         .meshes()
         .iter()
         .any(|layer| layer.id() == layer_id));
+}
+
+#[test]
+fn undo_commits_while_pointer_button_is_fenced() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    let destination = move_to_new_scene(&mut app, source, layer_id);
+    let target = scene(&app, destination).target();
+    app.workspace
+        .input
+        .begin_safe_gesture(target, GestureKind::CameraOrbit);
+    let _ = app.workspace.input.escape(PointerButtons {
+        primary: true,
+        ..PointerButtons::default()
+    });
+    app.workspace.scenes[0]
+        .render
+        .invalidation
+        .consume_live_scene();
+
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+    assert_eq!(app.workspace.scenes.len(), 1);
+    assert!(app.workspace.scenes[0].render.invalidation.live_scene_stale());
 }

@@ -21,7 +21,6 @@ impl SceneContext<'_> {
                     self.persistence.settings_persistence.mark_dirty();
                 }
             }
-            // Arming shows the Sculpt tab.
             self.tools.editor_tab = EditorTab::Sculpt;
             self.document.mesh_selection_drag = None;
             self.prepare_armed_sculpt_session();

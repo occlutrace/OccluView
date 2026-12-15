@@ -7,6 +7,7 @@ use super::{
 };
 
 impl WorkspaceHistory {
+    /// Reserve a pending transfer with the caller's byte estimate; rejects equal scenes, empty layers, an active edit session, or a full journal.
     pub(in crate::app::workspace) fn prepare_transfer(
         &mut self,
         record: TransferRecord,
@@ -60,7 +61,6 @@ impl WorkspaceHistory {
                 return Err(HistoryRecordError::EditSessionActive(*scope));
             }
         }
-        // Adopt the fresh eviction plan when a concurrent change altered it.
         let current_evictions = self
             .evict_for(0, 0, None)
             .ok_or(HistoryRecordError::BudgetExceeded)?;
@@ -101,6 +101,7 @@ impl WorkspaceHistory {
         }
     }
 
+    /// Stored transfer record for `id`; `None` unless `id` is a committed transfer.
     pub(in crate::app::workspace) fn transfer_payload(
         &self,
         id: HistoryCommandId,
@@ -111,6 +112,7 @@ impl WorkspaceHistory {
             .flatten()
     }
 
+    /// Mutate the stored transfer record; `false` unless `id` is a committed transfer.
     pub(in crate::app::workspace) fn update_transfer_record(
         &mut self,
         id: HistoryCommandId,
@@ -240,6 +242,7 @@ impl WorkspaceHistory {
         Ok(())
     }
 
+    /// Move `id` to the opposite stack in every participant timeline after `validate_navigation`.
     pub(in crate::app::workspace) fn commit_navigation(
         &mut self,
         id: HistoryCommandId,

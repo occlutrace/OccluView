@@ -1,5 +1,4 @@
-// Tests use exact binary values on purpose.
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![expect(clippy::float_cmp, reason = "Tests compare exact binary values on purpose.")]
 
 use eframe::egui;
 use glam::{Affine3A, Quat, Vec3};

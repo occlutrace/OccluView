@@ -81,7 +81,6 @@ fn run_toolbar_frame_at_with_settings(
     let mut action = None;
     let mut settings_trigger = None;
     let mut recent_trigger = None;
-    let settings_for_frame = settings.clone();
     let mut recent = RecentFiles::new(1);
     recent.push("case.stl");
     let mut output = ctx.run_ui(input, |ui| {
@@ -89,11 +88,11 @@ fn run_toolbar_frame_at_with_settings(
             .exact_size(30.0)
             .show(ui, |ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let settings = show_settings_toolbar_toggle(ui, true, locale, false);
-                    settings_trigger = Some(settings.rect);
+                    let trigger = show_settings_toolbar_toggle(ui, true, locale, false);
+                    settings_trigger = Some(trigger.rect);
                     action = settings_popup(
-                        &settings,
-                        &settings_for_frame,
+                        &trigger,
+                        settings,
                         locale,
                         &UpdateCheckStatus::Idle,
                         None,

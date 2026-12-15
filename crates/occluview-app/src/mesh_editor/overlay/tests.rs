@@ -5,15 +5,18 @@ use eframe::egui;
 use glam::DVec2;
 
 use crate::app::workspace::id::SceneKey;
+use crate::i18n::LocaleManager;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::ui::app_chrome::status_overlay_rect;
 
 use super::sections::{close_holes, selection, selection_commands, tab_strip};
 use super::sculpt_section::sculpt;
 use super::session::{commit_bar, status_line};
-use super::{
-    close_holes_limit_mm, scoped_id, sculpt_strength, sculpt_tip, set_sculpt_tip, EditorTab,
-    MeshEditorAction, MeshEditorPanelState, CLOSE_HOLES_LIMIT_DEFAULT_MM,
+use super::settings::{
+    close_holes_limit_mm, scoped_id, sculpt_radius_share, sculpt_strength, sculpt_tip,
+    set_sculpt_radius_share, set_sculpt_tip, CLOSE_HOLES_LIMIT_DEFAULT_MM,
 };
+use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 
 fn panel_viewport() -> egui::Rect {
     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1024.0))
@@ -21,9 +24,9 @@ fn panel_viewport() -> egui::Rect {
 
 fn panel_frame(
     ctx: &egui::Context,
-    state: &super::MeshEditorPanelState,
+    state: &MeshEditorPanelState,
     events: Vec<egui::Event>,
-) -> (egui::FullOutput, Option<super::MeshEditorAction>) {
+) -> (egui::FullOutput, Option<MeshEditorAction>) {
     let viewport = panel_viewport();
     let mut action = None;
     let output = ctx.run_ui(
@@ -39,7 +42,7 @@ fn panel_frame(
                 SceneKey::INITIAL,
                 viewport,
                 state.clone(),
-                &crate::i18n::LocaleManager::for_tests(),
+                &LocaleManager::for_tests(),
             );
         },
     );
@@ -100,9 +103,9 @@ fn control_bounds(
 }
 
 fn click_panel_control(
-    state: &super::MeshEditorPanelState,
+    state: &MeshEditorPanelState,
     label: &str,
-) -> Option<super::MeshEditorAction> {
+) -> Option<MeshEditorAction> {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     click_live_control(&ctx, state, label, egui::accesskit::Role::Button)
@@ -110,10 +113,10 @@ fn click_panel_control(
 
 fn click_live_control(
     ctx: &egui::Context,
-    state: &super::MeshEditorPanelState,
+    state: &MeshEditorPanelState,
     label: &str,
     role: egui::accesskit::Role,
-) -> Option<super::MeshEditorAction> {
+) -> Option<MeshEditorAction> {
     for _ in 0..2 {
         panel_frame(ctx, state, vec![])
             .0
@@ -134,26 +137,26 @@ fn click_live_control(
 #[test]
 fn close_holes_requires_a_visible_face_selection() {
     assert_eq!(
-        click_panel_control(&super::MeshEditorPanelState::default(), "Close holes"),
+        click_panel_control(&MeshEditorPanelState::default(), "Close holes"),
         None,
         "a repair needing selected rim faces must be disabled without marks",
     );
     assert_eq!(
         click_panel_control(
-            &super::MeshEditorPanelState {
+            &MeshEditorPanelState {
                 selected_face_count: 1,
                 ..Default::default()
             },
             "Close holes"
         ),
-        Some(super::MeshEditorAction::CloseHoles),
+        Some(MeshEditorAction::CloseHoles),
     );
 }
 
 #[test]
 fn the_window_opens_clear_of_the_status_row() {
     let ctx = egui::Context::default();
-    let state = super::MeshEditorPanelState::default();
+    let state = MeshEditorPanelState::default();
     for _ in 0..3 {
         let (mut output, _) = panel_frame(&ctx, &state, Vec::new());
         output.textures_delta.clear();
@@ -164,7 +167,7 @@ fn the_window_opens_clear_of_the_status_row() {
             memory.area_rect(scoped_id("occluview_mesh_editor_window", SceneKey::INITIAL))
         })
         .expect("the window was laid out");
-    let status = crate::ui::app_chrome::status_overlay_rect(viewport);
+    let status = status_overlay_rect(viewport);
     assert!(
         window.bottom() <= status.top(),
         "the window ({window:?}) covers the status row ({status:?})"
@@ -326,12 +329,12 @@ fn sculpt_tip_clicks_change_live_settings_only_when_enabled() {
                 SculptTip::Ball
             };
             set_sculpt_tip(&ctx, SceneKey::INITIAL, previous);
-            let state = super::MeshEditorPanelState {
-                active_tab: super::EditorTab::Sculpt,
+            let state = MeshEditorPanelState {
+                active_tab: EditorTab::Sculpt,
                 sculpt_pending: pending,
                 ..Default::default()
             };
-            let label = crate::i18n::LocaleManager::for_tests().tr(tip.label_key());
+            let label = LocaleManager::for_tests().tr(tip.label_key());
             assert_eq!(
                 click_live_control(&ctx, &state, &label, egui::accesskit::Role::Button),
                 None
@@ -349,7 +352,7 @@ fn close_holes_limit_clicks_toggle_the_live_option_only_when_enabled() {
     for busy in [false, true] {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
-        let state = super::MeshEditorPanelState {
+        let state = MeshEditorPanelState {
             busy,
             ..Default::default()
         };
@@ -372,19 +375,19 @@ fn close_holes_limit_clicks_toggle_the_live_option_only_when_enabled() {
 #[test]
 fn sculpt_panel_rendering_preserves_normalized_brush_size() {
     let ctx = egui::Context::default();
-    let state = super::MeshEditorPanelState {
-        active_tab: super::EditorTab::Sculpt,
+    let state = MeshEditorPanelState {
+        active_tab: EditorTab::Sculpt,
         ..Default::default()
     };
     let share = 0.37;
-    super::set_sculpt_radius_share(&ctx, SceneKey::INITIAL, share);
+    set_sculpt_radius_share(&ctx, SceneKey::INITIAL, share);
     for tip in SculptTip::ALL {
         set_sculpt_tip(&ctx, SceneKey::INITIAL, tip);
         panel_frame(&ctx, &state, vec![])
             .0
             .drop_without_applying_deltas();
         assert_eq!(
-            super::sculpt_radius_share(&ctx, SceneKey::INITIAL),
+            sculpt_radius_share(&ctx, SceneKey::INITIAL),
             share,
             "rendering {tip:?} must preserve the user's size share"
         );
@@ -397,13 +400,13 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
         for label in ["size", "force"] {
             let ctx = egui::Context::default();
             ctx.enable_accesskit();
-            let state = super::MeshEditorPanelState {
-                active_tab: super::EditorTab::Sculpt,
+            let state = MeshEditorPanelState {
+                active_tab: EditorTab::Sculpt,
                 sculpt_armed: Some(SculptToolKind::AddRemove),
                 sculpt_pending: pending,
                 ..Default::default()
             };
-            super::set_sculpt_radius_share(&ctx, SceneKey::INITIAL, 0.37);
+            set_sculpt_radius_share(&ctx, SceneKey::INITIAL, 0.37);
             for _ in 0..2 {
                 panel_frame(&ctx, &state, vec![])
                     .0
@@ -413,7 +416,7 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
             let bounds = control_bounds(&output, label, egui::accesskit::Role::Slider);
             output.drop_without_applying_deltas();
             let point = egui::pos2(bounds.right() - 10.0, bounds.center().y);
-            let size_before = super::sculpt_radius_share(&ctx, SceneKey::INITIAL);
+            let size_before = sculpt_radius_share(&ctx, SceneKey::INITIAL);
             let force_before =
                 sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove);
             for pressed in [true, false] {
@@ -423,7 +426,7 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
                 assert_eq!(action, None);
             }
             assert_eq!(
-                super::sculpt_radius_share(&ctx, SceneKey::INITIAL) != size_before,
+                sculpt_radius_share(&ctx, SceneKey::INITIAL) != size_before,
                 !pending && label == "size"
             );
             assert_eq!(
@@ -433,6 +436,20 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
             );
         }
     }
+}
+
+#[test]
+fn sculpt_strength_is_isolated_by_tool_kind() {
+    let ctx = egui::Context::default();
+    super::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.9);
+    assert_eq!(
+        sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
+        0.9
+    );
+    assert_eq!(
+        sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::Smooth),
+        SculptToolKind::Smooth.default_strength()
+    );
 }
 
 #[test]
@@ -467,7 +484,7 @@ fn every_group_renders_across_states_without_panicking() {
     ];
     for state in states {
         let enabled = !state.busy && !state.sculpt_pending;
-        let locale = crate::i18n::LocaleManager::for_tests();
+        let locale = LocaleManager::for_tests();
         egui::__run_test_ui(|ui| {
             ui.set_width(212.0);
             let _ = tab_strip(ui, &state, &locale);

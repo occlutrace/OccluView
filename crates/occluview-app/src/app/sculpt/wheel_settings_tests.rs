@@ -1,4 +1,4 @@
-#![allow(clippy::float_cmp)]
+#![expect(clippy::float_cmp, reason = "Wheel tests compare exact catalog strength and radius values.")]
 
 use eframe::egui;
 
@@ -239,7 +239,6 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
 }
 
 #[test]
-#[allow(clippy::float_cmp, reason = "Catalog strength values are exact decimals.")]
 fn a_paused_gesture_drops_partial_wheel_travel() {
     let ctx = egui::Context::default();
     let scene_key = SceneKey::INITIAL;

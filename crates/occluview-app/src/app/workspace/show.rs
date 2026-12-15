@@ -5,7 +5,7 @@ use eframe::egui::{self, pos2, Rect};
 use super::drop::dropped_paths;
 use super::id::SceneKey;
 use super::layout::{EffectiveLayout, LayoutConstraints, PaneRect};
-use super::pane_geometry::{divider_rect, pane_header_rect, pane_is_visible, PANE_HEADER_HEIGHT};
+use super::pane_geometry::{divider_rect, pane_header_rect, pane_is_visible};
 use super::pointer::{VisiblePane, WorkspaceInputFrame};
 use crate::app::OccluViewApp;
 
@@ -60,6 +60,7 @@ impl OccluViewApp {
 
         egui::CentralPanel::no_frame().show(root_ui, |ui| {
             let modal_open = self.ui.modal_dialog_open();
+            let window_focused = ctx.input(|input| input.focused);
             self.handle_workspace_escape(&ctx, modal_open);
             self.ensure_single_layout_matches_active();
 
@@ -76,10 +77,7 @@ impl OccluViewApp {
             );
             let mut panes = self.visible_panes(effective);
             let canvas_bounds = Rect::from_min_max(
-                pos2(
-                    bounds.left(),
-                    (bounds.top() + PANE_HEADER_HEIGHT).min(bounds.bottom()),
-                ),
+                pos2(bounds.left(), pane_header_rect(bounds).bottom()),
                 bounds.max,
             );
 
@@ -128,7 +126,7 @@ impl OccluViewApp {
                     |ui| {
                         ui.set_clip_rect(pane.canvas);
                         if let Some(mut scene) = self.scene_context(pane.key) {
-                            scene.input_allowed &= ctx.input(|input| input.focused) && !modal_open;
+                            scene.input_allowed &= window_focused && !modal_open;
                             scene.show_pane(ui, pane.canvas, canvas_bounds, &ctx);
                         }
                     },
@@ -136,11 +134,11 @@ impl OccluViewApp {
             }
 
             // The Layers panel spans the whole work area but belongs to the active document.
-            let layers_enabled = ctx.input(|input| input.focused) && !self.ui.command_dialog_open();
+            let layers_enabled = window_focused && !self.ui.command_dialog_open();
             ui.add_enabled_ui(layers_enabled, |ui| {
                 if let Some(mut scene) = self.active_context() {
                     scene.workspace_rect = Some(canvas_bounds);
-                    scene.input_allowed &= ctx.input(|input| input.focused) && !modal_open;
+                    scene.input_allowed &= window_focused && !modal_open;
                     scene.show_layers_overlay(ui, canvas_bounds, &ctx);
                 }
             });

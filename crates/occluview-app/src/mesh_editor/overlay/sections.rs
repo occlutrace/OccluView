@@ -2,11 +2,18 @@
 
 use eframe::egui;
 
-use super::controls::{cell_row, section_heading, tool_cell, ROW_H};
-use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
-use crate::ui::icons::AppIcon;
+use crate::i18n::{message_id, LocaleManager};
+use crate::ui::accessibility::button;
+use crate::ui::icons::{paint, AppIcon};
 use crate::ui::ui_theme::{self, RADIUS_CELL};
+
+use super::controls::{cell_row, section_heading, tool_cell, ROW_H};
+use super::settings::{
+    close_holes_limit_enabled, close_holes_limit_value_mm, set_close_holes_limit_enabled,
+    set_close_holes_limit_mm, CLOSE_HOLES_LIMIT_MAX_MM, CLOSE_HOLES_LIMIT_MIN_MM,
+};
+use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 
 const TAB_H: f32 = 28.0;
 
@@ -14,7 +21,7 @@ const TAB_H: f32 = 28.0;
 pub(super) fn tab_strip(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     let gap = 4.0;
@@ -24,7 +31,7 @@ pub(super) fn tab_strip(
         ui.spacing_mut().item_spacing.x = gap;
         if tab_pill(
             ui,
-            &locale.tr(crate::i18n::message_id!("meshedit-tab-edit")),
+            &locale.tr(message_id!("meshedit-tab-edit")),
             tab_w,
             state.active_tab == EditorTab::EditMesh,
         )
@@ -34,7 +41,7 @@ pub(super) fn tab_strip(
         }
         if tab_pill(
             ui,
-            &locale.tr(crate::i18n::message_id!("meshedit-tab-sculpt")),
+            &locale.tr(message_id!("meshedit-tab-sculpt")),
             tab_w,
             state.active_tab == EditorTab::Sculpt,
         )
@@ -81,7 +88,7 @@ fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::R
             egui::StrokeKind::Inside,
         );
     }
-    crate::ui::accessibility::button(&response, label, true, Some(active));
+    button(&response, label, true, Some(active));
     response
 }
 
@@ -89,11 +96,11 @@ fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::R
 fn close_button(
     ui: &mut egui::Ui,
     size: f32,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(size, TAB_H), egui::Sense::click());
     let tokens = ui_theme::ThemeTokens::from_ui(ui);
-    crate::ui::icons::paint(
+    paint(
         ui.painter(),
         rect.shrink(3.0),
         AppIcon::Close,
@@ -111,8 +118,8 @@ fn close_button(
             egui::StrokeKind::Inside,
         );
     }
-    let label = locale.tr(crate::i18n::message_id!("meshedit-cancel-session"));
-    crate::ui::accessibility::button(&response, &label, true, None);
+    let label = locale.tr(message_id!("meshedit-cancel-session"));
+    button(&response, &label, true, None);
     response.on_hover_text(label)
 }
 
@@ -121,13 +128,13 @@ pub(super) fn selection(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     section_heading(
         ui,
         locale,
-        crate::i18n::message_id!("meshedit-section-selection"),
+        message_id!("meshedit-section-selection"),
     );
     // Object pick selects whole components, so depth modes gray out.
     let depth_enabled = enabled && !state.object_mode;
@@ -136,8 +143,8 @@ pub(super) fn selection(
             ui,
             width,
             AppIcon::Lasso,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-lasso")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-lasso-hint")),
+            &locale.tr(message_id!("meshedit-cell-lasso")),
+            &locale.tr(message_id!("meshedit-cell-lasso-hint")),
             enabled,
             state.lasso_armed,
         )
@@ -149,8 +156,8 @@ pub(super) fn selection(
             ui,
             width,
             AppIcon::Object,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-object")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-object-hint")),
+            &locale.tr(message_id!("meshedit-cell-object")),
+            &locale.tr(message_id!("meshedit-cell-object-hint")),
             enabled,
             state.object_mode,
         )
@@ -162,8 +169,8 @@ pub(super) fn selection(
             ui,
             width,
             AppIcon::SurfaceMode,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-surface")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-surface-hint")),
+            &locale.tr(message_id!("meshedit-cell-surface")),
+            &locale.tr(message_id!("meshedit-cell-surface-hint")),
             depth_enabled,
             !state.through_mesh,
         )
@@ -176,8 +183,8 @@ pub(super) fn selection(
             ui,
             width,
             AppIcon::ThroughMode,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-through")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-through-hint")),
+            &locale.tr(message_id!("meshedit-cell-through")),
+            &locale.tr(message_id!("meshedit-cell-through-hint")),
             depth_enabled,
             state.through_mesh,
         )
@@ -193,7 +200,7 @@ pub(super) fn selection(
 fn mark_row(
     ui: &mut egui::Ui,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     cell_row(ui, 3, |ui, width| {
@@ -201,8 +208,8 @@ fn mark_row(
             ui,
             width,
             AppIcon::SelectAll,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-all")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-all-hint")),
+            &locale.tr(message_id!("meshedit-cell-all")),
+            &locale.tr(message_id!("meshedit-cell-all-hint")),
             enabled,
             false,
         )
@@ -214,8 +221,8 @@ fn mark_row(
             ui,
             width,
             AppIcon::SelectNone,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-none")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-none-hint")),
+            &locale.tr(message_id!("meshedit-cell-none")),
+            &locale.tr(message_id!("meshedit-cell-none-hint")),
             enabled,
             false,
         )
@@ -227,8 +234,8 @@ fn mark_row(
             ui,
             width,
             AppIcon::SelectInvert,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-invert")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-invert-hint")),
+            &locale.tr(message_id!("meshedit-cell-invert")),
+            &locale.tr(message_id!("meshedit-cell-invert-hint")),
             enabled,
             false,
         )
@@ -245,22 +252,22 @@ pub(super) fn selection_commands(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     let selection_enabled = enabled && state.selected_face_count > 0;
     section_heading(
         ui,
         locale,
-        crate::i18n::message_id!("meshedit-section-edit-selection"),
+        message_id!("meshedit-section-edit-selection"),
     );
     cell_row(ui, 4, |ui, width| {
         if tool_cell(
             ui,
             width,
             AppIcon::Delete,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-delete")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-delete-hint")),
+            &locale.tr(message_id!("meshedit-cell-delete")),
+            &locale.tr(message_id!("meshedit-cell-delete-hint")),
             selection_enabled,
             false,
         )
@@ -272,8 +279,8 @@ pub(super) fn selection_commands(
             ui,
             width,
             AppIcon::Keep,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-crop")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-crop-hint")),
+            &locale.tr(message_id!("meshedit-cell-crop")),
+            &locale.tr(message_id!("meshedit-cell-crop-hint")),
             selection_enabled,
             false,
         )
@@ -285,8 +292,8 @@ pub(super) fn selection_commands(
             ui,
             width,
             AppIcon::Cut,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-cut")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-cut-hint")),
+            &locale.tr(message_id!("meshedit-cell-cut")),
+            &locale.tr(message_id!("meshedit-cell-cut-hint")),
             selection_enabled,
             false,
         )
@@ -298,8 +305,8 @@ pub(super) fn selection_commands(
             ui,
             width,
             AppIcon::Separate,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-separate")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-separate-hint")),
+            &locale.tr(message_id!("meshedit-cell-separate")),
+            &locale.tr(message_id!("meshedit-cell-separate-hint")),
             selection_enabled,
             false,
         )
@@ -312,20 +319,20 @@ pub(super) fn selection_commands(
 }
 
 /// Close holes whose rims the marked faces hold, on visible layers. The
-/// perimeter cap is off by default; a selected fill is bounded by the edge cap
-/// and the perimeter cap, and the whole-mesh scan-border guard does not apply.
+/// perimeter cap is off by default; the whole-mesh scan-border guard does not
+/// apply.
 pub(super) fn close_holes(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
     state: &MeshEditorPanelState,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     section_heading(
         ui,
         locale,
-        crate::i18n::message_id!("meshedit-section-close-holes"),
+        message_id!("meshedit-section-close-holes"),
     );
     ui.horizontal(|ui| {
         let spacing = ui.spacing().item_spacing.x;
@@ -334,8 +341,8 @@ pub(super) fn close_holes(
             ui,
             cell_width,
             AppIcon::CloseHoles,
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-close-holes")),
-            &locale.tr(crate::i18n::message_id!("meshedit-cell-close-holes-hint")),
+            &locale.tr(message_id!("meshedit-cell-close-holes")),
+            &locale.tr(message_id!("meshedit-cell-close-holes-hint")),
             enabled && state.selected_face_count > 0,
             false,
         )
@@ -357,10 +364,10 @@ fn close_holes_limit_control(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
-    let mut armed = super::close_holes_limit_enabled(ui.ctx(), scene_key);
-    let mut limit = super::close_holes_limit_value_mm(ui.ctx(), scene_key);
+    let mut armed = close_holes_limit_enabled(ui.ctx(), scene_key);
+    let mut limit = close_holes_limit_value_mm(ui.ctx(), scene_key);
     let checkbox = ui.add_enabled(enabled, egui::Checkbox::without_text(&mut armed));
     if checkbox.has_focus() {
         ui.painter().rect_stroke(
@@ -375,19 +382,19 @@ fn close_holes_limit_control(
             egui::WidgetType::Checkbox,
             enabled,
             armed,
-            locale.tr(crate::i18n::message_id!("meshedit-limit-label")),
+            locale.tr(message_id!("meshedit-limit-label")),
         )
     });
-    checkbox.on_hover_text(locale.tr(crate::i18n::message_id!("meshedit-limit-checkbox-hint")));
+    checkbox.on_hover_text(locale.tr(message_id!("meshedit-limit-checkbox-hint")));
     ui.label(
-        egui::RichText::new(locale.tr(crate::i18n::message_id!("meshedit-limit-label")))
+        egui::RichText::new(locale.tr(message_id!("meshedit-limit-label")))
             .size(11.0)
             .weak(),
     );
     let drag_value = ui.add_enabled(
         enabled && armed,
         egui::DragValue::new(&mut limit)
-            .range(super::CLOSE_HOLES_LIMIT_MIN_MM..=super::CLOSE_HOLES_LIMIT_MAX_MM)
+            .range(CLOSE_HOLES_LIMIT_MIN_MM..=CLOSE_HOLES_LIMIT_MAX_MM)
             .speed(0.5)
             .suffix(" mm"),
     );
@@ -395,10 +402,10 @@ fn close_holes_limit_control(
         egui::WidgetInfo::labeled(
             egui::WidgetType::DragValue,
             enabled && armed,
-            locale.tr(crate::i18n::message_id!("meshedit-limit-value")),
+            locale.tr(message_id!("meshedit-limit-value")),
         )
     });
-    drag_value.on_hover_text(locale.tr(crate::i18n::message_id!("meshedit-limit-drag-hint")));
-    super::set_close_holes_limit_enabled(ui.ctx(), scene_key, armed);
-    super::set_close_holes_limit_mm(ui.ctx(), scene_key, limit);
+    drag_value.on_hover_text(locale.tr(message_id!("meshedit-limit-drag-hint")));
+    set_close_holes_limit_enabled(ui.ctx(), scene_key, armed);
+    set_close_holes_limit_mm(ui.ctx(), scene_key, limit);
 }

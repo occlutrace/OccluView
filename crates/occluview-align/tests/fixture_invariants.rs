@@ -156,7 +156,7 @@ fn request_sha256_changes_with_each_input_field() {
         p[0] += 1.;
     }
     assert_ne!(
-        request_sha256(&alignment_input(plane.soup(), shifted.soup())),
+        request_sha256(&alignment_input(shifted.soup(), plane.soup())),
         digest
     );
 
@@ -172,7 +172,7 @@ fn request_sha256_changes_with_each_input_field() {
     let mut reordered = plane.clone();
     reordered.triangles.swap(1, 2);
     assert_ne!(
-        request_sha256(&alignment_input(plane.soup(), reordered.soup())),
+        request_sha256(&alignment_input(reordered.soup(), plane.soup())),
         digest
     );
 
@@ -191,6 +191,11 @@ fn request_sha256_changes_with_each_input_field() {
     let mut masked_fixed = alignment_input(plane.soup(), plane.soup());
     masked_fixed.fixed.soup.mask = Some(&mask);
     assert_ne!(request_sha256(&masked_fixed), digest);
+
+    let other_mask = [1_u8; 3];
+    let mut other_masked = alignment_input(plane.soup(), plane.soup());
+    other_masked.moving.soup.mask = Some(&other_mask);
+    assert_ne!(request_sha256(&other_masked), request_sha256(&masked));
 
     let mut moved = alignment_input(plane.soup(), plane.soup());
     moved.moving.world_from_local = DAffine3::from_translation(DVec3::new(1., 0., 0.));
@@ -246,6 +251,17 @@ fn request_sha256_changes_with_each_input_field() {
     let mut with_normals = alignment_input(plane.soup(), plane.soup());
     with_normals.landmarks = &landmark_normals;
     assert_ne!(request_sha256(&with_normals), request_sha256(&with_landmark));
+
+    let other_normals = [PointPair {
+        normals_local: Some([DVec3::Y, DVec3::X]),
+        ..landmark[0]
+    }];
+    let mut with_other_normals = alignment_input(plane.soup(), plane.soup());
+    with_other_normals.landmarks = &other_normals;
+    assert_ne!(
+        request_sha256(&with_other_normals),
+        request_sha256(&with_normals)
+    );
 
     let seeds = [Rigid::IDENTITY];
     let mut with_seed = alignment_input(plane.soup(), plane.soup());

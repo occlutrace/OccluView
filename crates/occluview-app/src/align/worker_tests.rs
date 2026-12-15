@@ -6,13 +6,14 @@
 use std::sync::Arc;
 
 use eframe::egui;
+
 use occluview_align::{
     deviation, deviation_colors, deviation_stats, ramp_color, suggested_scale_mm, CancelFlag,
     Confidence, DeviationSettings, Orientation, Rigid, RampMode, RampSettings, Soup, SurfaceIndex,
 };
 use occluview_geometry::surface::GeometryStop;
 
-use crate::align::overlay::legend_value_mm;
+use crate::align::overlay::{legend_value_mm, LEGEND_STEPS};
 use crate::align::settings::AlignSettings;
 
 use super::{MeasureKey, SurfaceKey};
@@ -70,7 +71,6 @@ fn measure_key_fixture() -> MeasureKey {
 #[test]
 fn only_the_settings_that_change_the_distances_change_the_key() {
     let base = measure_key_fixture();
-    assert_eq!(base, measure_key_fixture(), "an unchanged measurement keys the same way");
 
     let mut moved = measure_key_fixture();
     moved.moving.1 = 99;
@@ -133,7 +133,6 @@ fn grid_indices(steps: usize) -> Vec<u32> {
 /// End to end at a 0.30 mm standoff: a transition the legend agrees with.
 #[test]
 fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
-    const LEGEND_STEPS: usize = 64;
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let index = SurfaceIndex::build(Soup {
         positions: &fixed_positions,
@@ -325,22 +324,15 @@ fn a_recolour_is_refused_when_the_measurement_identity_changed() {
 fn measure_job(generation: u64) -> super::AlignJob {
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let (moving_positions, moving_indices) = tilted_sheet(0.30);
-    super::AlignJob {
+    measure_job_for(
         generation,
-        request_id: 0,
-        kind: super::AlignJobKind::Measure,
-        moving_positions: Arc::new(moving_positions),
-        moving_indices: Arc::new(moving_indices),
-        fixed_world_positions: Arc::new(fixed_positions),
-        fixed_indices: Arc::new(fixed_indices),
-        measure_key: measure_key_fixture(),
-        pose: Rigid::default(),
-        authored_pose: glam::Affine3A::IDENTITY,
-        pairs: Vec::new(),
-        mask: None,
-        fixed_mask: None,
-        settings: AlignSettings::default(),
-    }
+        moving_positions,
+        moving_indices,
+        fixed_positions,
+        fixed_indices,
+        measure_key_fixture(),
+        AlignSettings::default(),
+    )
 }
 
 /// A measurement job that uses the same scan as both the moving and fixed surface.
@@ -350,25 +342,18 @@ fn identical_scan_measure_job(
     indices: Vec<u32>,
     measure_key: MeasureKey,
 ) -> super::AlignJob {
-    super::AlignJob {
+    measure_job_for(
         generation,
-        request_id: 0,
-        kind: super::AlignJobKind::Measure,
-        moving_positions: Arc::new(positions.clone()),
-        moving_indices: Arc::new(indices.clone()),
-        fixed_world_positions: Arc::new(positions),
-        fixed_indices: Arc::new(indices),
+        positions.clone(),
+        indices.clone(),
+        positions,
+        indices,
         measure_key,
-        pose: Rigid::default(),
-        authored_pose: glam::Affine3A::IDENTITY,
-        pairs: Vec::new(),
-        mask: None,
-        fixed_mask: None,
-        settings: AlignSettings {
+        AlignSettings {
             influence_radius_mm: 2.0,
             ..AlignSettings::default()
         },
-    }
+    )
 }
 
 /// A bumpy surface that constrains all six rigid modes, used as both scans.
@@ -416,30 +401,50 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
         pose: 22,
         markings: 0,
     };
-    super::AlignJob {
+    measure_job_for(
         generation,
-        request_id: 0,
-        kind: super::AlignJobKind::Measure,
-        moving_positions: Arc::new(positions),
-        moving_indices: Arc::new(Vec::new()),
-        fixed_world_positions: Arc::new(fixed_positions),
-        fixed_indices: Arc::new(fixed_indices),
-        measure_key: MeasureKey {
+        positions,
+        Vec::new(),
+        fixed_positions,
+        fixed_indices,
+        MeasureKey {
             moving: (23, 24),
             fixed: fixed_key,
             mask: 0,
             influence_radius_bits: 2.0_f64.to_bits(),
             orientation: Orientation::Match,
         },
+        AlignSettings {
+            influence_radius_mm: 2.0,
+            ..AlignSettings::default()
+        },
+    )
+}
+
+fn measure_job_for(
+    generation: u64,
+    moving_positions: Vec<f32>,
+    moving_indices: Vec<u32>,
+    fixed_world_positions: Vec<f32>,
+    fixed_indices: Vec<u32>,
+    measure_key: MeasureKey,
+    settings: AlignSettings,
+) -> super::AlignJob {
+    super::AlignJob {
+        generation,
+        request_id: 0,
+        kind: super::AlignJobKind::Measure,
+        moving_positions: Arc::new(moving_positions),
+        moving_indices: Arc::new(moving_indices),
+        fixed_world_positions: Arc::new(fixed_world_positions),
+        fixed_indices: Arc::new(fixed_indices),
+        measure_key,
         pose: Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
         pairs: Vec::new(),
         mask: None,
         fixed_mask: None,
-        settings: AlignSettings {
-            influence_radius_mm: 2.0,
-            ..AlignSettings::default()
-        },
+        settings,
     }
 }
 

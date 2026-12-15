@@ -49,7 +49,7 @@ impl FaceSelectionState {
             .then_some(entry)
     }
 
-    /// Click-select one face; `unmark` clears instead of accumulating.
+    /// Click-select one face; `unmark` clears the face instead of setting it.
     pub(super) fn select_scene_hit(
         &mut self,
         scene: &Scene,
@@ -60,7 +60,7 @@ impl FaceSelectionState {
         self.mark_face(hit.triangle_index, !unmark)
     }
 
-    /// Select the whole connected component under the cursor.
+    /// Mark the whole connected component under the cursor, or clear it when `unmark` is set.
     pub(super) fn select_component_hit(
         &mut self,
         scene: &Scene,

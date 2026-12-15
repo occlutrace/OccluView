@@ -164,17 +164,24 @@ impl InputArbiter {
         }
     }
 
+    fn press_gate(&self) -> Result<(), PressResult> {
+        if !self.focused || self.pointer_is_suppressed() {
+            return Err(PressResult::Suppressed);
+        }
+        if let Some(owner) = self.capture {
+            return Err(PressResult::RouteToCapture(owner));
+        }
+        Ok(())
+    }
+
     /// A press on an inactive pane activates it and consumes the whole press/release.
     pub(in crate::app) fn primary_pressed(
         &mut self,
         target: PaneTarget,
         kind: GestureKind,
     ) -> PressResult {
-        if !self.focused || self.pointer_is_suppressed() {
-            return PressResult::Suppressed;
-        }
-        if let Some(owner) = self.capture {
-            return PressResult::RouteToCapture(owner);
+        if let Err(result) = self.press_gate() {
+            return result;
         }
         if self.active != target {
             self.active = target;
@@ -212,11 +219,8 @@ impl InputArbiter {
         target: PaneTarget,
         kind: GestureKind,
     ) -> PressResult {
-        if !self.focused || self.pointer_is_suppressed() {
-            return PressResult::Suppressed;
-        }
-        if let Some(owner) = self.capture {
-            return PressResult::RouteToCapture(owner);
+        if let Err(result) = self.press_gate() {
+            return result;
         }
         self.active = target;
         let owner = GestureOwner {

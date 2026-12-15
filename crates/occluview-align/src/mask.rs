@@ -15,7 +15,7 @@ pub const INCLUDED: u8 = 0;
 /// One brush dab applied by [`apply_brush`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaskEdit {
-    /// Brush center in the posed (world) frame; a non-finite value makes the dab a no-op.
+    /// Brush center in the posed (world) frame, in millimeters; a non-finite value makes the dab a no-op.
     pub center: DVec3,
     /// Brush radius in millimeters; the dab does nothing unless it is finite and positive.
     pub radius_mm: f64,
@@ -25,9 +25,10 @@ pub struct MaskEdit {
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
-/// Applies one dab in the posed frame; appends the indices of changed vertices to
-/// `touched` in ascending order without clearing it, and returns their count. The radius
-/// is inclusive; a non-finite center or radius, or a radius at or below zero, changes nothing.
+/// Applies one dab in the posed frame; appends changed vertex indices to `touched` in
+/// ascending order without clearing it and returns their count. The radius is inclusive;
+/// vertices without a finite posed position or already at the target are skipped, and a
+/// non-finite center or radius, or a radius at or below zero, changes nothing.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

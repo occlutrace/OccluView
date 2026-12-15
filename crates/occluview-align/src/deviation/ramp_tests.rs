@@ -362,3 +362,18 @@ fn deviation_colors_keeps_one_color_per_signed_value_with_a_short_validity() {
     assert_eq!(colors.len(), 2);
     assert_eq!(colors[1], NO_DATA_COLOR);
 }
+
+#[test]
+fn a_non_finite_display_minimum_reads_as_zero() {
+    let nan_min = RampSettings {
+        min_mm: f64::NAN,
+        ..RampSettings::default()
+    };
+    for value in [0.0, 0.02, 0.05, 0.10] {
+        assert_eq!(
+            ramp_color(value, &nan_min),
+            ramp_color(value, &RampSettings::default()),
+            "NaN minimum must read as zero at {value} mm"
+        );
+    }
+}

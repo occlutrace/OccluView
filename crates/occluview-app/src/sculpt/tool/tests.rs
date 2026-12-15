@@ -1,6 +1,6 @@
 //! White-box tests for `SculptTool` and the retained pointer-sample buffer.
 
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![expect(clippy::expect_used, reason = "The empty stroke fixture builds its mesh with expect.")]
 
 use std::collections::VecDeque;
 use std::sync::Arc;

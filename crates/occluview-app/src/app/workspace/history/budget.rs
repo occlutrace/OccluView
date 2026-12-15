@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
-use super::journal::EditCheckpoint;
+use super::journal::{EditCheckpoint, SceneTimeline};
 use super::{HistoryCommandId, HistoryPayload, WorkspaceHistory};
+use crate::app::workspace::id::SceneKey;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum SharedAllocation {
@@ -15,6 +16,7 @@ enum SharedAllocation {
     Overlay(usize),
 }
 
+/// Byte estimate for one journal item: exclusive bytes plus shared mesh and overlay allocations.
 #[derive(Default)]
 pub(crate) struct MemoryContribution {
     exclusive_bytes: usize,
@@ -125,11 +127,11 @@ impl MemoryLedger {
 
 fn mesh_allocation(layer: &SceneMesh) -> (SharedAllocation, usize) {
     let mesh_bytes = usize::try_from(layer.mesh.estimated_memory_bytes()).unwrap_or(usize::MAX);
-    let arc_overhead = size_of::<Mesh>()
+    let arc_inner_bytes = size_of::<Mesh>()
         .saturating_add(size_of::<usize>().saturating_mul(2));
     (
         SharedAllocation::Mesh(Arc::as_ptr(&layer.mesh) as usize),
-        mesh_bytes.saturating_add(arc_overhead),
+        mesh_bytes.saturating_add(arc_inner_bytes),
     )
 }
 
@@ -155,17 +157,18 @@ fn scene_allocations(scene: &Scene, memory: &mut MemoryContribution) {
 }
 
 impl MemoryContribution {
-    /// Exclusive bytes only: no shared mesh or overlay buffers.
     pub(crate) fn from_exclusive(bytes: usize) -> Self {
         Self { exclusive_bytes: bytes, ..Self::default() }
     }
 
+    /// Estimate for one layer snapshot: its `SceneMesh` value plus shared mesh and overlay allocations.
     pub(crate) fn layer(layer: &SceneMesh) -> Self {
         let mut memory = Self::from_exclusive(size_of::<SceneMesh>());
         scene_mesh_allocations(layer, &mut memory);
         memory
     }
 
+    /// Estimate for one scene snapshot; `guard_capacity` is the capacity of the layer-id guard vector.
     pub(crate) fn scene(scene: &Scene, guard_capacity: usize) -> Self {
         let mut memory = Self::from_exclusive(
             size_of::<Scene>()
@@ -276,7 +279,7 @@ impl WorkspaceHistory {
     /// Timelines for eviction planning, with pre-session redo branches re-inserted.
     pub(super) fn eviction_timelines(
         &self,
-    ) -> HashMap<Option<super::SceneKey>, super::journal::SceneTimeline> {
+    ) -> HashMap<Option<SceneKey>, SceneTimeline> {
         let mut timelines = self.timelines.clone();
         for checkpoint in self
             .checkpoints
@@ -299,6 +302,11 @@ impl WorkspaceHistory {
 
     /// Evict to the budgets while keeping `keep` and its linked prefix.
     pub(super) fn trim_to_budget_keep(&mut self, keep: Option<HistoryCommandId>) {
+        if self.max_count == 0 {
+            let entries = self.entries.keys().copied().collect::<HashSet<_>>();
+            self.remove_commands_with_linked_prefixes(entries);
+            return;
+        }
         if let Some((plan, retained_bytes)) = self.evict_for_bytes(0, 0, keep) {
             if !plan.is_empty() {
                 self.remove_commands_with_linked_prefixes(plan.into_iter().collect());

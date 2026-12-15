@@ -2,11 +2,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use glam::DVec3;
 
-use occluview_sculpt::{Dab, TipStamp};
+use occluview_sculpt::Dab;
 
 use crate::sculpt::tool::SculptTip;
 
-use super::{kernel_mode, BrushMode, BrushSession, BrushStrokeOutcome, KernelStep};
+use super::{
+    kernel_axis, kernel_mode, kernel_tip, BrushMode, BrushSession, BrushStrokeOutcome, KernelStep,
+};
 
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct BrushStroke {
@@ -42,8 +44,8 @@ impl DabDose {
 
 impl BrushSession {
     /// Apply one test dab standing for `dose` of dwell, with the knife along `axis`.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn apply_dab(
+    #[expect(clippy::too_many_arguments)]
+    pub(in crate::sculpt) fn apply_dab(
         &mut self,
         stroke: BrushStroke,
         mode: BrushMode,
@@ -55,8 +57,8 @@ impl BrushSession {
     }
 
     /// Cancellable point dab; discard the session on `None`.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn apply_dab_cancellable(
+    #[expect(clippy::too_many_arguments)]
+    pub(in crate::sculpt) fn apply_dab_cancellable(
         &mut self,
         stroke: BrushStroke,
         mode: BrushMode,
@@ -75,7 +77,7 @@ impl BrushSession {
         Some(outcome)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn apply_dab_uncancellable(
         &mut self,
         stroke: BrushStroke,
@@ -116,8 +118,7 @@ impl BrushSession {
             view,
             mode: kernel_mode(mode),
         };
-        self.kernel
-            .set_brush_tip(TipStamp::from_u32(tip.kernel_stamp()).unwrap_or(TipStamp::Ball));
+        self.kernel.set_brush_tip(kernel_tip(tip));
         let elapsed_ms = if dose.hold {
             f64::from(dose.elapsed_ms)
         } else {
@@ -125,9 +126,7 @@ impl BrushSession {
         };
         self.kernel.set_dab_elapsed_ms(elapsed_ms);
         self.kernel.set_preserve_skirt(false);
-        self.kernel.set_dab_axis(
-            axis.map(|axis| DVec3::new(f64::from(axis[0]), f64::from(axis[1]), f64::from(axis[2]))),
-        );
+        self.kernel.set_dab_axis(kernel_axis(axis));
         let touched = self.kernel.dab(&dab);
         let added = self.kernel.dab_added_parents().to_vec();
         let dirty = self

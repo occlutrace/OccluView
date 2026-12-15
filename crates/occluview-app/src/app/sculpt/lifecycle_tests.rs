@@ -1,5 +1,6 @@
 #![allow(clippy::expect_used)]
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -620,4 +621,22 @@ fn leaving_sculpt_tab_aborts_the_live_stroke_and_disarms() {
         .active_context()
         .expect("live test scene")
         .sculpt_has_live_work());
+}
+
+#[test]
+fn ensure_sculpt_session_for_layer_rejects_a_hidden_layer_with_a_live_session() {
+    let (mut app, layer_id) = app_with_a_live_stroke("sculpt-hidden-session");
+    let mut scene = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("scene")
+        .as_ref()
+        .clone();
+    scene.meshes_mut()[0].visible = false;
+    let scene = Arc::new(scene);
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .ensure_sculpt_session_for_layer(&scene, 0, layer_id));
 }

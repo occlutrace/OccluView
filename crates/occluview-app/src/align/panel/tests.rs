@@ -5,6 +5,7 @@
 
 use eframe::egui;
 use glam::Vec3;
+
 use occluview_core::test_support::simple_triangle_mesh;
 use occluview_core::{Scene, SceneMesh};
 

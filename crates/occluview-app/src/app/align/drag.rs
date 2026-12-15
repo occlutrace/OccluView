@@ -340,9 +340,8 @@ impl SceneContext<'_> {
         self.document.unsaved_drag_pose = Some(pose) != started_at;
     }
 
-    /// Commit the open drag as one history step and report the pose translation change.
-    /// A Ctrl turn reports the local origin's motion. Returns false when there is no drag,
-    /// the layer left, the pose did not change, or history refuses.
+    /// Commit the open drag as one history step and update the status with the origin's motion.
+    /// Returns false with no drag or scene, a missing layer, an unchanged pose, or refused history.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
         self.document.unsaved_drag_pose = false;
         self.tools.align.drag_last_pointer_pos = None;
