@@ -318,7 +318,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue a break in the swept pointer path; `false` only when the queue is full or shut down.
+    /// Queue a break in the swept pointer path; `false` when the queue is full, shut down or poisoned.
     pub(crate) fn try_break_ray_path(&self) -> bool {
         self.queue.push_break_path()
     }
@@ -354,16 +354,18 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue the commit of the open stroke; `true` when no stroke is open,
-    /// `false` when the queue is full or shut down.
+    /// Queue the commit of the open stroke; `true` when none is open,
+    /// `false` when the queue is full, shut down or poisoned.
     pub(crate) fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
 
+    /// Display shadow vertices shared with the brush session.
     pub(crate) fn shadow(&self) -> Arc<RwLock<Vec<Vertex>>> {
         Arc::clone(&self.state.shadow)
     }
 
+    /// Whether display geometry changed and no commit has cleared it.
     pub(crate) fn has_uncommitted_geometry(&self) -> bool {
         self.state.geometry_dirty.load(Ordering::Acquire)
     }
@@ -465,10 +467,12 @@ impl SculptWorker {
         }
     }
 
+    /// Re-queue a drained update the frame path could not apply.
     pub(crate) fn restore_update(&self, update: SculptUpdate) {
         self.state.restore_update(update);
     }
 
+    /// Request a full live-geometry re-read on the next drain.
     pub(crate) fn request_full_sync(&self) {
         self.state.request_full_sync();
     }
