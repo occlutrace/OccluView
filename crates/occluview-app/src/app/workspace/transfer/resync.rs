@@ -77,13 +77,7 @@ impl OccluViewApp {
                 if let Some(scene_data) = scene.document.scene.as_deref() {
                     scene.document.edit_mode.sync_after_transfer(scene_data);
                 }
-                let has_measurable_layer = scene.document.scene.as_deref().is_some_and(|scene| {
-                    scene
-                        .meshes()
-                        .iter()
-                        .any(|layer| layer.visible && !layer.mesh.is_point_cloud())
-                });
-                if has_measurable_layer {
+                if scene.has_measurable_layer() {
                     scene.enrol_align_arrivals();
                 }
                 if key == removed_from {

@@ -149,7 +149,7 @@ fn move_forward(
             .scene
             .remove(index)
             .ok_or_else(|| "The source layer disappeared during transfer.".to_owned())?;
-        let current_path = source.paths.remove(index);
+        let current_path = source.current_paths.remove(index);
         let source_hidden_position = source
             .hidden_layer_stack
             .iter()
@@ -177,7 +177,7 @@ fn move_forward(
         };
         let destination_index = item.destination_index.min(destination.scene.meshes().len());
         destination.scene.insert(destination_index, layer.clone());
-        destination.paths.insert(destination_index, path);
+        destination.current_paths.insert(destination_index, path);
         if was_dirty {
             destination.unsaved_edit_layer_ids.insert(layer.id());
         }
@@ -233,7 +233,7 @@ fn move_backward(
             .scene
             .remove(index)
             .ok_or_else(|| "The destination layer disappeared during undo.".to_owned())?;
-        let current_path = destination.paths.remove(index);
+        let current_path = destination.current_paths.remove(index);
         let destination_hidden_position = destination
             .hidden_layer_stack
             .iter()
@@ -264,7 +264,7 @@ fn move_backward(
         };
         let source_index = item.source_index.min(source.scene.meshes().len());
         source.scene.insert(source_index, layer.clone());
-        source.paths.insert(source_index, path);
+        source.current_paths.insert(source_index, path);
         if was_dirty {
             source.unsaved_edit_layer_ids.insert(layer.id());
         }
