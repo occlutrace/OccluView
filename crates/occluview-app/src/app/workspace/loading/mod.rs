@@ -3,6 +3,7 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::TryRecvError;
+use std::time::Instant;
 
 use crate::app::workspace::id::SceneKey;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
@@ -15,7 +16,7 @@ pub(crate) struct LoadCoordinator {
     queued: VecDeque<SceneLoadRequest>,
 }
 
-pub(crate) enum DecoderPoll {
+pub(in crate::app) enum DecoderPoll {
     Idle,
     Pending,
     /// The decoder returned, but a newer Replace or a closed scene retired the request.
@@ -23,13 +24,12 @@ pub(crate) enum DecoderPoll {
     Decoded(DecodedSceneLoad),
 }
 
-/// Metadata of a decoded result parked for its scene.
 #[derive(Clone, Copy)]
-pub(crate) struct ParkedLoadMeta {
-    pub(crate) mode: SceneLoadMode,
-    pub(crate) content_revision_at_request: u64,
-    pub(crate) dirty_at_request: bool,
-    pub(crate) requested_at: std::time::Instant,
+pub(in crate::app) struct ParkedLoadMeta {
+    pub(in crate::app) mode: SceneLoadMode,
+    pub(in crate::app) content_revision_at_request: u64,
+    pub(in crate::app) dirty_at_request: bool,
+    pub(in crate::app) requested_at: Instant,
 }
 
 impl LoadCoordinator {
@@ -46,7 +46,7 @@ impl LoadCoordinator {
         self.queued.insert(position, request);
     }
 
-    fn supersede_before_replace(&mut self, scene_key: SceneKey, requested_at: std::time::Instant) {
+    fn supersede_before_replace(&mut self, scene_key: SceneKey, requested_at: Instant) {
         if let Some(active) = self.active.as_mut() {
             if active.scene_key == scene_key && active.requested_at <= requested_at {
                 active.superseded = true;
@@ -68,7 +68,7 @@ impl LoadCoordinator {
         &mut self,
         old_key: SceneKey,
         new_key: SceneKey,
-        requested_at: std::time::Instant,
+        requested_at: Instant,
     ) {
         self.queued.retain_mut(|request| {
             if request.scene_key != old_key {
@@ -131,11 +131,12 @@ impl LoadCoordinator {
         self.queued.remove(eligible_position)
     }
 
+    /// Whether an active or parked load occupies the decoder slot; queued work does not count.
     pub(crate) fn is_busy(&self) -> bool {
         self.active.is_some() || self.decoded.is_some()
     }
 
-    pub(crate) fn parked_meta_for(&self, scene_key: SceneKey) -> Option<ParkedLoadMeta> {
+    pub(in crate::app) fn parked_meta_for(&self, scene_key: SceneKey) -> Option<ParkedLoadMeta> {
         let decoded = self.decoded.as_ref()?;
         (decoded.pending.scene_key == scene_key).then_some(ParkedLoadMeta {
             mode: decoded.pending.mode,
@@ -160,38 +161,27 @@ impl LoadCoordinator {
     }
 
     /// Poll the active decoder only when it belongs to `scene_key`. A superseded result releases the slot.
-    pub(crate) fn poll_decoder(&mut self, scene_key: SceneKey) -> DecoderPoll {
+    pub(in crate::app) fn poll_decoder(&mut self, scene_key: SceneKey) -> DecoderPoll {
         if !self.active_for(scene_key) {
             return DecoderPoll::Idle;
         }
-        match self.active.as_ref().map(|active| active.receiver.try_recv()) {
-            Some(Err(TryRecvError::Empty)) => DecoderPoll::Pending,
-            Some(Ok(result)) => {
-                let Some(pending) = self.take_active_for(scene_key) else {
-                    return DecoderPoll::Idle;
-                };
-                if pending.superseded {
-                    DecoderPoll::Superseded
-                } else {
-                    DecoderPoll::Decoded(DecodedSceneLoad { pending, result })
-                }
+        let Some(received) = self.active.as_ref().map(|active| active.receiver.try_recv()) else {
+            return DecoderPoll::Idle;
+        };
+        let result = match received {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return DecoderPoll::Pending,
+            Err(TryRecvError::Disconnected) => {
+                Err(anyhow::anyhow!("scene loader stopped before returning a result"))
             }
-            Some(Err(TryRecvError::Disconnected)) => {
-                let Some(pending) = self.take_active_for(scene_key) else {
-                    return DecoderPoll::Idle;
-                };
-                if pending.superseded {
-                    DecoderPoll::Superseded
-                } else {
-                    DecoderPoll::Decoded(DecodedSceneLoad {
-                        pending,
-                        result: Err(anyhow::anyhow!(
-                            "scene loader stopped before returning a result"
-                        )),
-                    })
-                }
-            }
-            None => DecoderPoll::Idle,
+        };
+        let Some(pending) = self.take_active_for(scene_key) else {
+            return DecoderPoll::Idle;
+        };
+        if pending.superseded {
+            DecoderPoll::Superseded
+        } else {
+            DecoderPoll::Decoded(DecodedSceneLoad { pending, result })
         }
     }
 
@@ -241,12 +231,14 @@ impl LoadCoordinator {
         }
     }
 
+    /// Install `active` as the running load; caller guarantees no active or parked load.
     pub(crate) fn install_active(&mut self, active: PendingSceneLoad) {
         debug_assert!(self.active.is_none());
         debug_assert!(self.decoded.is_none());
         self.active = Some(active);
     }
 
+    /// Park `decoded`; caller guarantees no active or parked load.
     pub(crate) fn park_decoded(&mut self, decoded: DecodedSceneLoad) {
         debug_assert!(self.active.is_none());
         debug_assert!(self.decoded.is_none());

@@ -10,7 +10,10 @@ use crate::app::workspace::layout::{
     DEFAULT_RATIO, EffectiveLayout, MAX_RATIO, MIN_RATIO, WorkspaceLayout,
 };
 use crate::app::OccluViewApp;
-use crate::ui::icons::AppIcon;
+use crate::i18n::message_id;
+use crate::ui::accessibility;
+use crate::ui::icons::{paint, AppIcon};
+use crate::ui::ui_theme::ThemeTokens;
 
 impl OccluViewApp {
     /// Draw one pane header and queue its activate, close, and layout commands.
@@ -26,7 +29,7 @@ impl OccluViewApp {
         modal_open: bool,
     ) {
         let rect = pane_header_rect(pane.frame);
-        let tokens = crate::ui::ui_theme::ThemeTokens::from_ui(ui);
+        let tokens = ThemeTokens::from_ui(ui);
         let is_active = self.workspace.input.active().scene == pane.key;
         let is_split = matches!(layout, EffectiveLayout::SideBySide { .. });
         ui.painter()
@@ -73,7 +76,7 @@ impl OccluViewApp {
                     } else {
                         tokens.text_weak()
                     };
-                    crate::ui::icons::paint(ui.painter(), icon_rect, AppIcon::Object, ink);
+                    paint(ui.painter(), icon_rect, AppIcon::Object, ink);
                     let text = egui::RichText::new(&pane.name)
                         .strong()
                         .size(13.0)
@@ -97,9 +100,9 @@ impl OccluViewApp {
                         pane.name,
                         self.ui
                             .locale
-                            .tr(crate::i18n::message_id!("workspace-middle-close-hint"))
+                            .tr(message_id!("workspace-middle-close-hint"))
                     ));
-                    crate::ui::accessibility::button(
+                    accessibility::button(
                         &title_response,
                         &pane.name,
                         !modal_open,
@@ -131,7 +134,7 @@ impl OccluViewApp {
                         let label = self
                             .ui
                             .locale
-                            .tr(crate::i18n::message_id!("workspace-fullscreen"));
+                            .tr(message_id!("workspace-fullscreen"));
                         let (_, response) =
                             ui.allocate_exact_size(vec2(28.0, 26.0), egui::Sense::click());
                         paint_pane_action(
@@ -146,7 +149,7 @@ impl OccluViewApp {
                             !modal_open,
                         );
                         let response = response.on_hover_text(&label);
-                        crate::ui::accessibility::button(&response, &label, !modal_open, None);
+                        accessibility::button(&response, &label, !modal_open, None);
                         if response.clicked() && !modal_open {
                             self.workspace
                                 .commands
@@ -164,7 +167,7 @@ impl OccluViewApp {
                         let label = self
                             .ui
                             .locale
-                            .tr(crate::i18n::message_id!("workspace-two-views"));
+                            .tr(message_id!("workspace-two-views"));
                         let (_, response) =
                             ui.allocate_exact_size(vec2(28.0, 26.0), egui::Sense::click());
                         paint_pane_action(
@@ -175,7 +178,7 @@ impl OccluViewApp {
                             !modal_open,
                         );
                         let response = response.on_hover_text(&label);
-                        crate::ui::accessibility::button(&response, &label, !modal_open, None);
+                        accessibility::button(&response, &label, !modal_open, None);
                         if response.clicked() && !modal_open {
                             let layout = self
                                 .workspace
@@ -208,7 +211,7 @@ impl OccluViewApp {
         else {
             return;
         };
-        let tokens = crate::ui::ui_theme::ThemeTokens::from_ui(ui);
+        let tokens = ThemeTokens::from_ui(ui);
         let id = egui::Id::new("workspace-scene-divider");
         let response = ui
             .interact(divider, id, egui::Sense::click_and_drag())
@@ -216,18 +219,18 @@ impl OccluViewApp {
         let label = self
             .ui
             .locale
-            .tr(crate::i18n::message_id!("workspace-divider"));
+            .tr(message_id!("workspace-divider"));
         let current_ratio = match self.workspace.layout {
             WorkspaceLayout::SideBySide { ratio, .. } => ratio,
             WorkspaceLayout::Single { .. } => return,
         };
         if modal_open {
-            crate::ui::accessibility::slider(&response, &label, false, f64::from(current_ratio));
+            accessibility::slider(&response, &label, false, f64::from(current_ratio));
             return;
         }
 
         let mut ratio = current_ratio;
-        crate::ui::accessibility::slider(&response, &label, true, f64::from(ratio));
+        accessibility::slider(&response, &label, true, f64::from(ratio));
         if response.double_clicked() {
             ratio = DEFAULT_RATIO;
         } else if response.dragged_by(egui::PointerButton::Primary)
@@ -287,7 +290,7 @@ fn paint_pane_action(
     enabled: bool,
 ) {
     let rect = response.rect;
-    let tokens = crate::ui::ui_theme::ThemeTokens::from_ui(ui);
+    let tokens = ThemeTokens::from_ui(ui);
     if enabled && (response.hovered() || response.has_focus()) {
         ui.painter()
             .rect_filled(rect, 3.0, tokens.row_hover_fill());
@@ -300,5 +303,5 @@ fn paint_pane_action(
             );
         }
     }
-    crate::ui::icons::paint(ui.painter(), rect.shrink(5.0), icon, ink);
+    paint(ui.painter(), rect.shrink(5.0), icon, ink);
 }

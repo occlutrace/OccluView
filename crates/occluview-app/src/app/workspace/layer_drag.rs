@@ -2,12 +2,16 @@
 
 use eframe::egui::{self, pos2, vec2, Rect};
 
-use super::layout::edge_drop_band;
-use super::pointer::WorkspaceInputFrame;
-use crate::app::workspace::commands::{
+use super::commands::{
     LayerDragPayload, LayerDropTarget, LayerIds, SplitSide, TransferDestination, WorkspaceCommand,
 };
+use super::layout::edge_drop_band;
+use super::pointer::WorkspaceInputFrame;
 use crate::app::OccluViewApp;
+use crate::i18n::message_id;
+use crate::layers_overlay::color32_from_tint;
+use crate::ui::icons::{paint, AppIcon};
+use crate::ui::ui_theme::ThemeTokens;
 
 /// Distance outside an edge band that keeps the split-edge target active
 /// after the pointer leaves the band.
@@ -191,7 +195,7 @@ impl OccluViewApp {
         };
         if let Some(painted) = painted {
             if alpha > 0.002 {
-                let accent = crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent();
+                let accent = ThemeTokens::from_ui(ui).accent();
                 // Fill other targets; stroke a whole pane's border only.
                 let (fill_share, stroke_width) = match painted {
                     LayerDropTarget::Pane { .. } => (0.0, 2.0),
@@ -232,8 +236,8 @@ impl OccluViewApp {
     ) {
         const PAD: f32 = 8.0;
         const BADGE: f32 = 34.0;
-        let tokens = crate::ui::ui_theme::ThemeTokens::from_painter(painter);
-        let tint = crate::layers_overlay::color32_from_tint(payload.tint);
+        let tokens = ThemeTokens::from_painter(painter);
+        let tint = color32_from_tint(payload.tint);
         let galley = painter.layout_no_wrap(
             payload.label.clone(),
             egui::FontId::proportional(13.0),
@@ -264,10 +268,10 @@ impl OccluViewApp {
             7.0,
             tint.gamma_multiply(if accepted { 0.9 } else { 0.35 }),
         );
-        crate::ui::icons::paint(
+        paint(
             painter,
             badge.shrink(7.0),
-            crate::ui::icons::AppIcon::SurfaceMode,
+            AppIcon::SurfaceMode,
             ghost_icon_ink(tint),
         );
         painter.galley(
@@ -286,7 +290,7 @@ impl OccluViewApp {
         target: LayerDropTarget,
         workspace_rect: Rect,
     ) {
-        let tokens = crate::ui::ui_theme::ThemeTokens::from_painter(painter);
+        let tokens = ThemeTokens::from_painter(painter);
         let rect = target.rect();
         // Short targets (tab or create control) cannot hold the pill.
         if rect.height() <= 60.0 {
@@ -321,7 +325,7 @@ impl OccluViewApp {
             LayerDropTarget::NewScene { .. } | LayerDropTarget::SplitEdge { .. } => {
                 let number = self.workspace.ids.peek_scene_id()?.get().to_string();
                 Some(self.ui.locale.tr_with(
-                    crate::i18n::message_id!("workspace-scene-name"),
+                    message_id!("workspace-scene-name"),
                     &[("number", &number)],
                 ))
             }
@@ -337,5 +341,101 @@ fn ghost_icon_ink(tint: egui::Color32) -> egui::Color32 {
         egui::Color32::from_rgb(20, 24, 30)
     } else {
         egui::Color32::WHITE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use eframe::egui::{self, pos2, vec2, LayerId, Order, Rect};
+
+    use occluview_core::{Mesh, SceneMesh};
+
+    use crate::app::app_test_support::test_app;
+    use crate::app::workspace::commands::{LayerDragPayload, LayerDropTarget, SplitSide};
+    use crate::app::workspace::id::SceneKey;
+    use crate::app::workspace::layout::edge_drop_band;
+    use crate::app::workspace::pointer::{VisiblePane, WorkspaceInputFrame};
+
+    fn layer_payload(source: SceneKey) -> LayerDragPayload {
+        LayerDragPayload {
+            source,
+            layer: SceneMesh::new(Mesh::empty()).id(),
+            label: "layer".to_owned(),
+            tint: [0.0; 4],
+        }
+    }
+
+    fn input_frame<'a>(
+        panes: &'a [VisiblePane],
+        workspace_rect: Rect,
+    ) -> WorkspaceInputFrame<'a> {
+        WorkspaceInputFrame {
+            central_layer: LayerId::new(Order::Background, egui::Id::new("layer-drag-test")),
+            panes,
+            workspace_rect,
+            divider_rect: None,
+            modal_open: false,
+        }
+    }
+
+    #[test]
+    fn source_scene_canvas_is_not_a_target_and_middle_cancels() {
+        let app = test_app("layer-drag-source");
+        let scene = &app.workspace.scenes[0];
+        let workspace = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+        let panes = [VisiblePane {
+            key: scene.key,
+            pane: scene.pane,
+            name: scene.name.clone(),
+            frame: workspace,
+            canvas: workspace,
+        }];
+        let frame = input_frame(&panes, workspace);
+        let ctx = egui::Context::default();
+        let payload = layer_payload(scene.key);
+
+        assert_eq!(
+            app.resolve_layer_drop_target(&ctx, pos2(550.0, 560.0), &frame, &payload),
+            None
+        );
+        assert_eq!(
+            app.resolve_layer_drop_target(&ctx, pos2(100.0, 560.0), &frame, &payload),
+            Some(LayerDropTarget::SplitEdge {
+                side: SplitSide::Left,
+                rect: edge_drop_band(workspace, SplitSide::Left),
+            })
+        );
+    }
+
+    #[test]
+    fn split_edge_target_persists_only_inside_the_release_margin() {
+        let mut app = test_app("layer-drag-margin");
+        let scene_key = app.workspace.scenes[0].key;
+        let scene_pane = app.workspace.scenes[0].pane;
+        let workspace = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+        let split = LayerDropTarget::SplitEdge {
+            side: SplitSide::Left,
+            rect: edge_drop_band(workspace, SplitSide::Left),
+        };
+        app.workspace.layer_drop_target = Some(split);
+        let panes = [VisiblePane {
+            key: scene_key,
+            pane: scene_pane,
+            name: String::new(),
+            frame: workspace,
+            canvas: workspace,
+        }];
+        let frame = input_frame(&panes, workspace);
+        let ctx = egui::Context::default();
+        let payload = layer_payload(scene_key);
+
+        assert_eq!(
+            app.resolve_layer_drop_target(&ctx, pos2(420.0, 560.0), &frame, &payload),
+            Some(split)
+        );
+        assert_eq!(
+            app.resolve_layer_drop_target(&ctx, pos2(460.0, 560.0), &frame, &payload),
+            None
+        );
     }
 }

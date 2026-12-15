@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use eframe::egui;
 
 use super::commands::{LayerDragPayload, LayerDropTarget, WorkspaceCommand};
-use super::history::{WorkspaceHistory, WorkspaceHistoryHandle};
+use super::history::{
+    WorkspaceHistory, WorkspaceHistoryHandle, DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT,
+};
 use super::id::{IdAllocator, PaneId, SceneId, SceneKey};
 use super::input::{InputArbiter, PaneTarget};
 use super::layout::{DEFAULT_RATIO, WorkspaceLayout};
@@ -46,8 +48,8 @@ impl WorkspaceState {
     pub(in crate::app) fn new(viewport: Option<SharedLiveViewport>, name: String) -> Self {
         let (ids, key, pane) = IdAllocator::new_with_initial_scene();
         let history = WorkspaceHistory::shared(
-            super::history::DEFAULT_HISTORY_COUNT,
-            super::history::DEFAULT_HISTORY_BYTES,
+            DEFAULT_HISTORY_COUNT,
+            DEFAULT_HISTORY_BYTES,
         );
         Self {
             scenes: vec![SceneSession::new(key, pane, name, viewport, &history)],

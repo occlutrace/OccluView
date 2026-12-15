@@ -76,13 +76,6 @@ pub(in crate::app) struct IdAllocator {
     epoch: Option<NonZeroU64>,
 }
 
-#[cfg(test)]
-impl Default for IdAllocator {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl IdAllocator {
     /// First identity is one. Production starts with `new_with_initial_scene`.
     #[cfg(test)]
