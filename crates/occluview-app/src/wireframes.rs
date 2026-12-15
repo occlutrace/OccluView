@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used)]
 
-//! Headless UI wireframe screenshots for locale layout review.
+//! Headless UI wireframe screenshots for visual review.
 //!
 //! Renders real egui surfaces without a GPU; text extents are magenta boxes.
 

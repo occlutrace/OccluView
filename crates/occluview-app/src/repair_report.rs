@@ -498,7 +498,7 @@ mod tests {
                 let output = ctx.run_ui(input, |ui| {
                     dialog.ui(ui.ctx(), &manager);
                 });
-                let path = crate::i18n::wireframes::save_shot_with_texts(
+                let path = crate::wireframes::save_shot_with_texts(
                     &format!("repair-{variant}-{tag}"),
                     &ctx,
                     output,

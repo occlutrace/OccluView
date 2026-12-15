@@ -49,3 +49,5 @@ mod panel_shots;
 mod perf_harness;
 #[cfg(test)]
 mod primary_ui_tests;
+#[cfg(test)]
+mod wireframes;

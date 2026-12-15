@@ -222,6 +222,13 @@ fn language_options_cover_every_embedded_catalog() {
 }
 
 #[test]
+fn known_unembedded_tags_have_native_endonyms() {
+    assert_eq!(endonym("zh-Hans"), "简体中文");
+    assert_eq!(endonym("ja"), "日本語");
+    assert_eq!(endonym("ko"), "한국어");
+}
+
+#[test]
 fn pseudo_spot_checks_bracket_single_line_keys() {
     let pseudo = catalog::pseudo_catalog().expect("pseudo builds");
     for key in ["app-window-title", "settings-shortcuts", "about-tagline"] {

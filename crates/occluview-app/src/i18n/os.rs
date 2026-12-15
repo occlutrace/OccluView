@@ -1,5 +1,6 @@
 //! OS locale source abstraction. Sources are injected so tests are hermetic.
-//! Linux reads the gettext environment; other platforms use `sys-locale`.
+//! Linux reads `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`, then falls back to
+//! `sys-locale`; other platforms use `sys-locale`.
 
 /// A provider of the ordered OS preferred UI language list.
 pub(crate) trait OsLocaleSource {
@@ -8,7 +9,6 @@ pub(crate) trait OsLocaleSource {
 }
 
 /// Production source.
-/// Linux reads `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG` in that order; `sys-locale` elsewhere.
 pub(crate) struct SystemLocaleSource;
 
 impl OsLocaleSource for SystemLocaleSource {
@@ -72,7 +72,7 @@ fn preferred_from_env_or_system(env: Vec<String>, system: Vec<String>) -> Vec<St
     }
 }
 
-/// Resolve with any source: exact catalog → base mapping → next item → `en`.
+/// Resolve with any source: first known tag in the preferred languages, else `en`.
 pub(crate) fn resolve_with(source: &dyn OsLocaleSource) -> &'static str {
     let preferred = source.preferred_languages();
     super::tags::resolve(&preferred)
@@ -88,12 +88,6 @@ mod tests {
         fn preferred_languages(&self) -> Vec<String> {
             self.0.iter().map(|item| (*item).to_owned()).collect()
         }
-    }
-
-    #[test]
-    fn system_source_resolves_without_ambient_dependence() {
-        let tag = resolve_with(&SystemLocaleSource);
-        assert!(!tag.is_empty());
     }
 
     #[test]

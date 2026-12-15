@@ -3,11 +3,9 @@
 
 pub(crate) mod catalog;
 #[cfg(test)]
-mod fonts;
+mod font_coverage;
 pub(crate) mod os;
 pub(crate) mod preference;
-#[cfg(test)]
-pub(crate) mod wireframes;
 pub(crate) mod tags;
 
 include!(concat!(env!("OUT_DIR"), "/message_ids.rs"));
