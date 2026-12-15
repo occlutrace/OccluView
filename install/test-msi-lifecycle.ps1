@@ -684,12 +684,20 @@ function Assert-PreviewSmokeReentry {
     }
 }
 
+function Get-PreviewSmokeTempEntries {
+    return @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+}
+
+function Get-NewPreviewSmokeTempEntries {
+    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$Before)
+    return @(Get-PreviewSmokeTempEntries | Where-Object { $Before -notcontains $_ })
+}
+
 # A generated preview sample must be removed with its temporary directory.
 function Assert-PreviewSmokeCleansTemporarySample {
-    $before = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $before = @(Get-PreviewSmokeTempEntries)
     & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
-    $after = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
-    $left = @($after | Where-Object { $before -notcontains $_ })
+    $left = @(Get-NewPreviewSmokeTempEntries -Before $before)
     if ($left.Count -ne 0) {
         throw "Preview smoke left temporary entries under `$env:TEMP`: $($left -join ', ')"
     }
@@ -697,7 +705,7 @@ function Assert-PreviewSmokeCleansTemporarySample {
 
 # An invalid dimension must fail without leaving a temporary sample behind.
 function Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample {
-    $before = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $before = @(Get-PreviewSmokeTempEntries)
     $threw = $false
     $errorMessage = ""
     try {
@@ -712,8 +720,7 @@ function Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample {
     if ($errorMessage -notmatch "at least 64 px") {
         throw "Preview smoke rejected width 10 with an unexpected error: $errorMessage"
     }
-    $after = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
-    $left = @($after | Where-Object { $before -notcontains $_ })
+    $left = @(Get-NewPreviewSmokeTempEntries -Before $before)
     if ($left.Count -ne 0) {
         throw "Rejected preview smoke left temporary entries under `$env:TEMP`: $($left -join ', ')"
     }

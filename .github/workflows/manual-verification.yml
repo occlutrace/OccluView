@@ -87,6 +87,9 @@ jobs:
       - name: Enable long Git paths for native dependency sources
         shell: pwsh
         run: git config --global core.longpaths true
+      - name: Verify build-msi environment restoration
+        shell: pwsh
+        run: ./install/test-build-msi-env.ps1
       - name: Build diagnostic MSI from the current shell source
         shell: pwsh
         run: ./install/build-msi.ps1 -Configuration diagnostic -SignMode none
