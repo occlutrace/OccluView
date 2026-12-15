@@ -1,3 +1,7 @@
+use glam::Vec3;
+
+use crate::Aabb;
+
 use super::*;
 
 #[test]
@@ -78,6 +82,25 @@ fn axis_views_have_stable_labels() {
 }
 
 #[test]
+fn axis_view_directions_match_snap_eye_side() {
+    for axis in CameraAxisView::ALL {
+        let mut camera = Camera {
+            distance: 100.0,
+            yaw: 0.7,
+            pitch: 0.4,
+            ..Camera::default()
+        };
+        camera.snap_to_axis(axis);
+        let eye_offset = (camera.eye() - camera.target).normalize();
+        assert!(
+            (eye_offset - axis.direction()).length() < 1e-4,
+            "{axis:?}: eye offset {eye_offset} does not match {}",
+            axis.direction()
+        );
+    }
+}
+
+#[test]
 fn snap_to_axis_preserves_distance_and_planes() {
     let mut camera = Camera {
         target: Vec3::new(10.0, 20.0, 30.0),
@@ -126,12 +149,49 @@ fn frame_bbox_ignores_a_non_finite_bbox() {
 }
 
 #[test]
+fn frame_bbox_rejects_a_non_finite_fovy() {
+    for preset in CameraPreset::ALL {
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), f32::NAN),
+            Camera::default(),
+            "{preset:?}"
+        );
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), f32::NEG_INFINITY),
+            Camera::default(),
+            "{preset:?}"
+        );
+    }
+}
+
+#[test]
 fn frame_bbox_falls_back_to_default_when_the_bbox_radius_overflows() {
     let bbox = Aabb::from_min_max(Vec3::splat(-1.0e38), Vec3::splat(1.0e38));
 
     for preset in CameraPreset::ALL {
         assert_eq!(
             preset.frame_bbox(bbox, 45.0_f32.to_radians()),
+            Camera::default(),
+            "{preset:?}"
+        );
+    }
+}
+
+#[test]
+fn frame_bbox_rejects_a_fovy_outside_the_supported_range() {
+    for preset in CameraPreset::ALL {
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), -0.1),
+            Camera::default(),
+            "{preset:?}"
+        );
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), core::f32::consts::PI),
+            Camera::default(),
+            "{preset:?}"
+        );
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), core::f32::consts::PI + 0.1),
             Camera::default(),
             "{preset:?}"
         );

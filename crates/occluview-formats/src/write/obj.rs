@@ -1,8 +1,11 @@
+use std::io::Write;
+
+use occluview_core::{Mesh, MeshKind};
+
+use crate::error::FormatError;
+
 use super::vertex_color::baked_colors;
 use super::{append_omission_warnings, MeshWriteOptions, MeshWriteReport, MeshWriteWarning};
-use crate::error::FormatError;
-use occluview_core::{Mesh, MeshKind};
-use std::io::Write;
 
 pub(super) fn write_mesh<W: Write>(
     writer: &mut W,
@@ -14,7 +17,6 @@ pub(super) fn write_mesh<W: Write>(
     let baked = baked_colors(mesh, &options);
     let write_colors =
         options.include_vertex_colors && (baked.is_some() || mesh.has_vertex_colors());
-    // Write `vt` only when no atlas was baked; the export carries no image for it to reference.
     let write_uvs = options.include_uvs && mesh.has_uvs() && baked.is_none();
     append_omission_warnings(mesh, &options, baked.as_deref(), write_uvs, report);
 
@@ -35,9 +37,9 @@ pub(super) fn write_mesh<W: Write>(
             writeln!(
                 writer,
                 "v {} {} {} {} {} {}",
-                ObjCoordinate(vertex.position[0]),
-                ObjCoordinate(vertex.position[1]),
-                ObjCoordinate(vertex.position[2]),
+                vertex.position[0],
+                vertex.position[1],
+                vertex.position[2],
                 color[0],
                 color[1],
                 color[2],
@@ -46,9 +48,9 @@ pub(super) fn write_mesh<W: Write>(
             writeln!(
                 writer,
                 "v {} {} {}",
-                ObjCoordinate(vertex.position[0]),
-                ObjCoordinate(vertex.position[1]),
-                ObjCoordinate(vertex.position[2]),
+                vertex.position[0],
+                vertex.position[1],
+                vertex.position[2],
             )?;
         }
     }
@@ -58,21 +60,20 @@ pub(super) fn write_mesh<W: Write>(
             writeln!(
                 writer,
                 "vt {} {}",
-                ObjCoordinate(vertex.uv[0]),
-                ObjCoordinate(crate::texture_coordinates::flip_vertical(vertex.uv)[1]),
+                vertex.uv[0],
+                crate::texture_coordinates::flip_vertical(vertex.uv)[1],
             )?;
         }
     }
 
-    let include_normals = options.include_normals;
-    if include_normals {
+    if options.include_normals {
         for vertex in mesh.vertices() {
             writeln!(
                 writer,
                 "vn {} {} {}",
-                ObjCoordinate(vertex.normal[0]),
-                ObjCoordinate(vertex.normal[1]),
-                ObjCoordinate(vertex.normal[2]),
+                vertex.normal[0],
+                vertex.normal[1],
+                vertex.normal[2],
             )?;
         }
     }
@@ -82,7 +83,7 @@ pub(super) fn write_mesh<W: Write>(
             let a = triangle[0] + 1;
             let b = triangle[1] + 1;
             let c = triangle[2] + 1;
-            match (write_uvs, include_normals) {
+            match (write_uvs, options.include_normals) {
                 (true, true) => writeln!(writer, "f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}")?,
                 (true, false) => writeln!(writer, "f {a}/{a} {b}/{b} {c}/{c}")?,
                 (false, true) => writeln!(writer, "f {a}//{a} {b}//{b} {c}//{c}")?,
@@ -90,7 +91,6 @@ pub(super) fn write_mesh<W: Write>(
             }
         }
     } else if !mesh.vertices().is_empty() {
-        // `p` keeps a vertex-only mesh loadable.
         write!(writer, "p")?;
         for index in 1..=mesh.vertices().len() {
             write!(writer, " {index}")?;
@@ -114,15 +114,6 @@ fn sanitize_obj_name(name: &str) -> String {
         .chars()
         .map(|ch| if ch.is_control() { '_' } else { ch })
         .collect()
-}
-
-/// Format an OBJ coordinate with enough digits to recover the original f32.
-struct ObjCoordinate(f32);
-
-impl std::fmt::Display for ObjCoordinate {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(&self.0, f)
-    }
 }
 
 #[cfg(test)]

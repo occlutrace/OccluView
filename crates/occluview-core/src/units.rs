@@ -1,14 +1,6 @@
-//! Units of measure.
-//!
-//! OccluView geometry is in millimeters. Most APIs take plain `f32` values whose
-//! unit is stated in the parameter doc or constant name; [`Millimeters`] carries
-//! the unit for reported sizes.
-//!
-//! The import records a [`UnitInterpretation`]: the declared unit, the scale
-//! applied to reach millimeters, and how firmly the unit is known.
-//! `occluview-formats` chooses the initial policy from the format kind with the
-//! scale at `1.0`; for an ambiguous glTF import the operator can confirm meters
-//! or millimeters, which rescales every piece of that source in the scene.
+//! Units of measure and per-layer import provenance: [`Millimeters`] for reported
+//! sizes, [`SourceUnit`] for a declared unit or its absence, and [`UnitConfidence`]
+//! and [`UnitInterpretation`] for how a unit and its scale to millimeters are recorded.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -16,34 +8,34 @@ use core::ops::{Add, Sub};
 /// A length in millimeters. Add and subtract only; no `Mul`.
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(transparent)]
-pub struct Millimeters(pub(crate) f32);
+pub struct Millimeters(f32);
 
 impl Millimeters {
-    /// Zero length, the identity for addition.
+    /// Zero millimeters; adding it leaves a length unchanged.
     pub const ZERO: Self = Self(0.0);
 
-    /// Construct from a value already in millimeters.
+    /// Wrap a length already in millimeters.
     #[inline]
     #[must_use]
     pub const fn new(mm: f32) -> Self {
         Self(mm)
     }
 
-    /// Convert a length in meters to millimeters.
+    /// Convert meters to millimeters.
     #[inline]
     #[must_use]
     pub fn from_meters(m: f32) -> Self {
         Self(m * 1000.0)
     }
 
-    /// Convert a length in inches to millimeters.
+    /// Convert inches to millimeters.
     #[inline]
     #[must_use]
     pub fn from_inches(inch: f32) -> Self {
         Self(inch * 25.4)
     }
 
-    /// Return the stored length in millimeters.
+    /// The stored length in millimeters.
     #[inline]
     #[must_use]
     pub const fn as_mm(self) -> f32 {
@@ -73,14 +65,14 @@ impl fmt::Display for Millimeters {
     }
 }
 
-/// The unit a source format declares, or fails to declare.
+/// The unit a source format declares, or its absence.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
-    /// The format declares millimeters.
+    /// Coordinates measured in millimeters.
     Millimeters,
-    /// The format declares meters.
+    /// Coordinates measured in meters.
     Meters,
-    /// The format declares no unit (STL, OBJ, PLY, OFF).
+    /// No declared unit; readers without a unit declaration report this variant.
     Unitless,
 }
 
@@ -95,7 +87,6 @@ impl SourceUnit {
         }
     }
 
-    /// Lowercase English name for operator-facing text.
     const fn name(self) -> &'static str {
         match self {
             SourceUnit::Millimeters => "millimeters",
@@ -105,31 +96,27 @@ impl SourceUnit {
     }
 }
 
-/// How firmly the source unit is established.
+/// How the source unit and its scale were established.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
-    /// The source declares a unit the reader trusts; no format reader reports
-    /// this state.
+    /// The source declares its unit explicitly; no reader reports this variant.
     Certain,
-    /// Unitless format; coordinates are treated as millimeters.
+    /// Unitless coordinates treated as millimeters without scaling.
     AssumedMillimeters,
-    /// glTF declares meters but a file may already use millimeters; nothing is
-    /// scaled.
+    /// glTF declares meters but may already be millimeters; nothing is scaled.
     Ambiguous,
-    /// Operator-selected interpretation: provenance, not verification.
+    /// Operator-selected: provenance, not verification.
     ConfirmedByOperator,
 }
 
-/// Per-layer import units: the declared unit, the applied factor, and how it was established.
+/// Per-layer import units: declared unit, scale factor to millimeters, and confidence.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
-    /// Unit the file states, or `Unitless` when it states none.
+    /// Unit the file declares, or [`SourceUnit::Unitless`] when absent.
     pub declared: SourceUnit,
-    /// Scale applied to file coordinates to reach millimeters; `1.0` means no
-    /// conversion. The constructors set `1.0`; operator confirmation sets `1.0`
-    /// for millimeters or `1000.0` for meters.
+    /// File coordinates to millimeters; `1.0` means no conversion.
     pub scale_to_mm: f32,
-    /// How the declared unit was established.
+    /// How the declared unit and scale were established.
     pub confidence: UnitConfidence,
 }
 
@@ -145,7 +132,7 @@ impl UnitInterpretation {
         }
     }
 
-    /// glTF coordinates are kept as-is and flagged ambiguous.
+    /// glTF coordinates kept as-is, flagged ambiguous.
     #[inline]
     #[must_use]
     pub const fn ambiguous_gltf() -> Self {
@@ -263,6 +250,16 @@ mod tests {
             confidence: UnitConfidence::Certain,
         };
         assert_eq!(format!("{policy}"), "meters (x1000 to mm)");
+    }
+
+    #[test]
+    fn certain_millimeters_display_without_a_scale() {
+        let policy = UnitInterpretation {
+            declared: SourceUnit::Millimeters,
+            scale_to_mm: 1.0,
+            confidence: UnitConfidence::Certain,
+        };
+        assert_eq!(format!("{policy}"), "millimeters");
     }
 
     #[test]

@@ -1,10 +1,4 @@
-//! Mesh data model: vertices, triangle indices, an optional texture, and the
-//! bounds, principal frame and lazily built picking tree cached with them.
-//!
-//! File parsing, GPU upload and rendering live in other crates. Triangle meshes
-//! built through [`Mesh::new`] get absent normals filled and, when every normal is
-//! usable, a mostly flat facet field on a large mesh smoothed in `normals`; point
-//! clouds keep the normals they arrived with.
+//! Mesh data model: vertices, triangle indices, optional texture, and cached bounds, principal frame and picking tree. File parsing, GPU upload and rendering live elsewhere.
 
 mod builder;
 mod bvh;
@@ -29,8 +23,6 @@ use crate::error::CoreError;
 
 use bvh::TriangleBvh;
 
-pub use occluview_geometry::accumulate_smooth_normals;
-
 pub use builder::MeshBuilder;
 pub use principal_axis::PrincipalFrame;
 pub use texture::MeshTexture;
@@ -49,10 +41,10 @@ enum MeshNormalPolicy {
 /// Whether a mesh holds indexed triangles or loose points.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshKind {
-    /// Triangles addressed by three indices each.
     #[default]
+    /// Indexed triangles, drawn from the index buffer.
     TriangleMesh,
-    /// Unconnected points with an empty index buffer.
+    /// Loose points with no index buffer.
     PointCloud,
 }
 
@@ -61,19 +53,18 @@ pub enum MeshKind {
 pub struct LiveRayPick<'a> {
     /// Snapshot positions, at least as many as the mesh holds.
     pub vertices: &'a [Vertex],
-    /// Ascending, deduplicated triangle indices whose live bounds are checked
-    /// separately; the tree skips them by binary search, so the order is required.
+    /// Ascending, deduplicated triangle ordinals; the tree skips them by binary search.
     pub dirty_triangles: &'a [usize],
     /// Live topology when it changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
-    /// Ray origin in mesh-local coordinates.
+    /// Ray start in mesh-local coordinates.
     pub origin: Vec3,
     /// Ray direction in mesh-local coordinates, normalized internally.
     pub direction: Vec3,
 }
 
 impl<'a> LiveRayPick<'a> {
-    /// Build a pick that uses the mesh's cached indices.
+    /// Build a pick without an explicit index buffer; the mesh's own indices are used.
     #[must_use]
     pub const fn new(
         vertices: &'a [Vertex],
@@ -98,7 +89,7 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-/// Triangle mesh or point cloud with cached bounds and principal frame, plus a lazy picking tree.
+/// Triangle mesh or point cloud with cached bounds, an optional cached principal frame, and a lazy picking tree.
 #[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
@@ -106,12 +97,9 @@ pub struct Mesh {
     /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
-    /// True when any vertex has a nonzero texture coordinate, or the builder was
-    /// told the source declares a UV channel (even an all-zero one).
     has_uvs: bool,
     kind: MeshKind,
     texture: Option<MeshTexture>,
-    /// Computed once and shared with clones.
     cached_bbox: Arc<OnceLock<Aabb>>,
     cached_principal_frame: Option<PrincipalFrame>,
     topology_id: u64,
@@ -162,15 +150,13 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh. When the index list is non-empty, normals
-    /// are repaired for editing: absent ones are filled, usable ones normalized and
-    /// coincident ones averaged. When every normal is usable, a mostly flat facet
-    /// field on a mesh above 100 vertices is smoothed.
-    ///
+    /// Build an editable triangle mesh. With a non-empty index buffer, missing normals are
+    /// filled from smoothed normals, an all-usable authored field on more than 100 vertices
+    /// is replaced when more than a quarter of normals disagree with the smoothed normal
+    /// (dot below 0.85), and normals at positions with the same coincident-position key are
+    /// merged when their dot product reaches the duplicate-normal threshold.
     /// # Errors
-    /// [`CoreError::IndexCountNotMultipleOfThree`] when the index count is not a
-    /// multiple of three, [`CoreError::IndexOutOfRange`] when an index is not
-    /// below `vertices.len()`.
+    /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`].
     pub fn new(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -179,10 +165,7 @@ impl Mesh {
         Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
     }
 
-    /// Build a triangle mesh and keep every authored normal as supplied.
-    ///
-    /// Validates shape like [`Mesh::new`] but skips all normal repair.
-    ///
+    /// Build a triangle mesh without normal repair, keeping every authored normal as supplied and leaving absent normals zero.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_preserving_sculpt_normals(
@@ -201,7 +184,7 @@ impl Mesh {
     ) -> Result<Self, CoreError> {
         Self::validate_shape(&vertices, &indices)?;
         if !indices.is_empty() && matches!(normal_policy, MeshNormalPolicy::RepairForEditing) {
-            normals::repair_missing_normals(&mut vertices, &indices);
+            normals::repair_vertex_normals(&mut vertices, &indices);
         }
         let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =
@@ -222,10 +205,9 @@ impl Mesh {
         })
     }
 
-    /// Build a render-only triangle mesh: no principal frame is computed, and
-    /// normals are kept as authored unless the index list is non-empty and no
-    /// vertex has a usable normal.
-    ///
+    /// Build a render-only triangle mesh without a principal frame. With a non-empty index
+    /// buffer, authored normals are kept and smoothed normals are written only when no vertex
+    /// has a usable normal, meaning a finite normal whose squared length is above `f32::EPSILON`.
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
     pub fn new_for_preview(
@@ -306,8 +288,7 @@ impl Mesh {
         self.has_vertex_colors
     }
 
-    /// True when any vertex has a nonzero texture coordinate, or the builder was
-    /// told the source declares a UV channel (even an all-zero one).
+    /// True when any vertex has a UV, or the source declares a UV channel.
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
@@ -336,17 +317,14 @@ impl Mesh {
         }
     }
 
-    /// GPU-upload token. A clone keeps it and the vertex-only sculpt constructors
-    /// keep it; attaching or removing a texture, or building a mesh with new
-    /// indices, mints a new one.
+    /// GPU-upload token; changes when the texture or topology changes.
     #[inline]
     #[must_use]
     pub fn topology_id(&self) -> u64 {
         self.topology_id
     }
 
-    /// Identity of the vertex positions and indices. A clone keeps it; every
-    /// sculpt constructor that takes new vertices or indices mints a new one.
+    /// Identity token for the vertex positions and indices; clones share it, and geometry rebuilds and sculpt snapshots mint a new one.
     #[inline]
     #[must_use]
     pub fn geometry_id(&self) -> u64 {
@@ -373,13 +351,7 @@ impl Mesh {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Alias of [`Mesh::bbox`]: computes the box on first use and shares it with clones.
-    #[must_use]
-    pub fn bbox_cached(&self) -> Aabb {
-        self.bbox()
-    }
-
-    /// Enclosing box, computed once and shared with clones.
+    /// Enclosing box of the vertex positions; constructors fill the cache, cold sculpt snapshots compute it on first call, and clones share the cached value.
     #[inline]
     #[must_use]
     pub fn bbox(&self) -> Aabb {
@@ -393,7 +365,7 @@ impl Mesh {
         self.texture.is_some() || self.has_vertex_colors
     }
 
-    /// True once the enclosing box has been computed.
+    /// True when the enclosing box cache holds a value.
     #[inline]
     #[must_use]
     pub fn bbox_is_cached(&self) -> bool {

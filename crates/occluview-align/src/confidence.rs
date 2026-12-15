@@ -1,6 +1,4 @@
-//! Confidence classes from independent geometric support and information (Gelfand
-//! et al., Geometrically Stable Sampling for the ICP Algorithm, 3DIM 2003). Cutoffs
-//! are engineering criteria, not probabilities or clinical certification.
+//! Confidence classes from geometric support and information; cutoffs are engineering criteria.
 
 use crate::{
     AlignmentCandidate, CandidateEvidence, Completion, Confidence, EvidenceReason, InputCheck,
@@ -34,8 +32,6 @@ fn push_reason(candidate: &mut AlignmentCandidate, evidence_reason: EvidenceReas
     }
 }
 
-/// Support metrics of one candidate: overlap fraction, common area, cell count and
-/// residual; `from_evidence` returns `None` when one is missing or out of range.
 pub(crate) struct Support {
     overlap: f64,
     area: f64,
@@ -56,7 +52,6 @@ impl Support {
         })
     }
 
-    /// True when every support cutoff is met; below it a candidate cannot reach `Verified`.
     pub(crate) fn sufficient(&self) -> bool {
         self.overlap >= 0.20
             && self.area >= 25.
@@ -137,11 +132,15 @@ pub(crate) fn classify_candidate(
     let Some(inlier) = finite_non_negative(evidence.inlier_ratio).filter(|v| *v <= 1.) else {
         return;
     };
-    let Some(orientation) = finite_non_negative(evidence.orientation_fraction).filter(|v| *v <= 1.) else {
+    let Some(orientation) =
+        finite_non_negative(evidence.orientation_fraction).filter(|v| *v <= 1.)
+    else {
         push_reason(candidate, EvidenceReason::MissingNormals);
         return;
     };
-    let Some(reciprocal) = finite_non_negative(evidence.reciprocal_fraction).filter(|v| *v <= 1.) else {
+    let Some(reciprocal) =
+        finite_non_negative(evidence.reciprocal_fraction).filter(|v| *v <= 1.)
+    else {
         return;
     };
     let Some(holdout) = finite_non_negative(evidence.holdout_ratio) else {
@@ -179,7 +178,9 @@ pub(crate) fn classify_candidate(
     } else {
         Confidence::Probable
     };
-    if !verified && (gap.is_none() || !evidence.rival_probes_complete || profile == SearchProfile::Local) {
+    if !verified
+        && (gap.is_none() || !evidence.rival_probes_complete || profile == SearchProfile::Local)
+    {
         push_reason(candidate, EvidenceReason::UniquenessNotEstablished);
     }
     if completion != Completion::Complete {

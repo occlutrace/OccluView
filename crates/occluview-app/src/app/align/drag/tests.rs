@@ -1,11 +1,14 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use crate::app::OccluViewApp;
 
 use super::*;
-use crate::app::app_test_support::{named_scene, test_app};
-use glam::Quat;
+use crate::app::app_test_support::{
+    named_scene, push_named_layer, scene_names_for_context, test_app,
+};
+use glam::{Affine3A, Quat};
 use occluview_core::Camera;
+use std::sync::Arc;
 
 fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
     let mut app = test_app(name);
@@ -17,7 +20,13 @@ fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
         .expect("scene")
         .meshes()[0]
         .id();
-    let camera = Camera::default().frame_occlusal(
+    let camera = frame_camera(&app);
+    app.workspace.scenes[0].render.camera = Some(camera);
+    (app, id, camera)
+}
+
+fn frame_camera(app: &OccluViewApp) -> Camera {
+    Camera::default().frame_occlusal(
         app.workspace.scenes[0]
             .document
             .scene
@@ -25,16 +34,14 @@ fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
             .expect("scene")
             .bbox(),
         45.0_f32.to_radians(),
-    );
-    app.workspace.scenes[0].render.camera = Some(camera);
-    (app, id, camera)
+    )
 }
 
-fn drag_frame(rotating: bool) -> DragFrame {
+fn drag_frame(turning: bool) -> DragFrame {
     DragFrame {
         viewport: egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0)),
         motion: egui::vec2(40.0, 0.0),
-        rotating,
+        turning,
     }
 }
 
@@ -50,9 +57,8 @@ struct DragFixture {
 }
 
 fn drag_fixture(name: &str) -> DragFixture {
-    use crate::align::align_panel::AlignTab;
+    use crate::align::panel::AlignTab;
     use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
-    use std::sync::Arc;
 
     let mesh = Mesh::new(
         Some("jaw".to_string()),
@@ -69,15 +75,7 @@ fn drag_fixture(name: &str) -> DragFixture {
     let id = scene.meshes()[0].id();
     let mut app = test_app(name);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let camera = Camera::default().frame_occlusal(
-        app.workspace.scenes[0]
-            .document
-            .scene
-            .as_ref()
-            .expect("scene")
-            .bbox(),
-        45.0_f32.to_radians(),
-    );
+    let camera = frame_camera(&app);
     app.workspace.scenes[0].render.camera = Some(camera);
     app.workspace.scenes[0].tools.align.tool.arm();
     app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
@@ -147,8 +145,8 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
         .cross(camera.view_up())
         .normalize_or_zero();
     let world_per_pixel =
-        crate::align::align_drag::mm_per_pixel(camera.orthographic_height, viewport.height());
-    crate::align::align_drag::screen_delta_to_world(
+        crate::align::drag::mm_per_pixel(camera.orthographic_height, viewport.height());
+    crate::align::drag::screen_delta_to_world(
         motion,
         right,
         camera.view_up(),
@@ -160,9 +158,9 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
 fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
     let mut steps = Vec::new();
     for constraint in [
-        crate::align::align_drag::DragConstraint::Free,
-        crate::align::align_drag::DragConstraint::ZOnly,
-        crate::align::align_drag::DragConstraint::XyPlane,
+        crate::align::drag::DragConstraint::Free,
+        crate::align::drag::DragConstraint::ZOnly,
+        crate::align::drag::DragConstraint::XyPlane,
     ] {
         let (mut app, id, _) = rig("ctrl-step-centre");
         app.workspace.scenes[0].tools.align.constraint = constraint;
@@ -182,15 +180,7 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
             .expect("layer")
             .transform = pose;
         app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
-        let mut camera = Camera::default().frame_occlusal(
-            app.workspace.scenes[0]
-                .document
-                .scene
-                .as_ref()
-                .expect("scene")
-                .bbox(),
-            45.0_f32.to_radians(),
-        );
+        let mut camera = frame_camera(&app);
         camera.orbit_view_by(0.35, -0.2);
         app.workspace.scenes[0].render.camera = Some(camera);
 
@@ -214,7 +204,7 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
         let entry = scene.meshes().iter().find(|e| e.id() == id).expect("layer");
         let centre_world = entry
             .transform
-            .transform_point3(entry.mesh.bbox_cached().center());
+            .transform_point3(entry.mesh.bbox().center());
         assert!(
             (first_step.transform_point3(centre_world) - centre_world).length() < 1e-3,
             "{constraint:?}: the scan must turn in place"
@@ -246,7 +236,7 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
         .expect("scene")
         .meshes()[0]
         .mesh
-        .bbox_cached();
+        .bbox();
     let radius = bounds.size().length() * 0.5;
     let view = camera.view_direction();
     let right = view.cross(camera.view_up()).normalize();
@@ -273,7 +263,7 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
             DragFrame {
                 viewport,
                 motion,
-                rotating: true,
+                turning: true,
             },
         )
         .expect("a Ctrl-drag over a live layer must produce a step");
@@ -304,7 +294,7 @@ fn an_absurd_grab_still_produces_a_usable_step() {
         .scene
         .as_ref()
         .expect("scene");
-    let centre = scene.meshes()[0].mesh.bbox_cached().center();
+    let centre = scene.meshes()[0].mesh.bbox().center();
     let pinned = step.transform_point3(centre);
     assert!(
         (pinned - centre).length() < 1e-3,
@@ -316,6 +306,25 @@ fn an_absurd_grab_still_produces_a_usable_step() {
 #[test]
 fn a_step_for_a_missing_layer_produces_nothing() {
     let (mut app, id, camera) = rig("missing-layer");
+    app.workspace.scenes[0].document.scene =
+        Some(std::sync::Arc::new(occluview_core::Scene::new()));
+    let drag = AlignDrag {
+        layer: id,
+        start: Affine3A::IDENTITY,
+        grab_local: Vec3::ZERO,
+    };
+    assert!(
+        app.active_context()
+            .expect("live test scene")
+            .align_drag_step(drag, &camera, drag_frame(true))
+            .is_none(),
+        "a step for a missing layer must refuse rather than guess"
+    );
+}
+
+#[test]
+fn a_step_without_a_scene_produces_nothing() {
+    let (mut app, id, camera) = rig("missing-scene");
     app.workspace.scenes[0].document.scene = None;
     let drag = AlignDrag {
         layer: id,
@@ -374,7 +383,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
         .expect("scene")
         .meshes()[0]
         .mesh
-        .bbox_cached()
+        .bbox()
         .center();
     app.workspace.scenes[0].tools.align.drag = Some(drag);
     let mut scene = app.workspace.scenes[0]
@@ -403,7 +412,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
             DragFrame {
                 viewport,
                 motion: egui::vec2(12.0, -6.0),
-                rotating: false,
+                turning: false,
             },
         )
         .expect("plain movement step");
@@ -463,7 +472,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
             DragFrame {
                 viewport,
                 motion: egui::vec2(-5.0, 7.0),
-                rotating: false,
+                turning: false,
             },
         )
         .expect("plain movement after Ctrl");
@@ -496,6 +505,313 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
         (final_rotation.transform_point3(moved_centre) - moved_centre).length() < 1e-3,
         "a later Ctrl step should turn about the carried centre"
     );
+}
+
+#[test]
+fn a_drag_that_returns_to_its_start_leaves_no_unsaved_mark_or_history_step() {
+    let mut app = test_app("drag-round-trip");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+    assert!(
+        !target.document.has_unsaved_mesh_edits(),
+        "fixture starts clean"
+    );
+
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+
+    let out = Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0));
+    let back = Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0));
+    target.nudge_align_layer(layer_id, out);
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "an unreleased move is work the operator can see: the load guard reads this"
+    );
+    target.nudge_align_layer(layer_id, back);
+
+    let acted = target.finish_align_drag();
+
+    assert!(!acted, "a drag that ended where it started is not an edit");
+    assert_eq!(
+        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
+        start,
+        "the pose is back where it began"
+    );
+    assert!(
+        !target.document.has_unsaved_mesh_edits(),
+        "nothing changed, so nothing may be reported as unsaved"
+    );
+    assert!(
+        target.document.edit_mode.undo_layer_id().is_none(),
+        "and no undo step may have been recorded"
+    );
+}
+
+#[test]
+fn a_drag_that_returns_to_its_start_keeps_edits_that_were_already_unsaved() {
+    let mut app = test_app("drag-round-trip-prior-edits");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+    target.document.mark_mesh_edits_unsaved(layer_id);
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "fixture starts dirty"
+    );
+
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0)),
+    );
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0)),
+    );
+
+    target.finish_align_drag();
+
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "a drag that cancelled itself must not erase edits the layer already had"
+    );
+}
+
+#[test]
+fn a_drag_that_returns_to_its_start_keeps_another_layers_unsaved_edits() {
+    let mut app = test_app("drag-round-trip-other-layer");
+    let mut target = app.active_context().expect("test scene");
+    let mut scene = named_scene("scene-a", 0.0);
+    let other_id = push_named_layer(&mut scene, "scene-b", 20.0);
+    target.document.scene = Some(Arc::new(scene));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+    target.document.mark_mesh_edits_unsaved(other_id);
+
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0)),
+    );
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0)),
+    );
+
+    target.finish_align_drag();
+
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "the other layer's unsaved work must survive the round-trip drag"
+    );
+    assert_eq!(scene_names_for_context(&target).len(), 2);
+}
+
+#[test]
+fn a_drag_that_ends_somewhere_else_is_still_one_undoable_unsaved_edit() {
+    let mut app = test_app("drag-real-move");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(4.0, 0.0, 0.0)),
+    );
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(1.0, 0.0, 0.0)),
+    );
+    let ended = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+    assert_ne!(ended, start, "fixture: the scan ended somewhere else");
+
+    assert!(target.finish_align_drag(), "a real move is a recorded edit");
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "a move the operator kept is unsaved work"
+    );
+    assert_eq!(
+        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
+        ended,
+        "the pose the operator released on is the one that stays"
+    );
+
+    target.apply_history_navigation_now(false, &egui::Context::default());
+
+    assert_eq!(
+        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
+        start,
+        "one Ctrl+Z returns the whole gesture"
+    );
+}
+
+#[test]
+fn a_round_trip_drag_does_not_clear_work_committed_mid_gesture() {
+    let mut app = test_app("drag-round-trip-mid-gesture");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0)),
+    );
+    assert!(target.document.has_unsaved_mesh_edits());
+
+    target.document.mark_mesh_edits_unsaved(layer_id);
+
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(-3.0, 0.0, 0.0)),
+    );
+    assert_eq!(
+        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
+        start,
+        "fixture: the pose is back where it began"
+    );
+
+    target.finish_align_drag();
+
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "an edit that landed during the gesture must still be unsaved work"
+    );
+}
+
+#[test]
+fn a_second_nudge_does_not_forget_a_mid_gesture_commit() {
+    let mut app = test_app("drag-round-trip-refreshed-witness");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+
+    let out = Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0));
+    target.nudge_align_layer(layer_id, out);
+    target.document.mark_mesh_edits_unsaved(layer_id);
+    target.nudge_align_layer(layer_id, out);
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(-6.0, 0.0, 0.0)),
+    );
+    assert_eq!(
+        target.document.scene.as_ref().expect("scene").meshes()[0].transform,
+        start,
+        "fixture: the pose is back where it began"
+    );
+
+    target.finish_align_drag();
+
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "an edit that landed mid-gesture must survive however many nudges followed it"
+    );
+}
+
+#[test]
+fn an_unreleased_drag_does_not_enter_the_committed_edit_set() {
+    let mut app = test_app("drag-provisional-separation");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(2.0, 0.0, 0.0)),
+    );
+
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "an unreleased move is work: the guards must still see it"
+    );
+    assert!(
+        !target.document.unsaved_edit_layer_ids.contains(&layer_id),
+        "but it is not a committed edit, so it must stay out of the set: a set \
+         cannot tell the gesture's own mark from work that landed mid-drag"
+    );
+
+    target.finish_align_drag();
+
+    assert!(
+        target.document.unsaved_edit_layer_ids.contains(&layer_id),
+        "releasing the gesture commits it into the set"
+    );
+}
+
+#[test]
+fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
+    use crate::app::align::drag::AlignDrag;
+    use crate::app::app_test_support::{named_scene, test_app};
+    use glam::{Affine3A, Vec3};
+    use std::sync::Arc;
+
+    let mut app = test_app("cancel-manual-align");
+    let mut model = named_scene("moving", 0.0);
+    let layer = model.meshes()[0].id();
+    let before = Affine3A::from_translation(Vec3::X);
+    model.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::Y);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(model));
+    let mut scene = app.active_context().expect("live scene");
+    scene.tools.align.drag = Some(AlignDrag {
+        layer,
+        start: before,
+        grab_local: Vec3::ZERO,
+    });
+    scene.tools.align.drag_last_pointer_pos = Some(egui::pos2(10.0, 20.0));
+    scene.tools.align.drag_modifiers = Some(egui::Modifiers::CTRL);
+    scene.tools.align.drag_pose_changed = true;
+    scene.document.unsaved_drag_pose = true;
+
+    scene.rollback_align_drag();
+
+    assert_eq!(
+        scene.document.scene.as_ref().expect("scene").meshes()[0].transform,
+        before
+    );
+    assert!(scene.tools.align.drag.is_none());
+    assert!(scene.tools.align.drag_last_pointer_pos.is_none());
+    assert!(scene.tools.align.drag_modifiers.is_none());
+    assert!(!scene.tools.align.drag_pose_changed);
+    assert!(!scene.document.unsaved_drag_pose);
 }
 
 #[path = "gesture_tests.rs"]

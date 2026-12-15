@@ -75,6 +75,27 @@ fn the_byte_budget_admits_its_limit_and_refuses_one_byte_less() {
 }
 
 #[test]
+fn an_over_budget_vertex_returns_the_last_stored_index() {
+    let mut empty = MeshBuilder::new().from_input_of(0);
+    assert_eq!(empty.push_vertex(Vertex::at(Vec3::ZERO)), 0);
+
+    let mut builder = MeshBuilder::new().from_input_of(3);
+    assert_eq!(builder.push_vertex(Vertex::at(Vec3::ZERO)), 0);
+    assert_eq!(
+        builder.push_vertex(Vertex::at(Vec3::X)),
+        0,
+        "the dropped vertex repeats the last stored index"
+    );
+    assert!(
+        matches!(
+            builder.build(),
+            Err(CoreError::MeshOutgrewItsSource { .. })
+        ),
+        "a dropped vertex must fail finalization"
+    );
+}
+
+#[test]
 fn a_builder_with_no_source_has_no_budget() {
     let mut builder = MeshBuilder::new();
     for _ in 0..10_000 {
@@ -97,6 +118,20 @@ fn preview_build_keeps_authored_normals_and_skips_the_principal_frame() {
         .iter()
         .all(|vertex| vertex.normal == [0.0, 1.0, 0.0]));
     assert!(mesh.principal_frame_cached().is_none());
+}
+
+#[test]
+fn a_point_cloud_builder_ignores_pushed_indices() {
+    let mut builder = MeshBuilder::new().as_point_cloud();
+    builder.push_vertex(Vertex::at(Vec3::ZERO));
+    builder.push_vertex(Vertex::at(Vec3::X));
+    builder.push_triangle(0, 1, 7);
+    let mesh = builder
+        .build()
+        .expect("point clouds skip triangle validation");
+    assert!(mesh.is_point_cloud());
+    assert!(mesh.indices().is_empty());
+    assert_eq!(mesh.vertices().len(), 2);
 }
 
 fn corner_mesh() -> MeshBuilder {
@@ -174,6 +209,40 @@ fn a_list_out_of_step_with_the_indices_changes_nothing() {
     let mesh = builder.build().expect("valid mesh");
     assert_eq!(mesh.vertices().len(), 4);
     assert!(mesh.vertices().iter().all(|vertex| vertex.uv == [0.0, 0.0]));
+}
+
+#[test]
+fn corner_uvs_do_not_turn_an_out_of_range_index_into_a_copy() {
+    let mut builder = MeshBuilder::new();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 0, 3);
+    builder.set_corner_uvs(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]);
+    assert!(matches!(
+        builder.build(),
+        Err(CoreError::IndexOutOfRange {
+            at_index: 2,
+            value: 3,
+            vertex_count: 3
+        })
+    ));
+}
+
+#[test]
+fn out_of_range_indices_do_not_declare_a_uv_channel() {
+    let mut builder = MeshBuilder::new().as_point_cloud();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 0, 3);
+    builder.set_corner_uvs(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]);
+    assert!(
+        !builder
+            .build()
+            .expect("point clouds skip index validation")
+            .has_uvs()
+    );
 }
 
 #[test]

@@ -76,9 +76,9 @@ fn a_click_on_another_layer_completes_the_first_pair() {
 fn a_completed_pair_keeps_each_half_on_its_own_layer() {
     let [a, b, _] = ids();
     let mut tool = armed();
-    // Click the fixed side first; the pair must still store moving-first.
     tool.click(point(a, Vec3::ZERO));
     tool.click(point(b, Vec3::X));
+    // Start the second pair from the fixed side; it must still store moving-first.
     tool.click(point(b, Vec3::Y));
     tool.click(point(a, Vec3::Z));
 
@@ -111,6 +111,21 @@ fn a_click_on_a_third_layer_is_refused_without_mutating_anything() {
     );
     assert_eq!(tool.pairs().len(), 1);
     assert_eq!(tool.pending(), None);
+}
+
+#[test]
+fn a_refused_third_layer_click_keeps_the_implied_roles() {
+    let [a, b, c] = ids();
+    let mut tool = armed();
+    tool.imply_pair(&[a, b]);
+    assert_eq!(
+        tool.click(point(c, Vec3::ZERO)),
+        ClickOutcome::RefusedThirdLayer
+    );
+    assert!(tool.roles_are_implied());
+    assert_eq!(tool.moving_layer(), Some(a));
+    assert_eq!(tool.fixed_layer(), Some(b));
+    assert!(!tool.take_role_swap());
 }
 
 #[test]
@@ -166,6 +181,18 @@ fn back_walks_the_points_and_clear_resets_the_pair() {
 fn back_on_an_empty_tool_reports_that_it_did_nothing() {
     let mut tool = armed();
     assert!(!tool.back());
+}
+
+#[test]
+fn back_removes_a_pending_point_before_any_pair_is_stored() {
+    let [a, _, _] = ids();
+    let mut tool = armed();
+    tool.click(point(a, Vec3::ZERO));
+    assert!(tool.back());
+    assert_eq!(tool.pending(), None);
+    assert!(tool.pairs().is_empty());
+    assert_eq!(tool.moving_layer(), Some(a));
+    assert!(tool.is_armed());
 }
 
 #[test]
@@ -366,4 +393,14 @@ fn clearing_a_guessed_pair_leaves_nothing_guessed() {
         Some(c),
         "a third scan can start a pair"
     );
+}
+
+#[test]
+fn clearing_discards_a_pending_role_swap() {
+    let [a, b, _] = ids();
+    let mut tool = armed();
+    tool.imply_pair(&[a, b]);
+    tool.click(point(b, Vec3::ZERO));
+    tool.clear();
+    assert!(!tool.take_role_swap());
 }

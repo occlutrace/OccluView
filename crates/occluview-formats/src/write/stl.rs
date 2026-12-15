@@ -1,9 +1,12 @@
+use std::io::Write;
+
+use occluview_core::{Mesh, MeshKind};
+
+use crate::error::FormatError;
+
 use super::{
     write_f32_le, MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
 };
-use crate::error::FormatError;
-use occluview_core::{Mesh, MeshKind};
-use std::io::Write;
 
 pub(super) fn write_mesh<W: Write>(
     writer: &mut W,
@@ -72,7 +75,7 @@ fn mesh_vertex_position(mesh: &Mesh, index: u32) -> Result<glam::Vec3, FormatErr
         .vertices()
         .get(index as usize)
         .ok_or_else(|| FormatError::Malformed {
-            format: "mesh export",
+            format: MeshWriteFormat::StlBinary.label(),
             offset: 0,
             reason: format!("mesh index {index} out of range during export"),
         })?;

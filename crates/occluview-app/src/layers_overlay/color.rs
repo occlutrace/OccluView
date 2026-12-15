@@ -1,6 +1,7 @@
 use eframe::egui;
 
-/// Swatch colour for a layer tint, with no transfer applied.
+/// Swatch color for a layer tint: each channel clamps to 0..=1, rounds to a byte,
+/// and is used as sRGB with no color-space transfer.
 pub(crate) fn color32_from_tint(color: [f32; 4]) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(
         unit_float_to_u8(color[0]),

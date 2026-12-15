@@ -1,25 +1,30 @@
-//! Session construction, capacity reservation, configuration setters, vertex
-//! and group accessors, stamp and dirty-batch scratch helpers, the wall-thickness
-//! memo, and the dab reach and apply-safety checks. Stroke begin/end and undo
-//! logic live in `history.rs`.
+//! Session construction, accessors, scratch helpers, normal rebuilds, the
+//! wall-thickness memo and dab safety checks.
+//!
+//! Stroke lifecycle and undo records live in `history.rs`; low-level stroke
+//! marking and dirty-batch helpers live here.
+
+use glam::{DVec3, Vec3};
+use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 
 use super::*;
 use crate::TopologyRevision;
 
 /// Fallback and maximum opposing-wall thickness reading, in millimeters.
 const WALL_PROBE_CAP_MM: f64 = 10.0;
+
 /// Cone rays sampled per probe point.
 const WALL_PROBE_RAYS: usize = 8;
-/// Maximum tilt of a cone ray from the surface normal, in degrees.
+
+/// Maximum cone-ray tilt from the surface normal, in degrees.
 const WALL_PROBE_CONE_DEG: f64 = 30.0;
-/// Drift beyond which a memoized wall reading is re-probed, millimetres.
+
+/// Material-pose drift, in millimeters, up to which a memoized reading is reused.
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {
-    /// Open a session over a welded triangle mesh in millimetres.
-    ///
-    /// # Errors
-    /// Returns [`crate::SculptInputError`] for malformed mesh buffers.
+    /// Open a session over a welded triangle mesh in millimeters.
+    /// Returns the [`crate::SculptInputError`] from [`SurfaceTopology::new`] for invalid buffers.
     #[expect(
         clippy::too_many_lines,
         reason = "one constructor fills every session field in one place"
@@ -161,8 +166,6 @@ impl SculptSession {
         Ok(s)
     }
 
-    /// Reserve the per-group and per-face arrays for the session growth budget.
-    /// The stroke record vectors and per-step scratch vectors are not covered.
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;
@@ -209,28 +212,29 @@ impl SculptSession {
         self.topo_revision.0
     }
 
-    /// Number of live vertices.
+    /// Number of stored vertices, including retired collapse slots.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
-    /// Tip profile used by subsequent dabs.
+    /// Set the tip stamp used by subsequent dabs.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
 
-    /// Set the bearing for the next dab, mesh-local. Non-finite or zero leaves
-    /// the knife's narrow radial footprint.
+    /// Set the knife bearing for the next [`Self::dab`] call, mesh-local. An axis
+    /// that is absent, has a non-finite coordinate, or has length at most 1e-12
+    /// stores `None`.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
-    /// Enable the shape-preserve skirt; the flag stays set until the next call.
+    /// Enable the shape-preserve skirt for Deposit, Erode and Flatten dabs until changed.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
 
-    /// Vertex position, millimetres.
+    /// Vertex position in millimeters.
     #[inline]
     pub(super) fn v(&self, i: u32) -> DVec3 {
         let k = i as usize * 3;
@@ -248,7 +252,6 @@ impl SculptSession {
         self.verts[k + 2] = p.z as f32;
     }
 
-    /// Vertex brush normal.
     #[inline]
     fn n(&self, i: u32) -> DVec3 {
         let k = i as usize * 3;
@@ -339,9 +342,6 @@ impl SculptSession {
     }
 
     fn refresh_all_display_normals(&mut self) {
-        use glam::Vec3;
-        use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
-
         let vertex_count = self.verts.len() / 3;
         let mut source_normals = accumulate_smooth_normals(vertex_count, &self.tris, |index| {
             let offset = index * 3;
@@ -377,8 +377,8 @@ impl SculptSession {
         }
     }
 
-    /// Elapsed time since the previous dab, in milliseconds. The dose is
-    /// clamped to one full interval; non-finite input gives no dose.
+    /// Elapsed time since the previous dab, in milliseconds. The dose clamps to
+    /// `0..=1` of one full interval; non-finite input gives no dose.
     pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
         self.dab_dose = if elapsed_ms.is_finite() {
             (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)
@@ -387,7 +387,7 @@ impl SculptSession {
         };
     }
 
-    /// Enable the footprint report. Never changes a geometry verdict.
+    /// Enable the footprint report in later live traces; it does not change geometry.
     pub fn set_live_trace_audit(&mut self, enabled: bool) {
         self.live_trace_audit = enabled;
     }
@@ -462,15 +462,12 @@ impl SculptSession {
     }
 
     /// Build the immutable opposing-wall probe from the session-opening mesh.
-    /// Before it exists, thickness readings fall back to the probe cap.
     pub fn prepare_wall_probe(&mut self) {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo for groups within `radius` of `center`,
-    /// probing at most `budget` uncached groups; non-finite arguments, a
-    /// non-positive radius, or a zero budget return 0. Returns the number of
-    /// fresh readings.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
+    /// at most `budget` uncached groups; invalid arguments return 0. Returns the fresh count.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -501,8 +498,7 @@ impl SculptSession {
         computed
     }
 
-    /// Build the wall probe on first use; later calls are a no-op.
-    pub(super) fn ensure_wall_probe(&mut self) {
+    fn ensure_wall_probe(&mut self) {
         if self.wall_probe.is_none() {
             let opening_verts = std::mem::take(&mut self.opening_verts);
             let opening_tris = std::mem::take(&mut self.opening_tris);
@@ -516,9 +512,9 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, in millimeters, memoized at its
-    /// material pose: drift up to `WALL_REPROBE_DRIFT_MM` is subtracted, and a
-    /// larger drift re-probes every member and keeps the smallest reading.
+    /// Opening thickness for one welded group, in millimeters, at its material pose.
+    /// Drift up to `WALL_REPROBE_DRIFT_MM` is subtracted and floored at zero; a larger drift
+    /// re-probes every member, keeping the smallest reading or `WALL_PROBE_CAP_MM`.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
@@ -536,8 +532,7 @@ impl SculptSession {
             }
         }
         let Some(probe) = self.wall_probe.as_ref() else {
-            // Unknown until `prepare_wall_probe`; the cap keeps the reserve
-            // widest.
+            // Unknown until `prepare_wall_probe`; the cap keeps the reserve widest.
             return WALL_PROBE_CAP_MM;
         };
         let mut wall = f64::INFINITY;
@@ -600,12 +595,16 @@ impl SculptSession {
         &self.tris
     }
 
-    /// Topology for adjacency, border and nearest-surface queries.
+    /// The live mesh's welded group and adjacency structure.
     pub fn topology(&self) -> &SurfaceTopology {
         &self.topology
     }
 
-    /// Whether this dab would give any region point a nonzero weight.
+    /// Whether any point in `dab`'s footprint has a nonzero weight.
+    ///
+    /// Prepares the dab like [`SculptSession::dab`]: it may reseed the cached
+    /// hit, snapshot the footprint and update sheet axes and diagnostics, but it
+    /// moves no vertex. An invalid dab returns `false`.
     pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
         if !self.prepare_dab(dab) {
             return false;
@@ -617,8 +616,7 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face passes [`Self::triangle_final_is_safe`] against
-    /// its material-pose baseline.
+    /// True when every live face passes `triangle_final_is_safe` against its baseline.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;
@@ -646,7 +644,6 @@ impl SculptSession {
     }
 }
 
-/// Path-connected sheet identity per welded group, flooded once at open.
 fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     let count = topology.group_count();
     let mut component = vec![u32::MAX; count];
@@ -670,22 +667,11 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     component
 }
 
-/// Iterator over group representative positions for the grid build.
-pub(super) struct GroupPositionIter<'a> {
+#[derive(Clone)]
+struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,
     next: u32,
-}
-
-/// Restarts at the first group; `GroupGrid::build` clones before consuming.
-impl Clone for GroupPositionIter<'_> {
-    fn clone(&self) -> Self {
-        GroupPositionIter {
-            verts: self.verts,
-            topology: self.topology,
-            next: 0,
-        }
-    }
 }
 
 impl Iterator for GroupPositionIter<'_> {

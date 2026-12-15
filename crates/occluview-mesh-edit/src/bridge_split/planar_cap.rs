@@ -1,12 +1,8 @@
-//! Planar caps for nested cut rims.
+//! Planar caps for nested cut rims, filled per region by ear clipping with its direct holes.
 //!
-//! Rims are projected onto the separator plane, ordered by containment depth and
-//! filled per region with their direct holes by ear clipping. A rim is refused when
-//! it is not a planar simple loop or crosses the rim that contains it, so a touch
-//! between two rims is only caught against the containing rim. A region is left
-//! unfilled when its outer bounds overlap a rejected rim, and containment work
-//! beyond the vertex-test budget refuses the cap. A region that cannot be
-//! triangulated fails the cap, or is skipped in best-effort mode.
+//! A rim that is not a planar simple loop fails the cap or is skipped in best-effort mode. Two
+//! projected rims that touch or cross fail the cap. In best-effort mode a region overlapping a
+//! rejected rim is left unfilled and a region that cannot be triangulated is skipped.
 
 use earcutr::earcut;
 use glam::DVec3;
@@ -42,7 +38,7 @@ struct ProjectionBasis {
     tolerance: f64,
 }
 
-/// Cap every region; a refused rim fails the whole cap.
+/// Cap every region; a refused rim fails the whole cap. Cap normals point along `expected_normal`.
 pub(super) fn triangulate_regions(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -51,7 +47,10 @@ pub(super) fn triangulate_regions(
     triangulate_regions_with_policy(mesh, loops, None, expected_normal, false)
 }
 
-/// Cap each region independently; a refused rim or region is skipped, and an empty accepted set is an error.
+/// Cap each region independently; projection-rejected rims and untriangulable regions are
+/// skipped, loop containment or crossing failures still fail the cap, and an empty accepted
+/// set is an error. Flagged rims are not capped but block regions whose bounds overlap theirs;
+/// cap triangles are wound so their normal points along `expected_normal`.
 pub(super) fn triangulate_regions_best_effort(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -106,7 +105,7 @@ fn triangulate_regions_with_policy(
             .iter()
             .any(|rejected| bounds_overlap(outer_bounds, *rejected))
         {
-            // Never fill across a rejected rim.
+            // Do not cap a region whose bounds overlap a rejected rim.
             continue;
         }
         let holes: Vec<usize> = parents
@@ -217,6 +216,8 @@ fn rejected_loop_bounds(
     point_bounds(&points)
 }
 
+/// Axis-aligned bounds of `points` in the projected plane; fails when the slice is empty
+/// or contains a non-finite coordinate.
 fn point_bounds(points: &[Point2]) -> Result<[Point2; 2], BridgeSplitError> {
     if points.is_empty() || points.iter().flatten().any(|value| !value.is_finite()) {
         return Err(cap_failed("cut rim has no finite spatial bounds"));
@@ -232,6 +233,7 @@ fn point_bounds(points: &[Point2]) -> Result<[Point2; 2], BridgeSplitError> {
     Ok([min, max])
 }
 
+/// Whether two axis-aligned boxes overlap or touch on both axes.
 fn bounds_overlap(left: [Point2; 2], right: [Point2; 2]) -> bool {
     (0..2).all(|axis| left[0][axis] <= right[1][axis] && right[0][axis] <= left[1][axis])
 }
@@ -314,11 +316,11 @@ fn containment_parents(loops: &[ProjectedLoop]) -> Result<Vec<Option<usize>>, Br
             ));
         }
     }
-    for (child, parent) in parents.iter().enumerate() {
-        if parent
-            .is_some_and(|parent| loops_cross(&loops[child].points, &loops[parent].points))
-        {
-            return Err(cap_failed("nested cut loops intersect or touch"));
+    for (first_index, first) in loops.iter().enumerate() {
+        for second in &loops[first_index + 1..] {
+            if loops_cross(&first.points, &second.points) {
+                return Err(cap_failed("cut loops intersect or touch"));
+            }
         }
     }
     Ok(parents)
@@ -343,6 +345,8 @@ fn containment_depths(parents: &[Option<usize>]) -> Result<Vec<usize>, BridgeSpl
     Ok(depths)
 }
 
+/// Ear-clip the outer contour and its direct holes, reject failed, incomplete or degenerate
+/// results, and wind triangles toward `expected_normal`.
 fn triangulate_region(
     mesh: &MeshEditBuffers,
     loops: &[ProjectedLoop],

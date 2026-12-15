@@ -7,15 +7,20 @@ use std::path::PathBuf;
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StartupArgs {
+    /// Usage output requested with `--help` or `-h`.
     pub help: bool,
+    /// A shell refresh requested with `--shell-refresh`.
     pub shell_refresh: bool,
+    /// Version output requested with `--version` or `-V`.
     pub version: bool,
+    /// Diagnostics output requested with `--diagnostics`.
     pub diagnostics: bool,
+    /// Candidate file paths in argument order.
     pub files: Vec<PathBuf>,
 }
 
-/// Parse flags and file paths from argument values after the executable name.
-/// Flags match anywhere; everything else is a file path, in order.
+/// Parse flags and file paths from argument values after the executable name; flags match
+/// anywhere and are kept out of `files`.
 pub fn parse_args_from<I, S>(args: I) -> StartupArgs
 where
     I: IntoIterator<Item = S>,
@@ -36,6 +41,7 @@ where
     parsed
 }
 
+/// Parse the process arguments, skipping the executable name.
 pub fn parse_args() -> StartupArgs {
     parse_args_from(std::env::args_os().skip(1))
 }
@@ -53,8 +59,8 @@ pub fn file_extensions(files: &[PathBuf]) -> Vec<String> {
     extensions
 }
 
-/// Whether an incoming single-instance open request appends rather than replaces.
-/// Append when a scene, an active load, or a queued load exists.
+/// Whether an incoming single-instance open request appends rather than replaces: true when a
+/// scene, an active load, or a queued load exists.
 pub fn should_append_incoming_open_state(
     has_scene: bool,
     has_active_load: bool,

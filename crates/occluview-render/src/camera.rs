@@ -1,9 +1,11 @@
-//! GPU camera uniform shared by the mesh, sculpt and cap shaders; field order and padding follow the WGSL layout rule.
+//! GPU camera uniform shared by the mesh, sculpt and cap shaders; layout follows WGSL.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
-/// GPU uniform filled by `Renderer::set_camera`; `pad0` and `pad1` carry the point-splat viewport size.
+use occluview_core::Camera;
+
+/// Uniform filled by `Renderer::set_camera`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct GpuCamera {
@@ -11,13 +13,13 @@ pub struct GpuCamera {
     pub view: [f32; 16],
     /// Column-major view-to-clip matrix.
     pub projection: [f32; 16],
-    /// Direction toward the light used for shading.
+    /// Direction toward the key light in world space; the shader normalizes it.
     pub light_dir: [f32; 3],
-    /// Point-splat viewport width in pixels, zero from [`GpuCamera::new`].
+    /// Point-splat viewport width in pixels; zero from `new`.
     pub pad0: f32,
     /// Eye position in world space.
     pub camera_pos: [f32; 3],
-    /// Point-splat viewport height in pixels, zero from [`GpuCamera::new`].
+    /// Point-splat viewport height in pixels; zero from `new`.
     pub pad1: f32,
 }
 
@@ -38,13 +40,13 @@ impl GpuCamera {
 
 /// Right-handed view matrix for the shared orbital camera.
 #[must_use]
-pub fn camera_view_matrix(camera: &occluview_core::Camera) -> Mat4 {
+pub fn camera_view_matrix(camera: &Camera) -> Mat4 {
     glam::camera::rh::view::look_at_mat4(camera.eye(), camera.target, camera.view_up())
 }
 
 /// Orthographic projection at `aspect` (w/h), clamped to a 0.001 floor; depth 0..1.
 #[must_use]
-pub fn camera_ortho_proj_matrix(camera: &occluview_core::Camera, aspect: f32) -> Mat4 {
+pub fn camera_ortho_proj_matrix(camera: &Camera, aspect: f32) -> Mat4 {
     let half_height = camera.orthographic_height * 0.5;
     let half_width = half_height * aspect.max(0.001);
     glam::camera::rh::proj::directx::orthographic(
@@ -61,8 +63,9 @@ pub fn camera_ortho_proj_matrix(camera: &occluview_core::Camera, aspect: f32) ->
 mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
-    use super::*;
     use core::mem::{offset_of, size_of};
+    use glam::{Mat4, Vec3};
+    use super::*;
 
     #[test]
     fn size_matches_wgsl_layout() {
@@ -127,5 +130,14 @@ mod tests {
         let c = GpuCamera::new(Mat4::IDENTITY, Mat4::IDENTITY, Vec3::Y, Vec3::ZERO);
         assert_eq!(c.light_dir, [0.0, 1.0, 0.0]);
         assert_eq!(c.pad0, 0.0);
+    }
+
+    #[test]
+    fn orthographic_projection_clamps_aspect_to_the_floor() {
+        let mut camera = Camera::default();
+        camera.orthographic_height = 10.0;
+        let clamped = camera_ortho_proj_matrix(&camera, 0.0);
+        assert_eq!(clamped, camera_ortho_proj_matrix(&camera, 0.001));
+        assert!(clamped.x_axis.x > camera_ortho_proj_matrix(&camera, 1.0).x_axis.x);
     }
 }

@@ -198,3 +198,9 @@ fn scene_admission_includes_memory_retained_by_existing_layers() {
 
     assert!(matches!(error.1, FormatError::MemoryBudgetExceeded { .. }));
 }
+
+#[test]
+fn read_files_with_no_paths_returns_an_empty_scene() {
+    let scene = read_files(&[]).expect("an empty file list is accepted");
+    assert!(scene.meshes().is_empty());
+}

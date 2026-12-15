@@ -1,3 +1,5 @@
+use occluview_core::MeshKind;
+
 use super::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
 use super::{PreparedScene, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate};
 use crate::contact_texture::GpuContactMaterial;
@@ -62,12 +64,10 @@ impl PreparedScene {
         Self { entries }
     }
 
-    /// Update uniforms, visibility, wireframe and contact paint without
-    /// re-uploading mesh buffers.
-    ///
     /// Returns `false` without writing anything when the entry count or a
-    /// topology identity differs, or when a layer requests wireframe without
-    /// stored wireframe indices; the caller must rebuild the scene.
+    /// topology identity differs, or when a triangle-mesh layer with live
+    /// indices requests wireframe without stored wireframe indices; the caller
+    /// must rebuild the scene.
     pub fn update(&mut self, renderer: &Renderer, updates: &[PreparedSceneUpdate]) -> bool {
         if self.entries.len() != updates.len() {
             return false;
@@ -84,7 +84,12 @@ impl PreparedScene {
             .entries
             .iter()
             .zip(updates)
-            .any(|(entry, update)| update.wireframe && !entry.mesh.has_wireframe_indices())
+            .any(|(entry, update)| {
+                entry.kind == MeshKind::TriangleMesh
+                    && entry.mesh.live_index_count > 0
+                    && update.wireframe
+                    && !entry.mesh.has_wireframe_indices()
+            })
         {
             return false;
         }
@@ -110,7 +115,7 @@ impl PreparedScene {
         self.entries.len()
     }
 
-    /// Whether this prepared scene contains no layers.
+    /// Whether the scene holds no layers.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()

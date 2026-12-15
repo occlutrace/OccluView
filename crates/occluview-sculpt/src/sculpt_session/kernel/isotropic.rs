@@ -1,38 +1,32 @@
 //! Live isotropic remeshing of the surface the current dab produced.
-//! A relocation lands on and is checked against the local surface it replaces.
 
 use super::remesh::LocalSurface;
 use super::*;
 use crate::RemeshPolicy;
 
-/// Maximum respace passes per dab.
 const LIVE_RESPACE_PASSES: usize = 2;
 
-/// Settle when the largest accepted move is at most 2% of the target spacing.
 const LIVE_RESPACE_SETTLED_SHARE: f64 = 0.02;
 
-/// Skip a vertex whose pull is at most 5% of the target spacing.
 const LIVE_RESPACE_VERTEX_SETTLED_SHARE: f64 = 0.05;
 
 impl SculptSession {
-    /// Whether live remeshing may run: armed, journal under budget, footprint non-empty.
+    /// Whether live remeshing may run: armed, stroke journal under cap, footprint non-empty.
     pub(super) fn live_topology_open(&self) -> bool {
         self.remesh_armed && self.topo_budget_open && !self.region_points.is_empty()
     }
 
-    /// Split, collapse and flip the footprint under one per-dab operation budget, then
-    /// respace it.
+    /// Split, collapse and flip the footprint under the per-dab budget, then respace it.
     pub(super) fn isotropic_cycle(&mut self, dab: &Dab, policy: &RemeshPolicy, target: f64) {
         if !self.live_topology_open() || !(target > 0.0) {
             return;
         }
         let tolerance = Self::tolerance_for_target_mm(target);
-        // Split and collapse each get up to a third of the per-dab budget; flip takes the rest.
         let share = policy.max_operations_per_dab / 3;
         let mut journal = std::mem::take(&mut self.topo_journal);
+        let append_base = self.live_tris;
         self.begin_op_stage(share);
         self.split_footprint_edges(dab, policy, &mut journal);
-        let append_base = self.live_tris;
         let region = std::mem::take(&mut self.region_points);
         self.begin_op_stage(share);
         self.collapse_footprint(
@@ -59,8 +53,7 @@ impl SculptSession {
         self.topo_budget_open = bytes < policy.max_journal_bytes_per_stroke as u64;
     }
 
-    /// Refresh brush normals for the groups the remesh stages touched.
-    /// Relaxation slides along them, so they must be current.
+    /// Refresh brush normals for the touched groups and neighbors; `topo_touched` stays set.
     fn refresh_remesh_brush_normals(&mut self) {
         if self.topo_touched.is_empty() {
             return;
@@ -72,8 +65,7 @@ impl SculptSession {
         self.topo_touched = touched;
     }
 
-    /// Respace the footprint for up to two passes; each accepted vertex lands on the
-    /// local star it replaces.
+    /// Respace the footprint, landing each accepted vertex on the star it replaces.
     #[allow(clippy::too_many_lines)]
     fn respace_dab(&mut self, target_mm: f64, tolerance: f64, journal: &mut TopoJournal) {
         if self.region_points.is_empty() {
@@ -105,7 +97,6 @@ impl SculptSession {
             {
                 let surface = LiveSpacing { session: &*self };
                 for &group in &groups {
-                    // Same live-group domain as collapse and flip.
                     if !self.group_is_live(group) {
                         continue;
                     }
@@ -136,7 +127,6 @@ impl SculptSession {
             for (group, target) in steps {
                 let here = self.group_v(group);
                 let target = self.clamp_step_at(group, here, target);
-                // Land on the star the vertex slides across.
                 if !self.fill_local_surface(&[group], &mut star) {
                     continue;
                 }
@@ -151,7 +141,6 @@ impl SculptSession {
                 if step <= 1e-12 {
                     continue;
                 }
-                // A step within tolerance keeps each new face on the star it replaces.
                 let covered = step <= tolerance;
                 let mut safe = true;
                 for &tri in self.topology.incident_triangles(group) {
@@ -189,7 +178,7 @@ impl SculptSession {
             if pass_moved == 0 || largest_pull <= settled_scale {
                 break;
             }
-            // Refresh the footprint before the next pass derives tangential directions.
+            // Refresh before the next pass derives tangential directions.
             let touched = self.collect_normal_scope(&groups);
             self.refresh_brush_normals_from_positions(&touched);
             self.normal_scope = touched;

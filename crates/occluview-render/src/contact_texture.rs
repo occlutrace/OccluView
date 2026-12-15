@@ -1,8 +1,7 @@
-//! Group-2 resources for an occlusal contact field: the packed per-vertex
-//! measurements and the bind group that pairs them with a base color texture.
+//! Group-2 resources for an occlusal contact field: packed measurements and their bind group.
 
 use crate::pipeline::Renderer;
-use crate::texture::{linear_clamp_sampler, texture_bind_group, GpuTexture};
+use crate::texture::{texture_bind_group, white_base, GpuTexture};
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
@@ -10,8 +9,6 @@ const FIELD_TEXEL_BYTES: usize = 4;
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 /// Signed contact measurements, one little-endian `f32` per texel, in millimeters.
-///
-/// `width` and `height` must fit the device's 2D texture limit; `new` checks only that `rgba` holds `width * height * 4` bytes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
@@ -23,8 +20,7 @@ pub struct ContactFieldTexels {
 }
 
 impl ContactFieldTexels {
-    /// Build a field from packed bytes; `None` unless both dimensions are non-zero
-    /// and `rgba.len() == width * height * 4`.
+    /// Build a field from packed bytes; `None` unless both dimensions are non-zero and `rgba.len() == width * height * 4`.
     #[must_use]
     pub fn new(rgba: Vec<u8>, width: u32, height: u32) -> Option<Self> {
         if width == 0 || height == 0 {
@@ -42,8 +38,7 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Pack one millimeter value per vertex into rows at most `max_width` wide;
-    /// non-finite values become the sentinel. Unused cells in the last row also hold the sentinel.
+    /// Pack one value per vertex into rows at most `max_width` wide; non-finite values and unused cells become the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
         if values.is_empty() || max_width == 0 {
@@ -77,8 +72,6 @@ impl ContactFieldTexels {
 }
 
 /// Group-2 bind group pairing a base color texture with a packed contact field.
-///
-/// `base_owned`, `field_texture` and `field_view` keep their GPU resources alive for the bind group and are never read directly.
 pub struct GpuContactMaterial {
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,
@@ -164,48 +157,6 @@ fn build_bind_group(
         &field_view,
     );
     (field_texture, field_view, bind_group)
-}
-
-pub(crate) fn white_base(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-) -> (wgpu::Texture, wgpu::TextureView, wgpu::Sampler) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("occluview white base texture"),
-        size: wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
-            texture: &texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        &[255, 255, 255, 255],
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(4),
-            rows_per_image: Some(1),
-        },
-        wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-    );
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = linear_clamp_sampler(device, "occluview contact sampler");
-    (texture, view, sampler)
 }
 
 pub(crate) fn inert_field_texture(
@@ -331,6 +282,8 @@ mod tests {
         assert!(ContactFieldTexels::new(vec![0; 8], 2, 1).is_some());
         assert!(ContactFieldTexels::new(Vec::new(), 0, 1).is_none());
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
+        assert!(ContactFieldTexels::new(Vec::new(), 1, 0).is_none());
+        assert!(ContactFieldTexels::from_values(&[0.5; 4], 0).is_none());
     }
 
     #[test]
@@ -349,5 +302,24 @@ mod tests {
                 FIELD_FAR_SENTINEL_MM
             );
         }
+    }
+
+    #[test]
+    fn the_far_sentinel_matches_the_contact_crate() {
+        assert_eq!(
+            FIELD_FAR_SENTINEL_MM.to_bits(),
+            occluview_contact::FIELD_FAR_SENTINEL_MM.to_bits()
+        );
+    }
+
+    #[test]
+    fn packing_agrees_with_the_contact_crate() {
+        let values = [-0.22, 0.015, f32::NAN, FIELD_FAR_SENTINEL_MM, -0.30];
+        let field = ContactFieldTexels::from_values(&values, 3).expect("a packed field");
+        let expected = occluview_contact::pack_field_texels(&values, 3);
+
+        assert_eq!(field.width, expected.width);
+        assert_eq!(field.height, expected.height);
+        assert_eq!(field.rgba, expected.rgba);
     }
 }

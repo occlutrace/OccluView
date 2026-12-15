@@ -2,7 +2,7 @@ use eframe::egui;
 
 use crate::app::information_dialog::InformationDialog;
 use crate::app::SceneContext;
-use crate::desktop::system_info;
+use crate::desktop::graphics_info;
 use crate::i18n::message_id;
 use crate::i18n::LocaleManager;
 use crate::ui::icons::AppIcon;
@@ -22,7 +22,7 @@ impl SceneContext<'_> {
         let mut open_third_party = false;
         let mut open_url = None;
         let logo = self.app_logo_texture(ctx).cloned();
-        let graphics = system_info::graphics();
+        let graphics = graphics_info::graphics();
 
         let modal_response = show_information_modal(
             ctx,
@@ -108,13 +108,13 @@ fn about_header(
             ui.add(egui::Image::new((logo.id(), egui::vec2(48.0, 48.0))));
         }
         ui.label(
-            egui::RichText::new(locale.text(message_id!("about-title")))
+            egui::RichText::new(locale.tr(message_id!("about-title")))
                 .size(19.0)
                 .strong()
                 .color(ui_theme::ThemeTokens::from_ui(ui).text()),
         );
         ui.label(
-            egui::RichText::new(locale.text(message_id!("about-tagline")))
+            egui::RichText::new(locale.tr(message_id!("about-tagline")))
                 .size(12.0)
                 .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
         );

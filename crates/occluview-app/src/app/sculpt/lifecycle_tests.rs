@@ -8,7 +8,7 @@ use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
 
 use crate::app::app_test_support::delivered_load;
-use crate::app::mesh_edit::export::PendingLayerExports;
+use crate::app::layer_export::PendingLayerExports;
 use crate::app::OccluViewApp;
 use crate::mesh_editor::overlay;
 use crate::scene_loading::SceneLoadMode;
@@ -547,7 +547,7 @@ fn worker_loss_invalidates_an_active_sculpt_stroke() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("sculpt-worker-unavailable"))
+                .tr(crate::i18n::message_id!("sculpt-worker-unavailable"))
                 .as_str()
         ),
         "the operator is told why the stroke could not finish"

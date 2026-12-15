@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Instant;
 
 #[cfg(test)]
 use std::time::Duration;
 
 use super::lock_recover;
-use super::super::{THUMBNAIL_INFLIGHT, ThumbnailAttempt, ThumbnailRequestKey};
+use super::super::{ThumbnailAttempt, ThumbnailRequestKey};
 
-pub(in crate::render_thumb) struct InflightThumbnail {
+struct InflightThumbnail {
     state: Mutex<InflightThumbnailState>,
     ready: Condvar,
 }
@@ -19,7 +19,7 @@ enum InflightThumbnailState {
     Finished(InflightThumbnailResult),
 }
 
-/// Clonable leader verdict handed to coalesced followers.
+/// Leader verdict handed to coalesced followers.
 #[derive(Clone)]
 enum InflightThumbnailResult {
     Bitmap(Vec<u8>),
@@ -48,6 +48,10 @@ enum InflightThumbnailLease {
     Leader(Arc<InflightThumbnail>),
     Follower(Arc<InflightThumbnail>),
 }
+
+static THUMBNAIL_INFLIGHT: OnceLock<
+    Mutex<HashMap<ThumbnailRequestKey, Arc<InflightThumbnail>>>,
+> = OnceLock::new();
 
 fn thumbnail_inflight() -> &'static Mutex<HashMap<ThumbnailRequestKey, Arc<InflightThumbnail>>> {
     THUMBNAIL_INFLIGHT.get_or_init(|| Mutex::new(HashMap::new()))
@@ -147,6 +151,14 @@ pub(in crate::render_thumb) fn render_coalesced_thumbnail_by(
     render_coalesced_thumbnail_by_inner(key, deadline, render, || {})
 }
 
+fn attempt_before(deadline: Instant, result: InflightThumbnailResult) -> ThumbnailAttempt {
+    if Instant::now() < deadline {
+        result.into()
+    } else {
+        ThumbnailAttempt::TransientFailure
+    }
+}
+
 fn render_coalesced_thumbnail_by_inner(
     key: ThumbnailRequestKey,
     deadline: Instant,
@@ -164,22 +176,14 @@ fn render_coalesced_thumbnail_by_inner(
             });
             let result = InflightThumbnailResult::from(attempt);
             finish_inflight_thumbnail(&key, &entry, result.clone());
-            if Instant::now() < deadline {
-                result.into()
-            } else {
-                ThumbnailAttempt::TransientFailure
-            }
+            attempt_before(deadline, result)
         }
         InflightThumbnailLease::Follower(entry) => {
             // Drop this call's producer closure, which owns its copy of the input, while waiting.
             drop(render);
             on_follower_wait();
             if let Some(result) = wait_for_inflight_thumbnail_by(&entry, deadline) {
-                if Instant::now() < deadline {
-                    result.into()
-                } else {
-                    ThumbnailAttempt::TransientFailure
-                }
+                attempt_before(deadline, result)
             } else {
                 tracing::warn!(
                     ?deadline,

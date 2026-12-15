@@ -1,16 +1,20 @@
 //! Ruler and thickness measurement input and overlay handling. A thickness
-//! probe may drive the passive Cut View owned by the measure tool.
+//! probe may drive the passive Cut View.
 
-use super::{egui, pick_scene_hit, Scene, SceneContext};
+use eframe::egui;
+use occluview_core::{Scene, ScenePickHit};
+
+use super::{pick_scene_hit, SceneContext};
 use crate::app_settings::RulerLineAngle;
 use crate::cut::probe_section;
 use crate::measure::measure_overlay;
 use crate::measure::measure_tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
-use occluview_core::ScenePickHit;
+use crate::measure::wall_probe;
 
 impl SceneContext<'_> {
     /// Advance the armed measure tool one frame; returns whether the pointer
-    /// was consumed. Drags fall through to the camera.
+    /// was consumed. Camera drags fall through; a drag that grabs a ruler
+    /// anchor is consumed.
     pub(super) fn show_measure_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -21,8 +25,8 @@ impl SceneContext<'_> {
         if !self.tools.measure.is_active() {
             return false;
         }
-        // An edit session, an interactive cut, or a closed scene blocks the tool.
-        // A probe-linked cut is passive and coexists.
+        // An edit session, an interactive cut, a closed scene, or a missing camera
+        // blocks the tool. A probe-linked cut is passive and coexists.
         if self.document.edit_mode.has_active_session()
             || (self.tools.cut_view.is_active() && !self.tools.cut_view.is_probe_linked())
             || self.document.scene.is_none()
@@ -86,10 +90,17 @@ impl SceneContext<'_> {
     /// Disarm the measure tool and close the cut view its probe opened.
     pub(super) fn disarm_measure_and_probe_cut(&mut self) {
         self.tools.measure.disarm();
-        if self.tools.cut_view.is_probe_linked() {
-            self.tools.cut_view.disable();
-            self.render.invalidation.overlay_tools_changed();
+        self.close_probe_linked_cut_view();
+    }
+
+    /// Close the probe-linked Cut View; returns whether one was closed.
+    fn close_probe_linked_cut_view(&mut self) -> bool {
+        if !self.tools.cut_view.is_probe_linked() {
+            return false;
         }
+        self.tools.cut_view.disable();
+        self.render.invalidation.overlay_tools_changed();
+        true
     }
 
     /// Whether `pos` is over the bare 3D viewport, not over tool chrome.
@@ -102,7 +113,7 @@ impl SceneContext<'_> {
         if !viewport_rect.contains(pos) {
             return false;
         }
-        // The probe-linked Section panel is chrome, not bare viewport.
+        // A cut view reserves the Section panel area, probe-linked or not.
         if self.tools.cut_view.is_active()
             && crate::cut::cut_ruler::section_panel_contains(viewport_rect, pos)
         {
@@ -169,11 +180,7 @@ impl SceneContext<'_> {
                 );
             }
             // Clearing the measurement also closes the cut view it drove.
-            let probe_linked = self.tools.cut_view.is_probe_linked();
-            if probe_linked {
-                self.tools.cut_view.disable();
-                self.render.invalidation.overlay_tools_changed();
-            }
+            let probe_linked = self.close_probe_linked_cut_view();
             ctx.request_repaint();
             // An unused right-click falls through to the shared scene menu.
             return cleared_anything || probe_linked;
@@ -319,7 +326,7 @@ impl SceneContext<'_> {
         if entry.id() != hit.layer_id {
             return;
         }
-        match measure_tool::probe_wall_thickness(entry, hit.triangle_index, hit.point) {
+        match wall_probe::probe_wall_thickness(entry, hit.triangle_index, hit.point) {
             Some(probe) => {
                 self.scene_ui.status_message = Some(match probe.reading {
                     ThicknessReading::Wall { thickness_mm, .. } => self.ui.locale.tr_with(
@@ -354,8 +361,8 @@ impl SceneContext<'_> {
     }
 
     /// Open or re-aim the probe-linked Cut View from a thickness reading. A
-    /// `Wall` with a buildable plane plants a disc through the chord; anything
-    /// else plants nothing.
+    /// `Wall` with a buildable plane plants a disc through the chord; any other
+    /// outcome closes a view planted earlier.
     fn drive_probe_cut_view(&mut self, scene: &Scene, probe: &ThicknessProbe) {
         let planned = if let ThicknessReading::Wall { exit, thickness_mm } = probe.reading {
             let scale_hint = scene.bbox().half_diagonal();
@@ -382,10 +389,7 @@ impl SceneContext<'_> {
                 self.render.invalidation.overlay_tools_changed();
             }
             None => {
-                if self.tools.cut_view.is_probe_linked() {
-                    self.tools.cut_view.disable();
-                    self.render.invalidation.overlay_tools_changed();
-                }
+                self.close_probe_linked_cut_view();
             }
         }
     }

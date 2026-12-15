@@ -28,19 +28,14 @@ impl SceneContext<'_> {
             egui::Sense::hover()
         };
         let live_viewport = self.render.live_viewport.clone();
-        if let Some(live_viewport) = live_viewport {
+        let response = if let Some(live_viewport) = live_viewport {
             let response = root_ui.allocate_rect(viewport_rect, sense);
             // The callback paints this rect in the render pass; its GPU state is scene-local.
             let live_px = response.rect.size() * ctx.pixels_per_point();
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             let live_viewport_px = [
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                {
-                    live_px.x.round().max(1.0) as u32
-                },
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                {
-                    live_px.y.round().max(1.0) as u32
-                },
+                live_px.x.round().max(1.0) as u32,
+                live_px.y.round().max(1.0) as u32,
             ];
             if self.render.live_viewport_px != Some(live_viewport_px) {
                 self.render.live_viewport_px = Some(live_viewport_px);
@@ -49,7 +44,7 @@ impl SceneContext<'_> {
             root_ui
                 .painter()
                 .add(live_viewport::paint_callback(response.rect, live_viewport));
-            self.show_viewport_overlays(root_ui, &response, ctx, input_allowed);
+            Some(response)
         } else if let Some(texture) = self
             .render
             .rendered
@@ -57,23 +52,25 @@ impl SceneContext<'_> {
             .map(|rendered| rendered.texture.clone())
         {
             let available = viewport_rect.size();
-            let response = root_ui.put(
+            Some(root_ui.put(
                 viewport_rect,
                 egui::Image::new((texture.id(), available)).sense(sense),
-            );
-            self.show_viewport_overlays(root_ui, &response, ctx, input_allowed);
+            ))
         } else if self
             .document
             .scene
             .as_ref()
             .is_none_or(|scene| scene.meshes().is_empty())
         {
-            let response = root_ui.allocate_rect(viewport_rect, sense);
-            self.show_viewport_overlays(root_ui, &response, ctx, input_allowed);
+            Some(root_ui.allocate_rect(viewport_rect, sense))
         } else {
             root_ui.scope_builder(egui::UiBuilder::new().max_rect(viewport_rect), |ui| {
                 ui.centered_and_justified(egui::Ui::spinner);
             });
+            None
+        };
+        if let Some(response) = response {
+            self.show_viewport_overlays(root_ui, &response, ctx, input_allowed);
         }
     }
 
@@ -85,7 +82,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
         input_allowed: bool,
     ) {
-        Self::set_drop_hover_cursor_if_hovering(ctx);
+        crate::app::viewport_overlays::set_drop_hover_cursor(ctx);
         if self
             .document
             .scene
@@ -118,10 +115,7 @@ impl SceneContext<'_> {
                     ),
                 );
             }
-        }
-        if let Some(camera) = self.render.camera.as_ref() {
-            let gizmo_hidden = self.axis_gizmo_is_hidden();
-            if !gizmo_hidden {
+            if !self.axis_gizmo_is_hidden() {
                 let gizmo_avoid = self.active_section_panel_rect(response.rect);
                 axis_snap = paint_axis_gizmo(AxisGizmoInput {
                     ui,
@@ -186,7 +180,7 @@ impl SceneContext<'_> {
             })
         });
         self.scene_ui.log_skipped_tool_input(
-            super::super::state_ui::ToolGateState {
+            crate::app::state_ui::ToolGateState {
                 scene_key: self.scene_key,
                 active_scene_key: self.active_scene_key,
                 is_active: self.is_active,
@@ -199,7 +193,9 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Keep annotations visible while controls belong to another pane, without advancing its input.
+    /// Paint measurements, align pairs and disabled tool bars so annotations stay
+    /// visible when tool input belongs to another pane, the window is unfocused or
+    /// a dialog is open, without advancing that input.
     fn paint_passive_tool_overlays(
         &mut self,
         ui: &mut egui::Ui,
@@ -220,9 +216,9 @@ impl SceneContext<'_> {
             );
             if self.tools.align.tool.is_armed() {
                 if let Some(scene) = self.document.scene.as_deref() {
-                    crate::align::align_overlay::paint_pairs(
+                    crate::align::overlay::paint_pairs(
                         ui.painter(),
-                        &crate::align::align_overlay::PairPaint {
+                        &crate::align::overlay::PairPaint {
                             camera: &camera,
                             viewport_rect: viewport,
                             scene,
@@ -241,24 +237,43 @@ impl SceneContext<'_> {
         });
     }
 
+    /// Render the frame a pending redraw asks for: a live viewport updates the
+    /// shared GPU state, an offscreen pane renders when a device is available,
+    /// and an unavailable one defers to its retry deadline. Requests another
+    /// repaint while either path can draw.
     pub(in crate::app) fn render_pending_frame(&mut self, ctx: &egui::Context) {
         if self.render.invalidation.redraw_pending() {
             if self.render.live_viewport.is_some() {
                 self.sync_live_viewport();
             } else if !self.offscreen_available() {
-                self.render.invalidation.consume_redraw();
-                // The deferred retry has no other wake-up.
-                if let Some(deadline) = self.render.offscreen_retry_after {
-                    let remaining = deadline.saturating_duration_since(Instant::now());
-                    ctx.request_repaint_after(remaining);
-                }
+                self.defer_offscreen_retry(ctx);
             } else {
                 self.render_now(ctx);
+                self.defer_offscreen_retry(ctx);
             }
             if self.render.live_viewport.is_some() || self.offscreen_available() {
                 ctx.request_repaint();
             }
         }
+    }
+
+    /// Keep a frame pending across an offscreen retry delay and wake the UI at
+    /// its deadline; a latched path drops the frame instead.
+    fn defer_offscreen_retry(&mut self, ctx: &egui::Context) {
+        if self.render.offscreen_failed {
+            self.render.invalidation.consume_redraw();
+            return;
+        }
+        let Some(deadline) = self.render.offscreen_retry_after else {
+            return;
+        };
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            self.render.offscreen_retry_after = None;
+            return;
+        }
+        self.render.invalidation.request_redraw();
+        ctx.request_repaint_after(remaining);
     }
 }
 
@@ -275,4 +290,4 @@ mod input_diagnostics_tests;
 mod pane_camera_tests;
 
 #[cfg(test)]
-mod tests;
+mod pane_paint_tests;

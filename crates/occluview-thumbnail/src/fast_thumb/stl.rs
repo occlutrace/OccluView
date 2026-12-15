@@ -7,16 +7,12 @@ use super::cluster::{
     ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
 
-/// Bytes in the fixed header.
 pub(super) const STL_HEADER_SIZE: usize = 80;
 
-/// Bytes in the little-endian triangle count.
 const STL_COUNT_SIZE: usize = 4;
 
-/// Bytes in one triangle record.
 const STL_TRIANGLE_SIZE: usize = 50;
 
-/// Offset of the first triangle record.
 pub(super) const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
 /// Read a binary STL surrogate; a cluster with no surface returns `Err(Deferred)`.
@@ -38,6 +34,12 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     let declared_count = u32::from_le_bytes(count_bytes) as usize;
     let actual_count = available_stl_triangle_count(bytes, declared_count)?;
     if actual_count == 0 {
+        if declared_count == 0 && bytes.len() == STL_FIRST_TRIANGLE_OFFSET {
+            return Err(FormatError::Deferred {
+                format: "STL (binary)",
+                reason: "binary STL declares no triangles".to_string(),
+            });
+        }
         return Err(FormatError::Truncated {
             format: "STL (binary)",
             expected: STL_FIRST_TRIANGLE_OFFSET + STL_TRIANGLE_SIZE,
@@ -72,7 +74,6 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     cluster.build()
 }
 
-/// A decoded STL triangle: face normal plus three corners.
 type StlTriangle = ([f32; 3], [f32; 3], [f32; 3], [f32; 3]);
 
 /// Decode one triangle. `triangle_index` must be `< actual_count`.
@@ -101,7 +102,6 @@ fn decode_stl_triangle(bytes: &[u8], triangle_index: usize) -> Result<StlTriangl
     ))
 }
 
-/// Outlier-robust bounds for grid sizing, over a strided sample of the corners.
 fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatError> {
     let stride = sample_stride(count, ROBUST_BOUNDS_SAMPLE_LIMIT / 3);
     let mut sampler = RobustBoundsSampler::with_capacity(ROBUST_BOUNDS_SAMPLE_LIMIT);
@@ -120,13 +120,18 @@ fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatE
     })
 }
 
-/// Triangles the payload can supply: the declared count when the buffer holds every
-/// declared 50-byte record, otherwise the largest whole number of records present.
-/// A partial record is an error; bytes past the declared count are ignored.
-/// Callers have checked `bytes.len() >= STL_FIRST_TRIANGLE_OFFSET`.
+/// Triangles the payload supplies: the declared count when every record is
+/// present, otherwise whole records only. A partial record is an error.
 fn available_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
     let declared_end = STL_FIRST_TRIANGLE_OFFSET + declared_count * STL_TRIANGLE_SIZE;
-    if bytes.len() >= declared_end {
+    if bytes.len() > declared_end {
+        return Err(FormatError::Malformed {
+            format: "STL (binary)",
+            offset: declared_end,
+            reason: "data remains after the declared triangle count".to_string(),
+        });
+    }
+    if bytes.len() == declared_end {
         return Ok(declared_count);
     }
 

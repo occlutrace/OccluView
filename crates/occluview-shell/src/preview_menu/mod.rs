@@ -1,4 +1,4 @@
-//! Explorer preview context menu: commands, ids, labels, icons and layout.
+//! Preview context menu: commands, ids, labels, icons and layout.
 
 mod icons;
 
@@ -7,7 +7,6 @@ mod dib;
 
 pub(crate) use icons::PreviewMenuIcon;
 
-/// One action the preview context menu can run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuCommand {
     Open,
@@ -24,12 +23,14 @@ impl PreviewMenuCommand {
             Self::ToggleWireframe => 30,
         }
     }
+
     pub(crate) fn from_id(id: u32) -> Option<Self> {
         MENU_COMMANDS
             .iter()
             .copied()
             .find(|command| command.id() == id)
     }
+
     pub(crate) const fn label_key(self) -> &'static str {
         match self {
             Self::Open => "shell-preview-open",
@@ -37,16 +38,19 @@ impl PreviewMenuCommand {
             Self::ToggleWireframe => "shell-preview-wireframe",
         }
     }
+
     pub(crate) const fn icon(self) -> PreviewMenuIcon {
         match self {
             Self::Open => PreviewMenuIcon::Open,
-            Self::FitView => PreviewMenuIcon::FitFrame,
+            Self::FitView => PreviewMenuIcon::FitView,
             Self::ToggleWireframe => PreviewMenuIcon::Wireframe,
         }
     }
+
     pub(crate) const fn is_default(self) -> bool {
         matches!(self, Self::Open)
     }
+
     pub(crate) const fn is_checkable(self) -> bool {
         matches!(self, Self::ToggleWireframe)
     }
@@ -58,7 +62,6 @@ const MENU_COMMANDS: [PreviewMenuCommand; 3] = [
     PreviewMenuCommand::ToggleWireframe,
 ];
 
-/// One row of the context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuEntry {
     Separator,
@@ -75,6 +78,7 @@ pub(crate) const PREVIEW_MENU_LAYOUT: &[PreviewMenuEntry] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn retired_actions_cannot_be_dispatched() {
         for id in [0, 2, 10, 11, 12, 13, 40] {
@@ -83,5 +87,18 @@ mod tests {
         for command in MENU_COMMANDS {
             assert_eq!(PreviewMenuCommand::from_id(command.id()), Some(command));
         }
+    }
+
+    #[test]
+    fn layout_commands_resolve_and_have_unique_ids() {
+        let mut ids = Vec::new();
+        for entry in PREVIEW_MENU_LAYOUT {
+            if let PreviewMenuEntry::Command(command) = entry {
+                assert!(!ids.contains(&command.id()));
+                ids.push(command.id());
+                assert_eq!(PreviewMenuCommand::from_id(command.id()), Some(*command));
+            }
+        }
+        assert_eq!(ids.len(), MENU_COMMANDS.len());
     }
 }

@@ -44,7 +44,6 @@ impl Xorshift {
         Self(0x2545_F491_4F6C_DD1D)
     }
 
-    /// The next value in `[0, 1)`.
     #[allow(clippy::cast_precision_loss)]
     fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
@@ -59,7 +58,7 @@ impl Xorshift {
     }
 }
 
-/// Brute-force answer the index must reproduce.
+/// Full scan of indexed facets for the closest hit; normals and border come from `surface_hit`.
 #[allow(clippy::float_cmp)]
 pub(super) fn brute_nearest(index: &SurfaceIndex, point: DVec3, radius: f64) -> Option<SurfaceHit> {
     if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {
@@ -107,7 +106,6 @@ pub(super) fn assert_same(index: &SurfaceIndex, point: DVec3, radius: f64) {
     );
 }
 
-/// Even quads, a bumpy sheet and two far slabs with a wide empty gap.
 pub(super) fn awkward_mesh() -> (Vec<f32>, Vec<u32>) {
     let (mut positions, mut indices) = plane(11, 0.9);
 

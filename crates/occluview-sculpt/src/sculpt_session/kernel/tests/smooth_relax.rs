@@ -168,3 +168,78 @@ fn smooth_and_relax_have_a_shared_full_time_rate() {
     }
 }
 
+#[test]
+fn smooth_stroke_travel_caps_motion_per_stroke() {
+    let center = grid_vertex(6, 0, 0);
+    let radius = 2.5;
+    let strength = 1.0;
+    let mut session = grid_session(6, 0.5, 2.0);
+    session.start_stroke();
+    session.remesh_armed = false;
+    let group = session.topology.group_of(center);
+    let start = session.group_v(group);
+    for _ in 0..60 {
+        let dab = Dab {
+            center: session.group_v(group),
+            radius,
+            strength,
+            view: DVec3::new(0.0, 0.0, -1.0),
+            mode: BrushMode::Smooth,
+        };
+        let _ = session.dab(&dab);
+    }
+    let travel = (session.group_v(group) - start).length();
+    let cap = 2.0 * crate::smoothing_scale_mm(radius, strength);
+    assert!(
+        travel > 0.25,
+        "the stroke must move the spike, moved {travel} mm"
+    );
+    assert!(
+        travel <= cap + 1e-3,
+        "stroke travel {travel} mm exceeded the cap {cap} mm"
+    );
+}
+
+#[test]
+fn smooth_moves_the_center_and_holds_its_one_ring() {
+    let mut session = grid_session(6, 0.5, 2.0);
+    let center = grid_vertex(6, 0, 0);
+    let center_group = session.topology.group_of(center);
+    let center_before = session.group_v(center_group);
+    let ring: Vec<(u32, DVec3)> = session
+        .topology
+        .neighbors(center_group)
+        .iter()
+        .map(|&group| (group, session.group_v(group)))
+        .collect();
+    let moved = session.dab(&Dab {
+        center: center_before,
+        radius: 0.1,
+        strength: 1.0,
+        view: DVec3::new(0.0, 0.0, -1.0),
+        mode: BrushMode::Smooth,
+    });
+    assert!(!moved.is_empty(), "the center group accepts the Smooth dab");
+    assert_ne!(session.group_v(center_group), center_before);
+    for (group, position) in ring {
+        assert_eq!(session.group_v(group), position);
+    }
+}
+
+#[test]
+fn smooth_holds_the_sheet_boundary_groups() {
+    let mut session = irregular_sheet_session();
+    let boundary_group = session.topology.group_of(0);
+    let boundary_before = session.group_v(boundary_group);
+    let surface_before = session.verts.clone();
+    let moved = session.dab(&Dab {
+        center: DVec3::ZERO,
+        radius: 10.0,
+        strength: 1.0,
+        view: DVec3::new(0.0, 0.0, -1.0),
+        mode: BrushMode::Smooth,
+    });
+    assert!(!moved.is_empty(), "the sheet interior accepts the Smooth dab");
+    assert_ne!(session.verts, surface_before);
+    assert_eq!(session.group_v(boundary_group), boundary_before);
+}

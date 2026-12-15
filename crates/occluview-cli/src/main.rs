@@ -1,16 +1,4 @@
-//! Headless OccluView CLI: render thumbnails, convert meshes, close holes,
-//! and print mesh statistics. Each subcommand takes its file first.
-//!
-//! `stdout` carries the requested result: usage text, mesh statistics, and the
-//! close-holes report. `stderr` carries progress, warnings, and errors. The
-//! thumbnail result is a PNG file, not stdout.
-//!
-//! The exit status is `0` when a request completes and `1` when it fails,
-//! including a thumbnail whose render exceeds its budget; that thumbnail still
-//! writes its placeholder image.
-//!
-//! `help`, `--help`, and `-h` print the usage on `stdout`; `--version` prints
-//! the crate version.
+//! Headless OccluView CLI: thumbnails, conversion, hole closing, and mesh statistics.
 
 // CLI tool: stdout and stderr are its output.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -19,11 +7,13 @@
 
 mod commands;
 mod export;
+mod output_path;
 mod png_output;
 
-use anyhow::{Result, anyhow};
 use std::ffi::OsString;
 use std::path::PathBuf;
+
+use anyhow::{Result, anyhow};
 
 fn main() {
     install_tracing();
@@ -37,7 +27,6 @@ fn main() {
     std::process::exit(exit_code);
 }
 
-/// Initialize diagnostics on stderr at `warn`, overridable with `RUST_LOG`.
 fn install_tracing() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn"));
@@ -86,7 +75,6 @@ enum FileArgument {
     Help,
 }
 
-/// Parse the leading file argument without accepting a flag as a path.
 fn take_file_argument(
     args: &mut impl Iterator<Item = OsString>,
     subcommand: &str,
@@ -103,7 +91,6 @@ fn take_file_argument(
     }
 }
 
-/// Take the leading file argument; `-h` or `--help` prints the usage and returns `None`.
 fn take_file_or_usage(
     args: &mut impl Iterator<Item = OsString>,
     subcommand: &str,

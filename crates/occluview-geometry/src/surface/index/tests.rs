@@ -9,8 +9,7 @@ mod support;
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::surface::{BuildOutcome, CancelFlag, GeometryControl, GeometryStop};
-use super::{Soup, SurfaceIndex};
+use crate::surface::{BuildOutcome, CancelFlag, GeometryControl, GeometryStop, Soup, SurfaceIndex};
 use support::{plane, soup};
 
 #[test]
@@ -39,6 +38,7 @@ fn surface_area_counts_only_unmasked_non_degenerate_triangles() {
     let (positions, indices) = plane(8, 1.0);
     let whole = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     assert!((whole.surface_area_mm2() - 64.0).abs() < 1e-9);
+    assert_eq!(whole.triangle_count(), 128);
 
     let mut mask = vec![0; positions.len() / 3];
     for (vertex, excluded) in mask.iter_mut().enumerate() {
@@ -53,6 +53,7 @@ fn surface_area_counts_only_unmasked_non_degenerate_triangles() {
     })
     .unwrap();
     assert!((masked.surface_area_mm2() - 32.0).abs() < 1e-9);
+    assert_eq!(masked.triangle_count(), 64);
 
     let mut with_degenerate = positions.clone();
     let degenerate_vertex = u32::try_from(with_degenerate.len() / 3).unwrap();
@@ -65,6 +66,7 @@ fn surface_area_counts_only_unmasked_non_degenerate_triangles() {
     ]);
     let degenerate = SurfaceIndex::build(soup(&with_degenerate, &with_degenerate_indices)).unwrap();
     assert!((degenerate.surface_area_mm2() - 64.0).abs() < 1e-9);
+    assert_eq!(degenerate.triangle_count(), 128);
 }
 
 #[test]
@@ -90,7 +92,34 @@ fn build_ignores_out_of_range_and_non_finite_triangles() {
     positions.extend_from_slice(&[f32::NAN, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0]);
     indices.extend_from_slice(&[base, base + 1, base + 2]);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert_eq!(index.triangle_count(), 32);
     assert!(index.nearest(DVec3::new(1.5, 1.5, 1.0), 5.0).is_some());
+}
+
+#[test]
+fn bounds_and_triangles_report_the_indexed_geometry_in_query_frame() {
+    let (positions, indices) = plane(4, 1.0);
+    let frame = DAffine3 {
+        matrix3: DMat3::from_diagonal(DVec3::splat(2.0)),
+        translation: DVec3::new(1.0, 0.0, 0.0),
+    };
+    let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
+        soup(&positions, &indices),
+        frame,
+        &GeometryControl::unlimited(),
+    ) else {
+        panic!("a finite frame over a plane must build");
+    };
+    assert_eq!(
+        index.bounds(),
+        (DVec3::new(1.0, 0.0, 0.0), DVec3::new(9.0, 8.0, 0.0))
+    );
+    let triangles: Vec<_> = index.triangles().collect();
+    assert_eq!(triangles.len(), index.triangle_count());
+    assert_eq!(triangles.len(), 32);
+    assert_eq!(triangles[0].0, 0);
+    assert_eq!(triangles[0].1[0], DVec3::new(1.0, 0.0, 0.0));
+    assert!(triangles.iter().all(|(_, _, normal)| normal.dot(DVec3::Z) > 0.99));
 }
 
 #[test]
@@ -213,6 +242,33 @@ fn representative_samples_keep_their_triangle_component() {
 }
 
 #[test]
+fn representative_samples_honor_zero_and_above_count_budgets() {
+    let (positions, indices) = plane(4, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert!(index.representative_samples(0).is_empty());
+    assert_eq!(index.representative_samples(100).len(), 32);
+}
+
+#[test]
+fn representative_samples_seed_each_component_before_striding() {
+    let (mut positions, mut indices) = plane(4, 1.0);
+    let far = u32::try_from(positions.len() / 3).unwrap();
+    positions.extend_from_slice(&[100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0]);
+    indices.extend_from_slice(&[far, far + 1, far + 2]);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert_eq!(index.component_bounds().len(), 2);
+    let samples = index.representative_samples(2);
+    let mut components: Vec<usize> = samples.iter().map(|sample| sample.component).collect();
+    components.sort_unstable();
+    components.dedup();
+    assert_eq!(
+        components.len(),
+        2,
+        "budget 2 across two components must sample both"
+    );
+}
+
+#[test]
 fn the_cell_size_follows_triangle_size() {
     let (coarse_positions, coarse_indices) = plane(4, 4.0);
     let (fine_positions, fine_indices) = plane(32, 0.25);
@@ -242,6 +298,7 @@ fn repeated_builds_answer_identically() {
             a.map(|hit| hit.point.to_array()),
             b.map(|hit| hit.point.to_array())
         );
+        assert_eq!(a, b);
     }
 }
 

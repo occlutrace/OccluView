@@ -14,9 +14,9 @@ use super::RenderDeadline;
 
 /// One mesh, its styling, and an optional texture for a single offscreen draw.
 pub struct SceneDrawEntry<'a> {
-    /// Mesh data uploaded for this draw.
+    /// Geometry and texture source for the draw.
     pub mesh: &'a Mesh,
-    /// Model transform, tint, opacity, and styling for this mesh.
+    /// Material, transform and display flags applied to the mesh.
     pub uniform: &'a GpuMeshUniform,
     /// Optional mesh texture, or `None` to use the renderer's fallback texture.
     pub texture: Option<&'a GpuTexture>,
@@ -24,25 +24,25 @@ pub struct SceneDrawEntry<'a> {
 
 /// Mesh and display state used to upload one layer of a prepared scene.
 pub struct PreparedSceneSource<'a> {
-    /// Mesh data uploaded once for this layer.
+    /// Geometry uploaded for this layer.
     pub mesh: &'a Mesh,
-    /// Model transform, tint, opacity, and styling for this layer.
+    /// Material and transform written to the layer uniform buffer.
     pub uniform: GpuMeshUniform,
-    /// Whether the layer is drawn when the scene renders.
+    /// Whether the layer is drawn.
     pub visible: bool,
-    /// Whether the layer also draws with wireframe edges.
+    /// Draw triangle edges instead of filled surfaces.
     pub wireframe: bool,
-    /// Contact paint field applied to this layer, if any.
+    /// Contact paint uploaded with the layer, if any.
     pub contact: Option<ContactPaintSource>,
 }
 
 /// Contact field texels paired with the revision that identifies them.
 #[derive(Clone, Debug)]
 pub struct ContactPaintSource {
-    /// Per-texel contact values to upload as the layer's contact material.
-    pub field: Arc<ContactFieldTexels>,
-    /// Caller-assigned identity of `field`; any change triggers a material re-upload.
-    pub revision: u64,
+    /// Texels uploaded to the GPU.
+    field: Arc<ContactFieldTexels>,
+    /// Caller-assigned identity of `field`; a change triggers a re-upload.
+    revision: u64,
 }
 
 impl ContactPaintSource {
@@ -52,13 +52,13 @@ impl ContactPaintSource {
         Self { field, revision }
     }
 
-    /// Texels to upload as the contact material.
+    /// Contact texels carried by this source.
     #[must_use]
     pub fn field(&self) -> &ContactFieldTexels {
         &self.field
     }
 
-    /// Caller-assigned identity of the wrapped field.
+    /// Revision identifying the contact texels.
     #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
@@ -68,23 +68,19 @@ impl ContactPaintSource {
 /// Per-frame material and visibility update for a prepared scene.
 #[derive(Clone, Debug)]
 pub struct PreparedSceneUpdate {
-    /// Identity the entry must match; a mismatch makes `PreparedScene::update`
-    /// return `false`.
+    /// Identity the entry must match, or the update is skipped.
     pub topology: PreparedSceneTopology,
-    /// New model transform, tint, opacity, and styling for the layer.
+    /// Material and transform written to the layer uniform buffer.
     pub uniform: GpuMeshUniform,
-    /// New visibility for the layer.
+    /// Whether the layer is drawn.
     pub visible: bool,
-    /// New wireframe flag; enabling it requires the entry to hold wireframe indices.
+    /// Enabling this requires the entry to hold wireframe indices.
     pub wireframe: bool,
-    /// New contact paint field, or `None` to clear it.
+    /// Contact paint uploaded with the layer; `None` clears it.
     pub contact: Option<ContactPaintSource>,
 }
 
-/// Identity of one GPU-resident layer: mesh topology id, mesh kind, vertex
-/// and index counts, and texture presence. A sculpt delta that changes a
-/// vertex or index count makes it stale; any difference from an entry's
-/// identity requires a rebuild.
+/// Identity of one GPU-resident layer; any difference requires a rebuild.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PreparedSceneTopology {
     mesh_topology_id: u64,
@@ -113,8 +109,7 @@ pub struct PreparedScene {
     pub(super) entries: Vec<PreparedSceneEntry>,
 }
 
-/// GPU buffers and draw state for one prepared layer. `opacity` mirrors the
-/// value written to `uniform_buffer` and selects the opaque or blended pass.
+/// GPU buffers and draw state for one prepared layer.
 pub(super) struct PreparedSceneEntry {
     pub(super) mesh: GpuMesh,
     pub(super) uniform_buffer: wgpu::Buffer,
@@ -138,7 +133,7 @@ pub(super) struct EntryContact {
 pub struct ThumbnailSpec {
     /// Square output side length in pixels; must be at least 1.
     pub size_px: u16,
-    /// Clear color as RGBA components in 0.0 to 1.0.
+    /// RGBA components in 0.0 to 1.0.
     pub background: [f64; 4],
 }
 
@@ -156,7 +151,7 @@ impl Default for ThumbnailSpec {
 pub struct ViewportSpec {
     /// Output width and height in pixels, in that order; each must be at least 1.
     pub size_px: [u16; 2],
-    /// Clear color as RGBA components in 0.0 to 1.0.
+    /// RGBA components in 0.0 to 1.0.
     pub background: [f64; 4],
 }
 
@@ -170,7 +165,7 @@ pub struct SculptSurfaceFeedbackRequest<'a> {
 }
 
 impl<'a> SculptSurfaceFeedbackRequest<'a> {
-    /// Build a request for the display-only Sculpt surface feedback pass on one prepared entry.
+    /// Build a request for one prepared entry.
     #[must_use]
     pub fn new(
         renderer: &'a Renderer,
@@ -192,73 +187,73 @@ impl<'a> SculptSurfaceFeedbackRequest<'a> {
 /// Inputs for a prepared-scene render with one hard clipping plane.
 #[derive(Clone, Copy)]
 pub struct PreparedSceneClipRequest<'a> {
-    /// Scene uploaded to GPU memory to draw.
+    /// Scene to draw.
     pub scene: &'a PreparedScene,
-    /// Camera supplying the view and projection.
+    /// View and projection for the draw.
     pub camera: &'a GpuCamera,
-    /// Hard clipping plane applied to the draw.
+    /// Clipping plane applied to every fragment.
     pub clip: &'a ClipPlane,
     /// Output size and clear color.
     pub spec: ThumbnailSpec,
-    /// Time budget for the render.
+    /// Limit on render and readback time.
     pub deadline: RenderDeadline,
 }
 
 /// Inputs for a prepared scene rendered into an app viewport.
 #[derive(Clone, Copy)]
 pub struct PreparedViewportRequest<'a> {
-    /// Scene uploaded to GPU memory to draw.
+    /// Scene to draw.
     pub scene: &'a PreparedScene,
     /// Optional second scene drawn over the main scene.
     pub overlay: Option<&'a PreparedScene>,
-    /// Camera supplying the view and projection.
+    /// View and projection for the draw.
     pub camera: &'a GpuCamera,
     /// Output size and clear color.
     pub spec: ViewportSpec,
-    /// Time budget for the render.
+    /// Limit on render and readback time.
     pub deadline: RenderDeadline,
 }
 
 /// Inputs for a prepared viewport render that also draws the cut-away ghost.
 #[derive(Clone, Copy)]
 pub struct PreparedViewportClipRequest<'a> {
-    /// Scene uploaded to GPU memory to draw.
+    /// Scene to draw.
     pub scene: &'a PreparedScene,
     /// Optional second scene drawn over the main scene.
     pub overlay: Option<&'a PreparedScene>,
-    /// Camera supplying the view and projection.
+    /// View and projection for the draw.
     pub camera: &'a GpuCamera,
-    /// Hard clipping plane applied to the draw.
+    /// Clipping plane applied to every fragment.
     pub clip: &'a ClipPlane,
     /// Output size and clear color.
     pub spec: ViewportSpec,
     /// Operator preference; the clip plane decides whether a section exists.
     pub show_ghost: bool,
-    /// Time budget for the render.
+    /// Limit on render and readback time.
     pub deadline: RenderDeadline,
 }
 
 /// Inputs for rendering one mesh with a hard clipping plane.
 #[derive(Clone, Copy)]
 pub struct ClippedMeshRequest<'a> {
-    /// Mesh drawn with the clip applied.
+    /// Mesh to draw.
     pub mesh: &'a Mesh,
-    /// Camera supplying the view and projection.
+    /// View and projection for the draw.
     pub camera: &'a GpuCamera,
-    /// Hard clipping plane applied to the draw.
+    /// Clipping plane applied to every fragment.
     pub clip: &'a ClipPlane,
     /// Output size and clear color.
     pub spec: ThumbnailSpec,
-    /// Time budget for the render.
+    /// Limit on render and readback time.
     pub deadline: RenderDeadline,
 }
 
 /// Inputs for rendering one mesh with a solid cross-section cut.
 #[derive(Clone, Copy)]
 pub struct CutMeshRequest<'a> {
-    /// Mesh drawn with the solid cross-section.
+    /// Mesh to draw.
     pub mesh: &'a Mesh,
-    /// Camera supplying the view and projection.
+    /// View and projection for the draw.
     pub camera: &'a GpuCamera,
     /// Cut plane and cap styling.
     pub cut: &'a CutViewSpec,
@@ -266,6 +261,6 @@ pub struct CutMeshRequest<'a> {
     pub half_extent: f32,
     /// Output size and clear color.
     pub spec: ThumbnailSpec,
-    /// Time budget for the render.
+    /// Limit on render and readback time.
     pub deadline: RenderDeadline,
 }

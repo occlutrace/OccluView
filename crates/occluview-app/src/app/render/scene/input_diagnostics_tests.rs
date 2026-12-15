@@ -1,8 +1,10 @@
-use super::test_support::{
-    focused_frame, frame, input_app, key, pointer_button, secondary_button, secondary_menu,
-};
 use std::sync::Arc;
+
 use tracing_subscriber::prelude::*;
+
+use super::test_support::{
+    frame, frame_with_focus, input_app, key, pointer_button, secondary_button, secondary_menu,
+};
 
 #[test]
 fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<()> {
@@ -41,10 +43,10 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
             .tools
             .measure
             .arm(crate::measure::measure_tool::MeasureMode::Ruler);
-        focused_frame(&mut app, &ctx, vec![], false);
+        frame_with_focus(&mut app, &ctx, vec![], false);
         for _ in 0..2 {
             for pressed in [true, false] {
-                focused_frame(
+                frame_with_focus(
                     &mut app,
                     &ctx,
                     vec![pointer_button(point, egui::PointerButton::Primary, pressed)],
@@ -74,7 +76,7 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
         assert_eq!(skipped[0].field("capture_present"), Some("false"));
         app.ui.information_dialog = crate::app::information_dialog::InformationDialog::About;
         for pressed in [true, false] {
-            focused_frame(
+            frame_with_focus(
                 &mut app,
                 &ctx,
                 vec![secondary_button(point, pressed)],
@@ -86,9 +88,9 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
         assert_eq!(skipped.len(), 2);
         assert_eq!(skipped[1].field("modal_dialog_open"), Some("true"));
         app.ui.information_dialog = crate::app::information_dialog::InformationDialog::None;
-        focused_frame(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
+        frame_with_focus(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
         for pressed in [true, false] {
-            focused_frame(
+            frame_with_focus(
                 &mut app,
                 &ctx,
                 vec![secondary_button(point, pressed)],
@@ -97,7 +99,7 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
         }
         assert_eq!(skipped_input_events(&diagnostics.snapshot()?).len(), 3);
         for pressed in [true, false] {
-            focused_frame(
+            frame_with_focus(
                 &mut app,
                 &ctx,
                 vec![secondary_button(egui::pos2(900.0, 5.0), pressed)],
@@ -105,7 +107,7 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
             );
         }
         assert_eq!(skipped_input_events(&diagnostics.snapshot()?).len(), 3);
-        focused_frame(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
+        frame_with_focus(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
         app.active_context()
             .ok_or_else(|| anyhow::anyhow!("active scene"))?
             .queue_new_scene(crate::app::workspace::commands::SplitSide::Right);

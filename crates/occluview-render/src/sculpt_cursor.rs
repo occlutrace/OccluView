@@ -1,14 +1,14 @@
-//! Sculpt brush cursor: display-only uniform blocks and the open tool profile
-//! mesh, plus CPU counterparts of the shader falloff and of the cursor strength
-//! curve.
-//!
-//! The cursor is not scene geometry: it never enters picking, export, or the
-//! sculpt result.
+//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and test-only CPU falloff.
 
 use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
 use occluview_geometry::{CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE};
+
+#[cfg(test)]
+use glam::DVec3;
+#[cfg(test)]
+use occluview_geometry::stamp_weight;
 
 pub(crate) use occluview_geometry::TipStamp as SculptTipStamp;
 
@@ -29,11 +29,11 @@ pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptToolShape {
-    /// Tapered body used for the ball tip.
+    /// Tapered profile with the narrow end set by the invert action.
     Cone = 0,
-    /// Straight-sided body.
+    /// Straight-walled profile at the full radius.
     Cylinder = 1,
-    /// Narrow body for the knife tip.
+    /// Tapered profile at `0.45` of the base radius unless flattened.
     Knife = 2,
 }
 
@@ -43,7 +43,7 @@ pub enum SculptToolShape {
 pub enum SculptFeedbackStyle {
     /// Continuous rim line.
     Solid = 0,
-    /// Rim broken into dashes.
+    /// Rim line broken into dashes around the footprint.
     Dashed = 1,
 }
 
@@ -51,35 +51,35 @@ pub enum SculptFeedbackStyle {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptBrushUniform {
-    /// World-space center of the footprint.
+    /// Footprint center in world space.
     pub center: [f32; 3],
-    /// Footprint radius in world units.
+    /// Falloff radius in world units; the feedback shader clamps it to at least `0.0001`.
     pub radius: f32,
-    /// Surface normal at the hit point; orients the dashed rim.
+    /// Surface normal at the center; orients the dashed rim.
     pub normal: [f32; 3],
-    /// Tint strength; the shader multiplies it by `2.5` and the falloff field, then clamps to `0..=1`.
+    /// Tint strength; the shader scales `2.5 * intensity * field` and clamps to `0..=1`.
     pub intensity: f32,
     /// Knife travel direction; unused by the other tips.
     pub axis: [f32; 3],
     /// Tip stamp: `0` ball, `1` knife, `2` cylinder.
     pub tip: u32,
-    /// Brush RGB tint; alpha is ignored.
+    /// Rim and tint color; only RGB is read.
     pub color: [f32; 4],
     /// `0` hides the footprint, any other value draws it.
     pub visible: u32,
-    /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
+    /// Transverse semi-axis of the knife footprint as a fraction of the radius; must be positive.
     pub knife_cross_share: f32,
-    /// Fraction of the radius with full cylinder weight.
+    /// Fraction of the radius over which the cylinder weight stays `1.0`.
     pub cylinder_plateau: f32,
-    /// Axis length at or below which the knife falls back to a ball.
+    /// Knife uses the directional footprint only when the axis length exceeds this value.
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
-    /// Unused; part of the 96-byte uniform tail.
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_0: u32,
-    /// Unused; part of the 96-byte uniform tail.
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_1: u32,
-    /// Unused; part of the 96-byte uniform tail.
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_2: u32,
 }
 
@@ -107,8 +107,7 @@ impl SculptBrushUniform {
     }
 }
 
-/// CPU counterpart of the WGSL `sculpt_brush_field`, evaluated in `f64`; 0 for
-/// a non-finite or non-positive radius and for a non-finite offset.
+/// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
 #[must_use]
 #[cfg(test)]
 pub(crate) fn sculpt_footprint_field(
@@ -117,9 +116,6 @@ pub(crate) fn sculpt_footprint_field(
     radius: f32,
     axis: [f32; 3],
 ) -> f32 {
-    use glam::DVec3;
-    use occluview_geometry::stamp_weight;
-
     if !radius.is_finite() || radius <= 0.0 {
         return 0.0;
     }
@@ -137,11 +133,11 @@ pub(crate) fn sculpt_footprint_field(
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptToolUniform {
-    /// Model matrix from the unit tool profile into world space.
+    /// Column-major model matrix that places, scales and rotates the tube.
     pub model: [f32; 16],
-    /// Body RGB; alpha is ignored.
+    /// Body color; only RGB is read.
     pub color: [f32; 4],
-    /// Overall body opacity; zero hides the volume.
+    /// Shell opacity; `0` or less discards every fragment.
     pub opacity: f32,
     /// Profile code: `0` cone, `1` cylinder, `2` knife.
     pub shape: u32,
@@ -247,11 +243,7 @@ fn normalized_strength(strength: f32) -> f32 {
     }
 }
 
-/// Tool length as a multiple of the brush radius, from `0.65` at zero strength
-/// to `2.60` at full strength.
-///
-/// `strength` is clamped to `0..=1`; NaN and negative infinity map to the low
-/// end and positive infinity to the high end.
+/// Tool length as a multiple of the brush radius; `strength` clamps to `0..=1` and NaN maps low.
 #[must_use]
 pub fn sculpt_tool_length(strength: f32) -> f32 {
     const MIN: f32 = 0.65;
@@ -259,11 +251,7 @@ pub fn sculpt_tool_length(strength: f32) -> f32 {
     MIN + (MAX - MIN) * normalized_strength(strength)
 }
 
-/// Surface tint intensity in `0.035..=0.175`, rising with strength; the floor
-/// keeps the cursor visible at zero strength.
-///
-/// `strength` is clamped to `0..=1`; NaN and negative infinity map to the low
-/// end and positive infinity to the high end.
+/// Surface tint intensity rising with `strength`; the floor keeps the cursor visible at zero.
 #[must_use]
 pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
     0.035 + 0.14 * normalized_strength(strength).powf(1.2)

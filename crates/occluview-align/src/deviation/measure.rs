@@ -1,25 +1,26 @@
 //! Per-vertex nearest-surface measurement and sign assignment.
 
 use glam::DVec3;
-use occluview_geometry::surface::{QueryOutcome, SurfaceQueryScratch};
 use rayon::prelude::*;
+
+use occluview_geometry::surface::{
+    CancelFlag, QueryOutcome, Soup, SurfaceHit, SurfaceIndex, SurfaceQueryScratch,
+};
 
 use super::{DeviationMap, DeviationSettings, Orientation, Validity};
 use crate::sample::{surface_query_control, vertex_at};
-use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
+use crate::Rigid;
 
 /// Shortest usable mapped normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// cos(15 degrees): a rim hit counts as standing over the rim when the offset
-/// lies within 15 degrees of the closest feature's pseudonormal, on either side.
+/// Minimum absolute cosine between offset and pseudonormal for a rim hit to count as over the rim; 0.966 is about 15 degrees.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Measure every moving vertex against the fixed surface.
-///
-/// `pose` places moving vertices in the fixed frame; distances are in millimeters.
-/// A vertex without a valid measurement still has an entry: its value is `0.0` and
-/// `validity` says why. Cancellation and interrupted queries read [`Validity::OutOfReach`].
+/// Measure every moving vertex against the fixed surface in its frame; `pose` maps moving vertices there.
+/// A vertex is [`Validity::Measured`] when a fixed triangle lies within the inclusive
+/// `settings.influence_radius_mm`, it is not excluded, and the boundary and finiteness rules pass;
+/// otherwise `signed_mm` keeps `0.0`, `validity` gives the cause, and cancellation or interruption yields [`Validity::OutOfReach`].
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
@@ -85,7 +86,8 @@ fn measure_vertex(
     (signed as f32, Validity::Measured)
 }
 
-/// Surface correspondence shared by the map and its sensitivity estimate.
+/// Nearest fixed hit for `point` within `radius_mm` (inclusive); rejects a short normal, an
+/// out-of-`f32` distance, and an unaligned rim hit. Interrupted returns [`Validity::OutOfReach`].
 pub(crate) fn measured_hit_with_scratch(
     fixed: &SurfaceIndex,
     point: DVec3,

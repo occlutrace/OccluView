@@ -1,9 +1,10 @@
 #![allow(clippy::expect_used)]
 //! Session lifecycle, sync re-arming, redo and no-op controller tests.
 
-use super::*;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh};
+
+use super::*;
 
 fn check_stale_completion(
     structural: bool,
@@ -84,14 +85,14 @@ fn stale_completion_of_scene_edit_preserves_pending_history() {
 #[test]
 fn stale_completion_error_preserves_pending_history() {
     check_stale_completion(false, |controller, token, _| {
-        controller.finish_layer_edit_error(token, "outdated result".to_string())
+        controller.finish_edit_error(token, "outdated result".to_string())
     });
 }
 
 #[test]
 fn stale_completion_noop_preserves_pending_history() {
     check_stale_completion(false, |controller, token, _| {
-        controller.finish_layer_edit_noop(token)
+        controller.finish_edit_noop(token)
     });
 }
 
@@ -372,7 +373,7 @@ fn noop_finish_discards_snapshot_and_keeps_marks() {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(
-        controller.finish_layer_edit_noop(token),
+        controller.finish_edit_noop(token),
         BusyFinish::Applied
     );
     controller.sync_to_scene(&scene);
@@ -394,7 +395,7 @@ fn noop_finish_clears_busy_state() {
     };
     assert!(controller.is_busy());
     assert_eq!(
-        controller.finish_layer_edit_noop(token),
+        controller.finish_edit_noop(token),
         BusyFinish::Applied
     );
     assert!(!controller.is_busy());
@@ -488,7 +489,7 @@ fn oversized_snapshot_keeps_undo_redo_and_noop_does_not_displace_it() {
         .begin_layer_edit(&layer, EditModeCommand::CloseHoles)
         .expect("edit starts");
     assert_eq!(
-        controller.finish_layer_edit_noop(token),
+        controller.finish_edit_noop(token),
         BusyFinish::Applied
     );
     assert_eq!(controller.undo_layer_id(), Some(layer.id()));
@@ -608,4 +609,22 @@ fn baseline_failure_leaves_no_half_open_session() {
     assert_eq!(second.undo_len(), 0);
     assert!(first.has_active_session());
     assert!(first.cancel_edit_session().is_some());
+}
+
+#[test]
+fn cancel_after_history_scope_close_leaves_no_open_session() {
+    let layer = SceneMesh::new(simple_triangle_mesh(Some("closed")).expect("valid triangle mesh"));
+    let mut scene = Scene::new();
+    scene.add(layer.clone());
+    let mut controller = EditModeController::new(4, 1_000_000);
+    assert!(controller.begin_face_selection(&layer, &scene));
+    controller
+        .history
+        .borrow_mut()
+        .close_scope(controller.history_scope);
+    assert!(controller.cancel_edit_session().is_none());
+    assert!(!controller.has_active_session());
+    assert_eq!(controller.selected_layer_id(), None);
+    assert!(!controller.is_dirty());
+    assert!(!controller.lasso_armed());
 }

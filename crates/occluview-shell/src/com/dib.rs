@@ -7,8 +7,6 @@ use windows::Win32::Graphics::Gdi::{
 
 use super::e_fail;
 
-/// Byte length of a `width` x `height` 32bpp image; `None` for a zero
-/// dimension or a product that overflows `u32`.
 fn pixel_byte_len(width: u32, height: u32) -> Option<u32> {
     if width == 0 || height == 0 {
         return None;
@@ -16,9 +14,7 @@ fn pixel_byte_len(width: u32, height: u32) -> Option<u32> {
     width.checked_mul(height)?.checked_mul(4)
 }
 
-/// Build a 32bpp top-down BGRA `HBITMAP` from RGBA8 pixels; the caller owns the
-/// handle. Alpha is copied unchanged. Returns a failure `HRESULT` for a zero
-/// dimension or a pixel length that does not match the dimensions.
+/// Build a top-down 32bpp BGRA `HBITMAP` from RGBA8 pixels; the caller owns the handle.
 pub(super) fn pixels_to_hbitmap(
     pixels: &[u8],
     width: u32,
@@ -49,7 +45,6 @@ pub(super) fn pixels_to_hbitmap(
 }
 
 /// Copy `bgra` into a new top-down 32bpp DIB; the caller owns the handle.
-/// Returns a failure `HRESULT` for a zero dimension or a length mismatch.
 pub(super) fn create_top_down_bgra_dib(
     width: u32,
     height: u32,
@@ -102,5 +97,13 @@ mod tests {
     fn pixel_buffer_that_does_not_match_the_dimensions_is_rejected() {
         assert!(pixels_to_hbitmap(&[0_u8; 15], 2, 2).is_err());
         assert!(create_top_down_bgra_dib(2, 2, &[0_u8; 15]).is_err());
+    }
+
+    #[test]
+    fn zero_width_or_height_is_rejected() {
+        assert!(pixels_to_hbitmap(&[], 0, 4).is_err());
+        assert!(pixels_to_hbitmap(&[], 4, 0).is_err());
+        assert!(create_top_down_bgra_dib(0, 4, &[]).is_err());
+        assert!(create_top_down_bgra_dib(4, 0, &[]).is_err());
     }
 }

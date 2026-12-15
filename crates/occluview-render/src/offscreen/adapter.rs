@@ -1,10 +1,9 @@
 /// Adapter-selection policy for one headless offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterPolicy {
-    /// Hardware with a draw probe; falls back when hardware cannot be created or
-    /// the probe fails. An expired deadline fails construction.
+    /// Hardware with a draw probe, falling back on failure.
     HardwareThenFallback,
-    /// Software or virtual adapter only, with no hardware probe.
+    /// Software or virtual adapter only.
     FallbackOnly,
 }
 
@@ -17,7 +16,6 @@ pub enum AdapterResult {
     Fallback,
 }
 
-/// Classify a device type; `Other` counts as a fallback adapter.
 pub(crate) const fn adapter_result_for_device_type(device_type: wgpu::DeviceType) -> AdapterResult {
     match device_type {
         wgpu::DeviceType::IntegratedGpu | wgpu::DeviceType::DiscreteGpu => AdapterResult::Hardware,

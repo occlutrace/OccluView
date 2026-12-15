@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::expect_used)] // Test assertions call expect on fixed inputs.
 use super::{RecentFiles, RecentFilesDecode, NATIVE_V2_HEADER};
 use std::path::PathBuf;
 
@@ -65,15 +65,7 @@ fn serialized_round_trip_preserves_order_and_escaped_paths() {
     recent.push("with\nnewline.obj");
 
     let serialized = recent.serialize().expect("legacy serialization is infallible");
-    assert_eq!(
-        serialized.as_bytes(),
-        b"with%0Anewline.obj\nC:\\cases\\lower%25scan.stl"
-    );
-    assert_eq!(
-        serialized,
-        "with%0Anewline.obj\nC:\\cases\\lower%25scan.stl"
-    );
-    assert!(!serialized.contains("with\nnewline"));
+    assert_eq!(serialized, "with%0Anewline.obj\nC:\\cases\\lower%25scan.stl");
 
     let restored = deserialize_supported(8, &serialized);
     assert_eq!(entry_paths(&restored), entry_paths(&recent));
@@ -215,6 +207,23 @@ fn future_v2_version_and_malformed_envelopes_remain_unsupported() {
     );
     assert!(matches!(
         RecentFiles::deserialize_storage(8, &trailing_content),
+        RecentFilesDecode::Unsupported
+    ));
+}
+
+#[test]
+fn foreign_platform_envelope_stays_unsupported() {
+    let foreign_platform = if cfg!(unix) {
+        "windows_utf16"
+    } else {
+        "unix_bytes"
+    };
+    let stored = format!(
+        "{NATIVE_V2_HEADER}{{\"platform\":\"{foreign_platform}\",\"version\":2,\"entries\":[[[97]]]}}"
+    );
+
+    assert!(matches!(
+        RecentFiles::deserialize_storage(8, &stored),
         RecentFilesDecode::Unsupported
     ));
 }

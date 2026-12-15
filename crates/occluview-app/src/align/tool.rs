@@ -1,5 +1,4 @@
-//! Align Scans point-pair selection. Points are stored in their layer's local
-//! frame, so markers stay welded when a fit moves the scan.
+//! Align Scans point-pair selection; points stay in their layer's local frame.
 
 use glam::Vec3;
 use occluview_core::SceneMeshId;
@@ -36,9 +35,8 @@ pub(crate) struct AlignTool {
     fixed: Option<SceneMeshId>,
     pairs: Vec<AlignPair>,
     pending: Option<AlignPoint>,
-    /// Whether the roles are still the arm-time guess.
     implied: bool,
-    /// Set when a click traded the roles; cleared by [`Self::take_role_swap`].
+    /// Cleared by [`Self::take_role_swap`].
     role_swap_pending: bool,
 }
 
@@ -76,11 +74,11 @@ impl AlignTool {
         self.pairs.len() >= MIN_PAIRS_TO_ALIGN
     }
 
-    /// Whether both layers are known, enough for a deviation map.
     pub(crate) fn can_measure(&self) -> bool {
         self.moving.is_some() && self.fixed.is_some()
     }
 
+    /// Name the first eligible layer moving and the second fixed when exactly two are eligible.
     pub(crate) fn imply_pair(&mut self, eligible: &[SceneMeshId]) {
         if !self.armed || self.moving.is_some() || eligible.len() != 2 {
             return;
@@ -90,11 +88,11 @@ impl AlignTool {
         self.implied = true;
     }
 
-    /// Whether the roles are still the arm-time guess.
     pub(crate) fn roles_are_implied(&self) -> bool {
         self.implied
     }
 
+    /// Swap both roles and every pair; false until both roles are named.
     pub(crate) fn swap_roles(&mut self) -> bool {
         if self.moving.is_none() || self.fixed.is_none() {
             return false;
@@ -117,11 +115,17 @@ impl AlignTool {
         }
         let layer = point.layer;
 
+        // A click on a third layer is refused before it can settle or swap the arm-time guess.
+        if let (Some(moving), Some(fixed)) = (self.moving, self.fixed) {
+            if layer != moving && layer != fixed {
+                return ClickOutcome::RefusedThirdLayer;
+            }
+        }
+
         // The first layer touched overrides the arm-time guess.
         if self.implied {
             self.implied = false;
             if self.fixed == Some(layer) {
-                // Report the swap so the application can invalidate the map.
                 self.role_swap_pending = self.swap_roles();
             }
         }
@@ -137,18 +141,15 @@ impl AlignTool {
             return ClickOutcome::MovedPending;
         }
 
-        let Some(fixed) = self.fixed else {
+        if self.fixed.is_none() {
             if layer == moving {
                 self.pending = Some(point);
                 return ClickOutcome::StartedPair;
             }
             self.fixed = Some(layer);
             return self.close_pair(point);
-        };
-
-        if layer != moving && layer != fixed {
-            return ClickOutcome::RefusedThirdLayer;
         }
+
         match self.pending {
             None => {
                 self.pending = Some(point);
@@ -172,7 +173,6 @@ impl AlignTool {
         ClickOutcome::CompletedPair(self.pairs.len() - 1)
     }
 
-    /// Undo one click: the pending point first, then the last pair.
     pub(crate) fn back(&mut self) -> bool {
         if self.pending.take().is_some() {
             return true;
@@ -180,13 +180,13 @@ impl AlignTool {
         self.pairs.pop().is_some()
     }
 
-    /// Drop every point and both layer names; the tool stays armed.
     pub(crate) fn clear(&mut self) {
         self.moving = None;
         self.fixed = None;
         self.pairs.clear();
         self.pending = None;
         self.implied = false;
+        self.role_swap_pending = false;
     }
 
     pub(crate) fn forget_layer(&mut self, layer: SceneMeshId) {

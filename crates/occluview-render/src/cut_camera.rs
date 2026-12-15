@@ -6,7 +6,9 @@ use occluview_core::Aabb;
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 
-/// Orthographic camera along the normal at the bbox center, framed to the section.
+/// Orthographic camera on the cut-away side of `plane`, at the bbox center,
+/// framed to `bbox`; `plane.normal` must be unit length. An empty bbox returns
+/// a fixed camera at `(0, 0, 100)` looking at the origin.
 #[must_use]
 pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     if bbox.is_empty() {
@@ -19,7 +21,6 @@ pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     let center = bbox.center();
     let normal = Vec3::from_array(plane.normal);
 
-    // Half-diagonal bounds the section without projecting corners.
     let half_diag = bbox.half_diagonal().max(1.0);
 
     let eye_standoff = half_diag * 4.0;
@@ -41,7 +42,6 @@ pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     GpuCamera::new(view, proj, Vec3::new(0.4, 0.8, 0.5), eye)
 }
 
-/// World-space up hint: `+Y`, or `+Z` when the normal is near-vertical.
 #[must_use]
 fn slice_up_hint(normal: Vec3) -> Vec3 {
     if normal.dot(Vec3::Y).abs() < 0.9 {
@@ -51,15 +51,14 @@ fn slice_up_hint(normal: Vec3) -> Vec3 {
     }
 }
 
-/// World-space `(right, up)` matching the basis `look_at_mat4` induces along `normal`;
-/// panel offsets are `(right·d, up·d)` in world mm.
+/// World-space `(right, up)` matching `look_at_mat4`; offsets are in mm.
 #[must_use]
 pub fn slice_view_basis(normal: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
     slice_view_basis_with_up(forward, slice_up_hint(forward))
 }
 
-/// In-plane axes from `up_hint` projected into the plane; a degenerate hint falls back.
+/// In-plane axes from `up_hint`; a degenerate hint falls back.
 #[must_use]
 pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
@@ -76,7 +75,7 @@ pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     (right, up)
 }
 
-/// Camera at `focus` framed to `half_extent`; `scene_extent` sizes standoff and far plane.
+/// Camera at `focus` framed to `half_extent`; `scene_extent` sets standoff and far plane.
 #[must_use]
 pub fn cut_view_camera_focused(
     plane: &ClipPlane,
@@ -94,9 +93,7 @@ pub fn cut_view_camera_focused(
     )
 }
 
-/// Orthographic camera at `focus` framed to `half_extent`, with `up_hint` projected
-/// into the plane and a degenerate hint falling back to a world axis. `half_extent`
-/// is floored at 0.1 and `scene_extent` at `half_extent`; both are in millimeters.
+/// Camera at `focus` framed to `half_extent` (min 0.1 mm), `up_hint` in-plane.
 #[must_use]
 pub fn cut_view_camera_focused_with_up(
     plane: &ClipPlane,
@@ -108,7 +105,7 @@ pub fn cut_view_camera_focused_with_up(
     let normal = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
     let half_extent = half_extent.max(0.1);
     let scene_extent = scene_extent.max(half_extent);
-    // Stand off past the whole mesh so the section face is nearest.
+    // Stand off past the mesh so the section face is nearest.
     let back_off = scene_extent * 2.0 + 1.0;
     let eye = focus - normal * back_off;
     let (_, up) = slice_view_basis_with_up(normal, up_hint);
@@ -127,6 +124,8 @@ pub fn cut_view_camera_focused_with_up(
 
 #[cfg(test)]
 mod tests {
+    use glam::Vec3;
+    use occluview_core::Aabb;
     use super::*;
 
     fn unit_bbox() -> Aabb {
@@ -193,5 +192,15 @@ mod tests {
         assert!((up - Vec3::X).length() < 1e-5, "up={up}");
         assert!(right.dot(Vec3::Z).abs() < 1e-5);
         assert!(up.dot(Vec3::Z).abs() < 1e-5);
+    }
+
+    #[test]
+    fn slice_basis_falls_back_when_the_up_hint_is_parallel_to_the_normal() {
+        let (right, up) = slice_view_basis_with_up(Vec3::Z, Vec3::Z);
+        assert!((right.length() - 1.0).abs() < 1e-5, "right={right}");
+        assert!((up.length() - 1.0).abs() < 1e-5, "up={up}");
+        assert!(right.dot(Vec3::Z).abs() < 1e-5);
+        assert!(up.dot(Vec3::Z).abs() < 1e-5);
+        assert!(right.dot(up).abs() < 1e-5);
     }
 }

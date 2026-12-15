@@ -13,8 +13,7 @@ pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 
 /// Shares Cut's disc radius bound.
-const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
-    crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
+const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 = crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
 /// Clamps a requested kerf, in millimeters, to the inclusive range
 /// `MIN_BRIDGE_SPLIT_KERF_MM..=MAX_BRIDGE_SPLIT_KERF_MM`; a non-finite value
@@ -85,7 +84,8 @@ pub(crate) struct BridgeSplitWarmGuard {
 /// Why a preview or warm-up produced no result.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum BridgeSplitToolError {
-    /// The worker stopped, the job was cancelled, the job body panicked, or a worker lock was poisoned.
+    /// The worker stopped, the job was cancelled, the job body panicked, a worker
+    /// lock was poisoned, or the target's warm-up failed.
     WorkerStopped,
     /// The layer transform cannot be used for editing.
     InvalidTransform { reason: String },
@@ -116,16 +116,20 @@ impl From<CoreBridgeSplitError> for BridgeSplitToolError {
 /// Lifecycle of one Bridge Split session.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BridgeSplitMode {
+    /// No session; the disc, preview and failure are cleared.
     #[default]
     Off,
     /// The disc follows the pointer; nothing has been planted.
     Following,
+    /// The disc is placed and a preview for the current generation is in flight.
     PlantedPending,
+    /// The newest preview is ready to apply.
     PlantedReady,
     /// The last preview or warm-up failed; a warm-up failure lasts until `start` or `cancel`.
     Failed,
 }
 
+/// A preview result and the identity of the request that produced it.
 #[derive(Clone, Debug)]
 pub(crate) struct BridgeSplitPreview {
     pub(crate) guard: BridgeSplitGuard,
@@ -194,6 +198,7 @@ impl BridgeSplitSession {
         self.failure.as_ref()
     }
 
+    /// True when a preview for the planted disc is available to apply.
     pub(crate) fn can_apply(&self) -> bool {
         matches!(self.mode, BridgeSplitMode::PlantedReady) && self.preview.is_some()
     }
@@ -258,14 +263,14 @@ impl BridgeSplitSession {
     }
 
     pub(crate) fn set_kerf_mm(&mut self, value: f32) -> Option<BridgeSplitGuard> {
+        if self.warm_failure {
+            return None;
+        }
         let clamped = clamp_bridge_split_kerf_mm(value);
         if self.kerf_mm.to_bits() == clamped.to_bits() {
             return None;
         }
         self.kerf_mm = clamped;
-        if self.warm_failure {
-            return None;
-        }
         if self.planted_or_failed() {
             return self.bump_generation_pending();
         }

@@ -6,23 +6,28 @@ use glam::DVec3;
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// Packed live dab evidence. Native operator diagnostics consume this wire order.
+/// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
+const EDGE_ON_COS: f64 = 0.15;
+
+/// Packed live dab evidence in wire order; the slot layout is frozen.
+/// `words[1]` counts applied dabs, `words[39]` holds [`SCULPT_LIVE_KERNEL`].
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
-    /// Integer counters and flags in the order diagnostics decode them.
+    /// Integer counters and flags in wire order.
     pub words: [u32; Self::WORDS],
-    /// Float measurements in the order diagnostics decode them.
+    /// Float measurements in wire order.
     pub floats: [f32; Self::FLOATS],
 }
 
 impl LiveTrace {
-    /// Length of the fixed integer half of the record.
+    /// Number of integer slots.
     pub const WORDS: usize = 51;
-    /// Length of the fixed float half of the record.
+
+    /// Number of float slots.
     pub const FLOATS: usize = 24;
 }
 
-/// Version stamped into every live trace; bump when brush or remesh changes.
+/// Version written to `words[39]` of each session trace; bump when brush or remesh changes.
 pub const SCULPT_LIVE_KERNEL: u32 = 523;
 
 impl Default for LiveTrace {
@@ -34,57 +39,50 @@ impl Default for LiveTrace {
     }
 }
 
-/// Accumulators for one pointer call: last-dab pose plus call-union counters.
+/// Accumulators for one pointer call: brush parameters, last-dab pose and counters.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct LiveKinematics {
-    pub mode: u32,
-    pub radius: f32,
-    pub strength: f32,
-    /// Always zero; reserved wire slot.
-    pub pre_densify_ops: u32,
-    pub remesh_ops: u32,
-    /// Always zero; reserved wire slot.
-    pub keep_restored: u32,
-    /// Always zero; reserved wire slot.
-    pub keep_candidates: u32,
-    pub weighted: u32,
-    pub proposals: u32,
-    /// `nx/ny/nz` carry the local sheet push direction for Add/Remove.
-    pub local_normal: bool,
-    pub hit_sheet: bool,
-    pub nx: f32,
-    pub ny: f32,
-    pub nz: f32,
-    pub facing: f32,
-    pub amplitude: f32,
-    pub gain: f32,
+    pub(super) mode: u32,
+    pub(super) radius: f32,
+    pub(super) strength: f32,
+    pub(super) pre_densify_ops: u32,
+    pub(super) remesh_ops: u32,
+    pub(super) keep_restored: u32,
+    pub(super) keep_candidates: u32,
+    pub(super) weighted: u32,
+    pub(super) proposals: u32,
+    /// `nx/ny/nz` carry the local sheet push direction for Deposit and Erode.
+    pub(super) local_normal: bool,
+    pub(super) hit_sheet: bool,
+    pub(super) nx: f32,
+    pub(super) ny: f32,
+    pub(super) nz: f32,
+    pub(super) facing: f32,
+    pub(super) amplitude: f32,
+    pub(super) gain: f32,
     /// Sheet-share min, max and mean, as fractions of full share.
-    pub front_min: f32,
-    pub front_max: f32,
-    pub front_mean: f32,
-    pub toward_frac: f32,
-    pub cx: f32,
-    pub cy: f32,
-    pub cz: f32,
-    pub vx: f32,
-    pub vy: f32,
-    pub vz: f32,
-    pub hn_x: f32,
-    pub hn_y: f32,
-    pub hn_z: f32,
-    pub target_mm: f32,
-    pub n_spread_deg: f32,
-    pub flood_mm: f32,
-    pub peak_move_mm: f32,
+    pub(super) front_min: f32,
+    pub(super) front_max: f32,
+    pub(super) front_mean: f32,
+    pub(super) toward_frac: f32,
+    pub(super) cx: f32,
+    pub(super) cy: f32,
+    pub(super) cz: f32,
+    pub(super) vx: f32,
+    pub(super) vy: f32,
+    pub(super) vz: f32,
+    pub(super) hn_x: f32,
+    pub(super) hn_y: f32,
+    pub(super) hn_z: f32,
+    pub(super) target_mm: f32,
+    pub(super) n_spread_deg: f32,
+    pub(super) flood_mm: f32,
+    pub(super) peak_move_mm: f32,
 }
 
 impl SculptSession {
-    /// Build the fixed wire record for one pointer call.
-    /// `before` is the counter snapshot taken at entry; `dabs_in_call` counts the
-    /// applied dabs; the journal arguments count this call's entries.
-    // The wire record keeps every per-call measurement in one call.
+    /// Build the fixed wire record for one pointer call; `before` is the counter snapshot.
     #[expect(clippy::too_many_arguments)]
-    // One fixed-order write per wire slot.
     #[expect(clippy::too_many_lines)]
     pub(super) fn capture_live_trace(
         &self,
@@ -101,7 +99,8 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
-        // Bits 5 and 10 stay clear: the reserved counters that would set them are never written.
+        // Bits 4 and 64 stay clear; 32 and 1024 mirror the reserved zero fields
+        // `pre_densify_ops`, `keep_restored` and `keep_candidates`.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;
@@ -118,7 +117,7 @@ impl SculptSession {
         if kin.keep_candidates > 0 {
             flags |= 32;
         }
-        // Densify and re-triangulate run in one pass, so either sets both bits.
+        // Densify and re-triangulate share a pass, so either sets both bits.
         if kin.remesh_ops > 0 {
             flags |= 128;
             flags |= 256;
@@ -172,7 +171,7 @@ impl SculptSession {
             FootprintAudit::default()
         };
         let (mode, radius, strength) = (kin.mode, kin.radius, kin.strength);
-        // Word 45 is the stroke's measured journal size, not this call's delta.
+        // Word 45 is the stroke's journal total, not this call's delta.
         let journal_bytes = self.stroke_topo_bytes.min(u32::MAX as u64) as u32;
         let facing_code = if kin.facing < 0.0 {
             0
@@ -182,7 +181,7 @@ impl SculptSession {
             1
         };
 
-        // Words 16 and 17 are unused and stay zero; every other slot is fixed.
+        // Words 16 and 17 are reserved and stay zero.
         let mut words = [0u32; LiveTrace::WORDS];
         words[0] = flags;
         words[1] = dabs_in_call;
@@ -197,7 +196,7 @@ impl SculptSession {
         words[10] = delta(after.clamp_zero, before.clamp_zero);
         words[11] = delta(after.clamp_truncated, before.clamp_truncated);
         words[12] = delta(after.gain_scaled_dabs, before.gain_scaled_dabs);
-        // Word 13 is the absolute permille value, not a delta like its neighbors.
+        // Word 13 is absolute permille, not a delta like its neighbors.
         words[13] = after.gain_min_permille;
         words[14] = delta(after.rollback_resets, before.rollback_resets);
         words[15] = delta(after.already_unsafe_dabs, before.already_unsafe_dabs);
@@ -231,7 +230,6 @@ impl SculptSession {
         words[45] = journal_bytes;
         words[46] = facing_code;
         words[47] = (kin.front_mean * 1000.0).round().clamp(0.0, 1000.0) as u32;
-        // Camera-hidden faces stay in the index, so count them here.
         words[48] = audit.camera_back;
         words[49] = audit.camera_edge;
         words[50] = audit.camera_hid;
@@ -271,7 +269,6 @@ impl SculptSession {
         }
         let mut seen: HashSet<u32> = HashSet::default();
         let mut edges: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::default();
-        // Same draw floor Smooth and Add enforce; smaller faces are holes.
         for &group in groups {
             if self
                 .group_retired
@@ -325,7 +322,7 @@ impl SculptSession {
                     let now_cos = post_cam / double_area;
                     if post_cam < 0.0 {
                         out.camera_back += 1;
-                    } else if now_cos.abs() < guards::EDGE_ON_COS {
+                    } else if now_cos.abs() < EDGE_ON_COS {
                         out.camera_edge += 1;
                     }
                     let pre_a = self.pre_group(corners[0]);
@@ -336,8 +333,8 @@ impl SculptSession {
                     if pre_geom > 1e-18 {
                         let pre_cam = -pre_cross.dot(view);
                         let pre_cos = pre_cam / pre_geom;
-                        let hidden_now = post_cam < 0.0 || now_cos.abs() < guards::EDGE_ON_COS;
-                        if pre_cos > guards::EDGE_ON_COS && hidden_now {
+                        let hidden_now = post_cam < 0.0 || now_cos.abs() < EDGE_ON_COS;
+                        if pre_cos > EDGE_ON_COS && hidden_now {
                             out.camera_hid += 1;
                         }
                     }
@@ -373,8 +370,7 @@ struct FootprintAudit {
     smallest_area: f64,
 }
 
-/// Counters start at zero; a run that sees no face reports `max_edge_ratio` 0 and
-/// `smallest_area` +inf, both carried into the wire record unchanged.
+/// Counters start at zero; `smallest_area` starts at infinity.
 impl Default for FootprintAudit {
     fn default() -> Self {
         Self {
@@ -388,5 +384,33 @@ impl Default for FootprintAudit {
             max_edge_ratio: 0.0,
             smallest_area: f64::INFINITY,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_trace_stamps_kernel_version_and_dab_count() {
+        let mut session = SculptSession::new(
+            vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            vec![0, 1, 2],
+        )
+        .expect("valid mesh fixture");
+        session.start_stroke();
+        session.remesh_armed = false;
+        session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+        let result = session.dab_at_ray_visible(
+            DVec3::new(0.2, 0.2, 5.0),
+            -DVec3::Z,
+            1.0,
+            0.5,
+            BrushMode::Deposit,
+            false,
+            SculptRayConstraints::default(),
+        );
+        assert_eq!(result.live.words[1], 1);
+        assert_eq!(result.live.words[39], SCULPT_LIVE_KERNEL);
     }
 }

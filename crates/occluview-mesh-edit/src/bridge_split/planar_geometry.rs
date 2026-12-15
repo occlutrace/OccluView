@@ -1,9 +1,4 @@
-//! Two-dimensional predicates for cut rims projected onto the separator plane.
-//!
-//! All coordinates are millimeters in the projected plane; loops are closed
-//! implicitly (the last vertex joins the first). The quadratic crossing tests use
-//! a pair budget and report exhaustion as a crossing, so a dense rim is refused
-//! instead of stalling.
+//! Two-dimensional predicates for cut rims projected onto the separator plane, in millimeters.
 
 /// Point in the projected separator plane, in millimeters.
 pub(super) type Point2 = [f64; 2];
@@ -21,7 +16,8 @@ pub(super) fn signed_polygon_area(points: &[Point2]) -> f64 {
         * 0.5
 }
 
-/// Even-odd test; a point on an edge or a vertex counts as inside.
+/// Whether `point` lies inside the closed polygon `polygon` or on one of its edges,
+/// by ray casting.
 pub(super) fn point_in_or_on_polygon(point: Point2, polygon: &[Point2]) -> bool {
     let mut inside = false;
     for index in 0..polygon.len() {
@@ -49,11 +45,10 @@ fn point_on_segment(point: Point2, a: Point2, b: Point2) -> bool {
         && ap[0] * (point[0] - b[0]) + ap[1] * (point[1] - b[1]) <= 1.0e-10 * scale * scale
 }
 
-/// Whether two closed rims touch or cross, using the same pair budget as
-/// `loop_self_intersects`; budget exhaustion counts as a crossing.
+/// Whether two closed rims touch or cross; budget exhaustion counts as a crossing.
 pub(super) fn loops_cross(left: &[Point2], right: &[Point2]) -> bool {
     let (left_len, right_len) = (left.len(), right.len());
-    let mut pairs_left = LOOP_SELF_INTERSECTION_PAIR_BUDGET;
+    let mut pairs_left = SEGMENT_PAIR_BUDGET;
     for left_index in 0..left_len {
         let left_start = left[left_index];
         let left_end = left[(left_index + 1) % left_len];
@@ -72,14 +67,13 @@ pub(super) fn loops_cross(left: &[Point2], right: &[Point2]) -> bool {
     false
 }
 
-/// Segment-pair cap for the quadratic crossing tests. Exhaustion counts as a
-/// crossing, so a dense scan is refused instead of stalling.
-const LOOP_SELF_INTERSECTION_PAIR_BUDGET: u64 = 5_000_000;
+/// Maximum segment-pair tests per crossing query; exhaustion counts as a crossing.
+const SEGMENT_PAIR_BUDGET: u64 = 5_000_000;
 
-/// Whether a closed rim crosses itself; adjacent edges that share an endpoint are skipped.
+/// Whether a closed rim crosses itself; adjacent edges are skipped and exhaustion returns true.
 pub(super) fn loop_self_intersects(points: &[Point2]) -> bool {
     let len = points.len();
-    let mut pairs_left = LOOP_SELF_INTERSECTION_PAIR_BUDGET;
+    let mut pairs_left = SEGMENT_PAIR_BUDGET;
     for left_index in 0..len {
         let left_start = points[left_index];
         let left_end = points[(left_index + 1) % len];
@@ -161,5 +155,28 @@ mod tests {
             .collect();
 
         assert!(loop_self_intersects(&dense));
+    }
+
+    #[test]
+    fn non_adjacent_edges_crossing_without_a_shared_vertex_are_detected() {
+        let right = [[0.5, 0.5], [1.5, 0.5], [1.5, 1.5], [0.5, 1.5]];
+        assert!(loops_cross(&SQUARE, &right));
+    }
+
+    #[test]
+    fn self_crossing_bowtie_loop_is_detected() {
+        let bowtie = [[0.0, 0.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0]];
+        assert!(loop_self_intersects(&bowtie));
+    }
+
+    #[test]
+    fn clockwise_loop_has_negative_area() {
+        let clockwise: Vec<[f64; 2]> = SQUARE.iter().rev().copied().collect();
+        assert_eq!(signed_polygon_area(&clockwise), -1.0);
+    }
+
+    #[test]
+    fn outside_point_is_not_inside() {
+        assert!(!point_in_or_on_polygon([1.5, 0.5], &SQUARE));
     }
 }

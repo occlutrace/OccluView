@@ -1,5 +1,6 @@
-use super::*;
 use occluview_core::{Mesh, MeshTexture, Vertex};
+
+use super::*;
 
 #[test]
 fn writes_unit_normals_at_small_and_large_coordinate_scales() {
@@ -182,4 +183,41 @@ fn stl_ignores_non_finite_vertex_normals_and_uvs() {
     )
     .expect("STL writes only a facet normal");
     assert_eq!(bytes.len(), 80 + 4 + 50);
+}
+
+#[test]
+fn a_non_finite_triangle_writes_a_finite_facet_normal() {
+    let mesh = Mesh::new_preserving_sculpt_normals(
+        None,
+        vec![
+            Vertex::at(glam::Vec3::ZERO),
+            Vertex::at(glam::Vec3::new(f32::INFINITY, 1.0, 1.0)),
+            Vertex::at(glam::Vec3::new(1.0, 1.0, 1.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("shape is valid even though a position is not");
+    let mut bytes = Vec::new();
+    let mut report = MeshWriteReport::new(MeshWriteFormat::StlBinary, &mesh);
+    write_mesh(&mut bytes, &mesh, MeshWriteOptions::default(), &mut report)
+        .expect("write a triangle with a non-finite position");
+    let normal: Vec<f32> = bytes[84..96]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .copied()
+        .map(f32::from_le_bytes)
+        .collect();
+    assert_eq!(normal, [0.0, 0.0, 1.0]);
+}
+
+#[test]
+fn an_out_of_range_index_error_names_the_stl_format() {
+    let mesh = occluview_core::test_support::simple_triangle_mesh(Some("sample"))
+        .expect("sample mesh");
+    let error = mesh_vertex_position(&mesh, 3).expect_err("index 3 is outside the mesh");
+    assert!(
+        error.to_string().starts_with("malformed STL at offset 0:"),
+        "the export diagnostic must name the format: {error}"
+    );
 }

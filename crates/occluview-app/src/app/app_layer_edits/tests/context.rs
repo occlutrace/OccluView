@@ -1,15 +1,21 @@
-//! App-level layer-context routing tests: stale requests are refused.
+//! Layer-context routing tests: stale requests, hidden or replaced meshes, and pending Sculpt work are refused.
 
-use super::super::{apply_layer_context_action_with_status, LayerContextAction, LayerContextRequest};
+use std::sync::Arc;
+
+use eframe::egui;
+use glam::Vec3;
+
+use occluview_core::{Mesh, SceneMesh, ScenePickHit};
+
+use crate::app::OccluViewApp;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
+
+use super::super::apply_layer_context_action_with_status;
+use super::commit::commit_scene;
 use super::{
     batch_scene_signature, batch_scene_with_two_layers, request, scene_with_two_triangles,
     select_batch_faces,
 };
-use super::commit::commit_scene;
-use crate::app::{egui, OccluViewApp};
-use glam::Vec3;
-use occluview_core::{Mesh, SceneMesh, ScenePickHit};
-use std::sync::Arc;
 
 #[test]
 fn visible_selection_context_action_refuses_stale_request() {
@@ -64,10 +70,6 @@ fn visible_selection_context_action_refuses_stale_request() {
 
 #[test]
 fn selection_context_refuses_hidden_or_replaced_mesh() {
-    use super::super::apply_layer_context_action_with_status;
-    use crate::app::OccluViewApp;
-    use std::sync::Arc;
-
     for action in [
         LayerContextAction::DeleteSelectedFaces,
         LayerContextAction::CropToSelectedFaces,
@@ -129,10 +131,6 @@ fn selection_context_refuses_hidden_or_replaced_mesh() {
 
 #[test]
 fn layer_context_mesh_edit_waits_for_pending_sculpt() {
-    use super::super::apply_layer_context_action_with_status;
-    use crate::app::OccluViewApp;
-    use std::sync::Arc;
-
     let mut scene = commit_scene().expect("valid scene");
     let before = scene.meshes()[0].mesh.clone();
     let request = LayerContextRequest {

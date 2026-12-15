@@ -1,9 +1,10 @@
-use super::*;
-use crate::MeshWriteFormat;
-use crate::write::MeshWriteWarning;
-use occluview_core::test_support::colored_uv_triangle_mesh;
-use occluview_core::{MeshTexture, Vertex};
 use std::str;
+
+use occluview_core::test_support::colored_uv_triangle_mesh;
+use occluview_core::{Mesh, MeshTexture, Vertex};
+
+use crate::write::{MeshWriteFormat, MeshWriteWarning};
+use super::*;
 
 fn sample_triangle_mesh() -> Mesh {
     let mut mesh = Mesh::new(
@@ -260,6 +261,31 @@ fn obj_omits_normals_and_coordinates_when_the_options_exclude_them() {
         written.warnings.contains(&MeshWriteWarning::UvsNotWritten),
         "the dropped coordinates are reported: {:?}",
         written.warnings
+    );
+}
+
+#[test]
+fn obj_omits_only_normals_when_the_options_exclude_them() {
+    let mut mesh = sample_triangle_mesh();
+    mesh.clear_texture();
+    let options = MeshWriteOptions {
+        include_normals: false,
+        ..MeshWriteOptions::default()
+    };
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
+        .expect("write obj");
+    assert!(
+        written.warnings.is_empty(),
+        "nothing was lost: {:?}",
+        written.warnings
+    );
+    let text = str::from_utf8(&bytes).expect("obj text");
+    assert!(!text.contains("vn "), "no normals are written:\n{text}");
+    assert!(text.contains("vt 0 1"), "coordinates are written:\n{text}");
+    assert!(
+        text.contains("f 1/1 2/2 3/3"),
+        "faces reference positions and coordinates:\n{text}"
     );
 }
 

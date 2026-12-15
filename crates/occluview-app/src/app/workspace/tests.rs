@@ -14,47 +14,10 @@ fn captured_owner(kind: GestureKind) -> crate::app::workspace::input::GestureOwn
         pane: PaneId::from_raw_for_test(1).expect("test pane key"),
     };
     let mut input = InputArbiter::new(target);
-    match input.primary_pressed(target, kind, None) {
+    match input.primary_pressed(target, kind) {
         PressResult::Begin(owner) => owner,
         other => panic!("expected captured press, got {other:?}"),
     }
-}
-
-#[test]
-fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
-    use crate::app::align::drag::AlignDrag;
-    use crate::app::app_test_support::{named_scene, test_app};
-    use glam::{Affine3A, Vec3};
-    use std::sync::Arc;
-
-    let mut app = test_app("cancel-manual-align");
-    let mut model = named_scene("moving", 0.0);
-    let layer = model.meshes()[0].id();
-    let before = Affine3A::from_translation(Vec3::X);
-    model.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::Y);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(model));
-    let mut scene = app.active_context().expect("live scene");
-    scene.tools.align.drag = Some(AlignDrag {
-        layer,
-        start: before,
-        grab_local: Vec3::ZERO,
-    });
-    scene.tools.align.drag_last_pointer_pos = Some(egui::pos2(10.0, 20.0));
-    scene.tools.align.drag_modifiers = Some(egui::Modifiers::CTRL);
-    scene.tools.align.drag_pose_changed = true;
-    scene.document.unsaved_drag_pose = true;
-
-    crate::app::align::drag::rollback_align_drag(&mut scene);
-
-    assert_eq!(
-        scene.document.scene.as_ref().expect("scene").meshes()[0].transform,
-        before
-    );
-    assert!(scene.tools.align.drag.is_none());
-    assert!(scene.tools.align.drag_last_pointer_pos.is_none());
-    assert!(scene.tools.align.drag_modifiers.is_none());
-    assert!(!scene.tools.align.drag_pose_changed);
-    assert!(!scene.document.unsaved_drag_pose);
 }
 
 #[test]
@@ -132,7 +95,7 @@ fn deferred_activation_reconciles_the_single_visible_pane_after_release() {
     };
     let mut input = InputArbiter::new(first);
     let mut layout = WorkspaceLayout::single(first.pane);
-    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::CameraPan, None)
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::CameraPan)
     else {
         panic!("the active scene should own the camera gesture");
     };

@@ -1,12 +1,7 @@
-//! Rigid fitting from clicked surface point pairs.
+//! Rigid fitting from clicked surface point pairs; lengths in millimeters.
 //!
-//! Three or more pairs are fitted with Horn's quaternion method and trimmed one
-//! outlier at a time, never below three. Two pairs need one normal per point: the
-//! segment supplies the rotation axis and the normals fix the roll. Counts,
-//! finiteness, scale ratio, collinearity and overlap are checked before a pose is
-//! returned, and a reflection is never produced.
-//!
-//! All lengths are in millimeters.
+//! Three or more pairs use Horn's method, trimming one outlier at a time, never below three;
+//! two pairs need one normal per point. A reflection is never produced.
 
 use glam::{DMat3, DQuat, DVec3};
 
@@ -19,22 +14,22 @@ const MIN_PAIRS: usize = 2;
 /// Resource cap on manual-fit pairs, not a geometric test.
 pub const MAX_PAIRS: usize = 128;
 
-/// Perpendicular spread share; one of the two conditions a click set must clear
-/// to count as non-collinear, the other being [`MIN_OFF_LINE_SPREAD_MM`].
+/// Click sets at or below this perpendicular share, or below the off-line RMS floor, are degenerate.
 const COLLINEAR_FRACTION: f64 = 1e-6;
 
-/// Smallest off-line RMS spread, in millimeters, for a non-collinear click set.
+/// Smallest accepted off-line RMS spread for a non-collinear click set, in millimeters.
 const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
 /// Inclusive lower bound of the accepted fixed-to-moving pair distance ratio.
 const UNIT_RATIO_LOW: f64 = 0.5;
+
 /// Inclusive upper bound of the accepted fixed-to-moving pair distance ratio.
 const UNIT_RATIO_HIGH: f64 = 2.0;
 
 /// A pair is dropped only when its miss exceeds this multiple of the rest RMS.
 const TRIM_RMS_FACTOR: f64 = 3.0;
 
-/// A pair is never an outlier at or below this miss, in millimeters.
+/// A pair is dropped only when its miss exceeds this floor, in millimeters.
 const TRIM_FLOOR_MM: f64 = 0.05;
 
 /// Absolute cosine at or above which a clicked normal counts as along the segment.
@@ -43,10 +38,10 @@ const NORMAL_ALONG_SEGMENT_LIMIT: f64 = 0.99;
 /// Lower bound on the largest accepted center separation, in millimeters.
 const MIN_OVERLAP_MM: f64 = 1.0;
 
-/// Component share at or above which the click direction marks a world axis as weak.
+/// Absolute cosine at or above which the dominant click direction marks a world axis weak.
 const WEAK_AXIS_SHARE: f64 = 0.5;
 
-/// Fixed power-iteration count for the dominant click direction.
+/// Maximum power-iteration count for the dominant click direction.
 const POWER_ITERATIONS: usize = 32;
 
 /// A successful fit with its diagnostics.
@@ -99,17 +94,16 @@ pub enum FitRejection {
         /// Upper median fixed pair distance over upper median moving pair distance.
         ratio: f64,
     },
-    /// Transformed bounds are farther apart than the overlap guard accepts.
+    /// Posed moving and fixed centers are farther apart than the overlap guard accepts.
     Apart {
         /// Center-to-center separation, in mm.
         separation: f64,
         /// Largest accepted center separation, in millimeters.
         allowed: f64,
     },
-    /// Input or computed pose is not finite.
+    /// Input or a computed value is not finite, or a bound diagonal is negative.
     NonFinite,
-    /// A clicked normal in a two-pair fit ends up at or beyond perpendicular to
-    /// its fitted image; the two roll estimates are averaged below that angle.
+    /// A clicked moving normal ends up at or beyond perpendicular to its fixed counterpart.
     Inconsistent {
         /// Implied lateral displacement, in mm.
         error_mm: f64,
@@ -121,11 +115,8 @@ const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
     weak_axes: [true, true, true],
 };
 
-/// Overlap guard: the moving center and diagonal are in the moving mesh's frame;
-/// the fixed center and diagonal are in the fixed mesh's frame.
-///
-/// [`fit_pairs`] requires finite centers and finite, non-negative diagonals; a
-/// negative or non-finite value is refused as [`FitRejection::NonFinite`].
+/// Bounding-box overlap guard; each center and diagonal is in its own mesh's frame.
+/// [`fit_pairs`] refuses non-finite centers and negative or non-finite diagonals.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FitBounds {
     /// Bounding-box center of the moving mesh, in millimeters.
@@ -139,8 +130,8 @@ pub struct FitBounds {
 }
 
 impl FitBounds {
-    /// Center separation and the largest accepted value, when the fit leaves the
-    /// bounds apart; `Err(FitRejection::NonFinite)` when either value is uncomputable.
+    /// Separation and the largest accepted value when the pose leaves the bounds apart;
+    /// `Err(NonFinite)` when either is uncomputable.
     fn overlap_violation(&self, rigid: &Rigid) -> Result<Option<(f64, f64)>, FitRejection> {
         let separation = (rigid.apply(self.moving_center) - self.fixed_center).length();
         #[expect(
@@ -156,16 +147,12 @@ impl FitBounds {
     }
 }
 
-/// Fits `moving` onto `fixed` and returns the pose with its diagnostics.
-///
-/// `normals` supplies one clicked normal per point and is read only when exactly
-/// two pairs are given; for three or more pairs it is ignored apart from the
-/// [`MAX_PAIRS`] count check. A count above [`MAX_PAIRS`] in any argument is
-/// refused before pairing and numeric checks.
+/// Fits `moving` onto `fixed`; points and bounds are in millimeters. `normals` is
+/// `(moving, fixed)` clicked normals, used only for exactly two pairs, and any
+/// argument above [`MAX_PAIRS`] is refused before pairing or numeric checks.
 ///
 /// # Errors
-/// Returns [`FitRejection`] when counts, pairing, finiteness, unit scale,
-/// collinearity, clicked normals, or overlap fail validation.
+/// Returned when count, pairing, finiteness, unit scale, collinearity, normal, or overlap checks fail.
 pub fn fit_pairs(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -249,7 +236,10 @@ fn complete_fit(
             allowed,
         });
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a click set has at most MAX_PAIRS pairs"
+    )]
     let count = residuals.len().max(1) as f64;
     let sum_squares: f64 = residuals.iter().map(|value| value * value).sum();
     let max_pair_err = residuals.iter().copied().fold(0.0, f64::max);
@@ -289,9 +279,7 @@ fn horn_fit(
     ))
 }
 
-/// `None` when the click set clears both the perpendicular spread share and the
-/// minimum off-line RMS; otherwise rotation about the click line is
-/// undetermined and the refusal reports the weak axes.
+/// `None` when the clicks are non-collinear; otherwise the refusal names the weak axes.
 fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<FitRejection> {
     let mut spread = DMat3::ZERO;
     let mut total = 0.0f64;
@@ -315,7 +303,10 @@ fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<
                 .length_squared()
         })
         .sum();
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a click set has at most MAX_PAIRS pairs"
+    )]
     let off_line_rms = (perpendicular / keep.len().max(1) as f64).sqrt();
     if perpendicular > total * COLLINEAR_FRACTION && off_line_rms >= MIN_OFF_LINE_SPREAD_MM {
         return None;
@@ -430,7 +421,10 @@ fn centroid(points: &[DVec3], keep: &[usize]) -> DVec3 {
     let sum = keep
         .iter()
         .fold(DVec3::ZERO, |total, &index| total + points[index]);
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a click set has at most MAX_PAIRS pairs"
+    )]
     let count = keep.len() as f64;
     sum / count
 }
@@ -445,8 +439,8 @@ fn residuals_of(rigid: &Rigid, moving: &[DVec3], fixed: &[DVec3], keep: &[usize]
         .collect()
 }
 
-/// Position within `keep` of the pair whose removal leaves the smallest rest
-/// RMS, when its own miss exceeds the outlier floor and three times that RMS.
+/// Position in `keep` of the outlier whose removal leaves the smallest rest RMS,
+/// when its miss clears the floor and three times that RMS.
 fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<usize> {
     let mut best: Option<(usize, f64, f64)> = None;
     for position in 0..keep.len() {
@@ -460,7 +454,10 @@ fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<us
             continue;
         };
         let residuals = residuals_of(&rigid, moving, fixed, &rest);
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a click set has at most MAX_PAIRS pairs"
+        )]
         let rest_rms = (residuals.iter().map(|value| value * value).sum::<f64>()
             / residuals.len() as f64)
             .sqrt();
@@ -492,8 +489,7 @@ fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     upper_median(&mut fixed_gaps) / moving_median
 }
 
-/// Upper median: the middle value, or the upper middle for an even count.
-/// Returns 0.0 for an empty slice.
+/// Upper median: the middle value, or the upper middle for an even count; 0.0 when empty.
 fn upper_median(values: &mut [f64]) -> f64 {
     if values.is_empty() {
         return 0.0;

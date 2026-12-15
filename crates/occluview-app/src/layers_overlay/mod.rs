@@ -5,22 +5,24 @@ mod menu;
 mod row;
 mod scene_menu;
 
+use std::path::PathBuf;
+
+use eframe::egui;
+use occluview_core::{Scene, SceneMeshId};
+
 use crate::layer_actions::LayerContextRequest;
 use crate::ui::ui_theme;
+
 pub(crate) use color::color32_from_tint;
-use eframe::egui;
+use label::layer_hover_text;
+pub(crate) use label::{ascii_layer_stem, layer_label};
+use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
 pub(crate) use layout::{
     layer_overlay_desired_height, layer_overlay_rect, LAYER_OVERLAY_BOTTOM_RESERVE_PX,
     LAYER_OVERLAY_TOP_OFFSET_PX,
 };
-use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
-use occluview_core::{Scene, SceneMeshId};
-use row::{show_layer_row, LayerRowIds, LayerRowView};
-use std::path::PathBuf;
-
-use label::layer_hover_text;
-pub(crate) use label::{ascii_layer_stem, layer_label};
 pub(crate) use menu::{show_layer_context_menu, LayerMenuTarget};
+use row::{show_layer_row, LayerRowIds, LayerRowView};
 pub(crate) use row::LayerRowChange;
 pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 
@@ -29,21 +31,25 @@ const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 /// Fixed width shared by the layer and scene context menus.
 pub(super) const CONTEXT_MENU_WIDTH: f32 = 244.0;
 
+fn layer_list_collapsing_state(ctx: &egui::Context) -> egui::collapsing_header::CollapsingState {
+    egui::collapsing_header::CollapsingState::load_with_default_open(
+        ctx,
+        egui::Id::new(LAYER_LIST_COLLAPSING_ID),
+        true,
+    )
+}
+
 /// Layers panel rect, following its saved collapsed state.
 pub(crate) fn current_panel_rect(
     ctx: &egui::Context,
     viewport_rect: egui::Rect,
     layer_count: usize,
 ) -> egui::Rect {
-    let expanded = egui::collapsing_header::CollapsingState::load_with_default_open(
-        ctx,
-        egui::Id::new(LAYER_LIST_COLLAPSING_ID),
-        true,
-    )
-    .is_open();
+    let expanded = layer_list_collapsing_state(ctx).is_open();
     layout::layer_overlay_rect_for_state(viewport_rect, layer_count, expanded)
 }
 
+/// Row edits and scene actions collected from one panel pass, for the owner to apply after drawing.
 #[derive(Default)]
 pub(crate) struct LayerOverlayChanges {
     pub(crate) context_request: Option<LayerContextRequest>,
@@ -64,13 +70,17 @@ pub(crate) struct LayerSceneTab<'a> {
     pub(crate) name: &'a str,
 }
 
+/// Scene tabs and the active scene, supplied by the workspace owner.
 #[derive(Clone, Copy)]
 pub(crate) struct LayerSceneTabs<'a> {
     pub(crate) scenes: &'a [LayerSceneTab<'a>],
     pub(crate) active_scene_id: u64,
+    /// Whether a new scene can be created; the footer shows its button.
     pub(crate) can_create: bool,
 }
 
+/// Action requested by the scene-tab footer or a layer row's context menu:
+/// activate, close, create, or move a layer into a scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerOverlaySceneAction {
     Activate(u64),
@@ -103,6 +113,8 @@ pub(crate) struct LayerContactRows<'a> {
     pub(crate) readable: &'a [bool],
 }
 
+/// Draw the Layers panel, its row list, and the scene footer; returns the
+/// collected edits and actions without changing the scene.
 #[expect(clippy::too_many_arguments)]
 #[allow(clippy::too_many_lines)]
 pub(crate) fn show_panel(
@@ -125,12 +137,7 @@ pub(crate) fn show_panel(
     let mut scene_tab_rects = Vec::new();
     let mut scene_create_rect = None;
 
-    let collapsing_id = egui::Id::new(LAYER_LIST_COLLAPSING_ID);
-    let collapsing_state = egui::collapsing_header::CollapsingState::load_with_default_open(
-        ui.ctx(),
-        collapsing_id,
-        true,
-    );
+    let collapsing_state = layer_list_collapsing_state(ui.ctx());
     let expanded = collapsing_state.is_open();
     let overlay_rect = layout::layer_overlay_rect_for_state(viewport_rect, layer_count, expanded);
     ui.scope_builder(egui::UiBuilder::new().max_rect(overlay_rect), |ui| {
@@ -316,7 +323,7 @@ fn show_scene_footer(
         }
     });
 
-    // Exact button rects let the app resolve drag destinations in the same frame.
+    // Button rects from this pass let the app resolve drag destinations in the same frame.
     changes
 }
 

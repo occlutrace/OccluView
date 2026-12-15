@@ -1,4 +1,24 @@
+use super::super::whole_mesh::apply_layer_mesh_edit;
 use super::*;
+
+fn select_face_at(
+    scene: &Scene,
+    edit_mode: &mut EditModeController,
+    triangle_index: usize,
+    point: Vec3,
+) {
+    let layer_id = scene.meshes()[0].id();
+    assert!(edit_mode.select_face_hit(
+        scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id,
+            triangle_index,
+            point,
+            distance: 10.0,
+        },
+    ));
+}
 
 #[test]
 fn mesh_edit_layer_action_replaces_geometry_and_preserves_layer_material() {
@@ -12,7 +32,7 @@ fn mesh_edit_layer_action_replaces_geometry_and_preserves_layer_material() {
     let before_indices = scene.meshes()[0].mesh.indices().to_vec();
 
     let action = request(&scene, 0, LayerContextAction::InvertNormals);
-    let apply = apply_layer_mesh_edit_action(&mut scene, action, None);
+    let apply = apply_layer_mesh_edit(&mut scene, action, None);
     assert!(apply.is_ok(), "invert-normals action should succeed");
     let Ok((apply, _report)) = apply else {
         panic!("required test setup or expected result was missing");
@@ -40,7 +60,7 @@ fn mesh_edit_layer_action_rejects_point_cloud_without_mutating_scene() {
     )));
 
     let action = request(&scene, 0, LayerContextAction::InvertNormals);
-    let err = apply_layer_mesh_edit_action(&mut scene, action, None);
+    let err = apply_layer_mesh_edit(&mut scene, action, None);
     assert!(err.is_err(), "point cloud edit should be rejected");
     let Err(err) = err else {
         panic!("required test setup or expected result was missing");
@@ -58,7 +78,7 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     let before_triangle_count = scene.meshes()[0].mesh.triangle_count();
 
-    let apply = apply_layer_mesh_edit_action(
+    let apply = apply_layer_mesh_edit(
         &mut scene,
         LayerContextRequest {
             index: 0,
@@ -103,7 +123,7 @@ fn undo_leaves_the_restored_layer_with_a_cached_bounding_box() {
     else {
         panic!("required test setup or expected result was missing");
     };
-    let apply = apply_layer_mesh_edit_action(&mut scene, request, None);
+    let apply = apply_layer_mesh_edit(&mut scene, request, None);
     assert!(apply.is_ok(), "mesh edit should succeed");
     let _ = edit_mode.finish_layer_edit_success(token);
 
@@ -137,7 +157,7 @@ fn undo_layer_mesh_edit_restores_geometry_and_keeps_current_display_state() {
         panic!("required test setup or expected result was missing");
     };
 
-    let apply = apply_layer_mesh_edit_action(&mut scene, request, None);
+    let apply = apply_layer_mesh_edit(&mut scene, request, None);
     assert!(apply.is_ok(), "mesh edit should succeed");
     let Ok((apply, _report)) = apply else {
         panic!("required test setup or expected result was missing");
@@ -219,16 +239,7 @@ fn selected_face_mesh_edit_deletes_selection_and_records_undo() {
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let before_transform = scene.meshes()[0].transform;
     let before_tint = scene.meshes()[0].tint;
@@ -302,18 +313,20 @@ fn whole_mesh_layer_noop_discards_snapshot_and_stays_clean() {
     let Some(token) = edit_mode.begin_layer_edit(&layer, EditModeCommand::CloseHoles) else {
         panic!("required test setup or expected result was missing");
     };
-    let apply = apply_layer_mesh_edit_action(&mut scene, request, None);
+    let selection = FaceSelection::new(vec![true; scene.meshes()[0].mesh.triangle_count()]);
+    let apply = apply_layer_mesh_edit(&mut scene, request, Some(&selection));
     assert!(
         apply.is_ok(),
         "closing holes on a watertight mesh must not error"
     );
-    let Ok((apply, _report)) = apply else {
+    let Ok((apply, report)) = apply else {
         panic!("required test setup or expected result was missing");
     };
+    assert!(report.is_some(), "a content no-op still returns the report");
 
     assert!(!apply.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
-    let _ = edit_mode.finish_layer_edit_noop(token);
+    let _ = edit_mode.finish_edit_noop(token);
     assert_eq!(edit_mode.undo_layer_id(), None);
     assert!(!edit_mode.is_dirty());
 }
@@ -325,16 +338,7 @@ fn selected_face_mesh_edit_crops_to_selection_and_ignores_stale_layer() {
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     let stale = apply_selection_action(
@@ -376,16 +380,7 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let before_transform = scene.meshes()[0].transform;
     let before_tint = scene.meshes()[0].tint;
@@ -445,16 +440,7 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 1,
-            point: Vec3::new(2.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
+    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
     let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
@@ -503,17 +489,8 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     };
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    assert!(edit_mode.select_face_hit(
-        &scene,
-        ScenePickHit {
-            layer_index: 0,
-            layer_id,
-            triangle_index: 0,
-            point: Vec3::new(0.25, 0.25, 0.0),
-            distance: 10.0,
-        },
-    ));
-    // Plain click accumulates into the highlight (dental CAD convention).
+    select_face_at(&scene, &mut edit_mode, 0, Vec3::new(0.25, 0.25, 0.0));
+    // A plain click adds to the highlight instead of replacing it;
     assert!(edit_mode.select_face_hit_with_mode(
         &scene,
         ScenePickHit {
@@ -570,4 +547,25 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     assert_eq!(scene.meshes().len(), 1);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 3);
     assert_eq!(scene.meshes()[0].id(), layer_id);
+}
+
+#[test]
+fn non_face_edit_action_errors_instead_of_aborting() {
+    use super::super::selection_ops::run_face_edit;
+    use occluview_core::CoreError;
+
+    let Ok(mesh) = Mesh::new(
+        Some("m".into()),
+        vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    ) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let selection = FaceSelection::new(vec![true]);
+
+    let result = run_face_edit(&mesh, &selection, LayerContextAction::NextTint);
+    assert!(
+        matches!(result, Err(CoreError::Geometry(_))),
+        "non-face-edit action should return an error, got {result:?}"
+    );
 }

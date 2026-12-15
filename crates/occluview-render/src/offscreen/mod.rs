@@ -1,21 +1,18 @@
 //! Headless render-to-texture for the thumbnail worker, preview pane and app
 //! fallback viewport.
 //!
-//! `Offscreen` owns a `Renderer` and the fallback bind groups. Each render call
-//! clears the target, draws and copies it into a mapped buffer. The returned
-//! pixels are RGBA8, four bytes per pixel, row-major from the top row, with the
-//! 256-byte row padding removed. Construction either probes hardware or forces
-//! the software fallback, and the `_with_deadline` methods bound the render and
-//! readback with a [`RenderDeadline`].
+//! Pixels come back as RGBA8, top row first, with the row padding removed. The
+//! `_with_deadline` methods bound the render and readback with a [`RenderDeadline`].
 
 use glam::Vec3;
 use occluview_core::{MeshBuilder, Vertex};
 
 use crate::camera::GpuCamera;
-use crate::contact_texture::{inert_field_texture, white_base};
+use crate::contact_texture::inert_field_texture;
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::pipeline::Renderer;
+use crate::texture::white_base;
 
 mod adapter;
 mod deadline;
@@ -36,12 +33,12 @@ pub use scene_types::{
     SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
 };
 
-/// Render-to-texture context with a renderer and cached bind groups.
+/// Render-to-texture context with cached bind groups.
 pub struct Offscreen {
     renderer: Renderer,
     adapter_result: AdapterResult,
     mesh_bind_group: wgpu::BindGroup,
-    /// Cached group-2 fallback: white 1x1 base, its sampler and the inert contact-field texel.
+    /// Cached group-2 fallback: white 1x1 base, sampler, inert contact-field texel.
     texture_bind_group: wgpu::BindGroup,
 }
 
@@ -57,21 +54,16 @@ impl Offscreen {
     }
 
     /// Create a headless renderer on the forced fallback adapter.
-    ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::NoAdapter`] when no fallback adapter is available and
-    /// [`RenderError::Surface`] when the device or pipelines cannot be created.
+    /// [`RenderError::NoAdapter`] with no fallback adapter, [`RenderError::Surface`] if setup fails.
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
     }
 
     /// Create a renderer that probes hardware first and falls back when it cannot draw.
-    ///
     /// # Errors
-    ///
-    /// Returns an error when neither a hardware adapter nor the fallback adapter can be initialized.
+    /// When neither the hardware nor the fallback adapter can be initialized.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
         Self::new_with_adapter_policy(
             AdapterPolicy::HardwareThenFallback,
@@ -81,10 +73,8 @@ impl Offscreen {
     }
 
     /// Create a renderer under the caller's adapter policy.
-    ///
     /// # Errors
-    ///
-    /// Returns an error when the deadline has passed or no adapter satisfying `policy` can be initialized.
+    /// When the deadline has passed or no adapter satisfying `policy` can be initialized.
     pub async fn new_with_adapter_policy(
         policy: AdapterPolicy,
         deadline: RenderDeadline,
@@ -144,8 +134,7 @@ impl Offscreen {
         }
     }
 
-    /// Render a 16x16 thumbnail of a known triangle and report whether any pixel
-    /// is non-transparent. Returns `false` when the render fails.
+    /// Render a 16x16 probe triangle; `false` when the render fails or no pixel is opaque.
     #[must_use]
     pub async fn can_draw_with_deadline(&self, deadline: RenderDeadline) -> bool {
         let mut builder = MeshBuilder::new();
@@ -171,19 +160,19 @@ impl Offscreen {
             .is_ok_and(|pixels| pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0))
     }
 
-    /// Render the probe triangle with an unbounded deadline and report the result.
+    /// Render the probe triangle with an unbounded deadline.
     #[must_use]
     pub async fn can_draw(&self) -> bool {
         self.can_draw_with_deadline(RenderDeadline::unbounded())
             .await
     }
 
-    /// Borrow the underlying renderer.
+    /// Borrow the renderer for direct uploads and device queries.
     pub fn renderer(&self) -> &Renderer {
         &self.renderer
     }
 
-    /// Adapter selected when this renderer was created.
+    /// Adapter this renderer was created with.
     #[must_use]
     pub const fn adapter_result(&self) -> AdapterResult {
         self.adapter_result
@@ -196,8 +185,7 @@ impl Offscreen {
     }
 }
 
-/// Group-2 bind group: white base, sampler, and inert contact-field texel.
-/// The layout declares all three bindings, so binding 2 is always present.
+/// Fallback group-2 bind group; the layout requires all three bindings.
 fn make_fallback_texture_bind_group(
     device: &wgpu::Device,
     queue: &wgpu::Queue,

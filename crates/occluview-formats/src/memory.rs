@@ -1,12 +1,9 @@
-//! Import memory estimates shared by direct readers and scene loading.
-
 use crate::error::FormatError;
 use crate::probe::FormatKind;
 
 /// Maximum estimated bytes for a scene and its active import (2 GiB).
 pub const SCENE_IMPORT_MEMORY_BUDGET_BYTES: u64 = 2 << 30;
 
-/// Peak bytes for one input file, excluding companions ([`estimate_companion_peak_bytes`]).
 pub(crate) fn estimate_file_peak_bytes(
     kind: FormatKind,
     bytes: &[u8],
@@ -37,7 +34,6 @@ pub(crate) fn estimate_file_peak_bytes(
 }
 
 pub(crate) fn estimate_companion_peak_bytes(kind: FormatKind, _bytes: &[u8]) -> u64 {
-    // OBJ and PLY can decode an image no header mentions.
     if matches!(kind, FormatKind::Obj | FormatKind::Ply) {
         crate::companions::MAX_COMPANION_IMAGE_BYTES
             .saturating_add(crate::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2))
@@ -63,7 +59,10 @@ pub(crate) fn check_scene_estimate(estimated_bytes: u64) -> Result<(), FormatErr
 fn may_decode_texture(kind: FormatKind, bytes: &[u8]) -> bool {
     match kind {
         FormatKind::Stl | FormatKind::Off | FormatKind::Threemf | FormatKind::Obj => false,
-        FormatKind::Ply => contains(bytes, b"OccluViewTexture") && crate::ply::may_have_uvs(bytes),
+        FormatKind::Ply => {
+            contains_ignore_ascii_case(bytes, b"OccluViewTexture")
+                && crate::ply::may_have_uvs(bytes)
+        }
         FormatKind::Gltf => {
             let Ok((json, _)) = crate::gltf::glb::split(bytes) else {
                 return false;
@@ -75,6 +74,13 @@ fn may_decode_texture(kind: FormatKind, bytes: &[u8]) -> bool {
 
 fn contains(bytes: &[u8], needle: &[u8]) -> bool {
     bytes.windows(needle.len()).any(|window| window == needle)
+}
+
+fn contains_ignore_ascii_case(bytes: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty()
+        && bytes
+            .windows(needle.len())
+            .any(|window| window.eq_ignore_ascii_case(needle))
 }
 
 fn contains_any(bytes: &[u8], needles: &[&[u8]]) -> bool {
@@ -125,5 +131,16 @@ mod tests {
             reserve
         );
         assert_eq!(estimate_companion_peak_bytes(FormatKind::Stl, ply), 0);
+    }
+
+    #[test]
+    fn embedded_texture_comment_case_does_not_change_the_ply_estimate() {
+        let lower = b"ply\nformat ascii 1.0\ncomment occluviewtextureformat png\ncomment occluviewtexturebase64 QUJD\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty float s\nproperty float t\nend_header\n0 0 0 0 0\n";
+        let upper = b"ply\nformat ascii 1.0\ncomment OccluViewTextureFormat png\ncomment OccluViewTextureBase64 QUJD\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty float s\nproperty float t\nend_header\n0 0 0 0 0\n";
+        assert_eq!(
+            estimate_file_peak_bytes(FormatKind::Ply, lower, 0).expect("lowercase estimate"),
+            estimate_file_peak_bytes(FormatKind::Ply, upper, 0).expect("uppercase estimate"),
+            "comment keys are case-insensitive, so both headers need the texture reserve"
+        );
     }
 }

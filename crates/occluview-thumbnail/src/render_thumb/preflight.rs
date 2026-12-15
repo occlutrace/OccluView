@@ -8,7 +8,6 @@ use crate::ThumbnailError;
 use super::cache::{self, ThumbnailFileCacheKey, ThumbnailFileMetadata, ThumbnailStreamCacheKey};
 use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
 
-/// Preflight result for a path: the metadata snapshot and the cache key derived from it.
 #[derive(Debug)]
 pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
     pub(in crate::render_thumb) metadata: ThumbnailFileMetadata,
@@ -18,19 +17,15 @@ pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
 /// Why a path cannot be rendered.
 #[derive(Debug)]
 pub(in crate::render_thumb) enum FileThumbnailPreflightError {
-    /// Extension is not a format this build opens.
     UnsupportedExtension,
-    /// The stat call failed and wrapped its error.
     Metadata(ThumbnailError),
     /// A directory, pipe, or device; opening a pipe blocks forever.
     NotAFile,
-    /// Length is above the file cap.
     Oversize {
         byte_len: usize,
     },
 }
 
-/// Preflight result for a stream: the detected kind and the content key.
 #[derive(Debug)]
 pub(in crate::render_thumb) struct StreamThumbnailRenderPlan {
     pub(in crate::render_thumb) kind: FormatKind,
@@ -40,14 +35,11 @@ pub(in crate::render_thumb) struct StreamThumbnailRenderPlan {
 /// Why a stream cannot be rendered.
 #[derive(Debug)]
 pub(in crate::render_thumb) enum StreamThumbnailPreflightError {
-    /// Length is above the input cap.
     Oversize { byte_len: usize },
-    /// Format inference failed.
     Format(FormatError),
 }
 
-/// True when `path`'s extension, compared ASCII case-insensitively, is in
-/// [`crate::SUPPORTED_EXTENSIONS`].
+/// Whether `path`'s extension is in [`crate::SUPPORTED_EXTENSIONS`], ASCII case-insensitively.
 pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
@@ -59,8 +51,8 @@ pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Pat
         })
 }
 
-/// Gate a file for the worker: registered extension, regular file, and at most
-/// `MAX_THUMBNAIL_FILE_BYTES` (the cap itself is accepted); keys come from the snapshot.
+/// Gate a file: supported extension, regular file, at most `MAX_THUMBNAIL_FILE_BYTES`;
+/// the cache key comes from the snapshot.
 pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     path: &Path,
 ) -> Result<FileThumbnailRenderPlan, FileThumbnailPreflightError> {
@@ -85,8 +77,7 @@ pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     })
 }
 
-/// Gate stream bytes: at most `MAX_THUMBNAIL_INPUT_BYTES` before format inference; an
-/// inference failure is a deterministic `Format` verdict.
+/// Gate stream bytes at `MAX_THUMBNAIL_INPUT_BYTES` before format inference.
 pub(in crate::render_thumb) fn prepare_stream_thumbnail_render(
     extension: Option<&str>,
     bytes: &[u8],

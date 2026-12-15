@@ -1,17 +1,20 @@
-//! Workspace commands and document lifetime transitions.
+//! Workspace commands, document lifetime transitions, and the Scenes toolbar menu.
+
+use eframe::egui;
+use occluview_core::SceneMeshId;
 
 use super::guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
-use super::mesh_edit::export::SaveEditedLayersOutcome;
+use super::layer_export::SaveEditedLayersOutcome;
 use super::workspace::commands::{LayerIds, SplitSide, TransferDestination, WorkspaceCommand};
 use super::workspace::history::HistoryDirection;
 use super::workspace::id::{PaneId, SceneKey};
 use super::workspace::input::InputArbiter;
 use super::workspace::layout::WorkspaceLayout;
 use super::workspace::state::{CloseRequest, SceneSession};
-use super::{egui, OccluViewApp, SceneContext};
-use occluview_core::SceneMeshId;
+use super::{OccluViewApp, SceneContext};
 
 impl OccluViewApp {
+    /// Build a session for `key` in `pane`, adding a peer to the first live viewport and seeding its sculpt brush.
     pub(in crate::app) fn make_scene_session(
         &self,
         key: SceneKey,
@@ -65,7 +68,7 @@ impl OccluViewApp {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
+    /// Apply queued workspace commands in order; only RetryGraphics runs while a command dialog is open.
     pub(super) fn apply_workspace_commands(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.ui.render_preferences_changed) {
             for scene in &mut self.workspace.scenes {
@@ -110,34 +113,7 @@ impl OccluViewApp {
                     side,
                 } => self.create_workspace_scene(anchor, scene, pane, side),
                 WorkspaceCommand::SetLayout(layout) => {
-                    let valid = match layout {
-                        WorkspaceLayout::Single { pane } => {
-                            self.workspace.scenes.iter().any(|scene| scene.pane == pane)
-                        }
-                        WorkspaceLayout::SideBySide { left, right, .. } => {
-                            left != right
-                                && [left, right].iter().all(|pane| {
-                                    self.workspace
-                                        .scenes
-                                        .iter()
-                                        .any(|scene| scene.pane == *pane)
-                                })
-                        }
-                    };
-                    if valid {
-                        if matches!(layout, WorkspaceLayout::SideBySide { .. }) {
-                            self.workspace.saved_split = Some(layout);
-                        } else if matches!(
-                            self.workspace.layout,
-                            WorkspaceLayout::SideBySide { .. }
-                        ) {
-                            self.workspace.saved_split = Some(self.workspace.layout);
-                        }
-                        self.workspace.layout = layout;
-                        for scene in &mut self.workspace.scenes {
-                            scene.preserve_on_transfer_undo = true;
-                        }
-                    }
+                    self.apply_workspace_layout(layout);
                     Ok(())
                 }
                 WorkspaceCommand::CloseScene { scene } => {
@@ -164,6 +140,39 @@ impl OccluViewApp {
         }
         if had_commands {
             ctx.request_repaint();
+        }
+    }
+
+    /// Apply a layout whose panes all exist, remembering the split that a single view replaces.
+    fn apply_workspace_layout(&mut self, layout: WorkspaceLayout) {
+        let valid = match layout {
+            WorkspaceLayout::Single { pane } => {
+                self.workspace.scenes.iter().any(|scene| scene.pane == pane)
+            }
+            WorkspaceLayout::SideBySide { left, right, .. } => {
+                left != right
+                    && [left, right].iter().all(|pane| {
+                        self.workspace
+                            .scenes
+                            .iter()
+                            .any(|scene| scene.pane == *pane)
+                    })
+            }
+        };
+        if !valid {
+            return;
+        }
+        if matches!(layout, WorkspaceLayout::SideBySide { .. }) {
+            self.workspace.saved_split = Some(layout);
+        } else if matches!(
+            self.workspace.layout,
+            WorkspaceLayout::SideBySide { .. }
+        ) {
+            self.workspace.saved_split = Some(self.workspace.layout);
+        }
+        self.workspace.layout = layout;
+        for scene in &mut self.workspace.scenes {
+            scene.preserve_on_transfer_undo = true;
         }
     }
 
@@ -304,6 +313,7 @@ impl OccluViewApp {
         }
     }
 
+    /// Cancel an unconfirmed window close and open the guard when any scene has unsaved edits or live sculpt work.
     pub(super) fn intercept_workspace_close(&mut self, ctx: &egui::Context) {
         if self.ui.close_confirmed || !ctx.input(|input| input.viewport().close_requested()) {
             return;
@@ -321,6 +331,7 @@ impl OccluViewApp {
         }
     }
 
+    /// Show the pending close guard; Save retries while edits are busy and closes after every requested scene saves.
     pub(super) fn show_workspace_close_guard(&mut self, ctx: &egui::Context) {
         let Some(request) = self.workspace.close_request.clone() else {
             return;
@@ -472,9 +483,9 @@ impl SceneContext<'_> {
             .ui
             .locale
             .tr(crate::i18n::message_id!("workspace-scenes"));
-        let trigger = crate::measure::measure_overlay::toolbar_toggle(
+        let trigger = crate::ui::toolbar_toggle::toolbar_toggle(
             ui,
-            crate::measure::measure_overlay::ToolbarToggle::new(
+            crate::ui::toolbar_toggle::ToolbarToggle::new(
                 crate::ui::icons::AppIcon::SplitView,
                 &label,
                 true,
@@ -546,224 +557,5 @@ fn scene_menu_item(label: &str) -> egui::Button<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::expect_used)]
-    use super::*;
-    use crate::app::app_test_support::{named_scene, test_app};
-
-    fn add_second(app: &mut OccluViewApp) -> SceneKey {
-        app.active_context()
-            .expect("live scene")
-            .queue_new_scene(SplitSide::Right);
-        app.apply_workspace_commands(&egui::Context::default());
-        app.workspace.scenes[1].key
-    }
-
-    #[test]
-    fn scene_limit_keeps_both_documents_and_layout_intact() {
-        let mut app = test_app("two-scenes-limit");
-        let first = app.workspace.scenes[0].key;
-        app.scene_context(first)
-            .expect("first")
-            .set_scene(named_scene("first", 0.0), true);
-        let second = add_second(&mut app);
-        app.scene_context(second)
-            .expect("second")
-            .set_scene(named_scene("second", 5.0), true);
-        let keys = app.workspace.keys();
-        let layout = app.workspace.layout;
-        let third = app.workspace.ids.allocate_scene().expect("identity");
-        let pane = app.workspace.ids.allocate_pane_id().expect("pane");
-        assert!(app
-            .create_workspace_scene(second, third, pane, SplitSide::Left)
-            .is_err());
-        assert_eq!(app.workspace.keys(), keys);
-        assert_eq!(app.workspace.layout, layout);
-        assert_eq!(
-            app.workspace.scenes[0]
-                .document
-                .scene
-                .as_ref()
-                .expect("first")
-                .meshes()
-                .len(),
-            1
-        );
-        assert_eq!(
-            app.workspace.scenes[1]
-                .document
-                .scene
-                .as_ref()
-                .expect("second")
-                .meshes()
-                .len(),
-            1
-        );
-    }
-
-    #[test]
-    fn one_view_keeps_selected_scene_and_restores_split_geometry() {
-        let mut app = test_app("scene-layout-switch");
-        let second = add_second(&mut app);
-        let pane = app.workspace.scene(second.id).expect("second").pane;
-        let split = app.workspace.layout.with_ratio(0.38);
-        app.workspace.layout = split;
-        app.workspace
-            .commands
-            .push_back(WorkspaceCommand::SetLayout(WorkspaceLayout::single(pane)));
-        app.apply_workspace_commands(&egui::Context::default());
-        assert_eq!(app.workspace.active_id(), second.id);
-        assert_eq!(app.workspace.layout, WorkspaceLayout::single(pane));
-        assert_eq!(app.workspace.scenes.len(), 2);
-        assert_eq!(app.workspace.saved_split, Some(split));
-        app.workspace
-            .commands
-            .push_back(WorkspaceCommand::SetLayout(
-                app.workspace.saved_split.expect("saved split"),
-            ));
-        app.apply_workspace_commands(&egui::Context::default());
-        assert_eq!(app.workspace.layout, split);
-    }
-
-    #[test]
-    fn closing_last_scene_retires_its_identity_and_leaves_fresh_empty_document() {
-        let mut app = test_app("close-last-scene");
-        let old = app.workspace.scenes[0].key;
-        app.close_workspace_scene(old);
-        assert_eq!(app.workspace.scenes.len(), 1);
-        let fresh = app.workspace.scenes[0].key;
-        assert_ne!(old.id, fresh.id);
-        assert_ne!(old.epoch, fresh.epoch);
-        assert!(app.scene_context(old).is_none());
-        assert!(app.workspace.scenes[0].document.scene.is_none());
-        assert_eq!(app.workspace.input.active().scene, fresh);
-    }
-
-    #[test]
-    fn closing_pane_keeps_its_painted_texture_alive_until_the_next_frame() {
-        let ctx = egui::Context::default();
-        let mut app = test_app("retired-pane-texture");
-        let second = add_second(&mut app);
-        let texture = ctx.load_texture(
-            "closing-pane",
-            egui::ColorImage::filled([2, 2], egui::Color32::WHITE),
-            egui::TextureOptions::LINEAR,
-        );
-        let id = texture.id();
-        app.workspace.scenes[1].render.rendered = Some(crate::app::state_render::RenderedFrame {
-            texture,
-            pixels: vec![255; 16],
-            size_px: [2, 2],
-        });
-        let closing = ctx.run_ui(egui::RawInput::default(), |_ui| {
-            app.close_workspace_scene(second);
-        });
-        assert!(!closing.textures_delta.free.contains(&id));
-        closing.drop_without_applying_deltas();
-        app.workspace.retired_frame_textures.clear();
-        let next = ctx.run_ui(egui::RawInput::default(), |_ui| {});
-        assert!(next.textures_delta.free.contains(&id));
-        next.drop_without_applying_deltas();
-    }
-
-    #[test]
-    fn a_window_close_with_unsaved_edits_is_cancelled_by_the_guard() {
-        let mut app = test_app("window-close-guard");
-        let first = app.workspace.scenes[0].key;
-        let scene = named_scene("dirty", 0.0);
-        let layer = scene.meshes()[0].id();
-        {
-            let mut owner = app.scene_context(first).expect("first");
-            owner.set_scene(scene, true);
-            owner.document.mark_mesh_edits_unsaved(layer);
-        }
-
-        let ctx = egui::Context::default();
-        let mut input = egui::RawInput::default();
-        let root_viewport = input.viewports.get_mut(&egui::ViewportId::ROOT);
-        assert!(root_viewport.is_some(), "root viewport exists");
-        let Some(root_viewport) = root_viewport else {
-            panic!("required test setup or expected result was missing");
-        };
-        root_viewport.events.push(egui::ViewportEvent::Close);
-
-        let output = ctx.run_logic(&input, |ctx| app.intercept_workspace_close(ctx));
-
-        assert!(
-            app.ui.close_guard_open,
-            "an unsaved window close must open the guard"
-        );
-        assert!(
-            matches!(app.workspace.close_request, Some(CloseRequest::Window)),
-            "the guard must remember that it is answering a window close"
-        );
-        assert!(
-            output
-                .viewport_commands
-                .get(&egui::ViewportId::ROOT)
-                .is_some_and(|commands| { commands.contains(&egui::ViewportCommand::CancelClose) }),
-            "logic-only close must be cancelled before eframe exits"
-        );
-    }
-
-    #[test]
-    fn closing_hidden_dirty_scene_preserves_it_until_explicit_decision() {
-        let mut app = test_app("hidden-scene-close");
-        let first = app.workspace.scenes[0].key;
-        let scene = named_scene("dirty", 0.0);
-        let layer = scene.meshes()[0].id();
-        {
-            let mut owner = app.scene_context(first).expect("first");
-            owner.set_scene(scene, true);
-            owner.document.mark_mesh_edits_unsaved(layer);
-        }
-        let second = add_second(&mut app);
-        let pane = app.workspace.scene(second.id).expect("second").pane;
-        app.workspace.layout = WorkspaceLayout::single(pane);
-        app.request_scene_close(first);
-        assert!(
-            matches!(app.workspace.close_request, Some(CloseRequest::Scene(key)) if key == first)
-        );
-        assert!(app.ui.close_guard_open);
-        assert_eq!(app.workspace.scenes.len(), 2);
-        assert!(app
-            .scene_context(first)
-            .expect("retained")
-            .document
-            .has_unsaved_mesh_edits());
-    }
-
-    #[test]
-    fn right_pane_tools_do_not_reserve_an_invisible_second_layers_panel() {
-        let mut app = test_app("shared-layers-tool-footprint");
-        let second = add_second(&mut app);
-        let model = named_scene("right", 0.0);
-        app.scene_context(second)
-            .expect("right scene")
-            .set_scene(model.clone(), true);
-        let workspace = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
-        let right = egui::Rect::from_min_max(egui::pos2(604.0, 30.0), workspace.max);
-        let pointer = egui::pos2(680.0, 100.0);
-        let ctx = egui::Context::default();
-        let output = ctx.run_ui(
-            egui::RawInput {
-                screen_rect: Some(workspace),
-                events: vec![egui::Event::PointerMoved(pointer)],
-                ..Default::default()
-            },
-            |_ui| {
-                let mut scene = app.scene_context(second).expect("right scene");
-                scene.workspace_rect = Some(workspace);
-                assert!(!scene.layers_panel_rect(&ctx, right).contains(pointer));
-                assert!(scene.pointer_on_bare_viewport(&ctx, right, pointer));
-                assert!(
-                    scene
-                        .viewport_pointer(&ctx, right, &model, false)
-                        .over_viewport
-                );
-                assert!(scene.scene_contact_bar_rect(&ctx, right).top() < 60.0);
-            },
-        );
-        output.drop_without_applying_deltas();
-    }
-}
+#[path = "app_workspace_commands_tests.rs"]
+mod tests;

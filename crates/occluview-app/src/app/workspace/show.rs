@@ -128,7 +128,6 @@ impl OccluViewApp {
                     |ui| {
                         ui.set_clip_rect(pane.canvas);
                         if let Some(mut scene) = self.scene_context(pane.key) {
-                            scene.workspace_rect = Some(canvas_bounds);
                             scene.input_allowed &= ctx.input(|input| input.focused) && !modal_open;
                             scene.show_pane(ui, pane.canvas, canvas_bounds, &ctx);
                         }
@@ -136,7 +135,7 @@ impl OccluViewApp {
                 );
             }
 
-            // Layers spans the whole work area but belongs to the active document.
+            // The Layers panel spans the whole work area but belongs to the active document.
             let layers_enabled = ctx.input(|input| input.focused) && !self.ui.command_dialog_open();
             ui.add_enabled_ui(layers_enabled, |ui| {
                 if let Some(mut scene) = self.active_context() {

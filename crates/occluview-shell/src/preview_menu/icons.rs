@@ -1,7 +1,6 @@
-//! CPU rasterizer for the Explorer preview context-menu icons. Each glyph becomes
-//! a white straight-alpha mask that the Windows layer tints with the menu-text color.
+//! CPU rasterizer for the Explorer preview context-menu icons: white straight-alpha masks.
 
-// Cast-heavy rasterizer with short math names: the casts and the six-argument distance call are intentional.
+// Casts and short math names are intentional.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -15,16 +14,13 @@ use glam::Vec2;
 /// One preview-menu glyph, one per actionable menu command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuIcon {
-    /// Open externally: a tray/box with an arrow leaving it.
     Open,
-    /// Four inward corner brackets: fit to frame.
-    FitFrame,
-    /// A subdivided triangle: wireframe mesh.
+    FitView,
     Wireframe,
 }
 
 impl PreviewMenuIcon {
-    /// Rasterize this glyph to a top-down straight-RGBA buffer of `size_px * size_px * 4` bytes; `size_px` is clamped to at least 1.
+    /// Rasterize this glyph to a top-down RGBA buffer of `size_px * size_px * 4` bytes.
     pub(crate) fn rasterize(self, size_px: u32) -> Vec<u8> {
         let mut raster = Raster::new(size_px.max(1) as usize);
         self.paint(&mut raster);
@@ -35,7 +31,7 @@ impl PreviewMenuIcon {
         let hw = 0.045;
         match self {
             Self::Open => paint_open(r, hw),
-            Self::FitFrame => paint_fit(r, hw),
+            Self::FitView => paint_fit(r, hw),
             Self::Wireframe => paint_wireframe(r, hw),
         }
     }
@@ -108,8 +104,7 @@ impl Raster {
         }
     }
 
-    /// A thick, round-capped segment between two normalized points; `hw_norm` is the
-    /// half-width in normalized canvas units, where one unit spans the full edge.
+    /// A thick, round-capped segment; `hw_norm` is the half-width in normalized canvas units.
     fn stroke(&mut self, a: Point, b: Point, hw_norm: f32) {
         let s = self.size as f32;
         let (ax, ay) = (a.0 * s, a.1 * s);
@@ -131,7 +126,6 @@ impl Raster {
         }
     }
 
-    /// A connected polyline of normalized points. All segments use the same half-width.
     fn polyline(&mut self, pts: &[Point], hw_norm: f32) {
         for window in pts.windows(2) {
             self.stroke(window[0], window[1], hw_norm);
@@ -174,7 +168,7 @@ mod tests {
 
     const ALL_ICONS: [PreviewMenuIcon; 3] = [
         PreviewMenuIcon::Open,
-        PreviewMenuIcon::FitFrame,
+        PreviewMenuIcon::FitView,
         PreviewMenuIcon::Wireframe,
     ];
 

@@ -2,18 +2,16 @@
 
 use occluview_formats::{FormatKind, probe};
 
-/// Largest STL the preview reads whole.
+/// Preview STL cutoff, in bytes.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
 /// Cutoff for every other format.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
-/// Largest file the thumbnail path prefers to read with the canonical reader, in bytes.
-/// The thumbnail path uses this one cutoff for every format. [`full_fidelity_file_bytes`]
-/// is the preview table, where STL gets a larger limit.
+/// Thumbnail full-parse cutoff for all formats, in bytes.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
-/// Largest file read at full fidelity for `kind`, in bytes.
+/// Full-parse cutoff in bytes for `kind`.
 #[must_use]
 pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     match kind {
@@ -22,8 +20,7 @@ pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     }
 }
 
-/// Cutoff for a file known only by its extension; unknown extensions take the default.
-/// `extension` is case-insensitive and may carry a leading dot.
+/// Cutoff for a file known only by extension; case-insensitive, with an optional leading dot.
 #[must_use]
 pub fn full_fidelity_file_bytes_for_extension(extension: &str) -> u64 {
     let extension = extension.trim_start_matches('.').to_ascii_lowercase();
@@ -42,6 +39,28 @@ mod tests {
         FormatKind::Threemf,
         FormatKind::Off,
     ];
+
+    fn variant_index(kind: FormatKind) -> usize {
+        match kind {
+            FormatKind::Stl => 0,
+            FormatKind::Ply => 1,
+            FormatKind::Obj => 2,
+            FormatKind::Gltf => 3,
+            FormatKind::Threemf => 4,
+            FormatKind::Off => 5,
+        }
+    }
+
+    #[test]
+    fn every_kind_table_covers_every_variant() {
+        let mut seen = [false; 6];
+        for kind in EVERY_KIND {
+            let index = variant_index(kind);
+            assert!(!seen[index], "duplicate kind {kind:?}");
+            seen[index] = true;
+        }
+        assert!(seen.iter().all(|covered| *covered), "missing variant");
+    }
 
     #[test]
     fn only_stl_gets_the_larger_preview_cutoff() {

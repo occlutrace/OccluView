@@ -2,8 +2,6 @@ use glam::Vec3;
 use rayon::prelude::*;
 
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
-#[cfg(test)]
-use occluview_geometry::{DUPLICATE_NORMAL_DOT, MAX_PAIRWISE_DUPLICATE_GROUP};
 // Shared with `occluview-mesh-edit` so one key decides which vertices share a normal.
 use occluview_geometry::coincident_position_key as position_key;
 
@@ -14,8 +12,7 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
-/// Give normals to a mesh that has no usable normal at all.
-/// One usable normal leaves every vertex untouched.
+/// Give normals to a mesh that has no usable normal.
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -26,9 +23,8 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-/// Fill absent normals, replace flat facet normals on large meshes, average across
-/// coincident positions.
-pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
+/// Fill absent normals. When every vertex has a usable normal and there are more than 100 vertices, replace the authored field if more than a quarter of normals disagree with the smoothed normal (dot below 0.85). Normals at positions with the same coincident-position key are merged when their dot product reaches the duplicate-normal threshold.
+pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
         .all(|vertex| !normal_is_usable(vertex.normal))
@@ -42,8 +38,7 @@ pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
         .iter()
         .all(|vertex| normal_is_usable(vertex.normal))
     {
-        // STL writers emit one flat normal per facet; above 100 vertices, replace
-        // it when over a quarter sit more than about 32 degrees off the smoothed field.
+        // STL writers emit one flat normal per facet.
         if vertices.len() > 100 {
             let smooth = smooth_normals(vertices, indices);
             let mut disagree = 0usize;
@@ -100,16 +95,12 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
-/// Normalize every usable normal and average the normals of vertices that share
-/// a position key, in place. Neighbors within the shared direction threshold are
-/// averaged; an over-split group and a zero slot keep the member's own direction.
+/// Normalize every usable normal and average compatible directions among vertices sharing a position key, in place; crease directions stay separate and zero-length normals stay untouched.
 fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     if vertices.is_empty() {
         return;
     }
 
-    // Sorting by position key makes each key a contiguous run in `keyed`; run order
-    // fixes the summation order.
     if u32::try_from(vertices.len()).is_err() {
         return;
     }
@@ -147,7 +138,6 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         }
     }
 
-    // Runs write disjoint slots; `Vec3::ZERO` means the member keeps its own.
     let duplicated: usize = runs.iter().map(|&(start, end)| end - start).sum();
     let mut slots: Vec<Vec3> = vec![Vec3::ZERO; duplicated];
     let mut run_slices: Vec<(usize, &mut [Vec3])> = Vec::with_capacity(runs.len());
@@ -185,8 +175,6 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     }
 }
 
-/// Average one run of coincident vertices into `out`; `Vec3::ZERO` keeps the
-/// member's own normal.
 fn average_duplicate_run(members: &[([i32; 3], u32)], source_normals: &[Vec3], out: &mut [Vec3]) {
     average_duplicate_normal_group(
         members.len(),

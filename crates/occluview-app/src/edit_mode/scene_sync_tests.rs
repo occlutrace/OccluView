@@ -1,9 +1,9 @@
 //! Selection, state, and undo-history invalidation when the live scene changes.
 
 use occluview_core::{Scene, SceneMesh, ScenePickHit};
+use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 
 use super::*;
-use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 
 #[test]
 fn controller_sync_to_scene_clears_stale_or_hidden_selection() {
@@ -27,6 +27,7 @@ fn controller_sync_to_scene_clears_stale_or_hidden_selection() {
     ));
     assert_eq!(controller.selected_layer_id(), Some(layer_id));
 
+    // Hiding the layer drops the active target; the cached marks stay.
     scene.meshes_mut()[0].visible = false;
     controller.sync_to_scene(&scene);
     assert_eq!(controller.selected_layer_id(), None);

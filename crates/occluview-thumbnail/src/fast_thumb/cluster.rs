@@ -1,9 +1,4 @@
-//! Surface clustering for the decimating thumbnail readers.
-//!
-//! Bounds come from a trimmed sample of positions, then every triangle corner is
-//! welded to one representative vertex per cell of a `grid^3` lattice. Non-finite
-//! corners, degenerate triangles, and exact repeats are dropped, so a dense scan
-//! becomes a small surface surrogate instead of millions of triangles.
+//! Surface clustering for the decimating thumbnail readers: one representative per `grid^3` cell.
 
 use std::collections::{HashMap, HashSet};
 
@@ -11,17 +6,13 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::FormatError;
 
-/// Points kept when a vertex-only file becomes a point cloud.
 pub(super) const FAST_POINT_CLOUD_TARGET: usize = 32_000;
 
-/// Positions sampled for the robust per-axis bounds.
 pub(super) const ROBUST_BOUNDS_SAMPLE_LIMIT: usize = 16_384;
 
-/// Lattice cells per axis for the surface surrogate.
 pub(super) const CLUSTER_GRID_CELLS: u32 = 256;
 
-/// Step that keeps at most `target` items: 1 when `total <= target`,
-/// otherwise `ceil(total / target)`. `target` must be non-zero.
+/// Step that keeps at most `target` items; `target` must be non-zero.
 pub(super) fn sample_stride(total: usize, target: usize) -> usize {
     if total <= target {
         1
@@ -30,7 +21,6 @@ pub(super) fn sample_stride(total: usize, target: usize) -> usize {
     }
 }
 
-/// Collects finite positions for a trimmed per-axis range.
 #[derive(Default)]
 pub(super) struct RobustBoundsSampler {
     xs: Vec<f32>,
@@ -56,7 +46,6 @@ impl RobustBoundsSampler {
         }
     }
 
-    /// Robust `(min, max)` box, or `None` if no finite position was recorded.
     pub(super) fn finish(mut self) -> Option<(Vec3, Vec3)> {
         let (min_x, max_x) = robust_axis_range(&mut self.xs)?;
         let (min_y, max_y) = robust_axis_range(&mut self.ys)?;
@@ -68,9 +57,7 @@ impl RobustBoundsSampler {
     }
 }
 
-/// Sorted `(min, max)` after dropping the lowest and highest 1% of samples.
-/// The trim is at least one sample per side and at most a tenth, and is skipped
-/// below 128 samples.
+/// Sorted `(min, max)` after trimming 1% per side; no trim below 128 samples.
 pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     if values.is_empty() {
         return None;
@@ -85,8 +72,6 @@ pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     Some((values[trim], values[len - 1 - trim]))
 }
 
-/// Welds triangle corners onto one representative vertex per cell of a `grid^3`
-/// lattice over the robust bounds.
 pub(super) struct SurfaceGridCluster {
     min: Vec3,
     max: Vec3,
@@ -140,7 +125,7 @@ impl SurfaceGridCluster {
         cx + cy * self.grid + cz * self.grid * self.grid
     }
 
-    /// Representative index for `vertex`'s cell; the position is clamped into the robust box first.
+    /// Representative index for `vertex`'s cell; the position is clamped into the box first.
     fn corner(&mut self, mut vertex: Vertex) -> u32 {
         vertex.position = Vec3::from_array(vertex.position)
             .clamp(self.min, self.max)

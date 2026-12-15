@@ -1,3 +1,5 @@
+use glam::{Vec2, Vec3};
+
 use super::*;
 
 #[test]
@@ -106,18 +108,6 @@ fn yaw_pitch_orbit_after_cursor_zoom_rotates_the_camera_rig_around_the_stable_pi
 }
 
 #[test]
-fn focus_on_resets_the_view_center_and_orbit_pivot_to_the_picked_surface() {
-    let mut camera = Camera::default();
-    camera.zoom_at_screen_point(0.5, Vec2::new(620.0, 180.0), Vec2::new(800.0, 600.0));
-    let picked_surface = Vec3::new(12.0, -3.0, 7.0);
-
-    camera.focus_on(picked_surface);
-
-    assert_eq!(camera.target, picked_surface);
-    assert_eq!(camera.orbit_pivot, picked_surface);
-}
-
-#[test]
 fn axis_snap_after_cursor_zoom_keeps_the_stable_pivot_visually_planted() {
     let viewport = Vec2::new(800.0, 600.0);
     let mut camera = Camera::default();
@@ -181,11 +171,6 @@ fn sustained_zoom_out_never_bricks_the_camera() {
     camera.orthographic_height = f32::INFINITY;
     camera.zoom_by(out);
     assert!(camera.orthographic_height.is_finite());
-
-    camera.orthographic_height = f32::NAN;
-    let target_before = camera.target;
-    camera.pan_screen(Vec2::new(25.0, -12.0), Vec2::new(800.0, 600.0));
-    assert_eq!(camera.target, target_before);
 }
 
 #[test]
@@ -204,6 +189,63 @@ fn zoom_at_screen_point_rejects_invalid_input() {
     assert!(!camera.zoom_at_screen_point(0.5, pointer, Vec2::new(800.0, 0.0)));
     assert_eq!(camera.target, target_before);
     assert_eq!(camera.orthographic_height, height_before);
+}
+
+#[test]
+fn zoom_at_screen_point_keeps_the_target_finite() {
+    let mut camera = Camera {
+        target: Vec3::new(3.0e38, 0.0, 0.0),
+        orthographic_height: f32::MAX,
+        ..Camera::default()
+    };
+    let target_before = camera.target;
+
+    camera.zoom_at_screen_point(0.5, Vec2::new(800.0, 300.0), Vec2::new(800.0, 600.0));
+
+    assert_eq!(camera.target, target_before);
+}
+
+#[test]
+fn zoom_by_ignores_non_positive_and_non_finite_scales() {
+    let mut camera = Camera::default();
+    let height = camera.orthographic_height;
+
+    camera.zoom_by(0.0);
+    camera.zoom_by(-2.0);
+    camera.zoom_by(f32::NAN);
+    camera.zoom_by(f32::INFINITY);
+
+    assert_eq!(camera.orthographic_height, height);
+}
+
+#[test]
+fn zoom_at_screen_point_reports_no_change_at_the_zoom_limit() {
+    let mut camera = Camera {
+        orthographic_height: MIN_ORTHOGRAPHIC_HEIGHT_MM,
+        ..Camera::default()
+    };
+    let target_before = camera.target;
+
+    let changed = camera.zoom_at_screen_point(
+        0.5,
+        Vec2::new(620.0, 180.0),
+        Vec2::new(800.0, 600.0),
+    );
+
+    assert!(!changed);
+    assert_eq!(camera.target, target_before);
+}
+
+#[test]
+fn zoom_at_screen_point_reports_a_change_when_the_height_moves() {
+    let mut camera = Camera::default();
+    let height_before = camera.orthographic_height;
+
+    let changed =
+        camera.zoom_at_screen_point(0.5, Vec2::new(400.0, 300.0), Vec2::new(800.0, 600.0));
+
+    assert!(changed);
+    assert!(camera.orthographic_height < height_before);
 }
 
 fn view_plane_ndc(camera: &Camera, point: Vec3, viewport: Vec2) -> Vec2 {

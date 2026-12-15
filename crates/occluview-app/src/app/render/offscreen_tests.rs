@@ -1,10 +1,31 @@
 #![allow(clippy::expect_used)]
 
+use occluview_render::RenderError;
+
+use super::device::OFFSCREEN_RETRY_DELAY;
+use super::offscreen::OFFSCREEN_RENDER_TIMEOUT;
+use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::OccluViewApp;
+
+const MEASURED: [u8; 4] = [220, 30, 30, 255];
+
+fn render_frame(app: &mut OccluViewApp, ctx: &egui::Context) -> Option<Vec<u8>> {
+    app.workspace.scenes[0].render.invalidation.request_redraw();
+    app.active_context()
+        .expect("live test scene")
+        .render_now(ctx);
+    app.workspace.scenes[0]
+        .render
+        .rendered
+        .as_ref()
+        .map(|frame| frame.pixels.clone())
+}
+
 #[test]
 fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
-    let mut app = crate::app::app_test_support::test_app("offscreen-failure-does-not-spin");
+    let mut app = test_app("offscreen-failure-does-not-spin");
     app.workspace.scenes[0].document.scene =
-        Some(crate::app::app_test_support::named_scene("scan", 0.0).into());
+        Some(named_scene("scan", 0.0).into());
     app.workspace.scenes[0].render.offscreen_failed = true;
     assert!(!app
         .active_context()
@@ -47,12 +68,12 @@ fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
 
 #[test]
 fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
-    let mut app = crate::app::app_test_support::test_app("offscreen-deadline-defers");
+    let mut app = test_app("offscreen-deadline-defers");
 
     app.active_context()
         .expect("live test scene")
-        .note_offscreen_failure(&super::offscreen::RenderError::ReadbackTimeout {
-            timeout: super::offscreen::OFFSCREEN_RENDER_TIMEOUT,
+        .note_offscreen_failure(&RenderError::ReadbackTimeout {
+            timeout: OFFSCREEN_RENDER_TIMEOUT,
         });
 
     assert!(
@@ -69,7 +90,7 @@ fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
         "a deferral in the past is no deferral: the failed submit is retried at once"
     );
     assert!(
-        deadline <= now + super::offscreen::OFFSCREEN_RETRY_DELAY,
+        deadline <= now + OFFSCREEN_RETRY_DELAY,
         "the backoff is bounded by the retry delay"
     );
     assert!(
@@ -90,7 +111,7 @@ fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
 
 #[test]
 fn retrying_a_graphics_fault_clears_the_offscreen_latch() {
-    let mut app = crate::app::app_test_support::test_app("offscreen-retry-clears-latch");
+    let mut app = test_app("offscreen-retry-clears-latch");
     app.workspace.scenes[0].render.offscreen_failed = true;
     app.workspace.scenes[0].render.offscreen_retry_after = Some(std::time::Instant::now());
     assert!(
@@ -126,13 +147,13 @@ fn retrying_a_graphics_fault_clears_the_offscreen_latch() {
 
 #[test]
 fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
-    let mut app = crate::app::app_test_support::test_app("offscreen-retry-wait-no-latch");
+    let mut app = test_app("offscreen-retry-wait-no-latch");
     app.workspace.scenes[0].document.scene =
-        Some(crate::app::app_test_support::named_scene("scan", 0.0).into());
+        Some(named_scene("scan", 0.0).into());
     app.active_context()
         .expect("live test scene")
-        .note_offscreen_failure(&super::offscreen::RenderError::ReadbackTimeout {
-            timeout: super::offscreen::OFFSCREEN_RENDER_TIMEOUT,
+        .note_offscreen_failure(&RenderError::ReadbackTimeout {
+            timeout: OFFSCREEN_RENDER_TIMEOUT,
         });
     assert!(
         !app.active_context()
@@ -187,10 +208,32 @@ fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
 }
 
 #[test]
+fn a_frame_deferred_by_the_retry_delay_keeps_its_redraw_pending() {
+    let mut app = test_app("offscreen-deferral-keeps-redraw");
+    app.workspace.scenes[0].render.offscreen_retry_after =
+        Some(std::time::Instant::now() + OFFSCREEN_RETRY_DELAY);
+    app.workspace.scenes[0].render.invalidation.request_redraw();
+
+    let ctx = egui::Context::default();
+    app.active_context()
+        .expect("live test scene")
+        .render_pending_frame(&ctx);
+
+    assert!(
+        app.workspace.scenes[0].render.invalidation.redraw_pending(),
+        "a deferred frame must stay pending, or the deadline wake-up finds nothing to render"
+    );
+    assert!(
+        ctx.has_requested_repaint(),
+        "the retry must wake the UI when the retry delay ends"
+    );
+}
+
+#[test]
 fn a_latched_offscreen_path_reports_the_latch_not_a_readback_timeout() {
-    let mut app = crate::app::app_test_support::test_app("offscreen-latch-cause");
+    let mut app = test_app("offscreen-latch-cause");
     app.workspace.scenes[0].document.scene =
-        Some(crate::app::app_test_support::named_scene("scan", 0.0).into());
+        Some(named_scene("scan", 0.0).into());
     app.workspace.scenes[0].render.offscreen_failed = true;
     assert!(app.workspace.scenes[0].render.offscreen_retry_after.is_none());
 
@@ -215,8 +258,8 @@ fn a_latched_offscreen_path_reports_the_latch_not_a_readback_timeout() {
 
 #[test]
 fn a_deferred_offscreen_request_does_not_extend_the_retry_deadline() {
-    let mut app = crate::app::app_test_support::test_app("offscreen-deferral-cause");
-    let armed = std::time::Instant::now() + super::offscreen::OFFSCREEN_RETRY_DELAY;
+    let mut app = test_app("offscreen-deferral-cause");
+    let armed = std::time::Instant::now() + OFFSCREEN_RETRY_DELAY;
     app.workspace.scenes[0].render.offscreen_retry_after = Some(armed);
 
     let error = app
@@ -241,9 +284,9 @@ fn a_deferred_offscreen_request_does_not_extend_the_retry_deadline() {
 
 #[test]
 fn the_graphics_fault_dialog_offers_the_retry_action() {
-    let mut app = crate::app::app_test_support::test_app("graphics-fault-dialog-offers-retry");
+    let mut app = test_app("graphics-fault-dialog-offers-retry");
     app.workspace.scenes[0].document.scene =
-        Some(crate::app::app_test_support::named_scene("scan", 0.0).into());
+        Some(named_scene("scan", 0.0).into());
     app.workspace.scenes[0].render.offscreen_failed = true;
     assert!(!app
         .active_context()
@@ -281,26 +324,12 @@ fn the_graphics_fault_dialog_offers_the_retry_action() {
     );
 }
 
-const MEASURED: [u8; 4] = [220, 30, 30, 255];
-
-fn render_frame(app: &mut crate::app::OccluViewApp, ctx: &egui::Context) -> Option<Vec<u8>> {
-    app.workspace.scenes[0].render.invalidation.request_redraw();
-    app.active_context()
-        .expect("live test scene")
-        .render_now(ctx);
-    app.workspace.scenes[0]
-        .render
-        .rendered
-        .as_ref()
-        .map(|frame| frame.pixels.clone())
-}
-
 #[test]
 fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
     use crate::app::align::display::AlignOverlay;
 
-    let mut app = crate::app::app_test_support::test_app("offscreen-replays-measured-colours");
-    let scene = crate::app::app_test_support::named_scene("scan", 0.0);
+    let mut app = test_app("offscreen-replays-measured-colours");
+    let scene = named_scene("scan", 0.0);
     let layer = scene.meshes()[0].id();
     app.workspace.scenes[0].document.scene = Some(scene.into());
     let ctx = egui::Context::default();
@@ -344,4 +373,93 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
         rebuilt_frame, measured_frame,
         "the rebuild must replay the measured colours; falling back to the scan's own colours shows the operator an unmeasured scan"
     );
+}
+
+#[test]
+fn a_second_viewport_frame_does_not_log_at_info() {
+    use tracing_subscriber::prelude::*;
+
+    let mut app = test_app("offscreen-repaint-does-not-log-info");
+    let ctx = egui::Context::default();
+    app.workspace.scenes[0].document.scene =
+        Some(named_scene("scan", 0.0).into());
+    app.workspace.scenes[0]
+        .render
+        .invalidation
+        .scene_geometry_changed();
+    if render_frame(&mut app, &ctx).is_none() {
+        occluview_core::test_support::report_gpu_test_skip(
+            "a_second_viewport_frame_does_not_log_at_info",
+            "no GPU adapter",
+        );
+        return;
+    }
+
+    let captured = InfoCapture::default();
+    let subscriber = tracing_subscriber::registry().with(captured.clone());
+    tracing::subscriber::with_default(subscriber, || {
+        app.active_context()
+            .expect("live test scene")
+            .render_now(&ctx);
+    });
+
+    let events = captured.events();
+    assert!(
+        events.is_empty(),
+        "a repaint must not write an info line per frame, captured {events:?}"
+    );
+}
+
+#[derive(Clone, Default)]
+struct InfoCapture(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl InfoCapture {
+    fn events(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .map(|events| events.clone())
+            .unwrap_or_default()
+    }
+}
+
+#[derive(Default)]
+struct MessageVisitor(String);
+
+impl tracing::field::Visit for MessageVisitor {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+
+    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+        if field.name() == "message" {
+            self.0 = value.to_owned();
+        }
+    }
+}
+
+impl<S> tracing_subscriber::Layer<S> for InfoCapture
+where
+    S: tracing::Subscriber,
+{
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _context: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        let level = *event.metadata().level();
+        if !matches!(
+            level,
+            tracing::Level::INFO | tracing::Level::WARN | tracing::Level::ERROR
+        ) {
+            return;
+        }
+        let mut visitor = MessageVisitor::default();
+        event.record(&mut visitor);
+        let message = visitor.0;
+        if let Ok(mut events) = self.0.lock() {
+            events.push(format!("{level}: {message}"));
+        }
+    }
 }

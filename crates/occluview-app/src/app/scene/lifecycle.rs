@@ -48,7 +48,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Install `scene` after a material change, then refresh edit mode, selection and cut-view.
+    /// Install `scene` after a material change: sync edit mode, drop an
+    /// in-progress selection drag and refresh the cut-view.
     pub(in crate::app) fn update_scene_materials(&mut self, scene: Scene) {
         self.document.replace_scene_handle(scene);
         self.mark_scene_materials_changed();

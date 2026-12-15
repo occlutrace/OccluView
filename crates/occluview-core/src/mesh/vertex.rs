@@ -1,22 +1,30 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-/// `#[repr(C)]` GPU vertex, 36 bytes, no padding; positions in millimeters.
+/// `#[repr(C)]` GPU vertex; positions in millimeters.
 #[repr(C)]
-#[derive(Copy, Clone, Debug, Default, Pod, Zeroable, PartialEq)]
+#[derive(Copy, Clone, Debug, Pod, Zeroable, PartialEq)]
 pub struct Vertex {
     /// Position in millimeters.
     pub position: [f32; 3],
-    /// Zero when the file supplied none; triangle meshes are repaired by `Mesh::new`.
+    /// Zero when missing; `Mesh::new` repairs non-empty triangle meshes, and
+    /// `Mesh::new_for_preview` fills them only when no vertex has a usable normal.
     pub normal: [f32; 3],
-    /// RGBA bytes; opaque white when the file supplied none.
+    /// RGBA bytes; opaque white when missing.
     pub color: [u8; 4],
     /// Texture coordinates; zero when the file supplied none.
     pub uv: [f32; 2],
 }
 
+impl Default for Vertex {
+    #[inline]
+    fn default() -> Self {
+        Self::at(Vec3::ZERO)
+    }
+}
+
 impl Vertex {
-    /// Vertex at `position` with a zero normal, white color and zero texture coordinate.
+    /// Vertex at `position` with a zero normal, white color and zero UV.
     #[inline]
     #[must_use]
     pub fn at(position: Vec3) -> Self {
@@ -36,7 +44,7 @@ impl Vertex {
         self
     }
 
-    /// Replace the RGBA color.
+    /// Replace the color.
     #[inline]
     #[must_use]
     pub fn with_color(mut self, rgba: [u8; 4]) -> Self {
@@ -44,7 +52,7 @@ impl Vertex {
         self
     }
 
-    /// Replace the texture coordinate.
+    /// Replace the UV coordinates.
     #[inline]
     #[must_use]
     pub fn with_uv(mut self, uv: [f32; 2]) -> Self {
@@ -52,3 +60,6 @@ impl Vertex {
         self
     }
 }
+
+#[cfg(test)]
+mod tests;

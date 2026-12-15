@@ -1,11 +1,4 @@
-//! Sculpt buffer writes: incremental application of a [`SculptTopologyDelta`] and
-//! full vertex, index and wireframe replacement, with growth of the device
-//! buffers behind them.
-//!
-//! A delta carries appended and moved vertices, rewired faces and the live index
-//! count. `GpuMesh` validates it against the live buffer counts before any bytes
-//! move, and a stale, unsorted or out-of-range delta is rejected. The delta types
-//! are the input contract and are re-exported by `gpu` beside `GpuMesh`.
+//! Sculpt buffer writes: incremental delta application and full geometry replacement.
 
 use std::mem::size_of;
 
@@ -34,22 +27,17 @@ pub struct SculptVertexUpdate {
 /// Local geometry changes for one sculpt topology publication.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SculptTopologyDelta {
-    /// Vertex count the GPU buffer held before the delta; a mismatch with the
-    /// live count rejects the delta.
+    /// Vertex count the GPU buffer held before the delta.
     pub base_vertex_count: usize,
     /// Vertices appended directly after the base range.
     pub appended_vertices: Vec<Vertex>,
-    /// Moved vertices already present in the base range, strictly ascending by
-    /// index; unsorted or out-of-range indices reject the delta.
+    /// Moved vertices in the base range, strictly ascending by index.
     pub updated_vertices: Vec<SculptVertexUpdate>,
-    /// Index count the GPU buffer held before the delta; must equal the live
-    /// count and be a multiple of three.
+    /// Index count the GPU buffer held before the delta.
     pub base_index_count: usize,
-    /// Index count after the delta; must be a multiple of three or the delta is
-    /// rejected.
+    /// Index count after the delta; a multiple of three.
     pub live_index_count: usize,
-    /// Changed faces, strictly ascending by triangle slot. Every triangle slot
-    /// from the base index count to the live index count must be present.
+    /// Changed faces, ascending; every new triangle slot must appear.
     pub face_updates: Vec<SculptFaceUpdate>,
     /// Faces whose bounds may have moved, for pick-tree refresh.
     pub dirty_triangles: Vec<usize>,
@@ -68,14 +56,12 @@ pub struct SculptBufferUpdateStats {
     pub faces_written: u32,
 }
 
-/// Full vertex and index arrays for one triangle mesh plus the wireframe flag.
 pub(crate) struct SculptGeometry<'a> {
     pub(crate) vertices: &'a [Vertex],
     pub(crate) indices: &'a [u32],
     pub(crate) draw_wireframe: bool,
 }
 
-/// Counts and byte sizes validated against one `SculptTopologyDelta`.
 struct SculptDeltaLayout {
     vertex_count: u32,
     live_index_count: u32,
@@ -93,12 +79,7 @@ struct SculptDeltaLayout {
 }
 
 impl GpuMesh {
-    /// Apply `delta` to the current vertex, index and wireframe buffers.
-    ///
-    /// Returns `None` when `delta` is stale for the live counts, an update is
-    /// out of order or out of range, or a buffer cannot grow within the device limit.
-    /// `draw_wireframe` requires the entry's wireframe index buffer to exist; when
-    /// it does, every wireframe row touched by the delta is refreshed.
+    /// Apply `delta` to the live buffers; `None` when it cannot be applied.
     pub(crate) fn write_sculpt_delta(
         &mut self,
         device: &wgpu::Device,
@@ -115,7 +96,6 @@ impl GpuMesh {
         Some(stats)
     }
 
-    /// Validate `delta` and derive buffer sizes; `None` when it cannot be applied.
     fn sculpt_delta_layout(
         &self,
         delta: &SculptTopologyDelta,
@@ -173,7 +153,6 @@ impl GpuMesh {
         })
     }
 
-    /// Grow the vertex, index and wireframe buffers to `layout`, copying the live bytes.
     fn ensure_sculpt_delta_capacity(
         &mut self,
         device: &wgpu::Device,
@@ -206,8 +185,6 @@ impl GpuMesh {
         Some(stats)
     }
 
-    /// Write appended vertices, moved vertices, changed faces, their wireframe rows and,
-    /// when shrinking, the degenerate tail.
     fn upload_sculpt_delta(
         &mut self,
         queue: &wgpu::Queue,
@@ -254,14 +231,7 @@ impl GpuMesh {
         }
     }
 
-    /// Replace the full vertex and index buffers from a published sculpt pose and,
-    /// when `draw_wireframe` is set, rebuild the wireframe indices.
-    ///
-    /// Without `draw_wireframe` the wireframe index count is reset to 0 while the
-    /// buffer is kept, so the entry reports no wireframe indices until a rebuild.
-    ///
-    /// Returns `None` when the indices are empty, not a multiple of three or out
-    /// of range, or a buffer cannot grow within the device limit.
+    /// Replace full vertex, index and wireframe buffers; `None` when the indices are invalid or a buffer cannot grow.
     pub(crate) fn write_sculpt_geometry(
         &mut self,
         device: &wgpu::Device,
@@ -394,8 +364,6 @@ impl GpuMesh {
     }
 }
 
-/// `updated_vertices` strictly ascending and inside the base range; `face_updates`
-/// strictly ascending, inside the live triangles and indexing vertices below `vertex_count`.
 fn delta_updates_are_ordered_and_in_range(
     delta: &SculptTopologyDelta,
     vertex_count: usize,
@@ -413,7 +381,6 @@ fn delta_updates_are_ordered_and_in_range(
         })
 }
 
-/// Every triangle slot added after the base index count carries an update; `face_updates` must be strictly ascending.
 fn every_new_triangle_has_an_update(
     delta: &SculptTopologyDelta,
     base_triangles: usize,
@@ -427,7 +394,6 @@ fn every_new_triangle_has_an_update(
     })
 }
 
-/// Double capacity until `required_bytes` fits, copy up to `copy_bytes`, and refuse sizes above the device limit.
 #[allow(clippy::too_many_arguments)]
 fn grow_buffer(
     device: &wgpu::Device,
@@ -463,7 +429,6 @@ fn grow_buffer(
     Some((buffer, capacity, copied))
 }
 
-/// Grow `buffer` and `capacity_bytes` to hold `required_bytes`, copying live bytes.
 #[allow(clippy::too_many_arguments)]
 fn ensure_capacity(
     device: &wgpu::Device,

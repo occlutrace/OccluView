@@ -1,12 +1,19 @@
 //! Undo/redo orchestration: structural scene history first, then single-layer mesh history.
 
-use super::super::{
-    layers_overlay, EditModeController, LayerContextAction, LayerContextApply, LayerContextRequest,
-    PathBuf, Scene, SceneContext,
-};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use occluview_core::Scene;
+
+use crate::app::state_document::DocumentState;
+use crate::app::SceneContext;
+use crate::edit_mode::{EditModeController, StructuralHistoryStep};
+use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
+use crate::layers_overlay;
+
+use super::structural_apply;
 use super::resolve_layer;
-use super::cut_separate::structural_apply;
-use crate::edit_mode::StructuralHistoryStep;
 
 pub(in crate::app) fn apply_last_mesh_edit_undo_with_status(
     app: &mut SceneContext<'_>,
@@ -62,13 +69,11 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
 
     match app.document.edit_mode.redo_last_scene_edit(scene, layer_id) {
         StructuralHistoryStep::Restored(restored_scene) => {
-            mark_restored_scene_unsaved(app.document, scene, &restored_scene);
-            *scene = restored_scene;
-            app.scene_ui.status_message = Some(app.ui.locale.tr_with(
+            let status = app.ui.locale.tr_with(
                 crate::i18n::message_id!("redo-redid"),
                 &[("layer", &layer_label)],
-            ));
-            return structural_apply();
+            );
+            return install_restored_scene(app, scene, restored_scene, status);
         }
         StructuralHistoryStep::SceneChanged => {
             app.scene_ui.status_message = Some(app.ui.locale.tr_with(
@@ -99,24 +104,35 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
     structural_apply()
 }
 
-fn mark_restored_scene_unsaved(
-    document: &mut super::super::state_document::DocumentState,
-    current: &Scene,
-    restored: &Scene,
-) {
+fn mark_restored_scene_unsaved(document: &mut DocumentState, current: &Scene, restored: &Scene) {
     let previous = current
         .meshes()
         .iter()
         .map(|entry| (entry.id(), entry))
-        .collect::<std::collections::BTreeMap<_, _>>();
+        .collect::<BTreeMap<_, _>>();
     for entry in restored.meshes() {
         if previous.get(&entry.id()).is_none_or(|before| {
-            !std::sync::Arc::ptr_eq(&before.mesh, &entry.mesh)
+            !Arc::ptr_eq(&before.mesh, &entry.mesh)
                 || before.transform != entry.transform
+                || before.import_units() != entry.import_units()
         }) {
             document.mark_mesh_edits_unsaved(entry.id());
         }
     }
+}
+
+/// Installs a restored scene, marks its changed layers unsaved, and shows `status`.
+/// The status text is built before the restore because the restored scene may not hold the layer.
+fn install_restored_scene(
+    app: &mut SceneContext<'_>,
+    scene: &mut Scene,
+    restored: Scene,
+    status: String,
+) -> LayerContextApply {
+    mark_restored_scene_unsaved(app.document, scene, &restored);
+    *scene = restored;
+    app.scene_ui.status_message = Some(status);
+    structural_apply()
 }
 
 pub(super) fn apply_layer_undo_with_status(
@@ -135,13 +151,11 @@ pub(super) fn apply_layer_undo_with_status(
         .undo_last_scene_edit(scene, request.layer_id)
     {
         StructuralHistoryStep::Restored(restored) => {
-            mark_restored_scene_unsaved(app.document, scene, &restored);
-            *scene = restored;
-            app.scene_ui.status_message = Some(app.ui.locale.tr_with(
+            let status = app.ui.locale.tr_with(
                 crate::i18n::message_id!("undo-undid"),
                 &[("layer", &layer_label)],
-            ));
-            return structural_apply();
+            );
+            return install_restored_scene(app, scene, restored, status);
         }
         StructuralHistoryStep::SceneChanged => {
             app.scene_ui.status_message = Some(app.ui.locale.tr_with(
@@ -204,7 +218,6 @@ pub(super) fn apply_layer_undo(
     let _ = entry.mesh.bbox();
     structural_apply()
 }
-
 
 #[cfg(test)]
 mod tests;

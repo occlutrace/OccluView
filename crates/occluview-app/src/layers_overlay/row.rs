@@ -31,7 +31,7 @@ pub(super) struct LayerRowInteraction {
     pub(super) drag_started: bool,
 }
 
-// Five independent display/state flags, not a state machine, see SceneMesh.
+// Independent per-layer row flags, not a state machine; see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy)]
 pub(super) struct LayerRowView {
@@ -50,6 +50,7 @@ pub(super) struct LayerRowView {
     pub(super) unverified_units_extent: Option<f32>,
 }
 
+/// Edited visibility, opacity, and tint for the mesh at `index`.
 #[derive(Clone, Copy)]
 pub(crate) struct LayerRowChange {
     pub(crate) index: usize,
@@ -57,10 +58,11 @@ pub(crate) struct LayerRowChange {
     pub(crate) opacity: f32,
     pub(crate) tint: [f32; 4],
     /// Tint came from a swatch click this frame, not an opacity drag or a visibility
-    /// toggle. The apply side keys its colour overrides on this.
+    /// toggle. The apply side keys its color overrides on this.
     pub(crate) tint_clicked: bool,
 }
 
+/// Draw one layer row and collect its material edit, focus click, and drag start.
 #[allow(clippy::too_many_lines)]
 #[expect(clippy::too_many_arguments)]
 pub(super) fn show_layer_row(
@@ -196,7 +198,10 @@ pub(super) fn show_layer_row(
             if warning_width > 0.0 {
                 ui.add_sized(
                     [warning_width, LAYER_ROW_CONTROL_HEIGHT_PX],
-                    egui::Label::new(egui::RichText::new("?").color(ui_theme::ThemeTokens::from_ui(ui).warning())),
+                    egui::Label::new(
+                        egui::RichText::new("?")
+                            .color(ui_theme::ThemeTokens::from_ui(ui).warning()),
+                    ),
                 ).on_hover_text(locale.tr(crate::i18n::message_id!("layer-units-unverified")));
             }
             let label_width = (layer_name_width(row_width) - warning_width).max(0.0);
@@ -365,7 +370,7 @@ pub(super) fn show_layer_row(
 /// Height of the tint palette popup before it scrolls.
 const TINT_PALETTE_MAX_HEIGHT_PX: f32 = 300.0;
 
-/// A colour swatch opening a named palette popup. Returns whether a preset was
+/// A color swatch opening a named palette popup. Returns whether a preset was
 /// picked plus the swatch response, so the caller can attach the context menu.
 fn tint_swatch(
     ui: &mut egui::Ui,
@@ -441,7 +446,10 @@ fn tint_swatch(
                                     ui.painter().rect_stroke(
                                         swatch_rect,
                                         3.0,
-                                        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(ui).hairline()),
+                                        egui::Stroke::new(
+                                            1.0_f32,
+                                            ui_theme::ThemeTokens::from_ui(ui).hairline(),
+                                        ),
                                         egui::StrokeKind::Middle,
                                     );
                                     ui.selectable_label(is_current, label)

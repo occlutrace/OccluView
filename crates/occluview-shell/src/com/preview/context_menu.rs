@@ -29,10 +29,8 @@ use super::PreviewHandler;
 const BASE_ICON_PX: u32 = 16;
 
 impl PreviewHandler {
-    /// Show the modal context menu at `client_point` and run the chosen command.
-    ///
-    /// The menu opens when a scene is loaded or the source has a path; after the
-    /// modal loop a command runs only if `hwnd` still belongs to this handler.
+    /// Show the modal context menu at `client_point` and run the chosen command; a command runs
+    /// only if `hwnd` still belongs to this handler.
     #[expect(clippy::too_many_lines, reason = "one block per menu entry")]
     pub(super) fn show_context_menu(&self, hwnd: HWND, client_point: POINT) {
         let wireframe_on = self
@@ -73,7 +71,6 @@ impl PreviewHandler {
                 }
                 PreviewMenuEntry::Command(command) => {
                     let command = *command;
-                    // A stream attachment has no path the desktop application could open.
                     if (command == PreviewMenuCommand::Open && !can_open)
                         || (command != PreviewMenuCommand::Open && !has_scene)
                     {
@@ -141,7 +138,6 @@ impl PreviewHandler {
             let _ = unsafe { DeleteObject(HGDIOBJ(bitmap.0)) };
         }
 
-        // Unload can destroy the window during the modal pump; act only if it points here.
         if !window_owns_handler(hwnd, std::ptr::from_ref(self)) {
             return;
         }
@@ -155,10 +151,12 @@ impl PreviewHandler {
         }
     }
 
+    /// Run the fit-view command for the `F` key.
     pub(super) fn key_fit_view(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::FitView);
     }
 
+    /// Run the wireframe toggle command for the `W` key.
     pub(super) fn key_toggle_wireframe(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::ToggleWireframe);
     }

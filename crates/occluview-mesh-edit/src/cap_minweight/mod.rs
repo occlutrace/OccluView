@@ -1,29 +1,27 @@
-//! Minimum-weight cap triangulation over a cyclic rim: ear-clip long rims down to the DP
-//! limit and split the rest into arcs. A cap built this way is the membrane.
+//! Minimum-weight membrane cap over a cyclic rim: ear clipping trims the rim, then
+//! hierarchical splits hand arcs of at most `MIN_WEIGHT_MAX_RIM` to the dynamic program.
 
 mod dp;
 mod ear_clip;
-mod simple;
+mod rim_simplicity;
 
 use glam::{DVec3, Vec3};
 
 use self::dp::min_weight_triangulation;
 use self::ear_clip::{clip_ears, EarRing};
-pub(super) use self::simple::rim_is_simple_3d;
+pub(super) use self::rim_simplicity::rim_is_simple_3d;
 use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
 
-/// Largest rim the cubic DP accepts; longer rims are ear-clipped toward this size and
-/// any remaining arc is split.
+/// Largest rim a leaf dynamic program triangulates; larger rings are ear-clipped and split.
 const MIN_WEIGHT_MAX_RIM: usize = 512;
 
-/// Largest rim the hierarchical path accepts; alias of the gate's edge ceiling.
+/// Largest rim the hierarchical cover accepts; equals `CLOSE_HOLES_EDGE_CEILING`.
 const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
-/// Cover the closed rim `points` (ring order) at minimum weight; `support[i]` is the scan
-/// hinge across edge `i -> i + 1`. Triangles index `points`; `None` when the rim is outside
-/// `3..=MAX_RIM_EDGES_HIERARCHICAL`, is degenerate, or no cover avoids `taken`. The caller
-/// checks rim simplicity.
+/// Cover the closed rim `points` by ear clipping then minimum-weight arc leaves;
+/// `support[i]` hinges edge `i -> i + 1`. Returns triangles indexing `points`, or `None`
+/// outside the size gate, for a degenerate rim, no cover avoiding `taken`, or a spent split budget.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -33,7 +31,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     if !(3..=MAX_RIM_EDGES_HIERARCHICAL).contains(&n) {
         return None;
     }
-    // Normal of the scan triangle across each rim edge, from the edge and its conormal.
+    // Unit normal across each rim edge; zero when the conormal is missing or parallel to the edge.
     let scan: Vec<Vec3> = (0..n)
         .map(|index| {
             let conormal = support
@@ -52,7 +50,6 @@ pub(super) fn min_weight_triangulation_hierarchical(
     let m = core.len();
     let points_f64: Vec<DVec3> = core.iter().map(|&point| points[point].as_dvec3()).collect();
 
-    // Work items are contiguous arcs of the core, each closed by an implicit chord.
     let mut stack: Vec<Vec<usize>> = vec![(0..m).collect()];
     let mut rounds = 0_usize;
     // Each split shortens its arc; the bound only stops a pathological loop.
@@ -99,7 +96,6 @@ pub(super) fn min_weight_triangulation_hierarchical(
     Some(triangles)
 }
 
-/// Farthest slot of `arc` from `arc[0]`, clamped to the middle half.
 fn far_split_slot(points: &[DVec3], arc: &[usize]) -> usize {
     let m = arc.len();
     let p0 = points[arc[0]];

@@ -1,5 +1,5 @@
-//! Input fixtures for the `render_thumb` tests: binary STL, OBJ, PLY and GLB bytes,
-//! temp-file writers, and the outlier mesh used by the framing tests.
+//! Input fixtures for the `render_thumb` tests: STL, OBJ, PLY and GLB bytes, temp-file
+//! writers, and the outlier mesh used by the framing tests.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -54,13 +54,10 @@ pub(super) fn binary_stl_cube() -> Vec<u8> {
     out
 }
 
-/// Overwrite the first `tag.len()` bytes of the STL header with `tag` so each test can
-/// claim its own content and stream cache keys. Panics when `bytes` is shorter than `tag`.
 pub(super) fn tag_stl_header(bytes: &mut [u8], tag: &[u8]) {
     bytes[..tag.len()].copy_from_slice(tag);
 }
 
-/// Binary STL of `triangle_count` small coplanar triangles on a 64-column grid.
 pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
     let mut out = vec![0u8; 84];
     let header = b"OccluView dense strip STL";
@@ -75,7 +72,7 @@ pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
     out
 }
 
-/// Binary STL of a tessellated 30 mm plane with at least `min_bytes`; triangles share edges, so it stays solid.
+/// Binary STL of a tessellated 30 mm plane with at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     const SPAN_MM: f32 = 30.0;
@@ -117,7 +114,6 @@ pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// Binary STL UV sphere with at least `min_bytes`; its filled-disc silhouette exposes interior gaps.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     let triangle_target = (min_bytes.saturating_sub(84) / 50).max(8);
@@ -154,14 +150,12 @@ pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// Append one +Z facet and advance the little-endian triangle count at bytes 80..84.
 fn append_counted_binary_stl_facet(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f32; 3]) {
     let count = u32::from_le_bytes(out[80..84].try_into().expect("stl count field")) + 1;
     out[80..84].copy_from_slice(&count.to_le_bytes());
     append_binary_stl_facet(out, [0.0, 0.0, 1.0], a, b, c);
 }
 
-/// Dense sphere plus one outlier at 1e6 mm on every axis.
 pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
     append_counted_binary_stl_facet(
@@ -173,7 +167,6 @@ pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<
     out
 }
 
-/// Dense sphere with NaN and infinite corners in about 0.2% of triangles.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8> {
     const HEADER: usize = 84;
@@ -189,7 +182,6 @@ pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8
     out
 }
 
-/// Dense sphere plus micro-scale (1e-3 mm) triangles and one far (1e6 mm) outlier.
 pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
     for _ in 0..8 {
@@ -209,7 +201,6 @@ pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8
     out
 }
 
-/// Zero-area triangles along a line plus non-finite triangles; nothing rasterizes.
 pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     let mut out = vec![0u8; 84];
     let header = b"OccluView all-degenerate STL";
@@ -241,7 +232,11 @@ pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     out
 }
 
-/// A `side x side` OBJ grid plane plus one far outlier triangle at 1e6 mm.
+/// Minimal ASCII OBJ with one triangle facing +Z.
+pub(super) fn triangle_obj() -> &'static [u8] {
+    b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+}
+
 pub(super) fn obj_grid_surface_with_far_outlier(side: usize) -> Vec<u8> {
     let mut out = String::with_capacity(side * side * 24);
     let step = 20.0 / side as f32;
@@ -401,8 +396,7 @@ pub(super) fn large_colored_obj_tiles(min_bytes: usize) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// OBJ whose face lines precede the vertices they reference, so canonical readers reject it
-/// and the fast surrogate must recover the surface.
+/// OBJ whose face lines precede the vertices they reference.
 pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     let mut out = String::with_capacity(min_bytes + (min_bytes / 8).max(1024));
     out.push_str("# OccluView OBJ thumbnail stress fixture\n");
@@ -437,7 +431,6 @@ pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// `obj_with_early_faces` behind a UTF-8 BOM and an invalid byte pair, padded to `min_bytes`.
 pub(super) fn noisy_obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     let mut out = Vec::from(&b"\xef\xbb\xbf# scanner metadata "[..]);
     out.extend_from_slice(&[0xff, 0xfe, b'\n']);
@@ -449,10 +442,14 @@ pub(super) fn noisy_obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
-    let unique = SystemTime::now()
+pub(super) fn unique_nanos() -> u128 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
+        .map_or(0, |duration| duration.as_nanos())
+}
+
+pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
+    let unique = unique_nanos();
     let path = std::env::temp_dir().join(format!(
         "occluview-shell-full-fidelity-{unique}.{extension}"
     ));
@@ -461,16 +458,13 @@ pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
 }
 
 pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
+    let unique = unique_nanos();
     let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
     fs::write(&path, bytes).expect("write mixed folder fixture");
     path
 }
 
-/// Write `obj` as `mesh.obj`, a `material.mtl` naming `image.png`, and `image.png` holding
-/// `image_bytes` under `root`; creates `root` and returns the OBJ path.
+/// Write `mesh.obj`, `material.mtl` and `image.png` under `root`; returns the OBJ path.
 pub(super) fn write_obj_bundle(root: &Path, obj: &[u8], image_bytes: &[u8]) -> PathBuf {
     fs::create_dir_all(root).expect("create OBJ fixture directory");
     fs::write(root.join("material.mtl"), b"newmtl Dental\nmap_Kd image.png\n")
@@ -481,8 +475,7 @@ pub(super) fn write_obj_bundle(root: &Path, obj: &[u8], image_bytes: &[u8]) -> P
     path
 }
 
-/// Write `ply` as `mesh.ply` next to `atlas.png` holding `atlas_bytes` under `root`;
-/// creates `root` and returns the PLY path.
+/// Write `mesh.ply` and `atlas.png` under `root`; returns the PLY path.
 pub(super) fn write_ply_bundle(root: &Path, ply: &[u8], atlas_bytes: &[u8]) -> PathBuf {
     fs::create_dir_all(root).expect("create PLY fixture directory");
     fs::write(root.join("atlas.png"), atlas_bytes).expect("write PLY atlas");
@@ -527,13 +520,11 @@ end_header
 "
 }
 
-/// Binary little-endian PLY point cloud with at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
-    const ROW_BYTES: usize = (4 * 3) + 3; // x,y,z f32 + r,g,b uchar
+    const ROW_BYTES: usize = (4 * 3) + 3;
     const HEADER_RESERVE: usize = 256;
 
-    // Headroom so the header bytes never push the total under `min_bytes`.
     let vertex_count = min_bytes.div_ceil(ROW_BYTES).saturating_add(4_096).max(1);
     let mut out = Vec::with_capacity(HEADER_RESERVE + vertex_count * ROW_BYTES);
     out.extend_from_slice(b"ply\n");
@@ -561,11 +552,10 @@ pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// Binary `little_endian` PLY surface with a real `face` element, at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_ply_surface_grid(min_bytes: usize) -> Vec<u8> {
-    const VERTEX_ROW_BYTES: usize = (4 * 3) + 3; // x,y,z f32 + r,g,b uchar
-    const FACE_ROW_BYTES: usize = 1 + (4 * 3); // count uchar + 3 int indices
+    const VERTEX_ROW_BYTES: usize = (4 * 3) + 3;
+    const FACE_ROW_BYTES: usize = 1 + (4 * 3);
     const HEADER_RESERVE: usize = 256;
 
     // Two triangles per quad; grow until the packed bytes clear `min_bytes`.

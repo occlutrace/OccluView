@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
 use super::super::*;
 
 /// Square XY grid of `half_cells` cells from center to edge with one center vertex raised by `spike_height`.
@@ -5,7 +7,6 @@ pub(super) fn grid_session(half_cells: usize, spacing: f64, spike_height: f64) -
     grid_session_with_offset_spike(half_cells, spacing, spike_height, 0)
 }
 
-/// As `grid_session`, with the raised vertex shifted by `spike_offset_x` cells along X.
 pub(super) fn grid_session_with_offset_spike(
     half_cells: usize,
     spacing: f64,
@@ -203,7 +204,6 @@ pub(super) fn grid_vertex(half_cells: usize, x: usize, y: usize) -> u32 {
     ((y + half_cells) * (half_cells * 2 + 1) + x + half_cells) as u32
 }
 
-/// Four by four vertex grid in the XY plane with two triangles per cell.
 pub(super) fn four_by_four_grid_mesh() -> (Vec<f32>, Vec<u32>) {
     let mut verts = Vec::new();
     let mut tris = Vec::new();
@@ -221,7 +221,7 @@ pub(super) fn four_by_four_grid_mesh() -> (Vec<f32>, Vec<u32>) {
     (verts, tris)
 }
 
-/// Two perpendicular cube faces meeting at a shared crease.
+/// Two perpendicular square faces sharing one welded edge, forming a cube crease.
 pub(super) fn cube_crease_session() -> SculptSession {
     let faces = [
         [
@@ -282,7 +282,6 @@ pub(super) fn select_all(session: &mut SculptSession) {
 
 /// Check the triangle, neighbor, incident-triangle and edge rows against the raw index buffer.
 pub(super) fn assert_rows(session: &SculptSession) {
-    use std::collections::BTreeSet;
     let faces: Vec<[u32; 3]> = session
         .tris
         .as_chunks::<3>()
@@ -348,9 +347,8 @@ pub(super) fn assert_rows(session: &SculptSession) {
     }
 }
 
-/// Square, vertical-walled post sheet. Returns the session, rim id and center id.
+/// Square, vertical-walled post sheet. Returns the session and the raw vertex ids of the rim and center.
 pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) -> (SculptSession, u32, u32) {
-    use std::collections::HashMap;
     fn vertex(
         ids: &mut HashMap<(isize, isize, bool), u32>,
         verts: &mut Vec<f32>,
@@ -421,7 +419,6 @@ pub(super) fn run_long_remesh_stroke(session: &mut SculptSession) {
 
 /// Upward-facing and manifold check for a flat sheet in the XY plane; also bounds every edge loosely around `target`, the remesh edge length in millimeters.
 pub(super) fn assert_flat_sheet_invariants(session: &SculptSession, target: f64) {
-    use std::collections::BTreeMap;
     let mut edges: BTreeMap<(u32, u32), (usize, i32)> = BTreeMap::new();
     let mut min_edge = f64::INFINITY;
     let mut max_edge = 0.0_f64;

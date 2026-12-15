@@ -1,21 +1,21 @@
-//! Tangential vertex-spacing relaxation for the live remesh loop; proposes targets only, the session owns step limits, masks and undo.
+//! Tangential vertex-spacing relaxation for the live remesh loop; proposes targets only.
 
 use glam::DVec3;
 
-/// Per-pass share of the tangential step a full-weight vertex takes.
+/// Share of the tangential step a full-weight vertex takes per pass.
 pub const RESPACE_GAIN: f64 = 0.5;
 
-/// Surface queries for a weighted selection. Vertex ids are the caller's space.
+/// Surface queries for a weighted selection; ids are the caller's space.
 pub trait RespaceSurface {
     /// Position of `vertex` in the same frame as its neighbors.
     fn respace_position(&self, vertex: u32) -> DVec3;
-    /// Normal at `vertex`; normalized before the tangential projection.
+    /// Normal at `vertex`; normalized before projection.
     fn respace_normal(&self, vertex: u32) -> DVec3;
     /// One-ring neighbor ids of `vertex`; fewer than two yields no target.
     fn respace_neighbors(&self, vertex: u32) -> &[u32];
 }
 
-/// One-ring centroid with the normal removed, moved by `clamp(gain * weight, 0, 1)`; `None` on a short ring, a degenerate normal or a step below roundoff.
+/// One-ring centroid offset with the normal removed, scaled by `clamp(gain * weight, 0, 1)`; `None` on a short ring, degenerate normal, or negligible step.
 pub fn tangential_respace_target<S: RespaceSurface + ?Sized>(
     surface: &S,
     vertex: u32,

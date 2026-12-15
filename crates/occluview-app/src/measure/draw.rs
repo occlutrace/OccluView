@@ -1,16 +1,17 @@
-//! Shared measurement drawing for the main-viewport measure overlay and the
-//! Section-panel ruler. Coordinates are projected panel pixels; the caller owns
-//! the world-to-pixel mapping.
+//! Shared drawing primitives for the viewport measure overlay, the Section-panel
+//! ruler, and the Align pair markers. Coordinates are projected panel pixels; the
+//! caller owns the world-to-pixel mapping.
 
 use eframe::egui;
 
 use crate::ui::ui_theme;
 
-pub(crate) const ANCHOR_HALO_PX: f32 = 4.5;
-pub(crate) const ANCHOR_DOT_PX: f32 = 2.75;
+const ANCHOR_HALO_PX: f32 = 4.5;
+const ANCHOR_DOT_PX: f32 = 2.75;
 const SEGMENT_STROKE_PX: f32 = 1.4;
 const SEGMENT_HALO_PX: f32 = 3.2;
 const LABEL_TEXT_PX: f32 = 11.0;
+/// Vertical offset from an anchor to its label center, in pixels.
 pub(crate) const LABEL_LIFT_PX: f32 = 14.0;
 const LABEL_PAD: egui::Vec2 = egui::Vec2::new(4.0, 2.0);
 const LABEL_SIDE_GAP_PX: f32 = 6.0;
@@ -35,11 +36,19 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
 
 pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_HALO_PX, egui::Color32::WHITE);
-    painter.circle_filled(pos, ANCHOR_DOT_PX, ui_theme::ThemeTokens::from_painter(painter).accent());
+    painter.circle_filled(
+        pos,
+        ANCHOR_DOT_PX,
+        ui_theme::ThemeTokens::from_painter(painter).accent(),
+    );
 }
 
 pub(crate) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
-    painter.circle_filled(pos, ANCHOR_DOT_PX, ui_theme::ThemeTokens::from_painter(painter).accent());
+    painter.circle_filled(
+        pos,
+        ANCHOR_DOT_PX,
+        ui_theme::ThemeTokens::from_painter(painter).accent(),
+    );
 }
 
 pub(crate) fn label_chip(
@@ -80,8 +89,8 @@ fn label_center_beside(
     away_from: Option<egui::Pos2>,
 ) -> egui::Pos2 {
     let mid = a.lerp(b, 0.5);
-    let mut normal =
-        normalized_direction(b - a).map_or(egui::vec2(0.0, -1.0), |along| egui::vec2(-along.y, along.x));
+    let mut normal = normalized_direction(b - a)
+        .map_or(egui::vec2(0.0, -1.0), |along| egui::vec2(-along.y, along.x));
     let flip = match away_from {
         Some(other) => (other - mid).dot(normal) > 0.0,
         // Horizontal segment: label above.
@@ -123,7 +132,8 @@ pub(crate) fn right_angle_mark(
     along: egui::Vec2,
     toward: egui::Vec2,
 ) {
-    let (Some(along), Some(toward)) = (normalized_direction(along), normalized_direction(toward)) else {
+    let (Some(along), Some(toward)) = (normalized_direction(along), normalized_direction(toward))
+    else {
         return;
     };
     let points = vec![
@@ -199,7 +209,10 @@ pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
         painter,
         from,
         to,
-        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.7)),
+        egui::Stroke::new(
+            1.0_f32,
+            ui_theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.7),
+        ),
         4.0,
     );
 }
@@ -215,7 +228,7 @@ pub(crate) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::P
 }
 
 /// Dashed stroke (dash length `dash`, 4 px gap), clipped to the painter's clip
-/// rect first so an off-screen end costs no shapes.
+/// rect expanded by `dash` plus the gap; an off-screen segment costs no shapes.
 fn dashed(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, stroke: egui::Stroke, dash: f32) {
     const GAP_PX: f32 = 4.0;
     let visible = painter.clip_rect().expand(dash + GAP_PX);

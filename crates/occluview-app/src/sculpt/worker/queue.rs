@@ -58,7 +58,6 @@ impl SculptCommandQueue {
         record_failure(&self.error, SculptFailure::WorkerStatePoisoned);
     }
 
-    /// Lock the queue state; a poisoned lock reports a worker failure.
     fn lock_state(&self) -> Option<MutexGuard<'_, QueueState>> {
         match self.state.lock() {
             Ok(state) => Some(state),
@@ -69,10 +68,7 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Submit one pointer sample. The first sample of a stroke is never replaced; a later
-    /// sample replaces the newest queued one when the brush and clip settings match and
-    /// both travel, or both are held on the same ray. Other samples append in order.
-    /// `false` when the queue is full or shut down.
+    /// Submit one pointer sample; a matching later sample replaces the newest queued one.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -146,8 +142,7 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue a path break for the open stroke; `true` when the break is queued, already last,
-    /// or no stroke is open, `false` when the queue is full or shut down.
+    /// Queue a path break for the open stroke; `true` when queued, already last, or no stroke is open.
     pub(super) fn push_break_path(&self) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -292,7 +287,6 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Block until one command is available; `None` after shutdown or a poisoned lock.
     pub(super) fn next_command(&self) -> Option<SculptCommand> {
         let Some(mut state) = self.lock_state() else {
             return None;
@@ -326,7 +320,6 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Drop queued commands and wake the worker.
     pub(super) fn shutdown(&self) {
         let Some(mut state) = self.lock_state() else {
             return;
@@ -336,7 +329,6 @@ impl SculptCommandQueue {
         self.wake.notify_one();
     }
 
-    /// Clear the in-flight flag after a command completes.
     pub(super) fn mark_idle(&self) {
         self.active.store(false, Ordering::Release);
         #[cfg(test)]
@@ -351,7 +343,6 @@ impl SculptCommandQueue {
         self.wake.notify_all();
     }
 
-    /// Whether no command is queued or running; lock contention reports busy.
     pub(super) fn is_idle(&self) -> bool {
         self.state
             .try_lock()

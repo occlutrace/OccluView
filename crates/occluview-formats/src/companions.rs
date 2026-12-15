@@ -1,6 +1,8 @@
-//! Companion images for a mesh file: the image an OBJ reaches through
-//! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment.
-//! A missing image leaves the mesh usable.
+//! Companion images for a mesh file: the image an OBJ reaches through `mtllib`/`map_Kd`, or
+//! the one a PLY names in a `TextureFile` comment. When no such image is named, an OBJ with no
+//! active face material or a PLY without `TextureFile` falls back to one unique PNG or JPEG
+//! whose stem is the mesh stem, optionally followed by `_texture`, inside the mesh folder. A
+//! missing or undecodable image leaves the mesh usable.
 
 use std::path::{Path, PathBuf};
 
@@ -10,22 +12,19 @@ use crate::error::FormatError;
 use crate::read::read_file_bytes_with_limit;
 use crate::texture_decode::decode_embedded_raster;
 
-/// Largest material library read, in bytes.
+/// Largest material library read, in bytes; larger files are skipped.
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;
 
-/// Material libraries tried for one OBJ, in file order. Later `mtllib` lines are
-/// ignored so a crafted file cannot force unbounded library reads.
+/// Material libraries tried per OBJ; later `mtllib` lines are ignored.
 const MAX_MATERIAL_LIBRARIES: usize = 64;
 
-/// Largest companion image read, in bytes.
+/// Largest companion image read, in bytes; larger files are skipped.
 pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
-/// Image extensions tried for a same-stem companion. Matched case-insensitively.
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
-/// Find and decode the texture this mesh file names beside itself; a mesh with
-/// no named or same-stem image, a missing image, or an undecodable image yields
-/// `Ok(None)`.
+/// Find and decode the texture this mesh names beside itself; an absent, unreadable,
+/// oversized, or undecodable image yields `Ok(None)`.
 ///
 /// # Errors
 /// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
@@ -43,8 +42,7 @@ pub(crate) fn find(
     Ok(decode_embedded_raster(image_bytes.as_slice(), "texture beside the mesh").ok())
 }
 
-/// Attach the texture [`find`] returned, unless the mesh already has one or has
-/// no UVs.
+/// Attach `atlas` unless the mesh already has a texture or has no UVs.
 pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     if mesh.texture().is_some() || !mesh.has_uvs() {
         return;
@@ -54,12 +52,10 @@ pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     }
 }
 
-/// The image a mesh file names; otherwise the same-stem image when no face
-/// material is set (OBJ) or no `TextureFile` is named (PLY).
+/// The named image; otherwise the same-stem image when no face material (OBJ) or `TextureFile` is set.
 fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    // A relative path from a command line has an empty parent; its files are in the
-    // working directory.
+    // A command-line relative path has an empty parent; its files are in the working directory.
     let directory = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
@@ -84,7 +80,6 @@ fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>
     })
 }
 
-/// Which companion lookup a probed format gets.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LocateKind {
     Obj,
@@ -102,9 +97,8 @@ impl LocateKind {
     }
 }
 
-/// The image of the material the first face uses; for an OBJ with no `usemtl`,
-/// the first library section that names an existing image. At most
-/// `MAX_MATERIAL_LIBRARIES` libraries are read.
+/// Image of the material active at the first face (or the last `usemtl` when the file has no
+/// face); when that material is unnamed, the first material section with an image.
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
     for library in directive_values(obj, "mtllib").take(MAX_MATERIAL_LIBRARIES) {
@@ -154,8 +148,7 @@ fn unsupported_material(property: &str) -> FormatError {
     }
 }
 
-/// Validate the values this reader interprets in the selected MTL section; a
-/// value it cannot represent returns `Deferred`, other properties are ignored.
+/// Validate the values this reader interprets; unrepresentable ones return `Deferred`.
 fn validate_material_properties(lines: &[&str]) -> Result<(), FormatError> {
     for line in lines {
         let tokens: Vec<_> = without_inline_comment(line)
@@ -224,23 +217,23 @@ fn validate_map_properties(mut tokens: &[&str]) -> Result<(), FormatError> {
     Ok(())
 }
 
-/// Material active at the first face; the OBJ parser refuses mixed identities.
+/// Material active at the first face, or the last `usemtl` when the file has no face.
 fn used_face_material(obj: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(obj).ok()?;
     let mut current = None;
     for line in text.trim_start_matches('\u{feff}').lines() {
-        if let Some(name) = directives(line.as_bytes(), "usemtl").first() {
-            current = Some(name.clone());
-        }
-        if line.split_ascii_whitespace().next() == Some("f") {
-            return current;
+        match line.split_ascii_whitespace().next() {
+            Some("usemtl") => {
+                current = directives(line.as_bytes(), "usemtl").into_iter().next();
+            }
+            Some("f") => return current,
+            _ => {}
         }
     }
     current
 }
 
-/// Values of `keyword` in an OBJ or MTL file, in file order. Leading `-` options
-/// are removed and whitespace inside a value is collapsed.
+/// `keyword` values in file order, options stripped, inner whitespace collapsed.
 fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item = String> + 'a {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     std::str::from_utf8(bytes)
@@ -254,37 +247,38 @@ fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item
                 return None;
             }
             let rest = without_inline_comment(rest).trim();
-            let mut tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
-            strip_options(&mut tokens);
-            let value = tokens.join(" ").trim_matches('"').trim().to_string();
+            let tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
+            let value_start = strip_options(&tokens);
+            let value = tokens[value_start..]
+                .join(" ")
+                .trim_matches('"')
+                .trim()
+                .to_string();
             (!value.is_empty()).then_some(value)
         })
 }
 
-/// All [`directive_values`] for `keyword`.
 fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
     directive_values(bytes, keyword).collect()
 }
 
-/// Remove leading `-` options and their arguments from a directive value.
-fn strip_options(tokens: &mut Vec<&str>) {
-    loop {
-        let Some(option) = tokens.first().copied() else {
-            return;
-        };
+/// Index of the first token after any leading MTL options.
+fn strip_options(tokens: &[&str]) -> usize {
+    let mut index = 0;
+    while let Some(option) = tokens.get(index).copied() {
         if !option.starts_with('-') {
-            return;
+            break;
         }
-        tokens.remove(0);
+        index += 1;
         if matches!(option, "-s" | "-o" | "-t") {
             for _ in 0..3 {
                 if tokens
-                    .first()
+                    .get(index)
                     .is_none_or(|value| value.parse::<f64>().is_err())
                 {
                     break;
                 }
-                tokens.remove(0);
+                index += 1;
             }
             continue;
         }
@@ -294,17 +288,15 @@ fn strip_options(tokens: &mut Vec<&str>) {
             | "-boost" => 1,
             _ => 0,
         };
-        for _ in 0..arguments {
-            if tokens.is_empty() {
-                return;
-            }
-            tokens.remove(0);
+        if index.saturating_add(arguments) > tokens.len() {
+            return tokens.len();
         }
+        index += arguments;
     }
+    index
 }
 
-/// Resolve `name` against `directory` and refuse anything outside `root`, by
-/// `..` or symlink; a case-only difference is matched by reading the directory.
+/// Resolve `name` under `directory`, refusing anything outside `root` by `..` or symlink.
 fn confined_path(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
     let name = name.replace('\\', "/");
     let root = root.canonicalize().ok()?;
@@ -358,11 +350,10 @@ fn confined_path(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
     resolved.starts_with(&root).then_some(resolved)
 }
 
-/// An image whose name is the mesh stem or `<stem>_texture`.
 fn same_stem_image(path: &Path, directory: &Path) -> Option<PathBuf> {
     let stem = path.file_stem()?.to_string_lossy().to_lowercase();
     let entries = std::fs::read_dir(directory).ok()?;
-    // Case-insensitive: `scan.PNG` matches `scan`, but only the listed extensions count.
+    // Case-insensitive; only the listed extensions count.
     let mut found: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
@@ -379,7 +370,6 @@ fn same_stem_image(path: &Path, directory: &Path) -> Option<PathBuf> {
                 && candidate.is_file()
         })
         .collect();
-    // Never pick an arbitrary image when two match.
     if found.len() != 1 {
         return None;
     }

@@ -26,7 +26,7 @@ fn a_large_triangle_is_cut_and_keeps_its_area() {
     assert!((gather.area() - 50.).abs() < 1e-9);
     let cloud = gather.finish();
     assert!((cloud.area() - 50.).abs() < 1e-9);
-    // No piece of surface is farther than one cell from a representative.
+    // Each representative covers under 1.5 square millimeters and at least 45 points remain.
     assert!(cloud.points.len() >= 45, "{}", cloud.points.len());
     assert!(cloud.points.iter().all(|point| point.area < 1.5));
 }
@@ -161,4 +161,26 @@ fn a_wide_extent_grows_the_cell_until_the_grid_fits() {
 
     assert_eq!(cloud.nearest(DVec3::ZERO, 1.), Some((0, 0.)));
     assert_eq!(cloud.nearest(far, 1.), Some((1, 0.)));
+}
+
+#[test]
+fn an_empty_cloud_has_zero_bounds() {
+    let cloud = CloudBuilder::new(1.).finish();
+    assert_eq!(cloud.bounds(), (DVec3::ZERO, DVec3::ZERO));
+}
+
+#[test]
+fn an_authored_normal_replaces_the_winding_normal() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add_triangle_with_normal(
+        [
+            DVec3::new(0., 0., 0.),
+            DVec3::new(0.4, 0., 0.),
+            DVec3::new(0., 0.4, 0.),
+        ],
+        Some(-DVec3::Z),
+    );
+    let cloud = gather.finish();
+    assert_eq!(cloud.points.len(), 1);
+    assert!(cloud.points[0].normal.dot(-DVec3::Z) > 0.999);
 }

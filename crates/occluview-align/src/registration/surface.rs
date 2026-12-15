@@ -1,37 +1,28 @@
-//! One scan as the search reads it: even clouds of its eligible surface, plus
-//! its triangles when memory allows.
+//! One scan as the search reads it: even clouds of eligible surface, plus triangles when memory allows.
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use occluview_geometry::surface::{BuildOutcome, GeometryControl, Soup};
+use occluview_geometry::surface::{BuildOutcome, GeometryControl, Soup, SurfaceIndex};
 
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
-use crate::{MeshInput, SurfaceIndex};
+use crate::MeshInput;
 
-/// Work-frame origin and cloud spacings shared by both scans.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Layout {
-    /// Fixed scan's area-weighted center in world millimeters; the work frame
-    /// subtracts it.
     pub origin: DVec3,
-    /// Fine cloud spacing in millimeters.
     pub fine_mm: f64,
-    /// Coarse cloud spacing in millimeters.
     pub coarse_mm: f64,
 }
 
-/// Whether every corner index lies inside `soup` and is unmasked.
 fn triangle_eligible(soup: Soup<'_>, corners: [u32; 3]) -> bool {
     corners.iter().all(|&corner| {
         (corner as usize) < soup.vertex_count() && !soup.is_excluded(corner as usize)
     })
 }
 
-/// Eligible triangles in world with `origin` subtracted. A triangle naming an
-/// out-of-range vertex id increments `omitted`; a masked or non-finite triangle
-/// is skipped without counting.
+/// Eligible triangles in world with `origin` subtracted; an out-of-range id bumps `omitted`.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
     origin: DVec3,
@@ -70,8 +61,6 @@ fn world_triangles<'a>(
         })
 }
 
-/// Inverse transpose of the authored linear part, or `None` when it is singular
-/// or not finite.
 fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
     let determinant = matrix.determinant();
     if !determinant.is_finite() || determinant == 0. {
@@ -81,8 +70,6 @@ fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
     inverse.is_finite().then_some(inverse)
 }
 
-/// Map a local normal with the inverse transpose, scaling the result by its
-/// largest component before normalizing; `None` when the result is unusable.
 fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     let transformed = matrix * normal;
     let scale = transformed.abs().max_element();
@@ -93,8 +80,7 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
 }
 
-/// Eligible area in square millimeters and its area-weighted center in world
-/// millimeters; masked, non-finite, and zero-area triangles are skipped.
+/// Eligible triangle area in square millimeters and its area-weighted centroid in the world frame.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
     for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {
@@ -107,23 +93,17 @@ pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     (area, centre)
 }
 
-/// One scan read into the work frame, with its triangles when admitted.
 pub(super) struct ReadScan {
     pub fine: Cloud,
     pub coarse: Cloud,
-    /// Eligible area of the sampled triangles in square millimeters.
     pub area: f64,
-    /// Triangles dropped for naming a missing vertex.
     pub omitted: usize,
     exact: Option<SurfaceIndex>,
-    /// Admission and work control for building and querying `exact`.
     admission: GeometryControl,
 }
 
 impl ReadScan {
-    /// Read `mesh` into fine and coarse clouds and index its triangles when
-    /// `admission` allows. A partial or empty build leaves `exact` unset; evidence
-    /// reads that side's fine cloud, and exact seating needs the fixed side indexed.
+    /// Read `mesh` into clouds and index its triangles when `admission` allows; a partial build leaves `exact` unset.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -154,7 +134,6 @@ impl ReadScan {
         }
     }
 
-    /// The scan's triangles under the admission used to build them, when indexed.
     pub(super) fn indexed(&self) -> Option<Exact<'_>> {
         self.exact.as_ref().map(|index| Exact {
             index,
@@ -162,16 +141,12 @@ impl ReadScan {
         })
     }
 
-    /// Whether the indexed triangles have coherent winding and a usable normal
-    /// frame; `None` when unindexed.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }
 }
 
-/// One probe per `stride` cloud points: the selected point's anchor and `stride`
-/// times its area. A `most` of zero yields one probe for a non-empty cloud; the
-/// last probe carries a full stride, so the sampled area can exceed the cloud area.
+/// One probe per `stride` cloud points, carrying its anchor and `stride` times its area.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -188,16 +163,16 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
-/// Step over `cloud.points` for a probe budget of `most`; zero yields one probe
-/// for a non-empty cloud.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }
 
 #[cfg(test)]
 mod tests {
+    use occluview_geometry::surface::Soup;
+
     use super::*;
-    use crate::{SearchControl, SearchSettings, Soup};
+    use crate::{SearchControl, SearchSettings};
 
     fn layout() -> Layout {
         Layout {

@@ -1,5 +1,4 @@
-//! Cap refinement: interior vertices for a rim-only cap at the rim's edge density.
-//! Interior edges are bisected and Lawson-repaired; rim vertices and edges never move.
+//! Cap refinement: interior vertices for a rim-only cap; rim vertices and edges do not change.
 
 use std::collections::BTreeSet;
 
@@ -10,39 +9,33 @@ use super::cap_support::TakenTriangles;
 use super::{EditVertex, GeneratedVertexPolicy};
 use crate::numeric::{basis_from_normal, count_as_f32};
 
-/// Split an edge once it is longer than this multiple of its target length.
 const BISECT_LENGTH_FACTOR: f32 = std::f32::consts::SQRT_2;
-/// Maximum bisection passes; the generated-vertex cap can stop refinement earlier.
+
 const MAX_REFINE_PASSES: usize = 16;
-/// Runaway cap on generated vertices per hole, as a multiple of the rim length.
+
 const MAX_GENERATED_PER_RIM: usize = 32;
-/// Interior-vertex budget per hole; above it the target scale is raised.
+
+/// Estimated cap triangle budget used to enlarge ring target lengths on large rims.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
-/// Coordinate frame used to measure and triangulate the cap.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+/// Length and repair metric: `Plane` projects onto the rim plane, `Space` uses 3D positions.
 pub(super) enum CapDomain {
-    /// Measure edge lengths and areas in the projection onto the rim plane.
     Plane,
-    /// Measure them in 3D, for rims that do not fit a plane.
     Space,
 }
 
-/// One refinement level: `triangles` use only vertices below `vertex_count`.
 pub(super) struct CapLevel {
     pub(super) vertex_count: usize,
     pub(super) triangles: Vec<[usize; 3]>,
 }
 
-/// A rim-only cap after refinement: generated interior vertices in creation
-/// order, the two parents each was split from, and one entry per level.
 pub(super) struct RefinedCap {
-    /// Interior vertices in creation order; index `i` is local vertex `rim_len + i`
-    /// in every level's triangles.
+    /// Interior vertices in creation order; index `i` is local vertex `rim_len + i`.
     pub(super) generated: Vec<EditVertex>,
     /// Split endpoints for `generated[i]`, both with a smaller local index.
     pub(super) parents: Vec<[usize; 2]>,
-    /// Level snapshots from the repaired initial fan to the final triangulation.
+    /// Level snapshots from the repaired cap to the final triangulation.
     pub(super) levels: Vec<CapLevel>,
 }
 
@@ -54,8 +47,8 @@ impl RefinedCap {
     }
 }
 
-/// Refine a rim-only cap over `rim`, which must be in ring order; no flip produces a
-/// `taken` triangle.
+/// Refine a rim-only cap over `rim`, which must be in ring order with at least three vertices;
+/// `initial` indexes rim-local vertices and no flip produces a `taken` triangle.
 pub(super) fn refine_cap(
     rim: &[EditVertex],
     initial: Vec<[usize; 3]>,
@@ -75,10 +68,7 @@ pub(super) fn refine_cap(
         vertices: rim.to_vec(),
         parents: Vec::new(),
     };
-    #[expect(
-        clippy::manual_midpoint,
-        reason = "preserve established last-bit cap geometry"
-    )]
+    #[expect(clippy::manual_midpoint, reason = "preserve established last-bit cap geometry")]
     let scale = (0..rim_len)
         .map(|index| {
             let prev = (index + rim_len - 1) % rim_len;
@@ -89,7 +79,7 @@ pub(super) fn refine_cap(
     patch.scale = scale;
     patch.rescale_for_budget(rim_len, &initial);
 
-    // Repair the fan to Delaunay before splitting; the edge map stays live.
+    // Repair the initial cap to Delaunay before splitting; the edge map stays live.
     let mut cap_mesh = CapMesh::with_taken(initial, taken.clone());
     let all_edges: BTreeSet<(usize, usize)> = cap_mesh.edges_sorted().into_iter().collect();
     patch.repair(&mut cap_mesh, all_edges);
@@ -197,10 +187,7 @@ impl CapPatch {
                 continue;
             };
             let (u, v) = key;
-            #[expect(
-                clippy::manual_midpoint,
-                reason = "preserve established last-bit cap geometry"
-            )]
+            #[expect(clippy::manual_midpoint, reason = "preserve established last-bit cap geometry")]
             let target = (self.scale[u] + self.scale[v]) * 0.5;
             if self.length(u, v) <= BISECT_LENGTH_FACTOR * target {
                 continue;
@@ -223,7 +210,6 @@ impl CapPatch {
         split_any
     }
 
-    /// Raise the target edge scale to keep the interior count within [`CAP_INTERIOR_BUDGET`].
     fn rescale_for_budget(&mut self, rim_len: usize, initial: &[[usize; 3]]) {
         if rim_len < 3 {
             return;
@@ -247,7 +233,7 @@ impl CapPatch {
         if !factor.is_finite() {
             return;
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "factor is finite and capped at f32::MAX")]
         let factor = factor.min(f64::from(f32::MAX)) as f32;
         for s in &mut self.scale {
             *s *= factor;

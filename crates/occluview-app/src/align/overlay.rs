@@ -1,14 +1,18 @@
-//! Painting for Align Scans: clicked pairs and the deviation legend.
-//! Markers re-project from local coordinates, so a fit leaves them on their surface.
+//! Painting for Align Scans: clicked pairs, the Ctrl-drag turn ball, and the deviation legend.
+//! Pair markers re-project from local coordinates, so a fit leaves them on their surface.
+
+use std::cmp::Ordering;
 
 use eframe::egui;
-use glam::Affine3A;
-use occluview_align::RampMode;
+use glam::{Affine3A, Vec3};
+
+use occluview_align::{ramp_color, RampMode, RampSettings, NO_DATA_COLOR};
 use occluview_core::{Camera, Scene, SceneMeshId};
 
-use crate::align::align_tool::AlignTool;
 use crate::align::settings::AlignSettings;
+use crate::align::tool::AlignTool;
 use crate::i18n::catalog::NumberFormat;
+use crate::i18n::LocaleManager;
 use crate::measure::measure_draw;
 use crate::ui::ui_theme;
 use crate::viewer::project_world_to_viewport;
@@ -30,13 +34,11 @@ pub(crate) struct PairPaint<'a> {
     pub(crate) viewport_rect: egui::Rect,
     pub(crate) scene: &'a Scene,
     pub(crate) tool: &'a AlignTool,
-    /// Pair indices the fit rejected.
     pub(crate) rejected: &'a [u32],
     /// Pointer position while the pending point waits for its partner.
     pub(crate) hover: Option<egui::Pos2>,
 }
 
-/// Paint all pairs, the pending point, and the rubber band.
 pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     let theme = ui_theme::ThemeTokens::from_painter(painter);
     let PairPaint {
@@ -54,7 +56,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
             .find(|entry| entry.id() == layer)
             .map(|entry| entry.transform)
     };
-    let project = |layer: SceneMeshId, local: glam::Vec3| -> Option<egui::Pos2> {
+    let project = |layer: SceneMeshId, local: Vec3| -> Option<egui::Pos2> {
         let pose = pose_of(layer)?;
         project_world_to_viewport(camera, viewport_rect, pose.transform_point3(local))
             .map(|(pos, _)| pos)
@@ -96,7 +98,6 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
-/// Paint the Ctrl-drag turn ball and its centre dot.
 pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,
@@ -113,6 +114,7 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
 
 fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: egui::Stroke) {
     const BARB_PX: f32 = 7.0;
+    /// Half-angle between the shaft and each barb, in radians.
     const SPREAD: f32 = 0.45;
 
     let along = to - from;
@@ -151,13 +153,13 @@ fn marker(
     );
 }
 
-/// Swatches drawn across the legend bar.
 const LEGEND_STEPS: usize = 64;
 
-/// Value at `step` of `steps` along the legend bar, in mm; `steps` below 2 are read as 2.
-/// Magnitude runs from zero to `scale_mm`, signed from `-scale_mm` to `+scale_mm`. The
-/// painted magnitude bar starts at `min_mm` instead.
-pub(crate) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_mm: f64) -> f64 {
+/// Value at `step` of `steps` along the legend bar, in millimeters. Magnitude runs
+/// from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`; `steps` below 2 are read as 2.
+pub(in crate::align) fn legend_value_mm(
+    step: usize, steps: usize, mode: RampMode, scale_mm: f64,
+) -> f64 {
     #[allow(clippy::cast_precision_loss)]
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
     match mode {
@@ -166,7 +168,7 @@ pub(crate) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_m
     }
 }
 
-/// Numbers under the legend ends, in millimetres.
+/// Numbers under the legend ends, in millimeters.
 fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> (String, String) {
     match mode {
         RampMode::Magnitude if scale_mm <= 0.0 => (
@@ -184,12 +186,11 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
-/// Color of one legend step. With a scale at or below zero there is no gradation: each
-/// step takes the exact-zero color or an infinite end.
-pub(crate) fn legend_color_at(
+/// Color of one legend step; a non-positive scale maps to the unbounded stops.
+fn legend_color_at(
     step: usize,
     steps: usize,
-    ramp: &occluview_align::RampSettings,
+    ramp: &RampSettings,
 ) -> [u8; 4] {
     if ramp.scale_mm <= 0.0 {
         let value = match ramp.mode {
@@ -203,13 +204,13 @@ pub(crate) fn legend_color_at(
             RampMode::Signed => {
                 let centre = steps / 2;
                 match step.cmp(&centre) {
-                    std::cmp::Ordering::Less => f64::NEG_INFINITY,
-                    std::cmp::Ordering::Equal => 0.0,
-                    std::cmp::Ordering::Greater => f64::INFINITY,
+                    Ordering::Less => f64::NEG_INFINITY,
+                    Ordering::Equal => 0.0,
+                    Ordering::Greater => f64::INFINITY,
                 }
             }
         };
-        return occluview_align::ramp_color(value, ramp);
+        return ramp_color(value, ramp);
     }
     let baseline = legend_value_mm(step, steps, ramp.mode, ramp.scale_mm);
     let value = match ramp.mode {
@@ -218,14 +219,13 @@ pub(crate) fn legend_color_at(
         }
         RampMode::Signed => baseline,
     };
-    occluview_align::ramp_color(value, ramp)
+    ramp_color(value, ramp)
 }
 
-/// Paint the deviation legend and its bounds.
-pub(crate) fn paint_legend(
+pub(in crate::align) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     const WIDTH: f32 = 200.0;
     const HEIGHT: f32 = 12.0;
@@ -233,13 +233,7 @@ pub(crate) fn paint_legend(
 
     let (rect, _) = ui.allocate_exact_size(egui::vec2(WIDTH, HEIGHT), egui::Sense::hover());
     let painter = ui.painter();
-    let ramp = occluview_align::RampSettings {
-        min_mm: settings.min_display_mm,
-        scale_mm: settings.scale_mm,
-        tolerance_mm: settings.tolerance_mm,
-        bands: None,
-        mode: settings.ramp_mode,
-    };
+    let ramp = settings.ramp();
     for step in 0..STEPS {
         let color = legend_color_at(step, STEPS, &ramp);
         #[allow(clippy::cast_precision_loss)]
@@ -265,9 +259,10 @@ pub(crate) fn paint_legend(
             );
         };
         let number_format = locale.number_format();
-        let (mut low, high) = legend_bounds(settings.ramp_mode, settings.scale_mm, number_format);
-        if settings.ramp_mode == RampMode::Magnitude {
-            low = format!("≤ {} mm", number_format.decimal(settings.min_display_mm, 3));
+        let (mut low, high) = legend_bounds(ramp.mode, ramp.scale_mm, number_format);
+        // The painted bar starts at the lower display bound, not at zero.
+        if ramp.mode == RampMode::Magnitude {
+            low = format!("≤ {} mm", number_format.decimal(ramp.min_mm, 3));
         }
         label(ui, low);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -277,13 +272,13 @@ pub(crate) fn paint_legend(
     no_data_key(ui, locale);
 }
 
-/// Grey swatch and label for vertices with no opposing surface within reach.
-fn no_data_key(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) {
+/// Gray swatch and label for vertices without a measured deviation.
+fn no_data_key(ui: &mut egui::Ui, locale: &LocaleManager) {
     const SWATCH: f32 = 9.0;
 
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(SWATCH, SWATCH), egui::Sense::hover());
-        let grey = occluview_align::NO_DATA_COLOR;
+        let grey = NO_DATA_COLOR;
         ui.painter().rect_filled(
             rect,
             1.5,

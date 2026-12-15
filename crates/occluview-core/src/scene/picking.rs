@@ -2,32 +2,29 @@ use glam::Vec3;
 
 use super::{Scene, SceneMesh, SceneMeshId};
 
-/// Triangle hit by a world-space ray.
+/// Triangle hit by a world-space ray; the point and distance are in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScenePickHit {
-    /// Position of the hit mesh in the scene's mesh list.
+    /// Index of the hit layer in [`Scene::meshes`] at pick time.
     pub layer_index: usize,
-    /// Stable identity that lets stale edit operations be rejected.
+    /// Stable layer identity, unchanged by reordering.
     pub layer_id: SceneMeshId,
-    /// Index of the hit triangle within the layer's mesh.
+    /// Zero-based triangle ordinal within the layer's mesh.
     pub triangle_index: usize,
-    /// Hit position in world space.
+    /// Hit position in world-space millimeters.
     pub point: Vec3,
-    /// Positive ray distance from the origin to `point`.
+    /// Positive distance from the ray origin to `point` along the normalized direction, in millimeters.
     pub distance: f32,
 }
 
 impl Scene {
-    /// Hit point on the nearest visible triangle along a world-space ray.
+    /// Nearest visible hit point along a world-space ray; the ray contract is [`Scene::pick_ray_hit`].
     #[must_use]
     pub fn pick_ray(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
     }
 
-    /// Nearest visible triangle along a world-space ray, with hit details.
-    ///
-    /// Returns `None` for a non-finite origin or direction, a zero-length
-    /// direction, or no visible triangle.
+    /// Nearest visible triangle with hit details; `direction` need not be unit, point-cloud layers are skipped, equal distances pick the lowest layer index, and `None` is an invalid ray or a miss.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
         let direction = normalized_ray(origin, direction)?;
@@ -39,11 +36,7 @@ impl Scene {
             .min_by(|left, right| left.distance.total_cmp(&right.distance))
     }
 
-    /// Pick a visible triangle on one layer, ignoring every other layer, so a
-    /// nearer scan cannot steal the placement.
-    ///
-    /// Returns `None` for an unknown layer id, a hidden or point-cloud layer, a
-    /// non-finite origin or direction, or a zero-length direction.
+    /// Nearest visible triangle on the layer with `layer_id`, ignoring nearer layers; `None` when the id is unknown, the layer is hidden or a point cloud, the ray is invalid, or the ray misses.
     #[must_use]
     pub fn pick_layer_ray_hit(
         &self,
@@ -64,7 +57,6 @@ impl Scene {
     }
 }
 
-/// Unit ray direction, or `None` for a non-finite origin or a zero or non-finite direction.
 fn normalized_ray(origin: Vec3, direction: Vec3) -> Option<Vec3> {
     let direction = direction.normalize_or_zero();
     if !origin.is_finite() || direction.length_squared() <= f32::EPSILON {

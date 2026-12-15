@@ -1,25 +1,21 @@
 //! Recovery of closed cut rims from the clipper's cut edges.
 //!
-//! `build_cut_loops_with_provenance` requires one incoming and one outgoing
-//! cut segment at every cut position and fails otherwise.
-//! `build_closed_cut_loops_with_provenance` walks an undirected position graph
-//! and keeps every simple cycle; a component that is not a simple cycle becomes
-//! a bounds-only record, while a closed component with an ambiguous source
-//! edge, an ambiguous position or an unresolved lineage becomes an uncapped ring.
+//! `build_cut_loops_with_provenance` needs one incoming and one outgoing segment
+//! at every cut position. `build_closed_cut_loops_with_provenance` walks an undirected
+//! graph: a non-simple component becomes bounds-only; a simple cycle with an
+//! ambiguous edge or an ambiguous or unresolved vertex lineage becomes an uncapped ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::lineage::{ClipProvenance, LineageKey};
+use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::topology::canonical_position_key;
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
 
-/// Exact position bits of a vertex, with `-0.0` folded to `+0.0`.
+/// Exact position bits, with `-0.0` folded to `+0.0`.
 type PositionKey = [u32; 3];
 
-/// Undirected cut segment between two positions.
 type CutEdge = (PositionKey, PositionKey);
 
-/// Neighbors of every position touched by a cut segment.
 type CutAdjacency = BTreeMap<PositionKey, BTreeSet<PositionKey>>;
 
 struct CutGraph {
@@ -34,10 +30,60 @@ struct CutGraph {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CutPolicy {
-    /// Refuse a collapsed, opposing, branching or open rim.
+    /// Fail on a collapsed segment.
     Strict,
     /// Skip a collapsed segment instead of failing.
     Lenient,
+}
+
+#[derive(Default)]
+struct LineageScan {
+    lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
+    ambiguous_positions: BTreeSet<PositionKey>,
+    ambiguous_edges: BTreeSet<CutEdge>,
+    edge_lineages: BTreeMap<CutEdge, (LineageKey, LineageKey)>,
+}
+
+impl LineageScan {
+    fn record_edge(
+        &mut self,
+        from_key: PositionKey,
+        to_key: PositionKey,
+        from_vertex: usize,
+        to_vertex: usize,
+        [from_lineage, to_lineage]: [VertexLineage; 2],
+    ) {
+        for (position, vertex_index, lineage) in [
+            (from_key, from_vertex, from_lineage),
+            (to_key, to_vertex, to_lineage),
+        ] {
+            if lineage.ambiguous {
+                self.ambiguous_positions.insert(position);
+            }
+            self.lineage_representatives
+                .entry(position)
+                .or_insert_with(BTreeMap::new)
+                .entry(lineage.key)
+                .and_modify(|lowest| *lowest = (*lowest).min(vertex_index))
+                .or_insert(vertex_index);
+        }
+        let edge = ordered_edge(from_key, to_key);
+        let lineage_pair = if from_key < to_key {
+            (from_lineage.key, to_lineage.key)
+        } else {
+            (to_lineage.key, from_lineage.key)
+        };
+        if from_lineage.ambiguous
+            || to_lineage.ambiguous
+            || self
+                .edge_lineages
+                .get(&edge)
+                .is_some_and(|existing| *existing != lineage_pair)
+        {
+            self.ambiguous_edges.insert(edge);
+        }
+        self.edge_lineages.entry(edge).or_insert(lineage_pair);
+    }
 }
 
 /// Read `cut_edges` against `mesh` once for both walkers.
@@ -45,33 +91,44 @@ struct CutScan {
     representative: BTreeMap<PositionKey, usize>,
     directed: BTreeSet<CutEdge>,
     lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
-    /// Positions where a cut-edge endpoint carries an ambiguous lineage.
+    /// Positions whose cut-edge endpoint has an ambiguous lineage.
     ambiguous_positions: BTreeSet<PositionKey>,
-    /// Cut edges whose endpoint lineage is ambiguous or conflicts with another
-    /// segment at the same position.
+    /// Cut edges with an ambiguous or conflicting endpoint lineage.
     ambiguous_edges: BTreeSet<CutEdge>,
     has_lineage: bool,
 }
 
+/// One recovered cut rim, or a bounds-only component.
 #[derive(Clone, Debug)]
 pub(in crate::bridge_split) struct CutLoop {
-    /// Ordered rim vertex indices, or unordered vertex indices of a bounds-only component.
+    /// Rim vertex indices, or unordered indices of a bounds-only component.
     pub(in crate::bridge_split) vertices: Vec<usize>,
-    /// Source lineage of each rim vertex in the same order as `vertices`; `None`
-    /// where no lineage was resolved.
+    /// Source lineage per rim vertex; `None` where unresolved.
     pub(in crate::bridge_split) lineages: Vec<Option<LineageKey>>,
-    /// False for a rim with an ambiguous source edge or lineage, and for any
-    /// bounds-only component.
+    /// False for a rim refused by recovery and for a bounds-only component.
     pub(in crate::bridge_split) cap_eligible: bool,
-    /// Vertices only constrain projected bounds; they are never a rim.
+    /// Vertices only constrain projected bounds.
     pub(in crate::bridge_split) bounds_only: bool,
 }
 
-/// Index every cut edge by canonical position key.
-///
-/// Fails when `cut_edges` is empty, a vertex index is out of range, a provenance
-/// lineage count differs from the edge count, or a segment collapses under
-/// `Strict`.
+impl CutLoop {
+    /// A cut loop with no lineage entries and the given eligibility flags.
+    pub(in crate::bridge_split) fn untagged(
+        vertices: Vec<usize>,
+        cap_eligible: bool,
+        bounds_only: bool,
+    ) -> Self {
+        Self {
+            lineages: vec![None; vertices.len()],
+            vertices,
+            cap_eligible,
+            bounds_only,
+        }
+    }
+}
+
+/// Index every cut edge by canonical position key. Fails on an empty list, an
+/// out-of-range vertex, a lineage count mismatch, or a collapsed segment under `Strict`.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -84,11 +141,7 @@ fn collect_cut_scan(
 
     let mut representative: BTreeMap<PositionKey, usize> = BTreeMap::new();
     let mut directed = BTreeSet::new();
-    let mut lineage_representatives =
-        BTreeMap::<PositionKey, BTreeMap<LineageKey, usize>>::new();
-    let mut ambiguous_positions = BTreeSet::new();
-    let mut ambiguous_edges = BTreeSet::new();
-    let mut edge_lineages = BTreeMap::<CutEdge, (LineageKey, LineageKey)>::new();
+    let mut lineage_scan = LineageScan::default();
     if provenance.is_some_and(|source| source.cut_edge_lineages.len() != cut_edges.len()) {
         return Err(MeshEditError::MalformedMesh {
             reason: "cut edge lineage count does not match generated cut edges".to_string(),
@@ -126,45 +179,22 @@ fn collect_cut_scan(
             .or_insert(to as usize);
         directed.insert((from_key, to_key));
         if let Some(source) = provenance {
-            let [from_lineage, to_lineage] = source.cut_edge_lineages[edge_index];
-            for (position, vertex_index, lineage) in [
-                (from_key, from as usize, from_lineage),
-                (to_key, to as usize, to_lineage),
-            ] {
-                if lineage.ambiguous {
-                    ambiguous_positions.insert(position);
-                }
-                lineage_representatives
-                    .entry(position)
-                    .or_insert_with(BTreeMap::new)
-                    .entry(lineage.key)
-                    .and_modify(|lowest| *lowest = (*lowest).min(vertex_index))
-                    .or_insert(vertex_index);
-            }
-            let edge = ordered_edge(from_key, to_key);
-            let lineage_pair = if from_key < to_key {
-                (from_lineage.key, to_lineage.key)
-            } else {
-                (to_lineage.key, from_lineage.key)
-            };
-            if from_lineage.ambiguous
-                || to_lineage.ambiguous
-                || edge_lineages
-                    .get(&edge)
-                    .is_some_and(|existing| *existing != lineage_pair)
-            {
-                ambiguous_edges.insert(edge);
-            }
-            edge_lineages.entry(edge).or_insert(lineage_pair);
+            lineage_scan.record_edge(
+                from_key,
+                to_key,
+                from as usize,
+                to as usize,
+                source.cut_edge_lineages[edge_index],
+            );
         }
     }
 
     Ok(CutScan {
         representative,
         directed,
-        lineage_representatives,
-        ambiguous_positions,
-        ambiguous_edges,
+        lineage_representatives: lineage_scan.lineage_representatives,
+        ambiguous_positions: lineage_scan.ambiguous_positions,
+        ambiguous_edges: lineage_scan.ambiguous_edges,
         has_lineage: provenance.is_some(),
     })
 }
@@ -186,11 +216,8 @@ pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
     build_cut_loops_internal(mesh, cut_edges, Some(provenance))
 }
 
-/// Recover every directed cut rim as one closed cycle.
-///
-/// Rims are walked in position-key order, so the result does not depend on the
-/// order of `cut_edges`. Fails on a collapsed, opposing, branching or open rim,
-/// on an ambiguous source edge and on a ring shorter than three vertices.
+/// Recover every directed cut rim as one closed cycle, walked in position-key order. Fails on a
+/// collapsed, opposing, branching or open rim, a lineage error, or a ring under three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -415,10 +442,9 @@ fn build_surface_cut_graph(
     })
 }
 
-/// Resolve each ring position to one source-lineage vertex.
-///
-/// With `strict`, an unresolved lineage is a `DamagedCutRim`; otherwise the ring
-/// comes back with `cap_eligible` false.
+/// Resolve each ring position to one source-lineage vertex. Without provenance
+/// the ring keeps its vertices and `cap_eligible` is true. With `strict`, an
+/// unresolved lineage is `DamagedCutRim`; otherwise `cap_eligible` is false.
 fn finish_lineage_loop(
     mesh: &MeshEditBuffers,
     vertices: Vec<usize>,
@@ -428,12 +454,7 @@ fn finish_lineage_loop(
     strict: bool,
 ) -> Result<CutLoop, BridgeSplitError> {
     if !has_lineage {
-        return Ok(CutLoop {
-            lineages: vec![None; vertices.len()],
-            vertices,
-            cap_eligible: true,
-            bounds_only: false,
-        });
+        return Ok(CutLoop::untagged(vertices, true, false));
     }
 
     let mut representative_vertices = Vec::with_capacity(vertices.len());
@@ -478,8 +499,6 @@ fn finish_lineage_loop(
     })
 }
 
-/// `strict` turns an unresolved lineage into `DamagedCutRim`; otherwise the loop
-/// is returned with `cap_eligible` false.
 fn reject_lineage_loop(
     vertices: &[usize],
     strict: bool,
@@ -492,21 +511,11 @@ fn reject_lineage_loop(
 }
 
 fn rejected_cut_loop(vertices: Vec<usize>) -> CutLoop {
-    CutLoop {
-        lineages: vec![None; vertices.len()],
-        vertices,
-        cap_eligible: false,
-        bounds_only: false,
-    }
+    CutLoop::untagged(vertices, false, false)
 }
 
 fn rejected_bounds_component(vertices: Vec<usize>) -> CutLoop {
-    CutLoop {
-        lineages: vec![None; vertices.len()],
-        vertices,
-        cap_eligible: false,
-        bounds_only: true,
-    }
+    CutLoop::untagged(vertices, false, true)
 }
 
 fn ordered_edge(first: PositionKey, second: PositionKey) -> CutEdge {

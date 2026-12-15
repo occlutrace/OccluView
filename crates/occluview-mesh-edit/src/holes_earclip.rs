@@ -1,20 +1,16 @@
-//! Planar ear-clipping of one boundary loop, in local ring indices. Rims above
-//! `MAX_SMALL_EARCLIP_EDGES` use the linked-ring path with a bounded work budget; an
-//! empty result means the rim was refused.
+//! Planar ear-clipping of one boundary loop, in local ring indices.
 
 use glam::Vec3;
 
+use crate::holes_walk::vertex_position;
 use crate::numeric::basis_from_normal;
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Rims up to this many edges use the quadratic ear-clip; longer rims use the linked ring.
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
 
-/// Reflex-list entries one large ear-clip may visit before the rim is refused.
 const LARGE_EARCLIP_WORK_BUDGET: u64 = 50_000_000;
 
-/// Planar ear-clip of one boundary loop, in local ring indices; emits the reverse twin
-/// of the side faces' boundary edges. An empty result means the rim was refused.
+/// Planar ear-clip of one boundary loop; an empty result means the rim was refused.
 pub(crate) fn ear_clip_cap(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -37,8 +33,8 @@ pub(crate) fn ear_clip_cap(
 
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])?;
-        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?;
+        let current = vertex_position(mesh, boundary_loop[index])? - centroid;
+        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])? - centroid;
         normal.x += (current.y - next.y) * (current.z + next.z);
         normal.y += (current.z - next.z) * (current.x + next.x);
         normal.z += (current.x - next.x) * (current.y + next.y);
@@ -84,62 +80,28 @@ pub(crate) fn ear_clip_cap(
         cap_triangles.push([ring[0], ring[2], ring[1]]);
     }
 
-    // A simple polygon of N vertices gives N - 2 faces; a stalled clip is refused
-    // wholesale rather than emitted as a partial cap.
     if cap_triangles.len() != loop_len - 2 {
         return Ok(Vec::new());
     }
     Ok(cap_triangles)
 }
 
-/// Push `global` as a `u32` index; `MalformedMesh` past `u32::MAX`.
-pub(crate) fn push_cap_index(
-    new_indices: &mut Vec<u32>,
-    global: usize,
-) -> Result<(), MeshEditError> {
-    new_indices.push(
-        u32::try_from(global).map_err(|_| MeshEditError::MalformedMesh {
-            reason: "boundary loop vertex index exceeds u32::MAX".to_string(),
-        })?,
-    );
-    Ok(())
-}
-
-/// Position of `vertex_index`; `MalformedMesh` when out of range.
-pub(crate) fn vertex_position(
-    mesh: &MeshEditBuffers,
-    vertex_index: usize,
-) -> Result<Vec3, MeshEditError> {
-    mesh.vertices
-        .get(vertex_index)
-        .map(|vertex| Vec3::from_array(vertex.position))
-        .ok_or_else(|| MeshEditError::MalformedMesh {
-            reason: format!(
-                "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
-                mesh.vertices.len()
-            ),
-        })
-}
-
-/// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]: linked ring, containment tested
-/// against reflex vertices only. Rims past `u16::MAX` are skipped, not an error.
+/// Linked-ring ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past `u16::MAX` return empty.
 fn ear_clip_cap_linked_ring(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
 ) -> Result<Vec<[usize; 3]>, MeshEditError> {
     let loop_len = boundary_loop.len();
-    if u16::try_from(loop_len).is_err() {
+    let Ok(loop_len_u16) = u16::try_from(loop_len) else {
         return Ok(Vec::new());
-    }
+    };
 
-    // f64 centroid: f32 sums over the loop would drift.
     let mut centroid_sum = glam::DVec3::ZERO;
     for &vertex_index in boundary_loop {
         centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();
     }
-    let centroid = (centroid_sum / centroid_denominator(loop_len)).as_vec3();
+    let centroid = (centroid_sum / f64::from(loop_len_u16)).as_vec3();
 
-    // Newell normal about the centroid avoids f32 cancellation far from the origin.
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
         let current = vertex_position(mesh, boundary_loop[index])? - centroid;
@@ -175,7 +137,6 @@ fn ear_clip_cap_linked_ring(
     let mut cap_triangles: Vec<[usize; 3]> = Vec::with_capacity(loop_len - 2);
     let mut alive = loop_len;
     let mut current = 0_usize;
-    // Work bound in reflex-list entries; a stalled rim is refused, not run for minutes.
     let mut work_left = LARGE_EARCLIP_WORK_BUDGET;
     while alive > 3 {
         let mut scanned = 0_usize;
@@ -208,8 +169,7 @@ fn ear_clip_cap_linked_ring(
                     }
                 }
                 reflex_list.retain(|&index| is_reflex[index]);
-                // Skip a vertex before the next clip: consecutive corners rebuild a fan
-                // of near-parallel chords, and refinement of that fan explodes.
+                // Skip one vertex before the next clip: consecutive corners rebuild an exploding fan.
                 current = ring.next[i2];
                 clipped = true;
                 break;
@@ -233,11 +193,6 @@ fn ear_clip_cap_linked_ring(
     Ok(cap_triangles)
 }
 
-fn centroid_denominator(loop_len: usize) -> f64 {
-    f64::from(u16::try_from(loop_len).unwrap_or(u16::MAX))
-}
-
-/// Doubly linked ring over the live rim vertices; unlinked vertices keep stale links.
 struct LinkedRing {
     prev: Vec<usize>,
     next: Vec<usize>,
@@ -250,7 +205,6 @@ impl LinkedRing {
         Self { prev, next }
     }
 
-    /// Remove `index`; its own links go stale.
     fn unlink(&mut self, index: usize) {
         let (p, n) = (self.prev[index], self.next[index]);
         self.next[p] = n;
@@ -258,7 +212,6 @@ impl LinkedRing {
     }
 }
 
-/// Winding cross product at `i1`; positive is convex for a CCW ring.
 fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
     let a = projected[i0];
     let b = projected[i1];
@@ -266,8 +219,6 @@ fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
-/// Ear test against the reflex set only; each visited entry spends one unit of
-/// `work_left`, and exhaustion rejects the candidate.
 fn is_ear_reflex(
     projected: &[[f32; 2]],
     reflex_list: &[usize],
@@ -290,7 +241,6 @@ fn is_ear_reflex(
         if index == i0 || index == i1 || index == i2 {
             continue;
         }
-        // An unlinked vertex is no longer its predecessor's successor.
         if ring.next[ring.prev[index]] != index {
             continue;
         }
@@ -331,4 +281,30 @@ fn point_in_triangle(p: [f32; 2], a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> bool
 
 fn sign2(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     (p[0] - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (p[1] - b[1])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ear_clip_cap;
+    use crate::{EditVertex, MeshEditBuffers};
+
+    #[test]
+    fn small_rim_far_from_origin_ear_clips_in_its_own_plane() {
+        let positions = [
+            [10_000_000.0, 10_000_000.0, 10_000_000.0],
+            [10_000_002.0, 10_000_001.0, 9_999_998.0],
+            [10_000_004.0, 10_000_003.0, 9_999_995.0],
+            [10_000_002.0, 10_000_002.0, 9_999_997.0],
+        ];
+        let mesh = MeshEditBuffers {
+            vertices: positions.map(EditVertex::at).to_vec(),
+            ..MeshEditBuffers::default()
+        };
+        let triangles = ear_clip_cap(&mesh, &[0, 1, 2, 3]).expect("indices are in range");
+        assert_eq!(
+            triangles.len(),
+            2,
+            "the non-degenerate rim must ear-clip into two triangles"
+        );
+    }
 }

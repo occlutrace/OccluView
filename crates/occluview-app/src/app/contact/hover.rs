@@ -6,15 +6,15 @@ use occluview_contact::{
 };
 
 use super::super::SceneContext;
-use crate::contact::state::{field_value_at, reading_of};
+use crate::contact::{field_value_at, reading_of};
 use crate::ui::ui_theme;
 
 const READOUT_OFFSET: f32 = 14.0;
 
 impl SceneContext<'_> {
     /// Paints the field value under the pointer, blended from the hit triangle's
-    /// corner readings, with the ramp color at that value. Draws nothing when the
-    /// pointer is busy, outside the viewport, or over an unmeasured triangle.
+    /// corner readings, with the ramp color at that value. Draws nothing while a
+    /// pointer button is held, outside the viewport, or over an unmeasured triangle.
     pub(in crate::app) fn show_contact_hover(
         &mut self,
         ui: &mut egui::Ui,
@@ -33,6 +33,15 @@ impl SceneContext<'_> {
         else {
             return;
         };
+        // The strip and details popover cover the viewport; a readout under them
+        // would name a value the operator cannot see.
+        let over_panel = super::occupied_contact_bar_rect(ctx, self.scene_key)
+            .is_some_and(|rect| rect.contains(pointer))
+            || super::contact_details_rect(ctx, self.scene_key)
+                .is_some_and(|rect| rect.contains(pointer));
+        if over_panel {
+            return;
+        }
         // Do not show a readout during another pointer gesture.
         if ctx.input(|input| input.pointer.any_down()) {
             return;
@@ -40,7 +49,7 @@ impl SceneContext<'_> {
         let (Some(camera), Some(scene)) = (self.render.camera, self.document.scene.as_ref()) else {
             return;
         };
-        // Either side can provide the readout; pick each layer independently.
+        // Either layer can carry the readout; the first measured hit wins.
         let mut read = None;
         for layer in [pair.subject, pair.antagonist] {
             let (Some(entry), Some(field)) = (

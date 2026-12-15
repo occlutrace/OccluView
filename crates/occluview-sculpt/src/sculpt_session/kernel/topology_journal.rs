@@ -16,8 +16,7 @@ pub(crate) struct TopoRewire {
     pub(crate) after: [u32; 3],
 }
 
-/// One appended vertex and the per-group state redo restores for it. The position
-/// and reference fields are mesh-local millimeters; `component` is the sheet component id.
+/// One appended vertex with position, normals, reference point and per-group state redo restores; positions and reference points are mesh-local millimeters.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoAddedVert {
     pub(crate) vertex: u32,
@@ -32,7 +31,6 @@ pub(crate) struct TopoAddedVert {
 }
 
 /// One swap-deleted face; the last live face moves into the removed slot.
-/// `at_removed_origin` and `at_last_origin` are the recorded face origins.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
@@ -43,7 +41,7 @@ pub(crate) struct TopoCollapsedSlot {
     pub(crate) at_last_origin: u32,
 }
 
-/// Opening-surface point of one vertex before and after, in mesh-local millimeters.
+/// One vertex's reference point before and after its material change in a stroke, xyz in mesh-local millimeters.
 #[derive(Clone, Debug)]
 pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
@@ -58,10 +56,7 @@ pub struct TopoJournal {
     pub(crate) base_tris: usize,
     pub(crate) base_groups: u32,
     pub(crate) base_live_tris: usize,
-    /// Live face count at the journal end.
     pub(crate) live_tris: u32,
-    /// Topology revision at the journal start; redo requires it and undo
-    /// requires `next_revision`.
     pub(crate) base_revision: u32,
     pub(crate) next_revision: u32,
     pub(crate) rewired: Vec<TopoRewire>,
@@ -70,13 +65,11 @@ pub struct TopoJournal {
     pub(crate) added_origins: Vec<u32>,
     pub(crate) collapsed: Vec<TopoCollapsedSlot>,
     pub(crate) retired: Vec<u32>,
-    /// Chronological order of the records above; replay follows it so reused face slots keep their ids.
+    /// Chronological order of the records above so reused face slots keep their ids; material edits replay through `restore_material`.
     pub(crate) events: Vec<TopoEvent>,
     pub(crate) material: Vec<MaterialEdit>,
 }
 
-/// One journal record: a kind and an index into the matching vector. The
-/// `KIND_*` constants are the ids written to the encoded stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TopoEvent {
     AddedVert(u32),
@@ -150,7 +143,6 @@ impl TopoJournal {
         self.material.push(edit);
     }
 
-    /// No stored record; base counts and revisions alone do not make a journal non-empty.
     pub(crate) fn is_empty(&self) -> bool {
         self.rewired.is_empty()
             && self.added_verts.is_empty()
@@ -161,6 +153,7 @@ impl TopoJournal {
             && self.material.is_empty()
     }
 
+    /// Reset every record and set the base counts; the caller assigns `base_revision` after this call.
     pub(crate) fn clear_for_stroke(&mut self, verts: usize, tris: usize, groups: u32, live: u32) {
         self.base_verts = verts;
         self.base_tris = tris;

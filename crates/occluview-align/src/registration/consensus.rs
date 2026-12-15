@@ -1,5 +1,4 @@
-//! Motions on which many look-alike pairs agree. Seeds rank by partner count;
-//! the leading seeds are then reordered by the support of their agreeing triples.
+//! Motions on which many look-alike pairs agree, best supported first.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -7,32 +6,31 @@ use rayon::prelude::*;
 use super::solve::rigid_from_pairs;
 use crate::Rigid;
 
-/// Minimum separation between two pairs, in spacings.
+/// Smallest accepted moving and fixed pair separation, in cloud spacings.
 const MIN_APART: f64 = 4.;
 
-/// Largest change of distance between two agreeing pairs, in spacings.
+/// Largest accepted change in pair separation, in cloud spacings.
 const LENGTH_TOLERANCE: f64 = 1.2;
 
-/// Largest change of a cosine between two agreeing pairs.
+/// Largest accepted difference between corresponding normal cosines, unitless.
 const ANGLE_TOLERANCE: f64 = 0.35;
 
-/// Most partners that may join a seed's group, beyond the seed.
+/// Most partners beyond the seed that may join its group.
 const SUPPORTERS: usize = 16;
 
-/// A pair within this many spacings of its partner follows the motion.
+/// Follow and duplicate detection distance threshold, in cloud spacings.
 const FOLLOW: f64 = 1.5;
 
-/// Refit passes over the pairs that follow a motion.
+/// Most refit passes over the following pairs.
 const REFITS: usize = 3;
 
-/// Fewest agreeing partners, and fewest following pairs, for a motion.
+/// Fewest agreeing partners and fewest followers a motion needs.
 const MIN_PARTNERS: u32 = 3;
 
 /// Most leading seeds whose order is refined by triple support.
 const LEADING: usize = 192;
 
-/// A candidate match from one moving point to one fixed point, in the work
-/// frame and millimeters; `moving_normal` already carries the facing sign.
+/// A candidate match from one moving point to one fixed point, in the work frame and millimeters; `moving_normal` already carries the facing sign.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
@@ -48,9 +46,7 @@ pub(super) struct Hypothesis {
     pub support: u32,
 }
 
-/// Whether two pairs could come from one rigid motion: both separations clear
-/// [`MIN_APART`], the length between the pairs changes by at most
-/// [`LENGTH_TOLERANCE`], and the normals keep their angles on both sides.
+/// Whether two pairs can share one rigid motion: both separations clear [`MIN_APART`] spacings, their length change is within [`LENGTH_TOLERANCE`] spacings, and the three normal cosine comparisons hold within [`ANGLE_TOLERANCE`].
 fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
     let (moving, fixed) = (b.moving - a.moving, b.fixed - a.fixed);
     let (from, to) = (moving.length(), fixed.length());
@@ -70,7 +66,6 @@ fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
         )
 }
 
-/// Which pairs agree with which, one bit per ordered pair.
 struct AgreementBits {
     words: usize,
     bits: Vec<u64>,
@@ -115,9 +110,7 @@ impl AgreementBits {
     }
 }
 
-/// Up to `limit` distinct motions, best supported first. `stop` is asked before
-/// the pair agreement and between seeds; the motions found so far are returned
-/// when it says so.
+/// Up to `limit` distinct motions, best supported first; `stop` is polled before the pair agreement and between seeds.
 pub(super) fn consensus(
     pairs: &[Pairing],
     spacing: f64,
@@ -128,7 +121,6 @@ pub(super) fn consensus(
         return Vec::new();
     }
     let agreement = AgreementBits::new(pairs, spacing);
-    // Rank seeds by partner count, then refine the leaders by agreeing triples.
     let partner_counts: Vec<u32> = (0..pairs.len())
         .map(|i| agreement.row(i).iter().map(|word| word.count_ones()).sum())
         .collect();
@@ -195,7 +187,7 @@ pub(super) fn consensus(
     found
 }
 
-/// Refit the motion to every pair that follows it, up to `REFITS` times.
+/// Refit `pose` to every pair whose moving point lands within `follow` of its fixed target, at most [`REFITS`] passes.
 fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid, Vec<usize>) {
     let mut followers = Vec::new();
     for _ in 0..REFITS {
@@ -215,8 +207,7 @@ fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid
     (pose, followers)
 }
 
-/// Whether `found` already holds a motion this near `pose`, compared on every
-/// `stride`-th pair. The same motion found from another seed is one answer.
+/// Whether every `stride`-th pair keeps an already found motion within `follow` of `pose`.
 fn repeats(
     found: &[Hypothesis],
     pairs: &[Pairing],
@@ -237,8 +228,9 @@ fn repeats(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use glam::DQuat;
+
+    use super::*;
 
     fn surface(index: u32) -> (DVec3, DVec3) {
         let t = f64::from(index);

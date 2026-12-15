@@ -10,15 +10,12 @@ struct PredictedRemovalSlot {
     groups: [u32; 3],
 }
 
-/// A validated collapse: survivor, landing point, rewires, swap-deleted faces.
 struct CollapsePlan {
     survivor: u32,
     retired: u32,
     survivor_raw: u32,
     retired_raw: u32,
-    /// Where the survivor lands: the midpoint, or its pinned position.
     survivor_target: DVec3,
-    /// Survivor's material point after the merge; `None` when pinned.
     survivor_material: Option<DVec3>,
     /// `(face, before, after)` for every surviving face that changes a corner.
     rewires: Vec<(u32, [u32; 3], [u32; 3])>,
@@ -36,7 +33,6 @@ struct CollapseRemoval {
     tail_groups: [u32; 3],
 }
 
-/// A collapsing edge after its landing point and survivor are chosen.
 struct CollapseSite {
     a: u32,
     b: u32,
@@ -44,13 +40,10 @@ struct CollapseSite {
     retired: u32,
     survivor_raw: u32,
     retired_raw: u32,
-    /// The midpoint, or the survivor's own position when pinned.
     survivor_target: DVec3,
-    /// None when the survivor is pinned.
     survivor_material: Option<DVec3>,
 }
 
-/// The two faces across a collapsing edge and its opposite corners.
 struct CollapseEdge {
     t0: u32,
     t1: u32,
@@ -79,7 +72,6 @@ impl SculptSession {
         self.commit_collapse_edge(plan, journal)
     }
 
-    /// Collapse admissible footprint edges while the operation budget allows.
     #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn collapse_footprint(
         &mut self,
@@ -115,13 +107,12 @@ impl SculptSession {
         if a == b || !(target > 0.0) {
             return None;
         }
-        // Length limits only; every surviving face is rechecked for orientation and area below.
         let length = (self.group_v(a) - self.group_v(b)).length();
         if length >= policy.collapse_threshold(target) {
             return None;
         }
         let site = self.plan_collapse_site(a, b)?;
-        // No surviving edge may exceed the split threshold, or the next pass would split it again.
+        // No surviving edge may exceed the split threshold, or the next pass would split it.
         let limit = target * policy.split_hysteresis;
         if !self.collapse_survivors_cover(&site, limit, tolerance) {
             return None;
@@ -142,15 +133,14 @@ impl SculptSession {
         })
     }
 
-    /// Choose the survivor, its material point and the landing point for `(a, b)`.
+    /// Survivor, landing point and material for `(a, b)`: a boundary endpoint survives pinned, else the midpoint is stored and ties go to the lower id.
     fn plan_collapse_site(&self, a: u32, b: u32) -> Option<CollapseSite> {
         // A midpoint can lengthen the survivor's other edges; check them at the landing point.
         let mid = stored_position((self.group_v(a) + self.group_v(b)) * 0.5);
         if !mid.is_finite() {
             return None;
         }
-        // Keep an endpoint on the open boundary so the boundary stays fixed; the lower
-        // group id breaks an unconstrained tie.
+        // Keep an endpoint on the open boundary so it stays fixed; ties go to the lower id.
         let take_b = if self.group_is_boundary(b) && !self.group_is_boundary(a) {
             true
         } else if self.group_is_boundary(a) && !self.group_is_boundary(b) {
@@ -165,7 +155,7 @@ impl SculptSession {
         let survivor_material = (!survivor_pinned).then(|| {
             (self.reference_group_v(a) + self.reference_group_v(b)) * 0.5
         });
-        // The chord midpoint stands in for the surface point; the patch checks below bound the offset.
+        // The chord midpoint stands in for the surface point; the patch checks bound the offset.
         let survivor_target = if survivor_pinned {
             self.group_v(survivor)
         } else {
@@ -183,13 +173,11 @@ impl SculptSession {
         })
     }
 
-    /// Whether the surviving faces cover the patch and every edge from the landing point stays
-    /// inside `limit`.
+    /// Whether the surviving faces cover the patch and every edge from the landing point is at most `limit`.
     fn collapse_survivors_cover(&self, site: &CollapseSite, limit: f64, tolerance: f64) -> bool {
         let a = site.a;
         let b = site.b;
         let survivor_target = site.survivor_target;
-        // Bound edges from the landing point, which differs for a pinned survivor.
         for &group in &[a, b] {
             for &neighbor in self.topology.neighbors(group) {
                 if neighbor == a || neighbor == b {
@@ -200,7 +188,6 @@ impl SculptSession {
                 }
             }
         }
-        // Surviving faces keep orientation and quality; the fan stays on both stars.
         let Some(before) = self.local_surface(&[a, b]) else {
             return false;
         };
@@ -211,7 +198,6 @@ impl SculptSession {
                 let Some(corners) = self.topology.triangle(tri) else {
                     continue;
                 };
-                // The two faces spanning this edge are swap-deleted, not survivors.
                 if corners.contains(&a) && corners.contains(&b) {
                     continue;
                 }
@@ -241,7 +227,8 @@ impl SculptSession {
             && merged.within(self.group_v(b), tolerance, None)
     }
 
-    /// The two faces across the edge and the opposite corners bounding the collapse patch.
+    /// Two faces and opposite corners `c` and `d` across `(a, b)` when the edge is two-face, both groups are
+    /// single-member live groups on one sheet component with common neighbors `{c, d}` and a manifold collapse.
     fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
         let a = site.a;
         let b = site.b;
@@ -250,10 +237,7 @@ impl SculptSession {
                 return None;
             }
         }
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 || incident[0] == incident[1] {
             return None;
         }
@@ -311,7 +295,7 @@ impl SculptSession {
         Some(CollapseEdge { t0, t1, c, d, sheet })
     }
 
-    /// Rewire every surviving face that loses the retired corner and reject duplicate triples.
+    /// Rewire surviving faces that contain the retired corner and reject folded, sliver or duplicate results; reads only.
     fn plan_collapse_rewires(
         &self,
         site: &CollapseSite,
@@ -328,7 +312,6 @@ impl SculptSession {
         let c = edge.c;
         let d = edge.d;
         let sheet = edge.sheet;
-        // Surviving faces keep area, orientation and baseline safety after substitution.
         let mut rewires: Vec<(u32, [u32; 3], [u32; 3])> = Vec::new();
         let mut seen_faces: Vec<u32> = vec![t0, t1];
         for &group in &[a, b] {
@@ -357,7 +340,6 @@ impl SculptSession {
                 if after[0] == after[1] || after[1] == after[2] || after[2] == after[0] {
                     return None;
                 }
-                // The survivor corner lands on survivor_target; the retired corner was rewritten to it in after.
                 let moved_pts = after.map(|v| {
                     if v == survivor_raw {
                         survivor_target
@@ -380,7 +362,6 @@ impl SculptSession {
                 rewires.push((face, raw, after));
             }
         }
-        // No substituted triple may already exist live; rewired-away triples vanish.
         let rewired_ids: Vec<u32> = rewires.iter().map(|(face, _, _)| *face).collect();
         let mut live_sets: Vec<[u32; 3]> = Vec::new();
         for &group in &[survivor, c, d] {
@@ -410,8 +391,7 @@ impl SculptSession {
         Some(rewires)
     }
 
-    /// Capture the two swap deletions across the edge, reading predicted state because an
-    /// earlier removal can rewrite a later slot.
+    /// Capture the two swap deletions across the edge; an earlier removal can rewrite a later slot.
     fn plan_removals(
         &self,
         dying: [u32; 2],
@@ -421,7 +401,6 @@ impl SculptSession {
     ) -> Option<Vec<CollapseRemoval>> {
         let mut removals: Vec<CollapseRemoval> = Vec::with_capacity(2);
         let mut predicted_live = predicted_live;
-        // A slot rewritten by an earlier removal reads back its predicted values.
         let mut predicted: Vec<PredictedRemovalSlot> = Vec::new();
         let mut dying = dying;
         // Descending ids: remove the live tail before the lower slot is read.

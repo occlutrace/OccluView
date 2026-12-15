@@ -1,9 +1,5 @@
 //! Load the mesh for one preview scene from a file or a byte slice.
-//!
-//! Inputs at or below the format's full-fidelity byte budget go to the canonical
-//! reader first and larger inputs try the fast thumbnail surrogate first. When
-//! the preferred reader yields no mesh, the other reader runs before the error
-//! surfaces.
+//! Inputs at or below the format's budget use the canonical reader first, larger ones the fast surrogate.
 
 use std::path::Path;
 
@@ -28,8 +24,7 @@ use super::render::prepared_scene_sources;
 const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
 
 impl PreviewSceneState {
-    /// Load `path` into a scene; the file length chooses the reader. Returns
-    /// `ShellError::Platform` when the metadata cannot be read.
+    /// Load `path` into a scene; returns `ShellError::Platform` when metadata cannot be read.
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
             ShellError::Platform(format!("preview metadata read failed: {error}"))
@@ -68,7 +63,6 @@ fn single_mesh_scene(mesh: Mesh) -> Scene {
     scene
 }
 
-/// Try the preferred reader first and fall back to the other one on failure or miss.
 fn load_preview_mesh(
     prefer_full_fidelity: bool,
     read_full: impl FnOnce() -> Result<Mesh, ShellError>,
@@ -216,5 +210,25 @@ f 1 2 3
         assert!(message.contains("preview metadata read failed"), "{message}");
         assert!(!message.contains("occluview-missing-"), "{message}");
         assert!(!message.contains("scan.stl"), "{message}");
+    }
+
+    #[test]
+    fn preview_scene_loads_a_small_stl_file_from_disk() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after the Unix epoch")
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!(
+            "occluview-preview-{}-{stamp}.stl",
+            std::process::id()
+        ));
+        std::fs::write(&file, binary_stl_triangle()).expect("STL fixture should be written");
+
+        let loaded = PreviewSceneState::from_file(&file);
+
+        let _ = std::fs::remove_file(&file);
+        let state = loaded.expect("a small STL file path should load");
+        assert_eq!(state.scene.meshes().len(), 1);
+        assert_eq!(state.scene.meshes()[0].mesh.triangle_count(), 1);
     }
 }

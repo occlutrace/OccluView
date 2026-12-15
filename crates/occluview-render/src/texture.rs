@@ -1,13 +1,11 @@
-//! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture, view, sampler and
-//! group-2 bind group.
+//! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture with its group-2 bind group.
 
 use occluview_core::MeshTexture;
 
-use crate::contact_texture::{inert_field_texture, white_base};
+use crate::contact_texture::inert_field_texture;
 use crate::pipeline::Renderer;
 
-/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or
-/// `limit` is 0.
+/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or `limit` is 0.
 fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     if limit == 0 || (tex.width <= limit && tex.height <= limit) {
         return None;
@@ -51,7 +49,6 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     Some(MeshTexture::new(width, height, rgba))
 }
 
-/// Group-2 bind group: base view, sampler, and contact field view.
 pub(crate) fn texture_bind_group(
     renderer: &Renderer,
     label: &'static str,
@@ -93,26 +90,60 @@ pub(crate) fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -
     })
 }
 
+pub(crate) fn white_base(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> (wgpu::Texture, wgpu::TextureView, wgpu::Sampler) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("occluview white base texture"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &[255, 255, 255, 255],
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let sampler = linear_clamp_sampler(device, "occluview contact sampler");
+    (texture, view, sampler)
+}
+
 /// A texture resident on the GPU with its view, sampler and group-2 bind group.
-///
-/// Only `bind_group` and the `view`/`sampler` accessors are read. The other
-/// fields own the handles the bind group was created from.
 pub struct GpuTexture {
-    #[allow(dead_code)]
-    texture: wgpu::Texture,
+    _texture: wgpu::Texture,
     view: wgpu::TextureView,
     sampler: wgpu::Sampler,
-    /// Inert 1x1 contact-field sentinel at binding 2.
-    #[allow(dead_code)]
-    contact_field: wgpu::Texture,
-    #[allow(dead_code)]
-    contact_field_view: wgpu::TextureView,
+    _contact_field: wgpu::Texture,
+    _contact_field_view: wgpu::TextureView,
     /// Group-2 bindings: base color texture, sampler, and contact-field sentinel.
     pub bind_group: wgpu::BindGroup,
 }
 
 impl GpuTexture {
-    /// Build a resident texture from its base texture, view and sampler.
     #[allow(clippy::too_many_arguments)]
     fn with_base_texture(
         renderer: &Renderer,
@@ -132,11 +163,11 @@ impl GpuTexture {
             &contact_field_view,
         );
         Self {
-            texture,
+            _texture: texture,
             view,
             sampler,
-            contact_field,
-            contact_field_view,
+            _contact_field: contact_field,
+            _contact_field_view: contact_field_view,
             bind_group,
         }
     }
@@ -149,7 +180,7 @@ impl GpuTexture {
         &self.sampler
     }
 
-    /// 1x1 white fallback material; the shader always requires group-2 bindings.
+    /// 1x1 white fallback material; the mesh shader requires group-2 bindings.
     #[must_use]
     pub fn fallback(renderer: &Renderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let (texture, view, sampler) = white_base(device, queue);
@@ -164,11 +195,7 @@ impl GpuTexture {
         )
     }
 
-    /// Upload `tex` with linear filtering and clamp-to-edge on all axes.
-    ///
-    /// A texture larger than the device's 2D limit is first boxed down to fit;
-    /// the uploaded copy keeps these sampler settings. A zero-sized texture
-    /// yields the white fallback.
+    /// Upload `tex`, boxing it to the device limit; a zero-sized texture yields the fallback.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -192,8 +219,7 @@ impl GpuTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            // `Rgba8Unorm`, not sRGB: texel bytes are sampled as stored,
-            // with no sRGB decode.
+            // `Rgba8Unorm`, not sRGB: texel bytes are sampled as stored.
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
@@ -268,20 +294,30 @@ mod tests {
     fn boxing_down_fits_both_sides() {
         let texture = occluview_core::MeshTexture::new(9, 5, vec![128; 9 * 5 * 4]);
         let fitted = super::fit_to_device(&texture, 3).expect("9 px is over a 3 px limit");
-        assert!(
-            fitted.width <= 3 && fitted.height <= 3,
-            "got {}x{}",
-            fitted.width,
-            fitted.height
+        assert_eq!((fitted.width, fitted.height), (3, 2));
+        assert_eq!(fitted.rgba, vec![128; 3 * 2 * 4]);
+    }
+
+    #[test]
+    fn boxing_down_averages_each_source_block() {
+        let texture = occluview_core::MeshTexture::new(
+            2,
+            2,
+            vec![
+                0, 0, 0, 255,
+                100, 100, 100, 255,
+                200, 200, 200, 255,
+                255, 255, 255, 255,
+            ],
         );
-        assert_eq!(
-            fitted.rgba.len(),
-            (fitted.width as usize) * (fitted.height as usize) * 4
-        );
+        let fitted = super::fit_to_device(&texture, 1).expect("2 px is over a 1 px limit");
+        assert_eq!((fitted.width, fitted.height), (1, 1));
+        assert_eq!(fitted.rgba, vec![138, 138, 138, 255]);
     }
 
     #[test]
     fn a_zero_sized_mesh_texture_uploads_the_fallback_without_a_gpu_error() {
+        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
         let renderer = pollster::block_on(crate::Renderer::new_headless(
             wgpu::TextureFormat::Rgba8Unorm,
         ))

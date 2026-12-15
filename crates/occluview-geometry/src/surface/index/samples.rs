@@ -1,8 +1,4 @@
-//! Deterministic sampling over an index: area-weighted feature-cloud points and
-//! component-spread triangle representatives.
-//!
-//! Feature-cloud voxels are keyed by [`FEATURE_VOXEL_MM`] and visited in key order;
-//! representative samples are chosen by a fixed stride over components and slots.
+//! Deterministic area-weighted feature points and component-spread triangle samples.
 
 use std::collections::BTreeMap;
 
@@ -11,8 +7,7 @@ use glam::DVec3;
 use crate::surface::control::GeometryStop;
 use super::SurfaceIndex;
 
-/// One triangle representative: centroid in the query frame, stored unit facet
-/// normal and connected-component index.
+/// Triangle centroid with unit normal and component index.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct SurfaceSample {
@@ -21,8 +16,7 @@ pub struct SurfaceSample {
     pub component: usize,
 }
 
-/// One feature-cloud sample: mean position of the samples in one voxel and their
-/// normalized summed facet normal.
+/// Mean position and normalized normal of the samples in one feature voxel.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct FeaturePoint {
@@ -34,7 +28,7 @@ pub struct FeaturePoint {
 #[doc(hidden)]
 pub const FEATURE_VOXEL_MM: f64 = 0.7;
 
-/// Voxel key for the feature grid; a non-finite or huge coordinate yields `None`.
+/// Voxel key of `point`; `None` if non-finite or |floored voxel index| >= 1,000,000.
 #[doc(hidden)]
 #[allow(clippy::cast_possible_truncation)]
 pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
@@ -49,8 +43,7 @@ pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
     ))
 }
 
-/// Digit-reversed fraction of `index` in `base`, the Halton sequence that places
-/// feature-cloud samples; tests reuse it to place probe points.
+/// Radical inverse of `index` in `base`, in `[0, 1)`; `base` must be at least 2.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
     let mut result = 0.0;
@@ -64,9 +57,13 @@ pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
 }
 
 impl SurfaceIndex {
-    /// Deterministic area samples aggregated into 0.7 mm voxels, at most 4096; empty
-    /// below 10,000 triangles, on an allocation or charge failure, or when the sampled
-    /// area is not positive and finite or a sample falls outside the feature voxel range.
+    fn feature_cloud_charge_failed(&self) -> bool {
+        self.query_control
+            .as_ref()
+            .is_some_and(|control| control.charge_operations(1).is_err())
+    }
+
+    /// Area-weighted feature-voxel samples, at most 4096; empty below 10,000 triangles or failure.
     #[allow(clippy::cast_precision_loss)]
     #[doc(hidden)]
     pub fn feature_cloud(&self) -> Vec<FeaturePoint> {
@@ -83,11 +80,7 @@ impl SurfaceIndex {
         }
         let mut total = 0.;
         for triangle in &self.corners {
-            if self
-                .query_control
-                .as_ref()
-                .is_some_and(|c| c.charge_operations(1).is_err())
-            {
+            if self.feature_cloud_charge_failed() {
                 return Vec::new();
             }
             let area = (triangle[1] - triangle[0])
@@ -104,21 +97,13 @@ impl SurfaceIndex {
         let mut triangle_slot = 0;
         let mut preceding_area = 0.0;
         for sample_slot in 0..SAMPLE_COUNT {
-            if self
-                .query_control
-                .as_ref()
-                .is_some_and(|c| c.charge_operations(1).is_err())
-            {
+            if self.feature_cloud_charge_failed() {
                 return Vec::new();
             }
             let target = (sample_slot as f64 + 0.5) * total / SAMPLE_COUNT as f64;
             while triangle_slot + 1 < areas.len() && preceding_area + areas[triangle_slot] < target
             {
-                if self
-                    .query_control
-                    .as_ref()
-                    .is_some_and(|c| c.charge_operations(1).is_err())
-                {
+                if self.feature_cloud_charge_failed() {
                     return Vec::new();
                 }
                 preceding_area += areas[triangle_slot];
@@ -154,8 +139,7 @@ impl SurfaceIndex {
             .collect()
     }
 
-    /// At most `budget` samples, seeded from evenly spaced components before striding
-    /// over triangle slots; ordered by slot. A zero budget returns none.
+    /// At most `budget` samples ordered by slot; a zero budget returns none.
     #[must_use]
     #[doc(hidden)]
     pub fn representative_samples(&self, budget: usize) -> Vec<SurfaceSample> {
@@ -166,8 +150,7 @@ impl SurfaceIndex {
         let mut selected = vec![false; self.corners.len()];
         let mut slots = Vec::with_capacity(target);
 
-        // Seed up to `target` components at an even stride in the component list, so a
-        // dense component cannot take the whole budget.
+        // Seed components first so one dense component cannot take the whole budget.
         let component_slots = target.min(self.components.len());
         let mut first_component_slots = vec![None; self.components.len()];
         for (slot, &component) in self.triangle_components.iter().enumerate() {

@@ -19,12 +19,11 @@ pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Read the stream under `MAX_THUMBNAIL_INPUT_BYTES`.
+/// Read the stream capped at `MAX_THUMBNAIL_INPUT_BYTES`.
 pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
     read_inner(stream, None)
 }
 
-/// Read under the caller's absolute budget; a synchronous COM call is not interrupted.
 fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
     if Instant::now() >= deadline {
         return Ok(StreamRead::TimedOut);
@@ -32,8 +31,7 @@ fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<Stre
     read_inner(stream, Some(deadline))
 }
 
-/// Rewind, then read under `deadline`; a call in progress is not cancelled.
-/// An expired deadline returns `TimedOut` before the rewind.
+/// Rewind and read before `deadline`; an expired deadline returns `TimedOut`.
 pub(super) fn rewind_and_read_until(
     stream: &IStream,
     deadline: Instant,
@@ -46,10 +44,9 @@ pub(super) fn rewind_and_read_until(
 }
 
 fn read_inner(stream: &IStream, deadline: Option<Instant>) -> windows::core::Result<StreamRead> {
-    // SAFETY: zeroed valid STATSTG; `stat` is a writable out-parameter.
+    // SAFETY: an all-zero `STATSTG` is valid.
     let mut stat: STATSTG = unsafe { std::mem::zeroed() };
-    // SAFETY: `stream` is a live COM IStream reference and `stat` is a
-    // writable STATSTG out-parameter; STATFLAG_NONAME skips the name buffer.
+    // SAFETY: `stream` is a live COM reference and `stat` is a writable out-parameter.
     unsafe { stream.Stat(&mut stat, STATFLAG(1))? };
     let declared = if stat.cbSize > 0 { stat.cbSize } else { 0 };
     let bounds = StreamReadBounds {

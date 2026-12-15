@@ -1,11 +1,11 @@
-use anyhow::{Context, Result, anyhow};
 use std::ffi::OsString;
 use std::path::PathBuf;
+
+use anyhow::{Context, Result, anyhow};
 
 use crate::png_output::{implicit_path, normalize_path, write_atomically};
 use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
 
-/// Largest edge length `--size` accepts, in pixels.
 const MAX_CLI_THUMBNAIL_SIZE: u16 = 4096;
 
 /// Parse `--size` as a square PNG edge length from 1 to `MAX_CLI_THUMBNAIL_SIZE` pixels.
@@ -55,8 +55,7 @@ pub(crate) fn cmd_thumbnail(args: &mut impl Iterator<Item = OsString>) -> Result
         spec,
         std::time::Duration::from_secs(15),
     );
-    // A Bitmap verdict (a render or a placeholder) exits 0; a transient failure
-    // writes the placeholder and exits 1.
+    // A placeholder or render exits 0; a transient failure exits 1.
     let transient = matches!(
         &attempt,
         occluview_thumbnail::ThumbnailAttempt::TransientFailure

@@ -1,5 +1,4 @@
 //! Deviation color ramp tests.
-#![allow(clippy::expect_used)]
 
 use super::ramp::MAGNITUDE_RAMP;
 use super::test_support::{all_measured, HOT_RGBA, ZERO_RGBA};
@@ -59,6 +58,14 @@ fn the_magnitude_ramp_is_blue_at_nothing_and_hot_at_the_scale() {
         colors[1], colors[2],
         "magnitude ignores which side the surface sits on"
     );
+}
+
+#[test]
+fn the_magnitude_ramp_lands_on_the_hot_stop() {
+    let settings = RampSettings::default();
+    let color = ramp_color(settings.scale_mm, &settings);
+    assert_eq!(color, HOT_RGBA);
+    assert_ne!(color, ZERO_RGBA);
 }
 
 #[test]
@@ -321,4 +328,26 @@ fn the_suggested_scale_falls_back_to_the_floor_without_a_usable_p95() {
     let mut infinite = deviation_stats(&all_measured(MIN_MEASURED), 0.1);
     infinite.summary.as_mut().unwrap().p95 = f64::INFINITY;
     assert_eq!(suggested_scale_mm(&infinite), 0.01);
+}
+
+#[test]
+fn a_non_finite_value_clamps_to_the_hot_stop() {
+    let ramp = RampSettings::default();
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(ramp_color(value, &ramp), HOT_RGBA, "value {value}");
+    }
+}
+
+#[test]
+fn a_non_finite_or_negative_scale_maps_nonzero_magnitudes_to_the_hot_stop() {
+    for scale_mm in [-0.1, f64::NAN, f64::INFINITY] {
+        let ramp = RampSettings {
+            scale_mm,
+            mode: RampMode::Magnitude,
+            ..RampSettings::default()
+        };
+        assert_eq!(ramp_color(0.0, &ramp), ZERO_RGBA, "scale {scale_mm}");
+        assert_eq!(ramp_color(0.001, &ramp), HOT_RGBA, "scale {scale_mm}");
+        assert_eq!(ramp_color(-0.001, &ramp), HOT_RGBA, "scale {scale_mm}");
+    }
 }

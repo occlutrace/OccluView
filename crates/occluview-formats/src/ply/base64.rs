@@ -1,8 +1,8 @@
-//! Base64 for the texture stored in a PLY header comment.
 // Each cast keeps the byte selected by the preceding shift.
-#![allow(clippy::cast_possible_truncation)]
+#![expect(clippy::cast_possible_truncation)]
 
-/// Decode standard base64 with padding; whitespace is ignored and malformed input yields `None`.
+/// Decode standard base64. A partial final group requires padding; ASCII
+/// whitespace is ignored and malformed or non-canonical input yields `None`.
 pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let mut accumulator = 0u32;
@@ -16,7 +16,6 @@ pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
             padding += 1;
             continue;
         }
-        // Data after padding is malformed.
         if padding > 0 {
             return None;
         }

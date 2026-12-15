@@ -1,11 +1,12 @@
-//! One decoder queue for every live scene; requests carry their scene lifetime, so a
-//! switch cannot redirect one.
+//! One decoder queue for every live scene; requests carry their scene lifetime, so a switch
+//! cannot redirect one.
 
 use crate::app::workspace::id::SceneKey;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
 use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::TryRecvError;
 
+/// Decode queue shared by every open scene: at most one load runs, one result waits.
 #[derive(Default)]
 pub(crate) struct LoadCoordinator {
     active: Option<PendingSceneLoad>,
@@ -16,7 +17,7 @@ pub(crate) struct LoadCoordinator {
 pub(crate) enum DecoderPoll {
     Idle,
     Pending,
-    /// The decoder returned, but a newer Replace retired its result.
+    /// The decoder returned, but a newer Replace or a closed scene retired the request.
     Superseded,
     Decoded(DecodedSceneLoad),
 }
@@ -102,7 +103,8 @@ impl LoadCoordinator {
         }
     }
 
-    /// Take the earliest eligible request for `scene_key`; a blocked Append holds its place.
+    /// Remove the earliest eligible request when it belongs to `scene_key`; a blocked Append
+    /// holds its place.
     pub(crate) fn take_next_for(
         &mut self,
         scene_key: SceneKey,

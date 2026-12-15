@@ -1,17 +1,19 @@
+use std::io::{Read, Write};
+use std::net::Shutdown;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use eframe::egui;
+
 use super::protocol::{
     is_capability_probe, is_native_request, parse_request, serialize_request,
     CAPABILITY_ACK, CAPABILITY_PROBE, OPEN_REQUEST_ACK, MAX_REQUEST_BYTES,
 };
 use super::{OpenRequest, SingleInstance};
-use anyhow::{Context, Result};
-use eframe::egui;
-use std::io::{Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-#[cfg(test)]
-use std::path::Path;
-use std::path::PathBuf;
-use std::sync::mpsc;
-use std::thread;
 
 const SOCKET_NAME: &str = "open-requests.sock";
 const LOCK_FILE_NAME: &str = "single-instance.lock";
@@ -87,7 +89,7 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
     {
         return NativeSocketOutcome::Unavailable;
     }
-    if stream.write_all(payload).is_err() || stream.shutdown(std::net::Shutdown::Write).is_err() {
+    if stream.write_all(payload).is_err() || stream.shutdown(Shutdown::Write).is_err() {
         return NativeSocketOutcome::Unconfirmed;
     }
     let mut response = [0u8; OPEN_REQUEST_ACK.len()];
@@ -98,7 +100,7 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
     }
 }
 
-fn probe_socket(path: &std::path::Path) -> bool {
+fn probe_socket(path: &Path) -> bool {
     let Ok(mut stream) = UnixStream::connect(path) else {
         return false;
     };
@@ -109,7 +111,7 @@ fn probe_socket(path: &std::path::Path) -> bool {
             .set_write_timeout(Some(SOCKET_WRITE_TIMEOUT))
             .is_err()
         || stream.write_all(&CAPABILITY_PROBE).is_err()
-        || stream.shutdown(std::net::Shutdown::Write).is_err()
+        || stream.shutdown(Shutdown::Write).is_err()
     {
         return false;
     }
@@ -117,15 +119,20 @@ fn probe_socket(path: &std::path::Path) -> bool {
     stream.read_exact(&mut response).is_ok() && &response == CAPABILITY_ACK
 }
 
+fn xdg_runtime_dir_from(value: Option<PathBuf>) -> Option<PathBuf> {
+    value.filter(|base| base.is_absolute())
+}
+
+fn xdg_runtime_dir() -> Option<PathBuf> {
+    xdg_runtime_dir_from(std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from))
+}
+
 fn socket_path() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .map(|base| base.join("occluview").join(SOCKET_NAME))
+    xdg_runtime_dir().map(|base| base.join("occluview").join(SOCKET_NAME))
 }
 
 fn lock_file_path() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
+    xdg_runtime_dir()
         .map(|base| base.join("occluview").join(LOCK_FILE_NAME))
         .or_else(|| {
             crate::desktop::app_paths::app_state_dir().map(|base| base.join(LOCK_FILE_NAME))
@@ -137,34 +144,29 @@ fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
         std::fs::create_dir_all(parent).context("creating single-instance directory")?;
     }
 
-    let mut lock_file = std::fs::OpenOptions::new()
+    let lock_file = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .read(true)
         .write(true)
         .open(&lock_path)
         .context("opening single-instance lock file")?;
-    match lock_file.try_lock() {
-        Ok(()) => {
-            // Ownership is established before publishing the diagnostic PID.
-            lock_file
-                .set_len(0)
-                .context("clearing single-instance PID")?;
-            writeln!(lock_file, "{}", std::process::id())
-                .context("writing single-instance lock file")?;
-            Ok(SingleInstance {
-                lock_file: Some(lock_file),
-                secondary: false,
-            })
-        }
-        Err(std::fs::TryLockError::WouldBlock) => Ok(SingleInstance {
+    let Some(mut lock_file) = super::lock::classify_lock(lock_file)? else {
+        return Ok(SingleInstance {
             lock_file: None,
             secondary: true,
-        }),
-        Err(std::fs::TryLockError::Error(error)) => {
-            Err(error).context("acquiring single-instance file lock")
-        }
-    }
+        });
+    };
+    // Ownership is established before publishing the diagnostic PID.
+    lock_file
+        .set_len(0)
+        .context("clearing single-instance PID")?;
+    writeln!(lock_file, "{}", std::process::id())
+        .context("writing single-instance lock file")?;
+    Ok(SingleInstance {
+        lock_file: Some(lock_file),
+        secondary: false,
+    })
 }
 
 fn bind_socket_listener() -> std::io::Result<UnixListener> {
@@ -178,10 +180,10 @@ fn bind_socket_listener() -> std::io::Result<UnixListener> {
     UnixListener::bind(path)
 }
 
-/// Read bound for socket peers, so a silent peer cannot wedge the listener.
-const SOCKET_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-/// Write bound for native requests and acknowledgements.
-const SOCKET_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+/// Timeout for one socket read, so a peer that sends nothing times out.
+const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
+/// Timeout for one socket write to a peer.
+const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn handle_socket_open_request(
     mut stream: UnixStream,

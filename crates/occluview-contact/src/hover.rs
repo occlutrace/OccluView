@@ -1,32 +1,28 @@
-//! Surface-value readouts: which side of touch a hover sits on, and the field
-//! blend inside a triangle.
+//! Surface-value readouts: which side of touch a reading lies on and the field blend inside a triangle.
 
 use crate::narrow::to_f32;
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
-/// Which side of touch a reading lies on.
+/// Side of touch for a reading; every gap and any penetration no deeper than the penetration epsilon count as `Gap`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
-    /// Not deeper than the penetration epsilon: a gap, exact touch, or a
-    /// shallower interference.
+    /// Every gap and penetration no deeper than the penetration epsilon.
     Gap,
-    /// Deeper than the penetration epsilon; `magnitude_mm` holds the
-    /// normal-projected depth.
+    /// Deeper than the penetration epsilon; `magnitude_mm` holds the depth.
     Penetration,
 }
 
 /// A contact sample with its side and magnitude.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactReading {
-    /// Side of touch the sample falls on.
+    /// Side of touch.
     pub kind: ContactReadingKind,
-    /// Magnitude of the signed field value, in millimeters; never negative.
+    /// Absolute signed-field value, in millimeters: the Euclidean gap or the normal-projected penetration depth.
     pub magnitude_mm: f64,
 }
 
 impl ContactReading {
-    /// Reading at a signed field value in millimeters, or `None` when it is not
-    /// finite.
+    /// Reading at a signed field value in millimeters; `None` when not finite.
     pub fn from_signed_mm(signed_mm: f32) -> Option<Self> {
         if !signed_mm.is_finite() {
             return None;
@@ -46,12 +42,8 @@ impl ContactReading {
     }
 }
 
-/// Signed field value in millimeters at a point inside a triangle, blended from
-/// its corners, or `None` when a corner index or value is missing, no corner
-/// with a non-zero weight was measured, or the weights sum to a non-positive
-/// value. A zero or non-finite weight skips a corner only after its index and
-/// value resolve; other weights need not be normalized, and a participating
-/// unmeasured corner enters as [`FIELD_FAR_SENTINEL_MM`].
+/// Signed field value in millimeters at a point in `triangle` of `indices`, blended linearly from its corners; `None` when the triangle or a corner index or value is missing, no non-zero-weight corner was measured, weights sum non-positive, or the blend is not finite.
+/// A zero or non-finite weight skips a corner only after its index and value resolve; other weights need not sum to one, and a participating unmeasured corner enters as [`FIELD_FAR_SENTINEL_MM`].
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
@@ -88,7 +80,7 @@ pub fn interpolate_field_at_triangle(
     Some(to_f32(blended))
 }
 
-/// Whether a field value is unmeasured (infinite or NaN); the sentinel counts as measured.
+/// Whether a field value is unmeasured; the sentinel counts as measured.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
 }

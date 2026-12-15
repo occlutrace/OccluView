@@ -1,9 +1,10 @@
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use super::{transform_key, AlignGeometry, PaintedVertexCache, SLOTS};
 use glam::{Affine3A, Vec3};
-use occluview_core::test_support::simple_triangle_mesh;
-use occluview_core::SceneMesh;
+
+use occluview_core::{test_support::simple_triangle_mesh, SceneMesh};
+
+use super::{transform_key, AlignGeometry, PaintedVertexCache, SLOTS};
 
 #[test]
 fn unchanged_geometry_is_handed_out_without_being_rebuilt() {
@@ -31,7 +32,29 @@ fn moving_a_layer_rebuilds_its_world_positions() {
     assert!(!std::sync::Arc::ptr_eq(&before, &after));
     assert_eq!(after[2], 5.0, "the array must carry the new pose");
     // The earlier pose stays remembered, so undoing a drag is free too.
-    assert!(cache.world.len() <= SLOTS);
+    entry.transform = Affine3A::IDENTITY;
+    assert!(
+        std::sync::Arc::ptr_eq(&before, &cache.world_positions(&entry)),
+        "returning to the earlier pose must reuse its cached array"
+    );
+}
+
+#[test]
+fn a_fifth_pose_evicts_the_oldest_world_array() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let mut cache = AlignGeometry::default();
+    let first = cache.world_positions(&entry);
+    for z in [1.0, 2.0, 3.0, 4.0] {
+        entry.transform = Affine3A::from_translation(Vec3::new(0.0, 0.0, z));
+        cache.world_positions(&entry);
+    }
+    assert_eq!(cache.world.len(), SLOTS, "the pose cache outgrew its slots");
+
+    entry.transform = Affine3A::IDENTITY;
+    assert!(
+        !std::sync::Arc::ptr_eq(&first, &cache.world_positions(&entry)),
+        "an evicted pose must be rebuilt, not handed out from another slot"
+    );
 }
 
 #[test]
@@ -105,4 +128,17 @@ fn a_sparse_patch_with_an_invalid_vertex_id_is_refused() {
         painted.patch(&mesh, &colors, &[invalid]).is_none(),
         "a patch must not report success after silently skipping an invalid id"
     );
+}
+
+#[test]
+fn a_patch_rewrites_only_the_vertices_it_lists() {
+    let mesh = simple_triangle_mesh(None).expect("valid mesh");
+    let mut painted = PaintedVertexCache::default();
+    let base = vec![[10u8, 20, 30, 255]; 3];
+    painted.repaint(&mesh, &base).expect("a repaint");
+    let patched = vec![[1u8, 2, 3, 255], [4, 5, 6, 255], [7, 8, 9, 255]];
+    let vertices = painted.patch(&mesh, &patched, &[1]).expect("a patch");
+    assert_eq!(vertices[0].color, base[0], "an unlisted vertex was repainted");
+    assert_eq!(vertices[1].color, patched[1], "the listed vertex kept its old color");
+    assert_eq!(vertices[2].color, base[2], "an unlisted vertex was repainted");
 }

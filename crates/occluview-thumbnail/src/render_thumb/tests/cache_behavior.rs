@@ -3,9 +3,14 @@
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
+use occluview_formats::dispatch::read_opened_file_bytes_with_limit;
+use occluview_formats::probe::probe;
 use occluview_formats::FormatKind;
+
+use crate::render_thumb::file::file_thumbnail_can_share_primary_bytes;
+use crate::render_thumb::loading::load_thumbnail_mesh_from_opened_file;
 
 use super::*;
 
@@ -38,9 +43,24 @@ fn file_thumbnail_cache_downscales_divisible_larger_size() {
         byte_len: 123,
         modified_nanos: 456,
     };
-    let pixels = vec![200, 100, 50, 255, 0, 0, 0, 0, 200, 100, 50, 255, 0, 0, 0, 0];
+    let pixels = transparent_edge_pixels_2x2();
     cache.insert(key.clone(), 2, &pixels);
-    assert_eq!(cache.get(&key, 1), Some(vec![200, 100, 50, 127]));
+    assert_eq!(cache.get(&key, 1), Some(transparent_edge_pixels_1x1()));
+}
+
+#[test]
+fn file_thumbnail_cache_downscales_the_smallest_divisible_larger_size() {
+    let mut cache = cache::ThumbnailFileCache::default();
+    let key = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/a.stl"),
+        byte_len: 123,
+        modified_nanos: 456,
+    };
+    let large = vec![9_u8; 8 * 8 * 4];
+    let small = vec![7_u8; 4 * 4 * 4];
+    cache.insert(key.clone(), 8, &large);
+    cache.insert(key.clone(), 4, &small);
+    assert_eq!(cache.get(&key, 2), Some(vec![7_u8; 4]));
 }
 
 #[test]
@@ -74,6 +94,26 @@ fn file_thumbnail_cache_evicts_oldest_files_to_stay_bounded() {
     };
     let second = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/second.stl"),
+        byte_len: 11,
+        modified_nanos: 2,
+    };
+    let pixels = vec![1_u8; 16 * 16 * 4];
+    cache.insert(first.clone(), 16, &pixels);
+    cache.insert(second.clone(), 16, &pixels);
+    assert!(cache.get(&first, 16).is_none());
+    assert_eq!(cache.get(&second, 16), Some(pixels));
+}
+
+#[test]
+fn file_thumbnail_cache_evicts_entries_to_stay_under_the_byte_budget() {
+    let mut cache = cache::ThumbnailFileCache::new(8, 1536);
+    let first = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/byte-budget-first.stl"),
+        byte_len: 10,
+        modified_nanos: 1,
+    };
+    let second = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/byte-budget-second.stl"),
         byte_len: 11,
         modified_nanos: 2,
     };
@@ -139,7 +179,7 @@ fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
 
 #[test]
 fn file_content_cache_key_reuses_identical_copies_and_changes_for_content() {
-    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let bytes = fixtures::triangle_obj();
     let first = fixtures::write_temp_fixture("content-key-a.obj", bytes);
     let second = fixtures::write_temp_fixture("content-key-b.obj", bytes);
     let changed =
@@ -177,7 +217,7 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
 
     let source_path = fixtures::write_temp_fixture("owned-source.stl", &original);
     let replacement_path = fixtures::write_temp_fixture("owned-replacement.stl", &replacement);
-    let owned = occluview_formats::dispatch::read_opened_file_bytes_with_limit(
+    let owned = read_opened_file_bytes_with_limit(
         &source_path,
         MAX_THUMBNAIL_FILE_BYTES as u64,
     )
@@ -197,13 +237,13 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
     let replacement_mesh = load_thumbnail_mesh_from_bytes_kind(FormatKind::Stl, &replacement)
         .expect("parse replacement fixture");
     assert_eq!(
-        parsed_from_owned.bbox_cached().size().to_array(),
-        expected_source.bbox_cached().size().to_array(),
+        parsed_from_owned.bbox().size().to_array(),
+        expected_source.bbox().size().to_array(),
         "the parser must consume the bytes that were hashed, not reopen the changed path"
     );
     assert_ne!(
-        parsed_from_owned.bbox_cached().size().to_array(),
-        replacement_mesh.bbox_cached().size().to_array()
+        parsed_from_owned.bbox().size().to_array(),
+        replacement_mesh.bbox().size().to_array()
     );
 
     drop(owned);
@@ -213,9 +253,7 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
 
 #[test]
 fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
+    let unique = fixtures::unique_nanos();
     let root = std::env::temp_dir().join(format!("occluview-companion-cache-{unique}"));
     let obj_a = root.join("obj-a");
     let obj_b = root.join("obj-b");
@@ -274,9 +312,9 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         ply_content_key_before,
         thumbnail_file_content_key(&ply_a_path, ply_primary)
     );
-    let obj_kind = occluview_formats::probe::probe(Some("obj"), obj_primary)
+    let obj_kind = probe(Some("obj"), obj_primary)
         .expect("probe actual OBJ kind");
-    let ply_kind = occluview_formats::probe::probe(Some("ply"), ply_primary)
+    let ply_kind = probe(Some("ply"), ply_primary)
         .expect("probe actual PLY kind");
     assert_eq!(obj_kind, FormatKind::Obj);
     assert_eq!(ply_kind, FormatKind::Ply);
@@ -304,10 +342,10 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
 fn stream_thumbnail_cache_hits_exact_size_and_downscales_reuse() {
     let mut cache = cache::ThumbnailStreamCache::default();
     let key = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nf 1 1 1\n");
-    let pixels = vec![200, 100, 50, 255, 0, 0, 0, 0, 200, 100, 50, 255, 0, 0, 0, 0];
+    let pixels = transparent_edge_pixels_2x2();
     cache.insert(key.clone(), 2, &pixels);
     assert_eq!(cache.get(&key, 2), Some(pixels.clone()));
-    assert_eq!(cache.get(&key, 1), Some(vec![200, 100, 50, 127]));
+    assert_eq!(cache.get(&key, 1), Some(transparent_edge_pixels_1x1()));
 }
 
 #[test]

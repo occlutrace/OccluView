@@ -361,6 +361,11 @@ fn render_cut_view_end_to_end() {
         test_render_deadline(),
     ))
     .expect("render_cut_view");
-    let non_bg = count_lit_pixels(&pixels);
-    assert!(non_bg > 0, "render_cut_view produced nothing visible");
+    let cap_pixels = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[0] > 220 && px[1] < 20 && px[2] < 20)
+        .count();
+    assert!(cap_pixels > 0, "render_cut_view produced no red cap pixels: {cap_pixels}");
 }

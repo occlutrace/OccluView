@@ -1,17 +1,13 @@
-//! Plane sections of a `Scene`, in world space (`f64`).
-//!
-//! Each visible triangle mesh contributes one [`LayerSection`]: the world plane is
-//! pulled back into the layer's local space, the mesh is cut there, and the
-//! polylines are mapped back to world space. Point clouds and hidden layers
-//! contribute nothing. [`SectionCache`] memoizes the last result by plane bits,
-//! contributing layer ids, geometry ids and transforms; material changes such as
-//! tint reuse the cached entry.
+//! Plane sections of a `Scene`, in world space (`f64`); point clouds and hidden layers contribute nothing.
+
+use std::sync::Arc;
+
+use glam::{Affine3A, DAffine3, DMat3, DVec3};
+
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
-use glam::{Affine3A, DAffine3, DMat3, DVec3};
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
-use std::sync::Arc;
 
 fn contributes_contour(entry: &SceneMesh) -> bool {
     !entry.mesh.is_point_cloud() && entry.visible
@@ -20,21 +16,21 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 /// The section contour of one scene layer, in world space (`f64`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerSection {
-    /// Scene layer that produced these contours.
+    /// `Scene` mesh id of the layer these contours came from.
     pub layer_id: SceneMeshId,
-    /// Contours in world space (`f64`), one entry per connected section curve.
+    /// Contours in world space, ordered by their first point.
     pub polylines: Vec<SectionPolyline>,
 }
 
 /// Per-layer section contours for a scene, in world space (`f64`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
-    /// Contours per contributing layer; point clouds and hidden layers are omitted.
+    /// One entry per visible triangle mesh that produced a contour.
     pub per_layer: Vec<LayerSection>,
 }
 
 impl SceneSection {
-    /// Compute world-space contours for every visible triangle mesh layer.
+    /// Compute world-space contours for `plane` for every visible triangle mesh layer in scene order; layers with a degenerate plane or no contour are skipped.
     #[must_use]
     pub fn compute(scene: &Scene, plane: SectionPlane) -> Self {
         let mut per_layer = Vec::new();
@@ -66,12 +62,7 @@ fn layer_positions(entry: &SceneMesh) -> Vec<[f32; 3]> {
 /// Map the world plane `n·x = d` into `transform`'s local space; `None` if degenerate.
 fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DVec3, f64)> {
     let normal = plane.normal.as_dvec3();
-    let m = transform.matrix3;
-    let matrix = DMat3::from_cols(
-        m.x_axis.as_dvec3(),
-        m.y_axis.as_dvec3(),
-        m.z_axis.as_dvec3(),
-    );
+    let matrix = matrix_f64(transform);
     let local_normal = matrix.transpose() * normal;
     let local_distance = f64::from(plane.distance) - normal.dot(transform.translation.as_dvec3());
     let length = local_normal.length();
@@ -98,13 +89,17 @@ fn to_world(polylines: Vec<SectionPolyline>, transform: &Affine3A) -> Vec<Sectio
 }
 
 fn to_daffine3(transform: &Affine3A) -> DAffine3 {
+    let matrix = matrix_f64(transform);
+    DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
+}
+
+fn matrix_f64(transform: &Affine3A) -> DMat3 {
     let m = transform.matrix3;
-    let matrix = DMat3::from_cols(
+    DMat3::from_cols(
         m.x_axis.as_dvec3(),
         m.y_axis.as_dvec3(),
         m.z_axis.as_dvec3(),
-    );
-    DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
+    )
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -157,7 +152,7 @@ fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     bits
 }
 
-/// Memoizes the last [`SceneSection`] by input fingerprint.
+/// Memoizes the last [`SceneSection`] by input fingerprint: plane bits and each visible triangle-mesh layer's id, geometry id, and transform.
 #[derive(Default)]
 pub struct SectionCache {
     cached: Option<(SectionKey, Arc<SceneSection>)>,
@@ -170,8 +165,8 @@ impl SectionCache {
         Self::default()
     }
 
-    /// Returns the cached section when the scene and plane fingerprint match,
-    /// otherwise computes and caches a new one.
+    /// Returns the cached section on a hit, otherwise computes and caches one, replacing any
+    /// previous entry; a layer's tint is not part of the fingerprint.
     pub fn get_or_compute(&mut self, scene: &Scene, plane: SectionPlane) -> Arc<SceneSection> {
         let key = section_key(scene, plane);
         if let Some((cached_key, cached)) = &self.cached {

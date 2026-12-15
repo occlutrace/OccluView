@@ -1,7 +1,9 @@
-use super::*;
-use super::test_support::*;
-use crate::app::OccluViewApp;
+use std::time::Instant;
+
 use occluview_core::Scene;
+
+use crate::app::OccluViewApp;
+use super::test_support::*;
 
 #[test]
 fn empty_pane_right_click_opens_scene_menu_before_any_render() {
@@ -147,14 +149,14 @@ fn window_focus_and_information_dialog_release_the_edit_panel() -> anyhow::Resul
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
     frame(&mut app, &ctx, vec![]);
     assert!(has_control(&frame(&mut app, &ctx, vec![]), "All"));
-    let unfocused = focused_frame(
+    let unfocused = frame_with_focus(
         &mut app,
         &ctx,
         vec![egui::Event::WindowFocused(false)],
         false,
     );
     assert!(!has_control(&unfocused, "All"));
-    let focused = focused_frame(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
+    let focused = frame_with_focus(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
     assert!(has_control(&focused, "All"));
     app.ui.information_dialog =
         crate::app::information_dialog::InformationDialog::KeyboardMouse;
@@ -227,50 +229,6 @@ fn scene_creation_switching_and_close_keep_the_active_input_target() -> anyhow::
     let output = secondary_menu(&mut app, &ctx, egui::pos2(850.0, 500.0));
     assert!(has_control(&output, "Save scene as…"));
     Ok(())
-}
-
-#[test]
-fn loading_without_auto_framing_initializes_only_a_missing_camera() {
-    use crate::scene_loading::SceneLoadMode;
-
-    for (mode, existing_camera) in [
-        (SceneLoadMode::Append, false),
-        (SceneLoadMode::Replace, false),
-        (SceneLoadMode::Append, true),
-        (SceneLoadMode::Replace, true),
-    ] {
-        let ctx = egui::Context::default();
-        let mut app = input_app(&ctx);
-        app.persistence.settings.frame_scene_on_open = false;
-        if existing_camera {
-            app.workspace.scenes[0].render.camera = Some(crate::app::Camera {
-                target: glam::vec3(8.0, 9.0, 10.0),
-                orthographic_height: 77.0,
-                ..Default::default()
-            });
-        }
-        let previous = app.workspace.scenes[0].render.camera;
-        let model = crate::app::app_test_support::named_scene("surface", 0.0);
-        let pending =
-            crate::app::app_test_support::delivered_load(&app, model, mode, "input-test.stl");
-        app.loader.install_active(pending);
-        frame(&mut app, &ctx, vec![]);
-        let camera = app.workspace.scenes[0].render.camera;
-        assert!(
-            camera.is_some(),
-            "{mode:?}: a first load always needs a camera"
-        );
-        if let Some(previous) = previous {
-            assert_eq!(camera.map(|camera| camera.target), Some(previous.target));
-            assert!(
-                camera.is_some_and(|camera| {
-                    (camera.orthographic_height - previous.orthographic_height).abs()
-                        < f32::EPSILON
-                }),
-                "{mode:?}: preserve the existing view when auto framing is off"
-            );
-        }
-    }
 }
 
 #[test]

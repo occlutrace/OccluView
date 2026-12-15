@@ -1,3 +1,9 @@
+#[cfg(unix)]
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+#[cfg(windows)]
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::PathBuf;
+
 use super::*;
 
 fn request(paths: &[&str], token: Option<&str>) -> OpenRequest {
@@ -7,7 +13,7 @@ fn request(paths: &[&str], token: Option<&str>) -> OpenRequest {
     }
 }
 
-/// The handoff carries paths and a token, never a language.
+/// The envelope carries paths and an optional activation token.
 #[test]
 fn request_envelope_round_trips_multiple_paths() {
     let original = request(&["/tmp/a.stl", "/tmp/b/scan.ply"], None);
@@ -163,6 +169,28 @@ fn request_parser_rejects_truncated_token() {
 }
 
 #[test]
+fn request_parser_rejects_trailing_bytes_after_the_envelope() {
+    let payload = serialize_request(&request(&["/tmp/a.stl"], None));
+    assert!(payload.is_ok(), "serialize failed: {payload:?}");
+    let Ok(mut payload) = payload else {
+        panic!("required test setup or expected result was missing");
+    };
+    let declared = u32::from_le_bytes([payload[8], payload[9], payload[10], payload[11]]);
+    payload[8..12].copy_from_slice(&(declared + 1).to_le_bytes());
+    payload.push(b'X');
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "trailing bytes must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("trailing bytes"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
 fn request_serializer_rejects_path_count_over_limit() {
     let paths = (0..=MAX_REQUEST_PATHS)
         .map(|index| format!("/tmp/{index}.stl"))
@@ -186,8 +214,6 @@ fn request_serializer_rejects_path_count_over_limit() {
 #[cfg(unix)]
 #[test]
 fn native_request_serializer_admits_only_envelopes_within_the_byte_limit() {
-    use std::os::unix::ffi::OsStringExt;
-
     let max_path_bytes = MAX_REQUEST_BYTES - REQUEST_HEADER_BYTES - 1 - 4;
     let mut native_bytes = vec![b'x'; max_path_bytes];
     native_bytes[0] = 0xff;
@@ -214,8 +240,6 @@ fn native_request_serializer_admits_only_envelopes_within_the_byte_limit() {
 #[cfg(windows)]
 #[test]
 fn native_windows_request_serializer_admits_only_bounded_utf16_paths() {
-    use std::os::windows::ffi::OsStringExt;
-
     let max_path_bytes = MAX_REQUEST_BYTES - REQUEST_HEADER_BYTES - 1 - 4;
     let mut units = vec![u16::from(b'x'); max_path_bytes / 2];
     units[0] = 0xD800;
@@ -285,8 +309,6 @@ fn fallback_ack_requires_the_matching_nonce_and_kind() {
 #[cfg(unix)]
 #[test]
 fn unix_native_paths_round_trip_without_loss_and_reject_other_codec_tags() {
-    use std::os::unix::ffi::{OsStrExt, OsStringExt};
-
     let native_path = PathBuf::from(std::ffi::OsString::from_vec(
         b"/tmp/scan-\xff.stl".to_vec(),
     ));
@@ -321,8 +343,6 @@ fn unix_native_paths_round_trip_without_loss_and_reject_other_codec_tags() {
 #[cfg(unix)]
 #[test]
 fn unix_native_paths_still_reject_control_characters() {
-    use std::os::unix::ffi::OsStringExt;
-
     let path = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/a\n\xff".to_vec()));
     let request = OpenRequest {
         paths: vec![path],
@@ -334,8 +354,6 @@ fn unix_native_paths_still_reject_control_characters() {
 #[cfg(windows)]
 #[test]
 fn windows_native_paths_round_trip_unpaired_utf16_units() {
-    use std::os::windows::ffi::{OsStrExt, OsStringExt};
-
     let original_units = [u16::from(b'\\'), 0xD800, u16::from(b'.'), u16::from(b's')];
     let path = PathBuf::from(std::ffi::OsString::from_wide(&original_units));
     let encoded = serialize_request(&OpenRequest {

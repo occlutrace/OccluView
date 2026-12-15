@@ -3,17 +3,20 @@
 // Per-platform handoff FFI; each unsafe block carries its own SAFETY note.
 #![allow(unsafe_code)]
 
-use anyhow::{Context, Result};
-use eframe::egui;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
+
+use anyhow::{Context, Result};
+use eframe::egui;
 
 #[cfg(windows)]
 use ::windows::Win32::Foundation::{CloseHandle, HANDLE};
 
 mod activation;
 mod fallback;
+#[cfg(not(windows))]
+mod lock;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -37,7 +40,7 @@ pub(crate) fn install_open_files() {
     macos_open_files::install();
 }
 
-/// One file-open handoff from a second instance.
+/// One file-open handoff: forwarded launch paths and an optional activation token.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct OpenRequest {
     pub(crate) paths: Vec<PathBuf>,
@@ -94,7 +97,7 @@ impl Drop for SingleInstance {
             let _ = unsafe { CloseHandle(handle) };
         }
 
-        // The descriptor owns the kernel lock; leave the inode so no pathname race.
+        // The descriptor owns the advisory file lock; leave the inode so no pathname race.
         #[cfg(not(windows))]
         let _ = self.lock_file.take();
     }
@@ -152,19 +155,12 @@ pub(crate) struct OpenRequestListener {
 impl OpenRequestListener {
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
-        Self::for_tests_with_sender().0
-    }
-
-    #[cfg(test)]
-    pub(crate) fn for_tests_with_sender() -> (Self, mpsc::Sender<OpenRequest>) {
         let (sender, receiver) = mpsc::channel();
-        (
-            Self {
-                receiver,
-                _listener_alive: std::sync::Arc::new(()),
-            },
-            sender,
-        )
+        drop(sender);
+        Self {
+            receiver,
+            _listener_alive: std::sync::Arc::new(()),
+        }
     }
 
     pub(crate) fn spawn(repaint_ctx: egui::Context) -> Self {

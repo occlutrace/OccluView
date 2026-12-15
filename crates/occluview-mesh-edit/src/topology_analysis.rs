@@ -1,14 +1,12 @@
-//! Edge incidence, connected components, defect counts and vertex fans over
-//! validated triangle indices. A trailing short chunk is ignored.
+//! Edge incidence, components, defects and vertex fans over triangle indices.
 
 use std::collections::VecDeque;
 
 use super::adjacency::triangle_edge_keys;
 
-/// One `(undirected edge, triangle)` incidence entry.
 pub(crate) type EdgeIncidence = ((u32, u32), usize);
 
-/// Sorted incidence; equal-edge runs list faces in ascending triangle order.
+/// Sorted by edge, then triangle.
 pub(crate) fn edge_incidence(indices: &[u32]) -> Vec<EdgeIncidence> {
     let mut incidence = Vec::with_capacity(indices.len());
     for (triangle, face) in indices.as_chunks::<3>().0.iter().enumerate() {
@@ -165,7 +163,6 @@ pub(crate) fn vertex_fan_clusters(
         run_start = scan;
     }
 
-    // Cluster ids follow first-seen face order, so they are stable.
     let mut cluster_by_root = vec![usize::MAX; faces.len()];
     let mut cluster_count = 0;
     let mut cluster_of = vec![0; faces.len()];

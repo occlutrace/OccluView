@@ -3,25 +3,19 @@ use glam::DVec3;
 use super::disjoint_set::DisjointSet;
 use super::{invalid_input, RobustCsgError};
 
-/// Absolute tolerance on the total pairing cost; two pairings this close are ambiguous.
+/// Absolute tie tolerance on the summed `1 - dot` face radial cost of two pairings.
 const FAN_PAIRING_TIE_TOLERANCE: f64 = 1.0e-10;
-/// Caps the permutation search at 8! pairings per fan edge.
+/// Maximum matched pairs per edge fan; larger fans are refused before the search.
 const MAX_EDGE_FAN_PAIRS: usize = 8;
 
-/// One triangle's use of a directed edge.
 #[derive(Clone, Copy)]
 pub(super) struct EdgeUse {
-    /// Triangle index in the recovered mesh.
     pub(super) triangle: usize,
-    /// Start vertex of the directed edge.
     pub(super) from: u64,
-    /// End vertex of the directed edge.
     pub(super) to: u64,
-    /// Vertex of this triangle opposite the edge.
     pub(super) opposite: u64,
 }
 
-/// Joins two triangles that share an edge in opposite directions.
 pub(super) fn pair_edge(
     components: &mut DisjointSet,
     left: EdgeUse,
@@ -36,16 +30,14 @@ pub(super) fn pair_edge(
     Ok(())
 }
 
-/// Unions the triangle pairs chosen for a fan edge.
 fn union_pairs(components: &mut DisjointSet, pairs: &[(EdgeUse, EdgeUse)]) {
     for (left, right) in pairs {
         components.union(left.triangle, right.triangle);
     }
 }
 
-/// Pairs a non-manifold edge fan, preferring uses that already share a recovered
-/// component and otherwise minimizing radial cost; a tie in cost is an error.
-/// Unions each chosen pair.
+/// Pair an edge fan into shell links: unique existing-component matches, otherwise minimum
+/// summed `1 - dot` of face radials; ties within `FAN_PAIRING_TIE_TOLERANCE` are errors.
 pub(super) fn pair_edge_fan(
     edge: (u64, u64),
     uses: &[EdgeUse],
@@ -107,9 +99,6 @@ pub(super) fn pair_edge_fan(
     Ok(())
 }
 
-/// Pairs forward and reverse uses that already share a recovered component.
-/// Returns `None` when a forward use has no unused reverse use in its component
-/// or more than one.
 fn pair_fan_by_existing_components(
     forward: &[EdgeUse],
     reverse: &[EdgeUse],
@@ -164,8 +153,7 @@ fn indexed_position(positions: &[[f64; 3]], index: u64) -> Result<DVec3, RobustC
         .ok_or_else(|| invalid_input("vertex index is out of range"))
 }
 
-/// Exhaustive permutation search for the minimum-cost fan pairing; a second
-/// pairing within `FAN_PAIRING_TIE_TOLERANCE` of the best sets `ambiguous`.
+/// Exhaustive pairing search; a second pairing within the tie tolerance sets `ambiguous`.
 struct FanPairSearch<'a> {
     costs: &'a [Vec<f64>],
     used: Vec<bool>,
@@ -211,5 +199,92 @@ impl<'a> FanPairSearch<'a> {
             self.selection.pop();
             self.used[reverse] = false;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn use_along_edge(triangle: usize, from: u64, to: u64, opposite: u64) -> EdgeUse {
+        EdgeUse {
+            triangle,
+            from,
+            to,
+            opposite,
+        }
+    }
+
+    #[test]
+    fn symmetric_edge_fan_pairing_is_refused_as_ambiguous() {
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, 1.0, 0.0],
+        ];
+        let uses = [
+            use_along_edge(0, 0, 1, 2),
+            use_along_edge(1, 0, 1, 3),
+            use_along_edge(2, 1, 0, 4),
+            use_along_edge(3, 1, 0, 5),
+        ];
+        let mut components = DisjointSet::new(4);
+
+        let error = pair_edge_fan((0, 1), &uses, &positions, &mut components)
+            .expect_err("two equal-cost pairings must be refused");
+
+        assert!(matches!(
+            error,
+            RobustCsgError::InvalidInput { reason }
+                if reason == "non-manifold edge fan pairing is ambiguous"
+        ));
+    }
+
+    #[test]
+    fn same_direction_edge_uses_are_refused_as_inconsistent_winding() {
+        let mut components = DisjointSet::new(2);
+
+        let error = pair_edge(
+            &mut components,
+            use_along_edge(0, 0, 1, 2),
+            use_along_edge(1, 0, 1, 3),
+        )
+        .expect_err("same-direction uses must be refused");
+
+        assert!(matches!(
+            error,
+            RobustCsgError::InvalidInput { reason }
+                if reason == "shell winding is inconsistent across an edge"
+        ));
+        assert_ne!(components.root(0), components.root(1));
+    }
+
+    #[test]
+    fn unique_radial_costs_pair_each_forward_use_with_its_reverse_match() {
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, -1.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, -1.0, 0.0],
+        ];
+        let uses = [
+            use_along_edge(0, 0, 1, 2),
+            use_along_edge(1, 0, 1, 3),
+            use_along_edge(2, 1, 0, 4),
+            use_along_edge(3, 1, 0, 5),
+        ];
+        let mut components = DisjointSet::new(4);
+
+        pair_edge_fan((0, 1), &uses, &positions, &mut components)
+            .expect("unique radial pairing");
+
+        assert_eq!(components.root(0), components.root(2));
+        assert_eq!(components.root(1), components.root(3));
+        assert_ne!(components.root(0), components.root(1));
     }
 }

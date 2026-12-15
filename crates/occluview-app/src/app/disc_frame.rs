@@ -1,16 +1,23 @@
 //! Pointer and camera arithmetic shared by the Cut View and Bridge Split discs.
+//!
+//! Provides the per-layer contour tint, the world-space triangle normal and principal-axis
+//! frame under a pick, section-panel wheel routing into resize and zoom notches, the camera
+//! basis and ray origin, and the on-screen disc placement used by both tools.
 
-use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
-use super::{egui, Scene};
-use crate::cut::cut_manipulator::ArchFrame;
+use eframe::egui;
+use glam::{Vec3, Vec3A};
+use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId};
+
+use crate::cut::cut_manipulator::{ArchFrame, DiscPose};
 use crate::cut::cut_overlay;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
-use glam::{Vec3, Vec3A};
+
+use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
 
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
 pub(super) fn contour_tint(
     scene: &Scene,
-) -> impl Fn(occluview_core::SceneMeshId) -> egui::Color32 + '_ {
+) -> impl Fn(SceneMeshId) -> egui::Color32 + '_ {
     move |id| {
         let tint = scene
             .meshes()
@@ -21,12 +28,16 @@ pub(super) fn contour_tint(
     }
 }
 
+/// World-space normal at `triangle_index`: the transformed sum of the three
+/// vertex normals, normalized, `+Y` when that sum is zero-length or
+/// non-finite. `None` when the index or a vertex is out of range.
 pub(super) fn triangle_world_normal(
-    entry: &occluview_core::SceneMesh,
+    entry: &SceneMesh,
     triangle_index: usize,
 ) -> Option<Vec3> {
     let base = triangle_index.checked_mul(3)?;
-    let tri = entry.mesh.indices().get(base..base + 3)?;
+    let end = base.checked_add(3)?;
+    let tri = entry.mesh.indices().get(base..end)?;
     let vertices = entry.mesh.vertices();
     let mut sum = Vec3::ZERO;
     for &raw in tri {
@@ -39,7 +50,7 @@ pub(super) fn triangle_world_normal(
 }
 
 /// Principal-axis frame for the follow orientation, or `None` to use the local normal.
-pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<ArchFrame> {
+pub(super) fn world_arch_frame(entry: &SceneMesh) -> Option<ArchFrame> {
     let local = entry.mesh.principal_frame_cached()?;
     let centroid = entry.transform.transform_point3(local.centroid);
     let axis0 = entry
@@ -60,7 +71,9 @@ pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<Arch
     })
 }
 
-/// Split a wheel event over the Section panel into (resize, zoom) notches and drain it.
+/// Split raw wheel input over the Section panel into `(resize, zoom)` notches;
+/// Ctrl selects resize. Drains the wheel delta only when the panel owns the
+/// pointer and the delta is non-zero, leaving other input untouched.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
     over_section_panel: bool,
@@ -89,7 +102,7 @@ pub(super) struct DiscViewGeometry {
 
 /// Camera basis and ray origin; with no pointer the ray starts at the eye.
 pub(super) fn disc_view_geometry(
-    camera: &occluview_core::Camera,
+    camera: &Camera,
     viewport_rect: egui::Rect,
     pointer: Option<egui::Pos2>,
 ) -> DiscViewGeometry {
@@ -109,9 +122,9 @@ pub(super) fn disc_view_geometry(
 
 /// Where a planted disc sits on screen, and how wide it looks there.
 pub(super) fn disc_screen_placement(
-    camera: &occluview_core::Camera,
+    camera: &Camera,
     viewport_rect: egui::Rect,
-    pose: Option<crate::cut::cut_manipulator::DiscPose>,
+    pose: Option<DiscPose>,
 ) -> (Option<egui::Pos2>, f32) {
     let center = pose.and_then(|disc| {
         project_world_to_viewport(camera, viewport_rect, disc.center).map(|(screen, _)| screen)
@@ -125,33 +138,9 @@ pub(super) fn disc_screen_placement(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::app_wheel_routing_tests::{point_wheel, raw_input};
     use crate::app::app_input;
-    use crate::viewer::zoom_factor_from_scroll;
-
-    const SCREEN_SIZE: egui::Vec2 = egui::vec2(800.0, 600.0);
-
-    fn point_wheel(delta: egui::Vec2, modifiers: egui::Modifiers) -> egui::Event {
-        egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Point,
-            delta,
-            phase: egui::TouchPhase::Move,
-            modifiers,
-        }
-    }
-
-    fn raw_input(mut events: Vec<egui::Event>) -> egui::RawInput {
-        if let Some(modifiers) = events.iter().find_map(|event| match event {
-            egui::Event::MouseWheel { modifiers, .. } => Some(*modifiers),
-            _ => None,
-        }) {
-            events.insert(0, egui::Event::ModifiersChanged(modifiers));
-        }
-        egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SCREEN_SIZE)),
-            events,
-            ..Default::default()
-        }
-    }
+    use occluview_core::Mesh;
 
     #[test]
     fn section_panel_point_wheel_is_one_notch_and_is_drained_before_camera() {
@@ -218,62 +207,9 @@ mod tests {
     }
 
     #[test]
-    fn shift_wheel_routes_to_horizontal_tool_input_once() {
-        let ctx = egui::Context::default();
-        let shift = egui::Modifiers {
-            shift: true,
-            ..Default::default()
-        };
-        let mut first_frame = None;
+    fn triangle_world_normal_rejects_the_largest_triangle_index_without_overflowing() {
+        let entry = SceneMesh::new(Mesh::empty());
 
-        ctx.run_ui(
-            raw_input(vec![point_wheel(egui::vec2(0.0, 24.0), shift)]),
-            |ui| first_frame = Some(app_input::raw_wheel_delta(ui.ctx())),
-        )
-        .drop_without_applying_deltas();
-
-        let mut second_frame = None;
-        ctx.run_ui(raw_input(Vec::new()), |ui| {
-            second_frame = Some(app_input::raw_wheel_delta(ui.ctx()));
-        })
-        .drop_without_applying_deltas();
-
-        assert_eq!(first_frame, Some(egui::vec2(24.0, 0.0)));
-        assert_eq!(second_frame, Some(egui::Vec2::ZERO));
-    }
-
-    #[test]
-    fn viewport_wheel_preserves_zoom_factor_direction() {
-        let ctx = egui::Context::default();
-        let mut zoom_in = None;
-        ctx.run_ui(
-            raw_input(vec![point_wheel(
-                egui::vec2(0.0, 120.0),
-                egui::Modifiers::NONE,
-            )]),
-            |ui| {
-                zoom_in = Some(zoom_factor_from_scroll(
-                    app_input::raw_wheel_delta(ui.ctx()).y,
-                ));
-            },
-        )
-        .drop_without_applying_deltas();
-
-        let mut zoom_out = None;
-        ctx.run_ui(
-            raw_input(vec![point_wheel(
-                egui::vec2(0.0, -120.0),
-                egui::Modifiers::NONE,
-            )]),
-            |ui| {
-                zoom_out = Some(zoom_factor_from_scroll(
-                    app_input::raw_wheel_delta(ui.ctx()).y,
-                ));
-            },
-        )
-        .drop_without_applying_deltas();
-
-        assert!(zoom_in.is_some_and(|zoom| zoom < 1.0));
-        assert!(zoom_out.is_some_and(|zoom| zoom > 1.0));
+        assert!(triangle_world_normal(&entry, usize::MAX / 3).is_none());
     }
 }

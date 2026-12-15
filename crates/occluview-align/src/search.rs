@@ -1,6 +1,5 @@
-//! The reviewable search: the input is checked, the search runs, and every pose
-//! is classed by its evidence. A request that passes validation returns at least
-//! one pose.
+//! Reviewable alignment search: validate the input, run the search, and classify every
+//! pose by its evidence.
 
 use glam::DQuat;
 
@@ -13,12 +12,16 @@ use crate::search_result::{
 };
 use crate::{Rigid, SearchControl};
 
+/// Most triangles per scan accepted for validation and search.
 const MAX_TRIANGLES: usize = 8_000_000;
 
+/// Most vertices per scan accepted for validation and search.
 const MAX_VERTICES: usize = 12_000_000;
 
+/// Most caller seeds accepted for validation and search.
 const MAX_SEEDS: usize = 32;
 
+/// Most landmark pairs accepted for validation and search.
 const MAX_LANDMARKS: usize = 128;
 
 /// Scalars between cancellation checks while positions are validated.
@@ -28,18 +31,12 @@ const CHECK_BLOCK: usize = 4_096;
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
-///
-/// `settings.top_k` is clamped to one through five. Inputs over the triangle,
-/// vertex, seed, or landmark limits skip validation and search: the pose is the
-/// first seed when it is finite, with its rotation canonicalized, and identity
-/// otherwise. The result also carries `Completion::ResourceLimit` and
-/// `InputCheck::Partial` coverage.
-///
+/// `settings.top_k` is clamped to one through five; inputs over the resource limits
+/// skip validation and search and return one candidate at the first finite seed
+/// or identity, with `Completion::ResourceLimit`.
 /// # Errors
-/// Returns the field and index of the first non-finite scalar that validation
-/// reaches. Cancellation or the deadline can stop validation before all scalars
-/// are checked; the search then does not run, and the result carries
-/// `InputCheck::Partial`, the stop in `Completion`, and the finite start pose.
+/// Returns the field and index of the first non-finite scalar. A cancelled or expired
+/// validation leaves partial coverage and does not run the search.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -254,7 +251,6 @@ fn scalar_count(input: &AlignmentInput<'_>) -> usize {
         .saturating_add(landmarks)
 }
 
-/// Check every supplied scalar for finiteness; an early stop records partial coverage.
 fn validate(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -333,9 +329,8 @@ fn validate(
     Ok(None)
 }
 
-/// Normalize a seed rotation to unit length; the first nonzero component of
-/// `w`, `z`, `y`, `x` is made positive. Translation is unchanged; a zero
-/// rotation becomes identity and a non-finite one is returned for validation.
+/// Normalized quaternion with the first nonzero of w, z, y, x made positive and the
+/// translation kept; zero rotation becomes identity with `InvalidSeed`, non-finite unchanged.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {
@@ -366,10 +361,12 @@ mod tests {
 
     use glam::{DAffine3, DQuat, DVec3};
 
+    use occluview_geometry::surface::{CancelFlag, Soup};
+
     use super::{canonical_seed, search_alignment};
     use crate::{
-        AlignmentInput, CancelFlag, Completion, InputCheck, MeshInput, Rigid, SearchControl,
-        SearchSettings, Soup,
+        AlignmentInput, Completion, EvidenceReason, InputCheck, MeshInput, Rigid, SearchControl,
+        SearchSettings,
     };
 
     #[test]
@@ -390,6 +387,19 @@ mod tests {
             );
             assert!(reasons.is_empty());
         }
+    }
+
+    #[test]
+    fn a_zero_seed_rotation_reports_invalid_seed_and_keeps_translation() {
+        let seed = Rigid {
+            rotation: DQuat::from_array([0., 0., 0., 0.]),
+            translation: DVec3::new(1., 2., 3.),
+        };
+        let mut reasons = Vec::new();
+        let canonical = canonical_seed(seed, &mut reasons);
+        assert_eq!(reasons, vec![EvidenceReason::InvalidSeed]);
+        assert_eq!(canonical.rotation, DQuat::IDENTITY);
+        assert_eq!(canonical.translation, seed.translation);
     }
 
     #[test]
@@ -425,5 +435,38 @@ mod tests {
             InputCheck::Partial { checked: 0, .. }
         ));
         assert_eq!(result.candidates[0].pose, Rigid::IDENTITY);
+    }
+
+    #[test]
+    fn a_non_finite_scalar_in_a_later_seed_reports_its_field_index() {
+        let positions = [0., 0., 0., 1., 0., 0., 0., 1., 0.];
+        let indices = [0, 1, 2];
+        let soup = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: None,
+        };
+        let mesh = MeshInput {
+            soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 0,
+        };
+        let seeds = [
+            Rigid::IDENTITY,
+            Rigid::new(DQuat::IDENTITY, DVec3::new(f64::NAN, 0., 0.)),
+        ];
+        let input = AlignmentInput {
+            moving: mesh,
+            fixed: mesh,
+            landmarks: &[],
+            seeds: &seeds,
+        };
+        assert_eq!(
+            search_alignment(&input, &SearchSettings::default(), &SearchControl::default()),
+            Err(crate::AlignmentInputError::NonFinite {
+                field: crate::InputField::SeedTranslation,
+                index: 3,
+            })
+        );
     }
 }

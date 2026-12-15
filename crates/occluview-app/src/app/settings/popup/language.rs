@@ -9,11 +9,10 @@ const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
 // Radio sentinel for the System row; never a catalog tag.
 const SYSTEM_LANGUAGE_OPTION: &str = "__system_language__";
 
-/// Heading of the language selector: the label and the rendered language.
 pub(super) fn language_header(locale: &LocaleManager) -> String {
     format!(
         "{} · {}",
-        locale.text(crate::i18n::message_id!("settings-language-label")),
+        locale.tr(crate::i18n::message_id!("settings-language-label")),
         selected_language_summary(locale)
     )
 }
@@ -72,7 +71,7 @@ pub(super) fn language_section(
 pub(super) fn selected_language_summary(locale: &LocaleManager) -> String {
     match &locale.snapshot().preference {
         UiLanguagePreference::Auto => {
-            locale.text(crate::i18n::message_id!("settings-language-auto"))
+            locale.tr(crate::i18n::message_id!("settings-language-auto"))
         }
         UiLanguagePreference::Explicit(tag) if *tag == locale.snapshot().render_tag => {
             endonym(tag).to_owned()

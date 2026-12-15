@@ -7,22 +7,19 @@ use crate::offscreen::scene_types::PreparedSceneEntry;
 use crate::gpu::{SculptBufferUpdateStats, SculptGeometry, SculptTopologyDelta};
 use crate::pipeline::Renderer;
 
-/// Above this many touched vertices a sparse update writes the whole buffer.
+/// Touched-vertex count above which an update writes the whole buffer.
 const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
 
 impl PreparedScene {
-    /// First entry whose topology equals `topology`.
     fn entry(&self, topology: &PreparedSceneTopology) -> Option<&PreparedSceneEntry> {
         self.entries.iter().find(|entry| entry.topology == *topology)
     }
 
-    /// First entry whose topology equals `topology`.
     fn entry_mut(&mut self, topology: &PreparedSceneTopology) -> Option<&mut PreparedSceneEntry> {
         self.entries.iter_mut().find(|entry| entry.topology == *topology)
     }
 
-    /// Overwrite the vertex buffer of the first entry matching `topology`; `false`
-    /// if no match or count differs.
+    /// Overwrite the first `topology` match's vertices; `false` on no match or a count mismatch.
     pub fn write_entry_vertices(
         &self,
         renderer: &Renderer,
@@ -41,11 +38,8 @@ impl PreparedScene {
         true
     }
 
-    /// Overwrite the first entry matching `topology` at the vertex ids in `touched`,
-    /// which must be strictly ascending. Contiguous ids coalesce into one write;
-    /// more than `SPARSE_WRITE_MAX_TOUCHED_VERTICES` ids writes the whole buffer.
-    /// Returns `false` when `touched` is not strictly ascending, an id is out of
-    /// range, no entry matches, or the vertex count differs.
+    /// Write strictly ascending `touched` ids to the first `topology` match; `false` on
+    /// an invalid id, no match, or a count mismatch.
     pub fn write_entry_vertices_sparse(
         &self,
         renderer: &Renderer,
@@ -98,9 +92,7 @@ impl PreparedScene {
         true
     }
 
-    /// Apply appended and moved vertices and rewired faces from `delta` to the
-    /// first entry matching `topology`. Returns `None` when no entry matches, the entry
-    /// is not a triangle mesh, or the delta is rejected by the buffer validation.
+    /// Apply `delta` to the first `topology` match; `None` on no match or an invalid delta.
     pub fn write_entry_sculpt_delta(
         &mut self,
         renderer: &Renderer,
@@ -117,10 +109,10 @@ impl PreparedScene {
     }
 
     /// Replace the vertex and index buffers of the first entry matching
-    /// `topology` from the live sculpt arrays, and rebuild its wireframe rows
-    /// when the entry draws wireframe. Returns `None` when no entry matches, the
-    /// entry is not a triangle mesh, or the geometry is rejected by the buffer
-    /// validation.
+    /// `topology` from the live sculpt arrays; rebuilds its wireframe rows when
+    /// the entry draws wireframe and resets the wireframe index count otherwise.
+    /// Returns `None` when no entry matches, the entry is not a triangle mesh,
+    /// or the validation rejects the geometry.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,

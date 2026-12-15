@@ -8,24 +8,15 @@ use super::principal_axis;
 use super::{next_mesh_geometry_id, Mesh, Vertex};
 
 impl Mesh {
-    /// Rebuild from new geometry, keeping the name and, when the previous mesh
-    /// or the new vertices carry UVs, its texture.
-    ///
-    /// Normals are repaired as by [`Mesh::new`]; bounds and the principal frame
-    /// describe the new positions and no picking tree is carried over. `None`
-    /// when `indices` is empty, is not a multiple of three, or names a vertex
-    /// past `vertices`.
+    /// Rebuild from new geometry with authored normals kept and fresh ids; keeps the name
+    /// and, when the old or new mesh has UVs, the texture. `None` for empty or invalid indices.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
-        if indices.is_empty()
-            || !indices.len().is_multiple_of(3)
-            || indices
-                .iter()
-                .any(|&index| index as usize >= vertices.len())
-        {
+        if indices.is_empty() {
             return None;
         }
-        let mut mesh = Self::new(self.name.clone(), vertices, indices).ok()?;
+        let mut mesh =
+            Self::new_preserving_sculpt_normals(self.name.clone(), vertices, indices).ok()?;
         mesh.has_uvs |= self.has_uvs;
         if mesh.has_uvs {
             if let Some(texture) = self.texture.as_ref() {
@@ -35,12 +26,8 @@ impl Mesh {
         Some(mesh)
     }
 
-    /// Copy with new positions and normals, keeping [`Mesh::topology_id`].
-    ///
-    /// Bounds and the principal frame are recomputed from `vertices`; a warm
-    /// picking tree is refit and travels with the copy. `geometry_id` changes.
-    /// `None` when `vertices` differs in length from the current one, whose
-    /// order the indices assume.
+    /// Copy with new positions and normals, keeping [`Mesh::topology_id`] and minting a
+    /// geometry id; recomputes bounds and the principal frame, refits a warm picking tree; `None` on a length mismatch.
     #[must_use]
     pub fn with_sculpted_vertices(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {
@@ -51,7 +38,6 @@ impl Mesh {
         )));
         let cached_principal_frame =
             principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
-        // Refit a warm BVH so the next stroke stays immediate.
         let bvh = Arc::new(OnceLock::new());
         if let Some(previous) = self.bvh.get() {
             let mut refit = previous.clone();
@@ -74,11 +60,8 @@ impl Mesh {
         })
     }
 
-    /// Copy with new positions and normals; bounds and picking caches start cold.
-    ///
-    /// The cached principal frame is copied from `self` unchanged, so it still
-    /// describes the previous positions. `vertices` must match the current length
-    /// and order.
+    /// Copy with new positions and normals, keeping [`Mesh::topology_id`] and minting a
+    /// geometry id; bounds and picking tree start cold and the copied principal frame describes the old positions. `None` on a length mismatch.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {
@@ -100,3 +83,6 @@ impl Mesh {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

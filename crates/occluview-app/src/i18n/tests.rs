@@ -17,7 +17,7 @@ fn localized_shortcuts_use_the_host_command_modifier() {
     let (mut manager, _) = LocaleManager::startup(None, &Fixed(vec!["en"]));
     for tag in ["en", "de", "es", "fr", "it", "pt-BR", "ru"] {
         manager.set_preference(UiLanguagePreference::Explicit(tag));
-        let hint = manager.text(crate::i18n::message_id!("help-hintline-align"));
+        let hint = manager.tr(crate::i18n::message_id!("help-hintline-align"));
         if cfg!(target_os = "macos") {
             assert!(
                 hint.contains('⌘'),
@@ -60,6 +60,22 @@ fn mac_command_modifier_is_not_doubled() {
 }
 
 #[test]
+fn non_mac_shortcut_text_collapses_command_pairs() {
+    assert_eq!(
+        super::platform_shortcut_text_for("Ctrl/Command+drag", false),
+        "Ctrl+drag"
+    );
+    assert_eq!(
+        super::platform_shortcut_text_for("Ctrl/⌘+Shift", false),
+        "Ctrl+Shift"
+    );
+    assert_eq!(
+        super::platform_shortcut_text_for("Strg/⌘+Ziehen", false),
+        "Strg+Ziehen"
+    );
+}
+
+#[test]
 fn auto_cold_launch_resolves_os_language() {
     let source = Fixed(vec!["de-DE"]);
     let (manager, snapshot) = LocaleManager::startup(None, &source);
@@ -68,7 +84,7 @@ fn auto_cold_launch_resolves_os_language() {
     assert_eq!(snapshot.active_tag, "de");
     assert_eq!(snapshot.render_tag, "de");
     assert_eq!(
-        manager.text(crate::i18n::message_id!("settings-language-label")),
+        manager.tr(crate::i18n::message_id!("settings-language-label")),
         "Sprache"
     );
 }
@@ -81,7 +97,7 @@ fn unavailable_catalog_renders_english_keeping_tag() {
     assert_eq!(snapshot.active_tag, "ja");
     assert_eq!(snapshot.render_tag, "en");
     assert_eq!(
-        manager.text(crate::i18n::message_id!("settings-language-label")),
+        manager.tr(crate::i18n::message_id!("settings-language-label")),
         "Language"
     );
 }
@@ -93,7 +109,7 @@ fn manual_switch_rerenders_and_outlives_os_change() {
     manager.set_preference(UiLanguagePreference::Explicit("ru"));
     assert_eq!(manager.snapshot().active_tag, "ru");
     assert_eq!(
-        manager.text(crate::i18n::message_id!("settings-language-label")),
+        manager.tr(crate::i18n::message_id!("settings-language-label")),
         "Язык"
     );
     // OS list is snapshotted: later OS changes do not leak in.
@@ -142,7 +158,7 @@ fn preference_survives_restart_through_sidecar() {
     let (manager, snapshot) = LocaleManager::startup(Some(&dir), &source);
     assert_eq!(snapshot.active_tag, "ru");
     assert_eq!(
-        manager.text(crate::i18n::message_id!("settings-language-label")),
+        manager.tr(crate::i18n::message_id!("settings-language-label")),
         "Язык"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -189,7 +205,7 @@ fn every_embedded_catalog_renders_its_own_label() {
         let (manager, snapshot) = LocaleManager::startup(None, &Fixed(vec![tag]));
         assert_eq!(snapshot.render_tag, tag);
         assert_eq!(
-            manager.text(crate::i18n::message_id!("settings-language-label")),
+            manager.tr(crate::i18n::message_id!("settings-language-label")),
             expected
         );
     }

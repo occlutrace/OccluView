@@ -1,5 +1,4 @@
-//! Align result application and invalidation: worker completions, pose commits,
-//! and the claims a scene change revokes.
+//! Align result application: worker completions, pose commits, and the claims a scene change revokes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
@@ -7,7 +6,7 @@ use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
 use super::display::AlignOverlay;
-use crate::align::align_worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
+use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
 
 fn change_affects_pair(
     moving: Option<SceneMeshId>,
@@ -21,7 +20,6 @@ fn change_affects_pair(
 }
 
 impl SceneContext<'_> {
-    /// Invalidate the fit when a selected surface changes visibility.
     pub(in crate::app) fn invalidate_alignment_for_visibility_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -39,7 +37,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Invalidate the fit when a selected layer's mesh is replaced in place.
     pub(in crate::app) fn invalidate_alignment_for_geometry_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -57,8 +54,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply the current generation's worker completions; a stopped worker is
-    /// dropped and reported.
+    /// Apply the current generation's worker completions; a failed worker is dropped and reported.
     pub(in crate::app) fn drain_align_worker(&mut self, ctx: &egui::Context) {
         let worker_failed = self
             .tools
@@ -170,7 +166,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Seat the moving scan in the first candidate pose and show the fit.
     fn apply_best_fit(&mut self, found: &occluview_align::AlignmentSearchResult) {
         let Some(best) = found.candidates.first() else {
             self.tools.align.pending_fit = None;
@@ -182,7 +177,7 @@ impl SceneContext<'_> {
         // The commit drops derived claims, so record the fit against the landed pose.
         self.tools.align.fitted =
             self.current_fit_key()
-                .map(|key| crate::align::align_state::FittedAlignment {
+                .map(|key| crate::align::state::FittedAlignment {
                     key,
                     confidence: best.confidence,
                 });
@@ -199,7 +194,8 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale, paint its colours, and report the summary.
+    /// Adopt the measurement's scale and colors when the map is authorized and shown.
+    /// A refused map sets the status that explains it.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -211,7 +207,7 @@ impl SceneContext<'_> {
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
         }
-        // The brush owns the per-vertex colour channel while open.
+        // The brush owns the per-vertex color channel while open.
         if self.tools.align.brush.is_armed() {
             self.tools.align.status = Some(
                 self.ui
@@ -224,7 +220,6 @@ impl SceneContext<'_> {
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
-            self.tools.align.deviation_stats = Some(stats);
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -243,9 +238,8 @@ impl SceneContext<'_> {
             );
             return;
         }
-        self.tools.align.deviation_stats = Some(stats);
         if !self.apply_deviation_colors(colors) {
-            // The layer can vanish between the worker snapshot and this poll.
+            // The colors must cover the live moving layer exactly; a mismatch leaves the map down.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -263,10 +257,9 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Re-run the measurement when the map is enabled, the fit is authorized, and
-    /// the brush is closed.
+    /// Re-run the measurement when the map is enabled, the fit is authorized, and the brush is closed.
     pub(super) fn measure_if_shown(&mut self) {
-        // Not while the brush is open: markings and map share vertex colours.
+        // Not while the brush is open: markings and map share vertex colors.
         if self.tools.align.brush.is_armed() {
             return;
         }
@@ -278,7 +271,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drop the map and any jobs for the pose it described.
     pub(super) fn invalidate_deviation_map(&mut self, reason: &str) {
         // Cancel work for the previous pose before clearing its map.
         self.abandon_align_jobs();
@@ -304,14 +296,13 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the open drag, revoke the fit, and clear tab-owned overlays.
     pub(super) fn settle_align_tab_change(&mut self) {
         // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
-        // A partial update can leave a colour cache or ghost alive.
+        // A partial update can leave a color cache or ghost alive.
         let had_derived_overlay = self.tools.align.overlay != AlignOverlay::Nothing
             || self.align_overlay_is_up()
             || !self.tools.align.ghosted.is_empty();
@@ -325,7 +316,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the pose as one undo step; false if the layer left or history is busy.
+    /// Commit the pose as one history step; true also when it already matches.
+    /// False when the scene or moving layer is gone, or another edit owns history.
     pub(super) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
@@ -333,15 +325,15 @@ impl SceneContext<'_> {
         let Some(moving_id) = self.tools.align.tool.moving_layer() else {
             return false;
         };
-        let next = match super::mutation::stage_layer_pose(
+        let next = match super::pose_mutation::stage_layer_pose(
             scene.as_ref(),
             &mut self.document.edit_mode,
             moving_id,
             pose,
         ) {
-            super::mutation::PoseMutation::Refused => return false,
-            super::mutation::PoseMutation::Unchanged => return true,
-            super::mutation::PoseMutation::Changed(next) => next,
+            super::pose_mutation::PoseMutation::Refused => return false,
+            super::pose_mutation::PoseMutation::Unchanged => return true,
+            super::pose_mutation::PoseMutation::Changed(next) => next,
         };
         self.set_scene(next, false);
         // An aligned scan is unsaved work; the close guard reads this flag.
@@ -349,8 +341,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Forget the fit: outlier marks, map, and in-flight jobs.
-    /// Rejected marks index pairs by position, so they cannot outlive the fit.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
         self.invalidate_deviation_map(reason);
@@ -418,7 +408,6 @@ mod tests {
 
     use occluview_align::Rigid;
 
-    /// Each typed failure resolves to its intended catalog key.
     #[test]
     fn typed_failures_resolve_to_their_catalog_keys() {
         let cases = [
@@ -505,14 +494,22 @@ mod tests {
         let mut app = test_app("commit-align-pose");
         let mut scene = named_scene("lower", 0.0);
         let moving_id = push_named_layer(&mut scene, "upper", 5.0);
+        let fixed_id = scene.meshes()[0].id();
         app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
         app.workspace.scenes[0].tools.align.tool.arm();
         app.workspace.scenes[0]
             .tools
             .align
             .tool
-            .imply_pair(&[moving_id, moving_id]);
+            .imply_pair(&[moving_id, fixed_id]);
 
+        assert!(
+            app.active_context()
+                .expect("live test scene")
+                .current_fit_key()
+                .is_some(),
+            "the fixture names two distinct live layers"
+        );
         let pose = Rigid::new(glam::DQuat::IDENTITY, glam::DVec3::new(1.5, -2.0, 0.25));
         assert!(
             app.active_context()
@@ -571,5 +568,5 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "fit_tests.rs"]
-pub(super) mod fit_tests;
+#[path = "outcome_tests.rs"]
+mod outcome_tests;

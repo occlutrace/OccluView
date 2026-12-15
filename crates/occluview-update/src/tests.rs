@@ -6,8 +6,8 @@ mod download;
 mod errors;
 mod install;
 mod manifest;
-mod support;
 mod signature_verification;
+mod support;
 
 use crate::signature::verify_signature;
 use self::support::{sign, test_keypair};
@@ -16,7 +16,7 @@ use self::support::{sign, test_keypair};
 fn every_shipped_key_is_usable_and_the_release_key_is_among_them() {
     for key in UPDATE_PUBKEYS {
         assert!(
-            minisign::PublicKey::from_base64(key).is_ok(),
+            minisign_verify::PublicKey::from_base64(key).is_ok(),
             "a shipped key does not parse, so nothing signed with it can ever \
              be accepted: {key}"
         );

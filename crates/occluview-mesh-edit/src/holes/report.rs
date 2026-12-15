@@ -25,7 +25,7 @@ pub(super) fn unchanged_fill_result(
             filled_holes: 0,
             skipped_border_rims: stats.skipped_border,
             skipped_oversize_rims: stats.skipped_oversize,
-            skipped_damaged_rims: stats.skipped_degenerate,
+            skipped_damaged_rims: stats.skipped_damaged,
             skipped_partial_rims: stats.skipped_partial,
             healed_rims: 0,
             warnings: skipped_loop_warnings(stats),
@@ -33,11 +33,11 @@ pub(super) fn unchanged_fill_result(
     }
 }
 
-/// One [`MeshEditWarning::DegenerateGeometry`] per loop skipped as border, oversize or damaged.
+/// One [`MeshEditWarning::DegenerateGeometry`] per border, oversize or damaged skip.
 fn skipped_loop_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     vec![
         MeshEditWarning::DegenerateGeometry;
-        stats.skipped_border + stats.skipped_oversize + stats.skipped_degenerate
+        stats.skipped_border + stats.skipped_oversize + stats.skipped_damaged
     ]
 }
 
@@ -60,10 +60,9 @@ pub(super) fn finalize_fill_result(
         .as_ref()
         .map_or(0, |kept| kept.iter().filter(|&&kept| !kept).count());
     let (mut vertices, indices) = if compact_vertices {
-        let surviving_vertex_indices =
-            surviving_vertex_indices(&surface.indices, surface.vertices.len())?;
+        let used_indices = surviving_vertex_indices(&surface.indices, surface.vertices.len())?;
         let (copied_vertices, remap) =
-            copy_surviving_vertices(&surface.vertices, &surviving_vertex_indices)?;
+            copy_surviving_vertices(&surface.vertices, &used_indices)?;
         let remapped_indices = remap_triangle_indices(&surface.indices, &remap)?;
         (copied_vertices, remapped_indices)
     } else {
@@ -91,7 +90,7 @@ pub(super) fn finalize_fill_result(
             filled_holes: stats.filled,
             skipped_border_rims: stats.skipped_border,
             skipped_oversize_rims: stats.skipped_oversize,
-            skipped_damaged_rims: stats.skipped_degenerate,
+            skipped_damaged_rims: stats.skipped_damaged,
             skipped_partial_rims: stats.skipped_partial,
             healed_rims,
             warnings,
@@ -133,5 +132,14 @@ mod tests {
             surviving_vertex_indices(&[0, 1], 1),
             Err(MeshEditError::MalformedMesh { .. })
         ));
+    }
+
+    #[test]
+    fn surviving_vertex_indices_lists_each_used_vertex_once_in_first_use_order() {
+        let indices = [2_u32, 0, 2, 1, 0];
+        assert_eq!(
+            surviving_vertex_indices(&indices, 3).expect("valid indices"),
+            vec![2, 0, 1]
+        );
     }
 }

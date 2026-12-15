@@ -1,14 +1,9 @@
 //! One dab of a stroke: prepare the footprint, run the brush solver, remesh and
 //! run per-dab maintenance.
-//!
-//! Stage modules: `smooth`, `clay` and `relax` run the brush; `densify`,
-//! `remesh` and `isotropic` edit topology; `maintenance` refreshes derived data;
-//! `dose` holds the strength law, `path` the swept-dab support, and
-//! `topology_journal` with `topology_rows` the journal and adjacency rows.
+
+use occluview_geometry::closest_point_on_triangle;
 
 use super::*;
-use super::sheet::smoothstep;
-use occluview_geometry::closest_point_on_triangle;
 
 mod clay;
 mod densify;
@@ -30,10 +25,8 @@ pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
-/// Grid cells across one brush radius.
 const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
 
-/// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
 
 fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
@@ -44,10 +37,9 @@ fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
 }
 
 impl SculptSession {
-    /// Apply one brush dab and return the sorted vertex ids in and around the
-    /// footprint that may have moved or whose display normal may have changed.
-    /// A rejected dab returns an empty vector; a missing seed or empty footprint
-    /// is counted in `DabDiagnostics`.
+    /// Apply one brush dab and return the sorted vertex ids whose position or display normal
+    /// may have changed. A rejected dab clears the previous footprint and returns an empty
+    /// vector.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();
@@ -86,11 +78,12 @@ impl SculptSession {
             }
         }
         let moved_any = peak > 1e-12;
+        // Reset per dab so remesh_ops reports only this dab's edits.
+        self.dab_topo_ops = 0;
         if self.live_topology_open() {
             let policy = self.step_remesh_policy();
             let target = self.target_edge_mm(dab.radius, &policy);
             if let Some(target) = target {
-                self.dab_topo_ops = 0;
                 self.isotropic_cycle(dab, &policy, target);
             }
         }
@@ -109,10 +102,12 @@ impl SculptSession {
         self.after_dab_maintenance()
     }
 
-    /// Validate `dab`, raycast a fresh seed when the cached hit is stale, and build
-    /// and snapshot the footprint; `false` rejects the dab before any edit.
+    /// Validate `dab`, reseed a stale hit, build and snapshot the footprint; on `false`
+    /// the previous footprint is cleared and the mesh is unchanged.
     pub(super) fn prepare_dab(&mut self, dab: &Dab) -> bool {
         self.wall_facing = None;
+        self.dab_groups.clear();
+        self.region_points.clear();
         if !dab.center.is_finite()
             || !dab.view.is_finite()
             || !dab.radius.is_finite()
@@ -174,8 +169,7 @@ impl SculptSession {
         );
     }
 
-    /// Rebuild the brush grid when its cell size no longer suits `radius`. A grid built
-    /// for another radius is kept while `radius / brush_grid_radius` stays in `0.6..=1.7`.
+    /// Record `radius` on the first call; rebuild when `radius` leaves its build window.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;
@@ -189,10 +183,11 @@ impl SculptSession {
         self.brush_grid_radius = radius;
     }
 
-    /// Flood the footprint connected to the seed within `radius` of `center` or the
-    /// swept path; the walk stops where the carried sheet normal flips.
+    /// Flood the footprint connected to the seed; a neighbor joins through a shared face
+    /// with normal dot at least `SHEET_MIN_NORMAL_DOT` against the carried normal. A zero
+    /// carried normal accepts any face.
     #[allow(clippy::too_many_lines)]
-    pub(super) fn build_region(
+    fn build_region(
         &mut self,
         seed_triangle: u32,
         center: DVec3,
@@ -346,7 +341,7 @@ impl SculptSession {
     }
 
     /// Weight every region point into `out`, keeping positive weights in region order.
-    pub(super) fn weigh_region_into(
+    fn weigh_region_into(
         region: &[SurfacePoint],
         out: &mut Vec<(u32, f64)>,
         weigh: impl Fn(SurfacePoint) -> f64 + Sync,
@@ -376,7 +371,7 @@ impl SculptSession {
         self.stamp_weight_at(point, dab) * self.sheet_share(point.group)
     }
 
-    pub(super) fn stamp_weight_at(&self, point: SurfacePoint, dab: &Dab) -> f64 {
+    fn stamp_weight_at(&self, point: SurfacePoint, dab: &Dab) -> f64 {
         let position = self.group_v(point.group);
         let f = if self.path_is_active() {
             self.path_mean_stamp(position, dab.radius)
@@ -436,7 +431,8 @@ impl SculptSession {
         crate::stamp_weight(tip, offset, distance, axis, radius)
     }
 
-    /// Journal length tuple used to detect topology edits within one dab.
+    /// Journal lengths `(rewired, collapsed, added_verts, added_tris)` for detecting
+    /// topology edits within one dab.
     fn topo_mark(&self) -> (usize, usize, usize, usize) {
         (
             self.topo_journal.rewired.len(),

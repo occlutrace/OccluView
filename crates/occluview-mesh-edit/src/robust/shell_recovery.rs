@@ -9,7 +9,6 @@ use super::native_mesh::manifold_from_closed_shell;
 use super::solid_compose::{subtract_contained_voids, union_overlapping_clusters};
 use super::{invalid_input, position_bounds, RobustCsgError, RobustMesh};
 
-/// Positions after merging coincident vertices, with remapped triangles.
 type CanonicalMesh = (Vec<[f64; 3]>, Vec<[u64; 3]>);
 
 #[derive(Clone)]
@@ -50,9 +49,7 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`. If the raw index
-/// graph does not close, merges bit-identical positions and retries with
-/// even-count edge fan pairing. Returned shells are ordered by `shell_ordering`.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`. Rejects faces with two corners at the same canonicalized position. If recovery on the raw indices fails, positions are merged after mapping `-0.0` to `0.0` and recovery retries with edge fans allowed.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh
@@ -62,8 +59,6 @@ pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgE
         .iter()
         .map(|face| [face[0], face[1], face[2]])
         .collect::<Vec<_>>();
-    // Duplicate positions leave the raw index graph open or non-manifold;
-    // retry after merging them and allowing even-count edge fans.
     if let Ok(shells) = recover_from_topology(&mesh.positions, &raw_triangles, false) {
         return Ok(shells);
     }
@@ -72,6 +67,7 @@ pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgE
     recover_from_topology(&positions, &triangles, true)
 }
 
+/// Reject a face whose two corners have the same canonicalized position; collinear corners pass.
 fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     for face in mesh.indices.as_chunks::<3>().0 {
         let keys = face
@@ -91,9 +87,7 @@ fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustC
     Ok(())
 }
 
-/// Group triangles into shells by pairing edge uses. Open edges, edges with
-/// inconsistent winding, odd fans, and fans above MAX_EDGE_FAN_PAIRS per
-/// direction are refused; even fans are paired only when allow_edge_fans is set.
+/// Pair edge uses into shells; refuses open edges, inconsistent winding, non-manifold edges when `allow_edge_fans` is false, and fans that are odd, over `MAX_EDGE_FAN_PAIRS` pairs, degenerate, or ambiguous.
 fn recover_from_topology(
     positions: &[[f64; 3]],
     triangles: &[[u64; 3]],
@@ -188,7 +182,6 @@ fn extract_shell(
     })
 }
 
-/// Merges bit-identical positions, folding `-0.0` into `+0.0`.
 fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError> {
     let mut positions = Vec::new();
     let mut position_ids = BTreeMap::new();
@@ -231,7 +224,8 @@ fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError>
     ))
 }
 
-/// Union outward shells and subtract contained voids.
+/// Union overlapping positive-volume shells and subtract contained negative-volume voids.
+/// Fails with `InvalidInput`, `AmbiguousShellWinding` or `Kernel`.
 pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, RobustCsgError> {
     let mut additives = Vec::new();
     let mut voids = Vec::new();
@@ -267,7 +261,6 @@ pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, R
     subtract_contained_voids(additive_solids, voids)
 }
 
-/// Each edge must be used exactly twice, once in each direction.
 fn validate_shell_topology(indices: &[u64]) -> Result<(), RobustCsgError> {
     let mut edges: BTreeMap<(u64, u64), Vec<(u64, u64)>> = BTreeMap::new();
     for triangle in indices.as_chunks::<3>().0 {
@@ -291,10 +284,7 @@ fn validate_shell_topology(indices: &[u64]) -> Result<(), RobustCsgError> {
     Ok(())
 }
 
-/// Signed volume as the tetrahedron sum over triangles.
-///
-/// Precondition: `indices` is non-empty and a multiple of three; the first
-/// vertex anchors the tetrahedron fan.
+/// Signed volume as the tetrahedron sum; `indices` must be non-empty and a multiple of three.
 fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustCsgError> {
     let position = |index: u64| {
         positions
@@ -319,7 +309,6 @@ fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustC
         })
 }
 
-/// Orders shells by minimum corner, then maximum corner, then index count.
 fn shell_ordering(left: &Shell, right: &Shell) -> std::cmp::Ordering {
     left.minimum
         .iter()
@@ -338,7 +327,6 @@ fn ordered_edge(from: u64, to: u64) -> (u64, u64) {
     }
 }
 
-/// Fold `-0.0` into `+0.0` so bit keys agree.
 fn canonical_zero(value: f64) -> f64 {
     if value == 0.0 {
         0.0

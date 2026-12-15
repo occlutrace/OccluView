@@ -1,3 +1,5 @@
+use glam::{Vec2, Vec3};
+
 use super::*;
 
 #[test]
@@ -80,4 +82,34 @@ fn panning_the_view_center_does_not_replace_the_orbit_pivot() {
 
     assert_eq!(camera.orbit_pivot, pivot);
     assert_ne!(camera.target, pivot);
+}
+
+#[test]
+fn pan_screen_ignores_a_delta_that_overflows_the_target() {
+    let mut camera = Camera::default();
+    let target = camera.target;
+
+    camera.pan_screen(Vec2::new(f32::MAX, 0.0), Vec2::new(400.0, 1.0));
+
+    assert_eq!(camera.target, target);
+}
+
+#[test]
+fn pan_screen_ignores_a_non_finite_view_height() {
+    let mut camera = Camera::default();
+    let target_before = camera.target;
+    camera.orthographic_height = f32::NAN;
+    camera.pan_screen(Vec2::new(25.0, -12.0), Vec2::new(800.0, 600.0));
+    assert_eq!(camera.target, target_before);
+}
+
+#[test]
+fn pan_screen_ignores_non_finite_delta_or_viewport() {
+    let mut camera = Camera::default();
+    let target = camera.target;
+
+    camera.pan_screen(Vec2::new(f32::NAN, 40.0), Vec2::new(400.0, 400.0));
+    camera.pan_screen(Vec2::new(40.0, 0.0), Vec2::new(f32::INFINITY, 400.0));
+
+    assert_eq!(camera.target, target);
 }

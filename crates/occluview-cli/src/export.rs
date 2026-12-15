@@ -1,6 +1,7 @@
-#![cfg_attr(test, allow(clippy::expect_used))]
+use std::path::Path;
 
 use anyhow::{Context, Result, bail};
+
 use occluview_formats::dispatch::read_file;
 use occluview_formats::write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
@@ -8,19 +9,15 @@ use occluview_formats::write::{
 use occluview_mesh_edit::{
     CLOSE_HOLES_EDGE_CEILING, MeshEditOptions, MeshEditReport, fill_holes_in_mesh,
 };
-use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
 
-/// Load `input`, close holes over the whole mesh, and write `output`.
-/// When `limit_mm` is set it caps the rim perimeter and raises `max_boundary_loop`
-/// to `CLOSE_HOLES_EDGE_CEILING`; the scan border stays protected.
+/// Load `input`, close holes, and write `output`; `limit_mm` caps the rim perimeter.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
     limit_mm: Option<f32>,
 ) -> Result<(MeshEditReport, MeshWriteReport)> {
-    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "close-holes")?;
+    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
 
     let mut options = MeshEditOptions {
         compact_vertices: true,
@@ -44,6 +41,7 @@ pub(crate) fn close_holes_file(
     Ok((result.report, write_report))
 }
 
+/// Output container format selected by the output path extension.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ExportFormat {
     Obj,
@@ -76,7 +74,7 @@ impl ExportFormat {
         }
     }
 
-    /// Lowercase file extension for this format, without the dot.
+    /// Lowercase extension without the dot that names this format.
     pub(crate) fn extension(self) -> &'static str {
         match self {
             Self::Obj => "obj",
@@ -86,9 +84,10 @@ impl ExportFormat {
     }
 }
 
+/// Read `input` and write it to `output` in the format named by the output extension.
 pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat, MeshWriteReport)> {
-    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "convert")?;
+    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let report = write_mesh_overwrite(
         output,
         &mesh,
@@ -99,56 +98,7 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
     Ok((format, report))
 }
 
-/// Collapse adjacent copies of the final extension: `scan.stl.stl` becomes
-/// `scan.stl`, while `scan.stl.obj` keeps both.
-pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
-    let Some(extension) = path.extension().map(OsStr::to_os_string) else {
-        return path;
-    };
-    if extension.is_empty() {
-        return path;
-    }
-    let Some(mut base) = path.file_stem().map(OsStr::to_os_string) else {
-        return path;
-    };
-
-    let mut repeated = false;
-    while let Some(nested_extension) = Path::new(base.as_os_str()).extension() {
-        if !os_str_ascii_case_equal(nested_extension, extension.as_os_str()) {
-            break;
-        }
-        let Some(nested_stem) = Path::new(base.as_os_str()).file_stem() else {
-            break;
-        };
-        base = nested_stem.to_os_string();
-        repeated = true;
-    }
-    if repeated {
-        let mut file_name = base;
-        file_name.push(".");
-        file_name.push(extension);
-        path.with_file_name(file_name)
-    } else {
-        path
-    }
-}
-
-/// ASCII case-insensitive comparison. Non-Unix targets compare lossy UTF-8, so
-/// distinct non-UTF-8 names can compare equal there.
-fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        left.as_bytes().eq_ignore_ascii_case(right.as_bytes())
-    }
-    #[cfg(not(unix))]
-    {
-        left.to_string_lossy()
-            .eq_ignore_ascii_case(&right.to_string_lossy())
-    }
-}
-
-/// Print non-fatal lossy-write warnings on stderr; stdout stays machine-readable.
+/// Print one stderr line for each attribute the writer dropped.
 pub(crate) fn print_write_warnings(report: &MeshWriteReport) {
     for warning in &report.warnings {
         let message = match warning {

@@ -17,34 +17,40 @@ use occluview_render::{
 use common::{test_render_deadline, DARK_TEST_BACKGROUND, SIZE};
 
 const WIDTH: usize = 64;
+
 const HEIGHT: usize = 64;
+
 const QUAD_HALF: f32 = 0.9;
-/// Signed field at the quad's left and right edge, mm.
+
 const FIELD_LEFT_MM: f32 = -0.30;
+
 const FIELD_RIGHT_MM: f32 = 0.10;
-/// Far gap edge in millimeters, wider than the tightness law so the fade
-/// spans several columns.
+
 const PAINT_FAR_MM: f32 = 0.04;
-/// Width of that fade, in millimeters.
+
 const FAR_FADE_MM: f32 = 0.04;
 
 const PAINTED_PX: usize = 4;
+
 const MID_RAMP_PX: usize = 26;
+
 const FEATHER_PX: usize = 49;
+
 const BARE_PX: usize = 59;
+
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
-// The render crate has no runtime dependency on `occluview-contact`, so this
-// test copies the stop table in by hand.
+// `occluview-render` has no runtime `occluview-contact` dependency; the fixture stops copy the law table.
 
 /// A stop is `(position mm, Oklab L, a, b)`; index 0 is the signed field position.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
-/// Expected sRGB of `TOUCH_STOP_OKLAB`.
+
 const TOUCH_STOP_SRGB: [u8; 3] = [29, 78, 216];
 
 const LOAD_STOP_OKLAB: [f32; 4] = [-0.22, 0.629_783_1, 0.189_664_2, 0.100_125_4];
-/// Expected sRGB of `LOAD_STOP_OKLAB`.
+
 const LOAD_STOP_SRGB: [u8; 3] = [239, 62, 54];
+
 const TIGHTENED_LOAD_STOP_OKLAB: [f32; 4] = [-0.10, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
@@ -80,7 +86,6 @@ fn field_quad() -> Mesh {
     builder.build().expect("a quad is a mesh")
 }
 
-/// The field, in vertex-buffer order (`field_quad`).
 fn field_values() -> [f32; 4] {
     [FIELD_LEFT_MM, FIELD_RIGHT_MM, FIELD_RIGHT_MM, FIELD_LEFT_MM]
 }
@@ -145,8 +150,7 @@ fn channel_gap(left: [u8; 3], right: [u8; 3]) -> i32 {
         .expect("three channels")
 }
 
-/// Compare shade and hue: the highlight adds a per-channel term, so the ramp
-/// color reaches the pixel scaled and brightened, not byte-identical.
+/// Compare shade and hue; a highlight scales and brightens the ramp colour.
 fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
     let dominant = (0..3)
         .max_by_key(|channel| expected[*channel])
@@ -164,7 +168,6 @@ fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
              {shade:.3} plus a highlight — the shader changed the ramp's colour"
         );
     }
-    // A highlight may brighten a mark but must not reorder its channels.
     for outer in 0..3 {
         for inner in 0..3 {
             if expected[outer] <= expected[inner].saturating_add(9) {
@@ -218,7 +221,6 @@ fn a_contact_field_paints_the_stop_colour_and_leaves_the_rest_bare() {
     let deep = pixel(&painted, PAINTED_PX, SAMPLE_ROW);
     assert_stop_colour(deep, LOAD_STOP_SRGB, "the fully painted band");
 
-    // A field must not shade what it does not paint.
     let bare_with_field = pixel(&painted, BARE_PX, SAMPLE_ROW);
     let bare_without_field = pixel(&bare, BARE_PX, SAMPLE_ROW);
     assert_eq!(
@@ -365,7 +367,7 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
             let table = scale.stop_table();
             let stops = &table.stops[..table.count as usize];
             let mut uniform = GpuMeshUniform::identity();
-            // `ramp[2]` and `ramp[3]` are the two gap edges.
+            // `ramp[2]` is the paint gate far edge and `ramp[3]` is the feather width, both in mm.
             let copied =
                 uniform.set_contact_paint(field_width, table.ramp[2], table.ramp[3], stops);
             assert_eq!(

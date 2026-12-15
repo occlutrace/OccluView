@@ -1,7 +1,6 @@
 //! Adapter between the app's sculpt contract and the `occluview-sculpt` kernel.
-//! The kernel owns raycast, path continuity, dose and remeshing. This adapter
-//! keeps the render-side mirror: vertex positions and normals, the color and UV
-//! of minted vertices, and the live triangle rows after appends and rewires.
+//! The kernel owns raycast, path, dose and remeshing; this adapter mirrors the
+//! render-side vertices and triangle rows.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -24,9 +23,7 @@ pub(crate) enum BrushMode {
 /// One pointer sample in the sculpt layer's local millimeter space.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BrushRayStep {
-    /// Ray origin in the sculpt layer's local millimeters.
     pub(crate) origin: [f32; 3],
-    /// Unit direction in the sculpt layer's local space.
     pub(crate) direction: [f32; 3],
     /// Visible interval start along `direction`, in local millimeters from `origin`.
     pub(crate) near_mm: f32,
@@ -67,7 +64,6 @@ struct KernelStep {
     base_index_count: usize,
 }
 
-/// One dab's result: moved vertices, dirty faces, and an optional topology delta.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct BrushStrokeOutcome {
     /// Vertex ids whose position or normal changed, sorted and deduplicated.
@@ -77,7 +73,6 @@ pub(crate) struct BrushStrokeOutcome {
 }
 
 impl BrushStrokeOutcome {
-    /// Whether this dab changed the triangle list.
     #[must_use]
     pub(crate) fn topology_changed(&self) -> bool {
         self.topology_delta.is_some()
@@ -146,8 +141,7 @@ impl BrushSession {
         self.kernel.prime_wall_region(center, radius_mm, budget)
     }
 
-    /// Cancellable ray step. `None` means the session and mirror must be
-    /// discarded and no outcome published.
+    /// Cancellable ray step; `None` means discard the session and publish no outcome.
     pub(crate) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
@@ -260,7 +254,6 @@ impl BrushSession {
         }))
     }
 
-    /// Sync the mirror with one kernel step and report what the renderer must upload.
     fn finish_kernel_step(&mut self, rows: KernelStep) -> BrushStrokeOutcome {
         let KernelStep {
             touched,
@@ -310,7 +303,6 @@ impl BrushSession {
         }
     }
 
-    /// Copy kernel positions and normals into the mirror; added vertices start from a parent blend.
     fn sync_mirror(&mut self, touched: &[u32], added: &[(u32, u32, u32)]) {
         let live = &self.kernel.verts;
         let normals = self.kernel.normals();
@@ -346,7 +338,6 @@ impl BrushSession {
         }
     }
 
-    /// Patch the index mirror against the kernel faces and return the changed triangles.
     fn sync_indices(&mut self, base_index_count: usize, dirty: &[usize]) -> Vec<SculptFaceUpdate> {
         let faces = self.kernel.faces();
         let previous_triangles = base_index_count / 3;

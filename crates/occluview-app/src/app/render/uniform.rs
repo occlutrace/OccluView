@@ -28,14 +28,13 @@ pub(super) fn scene_mesh_uniform(entry: &SceneMesh) -> GpuMeshUniform {
 mod tests {
     #![allow(clippy::expect_used, clippy::float_cmp)]
 
+    use glam::Vec3;
+    use occluview_core::{Mesh, Vertex};
+
     use super::*;
 
     #[test]
     fn a_deviation_overlay_forces_unlit_vertex_colors() {
-        use glam::Vec3;
-        use occluview_core::scene::SceneMesh;
-        use occluview_core::{Mesh, OverlayKind, Vertex};
-
         let mesh = Mesh::new(
             None,
             vec![

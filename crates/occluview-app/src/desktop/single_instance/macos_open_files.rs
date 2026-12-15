@@ -1,6 +1,12 @@
 //! Finder document-open callbacks on winit's AppKit delegate, installed before
 //! eframe creates the window because Finder delivers documents at launch.
 
+use std::ffi::{c_char, CStr};
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
+use std::ptr::NonNull;
+use std::sync::Once;
+
 use objc2::ffi;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
@@ -11,11 +17,6 @@ use objc2_app_kit::{
 use objc2_foundation::{
     NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSString, NSURL,
 };
-use std::ffi::{c_char, CStr};
-use std::os::unix::ffi::OsStringExt;
-use std::path::PathBuf;
-use std::ptr::NonNull;
-use std::sync::Once;
 
 static INSTALL: Once = Once::new();
 static OBSERVER_REGISTRATION: Once = Once::new();
@@ -82,7 +83,8 @@ fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Run [`install`] as `NSApplication` finishes launching. Call before the event loop.
+/// Run [`install`] when `NSApplication` posts its will-finish-launching
+/// notification. Call before the event loop.
 pub(super) fn install_when_launching() {
     OBSERVER_REGISTRATION.call_once(register_launch_observer);
 }
@@ -108,6 +110,7 @@ fn register_launch_observer() {
     std::mem::forget(observer);
 }
 
+/// Install the Finder document handlers once, on the main thread.
 pub(super) fn install() {
     INSTALL.call_once(install_now);
 }
@@ -166,6 +169,8 @@ fn path_representation(path: &NSString) -> Option<NonNull<c_char>> {
     Some(path.fileSystemRepresentation())
 }
 
+/// Queue the paths as a disk request; false when the list is empty or the write
+/// fails.
 fn queue_open_paths(paths: Vec<PathBuf>) -> bool {
     if paths.is_empty() {
         return false;
@@ -212,6 +217,8 @@ unsafe extern "C-unwind" fn application_open_files(
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
     use super::*;
     use objc2::runtime::ClassBuilder;
 

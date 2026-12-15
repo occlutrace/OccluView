@@ -1,13 +1,7 @@
-//! Preview-pane scene: one mesh from a file or stream, its camera and the GPU
-//! sources for each frame.
-//!
-//! `load` chooses between the full-fidelity reader and the fast thumbnail
-//! surrogate, `interaction` maps pointer and wheel input, and `render` uploads
-//! the scene and draws a frame. Win32 windows and COM interfaces stay in
-//! `com::preview`.
+//! Preview-pane scene: one mesh, its camera and per-frame GPU sources; Win32
+//! windows and COM interfaces stay in `com::preview`.
 
 #![cfg_attr(not(windows), allow(dead_code))]
-#![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::expect_used))]
 
 mod interaction;
 mod load;
@@ -25,7 +19,6 @@ use occluview_render::{Offscreen, PreparedScene};
 pub(crate) struct PreviewSceneState {
     scene: Scene,
     camera: Camera,
-    /// Process-shared renderer, so successive loads reuse one device.
     offscreen: Arc<Offscreen>,
     /// GPU sources matching `scene`; rebuilt by `set_wireframe`.
     prepared_scene: PreparedScene,

@@ -4,14 +4,10 @@ use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
 use crate::sculpt::tool::SculptToolKind;
 
-/// Wheel travel that resolves to one notch, in egui points.
 const WHEEL_NOTCH_POINTS: f32 = 40.0;
-/// Idle time that discards partial wheel travel, in seconds.
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
-/// Claim the frame's modified wheel input for the sculpt tool; `true` when any is
-/// present. The notches are dropped, and a later pass in the frame reports the claim
-/// without applying them.
+/// Claim the frame's modified wheel input for the sculpt tool; `true` when any is present.
 pub(super) fn has_modified_sculpt_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
     collect_sculpt_wheel_notches(ctx, scene_key).0
 }
@@ -29,9 +25,7 @@ struct WheelNotch {
     direction: f32,
 }
 
-/// Apply the frame's modified wheel notches to the brush settings; `true` when the
-/// frame's modified wheel input is claimed, also when an earlier pass claimed it, and
-/// when the travel stayed below one notch.
+/// Apply the frame's modified wheel notches to the brush settings; `true` when the input is claimed.
 pub(super) fn apply_sculpt_wheel_settings(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -62,8 +56,7 @@ pub(super) fn apply_sculpt_wheel_settings(
     true
 }
 
-/// Claim and translate modified wheel input once per egui frame. A repeated pass in
-/// the same frame reports the earlier claim and yields no notches.
+/// Claim and translate modified wheel input once per egui frame.
 #[allow(
     clippy::float_cmp,
     reason = "Wheel zero is a protocol sentinel; any nonzero sub-notch travel accumulates."
@@ -106,7 +99,6 @@ fn collect_sculpt_wheel_notches(
             if !scroll.is_finite() || scroll == 0.0 {
                 continue;
             }
-            // Positive delta increases the brush parameter; egui-winit keeps native scroll signs.
             let direction = match unit {
                 egui::MouseWheelUnit::Point => {
                     if scroll.abs() >= WHEEL_NOTCH_POINTS {

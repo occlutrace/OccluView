@@ -1,10 +1,5 @@
 //! Uniform-grid index for exact nearest-point queries over a triangle soup.
-//!
-//! The grid is sized from the mean of each triangle's longest edge and visited in
-//! outward shells pruned by a box lower bound. Distance ties go to the lower source
-//! triangle index. Facet normals are mapped through the inverse transpose of the build
-//! transform. A controlled query reports a best-so-far hit as an upper bound;
-//! [`SurfaceIndex::nearest`] returns `None` for any interrupted query.
+//! Rings are pruned by a box lower bound; ties go to the lower source index.
 
 use std::ops::Range;
 
@@ -20,14 +15,11 @@ mod samples;
 
 pub use samples::{feature_voxel_key, FeaturePoint, SurfaceSample, FEATURE_VOXEL_MM};
 
-/// Facets whose transformed cross-product length (twice the triangle area) is at
-/// most this value join the topology only as connectors.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
-/// Grid cell edge relative to the mean longest triangle edge.
 const CELL_EDGE_FACTOR: f64 = 2.0;
 
-/// Ceiling on grid cells; `bounded_grid` doubles the cell until the count fits.
+/// Cell ceiling; the cell doubles until the count fits.
 const MAX_CELLS: usize = 4_000_000;
 
 #[derive(Clone, Copy)]
@@ -51,8 +43,7 @@ struct Traversal<'a> {
 
 impl Traversal<'_> {
     fn seen_or_mark(&mut self, slot: u32, triangles: usize) -> bool {
-        // Small indexes map directly; larger ones hash. The shift yields 10 bits, so it
-        // must match the 1024-entry cache; a collision only repeats work.
+        // Small indexes map directly, larger ones hash; the shift must match the table length.
         let cache_slot = if triangles <= self.tested.len() {
             slot as usize
         } else {
@@ -66,14 +57,12 @@ impl Traversal<'_> {
 }
 
 /// Facet slot and corners recorded by the last query, used to seed the next one.
-///
-/// A hint is an optimization: a stale or mismatched hint cannot change the hit.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceQueryHint {
     facet_slot_and_corners: (usize, [DVec3; 3]),
 }
 
-/// Reusable query state that avoids per-query allocation.
+/// Reusable query state that keeps the tested-slot cache and facet hint across queries.
 pub struct SurfaceQueryScratch {
     tested: [u64; 1024],
     generation: u32,
@@ -83,11 +72,9 @@ pub struct SurfaceQueryScratch {
 }
 
 impl SurfaceQueryScratch {
-    /// Reserve the scratch once and release it on drop; fails on cancellation, deadline
-    /// or resource limits.
-    ///
+    /// Reserve the scratch once and release it on drop.
     /// # Errors
-    /// Returns the stop reason when the control is halted or the memory limit would be exceeded.
+    /// Fails when the control is stopped or its memory ceiling rejects the scratch bytes.
     pub fn new(control: &GeometryControl) -> Result<Self, GeometryStop> {
         let memory = control.reserve(size_of::<Self>())?;
         Ok(Self {
@@ -150,18 +137,15 @@ impl QueryWindow {
 /// Nearest surface point and the primitive that produced it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SurfaceHit {
-    /// Closest point on the surface.
+    /// Closest point on the surface, in the query frame.
     pub point: DVec3,
-    /// Unit normal in the query frame, mapped through the inverse transpose of the
-    /// build transform; the normalized triangle cross product when that mapping is unusable.
+    /// Unit normal in the query frame: inverse-transpose image, or transformed triangle normal.
     pub normal: DVec3,
     /// Triangle ordinal in `Soup::indices`, counted in three-index groups.
     pub triangle: u32,
-    /// Unit pseudonormal of the closest feature; `(query - point) · pseudo_normal`
-    /// gives the side. It follows the stored facet normals, so a reflecting build frame
-    /// can orient it opposite to the query-frame winding.
+    /// Unit pseudonormal of the closest feature; `(query - point) · pseudo_normal` gives the side.
     pub pseudo_normal: DVec3,
-    /// Whether the closest feature lies on an open border edge or vertex.
+    /// Whether the closest feature lies on an open mesh boundary.
     pub on_border: bool,
 }
 
@@ -191,8 +175,7 @@ pub struct SurfaceIndex {
 }
 
 impl SurfaceIndex {
-    /// Build a full index; `None` when no usable triangle survives, the triangle count
-    /// exceeds `u32::MAX`, or an allocation is refused.
+    /// Build a full index; `None` when no usable triangle survives or an allocation is refused.
     #[must_use]
     pub fn build(soup: Soup<'_>) -> Option<Self> {
         match Self::build_controlled(soup, DAffine3::IDENTITY, &GeometryControl::unlimited()) {
@@ -201,9 +184,8 @@ impl SurfaceIndex {
         }
     }
 
-    /// Build in the query frame `local_to_query`; a stop, a non-finite frame or a
-    /// non-finite transformed corner is partial, and `Empty` means no usable triangle
-    /// survived.
+    /// Build in `local_to_query`; `Complete` holds the index, a stop or non-finite mapped
+    /// geometry is `Partial`, and no kept facet is `Empty`.
     pub fn build_controlled(
         soup: Soup<'_>,
         local_to_query: DAffine3,
@@ -219,16 +201,12 @@ impl SurfaceIndex {
         }
     }
 
-    /// Use `control` for later [`Self::nearest`] calls. [`Self::nearest_controlled`] uses
-    /// the control passed to it, and [`Self::nearest_with_scratch`] uses the control that
-    /// created the scratch. The setting cannot be cleared.
+    /// Use `control` for later [`Self::nearest`] calls and feature-cloud sampling; it cannot be cleared.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }
 
-    /// Bytes charged to the control that built the index for its storage: the initial
-    /// estimate after shrinking plus the bucket, item and gap-map reservations. This is
-    /// an admission total, not a measurement of heap capacity.
+    /// Resident bytes charged to the build control; covers stored array capacities, not a heap measurement.
     pub fn resident_size_bytes(&self) -> u64 {
         self.memory.iter().fold(0u64, |sum, allocation| {
             sum.saturating_add(allocation.bytes())
@@ -240,9 +218,7 @@ impl SurfaceIndex {
         self.query_control.as_ref()
     }
 
-    /// Iterate `(source, corners, normal)` for every indexed triangle; `source` is the
-    /// triangle ordinal in `Soup::indices`, `corners` are in the query frame and
-    /// `normal` is the stored unit facet normal.
+    /// Iterate `(source, corners, normal)` per indexed triangle in build order, in the query frame.
     pub fn triangles(&self) -> impl Iterator<Item = (u32, [DVec3; 3], DVec3)> + '_ {
         self.sources
             .iter()
@@ -252,9 +228,8 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether every edge of a kept triangle has at most two uses, a twice-used edge
-    /// has one use in each traversal direction (connectors have none), and every kept
-    /// facet normal could be mapped; false for a singular frame.
+    /// Whether every edge of a kept triangle has at most two total uses (connectors
+    /// included), zero net kept direction when used twice, and every kept facet normal maps.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -271,8 +246,7 @@ impl SurfaceIndex {
         self.corners.len()
     }
 
-    /// Summed area of the indexed triangles in the build frame; square millimeters when
-    /// that frame is rigid and measured in millimeters.
+    /// Summed query-frame area of the indexed triangles; square millimeters in a millimeter frame.
     #[must_use]
     pub fn surface_area_mm2(&self) -> f64 {
         self.surface_area_mm2
@@ -284,17 +258,13 @@ impl SurfaceIndex {
         (self.min, self.max)
     }
 
-    /// Axis-aligned bounds of each connected component after welding vertices with
-    /// bit-identical local positions (signed zero canonicalized), in the query frame,
-    /// as `(min, max)`.
+    /// Query-frame bounds of each component of kept facets after welding identical positions.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
     }
 
-    /// Closest surface point within `radius` (inclusive, query-frame units), or
-    /// `None` when nothing is in reach or `radius` is not positive and finite. Ties
-    /// break on the lower source triangle index; interrupted queries return `None`.
+    /// Closest point within `radius` (inclusive); `None` outside reach, invalid input, interrupted.
     #[must_use]
     pub fn nearest(&self, point: DVec3, radius: f64) -> Option<SurfaceHit> {
         let control = self.query_control.as_ref().unwrap_or(&self.default_control);
@@ -304,8 +274,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Exact answer or interrupted best-so-far; a non-finite query or a non-positive
-    /// radius returns `Complete(None)` unless the control stops first.
+    /// Use `control`; `Complete(None)` for invalid input or no hit; `Interrupted` keeps best hit.
     pub fn nearest_controlled(
         &self,
         point: DVec3,
@@ -319,8 +288,7 @@ impl SurfaceIndex {
         self.nearest_with_scratch(point, radius, &mut scratch)
     }
 
-    /// Nearest query that reuses `scratch` and records the hit facet in it.
-    /// Interruption returns the best hit found so far.
+    /// Reuse `scratch` (and its control); records the best facet in it as the next default hint.
     pub fn nearest_with_scratch(
         &self,
         point: DVec3,
@@ -353,8 +321,7 @@ impl SurfaceIndex {
         match outcome {
             Ok(()) => QueryOutcome::Complete(hit),
             Err(reason) => {
-                // Only an index-level control records stops for later `nearest` calls;
-                // a per-query test cap or a query-local numerical failure stays local.
+                // WorkLimit and Numerical stay local; others record on scratch.control if attached.
                 if self.query_control.is_some()
                     && !matches!(reason, GeometryStop::WorkLimit | GeometryStop::Numerical)
                 {
@@ -378,7 +345,7 @@ impl SurfaceIndex {
         if box_distance_squared(point, self.min, self.max) > radius * radius {
             return Ok(());
         }
-        // The hint facet gives an upper bound; it is reused only when its stored corners match.
+        // The hint facet gives an upper bound when its stored corners match.
         if let Some((slot, corners)) = traversal.hint {
             if self.corners.get(slot) == Some(&corners) {
                 traversal.control.triangle_test(&mut traversal.triangle_tests)?;
@@ -445,8 +412,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Lower bound on squared distance to any cell of shell `ring`; infinity
-    /// when the shell is empty in the window.
+    /// Lower bound on squared distance to cell ring `ring`; infinity when the ring has no cells.
     #[allow(clippy::cast_precision_loss)]
     fn ring_floor(&self, query: &QueryWindow, ring: i64) -> f64 {
         let point = query.point.to_array();
@@ -470,7 +436,6 @@ impl SurfaceIndex {
         }
     }
 
-    /// Visit the cells of shell `ring` of the query window around `home`.
     fn visit_ring(
         &self,
         query: &QueryWindow,
@@ -503,7 +468,6 @@ impl SurfaceIndex {
         Ok(())
     }
 
-    /// Visit `length` consecutive x cells from `start` and their triangle buckets.
     fn visit_run(
         &self,
         query: &QueryWindow,
@@ -611,13 +575,13 @@ impl SurfaceIndex {
         Ok(())
     }
 
-    /// Grid cell containing `point`, clamped to the grid.
+    /// Grid cell coordinate of `point`; lanes clamp to `[0, dims - 1]`, NaN is 0.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     fn cell_of(&self, point: DVec3) -> [i64; 3] {
         let local = (point - self.min) / self.cell;
         let mut out = [0i64; 3];
         for ((slot, raw), dim) in out.iter_mut().zip(local.to_array()).zip(self.dims) {
-            let value = if raw.is_finite() { raw.floor() } else { 0.0 };
+            let value = if raw.is_nan() { 0.0 } else { raw.floor() };
             *slot = value.clamp(0.0, (dim - 1) as f64) as i64;
         }
         out
@@ -627,7 +591,6 @@ impl SurfaceIndex {
         flat_index(self.dims, cell)
     }
 
-    /// First shell that the coarse gap map cannot rule out as empty.
     fn first_ring(&self, home: [i64; 3]) -> i64 {
         let block = [home[0] / COARSE_BLOCK, home[1] / COARSE_BLOCK, home[2] / COARSE_BLOCK];
         let Some(gap) = flat_index(self.blocks, block).and_then(|flat| self.gaps.get(flat)) else {
@@ -659,7 +622,7 @@ fn box_distance_squared(point: DVec3, low: DVec3, high: DVec3) -> f64 {
     (point.clamp(low, high) - point).length_squared()
 }
 
-/// Unit normal after the inverse-transpose map; `None` when the mapped vector has no usable direction.
+/// Unit normal after the inverse-transpose map; `None` when the mapped vector is unusable.
 fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     let transformed = matrix * normal;
     let scale = transformed.abs().max_element();

@@ -1,11 +1,5 @@
-//! Preview child window: class registration, the wndproc message map, and the
-//! `GWLP_USERDATA` back-pointer to the `PreviewHandler`.
-//!
-//! Right drag orbits, middle drag pans, the wheel zooms, and a middle click or a
-//! double click without motion focuses a point. `F` fits the view, `W` toggles the
-//! wireframe, and a right click without motion opens the context menu.
-//! `WM_NCCREATE` stores the handler pointer; `PreviewHandler::destroy_preview_window`
-//! and `WM_NCDESTROY` clear it.
+//! Preview child window: window class, wndproc message map, and the
+//! `PreviewHandler` back-pointer.
 
 use std::sync::OnceLock;
 
@@ -30,10 +24,12 @@ use super::PreviewHandler;
 const VK_F: u32 = 0x46;
 const VK_W: u32 = 0x57;
 
+/// Window class name of the preview child window.
 pub(super) const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
 
 static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 
+/// Register the preview child window class once per process.
 pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     let init = PREVIEW_WINDOW_CLASS.get_or_init(|| {
         let module = own_pinned_dll_module().map_err(|_| e_fail())?;
@@ -194,7 +190,7 @@ unsafe fn preview_window_proc_body(
             }
         }
         WM_NCDESTROY => {
-            // Clear both back-pointers so a later Unload cannot act on a reused handle.
+            // Clear back-pointers so a later Unload cannot touch a reused handle.
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 if handler.preview_hwnd.get() == hwnd {
                     handler.preview_hwnd.set(HWND::default());
@@ -209,7 +205,7 @@ unsafe fn preview_window_proc_body(
     unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
 
-/// Whether `hwnd` still carries `handler` as its back-pointer. Only the pointer is compared.
+/// Whether `hwnd` stores `handler` in its `GWLP_USERDATA` slot.
 pub(super) fn window_owns_handler(hwnd: HWND, handler: *const PreviewHandler) -> bool {
     // SAFETY: reads the back-pointer slot this module sets at WM_NCCREATE.
     let stored = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler };
@@ -229,7 +225,6 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
     }
 }
 
-/// Start a pointer drag and give the preview child focus and capture.
 fn begin_pointer_drag(handler: &PreviewHandler, hwnd: HWND, mode: PreviewDragMode, point: POINT) {
     handler.begin_drag(mode, point);
     // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
@@ -237,7 +232,6 @@ fn begin_pointer_drag(handler: &PreviewHandler, hwnd: HWND, mode: PreviewDragMod
     unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
 }
 
-/// End a pointer drag and report whether the pointer moved since it began.
 fn finish_pointer_drag(handler: &PreviewHandler) -> bool {
     let dragged = handler.drag_moved.get();
     handler.end_drag();
@@ -245,7 +239,6 @@ fn finish_pointer_drag(handler: &PreviewHandler) -> bool {
     dragged
 }
 
-/// Whether a key message marks an OS auto-repeat.
 fn is_auto_repeat(lparam: LPARAM) -> bool {
     lparam.0 & (1_isize << 30) != 0
 }

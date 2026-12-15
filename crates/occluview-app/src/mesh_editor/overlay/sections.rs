@@ -6,14 +6,13 @@ use eframe::egui;
 use super::controls::{tool_cell, ROW_H};
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
-use crate::mesh_editor::icons::CELL_ROUNDING;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 const TAB_H: f32 = 28.0;
 
-/// The tab strip plus the window close button, doubling as the window's top bar.
+/// The tab strip and the window close button, as the first row of the window body.
 pub(super) fn tab_strip(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
@@ -107,7 +106,7 @@ fn close_button(
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect.shrink(1.0),
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
@@ -312,8 +311,9 @@ pub(super) fn selection_commands(
     action
 }
 
-/// Close holes enclosed by marked faces on visible layers. The perimeter limit
-/// is off by default; the kernel already protects outer scan borders.
+/// Close holes whose rims the marked faces hold, on visible layers. The
+/// perimeter cap is off by default; a selected fill is bounded by the edge cap
+/// and the perimeter cap, and the whole-mesh scan-border guard does not apply.
 pub(super) fn close_holes(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -536,7 +536,7 @@ fn sculpt_slider_row(
     if response.has_focus() {
         ui.painter().rect_stroke(
             response.rect.shrink(1.0),
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(1.25_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
@@ -563,7 +563,7 @@ fn close_holes_limit_control(
     if checkbox.has_focus() {
         ui.painter().rect_stroke(
             checkbox.rect.shrink(1.0),
-            CELL_ROUNDING,
+            RADIUS_CELL,
             egui::Stroke::new(1.25_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );

@@ -1,4 +1,51 @@
+use glam::Vec3;
+
+use crate::Aabb;
+
 use super::*;
+
+/// View-depth of every bbox corner along the camera's forward axis.
+fn corner_view_depths(camera: &Camera, bbox: Aabb) -> [f32; 8] {
+    let eye = camera.eye();
+    let forward = camera.view_direction();
+    let min = bbox.min;
+    let max = bbox.max;
+    [
+        Vec3::new(min.x, min.y, min.z),
+        Vec3::new(max.x, min.y, min.z),
+        Vec3::new(min.x, max.y, min.z),
+        Vec3::new(max.x, max.y, min.z),
+        Vec3::new(min.x, min.y, max.z),
+        Vec3::new(max.x, min.y, max.z),
+        Vec3::new(min.x, max.y, max.z),
+        Vec3::new(max.x, max.y, max.z),
+    ]
+    .map(|corner| (corner - eye).dot(forward))
+}
+
+fn assert_all_corners_within_clip(camera: &Camera, bbox: Aabb, ctx: &str) {
+    assert!(
+        camera.far > camera.near,
+        "{ctx}: clip span collapsed near={} far={}",
+        camera.near,
+        camera.far
+    );
+    for depth in corner_view_depths(camera, bbox) {
+        assert!(
+            depth >= camera.near && depth <= camera.far,
+            "{ctx}: corner depth {depth} escaped clip range [{}, {}]",
+            camera.near,
+            camera.far
+        );
+    }
+}
+
+fn spread_multi_object_bbox() -> Aabb {
+    Aabb::from_min_max(
+        Vec3::new(-100.0, -3.0, -100.0),
+        Vec3::new(100.0, 3.0, 100.0),
+    )
+}
 
 #[test]
 fn near_far_bracket_the_scene() {
@@ -237,5 +284,18 @@ fn fit_clip_planes_keeps_planes_finite_when_the_bbox_radius_overflows() {
         camera.near,
         camera.far
     );
+    assert_eq!((camera.near, camera.far), planes);
+}
+
+#[test]
+fn fit_clip_planes_ignores_a_degenerate_view() {
+    let mut camera = Camera {
+        distance: 0.0,
+        ..Camera::default()
+    };
+    let planes = (camera.near, camera.far);
+
+    camera.fit_clip_planes_to_bbox(cube_bbox());
+
     assert_eq!((camera.near, camera.far), planes);
 }

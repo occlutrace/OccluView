@@ -19,7 +19,7 @@ pub struct GpuMeshUniform {
     pub has_texture: u32,
     /// 1 = paint back-facing fragments red for orientation review.
     pub show_orientation: u32,
-    /// 0 = shade with the neutral material instead of vertex colors.
+    /// 0 = ignore vertex colors and the attached texture, shading with the neutral material.
     pub show_vertex_colors: u32,
     /// 0 = do not sample the attached texture.
     pub show_texture: u32,
@@ -29,8 +29,7 @@ pub struct GpuMeshUniform {
     pub contact_map: u32,
     /// Texels per field-texture row; >= 1 when `contact_map != 0`.
     pub contact_field_width: f32,
-    /// `(paint gate far edge mm, feather width mm, 0, 0)`; the paint weight falls
-    /// from 1 at `far - feather` to 0 at the far edge.
+    /// `(paint far edge mm, feather width mm, 0, 0)`; weight falls to 0 at the far edge.
     pub contact_gap: [f32; 4],
     /// `(mm, L, a, b)` per stop in Oklab, descending in mm.
     pub contact_stops: [[f32; 4]; CONTACT_STOP_CAPACITY],
@@ -38,7 +37,7 @@ pub struct GpuMeshUniform {
     pub contact_stop_count: u32,
     /// 1 = overlay colors are paint, not a measurement.
     pub overlay_paint: u32,
-    /// Padding to a 16-byte struct size for the uniform buffer.
+    /// Padding rounding the struct size to a 16-byte multiple for the uniform layout.
     pub contact_padding: [u32; 2],
 }
 
@@ -72,14 +71,9 @@ impl GpuMeshUniform {
         }
     }
 
-    /// Enable contact painting from `stops` and return the number of stops stored,
-    /// at most [`CONTACT_STOP_CAPACITY`]; stops beyond that are dropped. An empty
-    /// table or `field_width == 0` clears the paint and returns 0.
-    ///
-    /// `field_width` is the texel count of one field-texture row, `paint_far_mm`
-    /// the far edge of the painted band and `far_fade_mm` its feather width, in
-    /// millimeters. Non-finite stops and edges are stored as 0; a negative feather
-    /// width becomes 0.
+    /// Enable contact painting from `stops`; returns the stops stored, at most
+    /// [`CONTACT_STOP_CAPACITY`]. An empty table or zero `field_width` clears the paint.
+    /// `field_width` counts texels per field row; `paint_far_mm` and `far_fade_mm` are in mm.
     pub fn set_contact_paint(
         &mut self,
         field_width: u32,
@@ -112,7 +106,7 @@ impl GpuMeshUniform {
         copied
     }
 
-    /// Stop painting contact on this layer; the stop table is left in place.
+    /// Stop painting contact on this layer; the stop table stays.
     pub fn clear_contact_paint(&mut self) {
         self.contact_map = 0;
     }

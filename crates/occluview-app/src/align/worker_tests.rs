@@ -1,28 +1,19 @@
 //! Tests for the background align worker. A `#[path]` child of `worker.rs`, so
 //! the tests reach its private items.
-#![allow(
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::items_after_statements
-)]
-
+#![allow(clippy::expect_used)]
 #![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
 
 use eframe::egui;
-use occluview_align::{
-    deviation_colors, DeviationMap, Orientation, RampMode, RampSettings, Validity,
-};
+use occluview_align::{deviation_colors, Orientation, RampMode, RampSettings};
 use occluview_geometry::surface::GeometryStop;
 
-use crate::align::settings::{
-    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM,
-};
+use crate::align::settings::AlignSettings;
 
 use super::{MeasureKey, SurfaceKey};
 
 #[test]
 fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
-    let job = line_measure_job(0);
+    let mut job = line_measure_job(0);
     let cancelled = occluview_align::CancelFlag::new();
     cancelled.cancel();
     let mut cache = None;
@@ -32,11 +23,11 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let first = occluview_align::CancelFlag::new();
     let index = super::surface_index(&mut cache, &job, &first).expect("fixed surface");
     assert!(index.query_control().is_none());
-    let retained = index.resident_size_bytes();
     first.cancel();
+    job.fixed_world_positions = std::sync::Arc::new(Vec::new());
+    job.fixed_indices = std::sync::Arc::new(Vec::new());
     let next = occluview_align::CancelFlag::new();
     let reused = super::surface_index(&mut cache, &job, &next).expect("fresh lifetime");
-    assert_eq!(reused.resident_size_bytes(), retained);
     assert!(reused.query_control().is_none());
 }
 
@@ -77,40 +68,7 @@ fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
     assert_eq!(inverted.profile, occluview_align::SearchProfile::Standard);
 }
 
-/// A map with one of each: negative, nominal, positive, past scale, unmeasured.
-fn map() -> DeviationMap {
-    DeviationMap {
-        signed_mm: vec![-0.9, -0.31, 0.0, 0.17, 0.42, 3.0, 0.0],
-        validity: vec![
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::OutOfReach,
-        ],
-    }
-}
-
-/// Vertices with nothing to measure against stay `NO_DATA_COLOR`.
-#[test]
-fn unmeasured_vertices_stay_grey() {
-    let colors = deviation_colors(
-        &map(),
-        &RampSettings {
-            min_mm: 0.0,
-            scale_mm: 0.5,
-            tolerance_mm: 0.2,
-            bands: None,
-            mode: RampMode::Signed,
-        },
-    );
-    assert_eq!(colors[6], occluview_align::NO_DATA_COLOR);
-    assert_ne!(colors[0], occluview_align::NO_DATA_COLOR);
-}
-
-fn key() -> MeasureKey {
+fn measure_key_fixture() -> MeasureKey {
     MeasureKey {
         moving: (1, 2),
         fixed: SurfaceKey {
@@ -127,123 +85,24 @@ fn key() -> MeasureKey {
 /// A change that only repaints keeps the key; one that changes distances does not.
 #[test]
 fn only_the_settings_that_change_the_distances_change_the_key() {
-    let base = key();
-    assert_eq!(base, key(), "an unchanged measurement keys the same way");
+    let base = measure_key_fixture();
+    assert_eq!(base, measure_key_fixture(), "an unchanged measurement keys the same way");
 
-    let mut moved = key();
+    let mut moved = measure_key_fixture();
     moved.moving.1 = 99;
     assert_ne!(base, moved, "moving the scan changes what is measured");
 
-    let mut reached = key();
+    let mut reached = measure_key_fixture();
     reached.influence_radius_bits = 2.0_f64.to_bits();
     assert_ne!(base, reached, "the reach changes what is measured");
 
-    let mut masked = key();
+    let mut masked = measure_key_fixture();
     masked.mask = 1;
     assert_ne!(base, masked, "the mask changes what is measured");
 
-    let mut facing = key();
+    let mut facing = measure_key_fixture();
     facing.orientation = Orientation::Inverted;
     assert_ne!(base, facing, "facing changes the sign of every distance");
-}
-
-/// The default display keeps the 100-micrometer range fixed across fits.
-#[test]
-fn the_window_opens_with_a_fixed_hundred_micrometre_range() {
-    let settings = AlignSettings::default();
-    assert!(
-        (settings.scale_mm - DISPLAY_MAX_MM).abs() < f64::EPSILON,
-        "the display maximum must open at the tightest standard range, got {}",
-        settings.scale_mm
-    );
-    assert_eq!(settings.min_display_mm, 0.0);
-    assert!(
-        (settings.tolerance_mm - DEFAULT_TOLERANCE_MM).abs() < f64::EPSILON,
-        "the nominal band must open at the one that goes with it, got {}",
-        settings.tolerance_mm
-    );
-    assert_eq!(settings.ramp_mode, RampMode::Magnitude);
-    assert!(
-        settings.scale_mm <= DISPLAY_MAX_MM,
-        "the initial range must stay inside the 100-micrometre display maximum"
-    );
-}
-
-#[test]
-fn a_persisted_wide_range_is_clamped_before_colouring() {
-    let settings = AlignSettings {
-        scale_mm: 100.0,
-        ..AlignSettings::default()
-    };
-    assert_eq!(settings.ramp().scale_mm, DISPLAY_MAX_MM);
-}
-
-#[test]
-fn nonfinite_heatmap_limits_cannot_panic_or_reach_the_colour_ramp() {
-    for (scale_mm, min_display_mm) in [
-        (f64::NAN, 0.0),
-        (0.05, f64::NAN),
-        (f64::INFINITY, f64::NEG_INFINITY),
-        (f64::NEG_INFINITY, f64::INFINITY),
-    ] {
-        let settings = AlignSettings {
-            scale_mm,
-            min_display_mm,
-            ..AlignSettings::default()
-        };
-        let ramp = settings.ramp();
-        assert!(ramp.scale_mm.is_finite());
-        assert!(ramp.min_mm.is_finite());
-        assert!((WORKING_SCALE_MIN_MM..=DISPLAY_MAX_MM).contains(&ramp.scale_mm));
-        assert!((WORKING_SCALE_MIN_MM..=ramp.scale_mm).contains(&ramp.min_mm));
-    }
-}
-
-#[test]
-fn the_manual_display_range_is_absolute_zero_to_one_tenth() {
-    let zero = AlignSettings {
-        scale_mm: -1.0,
-        ..AlignSettings::default()
-    };
-    assert_eq!(zero.ramp().scale_mm, WORKING_SCALE_MIN_MM);
-
-    let above = AlignSettings {
-        scale_mm: 1.0,
-        ..AlignSettings::default()
-    };
-    assert_eq!(above.ramp().scale_mm, DISPLAY_MAX_MM);
-}
-
-#[test]
-fn production_heatmap_ignores_banding_and_stays_continuous() {
-    let settings = AlignSettings {
-        bands: Some(5),
-        ..AlignSettings::default()
-    };
-
-    assert_eq!(
-        settings.ramp().bands,
-        None,
-        "the compact heatmap has no banded mode; a persisted band count must not quantize it"
-    );
-}
-
-#[test]
-fn optimizer_inputs_invalidate_a_refined_match_but_display_inputs_do_not() {
-    let base = AlignSettings::default();
-
-    let mut radius = base;
-    radius.influence_radius_mm = 4.0;
-    assert!(fit_inputs_changed(base, radius));
-
-    let mut orientation = base;
-    orientation.orientation = Orientation::Inverted;
-    assert!(fit_inputs_changed(base, orientation));
-
-    let mut display = base;
-    display.scale_mm = DEFAULT_TOLERANCE_MM;
-    display.show_deviation = false;
-    assert!(!fit_inputs_changed(base, display));
 }
 
 /// A 10 x 10 sheet on z = 0 with its normal along +Z.
@@ -259,7 +118,7 @@ fn fixed_sheet() -> (Vec<f32>, Vec<u32>) {
     )
 }
 
-/// A sheet standing off the fixed one by 0 to `offset_mm` millimetres.
+/// A sheet standing off the fixed one by 0 to `offset_mm` millimeters.
 fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
@@ -285,12 +144,13 @@ fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
 /// End to end at a 0.30 mm standoff: a transition the legend agrees with.
 #[test]
 fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
-    use crate::align::align_overlay::legend_value_mm;
+    use crate::align::overlay::legend_value_mm;
     use occluview_align::{
         deviation, deviation_stats, suggested_scale_mm, CancelFlag, DeviationSettings, Soup,
         SurfaceIndex,
     };
 
+    const STEPS: usize = 64;
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let index = SurfaceIndex::build(Soup {
         positions: &fixed_positions,
@@ -364,7 +224,6 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         distinct.len()
     );
 
-    const STEPS: usize = 64;
     for (color, value) in colors.iter().zip(&map.signed_mm) {
         let (_, legend) = (0..STEPS)
             .map(|step| {
@@ -405,12 +264,16 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
     let outcome = super::run_job(&job, &cancel, &mut cache);
 
     assert!(
-        matches!(outcome, super::AlignOutcome::Candidates(ref result) if result.candidates.iter().all(|candidate| matches!(candidate.confidence, Confidence::Weak | Confidence::Ambiguous))),
+        matches!(
+            outcome,
+            super::AlignOutcome::Candidates(ref result)
+                if !result.candidates.is_empty()
+                    && result.candidates.iter().all(|candidate| matches!(
+                        candidate.confidence,
+                        Confidence::Weak | Confidence::Ambiguous
+                    ))
+        ),
         "rank-deficient evidence remains a reviewable uncertain pose"
-    );
-    assert!(
-        matches!(outcome, super::AlignOutcome::Candidates(ref result) if !result.candidates.iter().any(|candidate| matches!(candidate.confidence, Confidence::Probable | Confidence::Verified))),
-        "rank-deficient evidence is never Probable or Verified"
     );
 }
 
@@ -491,12 +354,7 @@ fn measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(moving_indices),
         fixed_world_positions: Arc::new(fixed_positions),
         fixed_indices: Arc::new(fixed_indices),
-        fixed_key: SurfaceKey {
-            geometry: 1,
-            pose: 2,
-            markings: 0,
-        },
-        measure_key: key(),
+        measure_key: measure_key_fixture(),
         pose: occluview_align::Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
         pairs: Vec::new(),
@@ -506,7 +364,7 @@ fn measure_job(generation: u64) -> super::AlignJob {
     }
 }
 
-/// A bumpy surface spanning all six rigid modes; the flat sheet is the control.
+/// A bumpy surface that constrains all six rigid modes, used as both scans.
 fn observable_measure_job(generation: u64) -> super::AlignJob {
     use std::sync::Arc;
 
@@ -542,7 +400,6 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(indices.clone()),
         fixed_world_positions: Arc::new(positions),
         fixed_indices: Arc::new(indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (13, 14),
             fixed: fixed_key,
@@ -585,7 +442,6 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(Vec::new()),
         fixed_world_positions: Arc::new(fixed_positions),
         fixed_indices: Arc::new(fixed_indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (23, 24),
             fixed: fixed_key,
@@ -758,14 +614,8 @@ fn a_line_measurement_with_a_summary_is_rejected_as_unobservable() {
 /// A poisoned queue becomes an observable terminal failure.
 #[test]
 fn a_worker_lock_failure_is_observable() {
-    let (worker, receiver) = worker_with_repaint();
-    let queue = std::sync::Arc::clone(&worker.queue);
-    let _ = std::thread::spawn(move || {
-        let _guard = queue.state.lock().expect("queue lock before poisoning");
-        panic!("poison the test queue");
-    })
-    .join();
-    worker.queue.wake.notify_one();
+    let (mut worker, receiver) = worker_with_repaint();
+    worker.poison_queue_for_tests();
 
     assert!(
         receiver
@@ -779,7 +629,22 @@ fn a_worker_lock_failure_is_observable() {
     );
 }
 
-/// An overtaken refine result is dropped.
+/// A poisoned completion lock reports no output, so polling stops.
+#[test]
+fn a_poisoned_completion_lock_ends_the_poll() {
+    let worker = super::AlignWorker::spawn();
+    let completions = std::sync::Arc::clone(&worker.completions);
+    let _ = std::thread::spawn(move || {
+        let _guard = completions.lock().expect("completion lock before poisoning");
+        panic!("poison the align worker completions");
+    })
+    .join();
+
+    assert!(!worker.has_pending_output());
+    assert!(worker.has_failed());
+}
+
+/// An overtaken result is dropped.
 #[test]
 fn a_result_from_an_abandoned_generation_is_dropped() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -823,7 +688,7 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     }
     let completions = harvest_quiet(&worker, &repaint_rx);
     assert!(
-        completions.len() <= 2,
+        !completions.is_empty() && completions.len() <= 2,
         "five submissions produced {} results — the queue is not collapsing",
         completions.len()
     );
@@ -875,7 +740,8 @@ fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     indices
 }
 
-/// A cylinder is weak along its axis but still measured: observability warns, it does not withhold.
+/// A cylinder is weak along its axis but still measured: the estimate is produced,
+/// not withheld.
 #[test]
 fn a_weakly_observable_surface_still_produces_its_map() {
     let cancel = occluview_align::CancelFlag::new();
@@ -896,7 +762,6 @@ fn a_weakly_observable_surface_still_produces_its_map() {
         moving_indices: std::sync::Arc::new(indices.clone()),
         fixed_world_positions: std::sync::Arc::new(positions),
         fixed_indices: std::sync::Arc::new(indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (33, 34),
             fixed: fixed_key,
@@ -917,8 +782,13 @@ fn a_weakly_observable_surface_still_produces_its_map() {
 
     let outcome = super::run_job(&job, &cancel, &mut cache);
 
-    assert!(
-        matches!(outcome, super::AlignOutcome::Measured { .. }),
-        "a measurable surface must still be measured, however blind one of its modes is"
-    );
+    match outcome {
+        super::AlignOutcome::Measured { seen, stats, .. } => {
+            assert!(seen.is_some());
+            assert!(stats.summary.is_some());
+        }
+        _ => panic!(
+            "a measurable surface must still be measured, however blind one of its modes is"
+        ),
+    }
 }

@@ -5,7 +5,7 @@
 
 use super::super::{EditModeController, LayerContextAction, LayerContextApply, Scene};
 use super::selection_ops::run_face_edit;
-use super::SelectedFaceEditContext;
+use super::{structural_apply, SelectedFaceEditContext};
 use occluview_core::{CoreError, Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection};
 use std::collections::BTreeMap;
@@ -22,35 +22,35 @@ pub(super) fn apply_cut_selection_to_new_layer(
     edit_mode: &mut EditModeController,
 ) -> Result<LayerContextApply, CoreError> {
     let Some(source_entry) = scene.meshes().get(context.index).cloned() else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if source_entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
     let (remainder, extracted) = match cut_selection_meshes(&source_entry, selection) {
         Ok(meshes) => meshes,
         Err(error) => {
-            let _ = edit_mode.finish_layer_edit_error(context.token, error.to_string());
+            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
             return Err(error);
         }
     };
 
     let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
     entry.mesh = Arc::new(remainder);
     scene.insert(
         context.index + 1,
-        clone_layer_with_mesh(&source_entry, extracted)
+        crate::layer_actions::clone_layer_with_mesh(&source_entry, extracted)
             .with_tint(crate::layer_actions::next_layer_tint(source_entry.tint)),
     );
     // Stamp the post-op id-set so a late undo can refuse if the layer set changed.
@@ -65,44 +65,44 @@ pub(super) fn apply_separate_selected_components(
     edit_mode: &mut EditModeController,
 ) -> Result<LayerContextApply, CoreError> {
     let Some(source_entry) = scene.meshes().get(context.index).cloned() else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if source_entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
     let components = match selected_connected_components_in_mesh(&source_entry.mesh, selection) {
         Ok(components) => components,
         Err(error) => {
-            let _ = edit_mode.finish_layer_edit_error(context.token, error.to_string());
+            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
             return Err(error);
         }
     };
     if components.is_empty() {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
     if components.len() > MAX_SEPARATE_COMPONENTS {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
     let split = match split_selection_into_meshes(&source_entry.mesh, &components) {
         Ok(split) => split,
         Err(error) => {
-            let _ = edit_mode.finish_layer_edit_error(context.token, error.to_string());
+            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
             return Err(error);
         }
     };
 
     let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
@@ -112,7 +112,7 @@ pub(super) fn apply_separate_selected_components(
         part_tint = crate::layer_actions::next_layer_tint(part_tint);
         scene.insert(
             context.index + 1 + offset,
-            clone_layer_with_mesh(&source_entry, mesh).with_tint(part_tint),
+            crate::layer_actions::clone_layer_with_mesh(&source_entry, mesh).with_tint(part_tint),
         );
     }
     // Stamp the post-op id-set so a late undo can refuse if the layer set changed.
@@ -205,29 +205,6 @@ fn rebuild_mesh_with_metadata(
         }
     }
     Ok(mesh)
-}
-
-pub(super) fn structural_apply() -> LayerContextApply {
-    LayerContextApply {
-        scene_changed: true,
-        structural_scene_change: true,
-        ..LayerContextApply::default()
-    }
-}
-
-pub(in crate::app) fn clone_layer_with_mesh(source: &SceneMesh, mesh: Mesh) -> SceneMesh {
-    let mut cloned = SceneMesh::new(mesh)
-        .with_source_layer_id(source.export_source_layer_id())
-        .with_import_provenance(source)
-        .with_transform(source.transform)
-        .with_tint(source.tint)
-        .with_opacity(source.opacity)
-        .with_wireframe(source.wireframe)
-        .with_show_vertex_colors(source.show_vertex_colors)
-        .with_show_texture(source.show_texture);
-    cloned.visible = source.visible;
-    cloned.show_orientation = source.show_orientation;
-    cloned
 }
 
 pub(super) fn cut_selection_meshes(

@@ -28,10 +28,7 @@ impl SceneContext<'_> {
     ) {
         match event {
             egui::Event::ModifiersChanged(next) => {
-                replay.modifiers = next;
-                if self.tools.align.drag.is_some() {
-                    self.tools.align.drag_modifiers = Some(next);
-                }
+                self.record_modifiers(replay, next);
             }
             egui::Event::PointerButton {
                 pos,
@@ -79,7 +76,6 @@ impl SceneContext<'_> {
                 modifiers,
             } => {
                 replay.modifiers = modifiers;
-                self.tools.align.drag_modifiers = Some(modifiers);
                 if self.tools.align.drag.is_some() {
                     if let Some(previous) = self.tools.align.drag_last_pointer_pos {
                         self.apply_align_drag_motion(
@@ -96,12 +92,17 @@ impl SceneContext<'_> {
                 self.tools.align.drag_modifiers = None;
             }
             egui::Event::PointerButton { modifiers, .. } => {
-                replay.modifiers = modifiers;
-                if self.tools.align.drag.is_some() {
-                    self.tools.align.drag_modifiers = Some(modifiers);
-                }
+                self.record_modifiers(replay, modifiers);
             }
             _ => {}
+        }
+    }
+
+    /// Record the modifier state the raw event stream reported.
+    fn record_modifiers(&mut self, replay: &mut DragReplayState, modifiers: egui::Modifiers) {
+        replay.modifiers = modifiers;
+        if self.tools.align.drag.is_some() {
+            self.tools.align.drag_modifiers = Some(modifiers);
         }
     }
 

@@ -1,20 +1,21 @@
-//! Layer mesh ops (Close Holes / Invert Normals) and their operator status lines.
+//! Close Holes and Invert Normals layer actions, the shared Close Holes kernel,
+//! and the action and status text shared with the selection batch editor.
 
-use super::super::{
-    EditModeCommand, LayerContextAction, LayerContextApply, LayerContextRequest, PathBuf, Scene,
-    SceneContext,
-};
-use super::resolve_layer;
-use super::cut_separate::structural_apply;
-use occluview_core::{CoreError, Mesh};
-use occluview_mesh_edit::{
-    fill_selected_holes_in_mesh, invert_mesh_orientation, CoreMeshEditResult, FaceSelection,
-    MeshEditOptions, MeshEditReport,
-};
+use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Safety ceiling for interactive Close Holes; the kernel owns the value.
-use occluview_mesh_edit::CLOSE_HOLES_EDGE_CEILING;
+use occluview_core::{CoreError, Mesh, Scene};
+use occluview_mesh_edit::{
+    fill_selected_holes_in_mesh, invert_mesh_orientation, CLOSE_HOLES_EDGE_CEILING,
+    CoreMeshEditResult, FaceSelection, MeshEditOptions, MeshEditReport,
+};
+
+use crate::app::SceneContext;
+use crate::edit_mode::EditModeCommand;
+use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
+
+use super::structural_apply;
+use super::resolve_layer;
 
 pub(super) fn apply_layer_mesh_edit_action_with_status(
     app: &mut SceneContext<'_>,
@@ -40,6 +41,7 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
     } else {
         None
     };
+    // Close Holes needs a face selection here; Repair Mesh handles whole-mesh repair.
     if request.action == LayerContextAction::CloseHoles && selection.is_none() {
         app.scene_ui.status_message = Some(
             app.ui
@@ -53,59 +55,27 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
         return super::refuse_busy_layer_edit(app.scene_ui, &app.ui.locale);
     };
 
-    // Close Holes is selection-scoped here; whole-mesh repair stays internal.
-    let close_holes_limit_mm = None;
-
-    match apply_layer_mesh_edit(
-        scene,
-        request,
-        selection.as_ref(),
-        close_holes_limit_mm,
-    ) {
+    match apply_layer_mesh_edit(scene, request, selection.as_ref()) {
         Ok((apply, report)) => {
-            if apply.scene_changed {
-                let status = edit_status(
-                    &layer_label,
-                    request.action,
-                    report.as_ref(),
-                    close_holes_limit_mm,
-                    true,
-                    &app.ui.locale,
-                );
-                super::commit_layer_edit(
-                    app.document,
-                    app.scene_ui,
-                    &app.ui.locale,
-                    &mut app.ui.app_error,
-                    token,
-                    request.layer_id,
-                    super::LayerEditResolution::Applied {
-                        changed: true,
-                        status,
-                    },
-                );
-            } else {
-                let status = edit_status(
-                    &layer_label,
-                    request.action,
-                    report.as_ref(),
-                    close_holes_limit_mm,
-                    false,
-                    &app.ui.locale,
-                );
-                super::commit_layer_edit(
-                    app.document,
-                    app.scene_ui,
-                    &app.ui.locale,
-                    &mut app.ui.app_error,
-                    token,
-                    request.layer_id,
-                    super::LayerEditResolution::Applied {
-                        changed: false,
-                        status,
-                    },
-                );
-            }
+            let status = edit_status(
+                &layer_label,
+                request.action,
+                report.as_ref(),
+                apply.scene_changed,
+                &app.ui.locale,
+            );
+            super::commit_layer_edit(
+                app.document,
+                app.scene_ui,
+                &app.ui.locale,
+                &mut app.ui.app_error,
+                token,
+                request.layer_id,
+                super::LayerEditResolution::Applied {
+                    changed: apply.scene_changed,
+                    status,
+                },
+            );
             apply
         }
         Err(error) => {
@@ -137,21 +107,11 @@ pub(super) fn edit_command_for_layer_action(action: LayerContextAction) -> Optio
     }
 }
 
-#[cfg(test)]
-pub(super) fn apply_layer_mesh_edit_action(
-    scene: &mut Scene,
-    request: LayerContextRequest,
-    selection: Option<&FaceSelection>,
-) -> Result<(LayerContextApply, Option<MeshEditReport>), CoreError> {
-    apply_layer_mesh_edit(scene, request, selection, None)
-}
-
-/// Runs a layer action; the mm budget applies to Close Holes only.
+/// Applies Close Holes or Invert Normals to one layer.
 pub(super) fn apply_layer_mesh_edit(
     scene: &mut Scene,
     request: LayerContextRequest,
     selection: Option<&FaceSelection>,
-    close_holes_limit_mm: Option<f32>,
 ) -> Result<(LayerContextApply, Option<MeshEditReport>), CoreError> {
     let LayerContextRequest {
         index,
@@ -170,7 +130,7 @@ pub(super) fn apply_layer_mesh_edit(
             let Some(selection) = selection else {
                 return Ok((LayerContextApply::default(), None));
             };
-            close_holes_in_mesh(&entry.mesh, selection, close_holes_limit_mm)?
+            close_holes_in_mesh(&entry.mesh, selection, None)?
         }
         LayerContextAction::InvertNormals => invert_mesh_orientation(&entry.mesh, selection)?,
         _ => return Ok((LayerContextApply::default(), None)),
@@ -205,7 +165,8 @@ pub(super) fn close_holes_in_mesh(
     fill_selected_holes_in_mesh(mesh, selection, close_holes_options(close_holes_limit_mm))
 }
 
-/// Interactive options; the mm perimeter gates rims when set.
+/// Close Holes options: compacts output and heals cut rims; a millimeter limit
+/// caps rim perimeters and raises max_boundary_loop to the ceiling.
 fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
     match close_holes_limit_mm {
         Some(limit_mm) => MeshEditOptions {
@@ -224,18 +185,16 @@ fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
     }
 }
 
-/// Status for a layer edit, mm-aware for Close Holes.
-#[expect(clippy::too_many_arguments)]
+/// Close Holes gets its rim-category status; other actions report applied or unchanged.
 fn edit_status(
     layer_label: &str,
     action: LayerContextAction,
     report: Option<&MeshEditReport>,
-    close_holes_limit_mm: Option<f32>,
     changed: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> String {
     if action == LayerContextAction::CloseHoles {
-        return close_holes_status(layer_label, report, close_holes_limit_mm, changed, locale);
+        return close_holes_status(layer_label, report, None, changed, locale);
     }
     if changed {
         layer_edit_status(layer_label, action, locale)
@@ -282,7 +241,7 @@ pub(super) fn close_holes_status(
                     ("n", &oversize.to_string()),
                     (
                         "limit",
-                        &locale.number_format().decimal(f64::from(limit_mm), 0),
+                        &locale.number_format().decimal(f64::from(limit_mm), limit_decimals(limit_mm)),
                     ),
                 ],
             ),
@@ -343,6 +302,23 @@ pub(super) fn close_holes_status(
     }
 }
 
+/// Decimals needed to print a finite millimeter limit without rounding it.
+fn limit_decimals(limit_mm: f32) -> usize {
+    if !limit_mm.is_finite() {
+        return 0;
+    }
+    let value = f64::from(limit_mm);
+    if (value - value.round()).abs() < 1.0e-4 {
+        0
+    } else if (value * 10.0 - (value * 10.0).round()).abs() < 1.0e-4 {
+        1
+    } else if (value * 100.0 - (value * 100.0).round()).abs() < 1.0e-4 {
+        2
+    } else {
+        3
+    }
+}
+
 fn noop_status(layer_label: &str, locale: &crate::i18n::LocaleManager) -> String {
     locale.tr_with(
         crate::i18n::message_id!("edit-no-changes"),
@@ -373,7 +349,7 @@ pub(super) fn layer_edit_status(
 }
 
 // Batch action labels render through the `batch-*` catalog keys.
-pub(crate) fn batch_action_label(
+pub(super) fn batch_action_label(
     action: LayerContextAction,
     locale: &crate::i18n::LocaleManager,
 ) -> String {

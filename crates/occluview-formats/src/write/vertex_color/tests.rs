@@ -1,6 +1,7 @@
-use super::{baked_colors, sample_bilinear};
-use crate::write::MeshWriteOptions;
 use occluview_core::{Mesh, MeshTexture, Vertex};
+
+use crate::write::MeshWriteOptions;
+use super::{baked_colors, sample_bilinear};
 
 /// A UV outside the atlas clamps to the edge, matching the renderer.
 #[test]
@@ -97,4 +98,33 @@ fn baking_requires_uvs_and_at_least_one_face() {
         baked_colors(&without_uvs, &MeshWriteOptions::default()).is_none(),
         "there are no coordinates to sample"
     );
+}
+
+#[test]
+fn a_zero_sized_texture_is_not_baked_and_samples_white() {
+    let mut mesh = Mesh::new(
+        Some("arch".to_string()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO).with_uv([0.0, 0.0]),
+            Vertex::at(glam::Vec3::X).with_uv([1.0, 0.0]),
+            Vertex::at(glam::Vec3::Y).with_uv([0.0, 1.0]),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("a triangle mesh");
+    for texture in [
+        MeshTexture::new(0, 1, Vec::new()),
+        MeshTexture::new(1, 0, Vec::new()),
+    ] {
+        mesh.set_texture(texture.clone());
+        assert!(
+            baked_colors(&mesh, &MeshWriteOptions::default()).is_none(),
+            "zero-sized {texture:?} must not bake"
+        );
+        assert_eq!(
+            sample_bilinear(&texture, [0.5, 0.5]),
+            [255, 255, 255, 255],
+            "zero-sized {texture:?} samples white"
+        );
+    }
 }

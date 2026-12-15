@@ -1,10 +1,8 @@
 use super::*;
 use crate::triangle_quality_3d as tri_quality;
 
-/// Comparison tolerance for the valence gain and the quality gate of a flip.
 const FLIP_GATE_EPSILON: f64 = 1e-6;
 
-/// The edge a flip replaces: its four corners and the two faces across it.
 #[derive(Clone, Copy)]
 struct FlipEdge {
     a: u32,
@@ -13,11 +11,9 @@ struct FlipEdge {
     d: u32,
     t0: u32,
     t1: u32,
-    /// Corner triples of the two faces across the edge, before the flip.
     faces: [[u32; 3]; 2],
 }
 
-/// A validated flip: the shared edge, its two faces and the corner triples before and after.
 struct FlipPlan {
     a: u32,
     b: u32,
@@ -34,9 +30,8 @@ struct FlipPlan {
 }
 
 impl SculptSession {
-    /// Flip a shared diagonal when the result improves valence or shape and keeps
-    /// the link manifold, the boundary, the orientation and the local coverage.
-    #[allow(clippy::too_many_arguments, reason = "the edge, diagonal limit, tolerance and journal are separate inputs")]
+    /// Flip the shared diagonal of `(a, b)` when valence or shape improves and the link stays manifold.
+    #[expect(clippy::too_many_arguments, reason = "the edge, diagonal limit, tolerance and journal are separate inputs")]
     pub(in crate::sculpt_session::kernel) fn try_flip_edge(
         &mut self,
         a: u32,
@@ -51,8 +46,7 @@ impl SculptSession {
         self.commit_flip_edge(plan, journal)
     }
 
-    /// Whether the links of `a`, `b`, `c` and `d` stay one cycle or path with
-    /// `new_faces` in place of `t0` and `t1`, and the new edge does not exist.
+    /// Whether the four links stay one fan, the new diagonal `(c, d)` is unused, and `new_faces` replace `t0` and `t1`.
     #[expect(clippy::too_many_arguments, reason = "four corners, two face slots and the two replacement faces")]
     fn flip_result_is_manifold(
         &self,
@@ -102,7 +96,6 @@ impl SculptSession {
         true
     }
 
-    /// Plan a flip of `(a, b)`; `None` leaves the surface untouched.
     fn plan_flip_edge(
         &self,
         a: u32,
@@ -134,7 +127,6 @@ impl SculptSession {
         let mut after = LocalSurface::new();
         for (slot, corners) in [(edge.t0, after0), (edge.t1, after1)] {
             let candidate = corners.map(|vertex| self.v(vertex));
-            // A new face has no previous shape; only the absolute area and edge floors apply.
             if !Self::triangle_final_is_safe(candidate, candidate)
                 || !before.covers(candidate, tolerance_mm, Some(slot))
             {
@@ -161,7 +153,6 @@ impl SculptSession {
         })
     }
 
-    /// Resolve the edge `(a, b)` into its four corners and two faces across it.
     fn flip_edge(&self, a: u32, b: u32, diagonal_limit_mm: f64) -> Option<FlipEdge> {
         if a == b {
             return None;
@@ -171,12 +162,8 @@ impl SculptSession {
             .get(a as usize)
             .copied()
             .unwrap_or(u32::MAX);
-        // Two distinct faces contain the edge; the winding pair is checked by
-        // `replacement_preserves_boundary` in the candidate selection.
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        // Winding is checked later by `replacement_preserves_boundary`.
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 || incident[0] == incident[1] {
             return None;
         }
@@ -198,7 +185,6 @@ impl SculptSession {
         if a == c || a == d || b == c || b == d || c == d {
             return None;
         }
-        // A flip rewrites corners, never positions.
         for &group in &[a, b, c, d] {
             if !self.group_is_live(group) {
                 return None;
@@ -227,7 +213,7 @@ impl SculptSession {
         })
     }
 
-    /// Pick the winding pair that improves valence or shape; `None` when neither passes.
+    /// Winding pair that improves valence or shape; `None` when neither passes.
     fn flip_candidate_faces(&self, edge: &FlipEdge) -> Option<([u32; 3], [u32; 3])> {
         let FlipEdge { a, b, c, d, faces, .. } = *edge;
         let (pa, pb, pc, pd) = (
@@ -253,7 +239,6 @@ impl SculptSession {
             deviation(a, 0.0) + deviation(b, 0.0) + deviation(c, 0.0) + deviation(d, 0.0);
         let valence_after =
             deviation(a, -1.0) + deviation(b, -1.0) + deviation(c, 1.0) + deviation(d, 1.0);
-        // Orientation comes from the two faces this edge carries, not the brush.
         let sheet = self.edge_sheet_normal(edge.t0, edge.t1)?;
         let mut accepted: Option<([u32; 3], [u32; 3])> = None;
         let area_floor = {
@@ -279,7 +264,7 @@ impl SculptSession {
                 self.group_v(groups1[1]),
                 self.group_v(groups1[2]),
             );
-            // Valence decides; quality is a veto with the same epsilon.
+            // Valence can accept unless shape falls past the epsilon; shape can also accept outright.
             let valence_improves = valence_after + FLIP_GATE_EPSILON < valence_before;
             let quality_holds = q0.min(q1) + FLIP_GATE_EPSILON >= old_quality;
             let quality_improves = q0.min(q1) > old_quality + FLIP_GATE_EPSILON;
@@ -319,7 +304,6 @@ impl SculptSession {
         accepted
     }
 
-    /// Apply a validated flip; the face slots must still match the plan.
     fn commit_flip_edge(&mut self, plan: FlipPlan, journal: &mut TopoJournal) -> bool {
         let FlipPlan {
             a,
@@ -356,7 +340,6 @@ impl SculptSession {
             before: before1,
             after: after1,
         });
-        // Only the rewired faces change membership, and only for these groups.
         for &group in &[a, b, c, d] {
             let mut row = self.topology.incident_or_empty(group);
             row.retain(|&tri| tri != t0 && tri != t1);
@@ -375,8 +358,8 @@ impl SculptSession {
         true
     }
 
-    /// Flip every admissible footprint edge within the op budget and dab cap.
-    #[allow(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
+    /// Flip admissible footprint edges up to `max_candidates_per_dab` within the budget.
+    #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn flip_footprint(
         &mut self,
         region: &[SurfacePoint],

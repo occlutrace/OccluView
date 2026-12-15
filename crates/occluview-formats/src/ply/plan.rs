@@ -2,7 +2,7 @@ use super::header::{Element, Property, ScalarType};
 use crate::error::FormatError;
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum FieldPlan {
+pub(super) enum FieldPlan {
     Position(usize),
     Normal(usize),
     Color(usize),
@@ -14,9 +14,8 @@ pub(crate) enum FieldPlan {
 
 impl FieldPlan {
     /// Build a vertex plan, refusing a non-empty element with no scalar property.
-    /// The second tuple member is a scalar's value type or a list's element type;
-    /// a `List` field carries its count type.
-    pub(crate) fn checked_vertex_plan(
+    /// The paired `ScalarType` is a value's type or a list's element type.
+    pub(super) fn checked_vertex_plan(
         element: &Element,
         format: &'static str,
     ) -> Result<Vec<(FieldPlan, ScalarType)>, FormatError> {
@@ -48,13 +47,18 @@ impl FieldPlan {
     }
 }
 
-/// Texture-coordinate axis selected by a vertex property name, if any.
-pub(crate) fn uv_axis(name: &str) -> Option<usize> {
+pub(super) fn uv_axis(name: &str) -> Option<usize> {
     match name {
         "s" | "texture_u" | "tu" => Some(0),
         "t" | "texture_v" | "tv" => Some(1),
         _ => None,
     }
+}
+
+/// Whether a vertex plan routes any property to texture coordinates.
+pub(super) fn has_texture_coordinates(plan: &[(FieldPlan, ScalarType)]) -> bool {
+    plan.iter()
+        .any(|(field, _)| matches!(field, FieldPlan::Uv(_)))
 }
 
 fn route(name: &str) -> FieldPlan {

@@ -1,16 +1,18 @@
-//! Boundary-edge ownership, boundary maps and rim walking over validated triangle
-//! indices, including splitting of rims that touch themselves at coincident
-//! positions. Caps are built by `holes_earclip` and `cap_emit`; orchestration
-//! stays in `holes.rs`.
+//! Boundary maps and rim walking over validated triangle indices, with
+//! coincident-rim splitting.
+
+use std::collections::{HashMap, HashSet};
+
+use glam::Vec3;
 
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
-use std::collections::{HashMap, HashSet};
 
-/// Boundary successor map: vertex to the next rim vertex, kept for vertices with one boundary edge in and one out.
+/// Boundary successor by vertex for one-in-one-out boundary vertices.
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
-/// Directed edge to owning triangle, sorted by packed key. A directed edge used by duplicate faces keeps the highest triangle index.
+/// Directed edge to owning triangle index, sorted by edge; a repeated directed
+/// edge keeps the highest triangle index.
 pub(crate) struct DirectedEdgeOwners {
     edges: Vec<(u64, u32)>,
 }
@@ -29,6 +31,7 @@ impl DirectedEdgeOwners {
                 edges.push((Self::key(from, to), owner));
             }
         }
+        // Stable sort: equal keys keep triangle order, so the last duplicate keeps the highest triangle index.
         edges.sort_by_key(|(key, _)| *key);
         let mut deduped: Vec<(u64, u32)> = Vec::with_capacity(edges.len());
         for entry in edges {
@@ -40,6 +43,7 @@ impl DirectedEdgeOwners {
         Ok(Self { edges: deduped })
     }
 
+    /// Owning triangle index of the directed edge `from -> to`, if present.
     pub(crate) fn owner(&self, from: usize, to: usize) -> Option<usize> {
         let key = Self::key(from, to);
         self.edges
@@ -64,16 +68,29 @@ impl DirectedEdgeOwners {
     }
 }
 
-/// One boundary walk: a closed `Rim`, or an `Open` chain that stopped at a vertex already walked or without a successor.
+/// One boundary walk: a closed `Rim`, or an `Open` chain that stopped at a vertex
+/// already walked or without a successor.
 pub(crate) enum BoundaryWalk {
-    /// Closed chain, one entry per rim vertex in walk order.
     Rim(Vec<usize>),
-    /// Vertices walked before the stop, and the vertex where the walk stopped.
     Open { path: Vec<usize>, stopped_at: usize },
 }
 
-/// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`;
-/// a chain that dead-ends or meets a walked vertex is `Open`.
+pub(crate) fn vertex_position(
+    mesh: &MeshEditBuffers,
+    vertex_index: usize,
+) -> Result<Vec3, MeshEditError> {
+    mesh.vertices
+        .get(vertex_index)
+        .map(|vertex| Vec3::from_array(vertex.position))
+        .ok_or_else(|| MeshEditError::MalformedMesh {
+            reason: format!(
+                "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
+                mesh.vertices.len()
+            ),
+        })
+}
+
+/// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`.
 pub(crate) fn walk_boundary_loop(
     start: usize,
     next_boundary_vertex: &BoundaryNextMap,
@@ -113,15 +130,14 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a rim at pairs of bit-identical positions until none is left, so overlapping rims cap separately; the parts come back sorted by their first vertex.
+/// Split a rim at vertex slots with bit-identical f32 positions when both sides keep
+/// at least three edges, so overlapping rims cap separately. Parts are sorted by first slot.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
 ) -> Vec<Vec<usize>> {
     let mut pending = vec![boundary_loop];
     let mut finished = Vec::new();
-    // Each split leaves both parts shorter by at least two edges, so the
-    // worklist always terminates; no pop cap is needed.
     while let Some(current) = pending.pop() {
         match first_valid_coincident_pair(mesh, &current) {
             Some((first, second)) => {
@@ -138,7 +154,7 @@ pub(crate) fn split_loop_at_coincident_positions(
     finished
 }
 
-/// Lexicographically smallest pair of bit-identical positions that leaves 3+ edges on both sides; loops under 6 vertices yield none.
+/// Smallest pair of bit-identical slots that leaves 3+ edges on both sides.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -166,15 +182,20 @@ fn first_valid_coincident_pair(
                 .map(|&(_, slot)| slot)
                 .collect();
             slots.sort_unstable();
-            for pair in slots.windows(2) {
-                let (first, second) = (pair[0], pair[1]);
-                let inner_edges = second - first;
-                let outer_edges = len - inner_edges;
-                if inner_edges >= 3
-                    && outer_edges >= 3
-                    && best.is_none_or(|current| (first, second) < current)
-                {
-                    best = Some((first, second));
+            for (first_index, &first) in slots.iter().enumerate() {
+                for &second in &slots[first_index + 1..] {
+                    let inner_edges = second - first;
+                    if inner_edges < 3 {
+                        continue;
+                    }
+                    let outer_edges = len - inner_edges;
+                    if outer_edges < 3 {
+                        break;
+                    }
+                    if best.is_none_or(|current| (first, second) < current) {
+                        best = Some((first, second));
+                    }
+                    break;
                 }
             }
         }
@@ -183,7 +204,7 @@ fn first_valid_coincident_pair(
     best
 }
 
-/// Boundary successors, directed-edge owners, and the sorted, deduplicated start vertices of the boundary edges.
+/// Boundary successor map, directed edge owners, and sorted unique boundary start vertices.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {
@@ -231,7 +252,7 @@ fn triangle_vertices_as_usize(
 
 #[cfg(test)]
 mod tests {
-    use super::{first_valid_coincident_pair, split_loop_at_coincident_positions};
+    use super::{first_valid_coincident_pair, split_loop_at_coincident_positions, DirectedEdgeOwners};
     use crate::{EditVertex, MeshEditBuffers};
 
     const RIM_VERTICES: usize = 20_000;
@@ -302,5 +323,35 @@ mod tests {
                 "a returned part still holds a coincident pair"
             );
         }
+    }
+
+    #[test]
+    fn coincident_run_splits_on_non_adjacent_slots() {
+        let mesh = MeshEditBuffers {
+            vertices: vec![
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([1.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([4.0, 0.0, 0.0]),
+                EditVertex::at([5.0, 0.0, 0.0]),
+            ],
+            ..MeshEditBuffers::default()
+        };
+        let boundary_loop = vec![0, 1, 2, 3, 4, 5];
+        assert_eq!(
+            first_valid_coincident_pair(&mesh, &boundary_loop),
+            Some((0, 3))
+        );
+    }
+
+    #[test]
+    fn repeated_directed_edge_keeps_the_highest_triangle_owner() {
+        let mesh = MeshEditBuffers {
+            indices: vec![0, 1, 2, 0, 1, 3],
+            ..MeshEditBuffers::default()
+        };
+        let owners = DirectedEdgeOwners::from_mesh(&mesh).expect("indices fit in usize");
+        assert_eq!(owners.owner(0, 1), Some(1));
     }
 }

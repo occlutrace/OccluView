@@ -1,20 +1,11 @@
-//! `occluview-core`: pure units, math, mesh, scene and camera logic used across the workspace.
+//! Units, math, mesh, scene and camera logic for OccluView.
 //!
-//! All lengths are in millimeters. The world frame is right-handed with +Y up.
-//!
-//! - [`units`]: [`Millimeters`] and source-unit interpretation.
-//! - [`bbox`]: axis-aligned bounds and ray entry.
-//! - [`mesh`]: vertices, triangles, textures, normals, picking and the BVH.
-//! - [`scene`]: placed meshes, materials and scene-wide display state.
-//! - [`camera`]: orbit camera, framing presets and pointer/scroll mapping.
-//! - [`error`]: [`CoreError`] for mesh construction and geometry operations.
-//!
-//! Production code performs no I/O and contains no `unsafe`. The optional
-//! `test-support` feature adds fixtures that may touch the filesystem.
+//! Lengths are in millimeters; the world frame is right-handed with +Y up. Triangle meshes validate their index buffer against the vertex count on construction; point clouds hold vertices only. Bounds and the lazy picking tree are stored in `Arc<OnceLock<_>>` cells shared by clones; the principal frame is an optional value stored on the mesh and copied with it.
+//! Default-feature production code performs no I/O, GPU access or platform calls. The `test-support` feature exposes fixtures under [`test_support`].
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]
-// Test code may use unwrap/expect/panic, float comparisons, and numeric casts.
+// Test code may use unwrap, expect, panic and numeric casts.
 #![cfg_attr(
     test,
     allow(
@@ -46,8 +37,7 @@ pub use camera::{
 };
 pub use error::CoreError;
 pub use mesh::{
-    accumulate_smooth_normals, LiveRayPick, Mesh, MeshBuilder, MeshKind, MeshTexture,
-    PrincipalFrame, Vertex,
+    LiveRayPick, Mesh, MeshBuilder, MeshKind, MeshTexture, PrincipalFrame, Vertex,
 };
 pub use scene::{
     OverlayKind, Scene, SceneMesh, SceneMeshId, ScenePickHit, DEFAULT_UNTEXTURED_MESH_TINT,

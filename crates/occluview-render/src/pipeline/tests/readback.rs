@@ -1,14 +1,15 @@
+use std::sync::mpsc;
+
 #[derive(Debug)]
 pub(super) struct VisiblePixelStats {
     pub(super) count: usize,
     pub(super) mean_x: f64,
 }
 
-/// RGB channel value above which a pixel counts as drawn; the targets clear to black.
+/// RGB value above which a pixel counts as drawn.
 const VISIBLE_CHANNEL_MIN: u8 = 12;
 
-/// Count and mean pane-local x of the pixels above [`VISIBLE_CHANNEL_MIN`];
-/// the mean is `0.0` when no pixel is visible.
+/// Count and mean pane-local x above [`VISIBLE_CHANNEL_MIN`]; mean is `0.0` when none.
 pub(super) fn visible_pixel_stats(
     pixels: &[[u8; 4]],
     image_width: u32,
@@ -50,8 +51,7 @@ pub(super) struct PeerIsolationTarget {
 }
 
 impl PeerIsolationTarget {
-    /// Create a two-pane target for `renderer`, which must be single-sample;
-    /// `width * 4` must be a multiple of 256 for the readback row stride.
+    /// Two-pane target; `renderer` must be single-sample and `width * 4` a multiple of 256.
     pub(super) fn new(renderer: &crate::Renderer, width: u32, height: u32) -> Self {
         let size = wgpu::Extent3d {
             width,
@@ -120,35 +120,23 @@ impl PeerIsolationTarget {
         );
     }
 
-    #[allow(clippy::expect_used)]
     pub(super) fn read(&self, device: &wgpu::Device) -> Vec<[u8; 4]> {
-        use std::sync::mpsc;
-
-        let slice = self.readback.slice(..);
-        let (map_tx, map_rx) = mpsc::sync_channel(1);
-        slice.map_async(wgpu::MapMode::Read, move |result| {
-            let _ = map_tx.send(result);
-        });
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("wait for peer isolation readback");
-        map_rx
-            .recv()
-            .expect("peer isolation readback callback")
-            .expect("peer isolation readback maps");
-        let mapped = slice
-            .get_mapped_range()
-            .expect("mapped peer isolation pixels");
-        let pixels = bytemuck::cast_slice(&mapped).to_vec();
-        drop(mapped);
-        self.readback.unmap();
-        pixels
+        map_read_pixels(
+            device,
+            &self.readback,
+            [
+                "wait for peer isolation readback",
+                "peer isolation readback callback",
+                "peer isolation readback maps",
+                "mapped peer isolation pixels",
+            ],
+        )
     }
 }
 
 pub(super) const SCULPT_PROFILE_WIDTH: u32 = 64;
 pub(super) const SCULPT_PROFILE_HEIGHT: u32 = 64;
-/// Row stride for `copy_texture_to_buffer`, which requires a 256-byte multiple.
+/// Row stride for `copy_texture_to_buffer`; must be a 256-byte multiple.
 pub(super) const SCULPT_PROFILE_BYTES_PER_ROW: u32 = SCULPT_PROFILE_WIDTH * 4;
 
 pub(super) struct SculptProfileTarget {
@@ -205,31 +193,44 @@ impl SculptProfileTarget {
 }
 
 #[allow(clippy::expect_used)]
-pub(super) fn read_sculpt_profile_pixels(
+fn map_read_pixels(
     device: &wgpu::Device,
-    readback: &wgpu::Buffer,
+    buffer: &wgpu::Buffer,
+    messages: [&str; 4],
 ) -> Vec<[u8; 4]> {
-    use std::sync::mpsc;
-
-    let slice = readback.slice(..);
+    let slice = buffer.slice(..);
     let (map_tx, map_rx) = mpsc::sync_channel(1);
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = map_tx.send(result);
     });
     device
         .poll(wgpu::PollType::wait_indefinitely())
-        .expect("wait for sculpt profile pixels");
+        .expect(messages[0]);
     map_rx
         .recv()
-        .expect("sculpt profile readback callback")
-        .expect("sculpt profile readback maps");
-    let mapped = slice
-        .get_mapped_range()
-        .expect("mapped sculpt profile pixels");
+        .expect(messages[1])
+        .expect(messages[2]);
+    let mapped = slice.get_mapped_range().expect(messages[3]);
     let pixels = bytemuck::cast_slice(&mapped).to_vec();
     drop(mapped);
-    readback.unmap();
+    buffer.unmap();
     pixels
+}
+
+pub(super) fn read_sculpt_profile_pixels(
+    device: &wgpu::Device,
+    readback: &wgpu::Buffer,
+) -> Vec<[u8; 4]> {
+    map_read_pixels(
+        device,
+        readback,
+        [
+            "wait for sculpt profile pixels",
+            "sculpt profile readback callback",
+            "sculpt profile readback maps",
+            "mapped sculpt profile pixels",
+        ],
+    )
 }
 
 pub(super) fn different_pixels(left: &[[u8; 4]], right: &[[u8; 4]]) -> usize {

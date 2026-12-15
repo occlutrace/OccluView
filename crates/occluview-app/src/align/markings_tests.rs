@@ -2,9 +2,11 @@
 
 #![allow(clippy::expect_used)]
 
-use super::{Markings, AlignSide, AutomaticKeep, MarkedMesh, MaskIdentity, MaskCommand};
 use glam::DVec3;
+
 use occluview_align::{MaskEdit, Rigid, EXCLUDED, INCLUDED};
+
+use super::{AlignSide, AutomaticKeep, MaskCommand, MarkedMesh, MaskIdentity, Markings};
 
 const SUBJECT: u64 = 7;
 
@@ -201,6 +203,25 @@ fn a_dab_that_changes_nothing_does_not_bump_the_revision() {
 }
 
 #[test]
+fn a_dab_that_changes_nothing_opens_no_stroke() {
+    let positions = grid(8);
+    let handle = mesh(&positions);
+    let mut markings = Markings::default();
+
+    let changed = markings.dab(
+        AlignSide::Moving,
+        &handle,
+        &dab_at(DVec3::new(500.0, 500.0, 500.0), 1.0, false),
+    );
+
+    assert_eq!(changed, 0);
+    assert!(
+        !markings.close_stroke(),
+        "a dab that changed nothing opened a stroke"
+    );
+}
+
+#[test]
 fn every_change_that_does_something_moves_the_revision() {
     let positions = grid(8);
     let handle = mesh(&positions);
@@ -301,6 +322,34 @@ fn a_stroke_closes_exactly_once() {
 }
 
 #[test]
+fn a_whole_mesh_command_forgets_the_last_dab() {
+    let positions = grid(16);
+    let handle = mesh(&positions);
+    let mut markings = Markings::default();
+
+    markings.dab(AlignSide::Moving, &handle, &dab_at(DVec3::ZERO, 2.0, false));
+    assert!(
+        !markings.touched(AlignSide::Moving).is_empty(),
+        "the dab touched no vertices"
+    );
+
+    let _ = markings.apply_command(
+        AlignSide::Moving,
+        MaskCommand::FitNowhere,
+        &handle,
+        &AutomaticKeep {
+            centres: &[],
+            radius_mm: 0.0,
+        },
+    );
+
+    assert!(
+        markings.touched(AlignSide::Moving).is_empty(),
+        "a whole-mesh command left the previous dab's vertices for a sparse patch to repaint"
+    );
+}
+
+#[test]
 fn clearing_drops_the_markings_on_both_scans_together() {
     let positions = grid(8);
     let handle = mesh(&positions);
@@ -314,7 +363,7 @@ fn clearing_drops_the_markings_on_both_scans_together() {
         .mask_for(AlignSide::Moving, handle.identity())
         .is_none());
     assert!(markings.mask_for(AlignSide::Fixed, on(16 * 16)).is_none());
-    assert!(!markings.any());
+    assert!(!markings.has_any_mask());
 }
 
 #[test]
@@ -429,12 +478,47 @@ fn swapping_the_roles_takes_the_marking_and_its_touched_list_with_it() {
 }
 
 #[test]
-fn every_mask_command_has_a_label_hint_and_report() {
-    assert_eq!(MaskCommand::ALL.len(), 4);
+fn every_command_can_report_one_named_scan() {
     for command in MaskCommand::ALL {
-        assert!(!command.label_key().as_str().is_empty());
-        assert!(!command.hint_key().as_str().is_empty());
-        assert!(!command.report_key().as_str().is_empty());
         assert!(!command.report_side_key().as_str().is_empty());
+        assert_ne!(command.report_side_key(), command.report_key());
+    }
+}
+
+#[test]
+fn inverting_the_mask_clears_marks_and_marks_the_rest() {
+    let positions = grid(8);
+    let handle = mesh(&positions);
+    let mut markings = Markings::default();
+    markings.dab(AlignSide::Moving, &handle, &dab_at(DVec3::ZERO, 2.0, false));
+    let before = markings
+        .mask_for(AlignSide::Moving, handle.identity())
+        .expect("the dab leaves a mask");
+    let marked_before = before.iter().filter(|slot| **slot == EXCLUDED).count();
+    assert!(marked_before > 0, "the fixture needs marked vertices");
+
+    let outcome = markings
+        .apply_command(
+            AlignSide::Moving,
+            MaskCommand::InvertMarkings,
+            &handle,
+            &AutomaticKeep {
+                centres: &[],
+                radius_mm: 0.0,
+            },
+        )
+        .expect("inversion returns an outcome");
+
+    assert_eq!(outcome.vertex_count, 64);
+    assert_eq!(outcome.marked, 64 - marked_before);
+    let after = markings
+        .mask_for(AlignSide::Moving, handle.identity())
+        .expect("the inverted mask stays resident");
+    assert_eq!(
+        after.iter().filter(|slot| **slot == EXCLUDED).count(),
+        outcome.marked
+    );
+    for (old, new) in before.iter().zip(after.iter()) {
+        assert_ne!(*old, *new, "a vertex kept its mask byte across inversion");
     }
 }

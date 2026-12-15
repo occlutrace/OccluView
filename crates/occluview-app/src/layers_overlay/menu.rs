@@ -1,14 +1,13 @@
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
-use crate::mesh_editor::icons::CELL_ROUNDING;
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::ui_theme::{self, RADIUS_CELL};
 use eframe::egui;
 use occluview_core::SceneMeshId;
 
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 
 /// What the layer context menu needs about one layer.
-// Five independent display/state flags, not a state machine, see SceneMesh.
+// Independent per-layer menu flags, not a state machine; see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
 pub(crate) struct LayerMenuTarget {
@@ -20,13 +19,13 @@ pub(crate) struct LayerMenuTarget {
     pub(crate) wireframe: bool,
     pub(crate) face_editable: bool,
     pub(crate) can_export: bool,
-    /// Scan colours shown instead of the flat neutral material.
+    /// Scan colors shown instead of the flat neutral material.
     pub(crate) show_vertex_colors: bool,
     pub(crate) show_texture: bool,
     pub(crate) contacts: bool,
     /// Needs a visible triangle surface plus a second visible surface to measure.
     pub(crate) can_read_contacts: bool,
-    /// The toggle is disabled on a plain uncoloured scan.
+    /// The toggle is disabled on a plain uncolored scan.
     pub(crate) has_color_data: bool,
     pub(crate) has_texture: bool,
     /// Raw import extent when units still need an explicit choice.
@@ -228,66 +227,46 @@ fn show_mesh_edit_actions(
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
+    for (icon, key, enabled, action) in [
+        (
             AppIcon::EditMesh,
             crate::i18n::message_id!("layer-menu-mesh-editing"),
             target.face_editable,
             LayerContextAction::EditMesh,
         ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
+        (
             AppIcon::BridgeSplit,
             crate::i18n::message_id!("layer-menu-split-bridge"),
             target.visible && target.face_editable,
             LayerContextAction::BridgeSplit,
         ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
+        (
             AppIcon::Repair,
             crate::i18n::message_id!("layer-menu-repair"),
             target.face_editable,
             LayerContextAction::RepairMesh,
         ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
+        (
             AppIcon::FlipNormals,
             crate::i18n::message_id!("layer-menu-flip-normals"),
             target.face_editable,
             LayerContextAction::InvertNormals,
         ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
+        (
             AppIcon::Export,
             crate::i18n::message_id!("layer-menu-export"),
             target.can_export,
             LayerContextAction::ExportLayer,
         ),
-        context_request,
-        locale,
-    );
+    ] {
+        layer_menu_button(
+            ui,
+            target,
+            MenuButton::new(icon, key, enabled, action),
+            context_request,
+            locale,
+        );
+    }
 }
 
 /// The occlusal contact reading, placed before the destructive entries.
@@ -467,7 +446,11 @@ fn menu_item_state(
 
     let painter = ui.painter();
     if hovered {
-        painter.rect_filled(rect, CELL_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12));
+        painter.rect_filled(
+            rect,
+            RADIUS_CELL,
+            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12),
+        );
     }
     let icon_center = egui::pos2(rect.left() + PAD_L + GUTTER * 0.5, rect.center().y);
     let icon_rect = egui::Rect::from_center_size(icon_center, egui::vec2(ICON, ICON));
@@ -505,6 +488,7 @@ fn menu_title(ui: &mut egui::Ui, label: &str) {
     ui.label(egui::RichText::new(title).weak().size(10.5));
 }
 
+/// Final component of `label`; `label` unchanged when it ends in a separator.
 fn menu_title_name(label: &str) -> &str {
     label
         .rsplit(['/', '\\'])
@@ -514,7 +498,8 @@ fn menu_title_name(label: &str) -> &str {
 }
 
 /// Middle-elide `text` to fit `max_width` px, keeping a prefix and a suffix joined
-/// by '…'. The tail gets the extra character, so an extension stays visible.
+/// by '…'. The tail gets the extra character, so an extension stays visible; an
+/// input of at most two characters is returned unchanged and '…' is the fallback.
 fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
     const ELLIPSIS: char = '…';
     if measure(text) <= max_width {
@@ -532,7 +517,7 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
         let tail: String = chars[n - back..].iter().collect();
         format!("{head}{ELLIPSIS}{tail}")
     };
-    // Width grows monotonically with `keep`, so a binary search is exact.
+    // Width never shrinks as keep grows; the search stops at the widest fit.
     let mut lo = 0usize;
     let mut hi = n - 1;
     let mut best = 0usize;

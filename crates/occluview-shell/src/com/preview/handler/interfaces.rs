@@ -1,8 +1,5 @@
-//! COM interface implementations for `PreviewHandler`: the preview lifecycle,
-//! window parenting, site, the three `IInitializeWith*` sources, and the
-//! class factory.
-//!
-//! The handler state and rendering live in the parent module.
+//! COM interfaces for `PreviewHandler`: preview lifecycle, window parenting, site,
+//! `IInitializeWith*` sources and the class factory. State lives in the parent module.
 
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
@@ -39,12 +36,13 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 if hwnd.0.is_null() {
                     return Err(e_fail());
                 }
-                let previous_parent = self.this.parent_hwnd.replace(hwnd);
+                let previous_parent = self.this.parent_hwnd.get();
                 let preview = self.this.preview_hwnd.get();
                 if !preview.0.is_null() && previous_parent != hwnd {
                     // SAFETY: `preview` is our live child preview window.
                     let _ = unsafe { SetParent(preview, Some(hwnd))? };
                 }
+                self.this.parent_hwnd.set(hwnd);
                 // SAFETY: `prc` is a caller-owned RECT pointer valid for this call.
                 *self.this.rect.borrow_mut() = unsafe { *prc };
                 self.this.resize_preview_window()?;
@@ -166,7 +164,12 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
             "IObjectWithSite::GetSite",
             || Err(e_fail()),
             || {
-                if riid.is_null() || ppvsite.is_null() {
+                if ppvsite.is_null() {
+                    return Err(e_pointer());
+                }
+                // SAFETY: ppvsite is a checked non-null out-parameter owned by the caller.
+                unsafe { *ppvsite = std::ptr::null_mut() };
+                if riid.is_null() {
                     return Err(e_pointer());
                 }
                 // End the borrow before calling the external site, which can reenter.
@@ -222,8 +225,7 @@ impl IInitializeWithFile_Impl for PreviewHandler_Impl {
                 if pszfilepath.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide
-                // string valid for this call; `OsString` keeps every code unit.
+                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide string.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())
@@ -242,6 +244,9 @@ impl IInitializeWithItem_Impl for PreviewHandler_Impl {
                 let item = psi.ok()?;
                 // SAFETY: `GetDisplayName(SIGDN_FILESYSPATH)` returns a CoTaskMem path.
                 let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
+                if path_ptr.is_null() {
+                    return Err(e_fail());
+                }
                 // SAFETY: GetDisplayName returned a live NUL-terminated path; copy it.
                 let path = std::ffi::OsString::from_wide(unsafe { path_ptr.as_wide() });
                 // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
@@ -273,6 +278,9 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                 }
                 // SAFETY: ppvobject is a checked non-null out-param owned by the caller.
                 unsafe { *ppvobject = std::ptr::null_mut() };
+                if riid.is_null() {
+                    return Err(e_pointer());
+                }
                 if !punkouter.is_null() {
                     return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
                 }

@@ -1,13 +1,15 @@
 //! Sensitivity and hidden-displacement tests on surfaces with known free directions.
-#![allow(clippy::expect_used)]
+#![expect(
+    clippy::expect_used,
+    reason = "fixture setup aborts the test when a summary is missing"
+)]
 
 use glam::{DMat3, DQuat, DVec3};
 
+use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
+
 use super::{observability, NEGLIGIBLE_SENSITIVITY};
-use crate::{
-    deviation, deviation_stats, CancelFlag, DeviationSettings, Observability, Orientation, Rigid,
-    Soup, SurfaceIndex,
-};
+use crate::{deviation, deviation_stats, DeviationSettings, Observability, Orientation, Rigid};
 
 fn settings() -> DeviationSettings {
     DeviationSettings {
@@ -226,6 +228,15 @@ fn a_non_finite_reported_rms_has_an_unbounded_hidden_displacement() {
 }
 
 #[test]
+fn a_negative_reported_rms_has_an_unbounded_hidden_displacement() {
+    let (positions, indices) = sphere(5.0, 120, 60, 0.6);
+    let seen = measure(&positions, &indices, Rigid::IDENTITY);
+    assert!(seen.worst_sensitivity() > 0.1);
+    let bound = seen.hidden_displacement_mm(1.0);
+    assert_eq!(seen.hidden_displacement_mm(-bound), f64::INFINITY);
+}
+
+#[test]
 fn nothing_in_reach_reports_no_sensitivity_rather_than_a_made_up_one() {
     let (positions, indices) = sphere(5.0, 48, 24, 0.4);
     let mesh = soup(&positions, &indices);
@@ -272,6 +283,33 @@ fn sensitivity_samples_count_only_the_measured_overlap() {
     assert!(usize::try_from(measured).unwrap() < mesh.vertex_count());
     let seen = observability(mesh, &index, pose, &settings(), &cancel).unwrap();
     assert_eq!(seen.samples, measured);
+}
+
+#[test]
+fn an_all_excluded_mesh_has_no_observability() {
+    let (positions, indices) = plane(20.0, 12);
+    let mask = vec![crate::EXCLUDED; positions.len() / 3];
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let masked = Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: Some(&mask),
+    };
+    assert!(
+        observability(
+            soup(&positions, &indices),
+            &index,
+            Rigid::IDENTITY,
+            &settings(),
+            &CancelFlag::new()
+        )
+        .is_some(),
+        "the same plane without a mask is observable"
+    );
+    assert!(
+        observability(masked, &index, Rigid::IDENTITY, &settings(), &CancelFlag::new()).is_none(),
+        "excluded vertices must not contribute samples"
+    );
 }
 
 #[test]
@@ -374,7 +412,10 @@ fn rms_displacement(positions: &[f32], pose: Rigid) -> f64 {
         squares += (pose.apply(local) - local).length_squared();
         count += 1;
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "test grid indices and coordinates are small integers"
+    )]
     let total = count.max(1) as f64;
     (squares / total).sqrt()
 }
@@ -399,9 +440,15 @@ fn plane(size: f32, steps: usize) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for row in 0..steps {
         for col in 0..steps {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "test grid indices and coordinates are small integers"
+            )]
             let x = col as f32 / (steps - 1) as f32 * size - size * 0.5;
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "test grid indices and coordinates are small integers"
+            )]
             let y = row as f32 / (steps - 1) as f32 * size - size * 0.5;
             positions.extend_from_slice(&[x, y, 0.0]);
         }
@@ -412,10 +459,16 @@ fn plane(size: f32, steps: usize) -> (Vec<f32>, Vec<u32>) {
 fn cylinder(radius: f32, length: f32, around: usize, along: usize) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for ring in 0..along {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "test grid indices and coordinates are small integers"
+        )]
         let z = ring as f32 / (along - 1) as f32 * length - length * 0.5;
         for step in 0..around {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "test grid indices and coordinates are small integers"
+            )]
             let angle = step as f32 / around as f32 * std::f32::consts::TAU;
             positions.extend_from_slice(&[radius * angle.cos(), radius * angle.sin(), z]);
         }
@@ -427,10 +480,16 @@ fn cylinder(radius: f32, length: f32, around: usize, along: usize) -> (Vec<f32>,
 fn sphere(radius: f32, around: usize, down: usize, texture: f32) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for ring in 0..down {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "test grid indices and coordinates are small integers"
+        )]
         let polar = ring as f32 / (down - 1) as f32 * std::f32::consts::PI;
         for step in 0..around {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "test grid indices and coordinates are small integers"
+            )]
             let azimuth = step as f32 / around as f32 * std::f32::consts::TAU;
             let bumped = radius + texture * (3.0 * azimuth).sin() * (4.0 * polar).sin();
             positions.extend_from_slice(&[

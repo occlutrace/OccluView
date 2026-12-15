@@ -12,8 +12,7 @@ use super::material::default_mesh_tint;
 /// What a layer's per-vertex RGBA overlay means.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayKind {
-    /// A measured color map: vertex colors replace the material and the tint
-    /// is skipped; layer opacity still applies.
+    /// A measured color map: replaces the material and skips the tint.
     #[default]
     Measured,
     /// Paint over the material: RGB is color, alpha is weight.
@@ -27,8 +26,7 @@ struct MeshOverlay {
 }
 
 /// A mesh layer with its display state and import provenance.
-// Five display toggles, not a state machine; `show_texture` also requires
-// `show_vertex_colors`.
+// Display toggles, not a state machine; `show_texture` needs `show_vertex_colors`.
 #[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct SceneMesh {
@@ -39,8 +37,7 @@ pub struct SceneMesh {
     pub transform: Affine3A,
     /// RGBA multiplier applied to the layer's base color; not clamped.
     pub tint: [f32; 4],
-    /// Alpha multiplier; [`SceneMesh::with_opacity`] clamps to `0..=1`, direct
-    /// writes do not.
+    /// Alpha multiplier; direct writes are not clamped.
     pub opacity: f32,
     /// Whether the layer is drawn.
     pub visible: bool,
@@ -50,18 +47,17 @@ pub struct SceneMesh {
     pub show_orientation: bool,
     /// Whether vertex colors and textures may replace the neutral material.
     pub show_vertex_colors: bool,
-    /// Sample the attached texture when the layer has one and
-    /// `show_vertex_colors` is set.
+    /// Sample the attached texture when `show_vertex_colors` is set.
     pub show_texture: bool,
     overlay: Option<MeshOverlay>,
     source_layer_id: Option<SceneMeshId>,
-    /// Declared units and the scale applied to reach millimeters.
     import_units: UnitInterpretation,
     import_bbox: Option<Aabb>,
 }
 
 impl SceneMesh {
-    /// Creates a layer with a new id and default display settings.
+    /// Create a layer with a new id and default display settings; tint follows the
+    /// mesh color data and texture display starts on when the mesh carries a texture.
     #[inline]
     #[must_use]
     pub fn new(mesh: impl Into<Arc<Mesh>>) -> Self {
@@ -116,21 +112,17 @@ impl SceneMesh {
         self
     }
 
-    /// Confirm an explicit source unit and rescale the placement to match.
-    ///
-    /// On success the transform gains a uniform factor to millimeters,
-    /// `import_units` records the new scale and
-    /// [`UnitConfidence::ConfirmedByOperator`], and `true` is returned. Returns
-    /// `false` and leaves the layer untouched when the layer is `Certain` or
-    /// assumed unitless, `interpreted` is `Unitless`, an operator-confirmed layer
-    /// is asked for its current scale, the stored scale is not finite and
-    /// positive, or the rescaled transform or bounds are not finite. Undo history
-    /// must hold the layer before the call.
+    /// Confirm an explicit source unit for an `Ambiguous` or operator-confirmed layer,
+    /// rescale the placement and record the new scale. Returns `false` for an assumed
+    /// or certain layer, a unitless request, a stored scale that is not positive and
+    /// finite, a repeated operator-confirmed scale, or a rescaled transform or bound
+    /// that is not finite; a `false` result leaves the layer untouched.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
-        if !matches!(self.import_units.confidence,
-            UnitConfidence::Ambiguous | UnitConfidence::ConfirmedByOperator)
-        {
+        if !matches!(
+            self.import_units.confidence,
+            UnitConfidence::Ambiguous | UnitConfidence::ConfirmedByOperator
+        ) {
             return false;
         }
         let Some(scale_to_mm) = interpreted.millimeters_per_unit() else {
@@ -150,7 +142,6 @@ impl SceneMesh {
         if !transform.is_finite() {
             return false;
         }
-        // A finite transform can still overflow the scaled bounds.
         if !self.mesh.vertices().is_empty() {
             let bounds = self.mesh.bbox();
             for x in [bounds.min.x, bounds.max.x] {
@@ -169,7 +160,8 @@ impl SceneMesh {
         true
     }
 
-    /// Replace the overlay colors, or clear them when `colors` is `None`.
+    /// Replace the overlay colors and semantics, or clear both when `colors` is `None`.
+    /// A present buffer is indexed by mesh vertex; its length is not checked here.
     #[inline]
     pub fn set_overlay(&mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) {
         self.overlay = colors.map(|colors| MeshOverlay { kind, colors });
@@ -283,8 +275,7 @@ impl SceneMesh {
         self
     }
 
-    /// Set whether the attached texture is sampled; the shader ignores it
-    /// while `show_vertex_colors` is off.
+    /// Set whether the attached texture is sampled.
     #[inline]
     #[must_use]
     pub fn with_show_texture(mut self, show_texture: bool) -> Self {
@@ -292,8 +283,7 @@ impl SceneMesh {
         self
     }
 
-    /// Return a copy with new geometry, keeping the layer id; the overlay is
-    /// dropped.
+    /// Return a copy with new geometry, keeping the layer id; the overlay is dropped.
     #[inline]
     #[must_use]
     pub fn with_mesh(&self, mesh: impl Into<Arc<Mesh>>) -> Self {

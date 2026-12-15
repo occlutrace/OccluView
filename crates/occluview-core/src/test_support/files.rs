@@ -1,4 +1,4 @@
-/// JSON and BIN chunks of the shared one-triangle GLB fixture.
+/// JSON and BIN payloads of the shared one-triangle GLB fixture, without GLB chunk headers or padding.
 pub fn minimal_triangle_glb_chunks() -> (&'static [u8], Vec<u8>) {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],
@@ -47,7 +47,7 @@ pub fn binary_stl(triangles: &[[f32; 12]]) -> Vec<u8> {
 
 /// Binary STL with a caller-supplied 80-byte header and a little-endian triangle count.
 // The count field is a u32; fixtures stay far below `u32::MAX`.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 pub fn binary_stl_with_header(header: &[u8; 80], triangles: &[[f32; 12]]) -> Vec<u8> {
     let mut out = Vec::with_capacity(84 + triangles.len() * 50);
     out.extend_from_slice(header);

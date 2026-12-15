@@ -1,19 +1,21 @@
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
 use anyhow::{Context, Result, anyhow};
+
 use occluview_core::{SourceUnit, UnitInterpretation};
 use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{read_file_loaded, read_files};
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
 
 use crate::print_usage;
 
 /// `info <file> [file...]`: print mesh statistics and, for several files, a scene bbox.
 pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
     let arguments: Vec<OsString> = args.collect();
-    if arguments
-        .iter()
-        .any(|arg| matches!(arg.to_str(), Some("-h" | "--help")))
-    {
+    if matches!(
+        arguments.first().and_then(|arg| arg.to_str()),
+        Some("-h" | "--help")
+    ) {
         print_usage();
         return Ok(());
     }

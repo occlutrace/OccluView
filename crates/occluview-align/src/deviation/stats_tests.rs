@@ -1,6 +1,8 @@
 //! Deviation statistics tests.
 #![allow(clippy::expect_used)]
 
+use occluview_geometry::surface::Soup;
+
 use super::test_support::{
     all_measured, lifted, many_positions, map_of, offset_profile_grid, settings,
 };
@@ -8,7 +10,7 @@ use super::{
     deviation_colors, deviation_stats, DeviationMap, RampSettings, Validity, MIN_MEASURED,
     NO_DATA_COLOR,
 };
-use crate::{display_map, Soup};
+use crate::display_map;
 
 #[test]
 fn statistics_count_only_measured_vertices() {
@@ -223,4 +225,32 @@ fn the_95th_percentile_is_the_nearest_rank_of_absolute_deviation() {
     let summary = deviation_stats(&map, 0.1).summary.unwrap();
     assert!((summary.p95 - 38.0).abs() < 1e-6, "{summary:?}");
     assert!((summary.max_abs - 40.0).abs() < 1e-6, "{summary:?}");
+}
+
+#[test]
+fn the_95th_percentile_rounds_the_rank_up() {
+    let map = DeviationMap {
+        signed_mm: (1_u8..=32).map(f32::from).collect(),
+        validity: vec![Validity::Measured; 32],
+    };
+    let summary = deviation_stats(&map, 0.1).summary.unwrap();
+    assert!((summary.p95 - 31.0).abs() < 1e-6, "{summary:?}");
+}
+
+#[test]
+fn within_tolerance_counts_magnitudes_at_the_tolerance_boundary() {
+    let map = DeviationMap {
+        signed_mm: (0..32)
+            .map(|slot| if slot % 2 == 0 { 0.25 } else { -0.25 })
+            .collect(),
+        validity: vec![Validity::Measured; 32],
+    };
+    assert_eq!(
+        deviation_stats(&map, 0.25).summary.unwrap().within_tolerance,
+        1.0
+    );
+    assert_eq!(
+        deviation_stats(&map, 0.249_999).summary.unwrap().within_tolerance,
+        0.0
+    );
 }

@@ -28,9 +28,7 @@ fn update_field(hasher: &mut Sha256, bytes: &[u8]) {
 /// Case ID, corpus-relative path, and file SHA-256, in that order.
 pub(super) type SourceRecord = (String, String, [u8; 32]);
 
-/// Receipt digest over the manifest hash and each source record in manifest order.
-/// `scripts/write-private-acceptance-receipt.py` rebuilds it from the same domain
-/// tag, field order and length prefixes, so both encodings must stay identical.
+/// Receipt digest over the manifest hash and each source record, in manifest order.
 pub(super) fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -> String {
     let mut hasher = Sha256::new();
     update_field(&mut hasher, b"occluview-private-acceptance-corpus-v1");
@@ -43,7 +41,7 @@ pub(super) fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -
     hex_digest(&hasher.finalize())
 }
 
-/// Receipt document shared by the progress and final writes.
+/// Receipt document with the manifest digest, optional corpus digest, pass flag and case rows.
 pub(super) fn receipt_document(
     manifest_sha: &[u8; 32],
     corpus_sha: Option<&str>,
@@ -59,8 +57,7 @@ pub(super) fn receipt_document(
     })
 }
 
-/// Write the partial receipt after one case: no corpus digest and
-/// `all_passed` false until the run completes.
+/// Write the progress receipt after one case: no corpus digest and `all_passed` false.
 pub(super) fn write_progress(path: &Path, manifest_sha: &[u8; 32], cases: &[CaseResult]) {
     let document = receipt_document(manifest_sha, None, false, cases);
     let bytes = serde_json::to_vec_pretty(&document).expect("acceptance results serialize");

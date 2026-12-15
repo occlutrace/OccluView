@@ -2,14 +2,13 @@
 
 use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Vec3};
 
-/// Largest accepted deviation of an axis length from 1 and of an axis pair's dot
-/// product from 0.
+/// Largest accepted axis length error and pairwise axis dot-product magnitude.
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 
 /// A rotation followed by a translation in millimeters; no scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rigid {
-    /// Unit quaternion.
+    /// Rotation quaternion; unit for finite nonzero input to `Rigid::new` and for `IDENTITY`.
     pub rotation: DQuat,
     /// In millimeters.
     pub translation: DVec3,
@@ -29,9 +28,7 @@ impl Rigid {
     };
 
     /// Build a pose from a quaternion and a translation in millimeters.
-    ///
-    /// The quaternion is normalized. A zero or non-finite quaternion is not
-    /// rejected here; check [`Rigid::is_finite`] before use.
+    /// The quaternion is normalized; a zero or non-finite one is not rejected here.
     #[must_use]
     pub fn new(rotation: DQuat, translation: DVec3) -> Self {
         Self {
@@ -78,9 +75,7 @@ impl Rigid {
             && self.rotation.w.is_finite()
     }
 
-    /// Single-precision transform for the renderer and scene graph; components are
-    /// rounded to `f32` and the rotation renormalized. A non-finite pose stays
-    /// non-finite.
+    /// Convert to a single-precision `Affine3A`; rotation renormalized in f32, translation cast.
     #[must_use]
     #[allow(clippy::cast_possible_truncation)]
     pub fn to_affine(&self) -> Affine3A {
@@ -95,10 +90,7 @@ impl Rigid {
     }
 
     /// Read a pose back from a scene transform.
-    ///
-    /// Returns `None` for a left-handed basis (a mirror), an axis whose length
-    /// differs from 1 or whose dot product with another axis exceeds the
-    /// orthonormal tolerance above, or a non-finite value.
+    /// Returns `None` for a mirror, a non-orthonormal basis, or a non-finite value.
     #[must_use]
     pub fn from_affine(transform: &Affine3A) -> Option<Self> {
         let basis: Mat3 = transform.matrix3.into();
@@ -234,5 +226,20 @@ mod tests {
     fn a_non_finite_pose_is_reported() {
         let broken = Rigid::new(DQuat::IDENTITY, DVec3::new(f64::NAN, 0.0, 0.0));
         assert!(!broken.is_finite());
+    }
+
+    #[test]
+    fn a_non_finite_rotation_component_is_reported() {
+        for component in 0..4 {
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                let mut values = [0.0; 4];
+                values[component] = bad;
+                let broken = Rigid {
+                    rotation: DQuat::from_array(values),
+                    translation: DVec3::ZERO,
+                };
+                assert!(!broken.is_finite());
+            }
+        }
     }
 }

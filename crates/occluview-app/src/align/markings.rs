@@ -18,7 +18,6 @@ impl AlignSide {
     pub(crate) const BOTH: [Self; 2] = [Self::Moving, Self::Fixed];
 }
 
-/// Result of a whole-mesh command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MaskCommandOutcome {
     pub(crate) marked: usize,
@@ -30,7 +29,6 @@ pub(crate) enum MaskCommand {
     FitEverywhere,
     FitNowhere,
     InvertMarkings,
-    /// Keep only a disc of surface at each arrow end as the matching region.
     MarkAutomatic,
 }
 
@@ -89,7 +87,6 @@ pub(crate) struct MaskIdentity {
 struct SideMarkings {
     mask: Option<Arc<Vec<u8>>>,
     painted_on: Option<MaskIdentity>,
-    /// Count of `EXCLUDED` bytes, kept in step with `mask`.
     marked: usize,
     touched: Vec<u32>,
 }
@@ -125,7 +122,7 @@ impl SideMarkings {
 pub(crate) struct Markings {
     moving: SideMarkings,
     fixed: SideMarkings,
-    /// Bumped on every change; caches key on this, not on mask contents.
+    /// Bumped on every change; caches key on this.
     revision: u64,
     stroke_open: bool,
 }
@@ -157,6 +154,7 @@ impl Markings {
         self.revision
     }
 
+    /// Vertices the last dab changed, in ascending order; a whole-mesh command empties it.
     pub(crate) fn touched(&self, side: AlignSide) -> &[u32] {
         &self.side(side).touched
     }
@@ -165,7 +163,7 @@ impl Markings {
         std::mem::take(&mut self.stroke_open)
     }
 
-    pub(crate) fn any(&self) -> bool {
+    pub(crate) fn has_any_mask(&self) -> bool {
         self.moving.mask.is_some() || self.fixed.mask.is_some()
     }
 
@@ -179,7 +177,6 @@ impl Markings {
         let mut touched = std::mem::take(&mut self.side_mut(side).touched);
         let mut owned = self.side_mut(side).take_for_edit(mesh.identity());
         touched.clear();
-        // The dab holds the only reference, so Arc::make_mut edits in place.
         let changed = apply_brush(
             Arc::make_mut(&mut owned).as_mut_slice(),
             mesh.positions,
@@ -195,14 +192,13 @@ impl Markings {
         };
         state.mask = Some(owned);
         state.touched = touched;
-        self.stroke_open = true;
         if changed > 0 {
+            self.stroke_open = true;
             self.revision = self.revision.wrapping_add(1);
         }
         changed
     }
 
-    /// Run one whole-mesh command on one side; `None` if nothing to act on.
     pub(crate) fn apply_command(
         &mut self,
         side: AlignSide,
@@ -236,8 +232,7 @@ impl Markings {
                 // The mask stores what is ignored, so mark everything then clear the discs.
                 set_all(mask, true);
                 let mut cleared = 0usize;
-                let mut touched = std::mem::take(&mut self.side_mut(side).touched);
-                touched.clear();
+                let mut re_included = Vec::new();
                 for center in keep.centres {
                     cleared += apply_brush(
                         mask,
@@ -248,16 +243,16 @@ impl Markings {
                             radius_mm: keep.radius_mm,
                             erase: true,
                         },
-                        &mut touched,
+                        &mut re_included,
                     );
                 }
-                self.side_mut(side).touched = touched;
                 mesh.vertex_count - cleared
             }
         };
         let state = self.side_mut(side);
         state.marked = marked;
         state.mask = Some(owned);
+        state.touched.clear();
         self.revision = self.revision.wrapping_add(1);
         Some(MaskCommandOutcome {
             marked,
@@ -266,7 +261,7 @@ impl Markings {
     }
 
     pub(crate) fn swap_sides(&mut self) -> bool {
-        if !self.any() {
+        if !self.has_any_mask() {
             return false;
         }
         std::mem::swap(&mut self.moving, &mut self.fixed);
@@ -274,9 +269,8 @@ impl Markings {
         true
     }
 
-    /// Drop every marking; bumps the revision only if there was one.
     pub(crate) fn clear(&mut self) -> bool {
-        if !self.any() {
+        if !self.has_any_mask() {
             self.stroke_open = false;
             return false;
         }

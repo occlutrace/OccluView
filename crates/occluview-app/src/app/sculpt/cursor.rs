@@ -1,5 +1,4 @@
-//! Painting the sculpt cursor: pose, color, orientation and tool uniform.
-//! The pose follows the pointer hit and clears on a miss.
+//! Sculpt cursor painting: pose, color, orientation and tool uniform.
 
 use eframe::egui;
 use glam::{DVec3, Mat4, Quat, Vec3};
@@ -122,7 +121,6 @@ impl SceneContext<'_> {
         self.publish_cursor_tool(ui, kind, hit, normal);
     }
 
-    /// Build and publish the tool uniform for one resolved cursor pose.
     fn publish_cursor_tool(
         &self,
         ui: &egui::Ui,
@@ -239,16 +237,12 @@ impl SceneContext<'_> {
     }
 }
 
-/// Seconds over which height, color and action ease toward a new brush state.
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
 
-/// Opacity of the tool body before the shader applies its Fresnel rim and axial fade.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
-/// Hover-side wall priming: at most this many uncached wall groups per hover pose.
 const HOVER_WALL_PRIME_BUDGET: usize = 128;
 
-/// Tool origin offset along the surface normal, in millimeters, clear of the painted surface.
 const SCULPT_TOOL_LIFT_MM: f32 = 0.02;
 
 fn surface_pose_id(scene_key: SceneKey) -> egui::Id {
@@ -259,8 +253,6 @@ fn axis_pose_id(scene_key: SceneKey) -> egui::Id {
     egui::Id::new(("sculpt-cursor-axis", scene_key))
 }
 
-/// Blend the washed body color toward the full mode color by the square root of
-/// `strength`, clamped to `0.0..=1.0`.
 fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
     let low = sculpt_cursor_linear_rgba(color);
     let high = egui::Rgba::from(color).to_array();

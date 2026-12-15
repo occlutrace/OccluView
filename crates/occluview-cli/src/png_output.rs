@@ -1,17 +1,18 @@
-//! Atomic PNG publication for the thumbnail command: write a temporary
-//! sibling, sync it, then link or replace the destination.
+//! Atomic PNG publication: write a temporary sibling, sync it, then link or replace it.
 
-use anyhow::{Result, anyhow};
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::export;
+use anyhow::{Result, anyhow};
 
+use crate::output_path;
+
+/// Require a `png` extension after collapsing a repeated final extension.
 pub(crate) fn normalize_path(path: PathBuf) -> Result<PathBuf> {
-    let path = export::normalize_output_path(path);
+    let path = output_path::normalize_output_path(path);
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
         return Err(anyhow!("thumbnail output must end in .png"));
     };
@@ -30,7 +31,6 @@ pub(crate) fn write_atomically(
     image: &image::RgbaImage,
     overwrite: bool,
 ) -> Result<()> {
-    // Follow symlinks so the linked file receives the image.
     let destination = if overwrite {
         occluview_formats::resolve_overwrite_destination(path)?
     } else {
@@ -46,6 +46,12 @@ pub(crate) fn write_atomically(
         .unwrap_or_else(|| OsStr::new("thumbnail.png"));
     let (temporary, file) = reserve_temp(parent, file_name)?;
     let result = (|| -> Result<()> {
+        #[cfg(unix)]
+        if overwrite {
+            if let Ok(metadata) = std::fs::metadata(path) {
+                file.set_permissions(metadata.permissions())?;
+            }
+        }
         let mut writer = BufWriter::new(file);
         image.write_to(&mut writer, image::ImageFormat::Png)?;
         writer.flush()?;
@@ -78,10 +84,12 @@ pub(crate) fn write_atomically(
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
 fn reserve_temp(parent: &Path, file_name: &OsStr) -> Result<(PathBuf, File)> {
+    let file_name = file_name.to_string_lossy();
+    let file_name: String = file_name.chars().take(48).collect();
     for _ in 0..16 {
         let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
         let mut temporary_name = OsString::from(".");
-        temporary_name.push(file_name);
+        temporary_name.push(file_name.as_str());
         temporary_name.push(format!(".occluview-{id}.tmp.png"));
         let temporary = parent.join(temporary_name);
         match OpenOptions::new()
@@ -106,8 +114,7 @@ mod replace_file {
     }
 }
 
-// Windows `rename` replaces a file but cannot request a write-through move;
-// the FFI below sets `MOVEFILE_WRITE_THROUGH`.
+// Windows `rename` cannot request a write-through move; the FFI below sets it.
 #[cfg(windows)]
 mod replace_file {
     #![allow(unsafe_code)]
@@ -130,8 +137,7 @@ mod replace_file {
             .encode_wide()
             .chain(std::iter::once(0))
             .collect();
-        // SAFETY: both paths are NUL-terminated wide strings that outlive the
-        // call, and `MoveFileExW` only reads them.
+        // SAFETY: both paths are NUL-terminated wide strings that outlive the call.
         unsafe {
             MoveFileExW(
                 PCWSTR(temporary.as_ptr()),
@@ -143,27 +149,33 @@ mod replace_file {
     }
 }
 
-/// Output name when none was given. An occupied `<scan>.png` is stepped aside;
-/// only an explicit `-o` replaces a file.
+fn path_is_occupied(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// Output name when none was given; an occupied `<scan>.png` is stepped aside.
 pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
     let mut path = file.to_path_buf();
     path.set_extension("png");
-    path = export::normalize_output_path(path);
-    if !path.exists() {
+    path = output_path::normalize_output_path(path);
+    if !path_is_occupied(&path) {
         return Ok(path);
     }
-    let stem = path.file_stem().map_or_else(
-        || "thumbnail".to_string(),
-        |stem| stem.to_string_lossy().into_owned(),
-    );
+    let stem = path
+        .file_stem()
+        .map_or_else(|| OsString::from("thumbnail"), OsStr::to_os_string);
     let mut candidate = path.clone();
-    candidate.set_file_name(format!("{stem}-thumb.png"));
-    if !candidate.exists() {
+    let mut name = stem.clone();
+    name.push("-thumb.png");
+    candidate.set_file_name(name);
+    if !path_is_occupied(&candidate) {
         return Ok(candidate);
     }
     for index in 2..1000u32 {
-        candidate.set_file_name(format!("{stem}-thumb-{index}.png"));
-        if !candidate.exists() {
+        let mut name = stem.clone();
+        name.push(format!("-thumb-{index}.png"));
+        candidate.set_file_name(name);
+        if !path_is_occupied(&candidate) {
             return Ok(candidate);
         }
     }

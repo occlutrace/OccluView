@@ -1,6 +1,5 @@
-//! Display formatting for contact magnitudes: whole micrometers below 0.9995 mm,
-//! two decimals at or above it, four decimals in inches, and the unit's
-//! placeholder for a non-finite value.
+//! Readout formatting for contact magnitudes: the micrometer and millimeter
+//! thresholds, inch conversion, and placeholders for missing values.
 
 use occluview_contact::{format_contact_value, format_contact_value_in, ContactLengthUnit};
 

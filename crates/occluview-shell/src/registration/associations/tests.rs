@@ -1,22 +1,12 @@
 use super::{
     format_file_type_name, format_icon_value, format_legacy_progid, format_open_command,
-    format_progid, is_occluview_default_icon_value, system_file_association_shell_ex_key,
-    utf16_to_string, THUMBNAIL_PROVIDER_CATEGORY,
+    format_progid, is_occluview_default_icon_value, is_registered_icon_value,
+    system_file_association_shell_ex_key, utf16_to_string, THUMBNAIL_PROVIDER_CATEGORY,
 };
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::fs;
 use windows::core::HSTRING;
 
-fn unique_temp_dir(name: &str) -> PathBuf {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system clock should be after unix epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!("occluview-{name}-{}-{stamp}", std::process::id()))
-}
+use crate::registration::test_support::unique_temp_dir;
 
 #[test]
 fn format_icon_value_prefers_sibling_icon_when_present() {
@@ -119,6 +109,29 @@ fn default_icon_cleanup_matches_occluview_icon_with_an_explicit_index() {
     assert!(!is_occluview_default_icon_value(&HSTRING::from(
         r"C:\Program Files\OtherApp\occluview-3d.ico,0"
     )));
+}
+
+#[test]
+fn default_icon_cleanup_matches_the_registered_icon_in_a_renamed_folder() {
+    let dll = HSTRING::from(r"D:\Apps\MeshViewer\occluview_shell.dll");
+    for owned in [
+        r"D:\Apps\MeshViewer\occluview-3d.ico",
+        r"D:\Apps\MeshViewer\occluview-3d.ico,0",
+        r"D:\Apps\MeshViewer\occluview.exe",
+        r"D:\Apps\MeshViewer\occluview.exe,0",
+    ] {
+        assert!(
+            is_registered_icon_value(&HSTRING::from(owned), &dll),
+            "the install's own icon value must be removed on uninstall: {owned}"
+        );
+    }
+    assert!(
+        !is_registered_icon_value(
+            &HSTRING::from(r"D:\Apps\OtherViewer\occluview-3d.ico"),
+            &dll
+        ),
+        "another folder's icon value must survive uninstall"
+    );
 }
 
 #[test]

@@ -19,9 +19,10 @@ lowercase hexadecimal characters. Generate IDs independently of scan names,
 patient identifiers, dates, or other case metadata. IDs must be unique.
 
 Each case declares `moving` and `fixed` assets. An asset has a corpus-relative
-`file` and an explicit positive `scale_to_mm`. Paths cannot be absolute, use
-parent traversal, contain symlinks, or resolve outside the corpus. The scale is
-an explicit corpus-owner decision; the harness applies it to every vertex and
+`file` and an explicit positive `scale_to_mm`. Paths cannot be empty or
+absolute, contain a backslash or colon, use a current-directory or parent
+component, contain symlinks, or resolve outside the corpus. The scale is an
+explicit corpus-owner decision; the harness applies it to every vertex and
 never infers units from the scene size. The production format reader
 parses each file from the same owned byte buffer whose SHA-256 contributes to
 the receipt.
@@ -46,15 +47,15 @@ per case; the manifest has no acceptance defaults.
   bounds must come from an independent reference for that case. Choose bounds
   for the intended use; do not copy solver-internal confidence cutoffs or
   invent clinical limits.
-- `not_verified`: provide a confidence ceiling below `verified` and the exact
-  expected evidence reason for the selected first-ranked candidate. Every
+- `not_verified`: provide a confidence ceiling below `verified` and a required
+  evidence reason for the selected first-ranked candidate. Every
   returned candidate must stay at or below the confidence ceiling; a verified
   alternative anywhere in the candidate list fails the case. This checks a
   counterexample where the solver must not claim verification. It does not
   mean the parser rejects the file or that the application has
   accepted/rejected an operator action.
 
-The exact keys are `truth.rotation_xyzw`, `truth.translation_mm`,
+The pose keys are `truth.rotation_xyzw`, `truth.translation_mm`,
 `transform_tolerance.rotation_deg`, `transform_tolerance.translation_mm`,
 `control_landmarks[].moving_mm`, `control_landmarks[].fixed_mm`, and
 `maximum_control_landmark_error_mm`; `quality` holds `minimum_confidence`,
@@ -83,17 +84,17 @@ measurements needed by a pose case, or a corpus change during execution fail
 closed. A receipt is written only after every manifest case ran and passed.
 
 The result path also receives a progress document after each case, with
-`all_passed: false` and no corpus digest; only the final write sets
-`all_passed: true`.
+`all_passed: false` and `corpus_sha256: null`; only the final write sets
+`all_passed: true` and writes the corpus digest.
 
-The receipt includes the exact Git SHA, clean/dirty state and a digest of the
-working-tree diff, Rust/Cargo versions, build profile/features, timestamps,
+The receipt includes the full Git commit SHA, clean/dirty state and a source
+fingerprint, Rust/Cargo versions, build profile/features, timestamps,
 manifest SHA-256, content-byte corpus SHA-256, executed case IDs, and measured
 numeric results. It contains no asset paths or patient names. Hashes identify
 bytes; they do not anonymize a corpus that someone already possesses. Keep the
 manifest and any mapping from random IDs to case files private.
 
-The source fingerprint includes the Git diff and untracked files. Regular
+The source fingerprint includes the tracked Git diff and untracked non-ignored files. Regular
 untracked files are read in bounded chunks; symlinks contribute their link text
 without reading the destination. A file that changes during the snapshot, or
 an unsupported file type, prevents a receipt. The receipt names this encoding

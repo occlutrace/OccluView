@@ -14,24 +14,19 @@ use crate::{
 /// Common surface cutoff in millimeters; a probe at or within it is common.
 pub(super) const COMMON_MM: f64 = 0.5;
 
-/// Common surface at or within this distance is seated, in mm.
+/// `SEATED_MM` is the seated cutoff in mm; `FACING` the smallest accepted facing cosine outside the coarse stage; `SIZE_PAIRS` the fewest matching pairs for a size trend.
 const SEATED_MM: f64 = 0.2;
 
-/// Least cosine between normals that face the same way.
 pub(super) const FACING: f64 = 0.5;
 
-/// Fewer pairs than this do not determine a size.
 const SIZE_PAIRS: usize = 200;
 
-/// Common regions this narrow hold no rotation.
+/// `MIN_RADIUS_MM` is the RMS radius in millimeters a hold or size trend must exceed; `WEAK_SHARE` is the share of the strongest eigenvalue at or below which directions are weak.
 const MIN_RADIUS_MM: f64 = 0.5;
 
-/// Directions at or below this share of the strongest are weak.
 const WEAK_SHARE: f64 = 1e-6;
 
-/// One probe's hit on the target: its work-frame position and the target's unit
-/// normal there, the surface distance in millimeters, the probe's area in square
-/// millimeters, and whether the probe seated the pose.
+/// One probe's hit on the target, with its work-frame position, distance, area and seating.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
     at: DVec3,
@@ -41,9 +36,7 @@ pub(super) struct Shared {
     trained: bool,
 }
 
-/// Areas in square millimeters read from one direction: queried, near, common
-/// and seated, the falloff-weighted score, occupied 1 mm cells, and the hits
-/// behind them.
+/// Areas in square millimeters read from one direction, with the hits behind them.
 #[derive(Default)]
 pub(super) struct Reading {
     queried: f64,
@@ -135,9 +128,7 @@ fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<Resi
     })
 }
 
-/// Twist-space information of the common region: eigenvalues ascending, the
-/// matching eigenvectors, the weak directions, and the area-weighted centroid in
-/// work-frame millimeters.
+/// Twist-space information of the common region: eigenvalues, eigenvectors, weak twists.
 pub(super) struct Hold {
     values: [f64; 6],
     vectors: [[f64; 6]; 6],
@@ -146,9 +137,7 @@ pub(super) struct Hold {
     pub centre: DVec3,
 }
 
-/// Information matrix of `shared` about its centroid, or `None` when the region
-/// has no area, its RMS radius is at most [`MIN_RADIUS_MM`], or the matrix is
-/// not finite.
+/// Information matrix of `shared` about its centroid; `None` when the region is degenerate.
 pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     let (mut centre, mut total) = (DVec3::ZERO, 0.);
     for s in shared {
@@ -198,8 +187,9 @@ pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     })
 }
 
-/// Share by which the moving surface must grow to fit the fixed surface near `pose`.
-/// `None` when the surface does not determine it.
+/// Signed relative size change of the moving surface that best fits the fixed
+/// surface near `pose`, as a share of its size; `None` with fewer than
+/// [`SIZE_PAIRS`] pairs, an RMS radius at or below [`MIN_RADIUS_MM`], or no solve.
 pub(super) fn size_trend<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -251,8 +241,9 @@ pub(super) fn size_trend<T: Target>(
     solve_symmetric(&matrix, &right).map(|found| found[6] / radius)
 }
 
-/// Largest drift in millimeters and turn in degrees when each eighth of the surface
-/// is left out of seating. Absent when a seating fails.
+/// Largest center drift in millimeters and largest turn in degrees when each
+/// non-empty eighth of the surface is left out of seating; `None` when a
+/// leave-out seating ends for another reason.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -260,6 +251,9 @@ pub(super) fn left_out_drift<T: Target>(
     centre: DVec3,
     schedule: &Schedule<'_>,
 ) -> Option<[f64; 2]> {
+    if probes.is_empty() {
+        return None;
+    }
     let part = |probe: &Probe| {
         let offset = pose.apply(probe.position) - centre;
         usize::from(offset.x >= 0.)
@@ -293,9 +287,8 @@ pub(super) fn left_out_drift<T: Target>(
     Some(drift)
 }
 
-/// Join both directions into the evidence of one pose; `areas` are the eligible
-/// areas in square mm, moving then fixed.
-/// Ratios stay unmeasured when either area is not positive.
+/// Join both directions into the evidence of one pose; `areas` are the eligible areas in
+/// square mm, moving then fixed. Ratios stay unmeasured when either area is not positive.
 pub(super) fn combine_readings(
     forward: &Reading,
     backward: &Reading,
@@ -464,6 +457,21 @@ mod tests {
         assert_eq!(
             evidence.overlap_smaller,
             Metric::Missing(MissingReason::NotEvaluated)
+        );
+    }
+
+    #[test]
+    fn an_empty_surface_has_no_leave_out_drift() {
+        let flat = sheet(10., |_, _| 0.);
+        let schedule = Schedule {
+            meet: SAME,
+            reaches: &[0.5],
+            rounds: 1,
+            stop: &|| None::<RefinementTermination>,
+        };
+        assert_eq!(
+            left_out_drift(&[], &flat, Rigid::IDENTITY, DVec3::ZERO, &schedule),
+            None
         );
     }
 }

@@ -1,11 +1,12 @@
-use anyhow::{Context, Result, anyhow};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::export;
-use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
+use anyhow::{Context, Result, anyhow};
 
-/// Parse `--limit-mm` as a finite, positive rim perimeter cap in millimeters.
+use crate::export;
+use crate::{output_path, take_file_or_usage, take_path_argument, take_utf8_argument};
+
+/// Parse `--limit-mm` as a finite positive rim perimeter cap in millimeters.
 pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
     let limit: f32 = arguments.parse().context("--limit-mm must be a number")?;
     if !limit.is_finite() || limit <= 0.0 {
@@ -14,9 +15,7 @@ pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
     Ok(limit)
 }
 
-/// `close-holes <file> -o out.stl [--limit-mm N]`: close holes over the whole
-/// mesh, write the repaired mesh in the output extension's format, and print the
-/// edit report. An existing output is replaced; a symlink at the output is followed.
+/// `close-holes <file> -o out.stl [--limit-mm N]`: close holes and rewrite the mesh, replacing an existing output.
 pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
     let Some(input) = take_file_or_usage(args, "close-holes")? else {
         return Ok(());
@@ -35,26 +34,26 @@ pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Resu
             None => return Err(anyhow!("unknown non-UTF-8 flag")),
         }
     }
-    let output = export::normalize_output_path(
+    let output = output_path::normalize_output_path(
         output.ok_or_else(|| anyhow!("close-holes: missing -o <output-path>"))?,
     );
 
     let (report, write_report) = export::close_holes_file(&input, &output, limit_mm)?;
     export::print_write_warnings(&write_report);
-    println!("File:              {}", input.display());
+    println!("File:               {}", input.display());
     println!(
-        "Input:             verts={} tris={}",
+        "Input:              verts={} tris={}",
         report.input_vertices, report.input_triangles
     );
     println!(
-        "Output:            verts={} tris={}",
+        "Output:             verts={} tris={}",
         report.output_vertices, report.output_triangles
     );
-    println!("Closed holes:      {}", report.filled_holes);
-    println!("Healed nicks:      {}", report.healed_rims);
-    println!("Skipped (border):  {}", report.skipped_border_rims);
+    println!("Closed holes:       {}", report.filled_holes);
+    println!("Healed nicks:       {}", report.healed_rims);
+    println!("Skipped (border):   {}", report.skipped_border_rims);
     println!("Skipped (oversize): {}", report.skipped_oversize_rims);
-    println!("Skipped (damaged): {}", report.skipped_damaged_rims);
-    println!("Wrote:             {}", output.display());
+    println!("Skipped (damaged):  {}", report.skipped_damaged_rims);
+    println!("Wrote:              {}", output.display());
     Ok(())
 }

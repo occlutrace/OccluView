@@ -25,6 +25,21 @@ fn absent_sidecar_means_auto_without_diagnostic() {
 }
 
 #[test]
+fn unreadable_sidecar_falls_back_to_auto_without_quarantine() {
+    let dir = unique_dir("unreadable");
+    std::fs::create_dir_all(dir.join(SIDECAR_FILE))
+        .expect("create a directory at the sidecar path");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::Unreadable));
+    assert!(
+        dir.join(SIDECAR_FILE).is_dir(),
+        "unreadable sidecar must not be renamed away"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn roundtrip_auto_and_explicit() {
     let dir = unique_dir("roundtrip");
     save(&dir, &UiLanguagePreference::Auto).expect("save auto");

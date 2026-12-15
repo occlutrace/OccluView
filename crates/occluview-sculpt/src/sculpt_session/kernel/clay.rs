@@ -1,20 +1,19 @@
-//! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
-//! Region build, weights and the pre-dab snapshot stay in the parent module;
-//! operation budgets live in `remesh` and the wall and step guards in `guards`.
+//! Clay (Deposit and Erode) and Flatten solvers and the shape-preserve skirt they share.
+//! Region build and weights live in `super`, budgets in `remesh`, wall and step guards
+//! in `sculpt_session::guards`; proposal groups beyond the footprint are snapshotted here.
 
 use super::*;
 use crate::hash::FxHashMap;
+use crate::sculpt_session::sheet::smoothstep;
 
 /// Outer share of the brush radius over which the clay denoise weight fades to zero.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
 
-/// Taubin pass pairs applied after a clay dab.
+/// Taubin pass pairs per clay dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
 
-/// Taubin shrink factor for the clay denoise.
 const TAUBIN_LAMBDA: f64 = 0.36;
 
-/// Taubin expand factor for the clay denoise.
 const TAUBIN_MU: f64 = -0.38;
 
 struct LiveGroupSurface<'s> {
@@ -41,8 +40,7 @@ impl crate::KnotSurface for LiveGroupSurface<'_> {
 
 #[derive(Clone, Copy)]
 struct SkirtFrontier {
-    /// `(dist.to_bits(), group)`; `dist` is a non-negative length, so the bit
-    /// pattern orders like the value.
+    /// `(dist.to_bits(), group)`; `dist` is non-negative, so the bits order like the value.
     order: (u64, u32),
     dist: f64,
     inherited: f64,
@@ -81,15 +79,16 @@ impl SculptSession {
         }
     }
 
-    /// Shape-preserve skirt: smoothstep falloff over the preserve rings out to `0.75 * radius` mm.
-    /// Skirt groups join `weighted` with the weight inherited along the shortest path.
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings; weights inherit
+    /// along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
         }
         let rings = crate::DEFAULT_PRESERVE_RINGS;
         let reach = 0.75 * radius;
-        // Settle at pop time: a shorter path re-pushes, a beaten pop is skipped.
+        // Settle at pop time: a shorter path re-pushes; an entry whose distance was
+        // improved before the pop is skipped.
         let mut frontier: BinaryHeap<std::cmp::Reverse<SkirtFrontier>> =
             BinaryHeap::with_capacity(weighted.len() * 2);
         let mut best: FxHashMap<u32, f64> = FxHashMap::default();
@@ -135,7 +134,7 @@ impl SculptSession {
                 if best.get(&neighbor).is_some_and(|&d| ndist >= d) {
                     continue;
                 }
-                // The skirt inherits the parent's axis instead of the spine axis.
+                // An unassigned neighbor inherits its parent's axis instead of the spine axis.
                 if self.sheet_axis_mark[neighbor as usize] != self.sheet_axis_epoch {
                     self.sheet_axis[neighbor as usize] = self
                         .sheet_axis_of(group)
@@ -162,9 +161,8 @@ impl SculptSession {
         }
     }
 
-    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters
-    /// the displacement except for the knife tip. `direction` is +1 to deposit and
-    /// -1 to erode.
+    /// Deposit/Erode moves each group along its transported sheet axis; Taubin filters the
+    /// displacement except at the knife tip. `direction` is +1 to deposit, -1 to erode.
     #[allow(clippy::too_many_lines)]
     pub(super) fn dab_clay(
         &mut self,
@@ -308,7 +306,7 @@ impl SculptSession {
             if f <= 0.0 {
                 return 0.0;
             }
-            // ball_weight returns the squared ramp; sqrt restores the linear share.
+            // ball_weight is the squared ramp; sqrt restores the linear share.
             let t = f.sqrt();
             smoothstep(AUTOSMOOTH_RIM_SHARE, t) * self.sheet_share(point.group)
         });
@@ -320,7 +318,7 @@ impl SculptSession {
             amount[group as usize] =
                 (target - self.pre_group(group)).dot(self.sheet_push(group, facing)) * direction;
         }
-        // Denoise caps the dose at this dab's budget and never flips its sign.
+        // Denoise clamps the amount to `0..=dose_cap`, keeping it non-negative.
         let dose_cap = amplitude * tip_gain * peak_weight;
         let mut pass = std::mem::take(&mut self.denoise_pass);
         for _ in 0..CLAY_AUTOSMOOTH_PASSES {
@@ -333,7 +331,6 @@ impl SculptSession {
                     }
                     let mut mean = 0.0;
                     for &neighbor in ring {
-                        // Groups outside this dab's footprint carry no amount for it.
                         if self.snapshot_stamp[neighbor as usize] == self.snapshot_generation {
                             mean += amount[neighbor as usize];
                         }
@@ -372,7 +369,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Flatten: level the weighted footprint toward its centroid plane along the sheet axis.
+    /// Level the weighted footprint toward its centroid plane along the footprint axis.
     pub(super) fn dab_flatten(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
@@ -392,7 +389,7 @@ impl SculptSession {
         let point = centroid * (1.0 / total);
         let mut proposals = std::mem::take(&mut self.proposals);
         proposals.clear();
-        // Phase one is read-only: walls and budgets need the session mutable, so they wait.
+        // The displacement and clamp loops read pre-dab positions; writes happen afterwards.
         let displacements: Vec<(u32, DVec3)> = {
             let surface = LiveGroupSurface { session: &*self };
             let mut out = Vec::with_capacity(weighted.len());
@@ -417,8 +414,7 @@ impl SculptSession {
                 proposals.push((group, target));
             }
         }
-        // Skirt proposals can lie outside the ray footprint; snapshot them
-        // before any position is written so the post-dab upkeep sees them.
+        // Skirt proposals can lie outside the ray footprint; snapshot them before writing.
         self.snapshot_groups(&proposals);
         for &(group, target) in &proposals {
             self.write_group_position(group, target);

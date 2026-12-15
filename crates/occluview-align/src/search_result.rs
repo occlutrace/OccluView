@@ -7,7 +7,7 @@ use std::time::Duration;
 use crate::search_input::SearchSettings;
 use crate::{FitRejection, Rigid};
 
-/// Evidence class; accepting a pose does not change this class.
+/// Evidence class of a candidate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Confidence {
     /// Every cutoff met with complete verification.
@@ -16,8 +16,7 @@ pub enum Confidence {
     Probable,
     /// Evidence exists but motion is unobservable or a rival is close.
     Ambiguous,
-    /// Evidence is missing, invalid, below a support or agreement cutoff, or a
-    /// blocking reason is present; the default.
+    /// No evidence, an unmet cutoff, or a blocking reason; the default.
     #[default]
     Weak,
 }
@@ -134,7 +133,7 @@ pub enum EvidenceReason {
     CloseRival,
     /// Too little nearby surface faces as the policy asks.
     PolicyConflict,
-    /// Size trend exceeds one percent, suggesting units or deformation.
+    /// Size trend exceeds one percent.
     SuspectedUnitsOrDeformation,
     /// Some normals are missing or inconsistent.
     MissingNormals,
@@ -146,8 +145,7 @@ pub enum EvidenceReason {
     InvalidSeed,
     /// The landmark fit was rejected; the reason is retained.
     LandmarkRejected(FitRejection),
-    /// The score lead over rivals is not established: it was not measured,
-    /// ranking was interrupted, or the local profile explored no rival family.
+    /// The score lead over rivals is unmeasured, interrupted, or unexplored.
     UniquenessNotEstablished,
     /// Some triangles named vertices outside the mesh.
     InvalidTopology,
@@ -173,14 +171,11 @@ pub struct ResidualSummary {
 pub struct CandidateEvidence {
     /// Eligible surface area of each scan in square mm, moving then fixed.
     pub eligible_area_mm2: Metric<[f64; 2]>,
-    /// Whether each scan was measured on its triangles (true) or an even cloud
-    /// (false), moving then fixed.
+    /// True when measured on triangles, false on an even cloud; moving then fixed.
     pub original_surface_exact: [bool; 2],
-    /// Share of each eligible area seated within 0.2 mm and facing as the
-    /// policy asks, moving then fixed.
+    /// Share of each eligible area within 0.2 mm and facing as the policy asks, moving then fixed.
     pub coverage_02: Metric<[f64; 2]>,
-    /// Share of each eligible area within 0.5 mm and facing as the policy
-    /// asks, moving then fixed.
+    /// Share of each eligible area within 0.5 mm and facing as the policy asks, moving then fixed.
     pub coverage_05: Metric<[f64; 2]>,
     /// Smaller of the two common areas in square mm.
     pub common_area_mm2: Metric<f64>,
@@ -190,8 +185,7 @@ pub struct CandidateEvidence {
     pub euclidean_mm: Metric<ResidualSummary>,
     /// Share of common area seated within 0.2 mm across both directions.
     pub inlier_ratio: Metric<f64>,
-    /// Distinct 1 mm cells holding a corresponding point, the smaller count of
-    /// the two directions; a support measure.
+    /// Distinct 1 mm cells with a corresponding point; the smaller direction.
     pub effective_cells: Metric<u32>,
     /// Share of nearby area within 0.5 mm whose normals face as the policy asks.
     pub orientation_fraction: Metric<f64>,
@@ -205,14 +199,13 @@ pub struct CandidateEvidence {
     pub weak_twists: Vec<[f64; 6]>,
     /// Score lead over the best rival as a share of own score, capped at one.
     pub rival_gap: Metric<f64>,
-    /// RMS over probes not used for seating over the RMS of those used, with
-    /// the used RMS floored at 0.02 mm.
+    /// Held-out RMS over seating RMS, the seating RMS floored at 0.02 mm.
     pub holdout_ratio: Metric<f64>,
     /// Largest center drift (mm) and turn (degrees) when each eighth of the surface is left out.
     pub jackknife_mm_deg: Metric<[f64; 2]>,
     /// Common area of both directions with a falloff by standoff; the ranking objective.
     pub score: Metric<f64>,
-    /// Relative size change needed to fit, as a share of surface size.
+    /// Signed relative size change of the moving surface fitting the fixed one, as a share of size.
     pub size_trend: Metric<f64>,
     /// Whether holdout and jackknife measures both finished within the budget.
     pub verification_complete: bool,
@@ -235,7 +228,7 @@ pub struct FamilyEvidence {
     pub retained: u32,
 }
 
-/// Completed work counts; elapsed wall time is reported but not reproducible.
+/// Work counts; elapsed time is reported but not reproducible.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SearchWork {
     /// Counts per seed family.
@@ -246,7 +239,7 @@ pub struct SearchWork {
     pub retained_poses: u32,
     /// Seating rounds taken.
     pub iterations: u64,
-    /// Wall time spent including validation.
+    /// Elapsed time on `SearchControl` since its start, including validation.
     pub elapsed: Duration,
 }
 

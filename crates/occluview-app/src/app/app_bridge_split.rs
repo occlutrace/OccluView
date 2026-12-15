@@ -64,7 +64,7 @@ impl SceneContext<'_> {
         }
 
         let object_radius = {
-            let world_diagonal = entry.mesh.bbox_cached().size().length()
+            let world_diagonal = entry.mesh.bbox().size().length()
                 * crate::sculpt::tool::mean_uniform_scale(&entry.transform);
             (0.22 * world_diagonal).max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
         };
@@ -403,7 +403,6 @@ impl SceneContext<'_> {
         } = self.viewport_pointer(
             ctx,
             *viewport_rect,
-            scene,
             self.tools.bridge_split_section.slice_visible(),
         );
         let pointer = pointer.filter(|_| self.input_allowed);
@@ -480,7 +479,7 @@ impl SceneContext<'_> {
         let undoable = self.document.edit_mode.last_edit_undoable();
         let applied = apply_preview_to_scene(scene, preview.guard.target, &preview.result);
         let Ok(applied) = applied else {
-            let _ = self.document.edit_mode.finish_layer_edit_noop(token);
+            let _ = self.document.edit_mode.finish_edit_noop(token);
             self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-preview-stale"));
             return;
         };

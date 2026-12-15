@@ -430,6 +430,24 @@ fn non_finite_input_is_refused() {
 }
 
 #[test]
+fn non_finite_two_pair_normals_are_refused() {
+    let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
+    let fixed = posed(&moving);
+    let moving_normals = vec![DVec3::new(f64::NAN, 0.0, 1.0), DVec3::Z];
+    let fixed_normals = vec![pose().apply_normal(DVec3::Z), pose().apply_normal(DVec3::Z)];
+    let outcome = fit(
+        &moving,
+        &fixed,
+        Some((&moving_normals, &fixed_normals)),
+        40.0,
+    );
+    assert!(
+        matches!(outcome, Err(FitRejection::NonFinite)),
+        "a non-finite clicked normal must be refused, got {outcome:?}"
+    );
+}
+
+#[test]
 fn non_finite_bounds_are_refused_before_overlap_can_be_claimed() {
     let moving = spread();
     let fixed = posed(&moving);
@@ -581,4 +599,30 @@ fn the_overlap_allowance_sits_exactly_at_touching_spheres() {
         ),
         "past the floor is a miss even for tiny scans"
     );
+}
+
+#[test]
+fn negative_bounds_extent_is_refused_as_non_finite() {
+    let moving = spread();
+    let fixed = posed(&moving);
+    for bounds in [
+        FitBounds {
+            moving_center: centre(&moving),
+            moving_extent: -1.0,
+            fixed_center: centre(&fixed),
+            fixed_extent: 40.0,
+        },
+        FitBounds {
+            moving_center: centre(&moving),
+            moving_extent: 40.0,
+            fixed_center: centre(&fixed),
+            fixed_extent: -1.0,
+        },
+    ] {
+        assert_eq!(
+            fit_pairs(&moving, &fixed, None, &bounds),
+            Err(FitRejection::NonFinite),
+            "a negative bound diagonal cannot validate a pose: {bounds:?}"
+        );
+    }
 }

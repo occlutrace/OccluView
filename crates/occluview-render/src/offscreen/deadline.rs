@@ -11,7 +11,7 @@ pub struct RenderDeadline {
 }
 
 impl RenderDeadline {
-    /// Deadline `timeout` from now; an unrepresentable interval expires immediately.
+    /// Deadline `timeout` from now; a zero or unrepresentable interval expires immediately.
     #[must_use]
     pub fn after(timeout: Duration) -> Self {
         let now = Instant::now();
@@ -42,7 +42,6 @@ impl RenderDeadline {
     }
 
     /// Remaining budget; unbounded deadlines return `Duration::MAX`.
-    ///
     /// # Errors
     /// Returns `ReadbackTimeout` when no time is left, including a zero remainder.
     pub fn remaining(self) -> Result<Duration, RenderError> {
@@ -73,7 +72,9 @@ impl RenderDeadline {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
+    #![allow(clippy::expect_used)]
+
+    use std::time::{Duration, Instant};
 
     use crate::error::RenderError;
 
@@ -102,6 +103,21 @@ mod tests {
         assert!(matches!(
             RenderDeadline::after(Duration::ZERO).remaining(),
             Err(RenderError::ReadbackTimeout { timeout }) if timeout.is_zero()
+        ));
+    }
+
+    #[test]
+    fn caller_owned_deadline_expires_without_a_global_readback_budget() {
+        let expired_at = Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("one second before now is representable");
+        let deadline = RenderDeadline::at(expired_at);
+
+        assert!(matches!(
+            deadline.remaining(),
+            Err(RenderError::ReadbackTimeout {
+                timeout: Duration::ZERO
+            })
         ));
     }
 }
