@@ -49,6 +49,22 @@ class PackageWorkflowTests(unittest.TestCase):
         self.assertIn("occluview-shell-revision.json", notes)
         self.assertIn("Explorer shell:", notes)
 
+    def test_signing_cleanup_removes_temporary_secret_files(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        windows = step_body(workflow, "Remove release signing certificate")
+        self.assertIn(
+            'Join-Path $env:RUNNER_TEMP "occluview-signing.pfx"', windows
+        )
+        self.assertIn("Remove-Item", windows)
+        macos = step_body(workflow, "Remove the signing keychain")
+        for path in (
+            "$RUNNER_TEMP/app.p12",
+            "$RUNNER_TEMP/installer.p12",
+            "$RUNNER_TEMP/notary.p8",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, macos)
+
     def test_no_unused_actions_read_permission(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertNotIn("actions: read", workflow)

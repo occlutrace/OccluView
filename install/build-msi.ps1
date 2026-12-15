@@ -330,7 +330,7 @@ function Assert-ManifoldStaticMsvcRuntime {
         [Parameter(Mandatory = $true)][string]$RepoRoot
     )
 
-    $targetDir = Join-Path $RepoRoot "target\\$Target"
+    $targetDir = Join-Path $RepoRoot "target\$Target"
     $caches = @(
         Get-ChildItem -Path $targetDir -Filter "CMakeCache.txt" -Recurse -File -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -match '[\\/]manifold-csg-sys-[^\\/]+[\\/]out[\\/]build[\\/]CMakeCache\.txt$' }
@@ -459,55 +459,53 @@ if (-not $SkipBuild) {
     }
 
     $previousEncodedRustFlags = [Environment]::GetEnvironmentVariable("CARGO_ENCODED_RUSTFLAGS")
-    $rustFlags = @()
-    if ($Configuration -in @("release", "diagnostic")) {
-        $rustFlags += "--remap-path-prefix=$repoRoot=occluview"
-        $normalizedRepoRoot = $repoRoot.Replace("\", "/")
-        if ($normalizedRepoRoot -ne $repoRoot) {
-            $rustFlags += "--remap-path-prefix=$normalizedRepoRoot=occluview"
-        }
-    }
-    if ($Target -like "*-pc-windows-msvc") {
-        # The MSI runs occluview.exe as a custom action; link the MSVC CRT
-        # statically so the action does not need a VC++ runtime on the target.
-        $rustFlags += @("-C", "target-feature=+crt-static")
-    }
-    if ($rustFlags.Count -gt 0) {
-        $separator = [string][char]0x1f
-        $encodedRustFlags = $rustFlags -join $separator
-        if (Test-HasText $previousEncodedRustFlags) {
-            $env:CARGO_ENCODED_RUSTFLAGS = "$previousEncodedRustFlags$separator$encodedRustFlags"
-        } else {
-            $env:CARGO_ENCODED_RUSTFLAGS = $encodedRustFlags
-        }
-    }
-    $previousCmakeToolchain = $null
-    $previousBaseCmakeToolchain = $null
-    if ($Target -like "*-pc-windows-msvc") {
-        $staticCrtToolchain = Join-Path $PSScriptRoot "cmake\\occluview-static-crt.cmake"
-        if (-not (Test-Path $staticCrtToolchain)) {
-            throw "Missing static-CRT CMake toolchain overlay: $staticCrtToolchain"
-        }
-
-        # manifold-csg-sys runs CMake itself and exposes no runtime option. Feed
-        # it a toolchain overlay before its first project() call so it builds
-        # with /MT like the Rust payload.
-        $previousCmakeToolchain = [Environment]::GetEnvironmentVariable("CMAKE_TOOLCHAIN_FILE")
-        $previousBaseCmakeToolchain = [Environment]::GetEnvironmentVariable("OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE")
-        $env:OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE = $previousCmakeToolchain
-        $env:CMAKE_TOOLCHAIN_FILE = $staticCrtToolchain
-
-        # Cargo does not know the CMake runtime setting changed, so drop the
-        # Manifold build cache before an /MD build is reused for a self-contained
-        # MSI.
-        & cargo clean -p manifold-csg-sys
-        if ($LASTEXITCODE -ne 0) {
-            throw "cargo clean could not invalidate the Manifold CMake build"
-        }
-    }
+    $previousCmakeToolchain = [Environment]::GetEnvironmentVariable("CMAKE_TOOLCHAIN_FILE")
+    $previousBaseCmakeToolchain = [Environment]::GetEnvironmentVariable("OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE")
     $referenceShellRoot = $null
     $referenceShellAdded = $false
     try {
+        $rustFlags = @()
+        if ($Configuration -in @("release", "diagnostic")) {
+            $rustFlags += "--remap-path-prefix=$repoRoot=occluview"
+            $normalizedRepoRoot = $repoRoot.Replace("\", "/")
+            if ($normalizedRepoRoot -ne $repoRoot) {
+                $rustFlags += "--remap-path-prefix=$normalizedRepoRoot=occluview"
+            }
+        }
+        if ($Target -like "*-pc-windows-msvc") {
+            # The MSI runs occluview.exe as a custom action; link the MSVC CRT
+            # statically so the action does not need a VC++ runtime on the target.
+            $rustFlags += @("-C", "target-feature=+crt-static")
+        }
+        if ($rustFlags.Count -gt 0) {
+            $separator = [string][char]0x1f
+            $encodedRustFlags = $rustFlags -join $separator
+            if (Test-HasText $previousEncodedRustFlags) {
+                $env:CARGO_ENCODED_RUSTFLAGS = "$previousEncodedRustFlags$separator$encodedRustFlags"
+            } else {
+                $env:CARGO_ENCODED_RUSTFLAGS = $encodedRustFlags
+            }
+        }
+        if ($Target -like "*-pc-windows-msvc") {
+            $staticCrtToolchain = Join-Path $PSScriptRoot "cmake\occluview-static-crt.cmake"
+            if (-not (Test-Path $staticCrtToolchain)) {
+                throw "Missing static-CRT CMake toolchain overlay: $staticCrtToolchain"
+            }
+
+            # manifold-csg-sys runs CMake itself and exposes no runtime option. Feed
+            # it a toolchain overlay before its first project() call so it builds
+            # with /MT like the Rust payload.
+            $env:OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE = $previousCmakeToolchain
+            $env:CMAKE_TOOLCHAIN_FILE = $staticCrtToolchain
+
+            # Cargo does not know the CMake runtime setting changed, so drop the
+            # Manifold build cache before an /MD build is reused for a self-contained
+            # MSI.
+            & cargo clean -p manifold-csg-sys
+            if ($LASTEXITCODE -ne 0) {
+                throw "cargo clean could not invalidate the Manifold CMake build"
+            }
+        }
         & cargo @cargoArgs
         if ($LASTEXITCODE -ne 0) {
             throw "cargo build failed"
@@ -569,11 +567,10 @@ if (-not $SkipBuild) {
             }
         }
     } finally {
+        $worktreeRemoveExit = 0
         if ($referenceShellAdded) {
             & git -C $repoRoot worktree remove --force $referenceShellRoot
-            if ($LASTEXITCODE -ne 0) {
-                throw "git worktree remove failed for temporary preview shell source: $referenceShellRoot"
-            }
+            $worktreeRemoveExit = $LASTEXITCODE
         }
         if ($null -eq $previousEncodedRustFlags) {
             Remove-Item Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
@@ -589,6 +586,9 @@ if (-not $SkipBuild) {
             Remove-Item Env:OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE -ErrorAction SilentlyContinue
         } else {
             $env:OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE = $previousBaseCmakeToolchain
+        }
+        if ($referenceShellAdded -and $worktreeRemoveExit -ne 0) {
+            throw "git worktree remove failed for temporary preview shell source: $referenceShellRoot"
         }
     }
 }
