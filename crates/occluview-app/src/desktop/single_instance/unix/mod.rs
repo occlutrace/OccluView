@@ -66,7 +66,7 @@ pub(super) fn send_socket_open_request(request: &OpenRequest) -> Result<()> {
     }
     let path = socket_path().context("locating single-instance socket")?;
     let payload = serialize_request(request)?;
-    let mut stream = UnixStream::connect(&path)
+    let mut stream = connect_socket(&path)
         .with_context(|| format!("connecting single-instance socket {}", path.display()))?;
     stream
         .write_all(&payload)
@@ -91,7 +91,7 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
         return NativeSocketOutcome::Unavailable;
     }
 
-    let Some(mut stream) = connect_socket(&path) else {
+    let Ok(mut stream) = connect_socket(&path) else {
         return NativeSocketOutcome::Unavailable;
     };
     if stream.write_all(payload).is_err() || stream.shutdown(Shutdown::Write).is_err() {
@@ -105,15 +105,15 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
     }
 }
 
-fn connect_socket(path: &Path) -> Option<UnixStream> {
-    let stream = UnixStream::connect(path).ok()?;
-    stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT)).ok()?;
-    stream.set_write_timeout(Some(SOCKET_WRITE_TIMEOUT)).ok()?;
-    Some(stream)
+fn connect_socket(path: &Path) -> std::io::Result<UnixStream> {
+    let stream = UnixStream::connect(path)?;
+    stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT))?;
+    stream.set_write_timeout(Some(SOCKET_WRITE_TIMEOUT))?;
+    Ok(stream)
 }
 
 fn probe_socket(path: &Path) -> bool {
-    let Some(mut stream) = connect_socket(path) else {
+    let Ok(mut stream) = connect_socket(path) else {
         return false;
     };
     if stream.write_all(&CAPABILITY_PROBE).is_err()

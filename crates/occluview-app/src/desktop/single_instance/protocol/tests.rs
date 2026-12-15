@@ -17,18 +17,10 @@ fn request(paths: &[&str], token: Option<&str>) -> OpenRequest {
 fn request_envelope_round_trips_multiple_paths() {
     let original = request(&["/tmp/a.stl", "/tmp/b/scan.ply"], None);
 
-    let payload = serialize_request(&original);
-    assert!(payload.is_ok(), "serialize request failed: {payload:?}");
-    let Ok(payload) = payload else {
-        panic!("required test setup or expected result was missing");
-    };
+    let payload = serialize_request(&original).expect("serialize request failed");
     // No token: the envelope must stay on the v1 layout for back-compat.
     assert_eq!(&payload[4..6], &REQUEST_VERSION_PATHS_ONLY.to_le_bytes());
-    let parsed = parse_request(&payload);
-    assert!(parsed.is_ok(), "parse request failed: {parsed:?}");
-    let Ok(parsed) = parsed else {
-        panic!("required test setup or expected result was missing");
-    };
+    let parsed = parse_request(&payload).expect("parse request failed");
     assert_eq!(parsed.paths, original.paths);
     assert_eq!(parsed.activation_token, None);
 }
@@ -37,17 +29,9 @@ fn request_envelope_round_trips_multiple_paths() {
 fn request_envelope_round_trips_activation_token() {
     let original = request(&["/tmp/a.stl"], Some("occluview/host/12-3_TIME9876543"));
 
-    let payload = serialize_request(&original);
-    assert!(payload.is_ok(), "serialize request failed: {payload:?}");
-    let Ok(payload) = payload else {
-        panic!("required test setup or expected result was missing");
-    };
+    let payload = serialize_request(&original).expect("serialize request failed");
     assert_eq!(&payload[4..6], &REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
-    let parsed = parse_request(&payload);
-    assert!(parsed.is_ok(), "parse request failed: {parsed:?}");
-    let Ok(parsed) = parsed else {
-        panic!("required test setup or expected result was missing");
-    };
+    let parsed = parse_request(&payload).expect("parse request failed");
     assert_eq!(parsed.paths, original.paths);
     assert_eq!(
         parsed.activation_token.as_deref(),
@@ -57,11 +41,7 @@ fn request_envelope_round_trips_activation_token() {
 
 #[test]
 fn legacy_text_request_is_still_accepted() {
-    let parsed = parse_request(b"/tmp/a.stl\n/tmp/b.obj\n");
-    assert!(parsed.is_ok(), "parse legacy request failed: {parsed:?}");
-    let Ok(parsed) = parsed else {
-        panic!("required test setup or expected result was missing");
-    };
+    let parsed = parse_request(b"/tmp/a.stl\n/tmp/b.obj\n").expect("parse legacy request failed");
     assert_eq!(
         parsed.paths,
         vec![PathBuf::from("/tmp/a.stl"), PathBuf::from("/tmp/b.obj")]
@@ -72,11 +52,7 @@ fn legacy_text_request_is_still_accepted() {
 #[test]
 fn legacy_requests_obey_the_same_path_and_byte_limits() {
     let at_limit = "scan.stl\n".repeat(MAX_REQUEST_PATHS);
-    let parsed = parse_request(at_limit.as_bytes());
-    assert!(parsed.is_ok());
-    let Ok(parsed) = parsed else {
-        panic!("a legacy request at the path limit must be accepted");
-    };
+    let parsed = parse_request(at_limit.as_bytes()).expect("a legacy request at the path limit must be accepted");
     assert_eq!(parsed.paths.len(), MAX_REQUEST_PATHS);
 
     let too_many = "scan.stl\n".repeat(MAX_REQUEST_PATHS + 1);
@@ -86,11 +62,7 @@ fn legacy_requests_obey_the_same_path_and_byte_limits() {
 
 #[test]
 fn request_parser_rejects_control_characters() {
-    let payload = serialize_request(&request(&["/tmp/a.stl"], None));
-    assert!(payload.is_ok(), "serialize failed: {payload:?}");
-    let Ok(mut payload) = payload else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mut payload = serialize_request(&request(&["/tmp/a.stl"], None)).expect("serialize failed");
     assert!(!payload.is_empty(), "payload should not be empty");
     let Some(last) = payload.last_mut() else {
         panic!("required test setup or expected result was missing");
@@ -113,11 +85,7 @@ fn request_parser_rejects_control_characters() {
 
 #[test]
 fn request_parser_rejects_token_with_control_characters() {
-    let payload = serialize_request(&request(&["/tmp/a.stl"], Some("token")));
-    assert!(payload.is_ok(), "serialize failed: {payload:?}");
-    let Ok(mut payload) = payload else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mut payload = serialize_request(&request(&["/tmp/a.stl"], Some("token"))).expect("serialize failed");
     let Some(last) = payload.last_mut() else {
         panic!("required test setup or expected result was missing");
     };
@@ -136,11 +104,7 @@ fn request_parser_rejects_token_with_control_characters() {
 
 #[test]
 fn request_parser_rejects_truncated_envelope() {
-    let payload = serialize_request(&request(&["/tmp/a.stl"], None));
-    assert!(payload.is_ok(), "serialize failed: {payload:?}");
-    let Ok(payload) = payload else {
-        panic!("required test setup or expected result was missing");
-    };
+    let payload = serialize_request(&request(&["/tmp/a.stl"], None)).expect("serialize failed");
     let truncated = &payload[..payload.len() - 1];
 
     let parsed = parse_request(truncated);
@@ -156,11 +120,7 @@ fn request_parser_rejects_truncated_envelope() {
 
 #[test]
 fn request_parser_rejects_truncated_token() {
-    let payload = serialize_request(&request(&["/tmp/a.stl"], Some("token")));
-    assert!(payload.is_ok(), "serialize failed: {payload:?}");
-    let Ok(payload) = payload else {
-        panic!("required test setup or expected result was missing");
-    };
+    let payload = serialize_request(&request(&["/tmp/a.stl"], Some("token"))).expect("serialize failed");
     let truncated = &payload[..payload.len() - 1];
 
     let parsed = parse_request(truncated);
@@ -169,11 +129,7 @@ fn request_parser_rejects_truncated_token() {
 
 #[test]
 fn request_parser_rejects_trailing_bytes_after_the_envelope() {
-    let payload = serialize_request(&request(&["/tmp/a.stl"], None));
-    assert!(payload.is_ok(), "serialize failed: {payload:?}");
-    let Ok(mut payload) = payload else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mut payload = serialize_request(&request(&["/tmp/a.stl"], None)).expect("serialize failed");
     let declared = u32::from_le_bytes([payload[8], payload[9], payload[10], payload[11]]);
     payload[8..12].copy_from_slice(&(declared + 1).to_le_bytes());
     payload.push(b'X');
@@ -221,11 +177,7 @@ fn native_request_serializer_admits_only_envelopes_within_the_byte_limit() {
         activation_token: None,
     };
 
-    let encoded = serialize_request(&request);
-    assert!(encoded.is_ok(), "an envelope at the limit must fit: {encoded:?}");
-    let Ok(encoded) = encoded else {
-        panic!("required test setup or expected result was missing");
-    };
+    let encoded = serialize_request(&request).expect("an envelope at the limit must fit");
     assert_eq!(encoded.len(), MAX_REQUEST_BYTES);
 
     native_bytes.push(b'x');
@@ -247,11 +199,7 @@ fn native_windows_request_serializer_admits_only_bounded_utf16_paths() {
         activation_token: None,
     };
 
-    let encoded = serialize_request(&request);
-    assert!(encoded.is_ok(), "a bounded UTF-16 envelope must fit: {encoded:?}");
-    let Ok(encoded) = encoded else {
-        panic!("required test setup or expected result was missing");
-    };
+    let encoded = serialize_request(&request).expect("a bounded UTF-16 envelope must fit");
     assert_eq!(encoded.len(), MAX_REQUEST_BYTES - 1);
 
     let mut oversized_units = units;
@@ -265,21 +213,13 @@ fn native_windows_request_serializer_admits_only_bounded_utf16_paths() {
 
 #[test]
 fn unicode_requests_keep_the_exact_v1_and_v2_wire_bytes() {
-    let no_token = serialize_request(&request(&["/tmp/π.stl"], None));
-    assert!(no_token.is_ok());
-    let Ok(no_token) = no_token else {
-        panic!("required test setup or expected result was missing");
-    };
+    let no_token = serialize_request(&request(&["/tmp/π.stl"], None)).expect("serialize request failed");
     assert_eq!(
         no_token.as_slice(),
         b"OCVQ\x01\x00\x01\x00\x0f\x00\x00\x00\x0b\x00\x00\x00/tmp/\xcf\x80.stl"
     );
 
-    let with_token = serialize_request(&request(&["/tmp/π.stl"], Some("t")));
-    assert!(with_token.is_ok());
-    let Ok(with_token) = with_token else {
-        panic!("required test setup or expected result was missing");
-    };
+    let with_token = serialize_request(&request(&["/tmp/π.stl"], Some("t"))).expect("serialize request failed");
     assert_eq!(
         with_token.as_slice(),
         b"OCVQ\x02\x00\x01\x00\x14\x00\x00\x00\x0b\x00\x00\x00/tmp/\xcf\x80.stl\x01\x00\x00\x00t"
@@ -315,18 +255,10 @@ fn unix_native_paths_round_trip_without_loss_and_reject_other_codec_tags() {
         paths: vec![PathBuf::from("/tmp/π.stl"), native_path.clone()],
         activation_token: Some("launch-token".to_owned()),
     };
-    let encoded = serialize_request(&original);
-    assert!(encoded.is_ok(), "serialize failed: {encoded:?}");
-    let Ok(encoded) = encoded else {
-        panic!("required test setup or expected result was missing");
-    };
+    let encoded = serialize_request(&original).expect("serialize failed");
     assert_eq!(&encoded[4..6], &REQUEST_VERSION_NATIVE_PATHS_WITH_TOKEN.to_le_bytes());
     assert_eq!(encoded[REQUEST_HEADER_BYTES], NATIVE_PATH_CODEC_UNIX_BYTES);
-    let decoded = parse_request(&encoded);
-    assert!(decoded.is_ok(), "parse failed: {decoded:?}");
-    let Ok(decoded) = decoded else {
-        panic!("required test setup or expected result was missing");
-    };
+    let decoded = parse_request(&encoded).expect("parse failed");
     assert_eq!(decoded.paths[0], original.paths[0]);
     assert_eq!(
         decoded.paths[1].as_os_str().as_bytes(),
@@ -358,18 +290,11 @@ fn windows_native_paths_round_trip_unpaired_utf16_units() {
     let encoded = serialize_request(&OpenRequest {
         paths: vec![path.clone()],
         activation_token: None,
-    });
-    assert!(encoded.is_ok());
-    let Ok(encoded) = encoded else {
-        panic!("required test setup or expected result was missing");
-    };
+    })
+    .expect("serialize request failed");
     assert_eq!(&encoded[4..6], &REQUEST_VERSION_NATIVE_PATHS_ONLY.to_le_bytes());
     assert_eq!(encoded[REQUEST_HEADER_BYTES], NATIVE_PATH_CODEC_WINDOWS_UTF16LE);
-    let decoded = parse_request(&encoded);
-    assert!(decoded.is_ok());
-    let Ok(decoded) = decoded else {
-        panic!("required test setup or expected result was missing");
-    };
+    let decoded = parse_request(&encoded).expect("parse request failed");
     assert_eq!(
         decoded.paths[0]
             .as_os_str()
@@ -381,11 +306,7 @@ fn windows_native_paths_round_trip_unpaired_utf16_units() {
 
 #[test]
 fn envelope_header_path_count_over_limit_is_rejected() {
-    let path_count = u16::try_from(MAX_REQUEST_PATHS + 1);
-    assert!(path_count.is_ok(), "the path limit must fit a u16 header field");
-    let Ok(path_count) = path_count else {
-        panic!("required test setup or expected result was missing");
-    };
+    let path_count = u16::try_from(MAX_REQUEST_PATHS + 1).expect("the path limit must fit a u16 header field");
     let mut payload = b"OCVQ".to_vec();
     payload.extend_from_slice(&REQUEST_VERSION_PATHS_ONLY.to_le_bytes());
     payload.extend_from_slice(&path_count.to_le_bytes());
@@ -420,11 +341,7 @@ fn envelope_path_length_past_the_payload_end_is_rejected() {
 
 #[test]
 fn request_parser_rejects_token_over_the_byte_limit() {
-    let token_len = u32::try_from(MAX_TOKEN_BYTES + 1);
-    assert!(token_len.is_ok(), "the token limit must fit a u32 header field");
-    let Ok(token_len) = token_len else {
-        panic!("required test setup or expected result was missing");
-    };
+    let token_len = u32::try_from(MAX_TOKEN_BYTES + 1).expect("the token limit must fit a u32 header field");
     let mut payload = b"OCVQ".to_vec();
     payload.extend_from_slice(&REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
     payload.extend_from_slice(&0_u16.to_le_bytes());
@@ -458,6 +375,78 @@ fn request_parser_rejects_empty_path() {
     };
     assert!(
         error.to_string().contains("is empty"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn request_serializer_rejects_token_over_the_byte_limit() {
+    let token = "t".repeat(MAX_TOKEN_BYTES + 1);
+    let oversized = serialize_request(&request(&["/tmp/a.stl"], Some(&token)));
+    assert!(oversized.is_err(), "an over-limit token must fail: {oversized:?}");
+    let Err(error) = oversized else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(error.to_string().contains("max is"), "unexpected error: {error:?}");
+
+    let at_limit = "t".repeat(MAX_TOKEN_BYTES);
+    let accepted = serialize_request(&request(&["/tmp/a.stl"], Some(&at_limit)));
+    assert!(accepted.is_ok(), "a token at the limit must serialize: {accepted:?}");
+}
+
+#[test]
+fn wire_predicates_match_native_versions_and_text_only_requests() {
+    assert!(is_native_request(b"OCVQ\x03\x00"));
+    assert!(is_native_request(b"OCVQ\x04\x00"));
+    assert!(!is_native_request(b"OCVQ\x01\x00"));
+    assert!(!is_native_request(b"OCVQ\x02\x00"));
+    assert!(!is_native_request(b"OCVQ"));
+    assert!(!is_native_request(&CAPABILITY_PROBE));
+    assert!(is_capability_probe(&CAPABILITY_PROBE));
+
+    let text_request = request(&["/tmp/a.stl"], None);
+    assert!(!request_needs_native_encoding(&text_request));
+    let text_payload = serialize_request(&text_request).expect("serialize text request");
+    assert!(!is_native_request(&text_payload));
+    assert!(!is_capability_probe(&text_payload));
+
+    #[cfg(unix)]
+    {
+        let native = OpenRequest {
+            paths: vec![PathBuf::from(std::ffi::OsString::from_vec(
+                b"/tmp/\xff.stl".to_vec(),
+            ))],
+            activation_token: None,
+        };
+        assert!(request_needs_native_encoding(&native));
+        let encoded = serialize_request(&native).expect("serialize native request");
+        assert!(is_native_request(&encoded));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn native_envelope_with_control_character_path_is_rejected_on_parse() {
+    let native = OpenRequest {
+        paths: vec![PathBuf::from(std::ffi::OsString::from_vec(
+            b"/tmp/\xffa.stl".to_vec(),
+        ))],
+        activation_token: None,
+    };
+    let mut payload = serialize_request(&native).expect("serialize native request");
+    let control_at = payload
+        .iter()
+        .position(|&byte| byte == 0xff)
+        .expect("native path byte is present");
+    payload[control_at] = b'\n';
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "a native path with a control character must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("control characters"),
         "unexpected error: {error:?}"
     );
 }

@@ -304,3 +304,43 @@ fn bind_listener_replaces_a_stale_socket_path() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn socket_request_write_times_out_instead_of_blocking() {
+    let base = std::env::temp_dir().join(format!(
+        "occluview-socket-write-timeout-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    let socket_dir = base.join("occluview");
+    assert!(std::fs::create_dir_all(&socket_dir).is_ok());
+    let listener = UnixListener::bind(socket_dir.join(SOCKET_NAME));
+    assert!(listener.is_ok(), "socket bind failed: {listener:?}");
+    let _listener = listener.expect("socket bind failed");
+    let previous = std::env::var_os("XDG_RUNTIME_DIR");
+    std::env::set_var("XDG_RUNTIME_DIR", &base);
+
+    let request = OpenRequest {
+        paths: vec![PathBuf::from("x".repeat(MAX_REQUEST_BYTES - 64))],
+        activation_token: None,
+    };
+    let (sender, receiver) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        let result = send_socket_open_request(&request);
+        let _ = sender.send(result.map_err(|error| error.to_string()));
+    });
+    let received = receiver.recv_timeout(Duration::from_secs(7));
+    match previous {
+        Some(value) => std::env::set_var("XDG_RUNTIME_DIR", value),
+        None => std::env::remove_var("XDG_RUNTIME_DIR"),
+    }
+    let result = received.expect("the socket write must return before the timeout");
+    let error = result.expect_err("an undrained socket must fail the write");
+    assert!(
+        error.contains("writing single-instance socket request"),
+        "unexpected error: {error}"
+    );
+    let _ = worker.join();
+    drop(_listener);
+    let _ = std::fs::remove_dir_all(&base);
+}

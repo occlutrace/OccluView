@@ -53,7 +53,6 @@ impl SceneContext<'_> {
             ctx.request_repaint();
             return false;
         }
-        // Refuse Cut while edit, sculpt, or align is active.
         if next == ViewportTool::Cut && self.editing_blocks_cut_view() {
             self.scene_ui.status_message = Some(
                 self.ui
@@ -156,6 +155,7 @@ pub(super) struct ToolState {
 }
 
 impl ToolState {
+    /// Build idle controllers for a new scene.
     pub(super) fn new() -> Self {
         Self {
             cut_view: CutTool::default(),
@@ -170,6 +170,7 @@ impl ToolState {
         }
     }
 
+    /// True while a Bridge Split session is active.
     pub(super) fn bridge_split_active(&self) -> bool {
         self.bridge_split.session().mode() != BridgeSplitMode::Off
     }

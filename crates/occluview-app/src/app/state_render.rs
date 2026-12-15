@@ -15,12 +15,14 @@ use crate::invalidation::RenderInvalidation;
 use crate::live_viewport::SharedLiveViewport;
 use crate::viewer::DEFAULT_RENDER_EXTENT_PX;
 
+/// One rendered viewport frame: GPU texture, CPU pixel bytes, and pixel size.
 pub(super) struct RenderedFrame {
     pub(super) texture: egui::TextureHandle,
     pub(super) pixels: Vec<u8>,
     pub(super) size_px: [u16; 2],
 }
 
+/// Per-scene render state: camera, live viewport, GPU caches, and invalidation.
 pub(super) struct RenderState {
     pub(super) camera: Option<Camera>,
     pub(super) live_viewport: Option<SharedLiveViewport>,
