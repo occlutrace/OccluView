@@ -227,6 +227,11 @@ fn bridge_split_undo_restores_the_exact_pre_split_scene_without_part_b() {
             restored_entry.mesh.topology_id(),
             original_entry.mesh.topology_id()
         );
+        assert_eq!(
+            restored_entry.mesh.geometry_id(),
+            original_entry.mesh.geometry_id()
+        );
+        assert_eq!(restored_entry.transform, original_entry.transform);
     }
 }
 

@@ -255,11 +255,13 @@ impl ContactWorker {
         if self.has_failed() {
             return false;
         }
-        let queued = self
-            .queue
-            .state
-            .lock()
-            .is_ok_and(|state| !state.jobs.is_empty());
+        let queued = match self.queue.state.lock() {
+            Ok(state) => !state.jobs.is_empty(),
+            Err(_) => {
+                mark_failed(&self.failed, "contact queue lock poisoned");
+                false
+            }
+        };
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
@@ -434,14 +436,16 @@ where
         if abandoned {
             continue;
         }
-        if let Ok(mut published) = completions.lock() {
-            published.push(ContactCompletion {
-                generation: job.generation,
-                request_id: job.request_id,
-                keys: job.keys,
-                outcome,
-            });
-        }
+        let Ok(mut published) = completions.lock() else {
+            mark_failed(failed, "contact completion lock poisoned");
+            return;
+        };
+        published.push(ContactCompletion {
+            generation: job.generation,
+            request_id: job.request_id,
+            keys: job.keys,
+            outcome,
+        });
         #[cfg(test)]
         signal_waiters(queue);
     }
@@ -520,7 +524,7 @@ fn mark_failed(failed: &AtomicBool, reason: &'static str) {
     }
 }
 
-/// Whether the arrays can describe at least one triangle.
+/// Whether the arrays have the shape of at least one triangle.
 fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
     positions.len() >= 9 && positions.len().is_multiple_of(3) && indices.len() >= 3
 }
