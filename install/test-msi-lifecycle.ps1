@@ -403,6 +403,24 @@ function Assert-DiagnosticManifestMatchesPayload {
         throw "Diagnostic manifest missing: $manifestPath"
     }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    $expectedPaths = @(
+        "OccluView/occluview.exe",
+        "OccluView/occluview_shell.dll",
+        "OccluView/Diagnostics/occluview.pdb",
+        "OccluView/Diagnostics/occluview_shell.pdb",
+        "OccluView/Diagnostics/Enable-PreviewDiagnostics.ps1",
+        "OccluView/Diagnostics/Collect-PreviewDiagnostics.ps1",
+        "OccluView/Diagnostics/README.txt"
+    )
+    $actual = @($manifest.contents | ForEach-Object { $_.path })
+    if ($actual.Count -ne $expectedPaths.Count) {
+        throw "Diagnostic manifest lists $($actual.Count) contents, expected $($expectedPaths.Count)."
+    }
+    foreach ($expectedPath in $expectedPaths) {
+        if ($actual -notcontains $expectedPath) {
+            throw "Diagnostic manifest is missing $expectedPath."
+        }
+    }
     foreach ($entry in $manifest.contents) {
         $installedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $installDir ($entry.path -replace '^OccluView/', ''))).Hash.ToLowerInvariant()
         if ($installedHash -ne $entry.sha256) {

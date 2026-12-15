@@ -1,5 +1,9 @@
 from pathlib import Path
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import tomllib
 import unittest
 
@@ -27,6 +31,35 @@ class FuzzTargetTests(unittest.TestCase):
         invocations = re.findall(r"\bscripts/run-fuzz\.sh\s+(\S+)", workflow)
         for name in names:
             self.assertIn(name, invocations)
+
+    def test_run_fuzz_rejects_path_like_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            shutil.copy(ROOT / "scripts" / "run-fuzz.sh", scripts / "run-fuzz.sh")
+            (root / "fuzz" / "seeds" / "stl").mkdir(parents=True)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            cargo = bin_dir / "cargo"
+            cargo.write_text(
+                '#!/usr/bin/env bash\ntouch "$(dirname "$0")/../cargo-ran"\n',
+                encoding="utf-8",
+            )
+            cargo.chmod(0o755)
+            env = dict(os.environ)
+            env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+            result = subprocess.run(
+                ["bash", "scripts/run-fuzz.sh", "../seeds/stl", "60", "1024"],
+                cwd=directory,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            marker = root / "cargo-ran"
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("invalid fuzz target name", result.stderr)
+            self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":
