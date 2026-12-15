@@ -306,8 +306,7 @@ pub(super) fn validate_graphics_environment_values(
     Ok(())
 }
 
-/// Request a device before the window exists so a bad driver is a startup error,
-/// trying every adapter so one broken driver cannot hide a usable one.
+/// Request a device before the window exists, trying every adapter.
 pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
     let (descriptor, power_preference) = native_graphics_profile();
     let backends = descriptor.backends;
@@ -353,7 +352,6 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
             Err(error) => Err(format!("{} ({:?}): {error}", info.name, info.backend)),
         }
     };
-    // Native hardware, then OpenGL, then software.
     let (mut working_adapters, mut failures) = probe_preflight_candidates(native, gl, &mut probe);
     if working_adapters.is_empty() {
         let (working, failed) = probe_preflight_candidates(Vec::new(), software, &mut probe);

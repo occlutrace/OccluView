@@ -28,7 +28,6 @@ pub struct Observability {
     pub sensitivity: [f64; 6],
     /// Rotation of the least visible mode, in radians about [`Self::pivot`]; with [`Self::blind_translation`] it moves the samples by 1 mm RMS, sign arbitrary.
     pub blind_rotation: DVec3,
-    /// Translation of the least visible mode, in millimeters.
     pub blind_translation: DVec3,
     pub pivot: DVec3,
     pub samples: u32,
