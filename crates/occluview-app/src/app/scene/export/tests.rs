@@ -1,13 +1,15 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::{
-    merged_scene_mesh, scene_export_format, write_layer_export_new_with_retry, SceneMergeError,
-};
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use anyhow::Result;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshTexture, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
-use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::{
+    merged_scene_mesh, scene_export_format, write_layer_export_new_with_retry, SceneMergeError,
+};
 
 #[test]
 fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
@@ -172,5 +174,29 @@ fn a_batch_collision_retries_with_a_new_file_without_overwriting() -> Result<()>
     assert_eq!(written, directory.join("scan (2).stl"));
     assert_eq!(std::fs::read(&initial)?, b"previous export");
     std::fs::remove_dir_all(directory)?;
+    Ok(())
+}
+
+#[test]
+fn a_single_visible_textured_layer_keeps_its_texture() -> Result<()> {
+    let mut mesh = Mesh::new(
+        Some("scan".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )?;
+    mesh.set_texture(MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    assert!(
+        !super::merge_drops_visible_texture(&scene),
+        "a lone textured layer exports with its texture"
+    );
+
+    let copy = scene.meshes()[0].mesh.clone();
+    scene.add(SceneMesh::new(copy));
+    assert!(
+        super::merge_drops_visible_texture(&scene),
+        "merging two visible layers drops the texture"
+    );
     Ok(())
 }

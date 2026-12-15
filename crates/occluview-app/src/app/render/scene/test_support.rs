@@ -110,15 +110,20 @@ pub(super) fn key(key: egui::Key) -> egui::Event {
     }
 }
 
+fn is_accesskit_button(node: &egui::accesskit::Node, label: &str) -> bool {
+    node.role() == egui::accesskit::Role::Button && node.label() == Some(label)
+}
+
 pub(super) fn has_control(output: &egui::FullOutput, label: &str) -> bool {
     output
         .platform_output
         .accesskit_update
         .as_ref()
         .is_some_and(|update| {
-            update.nodes.iter().any(|(_, node)| {
-                node.role() == egui::accesskit::Role::Button && node.label() == Some(label)
-            })
+            update
+                .nodes
+                .iter()
+                .any(|(_, node)| is_accesskit_button(node, label))
         })
 }
 
@@ -137,7 +142,7 @@ pub(super) fn control_point(
         .accesskit_update
         .and_then(|update| {
             update.nodes.into_iter().find_map(|(_, node)| {
-                (node.role() == egui::accesskit::Role::Button && node.label() == Some(label))
+                is_accesskit_button(&node, label)
                     .then(|| node.bounds())
                     .flatten()
             })

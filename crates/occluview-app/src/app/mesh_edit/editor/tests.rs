@@ -334,6 +334,38 @@ fn finish_session_keeps_the_edits_and_closes_the_session() {
 }
 
 #[test]
+fn empty_selection_edit_requests_a_repaint_for_the_status() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    let Some(scene) = context.document.scene.clone() else {
+        panic!("scene");
+    };
+    assert!(context.document.edit_mode.clear_visible_selections(&scene));
+    drop(scene);
+
+    let repaint_ctx = egui::Context::default();
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &repaint_ctx);
+
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(
+            context
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("edit-select-faces-first"))
+                .as_str()
+        )
+    );
+    assert!(
+        repaint_ctx.has_requested_repaint(),
+        "a status-only refusal must repaint the status line"
+    );
+}
+
+#[test]
 fn cancel_session_restores_the_scene_and_the_pre_session_metadata() {
     let ctx = egui::Context::default();
     let (mut app, _) = scene_with_marked_faces(&ctx);
@@ -424,4 +456,39 @@ fn ctrl_a_reports_a_selection_that_spans_layers() {
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())
     );
+}
+
+#[test]
+fn ctrl_shift_z_applies_a_pending_redo() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &ctx);
+    context.apply_history_navigation(false, &ctx);
+    assert!(context.document.scene.as_ref().is_some_and(|scene| scene
+        .meshes()
+        .iter()
+        .all(|entry| entry.mesh.triangle_count() == 2)));
+
+    let raw = egui::RawInput {
+        events: vec![egui::Event::Key {
+            key: egui::Key::Z,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(raw, |ui| {
+        context.handle_edit_shortcuts_unguarded(ui.ctx());
+    })
+    .drop_without_applying_deltas();
+
+    assert!(context.document.scene.as_ref().is_some_and(|scene| scene
+        .meshes()
+        .iter()
+        .all(|entry| entry.mesh.triangle_count() == 1)));
 }
