@@ -47,7 +47,7 @@ impl EditModeController {
     }
 
     /// Layer most recently entered for editing or clicked; lasso and the All, Invert and
-    /// Clear commands leave it unchanged.
+    /// Clear commands leave it unchanged; finish, cancel, clear, or a dropped layer returns `None`.
     pub(crate) fn selected_layer_id(&self) -> Option<SceneMeshId> {
         self.active_layer_id
     }
@@ -68,6 +68,7 @@ impl EditModeController {
         self.selections.clear_visible(scene)
     }
 
+    /// Select every face of every selectable layer; true when any mark changed, false while busy.
     pub(crate) fn select_all_visible_selections(&mut self, scene: &Scene) -> bool {
         if self.is_busy() {
             return false;
@@ -75,6 +76,7 @@ impl EditModeController {
         self.selections.select_all_visible(scene)
     }
 
+    /// Invert marks on selectable layers; true when any mark changed, false while busy.
     pub(crate) fn invert_visible_selections(&mut self, scene: &Scene) -> bool {
         if self.is_busy() {
             return false;
@@ -82,6 +84,7 @@ impl EditModeController {
         self.selections.invert_visible(scene)
     }
 
+    /// Marked faces on visible selectable layers.
     pub(crate) fn visible_selected_face_count(&self, scene: &Scene) -> usize {
         self.selections.visible_selected_face_count(scene)
     }
