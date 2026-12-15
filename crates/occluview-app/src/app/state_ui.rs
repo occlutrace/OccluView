@@ -260,4 +260,60 @@ mod tests {
         assert!(scene_ui.status_message_snapshot.is_none());
         assert!(scene_ui.status_message_since.is_none());
     }
+
+    #[test]
+    fn dialog_predicates_track_each_input_owning_surface() {
+        let mut ui = UiState::new(egui::Context::default(), LocaleManager::for_tests());
+
+        ui.workspace_modal_open = true;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.workspace_modal_open = false;
+
+        ui.close_guard_open = true;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.close_guard_open = false;
+
+        ui.pending_replace_open = Some(PendingReplaceOpen {
+            scene_key: SceneKey::INITIAL,
+            paths: Vec::new(),
+            source: "test",
+            requested_at: Instant::now(),
+        });
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.pending_replace_open = None;
+
+        ui.app_error = Some(AppErrorDialog {
+            title: String::new(),
+            summary: String::new(),
+            details: String::new(),
+            action: AppErrorAction::None,
+        });
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.app_error = None;
+
+        ui.popup_open_at_frame_start = true;
+        assert!(ui.modal_dialog_open());
+        assert!(!ui.command_dialog_open());
+        assert!(!ui.foreground_dialog_open());
+        ui.popup_open_at_frame_start = false;
+
+        ui.information_dialog = InformationDialog::About;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(!ui.foreground_dialog_open());
+        ui.information_dialog = InformationDialog::None;
+
+        ui.scene_report_open = true;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(!ui.foreground_dialog_open());
+    }
 }
