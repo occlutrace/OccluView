@@ -22,7 +22,7 @@ const FINE_POINTS: f64 = 300_000.;
 
 const COARSE_POINTS: f64 = 3_000.;
 
-/// Clamp for the smaller surface's coarse spacing, in millimeters.
+/// Bounds for the smaller surface's coarse spacing, in millimeters, before the larger-area and fine-spacing raises.
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
 
 const COARSE_MAX_POINTS: f64 = 9_000.;
@@ -60,7 +60,7 @@ const SAME_COARSE: f64 = 1.;
 
 const SAME_MM: f64 = 0.25;
 
-/// A pose this close to a better one without a small final step lies in its basin.
+/// Distance in millimeters below which a pose whose termination is not `StepSmall`, near a kept better pose of the same sign, is dropped as a duplicate basin.
 const SAME_BASIN_MM: f64 = 1.;
 
 const SIZE_REACH: f64 = 2.;
@@ -354,7 +354,7 @@ impl Search<'_> {
         self.fine_reaches()[1]
     }
 
-    /// Read one pose in both directions and measure leave-out drift at `tightest`.
+    /// Read one pose in both directions and measure leave-out drift at `tightest`, the leave-out seating reach in millimeters.
     fn read<M: Target, F: Target>(
         &self,
         start: &Start,
@@ -384,7 +384,7 @@ impl Search<'_> {
         {
             found.size_trend = Metric::Measured(trend);
         }
-        // Weak support skips the drift measure.
+        // Missing or insufficient support skips the drift measure.
         let drift = crate::confidence::Support::from_evidence(&found)
             .filter(crate::confidence::Support::sufficient)
             .and_then(|_| evidence::hold(&forward.correspondences))
@@ -412,7 +412,7 @@ impl Search<'_> {
         found
     }
 
-    /// Order by score, drop basin duplicates, and record each pose's lead over its rival.
+    /// Order by descending score, drop a pose without `StepSmall` below `SAME_BASIN_MM` of a kept same-sign pose, and record rival gap and completeness.
     fn rank(&self, starts: &[Start], found: Vec<SeatedPose>, behind: f64) -> Vec<SeatedPose> {
         let stopped = self.ended().is_some();
         let scores: Vec<f64> = found

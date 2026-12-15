@@ -138,6 +138,7 @@ fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
 /// `mesh`, evaluated at each triangle's mean parameter (region 1 reads negative
 /// `v` as `r = 1`), and the count of integer-millimeter cells those points hit;
 /// panics if `mesh.spec` is `None`.
+#[expect(clippy::unwrap_used)] // requires the analytic spec
 pub fn reference_information(mesh: &SyntheticMesh) -> ([f64; 6], usize) {
     let spec = mesh.spec.as_ref().unwrap();
     let mut cells = std::collections::BTreeSet::new();

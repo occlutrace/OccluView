@@ -307,7 +307,7 @@ impl Cloud {
             || position.cmpgt(self.max + radius).any()
     }
 
-    /// Nearest representative within `radius` and its squared distance; equal distances resolve to the lower ordinal, and none yields `None`.
+    /// Nearest representative at or within `radius` and its squared distance; ties go to the lower ordinal. `None` when the cloud is empty, `position` is not finite, or none is found.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub(super) fn nearest(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         if self.outside(position, radius) {
@@ -352,7 +352,7 @@ impl Cloud {
         best
     }
 
-    /// Visit every representative within `radius` with its squared distance, in unspecified order.
+    /// Visit every representative at or within `radius` with its squared distance, in unspecified order.
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {

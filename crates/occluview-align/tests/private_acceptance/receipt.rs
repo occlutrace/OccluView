@@ -29,6 +29,8 @@ fn update_field(hasher: &mut Sha256, bytes: &[u8]) {
 pub(super) type SourceRecord = (String, String, [u8; 32]);
 
 /// Receipt digest over the manifest hash and each source record, in manifest order.
+/// `scripts/write-private-acceptance-receipt.py` rebuilds it from the same domain
+/// tag, field order and length prefixes, so both encodings must stay identical.
 pub(super) fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -> String {
     let mut hasher = Sha256::new();
     update_field(&mut hasher, b"occluview-private-acceptance-corpus-v1");

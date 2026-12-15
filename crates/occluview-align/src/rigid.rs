@@ -1,6 +1,6 @@
 //! The rigid pose shared by registration and deviation, stored in f64.
 
-use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Vec3};
+use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Quat, Vec3};
 
 /// Largest accepted axis length error and pairwise axis dot-product magnitude.
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
@@ -79,7 +79,7 @@ impl Rigid {
     #[must_use]
     #[allow(clippy::cast_possible_truncation)]
     pub fn to_affine(&self) -> Affine3A {
-        let rotation = glam::Quat::from_xyzw(
+        let rotation = Quat::from_xyzw(
             self.rotation.x as f32,
             self.rotation.y as f32,
             self.rotation.z as f32,
@@ -126,8 +126,8 @@ impl Rigid {
 
 #[cfg(test)]
 mod tests {
-    use super::Rigid;
     use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
+    use super::Rigid;
 
     fn sample() -> Rigid {
         Rigid::new(
@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn from_affine_rejects_a_scaled_transform() {
-        let scaled = glam::Affine3A::from_scale(glam::Vec3::splat(2.0));
+        let scaled = Affine3A::from_scale(Vec3::splat(2.0));
         assert!(Rigid::from_affine(&scaled).is_none());
     }
 

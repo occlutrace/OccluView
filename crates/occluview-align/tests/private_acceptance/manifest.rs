@@ -3,10 +3,134 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use glam::DQuat;
+use serde::Deserialize;
 
 use occluview_align::Confidence;
 
-use super::{AssetSpec, ConfidenceSpec, Expectation, Manifest};
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Manifest {
+    pub(super) schema_version: u32,
+    pub(super) cases: Vec<Case>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Case {
+    pub(super) id: String,
+    pub(super) moving: AssetSpec,
+    pub(super) fixed: AssetSpec,
+    pub(super) search: SearchSpec,
+    pub(super) expectation: Expectation,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AssetSpec {
+    pub(super) file: String,
+    pub(super) scale_to_mm: f64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SearchSpec {
+    pub(super) normal_policy: NormalPolicySpec,
+    pub(super) profile: ProfileSpec,
+    pub(super) top_k: usize,
+    pub(super) reference_regions: RegionSpec,
+    pub(super) wall_limit_ms: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum NormalPolicySpec {
+    Match,
+    Opposed,
+    Unsigned,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum ProfileSpec {
+    Standard,
+    Local,
+}
+
+/// Manifest region policy subset. This target exposes no ROI mask, so
+/// `reference_roi` is rejected at deserialization instead of running without one.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum RegionSpec {
+    AllEligible,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum Expectation {
+    Pose {
+        truth: TruthPose,
+        transform_tolerance: TransformTolerance,
+        control_landmarks: Vec<ControlLandmark>,
+        maximum_control_landmark_error_mm: f64,
+        quality: PoseQualityBounds,
+    },
+    NotVerified {
+        maximum_confidence: ConfidenceSpec,
+        required_reason: ExpectedReason,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TruthPose {
+    pub(super) rotation_xyzw: [f64; 4],
+    pub(super) translation_mm: [f64; 3],
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TransformTolerance {
+    pub(super) rotation_deg: f64,
+    pub(super) translation_mm: f64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ControlLandmark {
+    pub(super) moving_mm: [f64; 3],
+    pub(super) fixed_mm: [f64; 3],
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PoseQualityBounds {
+    pub(super) minimum_confidence: ConfidenceSpec,
+    pub(super) minimum_overlap_smaller: f64,
+    pub(super) maximum_rms_mm: f64,
+    pub(super) maximum_p95_mm: f64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum ConfidenceSpec {
+    Weak,
+    Ambiguous,
+    Probable,
+    Verified,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum ExpectedReason {
+    InsufficientSupport,
+    UnobservableMotion,
+    CloseRival,
+    PolicyConflict,
+    SuspectedUnitsOrDeformation,
+    MissingNormals,
+    UniquenessNotEstablished,
+    InvalidTopology,
+}
 
 pub(super) fn confidence_rank(confidence: Confidence) -> u8 {
     match confidence {

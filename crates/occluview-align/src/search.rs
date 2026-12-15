@@ -24,10 +24,10 @@ const MAX_SEEDS: usize = 32;
 /// Most landmark pairs accepted for validation and search.
 const MAX_LANDMARKS: usize = 128;
 
-/// Scalars between cancellation checks while positions are validated.
+/// Scalars between `SearchControl::checkpoint` calls while positions are validated.
 const CHECK_BLOCK: usize = 4_096;
 
-/// Relative size change that flags suspected units or deformation.
+/// Absolute relative size change above which suspected units or deformation are flagged.
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
@@ -400,6 +400,33 @@ mod tests {
         assert_eq!(reasons, vec![EvidenceReason::InvalidSeed]);
         assert_eq!(canonical.rotation, DQuat::IDENTITY);
         assert_eq!(canonical.translation, seed.translation);
+    }
+
+    #[test]
+    fn canonical_seed_normalizes_and_orients_the_rotation_and_keeps_the_translation() {
+        let translation = DVec3::new(4., -5., 6.);
+        let negative = Rigid {
+            rotation: DQuat::from_xyzw(0., 0., 0., -2.),
+            translation,
+        };
+        let mut reasons = Vec::new();
+        let canonical = canonical_seed(negative, &mut reasons);
+        let q = canonical.rotation.to_array();
+        assert!((q[3] - 1.0).abs() < 1e-12, "{q:?}");
+        assert!(q[..3].iter().all(|value| value.abs() < 1e-12), "{q:?}");
+        assert_eq!(canonical.translation, translation);
+        assert!(reasons.is_empty());
+        let quarter_turn = Rigid {
+            rotation: DQuat::from_xyzw(0., 0., -3., 0.),
+            translation,
+        };
+        let canonical = canonical_seed(quarter_turn, &mut reasons);
+        let q = canonical.rotation.to_array();
+        assert!((q[2] - 1.0).abs() < 1e-12, "{q:?}");
+        assert!(q[..2].iter().all(|value| value.abs() < 1e-12), "{q:?}");
+        assert!(q[3].abs() < 1e-12, "{q:?}");
+        assert_eq!(canonical.translation, translation);
+        assert!(reasons.is_empty());
     }
 
     #[test]
