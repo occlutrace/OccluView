@@ -135,6 +135,33 @@ class InstallContractTests(unittest.TestCase):
             with self.subTest(line=number):
                 self.assertNotIn("\\\\", line)
 
+    def test_build_msi_cargo_commands_pass_manifest_path(self):
+        script = ROOT / "install" / "build-msi.ps1"
+        script_text = script.read_text(encoding="utf-8")
+        lines = script_text.splitlines()
+
+        def array_block(variable: str) -> str:
+            start = next(
+                index
+                for index, line in enumerate(lines)
+                if line.strip() == f"${variable} = @("
+            )
+            end = next(
+                index
+                for index in range(start + 1, len(lines))
+                if lines[index].strip() == ")"
+            )
+            return "\n".join(lines[start : end + 1])
+
+        manifest_argument = '"--manifest-path", $cargoToml'
+        self.assertEqual(script_text.count(manifest_argument), 2)
+        self.assertEqual(array_block("cargoArgs").count(manifest_argument), 1)
+        self.assertEqual(array_block("shellCargoArgs").count(manifest_argument), 1)
+        self.assertIn(
+            "& cargo clean -p manifold-csg-sys --manifest-path $cargoToml",
+            [line.strip() for line in lines],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
