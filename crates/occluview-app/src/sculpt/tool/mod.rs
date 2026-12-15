@@ -51,6 +51,7 @@ pub(crate) struct SculptTool {
     retired_preparations: Vec<thread::JoinHandle<()>>,
 }
 
+/// Pointer press queued until its layer session and worker are ready.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PendingSculptPress {
     pub(crate) layer_id: SceneMeshId,
@@ -76,7 +77,7 @@ struct PendingSculptPreparation {
     thread: thread::JoinHandle<()>,
 }
 
-/// Whether a layer is a visible triangle mesh a sculpt session can prepare.
+/// Whether a layer is a visible triangle mesh.
 pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
@@ -299,6 +300,7 @@ pub(crate) struct StrokeState {
     pub(crate) retained_samples: VecDeque<RetainedSculptSample>,
 }
 
+/// One refused pointer sample retained for replay.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RetainedSculptSample {
     pub(crate) step: BrushRayStep,
