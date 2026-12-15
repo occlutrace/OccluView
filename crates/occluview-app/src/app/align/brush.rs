@@ -402,7 +402,7 @@ impl SceneContext<'_> {
     /// Full rebuild, or detach when the last mark is gone.
     fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
         if !self.layer_has_marks(layer, side) {
-            self.detach_marks_overlay(layer);
+            self.detach_overlay(layer);
             return true;
         }
         let Some(colors) = self.colors_for_layer(layer, side) else {
@@ -414,7 +414,7 @@ impl SceneContext<'_> {
     /// Patch the vertices the last dab touched; an emptied mask detaches the overlay.
     fn patch_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) {
         if !self.layer_has_marks(layer, side) {
-            self.detach_marks_overlay(layer);
+            self.detach_overlay(layer);
             return;
         }
         // Copied: `colors_for_touched` takes `&mut self` while the marking list is borrowed.

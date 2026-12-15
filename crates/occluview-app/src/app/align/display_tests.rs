@@ -532,7 +532,7 @@ fn detaching_the_last_mark_overlay_clears_the_overlay_state() {
 
     app.active_context()
         .expect("live test scene")
-        .detach_marks_overlay(moving);
+        .detach_overlay(moving);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Marks
@@ -544,7 +544,7 @@ fn detaching_the_last_mark_overlay_clears_the_overlay_state() {
 
     app.active_context()
         .expect("live test scene")
-        .detach_marks_overlay(fixed);
+        .detach_overlay(fixed);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Nothing

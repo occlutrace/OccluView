@@ -15,13 +15,13 @@ use glam::{Affine3A, DVec3, Vec3, Vec3A};
 use occluview_align::Rigid;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use crate::align::state::AlignOverlay;
 use super::SceneContext;
 use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::transform_key;
 use crate::align::markings::{AlignSide, MaskIdentity};
 use crate::align::overlay::{paint_pairs, PairPaint};
 use crate::align::panel::AlignTab;
+use crate::align::state::AlignOverlay;
 use crate::align::tool::{AlignPoint, ClickOutcome};
 use crate::align::worker::{
     AlignJob, AlignJobKind, AlignWorker, MeasureKey, SurfaceKey, WorldPair,

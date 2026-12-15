@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used, reason = "Test fixtures expect live scenes and scene lookups.")]
-
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};

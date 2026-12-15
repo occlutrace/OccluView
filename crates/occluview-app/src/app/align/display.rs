@@ -139,7 +139,7 @@ impl SceneContext<'_> {
     }
 
     /// Remove one layer's overlay and retained colors; restore its vertex colors and clear the overlay state when none remain.
-    pub(super) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
+    pub(super) fn detach_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align
             .overlay_colors

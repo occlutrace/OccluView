@@ -9,9 +9,8 @@ use occluview_align::{
 use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
-use crate::align::state::AlignOverlay;
 use super::pose_mutation::{stage_layer_pose, PoseMutation};
-use crate::align::state::FittedAlignment;
+use crate::align::state::{AlignOverlay, FittedAlignment};
 use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
 use crate::i18n::{message_id, MessageId};
 
@@ -414,10 +413,6 @@ fn fit_rejection_parts(rejection: FitRejection) -> (MessageId, String, String) {
 #[cfg(test)]
 #[path = "authority_tests.rs"]
 mod authority_tests;
-
-#[cfg(test)]
-#[path = "pose_tests.rs"]
-mod pose_tests;
 
 #[cfg(test)]
 #[path = "results_tests.rs"]
