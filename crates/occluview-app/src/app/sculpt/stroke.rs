@@ -7,7 +7,6 @@ use crate::sculpt::kernel::BrushRayStep;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::viewer::viewport_ray;
 
-/// Local ray and visible interval for the kernel; the clip plane is transformed as a covector.
 pub(super) struct LocalBrushRayInput<'a> {
     pub(super) camera: &'a Camera,
     pub(super) viewport_rect: egui::Rect,
