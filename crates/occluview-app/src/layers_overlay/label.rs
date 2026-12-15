@@ -17,6 +17,8 @@ pub(super) fn layer_hover_text(
     layer_label(paths, entry, index, locale)
 }
 
+/// The file name when a non-empty path exists, then the mesh name when non-empty,
+/// then the localized `layer-unnamed` message.
 pub(crate) fn layer_label(
     paths: &[PathBuf],
     entry: &SceneMesh,
@@ -33,11 +35,6 @@ pub(crate) fn layer_label(
         crate::i18n::message_id!("layer-unnamed"),
         &[("n", &(index + 1).to_string())],
     )
-}
-
-/// Locale-independent stem for default export filenames.
-pub(crate) fn ascii_layer_stem(index: usize) -> String {
-    format!("layer-{}", index + 1)
 }
 
 #[cfg(test)]

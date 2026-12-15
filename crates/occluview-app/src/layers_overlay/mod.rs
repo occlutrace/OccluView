@@ -15,7 +15,7 @@ use crate::ui::ui_theme;
 
 pub(crate) use color::color32_from_tint;
 use label::layer_hover_text;
-pub(crate) use label::{ascii_layer_stem, layer_label};
+pub(crate) use label::layer_label;
 use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
 pub(crate) use layout::{
     layer_overlay_desired_height, layer_overlay_rect, LAYER_OVERLAY_BOTTOM_RESERVE_PX,

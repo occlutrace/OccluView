@@ -97,6 +97,22 @@ fn wellformed_unknown_tag_stays_for_future_upgrade() {
 }
 
 #[test]
+fn non_canonical_tag_value_is_quarantined_with_invalid_value() {
+    let dir = unique_dir("non-canonical-tag");
+    let body = r#"{"version":1,"preference":"not a tag"}"#;
+    std::fs::write(dir.join(SIDECAR_FILE), body).expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::InvalidValue));
+    assert!(!dir.join(SIDECAR_FILE).exists());
+    assert_eq!(
+        std::fs::read(dir.join("ui-language-preference.json.bak")).expect("read"),
+        body.as_bytes()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn garbage_is_quarantined_even_over_stale_backup() {
     let dir = unique_dir("quarantine");
     std::fs::write(dir.join("ui-language-preference.json.bak"), b"stale").expect("write");
