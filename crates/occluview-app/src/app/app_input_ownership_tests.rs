@@ -1,5 +1,5 @@
-//! Input-ownership tests for the sculpt brush and align tool: which gestures
-//! reach a tool and what happens to a stroke when another tool takes over.
+//! Input ownership for the sculpt brush and align tool: hotkey routing,
+//! pointer and overlay gates, and how modifiers shape a queued brush sample.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::app_test_support::{push_named_layer, test_app};
@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-fn quad(x: f32) -> Mesh {
+fn triangle(x: f32) -> Mesh {
     Mesh::new(
         Some("quad".to_string()),
         vec![
@@ -32,7 +32,7 @@ fn quad(x: f32) -> Mesh {
 fn app_with_an_edit_session(name: &str) -> OccluViewApp {
     let mut app = test_app(name);
     let mut scene = Scene::new();
-    scene.add(SceneMesh::new(quad(0.0)));
+    scene.add(SceneMesh::new(triangle(0.0)));
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
     let scene = app.workspace.scenes[0]
         .document

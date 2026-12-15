@@ -1,16 +1,18 @@
 //! Whole-layer Repair: runs the mesh-edit repair pipeline as one undo step and
 //! reports per-pass counts; a content no-op leaves no undo step.
 
-use super::super::{
-    EditModeCommand, LayerContextApply, LayerContextRequest, Scene, SceneContext,
-};
-use super::resolve_layer;
-use crate::i18n::LocaleManager;
-use super::structural_apply;
-use occluview_core::CoreError;
-use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
 use std::path::PathBuf;
 use std::sync::Arc;
+
+use occluview_core::{CoreError, Scene};
+use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
+
+use crate::app::SceneContext;
+use crate::edit_mode::EditModeCommand;
+use crate::i18n::{LocaleManager, MessageId};
+use crate::layer_actions::{LayerContextApply, LayerContextRequest};
+
+use super::{resolve_layer, structural_apply};
 
 pub(super) enum LayerRepairOutcome {
     /// The request no longer names a live layer.
@@ -157,7 +159,7 @@ pub(super) fn clean_mesh_status(
 /// One phrase per non-zero pass count. Debris triangles are counted with the
 /// debris components, so `removed_debris_triangles` has no separate phrase.
 fn repair_parts(report: &RepairReport, locale: &LocaleManager) -> Vec<String> {
-    let entries: [(usize, crate::i18n::MessageId); 10] = [
+    let entries: [(usize, MessageId); 10] = [
         (
             report.welded_vertices,
             crate::i18n::message_id!("repair-toast-welded"),
