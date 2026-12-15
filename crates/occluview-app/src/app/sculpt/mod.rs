@@ -37,4 +37,4 @@ mod wheel;
 mod wheel_finish_drain_tests;
 #[cfg(test)]
 mod wheel_settings_tests;
-mod worker;
+mod worker_bridge;
