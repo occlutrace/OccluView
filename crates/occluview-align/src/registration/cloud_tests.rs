@@ -156,6 +156,17 @@ fn surface_distance_accepts_hits_on_the_radius_and_beside_limits() {
 }
 
 #[test]
+fn surface_distance_searches_one_spacing_beyond_the_radius() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+    assert_eq!(
+        cloud.surface_distance(DVec3::new(1., 0., 0.4), 0.5),
+        Some((0, 0.4))
+    );
+}
+
+#[test]
 fn a_point_beside_the_patch_has_no_surface_distance() {
     let mut gather = CloudBuilder::new(1.);
     gather.add_triangle([
@@ -211,6 +222,16 @@ fn a_wide_extent_grows_the_cell_until_the_grid_fits() {
 fn an_empty_cloud_has_zero_bounds() {
     let cloud = CloudBuilder::new(1.).finish();
     assert_eq!(cloud.bounds(), (DVec3::ZERO, DVec3::ZERO));
+}
+
+#[test]
+fn a_non_finite_query_has_no_neighbor() {
+    let cloud = sheet(0.5);
+    let query = DVec3::new(f64::NAN, 0., 0.);
+    assert_eq!(cloud.nearest(query, 3.), None);
+    let mut visited = 0;
+    cloud.within(query, 3., |_, _| visited += 1);
+    assert_eq!(visited, 0);
 }
 
 #[test]

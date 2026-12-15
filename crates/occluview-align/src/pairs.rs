@@ -1,7 +1,7 @@
 //! Rigid fitting from clicked surface point pairs; lengths in millimeters.
 //!
 //! Three or more pairs use Horn's method, trimming one outlier at a time, never below three;
-//! two pairs need one normal per point. A reflection is never produced.
+//! two pairs need a finite nonzero normal at both points, at least one transverse to the segment. A reflection is never produced.
 
 use glam::{DMat3, DQuat, DVec3};
 
@@ -55,7 +55,7 @@ pub struct PairFit {
     pub max_pair_err: f64,
     /// Indices of dropped pairs, ascending.
     pub rejected: Vec<u32>,
-    /// Upper median fixed pair distance over upper median moving pair distance.
+    /// Upper median fixed pair distance over upper median moving pair distance; 1.0 when the moving median is at most `f64::EPSILON`.
     pub unit_ratio: f64,
 }
 

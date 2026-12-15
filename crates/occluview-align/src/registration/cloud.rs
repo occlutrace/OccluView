@@ -260,7 +260,7 @@ impl Cloud {
         cloud
     }
 
-    /// Cloud of the current representatives rebinned at `spacing`, in millimeters.
+    /// Cloud of the current representatives rebinned at `spacing`, in millimeters; `spacing` must be finite and positive.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
         let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {

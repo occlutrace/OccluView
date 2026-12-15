@@ -322,4 +322,22 @@ mod tests {
         assert!(repeats(&found, &all, edge, 1.5, 1));
         assert!(!repeats(&found, &all, far, 1.5, 1));
     }
+
+    #[test]
+    fn pairs_at_the_minimum_apart_distance_agree() {
+        let a = Pairing {
+            moving: DVec3::ZERO,
+            moving_normal: DVec3::Z,
+            fixed: DVec3::ZERO,
+            fixed_normal: DVec3::Z,
+        };
+        let at = |x: f64| Pairing {
+            moving: DVec3::new(x, 0., 0.),
+            moving_normal: DVec3::Z,
+            fixed: DVec3::new(x, 0., 0.),
+            fixed_normal: DVec3::Z,
+        };
+        assert!(agree(&a, &at(4.), 1.));
+        assert!(!agree(&a, &at(3.999), 1.));
+    }
 }
