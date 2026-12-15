@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use glam::DVec3;
 
-use super::super::SyntheticMesh;
+use crate::support::mesh::SyntheticMesh;
 use super::surface::{band, palate, ArchSpec};
 
 pub fn dental_arch(spec: &ArchSpec) -> SyntheticMesh {
