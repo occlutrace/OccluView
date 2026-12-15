@@ -1,11 +1,13 @@
 #![allow(clippy::expect_used)]
 
+use eframe::egui;
+
+use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::workspace::commands::SplitSide;
+use crate::measure::measure_tool::MeasureMode;
+
 #[test]
 fn inactive_scene_keeps_its_ruler_visible_without_consuming_escape() {
-    use crate::app::app_test_support::{named_scene, test_app};
-    use crate::app::workspace::commands::SplitSide;
-    use crate::measure::measure_tool::MeasureMode;
-    use eframe::egui;
     let mut app = test_app("inactive-ruler-annotation");
     let key = app.workspace.scenes[0].key;
     app.scene_context(key)

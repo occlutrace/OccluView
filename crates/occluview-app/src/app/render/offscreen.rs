@@ -18,6 +18,7 @@ use crate::cut::cut_tool::CutTool;
 use crate::sculpt::worker::SculptWorker;
 use crate::viewer::gpu_camera;
 
+/// Deadline for one offscreen render and readback.
 pub(super) const OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Upload the sculpt worker's live geometry; after a scene rebuild, ask for a
@@ -53,6 +54,7 @@ impl SceneContext<'_> {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
 
+    /// Render one offscreen viewport frame into the scene texture and record any failure.
     pub(super) fn render_now(&mut self, ctx: &egui::Context) {
         let render_started_at = Instant::now();
         let (spec, pixels) = match self.render_scene_pixels() {
@@ -112,6 +114,7 @@ impl SceneContext<'_> {
         );
     }
 
+    /// Render the Cut View slice into the section texture; disable Cut View when no scene is loaded.
     pub(in crate::app) fn render_cut_now(&mut self, ctx: &egui::Context) {
         let Some(scene) = self.document.scene.clone() else {
             self.tools.cut_view.disable();
@@ -131,6 +134,7 @@ impl SceneContext<'_> {
         self.tools.cut_view.store_slice(ctx, color_image, slice_cam);
     }
 
+    /// Render the bridge-split section slice when the active panel needs a Mesh-mode frame.
     pub(in crate::app) fn maybe_render_bridge_split_section(&mut self, ctx: &egui::Context) {
         if !(self.tools.bridge_split_active()
             && self.tools.bridge_split_section.take_needs_render()
@@ -260,6 +264,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Bridge-split clip plane while that tool is active (disabled without a frame), else Cut View's.
     pub(in crate::app) fn active_viewport_clip_plane(
         &self,
         bbox: Aabb,
