@@ -1,7 +1,6 @@
 //! Platform-independent placement of a square render on the preview canvas.
 
-/// Draw an RGBA `square` centered on a `width` x `height` canvas over `background`.
-/// A short buffer draws background only; callers bound the allocation.
+/// Draw an RGBA `square` centered on a `width` x `height` canvas over `background`; a short buffer draws background only.
 #[must_use]
 pub(crate) fn center_square_on_canvas(
     square: &[u8],
@@ -37,7 +36,6 @@ pub(crate) fn center_square_on_canvas(
             for channel in 0..3 {
                 let over = u32::from(square[src + channel]) * alpha;
                 let under = u32::from(canvas[dst + channel]) * (255 - alpha);
-                // The sum is at most 255 * 255, so the quotient is a byte.
                 canvas[dst + channel] = u8::try_from((over + under + 127) / 255).unwrap_or(255);
             }
             canvas[dst + 3] = 255;

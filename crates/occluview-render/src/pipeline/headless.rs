@@ -9,7 +9,6 @@ impl Renderer {
         Self::new_headless_with(target_format, true, None).await
     }
 
-    /// Create a headless renderer on one explicit adapter kind; errors when it is missing or differs.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
         expected: AdapterResult,
@@ -37,7 +36,6 @@ impl Renderer {
             })
             .await
             .map_err(|_| RenderError::NoAdapter)?;
-        // Reject a mismatched adapter before creating any device.
         let adapter_result =
             adapter_result_for_device_type(adapter.get_info().device_type);
         if expected.is_some_and(|required| required != adapter_result) {

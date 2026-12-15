@@ -24,8 +24,7 @@ fn debris_extent_threshold_is_scale_independent() {
                 },
             )
             .unwrap();
-            // The speck diagonal is about 1% of the whole diagonal and 1 face is under
-            // 2% of the largest component, so 0.001 keeps it and 0.1 drops it.
+            // Speck diagonal is ~1% of the mesh diagonal and 1 face is under 2% of the largest component.
             let should_remove = diameter_fraction > 0.01;
             assert_eq!(
                 result.report.removed_debris_components,
@@ -42,8 +41,6 @@ fn debris_extent_threshold_is_scale_independent() {
 
 #[test]
 fn tiny_distant_speck_is_dropped_as_debris() {
-    // The big component must dwarf the speck: 1 face < 2% of 162 faces and
-    // the speck extent < 10% of the whole-mesh diagonal.
     let mut littered = grid(10);
     let base = littered.vertices.len() as u32;
     littered.vertices.push(v([100.0, 100.0, 100.0]));

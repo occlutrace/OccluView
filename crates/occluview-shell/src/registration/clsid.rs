@@ -6,15 +6,12 @@ use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 
 const FRIENDLY_NAME_H: &HSTRING = h!("OccluView Thumbnail Provider");
 const PREVIEW_FRIENDLY_NAME_H: &HSTRING = h!("OccluView Preview Handler");
-/// Threading model both in-proc handlers register under.
 const THREADING_MODEL_H: &HSTRING = h!("Apartment");
-/// AppID of Windows' `prevhost.exe` preview host.
 const PREVHOST_APPID: &HSTRING = h!("{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}");
 const APPROVED_SHELL_EXTENSIONS_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved";
 const PREVIEW_HANDLERS_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\PreviewHandlers";
 
-/// Register `HKCR\CLSID\{clsid}\InprocServer32` with the DLL path.
 pub(super) fn register_clsid(dll_path: &HSTRING) -> windows::core::Result<()> {
     let clsid_key = HSTRING::from(format!("CLSID\\{OCCLUVIEW_THUMBNAIL_CLSID}"));
     let inproc_key = HSTRING::from(format!(
@@ -34,7 +31,6 @@ pub(super) fn register_clsid(dll_path: &HSTRING) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Register the preview handler CLSID, prevhost AppID and InprocServer32 entry.
 pub(super) fn register_preview_handler_clsid(dll_path: &HSTRING) -> windows::core::Result<()> {
     let clsid_key = HSTRING::from(format!("CLSID\\{OCCLUVIEW_PREVIEW_CLSID}"));
     let inproc_key = HSTRING::from(format!("CLSID\\{OCCLUVIEW_PREVIEW_CLSID}\\InprocServer32"));

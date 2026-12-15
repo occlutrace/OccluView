@@ -7,13 +7,11 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// VERSIONINFO helpers shared with the other two Windows build scripts.
 mod versioninfo {
     include!("../../build/windows_resource_helpers.rs");
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // A change to the shared helpers must rebuild this script.
     println!("cargo:rerun-if-changed=../../build/windows_resource_helpers.rs");
 
     let target_is_windows = env::var_os("CARGO_CFG_WINDOWS").is_some();

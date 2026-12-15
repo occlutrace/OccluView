@@ -4,7 +4,6 @@ use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
 use super::*;
 
-/// Point of a stroke call where a stop is observed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CancelCheckpoint {
     Entry,
@@ -16,11 +15,9 @@ enum CancelCheckpoint {
     Finish,
 }
 
-/// Stop signal polled at named checkpoints; `Error` is the caller's stop type.
 trait Cancellation {
     type Error;
 
-    /// `None` continues the call; `Some(error)` aborts at `point`.
     fn is_cancelled(&self, point: CancelCheckpoint) -> Option<Self::Error>;
 }
 

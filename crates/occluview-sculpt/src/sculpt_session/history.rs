@@ -126,7 +126,6 @@ impl SculptSession {
         if !position_history_is_valid(indices, positions, present) {
             return None;
         }
-        // Undo checks the journal end revision, redo its start; a mismatch fails closed.
         if !journal.is_empty() {
             let expected = if redo {
                 journal.base_revision
@@ -166,7 +165,6 @@ impl SculptSession {
         let mut all_positions = positions.to_vec();
         all_indices.extend_from_slice(&extra_indices);
         all_positions.extend_from_slice(&extra_positions);
-        // Undo may reference truncated ids: only live vertices are written.
         let mut kept_indices = Vec::with_capacity(all_indices.len());
         let mut kept_positions = Vec::with_capacity(all_positions.len());
         for (slot, &vertex) in all_indices.iter().enumerate() {
