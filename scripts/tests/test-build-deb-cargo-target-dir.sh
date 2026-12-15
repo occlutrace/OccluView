@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for CARGO_TARGET_DIR handling in install/linux/build-deb.sh.
+# Test for CARGO_TARGET_DIR handling in install/linux/build-deb.sh.
 # Usage: bash scripts/tests/test-build-deb-cargo-target-dir.sh
 set -euo pipefail
 

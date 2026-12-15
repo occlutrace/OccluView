@@ -57,6 +57,20 @@ class CheckRanksTests(unittest.TestCase):
         )
         self.assertEqual(problems, ["a (1) depends on b (1, normal)"])
 
+    def test_dependency_without_kind_is_reported_as_normal(self):
+        for entry in ({"name": "b", "kind": None}, {"name": "b"}):
+            with self.subTest(entry=entry):
+                problems = check_layer_ranks.check_ranks(
+                    {
+                        "packages": [
+                            {"name": "a", "dependencies": [entry]},
+                            package("b"),
+                        ],
+                        "metadata": {"layer-ranks": {"a": 1, "b": 1}},
+                    }
+                )
+                self.assertEqual(problems, ["a (1) depends on b (1, normal)"])
+
     def test_dev_dependency_at_higher_rank_is_reported(self):
         problems = check_layer_ranks.check_ranks(
             {

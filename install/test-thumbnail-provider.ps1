@@ -177,7 +177,6 @@ function New-NoisyObj {
     $baseIndex = 1
     $tile = 0
     while ($builder.Length -lt $MinimumBytes) {
-        [void]$builder.AppendLine(("f {0}/{0} {1}/{1} {2}/{2}" -f $baseIndex, ($baseIndex + 1), ($baseIndex + 2)))
         $x = ($tile % 192) * 0.25
         $y = [Math]::Floor($tile / 192) * 0.25
         $z = ($tile % 17) * 0.02
@@ -192,6 +191,7 @@ function New-NoisyObj {
         [void]$builder.AppendLine("v $xInsetText $yText $zText 215 170 96")
         [void]$builder.AppendLine(("vt 0 0.18"))
         [void]$builder.AppendLine("v $xText $yInsetText $zText 235 196 122")
+        [void]$builder.AppendLine(("f {0}/{0} {1}/{1} {2}/{2}" -f $baseIndex, ($baseIndex + 1), ($baseIndex + 2)))
         $baseIndex += 3
         $tile += 1
     }
@@ -200,16 +200,25 @@ function New-NoisyObj {
     $prefixBytes = New-Object System.Collections.Generic.List[byte]
     $prefixBytes.AddRange([byte[]](0xEF, 0xBB, 0xBF))
     $prefixBytes.AddRange([Text.Encoding]::ASCII.GetBytes("# scanner metadata "))
-    $prefixBytes.AddRange([byte[]](0xFF, 0xFE, 0x0A))
+    $prefixBytes.AddRange([byte[]](0x0A))
     $prefix = $prefixBytes.ToArray()
     $bytes = New-Object byte[] ($prefix.Length + $payload.Length)
     [Array]::Copy($prefix, 0, $bytes, 0, $prefix.Length)
     [Array]::Copy($payload, 0, $bytes, $prefix.Length, $payload.Length)
+    $decoded = [Text.UTF8Encoding]::new($false, $true).GetString($bytes)
+    if (-not $decoded.StartsWith(([string][char]0xFEFF) + "# scanner metadata ", [StringComparison]::Ordinal)) {
+        throw "Noisy OBJ fixture must start with its metadata comment after the BOM."
+    }
+    $firstVertexLine = $decoded.IndexOf("`nv ", [StringComparison]::Ordinal)
+    $firstFaceLine = $decoded.IndexOf("`nf ", [StringComparison]::Ordinal)
+    if ($firstVertexLine -lt 0 -or $firstFaceLine -lt 0 -or $firstVertexLine -gt $firstFaceLine) {
+        throw "Noisy OBJ fixture must define a vertex before its first face."
+    }
     [IO.File]::WriteAllBytes($path, $bytes)
     return $path
 }
 
-# Add-Type keeps one type per name per session; the MSI lifecycle test runs this script twice.
+# Add-Type keeps one type per name per session.
 if (-not ("OccluViewShellThumbnailSmoke" -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot "OccluViewShellThumbnailSmoke.cs")
 }

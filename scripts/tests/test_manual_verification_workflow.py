@@ -2,12 +2,13 @@ from pathlib import Path
 import re
 import unittest
 
+from workflow_steps import USES
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "manual-verification.yml"
 
 JOB_HEADER = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 STEP_START = re.compile(r"^      - ", re.MULTILINE)
-USES = re.compile(r"^\s*(?:-\s*)?uses:\s*(\S+)", re.MULTILINE)
 RUN = re.compile(r"^(\s*)(?:-\s*)?run:\s*(.*)$")
 COMPONENTS = re.compile(r"^\s*components:\s*(.+?)\s*$", re.MULTILINE)
 
