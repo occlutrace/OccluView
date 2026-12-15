@@ -11,8 +11,6 @@ pub struct PrincipalFrame {
     pub axes: [Vec3; 3],
 }
 
-/// Frame of the finite positions in `points`, in millimeters; the iterator is traversed
-/// twice and must yield the same sequence. `None` with fewer than three finite points, a largest scatter eigenvalue at or below 1e-12, or an axis that cannot be normalized.
 #[must_use]
 pub(super) fn principal_frame(
     points: impl Iterator<Item = Vec3> + Clone,
@@ -56,7 +54,6 @@ pub(super) fn principal_frame(
 
     let (eigenvalues, eigenvectors) = jacobi_eigen_symmetric_3x3(scatter)?;
 
-    // Coincident points give a zero scatter matrix; reject it.
     let largest_eigenvalue = eigenvalues.iter().copied().fold(0.0_f64, f64::max);
     if largest_eigenvalue <= 1e-12 {
         return None;
@@ -103,9 +100,6 @@ const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
-/// Cyclic Jacobi solver for a symmetric 3x3 matrix: the diagonal becomes the unsorted
-/// eigenvalues, the orthonormal eigenvectors the columns. `None` on a non-finite entry.
-#[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {
         for &entry in row {

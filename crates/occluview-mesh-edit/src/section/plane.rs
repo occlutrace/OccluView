@@ -1,7 +1,6 @@
 use glam::{DVec3, Vec3};
 use thiserror::Error;
 
-/// Accepted absolute deviation of `normal.length()` from one.
 const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 
 /// Rejected section plane input.

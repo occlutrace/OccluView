@@ -25,7 +25,6 @@ impl EditSessionToken {
     }
 }
 
-/// One mesh operation a busy session step runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EditModeCommand {
     BridgeSplit,
@@ -48,8 +47,7 @@ pub(crate) enum BusyFinish {
     NotBusy,
 }
 
-/// Session state of the edit controller. A `Busy` step may only complete with
-/// the token returned when it started; other completions leave the state unchanged.
+/// Session state of the edit controller; a `Busy` step only completes with its start token.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(in crate::edit_mode) enum EditModeState {
     #[default]
@@ -67,7 +65,6 @@ pub(in crate::edit_mode) enum EditModeState {
         /// Dirty flag at `begin_busy`; the controller enters each op clean.
         was_dirty: bool,
     },
-    /// A busy step failed; `layer` is known and the error is recoverable.
     Error {
         layer: LayerKey,
         message: String,
@@ -85,7 +82,6 @@ impl EditModeState {
         true
     }
 
-    /// Layer the session targets; `None` while inactive.
     pub(super) fn active_layer(&self) -> Option<LayerKey> {
         match self {
             Self::Inactive => None,
@@ -96,9 +92,7 @@ impl EditModeState {
         }
     }
 
-    /// Whether the session was dirtied; a busy op reports the flag recorded by
-    /// `begin_busy`, and the controller starts every op through `begin_clean`, so
-    /// the controller's `session_dirty` keeps the flag across ops.
+    /// Whether the session is dirty, including a busy op's recorded flag.
     pub(super) fn is_dirty(&self) -> bool {
         matches!(
             self,
@@ -141,8 +135,7 @@ impl EditModeState {
         true
     }
 
-    /// Applies `token`'s completion; `dirty_after` cannot clear a dirty start.
-    /// Rejects another token as `Stale` and a non-busy state as `NotBusy`.
+    /// Applies `token`'s completion; `dirty_after` cannot clear a dirty start, and other tokens become `Stale` or `NotBusy`.
     pub(super) fn finish_busy_success(
         &mut self,
         token: EditSessionToken,

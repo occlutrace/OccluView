@@ -1,8 +1,5 @@
-//! Occlusal contacts: geometric measurement and visualization of where two
-//! dental surfaces meet, in millimeters.
-//!
-//! Normals come from triangle winding: positive is the Euclidean gap, negative the
-//! normal-projected penetration depth; [`NO_CONTACT_MM`] marks an unmeasured vertex.
+//! Occlusal contacts: measure and visualize where two dental surfaces meet, in millimeters.
+//! Normals come from winding (positive gap, negative penetration); [`NO_CONTACT_MM`] marks no measurement.
 #![forbid(unsafe_code)]
 
 mod components;
@@ -26,13 +23,10 @@ pub use law::{
 pub use field_texture::{FIELD_FAR_SENTINEL_MM, FieldTexels, pack_field_texels};
 pub use stats::ContactStats;
 
-/// No measurement: out of reach, beyond the gap gate, or unprobeable. Infinite so it is
-/// never mistaken for a measurement; texture packing uses [`FIELD_FAR_SENTINEL_MM`].
+/// No measurement; infinite so it is never mistaken for one.
 pub const NO_CONTACT_MM: f32 = f32::INFINITY;
 
-/// Default search radius and minimum penetration-search reach, in millimeters.
-/// A larger `ContactSettings::search_radius_mm` widens it; scaled stops stay capped here.
+/// Default search radius and reach, in millimeters; scaled stops cap at this radius.
 pub const SEARCH_RADIUS_MM: f64 = 0.6;
 
-/// Penetration no deeper than this reads as a gap, in millimeters.
 pub(crate) const PENETRATION_EPS_MM: f32 = 0.001;

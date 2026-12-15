@@ -124,7 +124,6 @@ fn diagnostic_writer_init_mutex() -> &'static Mutex<()> {
 }
 
 fn write_shell_event(event: Event) {
-    // Recheck the switch so disabling diagnostics also discards queued events.
     if !diagnostics_opt_in() {
         return;
     }

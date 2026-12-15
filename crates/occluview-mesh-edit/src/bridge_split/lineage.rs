@@ -1,13 +1,10 @@
-//! Source lineage for clipped bridge parts; each corner maps to its canonical corner or edge.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::topology::CanonicalTopology;
 use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters, EdgeIncidence};
 use crate::{BridgeSplitError, MeshEditError};
 
-/// Provenance key of a source corner or edge; ids are canonical-topology ids. A corner
-/// `fan` is its vertex fan cluster; an edge `fan` is 0 when two faces use it, else the face index.
+/// Provenance key of a source corner or edge; ids are canonical-topology ids.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
@@ -17,7 +14,6 @@ pub(super) enum LineageKey {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) struct VertexLineage {
     pub(super) key: LineageKey,
-    /// True when the corner fan or edge lineage is unreliable: duplicate face or non-manifold edge.
     pub(super) ambiguous: bool,
 }
 
@@ -33,9 +29,7 @@ pub(super) struct SourceLineage<'a> {
     pub(super) edge_lineages: Vec<VertexLineage>,
 }
 
-/// Build source lineage for every corner and edge of `topology`. Duplicate faces mark
-/// corner fans ambiguous; edges with an incident duplicate face or over two incident
-/// faces are ambiguous, and non-manifold edges mark the corner fans at both endpoints.
+/// Build source lineage for every corner and edge of `topology`; duplicate faces and non-manifold edges mark entries ambiguous.
 pub(super) fn build_source_lineage(
     topology: &CanonicalTopology,
 ) -> Result<SourceLineage<'_>, BridgeSplitError> {
@@ -71,8 +65,7 @@ pub(super) fn build_source_lineage(
         {
             ambiguous_edges.insert(edge);
         }
-        // A fan cluster can span a non-manifold edge, so mark the corner fans at both
-        // edge endpoints ambiguous.
+        // A fan cluster can span a non-manifold edge, so both endpoint fans are ambiguous.
         if incident_faces.len() > 2 {
             for &(_, face) in incident_faces {
                 for corner in 0..3 {

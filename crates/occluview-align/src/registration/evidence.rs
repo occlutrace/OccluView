@@ -11,25 +11,20 @@ use crate::{
     CandidateEvidence, Metric, MissingReason, RefinementTermination, ResidualSummary, Rigid,
 };
 
-/// Common surface cutoff in millimeters; a probe with a target hit at or within it and an accepted facing counts as common.
+/// Common surface cutoff in millimeters; requires an accepted facing.
 pub(super) const COMMON_MM: f64 = 0.5;
 
-/// Seated cutoff in millimeters; a common probe at or within it counts as seated.
 const SEATED_MM: f64 = 0.2;
 
-/// Smallest accepted `sign` times the cosine between the turned moving normal and the target normal outside the coarse stage.
+/// Smallest accepted `sign` times the cosine between the turned moving normal and the target normal.
 pub(super) const FACING: f64 = 0.5;
 
-/// Fewest paired probes for a size trend.
 const SIZE_PAIRS: usize = 200;
 
-/// RMS radius in millimeters a hold or size trend must exceed.
 const MIN_RADIUS_MM: f64 = 0.5;
 
-/// Share of the strongest eigenvalue at or below which a twist direction is weak.
 const WEAK_SHARE: f64 = 1e-6;
 
-/// One probe's hit on the target, with its work-frame position, distance, area and seating.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hit {
     at: DVec3,
@@ -39,7 +34,6 @@ pub(super) struct Hit {
     trained: bool,
 }
 
-/// Areas in square millimeters read from one direction, with the hits behind them.
 #[derive(Default)]
 pub(super) struct Reading {
     queried: f64,
@@ -51,7 +45,7 @@ pub(super) struct Reading {
     pub correspondences: Vec<Hit>,
 }
 
-/// Read `probes` under `pose` against `target`, accepting hits at or within `COMMON_MM`; `trained(ordinal)` marks probes used to seat the pose.
+/// Read `probes` under `pose` against `target`; `trained(ordinal)` marks probes used to seat the pose.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn read_pose<T: Target>(
     probes: &[Probe],
@@ -106,7 +100,6 @@ pub(super) fn read_pose<T: Target>(
     reading
 }
 
-/// Area-weighted median, root-mean-square and 95th percentile of hit distances in millimeters; `None` when total area is not positive.
 fn residual_summary<'a>(shared: impl Iterator<Item = &'a Hit>) -> Option<ResidualSummary> {
     let mut values: Vec<(f64, f64)> = shared.map(|s| (s.distance, s.area)).collect();
     values.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -132,12 +125,10 @@ fn residual_summary<'a>(shared: impl Iterator<Item = &'a Hit>) -> Option<Residua
     })
 }
 
-/// Twist-space information of the common region: eigenvalues, eigenvectors, weak twists.
 pub(super) struct Hold {
     values: [f64; 6],
     vectors: [[f64; 6]; 6],
     weak_twists: Vec<[f64; 6]>,
-    /// Area-weighted centroid of the common region, in work-frame millimeters.
     pub centre: DVec3,
 }
 
@@ -191,8 +182,7 @@ pub(super) fn hold(shared: &[Hit]) -> Option<Hold> {
     })
 }
 
-/// Signed share of the moving RMS radius that fits the moving surface to the fixed one near `pose` at
-/// reach `reach` in millimeters, positive to grow; `None` below [`SIZE_PAIRS`] pairs, at or below [`MIN_RADIUS_MM`] RMS radius, or with no solve.
+/// Signed share of the moving RMS radius that fits the moving surface near `pose`, positive to grow; `None` when pairs or radius are too small or no solve succeeds.
 pub(super) fn size_trend<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -243,8 +233,7 @@ pub(super) fn size_trend<T: Target>(
     solve_symmetric(&matrix, &right).map(|found| found[6] / radius)
 }
 
-/// Largest center drift in millimeters and largest turn in degrees when each non-empty eighth of the
-/// probes around `centre` is left out of seating; `None` if `probes` is empty or a leave-out seating ends with a termination other than `StepSmall` or `IterationLimit`.
+/// Largest center drift in millimeters and turn in degrees when each non-empty eighth of `probes` is left out of seating.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -288,8 +277,7 @@ pub(super) fn left_out_drift<T: Target>(
     Some(drift)
 }
 
-/// Join both directions into the evidence of one pose; `areas` are the eligible areas in square
-/// millimeters, moving then fixed. When either is not positive, only `eligible_area_mm2` is measured; information metrics use `forward` only.
+/// Join both directions into the evidence of one pose; `areas` are moving then fixed, and information metrics use `forward` only.
 pub(super) fn combine_readings(
     forward: &Reading,
     backward: &Reading,

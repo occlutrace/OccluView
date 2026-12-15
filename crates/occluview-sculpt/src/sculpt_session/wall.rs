@@ -9,7 +9,6 @@ const GOLDEN_ANGLE_RAD: f64 = 2.399_963_229_728_653;
 const OPPOSING_WALL_COS: f64 = 0.5;
 const PROBE_CELL_MM: f64 = 0.3;
 const MAX_PROBE_CELLS: f64 = 16_000_000.0;
-/// Largest cell box one face may occupy; broader faces are tested by every ray.
 const MAX_TRIANGLE_CELLS: u64 = 1024;
 const MAX_GRID_ENTRIES: u64 = 16_000_000;
 
@@ -56,7 +55,6 @@ fn ray_hit_exit(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
 pub(super) struct WallProbe {
     verts: Vec<f32>,
     tris: Vec<u32>,
-    /// Reading cap and per-ray reach, in mm.
     max_mm: f64,
     n_rays: usize,
     cone_rad: f64,
@@ -69,7 +67,6 @@ pub(super) struct WallProbe {
 }
 
 impl WallProbe {
-    /// Build over the session-opening mesh; negative `max_mm` becomes 0 and zero `n_rays` becomes 1.
     pub(super) fn new(
         verts: Vec<f32>,
         tris: Vec<u32>,

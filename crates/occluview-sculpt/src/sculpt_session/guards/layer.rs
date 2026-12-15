@@ -160,7 +160,6 @@ impl SculptSession {
         }
     }
 
-    /// Commit `proposals`; unsafe corners back off through an edge-continuous taper.
     pub(in crate::sculpt_session) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],
