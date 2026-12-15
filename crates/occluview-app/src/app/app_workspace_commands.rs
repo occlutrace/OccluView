@@ -431,6 +431,8 @@ impl OccluViewApp {
 }
 
 impl SceneContext<'_> {
+    /// Queue a new scene beside this one; stops at the two-scene limit or when an
+    /// identity cannot be allocated.
     pub(super) fn queue_new_scene(&mut self, side: SplitSide) {
         if self.scene_summaries.len() >= 2 {
             return;
@@ -449,6 +451,8 @@ impl SceneContext<'_> {
         });
     }
 
+    /// Queue moving one layer to `destination`, or to a new scene beside this one
+    /// when no destination is chosen; stops at the two-scene limit.
     pub(super) fn queue_transfer(&mut self, layer: SceneMeshId, destination: Option<SceneKey>) {
         self.queue_layers_transfer(LayerIds::one(layer), destination);
     }

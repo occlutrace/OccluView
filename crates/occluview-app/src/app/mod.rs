@@ -18,9 +18,6 @@ use super::viewer::{
     pick_scene_point, render_extent_change_requires_rerender, viewport_orbit_drag_active,
     viewport_pan_drag_active, zoom_factor_from_scroll,
 };
-use super::{Context, PathBuf, Result};
-#[cfg(test)]
-use crate::scene_loading::{PendingSceneLoad, SceneLoadRequest};
 use crate::ui::app_chrome::viewer_visuals;
 use crate::ui::scale_bar::ScaleBar;
 use anyhow::Error;
@@ -31,8 +28,6 @@ use occluview_render::{
     GpuCamera, GpuMeshUniform, Offscreen, PreparedSceneSource, ThumbnailSpec, ViewportSpec,
 };
 use std::sync::Arc;
-#[cfg(test)]
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// File extensions offered by the open dialog.
@@ -41,7 +36,7 @@ const OPEN_DIALOG_EXTENSIONS: &[&str] = occluview_formats::V1_OPEN_EXTENSIONS;
 const FOREGROUND_PULSE_DURATION: Duration = Duration::from_millis(250);
 /// Idle repaint interval on non-Windows so pending open requests are drained.
 #[cfg(not(windows))]
-const LINUX_OPEN_REQUEST_REPAINT_INTERVAL: Duration = Duration::from_millis(50);
+const NON_WINDOWS_OPEN_REQUEST_REPAINT_INTERVAL: Duration = Duration::from_millis(50);
 
 pub(crate) mod align;
 #[cfg(test)]
@@ -108,7 +103,8 @@ use app_layer_edits::{
     apply_visible_selected_face_mesh_edit_action_with_limit,
 };
 use load_errors::{load_error_dialog, load_failure_summary};
-pub(crate) use state::{OccluViewApp, SceneContext};
+pub(crate) use state::OccluViewApp;
+use state::SceneContext;
 use state_document::MeshSelectionDrag;
 pub(crate) use state_platform::StartupHandles;
 use state_render::RenderedFrame;

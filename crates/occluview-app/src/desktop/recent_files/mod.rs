@@ -1,9 +1,10 @@
 //! Recent-file list logic for the desktop app.
 
-use serde::{Deserialize, Serialize};
 #[cfg(any(unix, windows))]
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 const NATIVE_V2_HEADER: &str = "\0occluview-recent-v2:";
 const NATIVE_V2_VERSION: u8 = 2;
@@ -88,8 +89,9 @@ impl RecentFiles {
         }
     }
 
-    /// Decode legacy and native storage. Unknown NUL-prefixed envelopes, future
-    /// versions and malformed data decode as `RecentFilesDecode::Unsupported`.
+    /// Decode legacy lines or the native v2 envelope. Unknown NUL-prefixed
+    /// envelopes, future versions and malformed native payloads decode as
+    /// `RecentFilesDecode::Unsupported`; malformed legacy lines are skipped.
     pub(crate) fn deserialize_storage(limit: usize, stored: &str) -> RecentFilesDecode {
         if stored.starts_with('\0') {
             let Some(payload) = stored.strip_prefix(NATIVE_V2_HEADER) else {
@@ -375,7 +377,6 @@ fn decode_escape(first: char, second: char) -> Option<char> {
         _ => None,
     }
 }
-
 
 #[cfg(test)]
 mod tests;

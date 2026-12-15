@@ -90,8 +90,8 @@ pub(crate) struct UpdateNotice {
     download_rx: Option<mpsc::Receiver<DownloadEvent>>,
 }
 
-/// Download directory for an installer awaiting install; must be private to
-/// this account so the verified file cannot be swapped.
+/// Path for a downloaded installer; on Unix, `occluview_update::download_update`
+/// refuses a symlink, a non-directory, or a group- or other-writable directory.
 fn update_download_dir() -> Option<PathBuf> {
     crate::desktop::app_paths::app_state_dir().map(|dir| dir.join("updates"))
 }
@@ -178,6 +178,7 @@ impl UpdateNotice {
         }
     }
 
+    /// Drain worker results and download events, and reschedule polling while work is active.
     pub(crate) fn poll(&mut self, ctx: &egui::Context) {
         self.drain_events(ctx);
         if self.check_status == UpdateCheckStatus::Checking {
@@ -502,7 +503,6 @@ fn draw_ready(
         ))
         .strong(),
     );
-    // Handoff wording is platform-specific.
     let handoff_hint = if cfg!(target_os = "windows") {
         locale.tr(crate::i18n::message_id!("update-ready-hint-windows"))
     } else {

@@ -1,7 +1,7 @@
 //! Persistence-owned state: settings, recent files, export directory, language
 //! sidecar, and update notice.
 //!
-//! Workers never mutate this state; document content lives in
+//! Only the UI thread mutates this state; document content lives in
 //! [`DocumentState`](super::state_document::DocumentState).
 
 use std::path::PathBuf;
@@ -33,7 +33,7 @@ pub(super) struct PersistenceState {
     pub(super) recent_files_writable: bool,
     pub(super) last_export_dir: Option<PathBuf>,
     pub(super) update_notice: UpdateNotice,
-    pub(super) sculpt_settings_dirty_since: Option<Instant>,
+    sculpt_settings_last_change_at: Option<Instant>,
 }
 
 impl PersistenceState {
@@ -54,7 +54,7 @@ impl PersistenceState {
             language_persistence: SettingsPersistence::default(),
             last_export_dir,
             update_notice: UpdateNotice::begin_check(update_check_on_start),
-            sculpt_settings_dirty_since: None,
+            sculpt_settings_last_change_at: None,
         }
     }
 
@@ -68,7 +68,7 @@ impl PersistenceState {
             recent_files_writable: true,
             last_export_dir: None,
             update_notice: UpdateNotice::begin_check(false),
-            sculpt_settings_dirty_since: None,
+            sculpt_settings_last_change_at: None,
         }
     }
 
@@ -144,7 +144,7 @@ impl PersistenceState {
         scene_key: SceneKey,
     ) {
         if !self.settings.remember_sculpt_brush {
-            self.sculpt_settings_dirty_since = None;
+            self.sculpt_settings_last_change_at = None;
             return;
         }
         let radii = SculptTip::ALL.map(|tip| overlay::sculpt_radius_mm(ctx, scene_key, tip));
@@ -179,19 +179,19 @@ impl PersistenceState {
             self.settings.sculpt_radius_share = Some(radius_share);
             self.settings.sculpt_strengths = strengths;
             self.settings.last_sculpt_tip = tip;
-            self.sculpt_settings_dirty_since = Some(Instant::now());
+            self.sculpt_settings_last_change_at = Some(Instant::now());
             ctx.request_repaint_after(SCULPT_SETTINGS_PERSIST_DELAY);
         }
         // Sample the latest values before flushing; a closing window runs no timer.
-        if self.sculpt_settings_dirty_since.is_some()
+        if self.sculpt_settings_last_change_at.is_some()
             && ctx.input(|i| i.viewport().close_requested())
         {
-            self.sculpt_settings_dirty_since = None;
+            self.sculpt_settings_last_change_at = None;
             self.settings_persistence.mark_dirty();
-        } else if let Some(since) = self.sculpt_settings_dirty_since {
+        } else if let Some(since) = self.sculpt_settings_last_change_at {
             let settled = SCULPT_SETTINGS_PERSIST_DELAY.saturating_sub(since.elapsed());
             if settled.is_zero() {
-                self.sculpt_settings_dirty_since = None;
+                self.sculpt_settings_last_change_at = None;
                 self.settings_persistence.mark_dirty();
             } else {
                 ctx.request_repaint_after(settled);
@@ -218,7 +218,7 @@ mod tests {
             recent_files_writable: true,
             last_export_dir: None,
             update_notice: UpdateNotice::begin_check(false),
-            sculpt_settings_dirty_since: None,
+            sculpt_settings_last_change_at: None,
         }
     }
 
@@ -251,7 +251,7 @@ mod tests {
         let Some(aged_timestamp) = Instant::now().checked_sub(Duration::from_secs(2)) else {
             panic!("test clock cannot represent the settling interval");
         };
-        persistence.sculpt_settings_dirty_since = Some(aged_timestamp);
+        persistence.sculpt_settings_last_change_at = Some(aged_timestamp);
         overlay::set_sculpt_radius_share(&ctx, key, 0.5);
         persistence.sync_sculpt_preferences(&ctx, key);
         persistence.sync_sculpt_preferences(&ctx, key);
@@ -264,7 +264,7 @@ mod tests {
         let Some(aged_timestamp) = Instant::now().checked_sub(Duration::from_secs(2)) else {
             panic!("test clock cannot represent the settling interval");
         };
-        persistence.sculpt_settings_dirty_since = Some(aged_timestamp);
+        persistence.sculpt_settings_last_change_at = Some(aged_timestamp);
         persistence.sync_sculpt_preferences(&ctx, key);
         assert!(
             persistence

@@ -1,6 +1,6 @@
-//! Render-owned state: GPU mirrors, caches and invalidation cursors. `camera` is
-//! `None` exactly when there is no scene to frame; prepared scenes and the section
-//! cache rebuild only on a cursor or content-key change.
+//! Render-owned state: GPU mirrors, caches, and invalidation generations. `camera`
+//! is framed per scene and cleared with it; prepared scenes and the section cache
+//! rebuild on invalidation or content-key changes.
 
 use std::time::Instant;
 
@@ -37,7 +37,8 @@ pub(super) struct RenderState {
     pub(super) viewport_aspect: f32,
     pub(super) rendered: Option<RenderedFrame>,
     pub(super) invalidation: RenderInvalidation,
-    /// Content-keyed cache of the section contour for the active cut plane.
+    /// Last section contour computed for a plane, keyed by plane bits and each
+    /// visible layer's id, geometry id, and transform, with tint excluded.
     pub(super) section_cache: SectionCache,
 }
 
@@ -53,8 +54,8 @@ impl RenderState {
         self.invalidation.reset();
     }
 
-    /// Texture edge the active device grants, live viewport first, then offscreen;
-    /// without either, the app-wide `MAX_RENDER_TEXTURE_DIMENSION` cap.
+    /// Texture edge the active device grants: the live viewport when its lock
+    /// succeeds, otherwise offscreen, otherwise `MAX_RENDER_TEXTURE_DIMENSION`.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         if let Some(viewport) = self.live_viewport.as_ref() {
             if let Ok(viewport) = viewport.lock() {
