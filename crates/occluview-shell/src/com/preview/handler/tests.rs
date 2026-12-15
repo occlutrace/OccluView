@@ -1,11 +1,12 @@
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::rc::Rc;
 
-use windows::core::{w, ComObject, GUID, IUnknown, Interface, PCWSTR, PWSTR, Ref};
+use windows::core::{w, ComObject, GUID, HRESULT, IUnknown, Interface, PCWSTR, PWSTR, Ref};
 use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, E_FAIL, E_POINTER};
 use windows::Win32::System::Com::{
     CoInitializeEx, CoTaskMemAlloc, CoUninitialize, IBindCtx, IClassFactory,
-    COINIT_APARTMENTTHREADED,
+    ISequentialStream_Impl, IStream, IStream_Impl, COINIT_APARTMENTTHREADED, LOCKTYPE, STATFLAG,
+    STATSTG, STGC, STREAM_SEEK,
 };
 use windows::Win32::System::Ole::IObjectWithSite;
 use windows::Win32::System::SystemServices::SFGAO_FLAGS;
@@ -57,6 +58,163 @@ impl IShellItem_Impl for ReentrantItem_Impl {
     fn Compare(&self, _item: Ref<'_, IShellItem>, _hint: u32) -> windows::core::Result<i32> {
         Err(e_notimpl())
     }
+}
+
+#[implement(IShellItem, Agile = false)]
+struct NullNameItem;
+
+impl IShellItem_Impl for NullNameItem_Impl {
+    fn BindToHandler(
+        &self,
+        _pbc: Ref<'_, IBindCtx>,
+        _bhid: *const GUID,
+        _riid: *const GUID,
+        _ppv: *mut *mut std::ffi::c_void,
+    ) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn GetParent(&self) -> windows::core::Result<IShellItem> {
+        Err(e_notimpl())
+    }
+
+    fn GetDisplayName(&self, _name: SIGDN) -> windows::core::Result<PWSTR> {
+        Ok(PWSTR(std::ptr::null_mut()))
+    }
+
+    fn GetAttributes(&self, _mask: SFGAO_FLAGS) -> windows::core::Result<SFGAO_FLAGS> {
+        Err(e_notimpl())
+    }
+
+    fn Compare(&self, _item: Ref<'_, IShellItem>, _hint: u32) -> windows::core::Result<i32> {
+        Err(e_notimpl())
+    }
+}
+
+#[implement(IStream)]
+struct OversizeStream;
+
+impl ISequentialStream_Impl for OversizeStream_Impl {
+    fn Read(
+        &self,
+        _pv: *mut std::ffi::c_void,
+        _cb: u32,
+        _pcbread: *mut u32,
+    ) -> HRESULT {
+        e_notimpl().code()
+    }
+
+    fn Write(
+        &self,
+        _pv: *const std::ffi::c_void,
+        _cb: u32,
+        _pcbwritten: *mut u32,
+    ) -> HRESULT {
+        e_notimpl().code()
+    }
+}
+
+impl IStream_Impl for OversizeStream_Impl {
+    fn Seek(
+        &self,
+        _dlibmove: i64,
+        _dworigin: STREAM_SEEK,
+        _plibnewposition: *mut u64,
+    ) -> windows::core::Result<()> {
+        Ok(())
+    }
+
+    fn SetSize(&self, _libnewsize: u64) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn CopyTo(
+        &self,
+        _pstm: Ref<'_, IStream>,
+        _cb: u64,
+        _pcbread: *mut u64,
+        _pcbwritten: *mut u64,
+    ) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn Commit(&self, _grfcommitflags: &STGC) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn Revert(&self) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn LockRegion(
+        &self,
+        _liboffset: u64,
+        _cb: u64,
+        _dwlocktype: &LOCKTYPE,
+    ) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn UnlockRegion(
+        &self,
+        _liboffset: u64,
+        _cb: u64,
+        _dwlocktype: u32,
+    ) -> windows::core::Result<()> {
+        Err(e_notimpl())
+    }
+
+    fn Stat(&self, pstatstg: *mut STATSTG, _grfstatflag: &STATFLAG) -> windows::core::Result<()> {
+        // SAFETY: the caller passes a writable STATSTG out-parameter.
+        unsafe {
+            (*pstatstg).cbSize =
+                (occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES as u64) + 1;
+        }
+        Ok(())
+    }
+
+    fn Clone(&self) -> windows::core::Result<IStream> {
+        Err(e_notimpl())
+    }
+}
+
+#[test]
+fn an_over_cap_stream_renders_a_placeholder_without_a_scene_error() {
+    let handler = PreviewHandler::new();
+    let stream: IStream = OversizeStream.into();
+    let _ = handler.source.borrow_mut().initialize_stream(stream);
+    let pixels = handler
+        .render_preview_pixels([16, 16], [0.0, 0.0, 0.0, 1.0], [0, 0, 0, 255])
+        .expect("over-cap stream returns its placeholder");
+    assert_eq!(pixels.len(), 16 * 16 * 4);
+}
+
+#[test]
+fn initialize_with_item_rejects_a_null_display_name() {
+    let handler = ComObject::new(PreviewHandler::new());
+    let initialize: IInitializeWithItem = handler.to_interface();
+    let item: IShellItem = NullNameItem.into();
+    // SAFETY: both interfaces stay live during the call.
+    assert!(unsafe { initialize.Initialize(&item, 0) }.is_err());
+    assert!(handler.source.borrow().path().is_none());
+}
+
+#[test]
+fn create_instance_rejects_a_null_interface_id() {
+    let factory: IClassFactory = PreviewHandler::new().into();
+    let aggregate: IUnknown = PreviewHandler::new().into();
+    let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    // SAFETY: the factory and aggregate stay live; `out` is a writable slot.
+    let hr = unsafe {
+        (Interface::vtable(&factory).CreateInstance)(
+            Interface::as_raw(&factory),
+            aggregate.as_raw(),
+            std::ptr::null(),
+            &mut out,
+        )
+    };
+    assert_eq!(hr, E_POINTER);
+    assert!(out.is_null());
 }
 
 #[test]

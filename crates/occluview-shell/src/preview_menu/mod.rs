@@ -88,4 +88,17 @@ mod tests {
             assert_eq!(PreviewMenuCommand::from_id(command.id()), Some(command));
         }
     }
+
+    #[test]
+    fn layout_commands_resolve_and_have_unique_ids() {
+        let mut ids = Vec::new();
+        for entry in PREVIEW_MENU_LAYOUT {
+            if let PreviewMenuEntry::Command(command) = entry {
+                assert!(!ids.contains(&command.id()));
+                ids.push(command.id());
+                assert_eq!(PreviewMenuCommand::from_id(command.id()), Some(*command));
+            }
+        }
+        assert_eq!(ids.len(), MENU_COMMANDS.len());
+    }
 }

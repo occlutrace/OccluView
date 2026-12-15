@@ -211,4 +211,24 @@ f 1 2 3
         assert!(!message.contains("occluview-missing-"), "{message}");
         assert!(!message.contains("scan.stl"), "{message}");
     }
+
+    #[test]
+    fn preview_scene_loads_a_small_stl_file_from_disk() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after the Unix epoch")
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!(
+            "occluview-preview-{}-{stamp}.stl",
+            std::process::id()
+        ));
+        std::fs::write(&file, binary_stl_triangle()).expect("STL fixture should be written");
+
+        let loaded = PreviewSceneState::from_file(&file);
+
+        let _ = std::fs::remove_file(&file);
+        let state = loaded.expect("a small STL file path should load");
+        assert_eq!(state.scene.meshes().len(), 1);
+        assert_eq!(state.scene.meshes()[0].mesh.triangle_count(), 1);
+    }
 }

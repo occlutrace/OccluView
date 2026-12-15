@@ -5,13 +5,18 @@ use windows::Win32::System::Registry::{
 };
 
 const ERROR_SUCCESS: u32 = 0;
+
 const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 const PREVIEW_LIGHT_BACKGROUND_SRGB: [f64; 4] = [0.80, 0.82, 0.84, 1.0];
+
 const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+
 const PREVIEW_LIGHT_CANVAS_RGBA: [u8; 4] = [204, 209, 214, 255];
+
 const PREVIEW_DARK_CANVAS_RGBA: [u8; 4] = [0, 0, 0, 255];
 
+/// Preview pane color scheme selected from the Windows personalization value.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum PreviewTheme {
     Light,
@@ -27,6 +32,7 @@ impl PreviewTheme {
         }
     }
 
+    /// Pane canvas color as opaque RGBA bytes.
     pub(super) const fn canvas_rgba(self) -> [u8; 4] {
         match self {
             Self::Light => PREVIEW_LIGHT_CANVAS_RGBA,

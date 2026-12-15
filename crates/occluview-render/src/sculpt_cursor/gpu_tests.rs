@@ -163,7 +163,9 @@ fn gpu_field_values(renderer: &crate::Renderer, probes: &[FieldProbe]) -> Vec<f3
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
-    let _ = device.poll(wgpu::PollType::wait_indefinitely());
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("GPU field probe poll");
     receiver
         .recv()
         .expect("GPU map callback")
@@ -177,7 +179,6 @@ fn gpu_field_values(renderer: &crate::Renderer, probes: &[FieldProbe]) -> Vec<f3
     actual
 }
 
-#[allow(clippy::expect_used)]
 fn field_probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
     let source = format!(
         "{}\n{}",

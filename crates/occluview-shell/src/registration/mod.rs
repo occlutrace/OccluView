@@ -19,6 +19,8 @@ mod associations;
 mod clsid;
 mod paths;
 mod registry;
+#[cfg(test)]
+mod test_support;
 
 use windows::Win32::Foundation::{E_FAIL, S_OK};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;

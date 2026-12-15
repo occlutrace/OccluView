@@ -156,6 +156,7 @@ fn write_latest_json_script_emits_the_published_platform_keys() {
 
     let manifest = run(true);
     assert_eq!(manifest.schema, MANIFEST_SCHEMA);
+    assert_eq!(manifest.version, "1.3.0");
     let mut keys: Vec<&str> = manifest.platforms.keys().map(String::as_str).collect();
     keys.sort_unstable();
     let mut published = PUBLISHED_PLATFORMS.to_vec();
@@ -175,6 +176,7 @@ fn write_latest_json_script_emits_the_published_platform_keys() {
             format!("https://github.com/occlutrace/OccluView/releases/download/v1.3.0/{name}")
         );
         assert_eq!(artifact.signature, signature);
+        assert_eq!(artifact.sha256, digest);
     }
 
     let manifest = run(false);
@@ -230,6 +232,22 @@ fn a_manifest_declaring_schema_zero_is_refused() {
 }
 
 #[test]
+fn an_untrusted_manifest_signature_is_refused_before_the_body_is_parsed() {
+    let (signer, _) = test_keypair();
+    let (_, trusted_pubkey) = test_keypair();
+    let manifest = b"not a manifest".to_vec();
+    let signature = sign(&signer, &manifest).into_bytes();
+    let manifest_url = serve_once(manifest, "/latest.json");
+    let sig_url = serve_once(signature, "/latest.json.minisig");
+
+    let result = check_with(&manifest_url, &sig_url, &[trusted_pubkey.as_str()], "0.1.0");
+    assert!(
+        matches!(result, Err(UpdateError::BadSignature)),
+        "an untrusted manifest signature must be refused before parsing, got {result:?}"
+    );
+}
+
+#[test]
 fn manifest_fetch_accepts_the_limit_and_rejects_larger_bodies() {
     let at_limit = serve_once(b"abc".to_vec(), "/at-limit");
     assert_eq!(
@@ -276,6 +294,28 @@ fn check_still_offers_a_genuinely_newer_version() {
         .expect("check succeeds")
         .expect("1.2.4 is newer than 1.2.3");
     assert_eq!(update.version, semver::Version::new(1, 2, 4));
+}
+
+#[test]
+fn check_with_attaches_the_running_platform_artifact_with_a_lowercase_hash() {
+    let (keypair, pubkey) = test_keypair();
+    let manifest = format!(
+        r#"{{"version": "9.9.9", "platforms": {{"{PLATFORM}": {{"url": "https://example.invalid/OccluView-9.9.9.msi", "signature": "sig", "sha256": "AB12"}}}}}}"#
+    )
+    .into_bytes();
+    let signature = sign(&keypair, &manifest).into_bytes();
+    let manifest_url = serve_once(manifest, "/latest.json");
+    let sig_url = serve_once(signature, "/latest.json.minisig");
+
+    let update = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0")
+        .expect("check succeeds")
+        .expect("9.9.9 is newer than 0.1.0");
+    assert!(update.downloadable());
+    assert_eq!(
+        update.url(),
+        Some("https://example.invalid/OccluView-9.9.9.msi")
+    );
+    assert_eq!(update.artifact.expect("platform artifact").sha256, "ab12");
 }
 
 #[test]

@@ -6,7 +6,9 @@ use occluview_core::Aabb;
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 
-/// Orthographic camera on the cut normal at the bbox center, framed to the section.
+/// Orthographic camera on the cut-away side of `plane`, at the bbox center,
+/// framed to `bbox`; `plane.normal` must be unit length. An empty bbox returns
+/// a fixed camera at `(0, 0, 100)` looking at the origin.
 #[must_use]
 pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     if bbox.is_empty() {
@@ -190,5 +192,15 @@ mod tests {
         assert!((up - Vec3::X).length() < 1e-5, "up={up}");
         assert!(right.dot(Vec3::Z).abs() < 1e-5);
         assert!(up.dot(Vec3::Z).abs() < 1e-5);
+    }
+
+    #[test]
+    fn slice_basis_falls_back_when_the_up_hint_is_parallel_to_the_normal() {
+        let (right, up) = slice_view_basis_with_up(Vec3::Z, Vec3::Z);
+        assert!((right.length() - 1.0).abs() < 1e-5, "right={right}");
+        assert!((up.length() - 1.0).abs() < 1e-5, "up={up}");
+        assert!(right.dot(Vec3::Z).abs() < 1e-5);
+        assert!(up.dot(Vec3::Z).abs() < 1e-5);
+        assert!(right.dot(up).abs() < 1e-5);
     }
 }

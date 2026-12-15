@@ -5,8 +5,9 @@
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, SceneMesh, Vertex};
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice, ParallelSliceMut};
+
+use occluview_core::{Mesh, SceneMesh, Vertex};
 
 const SLOTS: usize = 4;
 

@@ -70,6 +70,7 @@ fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     histogram[bin(low + 1.)] += weight * share;
 }
 
+/// Each point's neighbors within `radius`, sorted by ordinal so histogram sums keep one order.
 fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
     cloud
         .points

@@ -1,3 +1,5 @@
+use occluview_core::{Mesh, MeshKind};
+
 use super::{
     readback::padded_bytes_per_row,
     targets::{extent, make_color_target, make_depth_target, RenderTargets},
@@ -8,7 +10,6 @@ use crate::clipping::{cap_quad, CutViewSpec};
 use crate::cut_camera::cut_view_camera;
 use crate::error::RenderError;
 use crate::gpu::GpuMesh;
-use occluview_core::{Mesh, MeshKind};
 
 impl Offscreen {
     /// Render `mesh` with the given camera into an RGBA8 buffer; the camera must frame it.

@@ -118,3 +118,50 @@ fn levels_grow_from_the_rim_and_parents_precede_their_midpoints() {
         }
     }
 }
+
+#[test]
+fn refine_cap_does_not_create_a_taken_surface_triangle() {
+    let rim: Vec<EditVertex> = [
+        [0.0_f32, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [4.0, 3.0, 0.0],
+        [0.5, 1.0, 0.0],
+    ]
+    .map(EditVertex::at)
+    .to_vec();
+    let initial = vec![[0, 1, 2], [0, 2, 3]];
+    let sorted = |triangle: [usize; 3]| {
+        let mut sorted = triangle;
+        sorted.sort_unstable();
+        sorted
+    };
+    let free = refine_cap(
+        &rim,
+        initial.clone(),
+        CapDomain::Plane,
+        &TakenTriangles::new(),
+        GeneratedVertexPolicy::InterpolateBoundary,
+    );
+    assert!(
+        free.levels
+            .iter()
+            .flat_map(|level| &level.triangles)
+            .any(|&triangle| sorted(triangle) == [1, 2, 3]),
+        "the fixture must flip diagonal 0-2 into triangle 1-2-3 without a taken set"
+    );
+    let taken: TakenTriangles = [[1, 2, 3]].into_iter().collect();
+    let cap = refine_cap(
+        &rim,
+        initial,
+        CapDomain::Plane,
+        &taken,
+        GeneratedVertexPolicy::InterpolateBoundary,
+    );
+    assert!(
+        cap.levels
+            .iter()
+            .flat_map(|level| &level.triangles)
+            .all(|&triangle| sorted(triangle) != [1, 2, 3]),
+        "the taken triangle must not appear in any refinement level"
+    );
+}

@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn orthographic_projection_clamps_aspect_to_the_floor() {
-        let mut camera = occluview_core::Camera::default();
+        let mut camera = Camera::default();
         camera.orthographic_height = 10.0;
         let clamped = camera_ortho_proj_matrix(&camera, 0.0);
         assert_eq!(clamped, camera_ortho_proj_matrix(&camera, 0.001));

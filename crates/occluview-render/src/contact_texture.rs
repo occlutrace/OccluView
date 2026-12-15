@@ -1,7 +1,7 @@
 //! Group-2 resources for an occlusal contact field: packed measurements and their bind group.
 
 use crate::pipeline::Renderer;
-use crate::texture::{linear_clamp_sampler, texture_bind_group, GpuTexture};
+use crate::texture::{texture_bind_group, white_base, GpuTexture};
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
@@ -159,48 +159,6 @@ fn build_bind_group(
     (field_texture, field_view, bind_group)
 }
 
-pub(crate) fn white_base(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-) -> (wgpu::Texture, wgpu::TextureView, wgpu::Sampler) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("occluview white base texture"),
-        size: wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
-            texture: &texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        &[255, 255, 255, 255],
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(4),
-            rows_per_image: Some(1),
-        },
-        wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-    );
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = linear_clamp_sampler(device, "occluview contact sampler");
-    (texture, view, sampler)
-}
-
 pub(crate) fn inert_field_texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -324,6 +282,8 @@ mod tests {
         assert!(ContactFieldTexels::new(vec![0; 8], 2, 1).is_some());
         assert!(ContactFieldTexels::new(Vec::new(), 0, 1).is_none());
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
+        assert!(ContactFieldTexels::new(Vec::new(), 1, 0).is_none());
+        assert!(ContactFieldTexels::from_values(&[0.5; 4], 0).is_none());
     }
 
     #[test]

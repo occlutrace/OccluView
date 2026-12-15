@@ -72,7 +72,7 @@ pub(crate) struct AlignPanelView<'a> {
     pub(crate) fit_unsure: bool,
     /// Whether a landed fit authorizes a heatmap.
     pub(crate) fit_ready: bool,
-    pub(crate) roles: Option<crate::align::panel::roles::AlignRoles>,
+    pub(crate) roles: Option<roles::AlignRoles>,
     pub(crate) busy: bool,
     /// Whether the worker stopped and cannot accept another job.
     pub(crate) worker_failed: bool,
@@ -236,12 +236,11 @@ fn automatic_tab(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
-    let mut action =
-        if crate::align::panel::roles::show(ui, view.roles.as_ref(), enabled, locale) {
-            Some(AlignPanelAction::SwapRoles)
-        } else {
-            None
-        };
+    let mut action = if roles::show(ui, view.roles.as_ref(), enabled, locale) {
+        Some(AlignPanelAction::SwapRoles)
+    } else {
+        None
+    };
     action = action.or(fit_buttons(ui, view.tool, enabled, view.busy, locale));
     if view.fit_ready && view.fit_unsure {
         muted_line(ui, &locale.tr(crate::i18n::message_id!("align-fit-unsure")));
@@ -250,9 +249,9 @@ fn automatic_tab(
     prompt(ui, view.tool, locale);
     action = action.or(back(ui, view.tool, enabled, locale));
     ui.add_space(2.0);
-    crate::align::panel::settings::matching(ui, view.settings, enabled, locale);
+    settings::matching(ui, view.settings, enabled, locale);
     ui.separator();
-    crate::align::panel::settings::exclude(ui, view.excluding, enabled, locale);
+    settings::exclude(ui, view.excluding, enabled, locale);
     action.or(map::show(
         ui,
         view.settings,

@@ -173,9 +173,9 @@ pub struct CandidateEvidence {
     pub eligible_area_mm2: Metric<[f64; 2]>,
     /// True when measured on triangles, false on an even cloud; moving then fixed.
     pub original_surface_exact: [bool; 2],
-    /// Share of each eligible area within 0.2 mm, moving then fixed.
+    /// Share of each eligible area within 0.2 mm and facing as the policy asks, moving then fixed.
     pub coverage_02: Metric<[f64; 2]>,
-    /// Share of each eligible area within 0.5 mm, moving then fixed.
+    /// Share of each eligible area within 0.5 mm and facing as the policy asks, moving then fixed.
     pub coverage_05: Metric<[f64; 2]>,
     /// Smaller of the two common areas in square mm.
     pub common_area_mm2: Metric<f64>,
@@ -205,7 +205,7 @@ pub struct CandidateEvidence {
     pub jackknife_mm_deg: Metric<[f64; 2]>,
     /// Common area of both directions with a falloff by standoff; the ranking objective.
     pub score: Metric<f64>,
-    /// Relative size change needed to fit, as a share of surface size.
+    /// Signed relative size change of the moving surface fitting the fixed one, as a share of size.
     pub size_trend: Metric<f64>,
     /// Whether holdout and jackknife measures both finished within the budget.
     pub verification_complete: bool,
@@ -239,7 +239,7 @@ pub struct SearchWork {
     pub retained_poses: u32,
     /// Seating rounds taken.
     pub iterations: u64,
-    /// Wall time spent including validation.
+    /// Elapsed time on `SearchControl` since its start, including validation.
     pub elapsed: Duration,
 }
 

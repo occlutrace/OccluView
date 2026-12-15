@@ -426,7 +426,7 @@ impl Search<'_> {
         order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]).then(a.cmp(&b)));
         let mut kept: Vec<usize> = Vec::new();
         for &index in &order {
-            let again = starts[index].termination != RefinementTermination::StepSmall
+            let in_basin = starts[index].termination != RefinementTermination::StepSmall
                 && kept.iter().any(|&better| {
                     starts[better].sign.to_bits() == starts[index].sign.to_bits()
                         && apart(
@@ -435,7 +435,7 @@ impl Search<'_> {
                             &self.moving_coarse,
                         ) < SAME_BASIN_MM
                 });
-            if !again {
+            if !in_basin {
                 kept.push(index);
             }
         }
@@ -465,7 +465,9 @@ impl Search<'_> {
     }
 }
 
-/// Fine and coarse cloud spacings in millimeters from the two eligible areas.
+/// Fine and coarse cloud spacings in millimeters from the two eligible areas: fine
+/// from the larger area with a `FINE_MM` floor, coarse from the smaller area clamped
+/// to `COARSE_RANGE`, at least 1.5 fine spacings and the larger-area spacing cap.
 fn spacings(areas: [f64; 2]) -> [f64; 2] {
     let spacing = |area: f64, points: f64| (area * POINTS_PER_CELL / points).sqrt();
     let (smaller, larger) = (areas[0].min(areas[1]), areas[0].max(areas[1]));
@@ -477,7 +479,10 @@ fn spacings(areas: [f64; 2]) -> [f64; 2] {
     [fine, coarse]
 }
 
-/// Search for the poses that bring `input.moving` onto `input.fixed`.
+/// Search for the poses that bring `input.moving` onto `input.fixed` under `settings`,
+/// polling `control` for cancellation and the wall allowance. `stopped` is `None`
+/// when the search ran to completion, or why it ended early (`Completion::NoUsableSurface`
+/// when either scan has no eligible area). `found` holds retained poses best first.
 pub(crate) fn register(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
