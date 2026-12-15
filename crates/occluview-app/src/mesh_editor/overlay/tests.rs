@@ -439,6 +439,20 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
 }
 
 #[test]
+fn sculpt_strength_is_isolated_by_tool_kind() {
+    let ctx = egui::Context::default();
+    super::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.9);
+    assert_eq!(
+        sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
+        0.9
+    );
+    assert_eq!(
+        sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::Smooth),
+        SculptToolKind::Smooth.default_strength()
+    );
+}
+
+#[test]
 fn every_group_renders_across_states_without_panicking() {
     let states = [
         MeshEditorPanelState::default(),
