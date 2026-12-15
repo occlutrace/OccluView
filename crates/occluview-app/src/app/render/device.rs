@@ -13,6 +13,7 @@ use crate::app::SceneContext;
 use crate::i18n::message_id;
 
 const OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
+/// Wait before retrying the offscreen path after a readback timeout.
 pub(super) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
 
 fn terminal_offscreen_render_error(error: &RenderError) -> bool {
@@ -51,6 +52,7 @@ impl std::fmt::Display for OffscreenGate {
 impl std::error::Error for OffscreenGate {}
 
 impl SceneContext<'_> {
+    /// Create the offscreen renderer on first use or return the gate that blocks the frame.
     pub(super) fn ensure_offscreen(&mut self) -> Result<()> {
         if self.render.offscreen_failed {
             // Checked before the availability gate, which the latch also fails:
@@ -104,6 +106,7 @@ impl SceneContext<'_> {
         self.render.offscreen_retry_after = None;
     }
 
+    /// Whether the offscreen path may start a frame now.
     pub(super) fn offscreen_available(&self) -> bool {
         if self.render.offscreen_failed {
             return false;
@@ -114,6 +117,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Consume the redraw and latch a terminal failure or arm the retry delay.
     pub(super) fn note_offscreen_failure(&mut self, error: &RenderError) {
         self.render.invalidation.consume_redraw();
         if terminal_offscreen_render_error(error) {

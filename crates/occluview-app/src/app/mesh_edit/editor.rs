@@ -3,7 +3,7 @@
 
 use eframe::egui;
 
-use occluview_core::SceneMesh;
+use occluview_core::{CoreError, SceneMesh};
 
 use crate::app::app_layer_edits::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
@@ -136,7 +136,7 @@ impl SceneContext<'_> {
     /// Show a failed selection edit in the status line and the error dialog.
     fn report_selection_edit_failure(
         &mut self,
-        error: &occluview_core::CoreError,
+        error: &CoreError,
         ctx: &egui::Context,
     ) {
         let summary = self.ui.locale.tr_with(
@@ -332,6 +332,7 @@ impl SceneContext<'_> {
         });
     }
 
+    /// Invalidate the selection overlay and refresh the status line for the new selection.
     pub(super) fn note_visible_selection_changed(&mut self) {
         self.render.invalidation.selection_changed();
         self.update_visible_selection_status();
