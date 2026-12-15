@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! Shared Fluent catalogs and locale resolution for the viewer and the shell.
-//! `en.ftl` is canonical; [`Catalog`] parses a catalog, [`LocalizedCatalog`] adds an English
-//! fallback per message, and [`NumberFormat`] gives separators.
+//! Shared Fluent catalogs, locale resolution, and number formatting for the viewer and shell.
 
 pub mod tags;
 
@@ -43,7 +41,6 @@ impl NumberFormat {
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         match tag {
-            // Russian groups with a no-break space, French with the narrower one.
             "ru" => Self {
                 decimal: ',',
                 grouping: '\u{00A0}',
@@ -63,8 +60,7 @@ impl NumberFormat {
         }
     }
 
-    /// Render `value` with `fraction_digits` decimals and this format's separators;
-    /// `0` omits the decimal separator; non-finite values render as `NaN`, `inf` or `-inf`.
+    /// Render `value` with `fraction_digits` decimals; `0` omits the decimal separator.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
         let value = if value.to_bits() == (-0.0_f64).to_bits() {
@@ -248,7 +244,6 @@ pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
     result
 }
 
-/// Wrap a count as a Fluent number, saturating at `i64::MAX`.
 #[must_use]
 fn count(value: usize) -> FluentValue<'static> {
     FluentValue::from(i64::try_from(value).unwrap_or(i64::MAX))

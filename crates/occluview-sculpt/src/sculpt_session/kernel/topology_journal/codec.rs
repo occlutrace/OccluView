@@ -27,8 +27,7 @@ fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert) {
 }
 
 impl TopoJournal {
-    /// Word count of both encoded streams, matching `encode_u32().len() + encode_f32().len()`;
-    /// an empty journal encodes as empty vectors.
+    /// Word count of both encoded streams; zero for an empty journal.
     pub fn encoded_size_words(&self) -> usize {
         if self.is_empty() {
             return 0;
@@ -50,9 +49,7 @@ impl TopoJournal {
         u32_words + f32_words
     }
 
-    /// Wire layout in `u32` words: 11-word header, then rewires, added corners and origins,
-    /// collapsed slots, retired ids, events and, when non-empty, material vertex ids;
-    /// float payloads are written by `encode_f32`. Returns empty for an empty journal.
+    /// Wire layout in `u32` words; returns empty for an empty journal.
     pub fn encode_u32(&self) -> Vec<u32> {
         if self.is_empty() {
             return Vec::new();
@@ -111,9 +108,7 @@ impl TopoJournal {
         out
     }
 
-    /// Encode the topology records past `mark` as a standalone journal based at `base`;
-    /// material edits are not included and the result is empty when no topology record
-    /// lies past `mark` and `base.revision == next_revision`.
+    /// Encode the topology records past `mark` as a standalone journal based at `base`.
     pub(crate) fn encode_slice_u32(
         &self,
         mark: &TopoSliceMark,
@@ -159,7 +154,6 @@ impl TopoJournal {
         }
         out.push(retired as u32);
         out.extend_from_slice(&self.retired[mark.retired.min(self.retired.len())..]);
-        // Events stay chronological; indexes are rebased by each kind's mark count.
         let tail = &self.events[mark.event_offset.min(self.events.len())..];
         let count_at = out.len();
         out.push(0);
@@ -192,8 +186,6 @@ impl TopoJournal {
     }
 
     /// Decode one journal from its two streams; `None` on any structural mismatch.
-    /// Non-finite floats, count overflow, trailing words, collapse slot order and component
-    /// ids are checked here; corner, face and group bounds are checked by replay, not here.
     #[allow(clippy::too_many_lines)]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {
@@ -206,7 +198,6 @@ impl TopoJournal {
             return None;
         }
         let (base_verts, base_tris, base_groups) = (words[0] as usize, words[1] as usize, words[2]);
-        // Vertex and group ids are u32 on the wire; refuse counts that would wrap them.
         if words[0].checked_add(words[5]).is_none() || base_groups.checked_add(words[5]).is_none() {
             return None;
         }
@@ -275,7 +266,6 @@ impl TopoJournal {
         }
         let n_retired = take(&mut cursor, 1)?[0] as usize;
         journal.retired = take(&mut cursor, n_retired)?;
-        // An encoding without an events section is accepted only when it has no topology record.
         if cursor < words.len() {
             let n_events = take(&mut cursor, 1)?[0] as usize;
             for _ in 0..n_events {
@@ -302,7 +292,6 @@ impl TopoJournal {
         if cursor != words.len() || floats.len() != n_added_verts * 15 + material_vertices.len() * 6 {
             return None;
         }
-        // Every record must be reachable exactly once, in record order.
         let mut next = [0u32; 5];
         for event in &journal.events {
             let (kind, index) = event.encode();
@@ -331,7 +320,6 @@ impl TopoJournal {
                 reference: [field(9), field(10), field(11)],
                 budget: field(12),
                 area: field(13),
-                // Component ids ride the float stream and must be exact; every integer below 2^24 is representable.
                 component: {
                     let c = field(14);
                     if !c.is_finite() || c < 0.0 || c >= 16_777_216.0 || c.fract() != 0.0 {

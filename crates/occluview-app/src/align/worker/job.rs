@@ -13,15 +13,10 @@ use super::{AlignFailure, AlignJob, AlignJobKind, AlignOutcome, MeasureKey, Surf
 /// Results kept between Measure jobs, each tagged with the inputs it depends on.
 #[derive(Default)]
 pub(super) struct WorkerCache {
-    /// Fixed surface index, rebuilt when its key changes.
     surface: Option<(SurfaceKey, SurfaceIndex)>,
-    /// Raw deviation map; the statistics come from it.
     pub(super) measured: Option<(MeasureKey, DeviationMap)>,
-    /// Softened display copy; the colors come from it.
     shown: Option<(MeasureKey, DeviationMap)>,
-    /// Statistics with the tolerance bits they were computed for.
     summary: Option<(MeasureKey, u64, DeviationStats)>,
-    /// Observability estimate for the cached map.
     seen: Option<(MeasureKey, Option<Observability>)>,
 }
 
@@ -56,7 +51,6 @@ fn fixed_soup(job: &AlignJob) -> Soup<'_> {
 fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> AlignOutcome {
     let moving = moving_soup(job);
 
-    // Recoloring changes only the display, so reuse the cached map.
     if cached
         .measured
         .as_ref()
@@ -118,7 +112,6 @@ fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
         .seen
         .and_then(|(key, seen)| (key == job.measure_key).then_some(seen))
         .flatten();
-    // The colors come from the softened display copy; the numbers stay on the raw map.
     let shown = cached
         .shown
         .as_ref()
@@ -127,8 +120,7 @@ fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
     color_outcome(shown, job, stats, seen)
 }
 
-/// Turn a finished map into the measured outcome, or refuse it when a summary
-/// exists without an observability estimate.
+/// Turn a finished map into the measured outcome, refusing a summary without an observability estimate.
 fn color_outcome(
     map: &DeviationMap,
     job: &AlignJob,
@@ -149,10 +141,7 @@ fn color_outcome(
     }
 }
 
-/// A built fixed-surface index, or the reason the lookup produced none.
-///
-/// `Empty` means the scan has nothing usable; a `Partial` build, such as a
-/// failed allocation, leaves an index unusable for a deviation map.
+/// Build the fixed-surface index, mapping an empty or partial build to its failure.
 pub(super) fn surface_outcome(
     outcome: BuildOutcome<SurfaceIndex>,
 ) -> Result<SurfaceIndex, AlignFailure> {

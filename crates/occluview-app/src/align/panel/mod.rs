@@ -1,7 +1,5 @@
-//! The Align Scans window: role row, point pairs, best fit, refinement, and the
-//! deviation heatmap. Its Manual tab sets the drag constraint and history steps;
-//! the drag itself runs in the viewport. It shares the mesh-editor window chrome,
-//! and scan roles follow the click order or a guess from scene order.
+//! The Align Scans window: role row, point pairs, fits, and deviation heatmap.
+//! The Manual tab sets the drag constraint and history; dragging runs in the viewport.
 
 pub(crate) mod brush;
 mod map;
@@ -17,7 +15,6 @@ use crate::ui::chip::{chip, compact_icon_chip, CHIP_HEIGHT, CHIP_ROUNDING};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Fixed window width, at the mesh editor's maximum.
 const WINDOW_WIDTH: f32 = 320.0;
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
 
@@ -69,17 +66,14 @@ pub(crate) struct AlignPanelView<'a> {
     pub(crate) excluding: &'a mut bool,
     /// Set when a tab switch discards a pending point.
     pub(crate) drop_pending: &'a mut bool,
-    /// The last thing that happened, in a sentence.
     pub(crate) status: Option<&'a str>,
     /// Whether the geometry leaves the landed Best fit in doubt.
     pub(crate) fit_unsure: bool,
-    /// Whether a landed fit authorizes a heatmap.
     pub(crate) fit_ready: bool,
     pub(crate) roles: Option<roles::AlignRoles>,
     pub(crate) busy: bool,
     /// Whether the worker stopped and cannot accept another job.
     pub(crate) worker_failed: bool,
-    /// Whether anything has actually moved this session.
     pub(crate) moved: bool,
     pub(crate) can_undo: bool,
     pub(crate) can_redo: bool,
@@ -116,7 +110,6 @@ pub(crate) fn show(
     action
 }
 
-/// Whether a saved panel position would cover Layers or leave the viewport.
 fn panel_needs_reanchor(
     previous_rect: Option<egui::Rect>,
     viewport: egui::Rect,
@@ -131,7 +124,6 @@ fn panel_needs_reanchor(
     })
 }
 
-/// Top right when there is room, else below Layers.
 fn panel_default_pos(viewport: egui::Rect, layer_count: usize) -> egui::Pos2 {
     let left = (viewport.right() - WINDOW_WIDTH - 16.0).max(viewport.left() + 8.0);
     let layers = crate::layers_overlay::layer_overlay_rect(viewport, layer_count);
@@ -150,7 +142,6 @@ fn prepare_window_body(ui: &mut egui::Ui, width: f32) {
     ui.style_mut().animation_time = 0.05;
 }
 
-/// The window body: the open tab, then the commit row both tabs share.
 fn body(
     ui: &mut egui::Ui,
     mut view: AlignPanelView<'_>,
@@ -161,7 +152,6 @@ fn body(
     if *view.tab != AlignTab::Automatically {
         *view.excluding = false;
     }
-    // Only the Automatically tab places landmarks.
     *view.drop_pending = *view.tab != AlignTab::Automatically && view.tool.pending().is_some();
     ui.add_space(4.0);
 
@@ -236,7 +226,6 @@ fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::Locale
     });
 }
 
-/// The Automatically tab: arrows, the two fits, and what feeds them.
 fn automatic_tab(
     ui: &mut egui::Ui,
     view: &mut AlignPanelView<'_>,
@@ -268,7 +257,6 @@ fn automatic_tab(
     ))
 }
 
-/// The Manually tab: the three drag constraints and the history buttons.
 #[expect(
     clippy::too_many_arguments,
     reason = "The manual tab needs the constraint, history flags, enabled and locale."
@@ -408,7 +396,6 @@ fn back(
     action
 }
 
-/// The two fit buttons: rough point fit, then local surface refinement.
 fn fit_buttons(
     ui: &mut egui::Ui,
     tool: &AlignTool,
@@ -525,7 +512,6 @@ fn commit(
     action
 }
 
-/// A full-width fit button: glyph, then label.
 #[expect(
     clippy::too_many_arguments,
     reason = "A fit button takes its layout, glyph, label and state."

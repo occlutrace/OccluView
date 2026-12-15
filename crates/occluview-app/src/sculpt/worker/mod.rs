@@ -1,7 +1,5 @@
 //! Bounded command queue and background worker for interactive sculpting.
-//!
-//! The frame thread submits brush commands and drains topology deltas, sparse
-//! updates and completions; the kernel never runs on the frame thread.
+//! The frame thread submits commands and drains outputs; the kernel never runs on it.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -47,8 +45,7 @@ const MAX_PENDING_TOUCHED_VERTICES: usize = 250_000;
 /// Dirty pick triangles above this bound trigger a refit of the dynamic pick mesh.
 const MAX_DYNAMIC_PICK_TRIANGLES: usize = 100_000;
 
-/// Why a live-surface read produced no answer; `Ok(None)` from the same call
-/// means no usable hit.
+/// Why a live-surface read produced no answer; `Ok(None)` means no usable hit.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SculptSurfaceQueryError {
     /// A pick or shadow lock is busy; retry on the next frame.
@@ -66,7 +63,7 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
     }
 }
 
-/// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
+/// Whether two samples carry the same brush and clip settings; ray and hold are ignored.
 #[expect(clippy::float_cmp, reason = "Brush samples are compared for exact field equality.")]
 fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
@@ -144,8 +141,7 @@ struct DabDispatchClock {
 }
 
 impl DabDispatchClock {
-    /// Milliseconds since the previous dispatch, capped at the full-dose window;
-    /// the first dispatch reports the full window.
+    /// Milliseconds since the previous dispatch, capped at the full-dose window; the first reports the full window.
     fn next_elapsed_ms(&mut self, now: Instant) -> f64 {
         let elapsed_ms = self
             .last_dispatch_started_at
@@ -186,7 +182,7 @@ fn record_failure(error: &Mutex<Option<SculptFailure>>, failure: SculptFailure) 
 pub(crate) struct SculptCompletion {
     pub(crate) before: Arc<Mesh>,
     pub(crate) mesh: Arc<Mesh>,
-    /// Display revision after this stroke's commit; the uncommitted flag clears only while it is current.
+    /// Display revision after this stroke's commit; the uncommitted flag clears only while current.
     pub(crate) geometry_revision: u64,
 }
 
@@ -203,8 +199,7 @@ pub(crate) struct SculptWorker {
     pub(crate) layer_id: SceneMeshId,
     /// Identity of the committed geometry this worker is authoritative for.
     pub(crate) topology_id: u64,
-    /// Prepared topology of the committed mesh; the frame path uploads it with
-    /// live geometry and replaces it after a commit.
+    /// Prepared topology of the committed mesh; uploaded with live geometry and replaced after a commit.
     pub(crate) topology: PreparedSceneTopology,
     /// Layer transform inverse captured at prepare; a queued press must match it.
     pub(crate) world_to_local: Affine3A,
@@ -218,9 +213,7 @@ pub(crate) struct SculptWorker {
 }
 
 impl SculptWorker {
-    /// Start the kernel pool and worker thread for `session`; a pool or thread
-    /// spawn failure is latched for `take_error` and leaves the returned worker
-    /// without a thread.
+    /// Start the kernel pool and worker thread for `session`; a spawn failure is latched for `take_error`.
     pub(crate) fn spawn(session: SculptSession) -> Self {
         let layer_id = session.layer_id;
         let topology_id = session.topology_id;
@@ -323,9 +316,9 @@ impl SculptWorker {
         self.queue.push_break_path()
     }
 
-    /// Warm a bounded opposite-wall cache from the idle hover cursor; a repeat within
-    /// half the radius and ten percent of the radius returns `true` without queuing,
-    /// and invalid arguments, an open stroke, a busy worker or a full queue return `false`.
+    /// Warm a bounded opposite-wall cache from the idle hover cursor; a repeat within half
+    /// the radius and ten percent of the radius returns `true` without queuing. Invalid
+    /// arguments, an open stroke, a busy worker or a full queue return `false`.
     pub(crate) fn try_prime_wall_region(
         &self,
         center: DVec3,
@@ -369,8 +362,7 @@ impl SculptWorker {
         self.state.geometry_dirty.load(Ordering::Acquire)
     }
 
-    /// Clear the uncommitted flag when `geometry_revision` is still the newest;
-    /// a busy or poisoned publication lock leaves it set.
+    /// Clear the uncommitted flag when `geometry_revision` is still newest; a busy or poisoned lock leaves it set.
     pub(crate) fn mark_geometry_committed(&self, geometry_revision: u64) {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return;
@@ -381,8 +373,7 @@ impl SculptWorker {
         }
     }
 
-    /// Copy the latest display arrays; `None` while a worker mutation is in flight,
-    /// starts during the copy, or a lock is poisoned.
+    /// Copy the latest display arrays; `None` while a mutation or copy is in flight or a lock is poisoned.
     pub(crate) fn live_geometry(&self) -> Option<(Vec<Vertex>, Vec<u32>)> {
         let before = self.state.geometry_revision.load(Ordering::Acquire);
         if !before.is_multiple_of(2) {
@@ -398,8 +389,7 @@ impl SculptWorker {
         (before == after).then_some((vertices, indices))
     }
 
-    /// Read the hit triangle, point and normal; `Ok(None)` when no usable hit exists,
-    /// `Busy` while a worker mutation holds a lock, `Unavailable` when poisoned.
+    /// Read the hit triangle, point and normal; `Busy` while a lock is held, `Unavailable` when poisoned.
     pub(crate) fn pick_local_surface(
         &self,
         origin: Vec3,
@@ -456,8 +446,7 @@ impl SculptWorker {
         Ok(Some((triangle, point, normal)))
     }
 
-    /// Take the latched failure; `None` when none is latched or the error lock is
-    /// busy, so the caller retries on a later frame.
+    /// Take the latched failure; `None` when none is latched or the error lock is busy.
     pub(crate) fn take_error(&self) -> Option<SculptFailure> {
         match self.state.error.try_lock() {
             Ok(mut error) => error.take(),
@@ -481,8 +470,7 @@ impl SculptWorker {
         self.state.take_ordered_outputs()
     }
 
-    /// Whether no command or output is pending; a contended lock reports
-    /// non-quiescent so Done and undo wait for the next frame.
+    /// Whether no command or output is pending; a contended lock reports non-quiescent.
     pub(crate) fn is_quiescent(&self) -> bool {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return false;

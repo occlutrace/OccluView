@@ -1,5 +1,4 @@
-//! One prepared brush session over a scene layer: kernel mirror, display shadow,
-//! per-dab publication and the undo baseline.
+//! One prepared brush session over a scene layer: kernel mirror, display shadow, publication and undo baseline.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
@@ -39,7 +38,6 @@ pub(crate) enum DabFailure {
         shadow_count: usize,
         live_count: usize,
     },
-    /// A moved vertex id is at or past the kernel vertex count.
     InvalidVertexIndex {
         vertex_id: usize,
         vertex_count: usize,
@@ -51,9 +49,7 @@ pub(crate) enum DabFailure {
 pub(crate) struct DabOutcome {
     /// Vertex ids whose shadow positions or normals were written.
     pub(crate) touched: Vec<usize>,
-    /// Triangle ids the kernel marked dirty.
     pub(crate) dirty_triangles: Vec<usize>,
-    /// Appended vertices and changed faces when the dab changed topology.
     pub(crate) topology_delta: Option<SculptTopologyDelta>,
     /// Terminal failure; on `Some`, no geometry was published.
     pub(crate) failure: Option<DabFailure>,

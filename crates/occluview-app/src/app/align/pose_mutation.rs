@@ -1,5 +1,4 @@
-//! Staging one undoable layer-pose change against a scene clone. Installing the
-//! staged scene, its render state, and its tool claims stays with the caller.
+//! Staging one undoable layer-pose change against a scene clone; installing it stays with the caller.
 
 use glam::Affine3A;
 
@@ -9,7 +8,7 @@ use crate::edit_mode::{EditModeCommand, EditModeController};
 
 /// Outcome of staging one layer-pose change.
 pub(super) enum PoseMutation {
-    /// The layer is not in the scene, or the edit controller refused the step.
+    /// The layer is absent or another edit owns the controller.
     Refused,
     /// The layer already has the requested pose.
     Unchanged,
@@ -18,9 +17,7 @@ pub(super) enum PoseMutation {
 }
 
 /// Stage `pose` for `moving` as one history step, leaving `scene` untouched.
-///
-/// Poses compare with `Affine3A` equality. `Refused` when the layer is absent or
-/// another edit owns the controller, `Unchanged` when the pose already matches.
+/// `Refused` when the layer is absent or the controller is busy; `Unchanged` when the pose matches.
 pub(super) fn stage_layer_pose(
     scene: &Scene,
     history: &mut EditModeController,

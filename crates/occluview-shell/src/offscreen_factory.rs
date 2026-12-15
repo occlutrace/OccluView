@@ -6,12 +6,10 @@ use occluview_render::Offscreen;
 
 use crate::ShellError;
 
-/// Whether to try a hardware adapter first; unit tests use the software rasterizer.
 const fn should_prefer_hardware_offscreen() -> bool {
     !cfg!(test)
 }
 
-/// Create a hardware renderer that passes a draw check, otherwise a software one.
 fn create_shell_offscreen() -> Result<Offscreen, ShellError> {
     if let Some(offscreen) = hardware_offscreen_that_draws() {
         return Ok(offscreen);
@@ -37,7 +35,6 @@ fn shared_shell_offscreen_slot() -> &'static Mutex<Option<Arc<Offscreen>>> {
     SHARED_SHELL_OFFSCREEN.get_or_init(|| Mutex::new(None))
 }
 
-/// The process-wide renderer, created on first use.
 pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
     let mut slot = shared_shell_offscreen_slot()
         .lock()
@@ -51,7 +48,6 @@ pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
 }
 
 #[cfg(windows)]
-/// Create the shared renderer now; a failure is ignored because the next load retries.
 pub(crate) fn prewarm_shared_shell_offscreen() {
     let _ = shared_shell_offscreen();
 }

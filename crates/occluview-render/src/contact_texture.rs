@@ -60,7 +60,6 @@ impl ContactFieldTexels {
         Self::new(rgba, width, height)
     }
 
-
     #[must_use]
     fn inert() -> Self {
         Self {
@@ -71,14 +70,12 @@ impl ContactFieldTexels {
     }
 }
 
-
 pub(crate) struct GpuContactMaterial {
     _base_owned: Option<WhiteBase>,
     _field_texture: wgpu::Texture,
     _field_view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
 }
-
 
 struct WhiteBase {
     _texture: wgpu::Texture,
@@ -87,7 +84,6 @@ struct WhiteBase {
 }
 
 impl GpuContactMaterial {
-
     #[must_use]
     pub(crate) fn upload(
         renderer: &Renderer,

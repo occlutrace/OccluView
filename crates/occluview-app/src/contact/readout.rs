@@ -2,12 +2,7 @@ use glam::Vec3;
 use occluview_contact::{interpolate_field_at_triangle, ContactReading};
 use occluview_core::SceneMesh;
 
-/// Barycentric interpolation of the signed field at `world_point`, which must
-/// lie on `triangle` of `entry` as returned by a pick.
-///
-/// Positions are transformed by `entry.transform` first, so `world_point` is in
-/// world space. `None` when the triangle or a corner index is missing, the
-/// triangle is degenerate, or no corner with a non-zero weight is measured.
+/// Interpolate the signed field at `world_point` (world space) on `triangle`; `None` if unmeasurable.
 pub(crate) fn field_value_at(
     signed_mm: &[f32],
     entry: &SceneMesh,
@@ -40,7 +35,6 @@ pub(crate) fn field_value_at(
     )
 }
 
-/// Barycentric coordinates of `point`; `None` for a degenerate triangle.
 fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)> {
     let v0 = b - a;
     let v1 = c - a;
@@ -60,7 +54,6 @@ fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)
     Some((at_a, along_b, along_c))
 }
 
-/// Reading at `signed_mm`, or `None` when it is not finite (unmeasured).
 pub(crate) fn reading_of(signed_mm: f32) -> Option<ContactReading> {
     ContactReading::from_signed_mm(signed_mm)
 }

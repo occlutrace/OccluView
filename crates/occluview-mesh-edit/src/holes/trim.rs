@@ -32,7 +32,6 @@ pub(super) fn mesh_without_faces(
     }
 }
 
-/// Axis-aligned bounds (min, max) of the rim positions in mesh space; missing vertices are ignored.
 pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for &vertex in rim {
@@ -53,11 +52,9 @@ pub(super) struct TrimmedRim {
 pub(super) struct TrimmedRims {
     pub(super) mesh: MeshEditBuffers,
     pub(super) rims: Vec<TrimmedRim>,
-    /// For each dropped rim, its parent rim's place among `rims`; `None` when no parent survives.
     pub(super) dropped_parents: Vec<Option<usize>>,
 }
 
-/// Drop loose pieces from holes and teeth from rims; a rim on a loose piece is not capped.
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -151,7 +148,6 @@ pub(super) fn trim_rim_teeth(
     }
 }
 
-/// Loose-piece faces per rim hole (`None` when the rim is on one), and each rim's parent hole.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -234,7 +230,6 @@ fn debris_by_rim(
     (debris, parent_of)
 }
 
-/// Mark the `dropped` positions, ascending among the currently kept triangles, as gone.
 pub(super) fn drop_triangles(kept: &mut Option<Vec<bool>>, original: usize, dropped: &[usize]) {
     if dropped.is_empty() {
         return;

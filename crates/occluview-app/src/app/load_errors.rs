@@ -1,5 +1,5 @@
 //! Load failure dialogs and log redaction: the localized summary and dialog payload, with
-//! input paths replaced by their format tag in the crash-log text.
+//! input paths replaced by their format tag in the crash log.
 
 use std::path::PathBuf;
 
@@ -99,8 +99,7 @@ pub(super) fn redact_paths_from_failure(error: &anyhow::Error, paths: &[PathBuf]
     text
 }
 
-/// Localized one-line summary for a failed load; the budget and too-large failures get
-/// dedicated text.
+/// Localized one-line summary for a failed load; budget and too-large failures get dedicated text.
 pub(super) fn load_failure_summary(
     locale: &crate::i18n::LocaleManager,
     action: LoadAction,

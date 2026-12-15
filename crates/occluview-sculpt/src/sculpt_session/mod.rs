@@ -1,8 +1,6 @@
 //! Mutable sculpt session over one welded triangle mesh.
-//!
-//! Owns live positions in millimeters (`f32` storage), normals, stroke undo and the
-//! topology journal. Brush counters are thread-local and shared by every session on
-//! the thread.
+//! Owns live positions in mm (`f32`), normals, stroke undo and the topology journal.
+//! Brush counters are thread-local and shared across sessions on the thread.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -156,7 +154,7 @@ pub enum BrushMode {
     Smooth = 2,
     /// Level the footprint toward its centroid plane along the sheet axis.
     Flatten = 3,
-    /// Gently even small surface detail while preserving the broad form.
+    /// Gently even small surface detail while preserving broad form.
     Relax = 4,
 }
 
@@ -239,8 +237,7 @@ impl Ord for RegionQueueEntry {
 
 /// Outcome of one pointer step along a stroke.
 pub struct StrokePathResult {
-    /// Endpoint position and surface normal in mesh-local millimeters; `None` on
-    /// a miss, a missing hit face or a break.
+    /// Endpoint position and surface normal in mesh-local mm; `None` on a miss or break.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal may have changed, sorted and deduplicated.
     pub moved: Vec<u32>,
@@ -281,7 +278,7 @@ fn stored_position(position: DVec3) -> DVec3 {
 
 /// Kernel state for sculpting one welded mesh, including undo and topology.
 pub struct SculptSession {
-    /// Live vertex positions, interleaved xyz in millimeters; direct writes bypass undo and grid.
+    /// Live vertex positions, interleaved xyz in mm; direct writes bypass undo and grid.
     pub verts: Vec<f32>,
     /// Material coordinate each vertex stands for; safety is measured from it.
     reference_verts: Vec<f32>,

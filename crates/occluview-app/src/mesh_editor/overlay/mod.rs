@@ -1,6 +1,4 @@
-//! Mesh editor tool window: Edit Mesh and Sculpt tabs over a shared status and
-//! commit bar. Buttons map to a [`MeshEditorAction`] that `app::mesh_edit`
-//! applies; tool sections render in `sections` and `sculpt_section`, the bars in `session`.
+//! Mesh editor tool window: Edit Mesh and Sculpt tabs over a shared status and commit bar.
 
 use eframe::egui;
 
@@ -31,8 +29,7 @@ pub(crate) enum EditorTab {
     Sculpt,
 }
 
-/// Command emitted by one click in the panel; the window emits at most one per
-/// frame.
+/// Command emitted by one click in the panel, at most one per frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MeshEditorAction {
     SwitchTab(EditorTab),
@@ -42,7 +39,6 @@ pub(crate) enum MeshEditorAction {
     ToggleLasso,
     ToggleObject,
     ToggleThroughMesh,
-    /// Arm/disarm one interactive sculpt tool.
     ToggleSculpt(SculptToolKind),
     Done,
     Cancel,
@@ -55,8 +51,7 @@ pub(crate) enum MeshEditorAction {
     Redo,
 }
 
-/// Per-frame snapshot of the editor's controller state. The window only reads
-/// it and returns the action, if any.
+/// Per-frame snapshot of the editor's controller state.
 #[expect(clippy::struct_excessive_bools, reason = "independent per-frame UI gates")]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct MeshEditorPanelState {
@@ -68,12 +63,9 @@ pub(crate) struct MeshEditorPanelState {
     /// Lasso mode: false = surface, true = through-mesh.
     pub(crate) through_mesh: bool,
     pub(crate) sculpt_armed: Option<SculptToolKind>,
-    /// Whether the session has uncommitted edits.
     pub(crate) dirty: bool,
-    /// Whether a mesh operation is running.
     pub(crate) busy: bool,
-    /// Whether Sculpt has an in-flight drag or worker output; structural
-    /// operations wait for it.
+    /// Whether Sculpt has an in-flight drag or worker output; structural operations wait for it.
     pub(crate) sculpt_pending: bool,
     pub(crate) active_tab: EditorTab,
 }

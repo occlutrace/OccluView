@@ -10,7 +10,6 @@ use anyhow::{Result, anyhow};
 
 use crate::output_path;
 
-/// Require a `png` extension after collapsing a repeated final extension.
 pub(crate) fn normalize_path(path: PathBuf) -> Result<PathBuf> {
     let path = output_path::normalize_output_path(path);
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
@@ -24,8 +23,7 @@ pub(crate) fn normalize_path(path: PathBuf) -> Result<PathBuf> {
     Ok(path)
 }
 
-/// Write `image` as PNG at `path`: a synced temporary sibling, then a hard
-/// link (create-new) or a replacing move; `overwrite` follows a symlink target.
+/// Write `image` as PNG at `path` via a synced temporary sibling, then link or replace.
 pub(crate) fn write_atomically(
     path: &Path,
     image: &image::RgbaImage,
@@ -68,7 +66,6 @@ pub(crate) fn write_atomically(
     let published = if overwrite {
         replace_file::replace(&temporary, path)
     } else {
-        // A hard link publishes atomically and fails if the destination exists.
         std::fs::hard_link(&temporary, path)
     };
     if let Err(error) = published {
@@ -114,7 +111,6 @@ mod replace_file {
     }
 }
 
-// Windows `rename` cannot request a write-through move; the FFI below sets it.
 #[cfg(windows)]
 mod replace_file {
     #![allow(unsafe_code)]
@@ -153,7 +149,6 @@ fn path_is_occupied(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-/// Output name when none was given; an occupied `<scan>.png` is stepped aside.
 pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
     let mut path = file.to_path_buf();
     path.set_extension("png");

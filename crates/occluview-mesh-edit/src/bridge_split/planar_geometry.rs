@@ -1,9 +1,8 @@
 //! Two-dimensional predicates for cut rims projected onto the separator plane, in millimeters.
 
-/// Point in the projected separator plane, in millimeters.
 pub(super) type Point2 = [f64; 2];
 
-/// Shoelace area in square millimeters of the projected rim; positive for a counter-clockwise rim.
+/// Shoelace area in square millimeters; positive for a counter-clockwise rim.
 pub(super) fn signed_polygon_area(points: &[Point2]) -> f64 {
     points
         .iter()
@@ -16,8 +15,6 @@ pub(super) fn signed_polygon_area(points: &[Point2]) -> f64 {
         * 0.5
 }
 
-/// Whether `point` lies inside the closed polygon `polygon` or on one of its edges,
-/// by ray casting.
 pub(super) fn point_in_or_on_polygon(point: Point2, polygon: &[Point2]) -> bool {
     let mut inside = false;
     for index in 0..polygon.len() {
@@ -67,10 +64,8 @@ pub(super) fn loops_cross(left: &[Point2], right: &[Point2]) -> bool {
     false
 }
 
-/// Maximum segment-pair tests per crossing query; exhaustion counts as a crossing.
 const SEGMENT_PAIR_BUDGET: u64 = 5_000_000;
 
-/// Whether a closed rim crosses itself; adjacent edges are skipped and exhaustion returns true.
 pub(super) fn loop_self_intersects(points: &[Point2]) -> bool {
     let len = points.len();
     let mut pairs_left = SEGMENT_PAIR_BUDGET;

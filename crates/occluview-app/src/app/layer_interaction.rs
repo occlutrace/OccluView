@@ -1,8 +1,4 @@
 //! Layers panel and viewport layer gestures.
-//!
-//! Draws the workspace-wide Layers panel and applies its row edits and scene tab
-//! commands. The viewport gestures are right-click menu, Ctrl+middle-click hide,
-//! Shift+middle-click translucency, and Shift+Ctrl+middle-click restore.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -26,7 +22,6 @@ fn discard_lasso_outline(drag: &mut Option<MeshSelectionDrag>) -> bool {
 
 const TRANSLUCENT_LAYER_OPACITY: f32 = 0.35;
 
-/// Ceiling for automatic window growth on a small monitor.
 const LAYER_WINDOW_MAX_HEIGHT_PX: f32 = 1200.0;
 
 impl SceneContext<'_> {
@@ -111,7 +106,6 @@ impl SceneContext<'_> {
         let paths = self.document.current_paths.clone();
         let active_layer_id = self.document.edit_mode.selected_layer_id();
         let focused_layer_id = self.document.focused_layer_id;
-        // The active scene can sit in the right pane; widen this overlay's clip, then restore it.
         let viewport_clip = ui.clip_rect();
         ui.set_clip_rect(viewport_clip.union(panel_rect));
         let changes = {
@@ -188,8 +182,7 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Contact actions and EditMesh clear an align overlay, so drop `scene` first: `live_scene_mut`
-        // must hold the only `Arc`.
+        // Drop `scene` first: `live_scene_mut` must hold the only `Arc`.
         if let Some(request) = changes.context_request {
             if matches!(
                 request.action,
@@ -225,7 +218,6 @@ impl SceneContext<'_> {
             }
         }
 
-        // A context-menu item stays valid while its menu is open, though `modal_dialog_open()` counts popups.
         if self.is_active {
             if let Some(action) = changes.scene_action.take() {
                 match action {
@@ -345,7 +337,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply material-only edits while the document holds the sole scene handle.
     fn apply_layer_material_edits(&mut self, edits: &[LayerRowChange], ctx: &egui::Context) {
         let Some(live) = self.document.live_scene_mut() else {
             return;
@@ -381,7 +372,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// One restore history for every visibility owner, shared with the middle-click shortcut.
     fn remember_visibility_changes(&mut self, before: &Scene, after: &Scene) {
         for entry in after.meshes() {
             let previous = before
@@ -406,7 +396,6 @@ impl SceneContext<'_> {
             .retain(|id| after.meshes().iter().any(|entry| entry.id() == *id));
     }
 
-    /// Egui id for the last right-clicked viewport layer, kept per scene key.
     fn viewport_menu_target_id(&self) -> egui::Id {
         egui::Id::new(("occluview_viewport_layer_menu_target", self.scene_key))
     }
@@ -448,7 +437,6 @@ impl SceneContext<'_> {
             unverified_units_extent: (entry.import_units().confidence
                 == occluview_core::UnitConfidence::Ambiguous)
                 .then(|| entry.import_bbox().size().max_element()),
-            // Both participants wear the marks, so the menu must agree with the row.
             contacts: self.tools.contacts.pair().is_some_and(|pair| {
                 pair.subject == hit.layer_id || pair.antagonist == hit.layer_id
             }),
@@ -456,7 +444,7 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Which layers wear contact marks and which can open a reading; recomputed every frame.
+    /// Which layers wear contact marks and which can open a reading.
     pub(super) fn contact_rows(&self, scene: &Scene) -> (Vec<bool>, Vec<bool>) {
         // A reading paints both arches, so either participant can take the marks down.
         let pair = self.tools.contacts.pair();
@@ -507,7 +495,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Draw the menu independently of viewport input, so an open popup still gets clicks and Escape.
+    /// Draw the menu independently of viewport input.
     pub(super) fn show_viewport_context_menu(&mut self, ctx: &egui::Context) {
         let Some((response, open_requested)) = self.scene_ui.viewport_context_menu.take() else {
             return;
@@ -518,7 +506,6 @@ impl SceneContext<'_> {
             return;
         }
         let menu_id = self.viewport_menu_target_id();
-        // Validate identity each frame, including while popup ownership blocks viewport input.
         let stored =
             ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
         if let Some(target) = &stored {

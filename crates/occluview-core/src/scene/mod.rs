@@ -1,6 +1,4 @@
-//! Scene graph: placed mesh layers in insertion order plus scene-wide display
-//! state. Cloning a [`Scene`] shares geometry and copies the display state; each
-//! new layer gets a distinct [`SceneMeshId`]. `background` is linear sRGB RGBA.
+//! Scene graph: placed mesh layers in insertion order plus scene-wide display state.
 
 mod id;
 mod material;
@@ -89,9 +87,7 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated CPU and GPU memory for the layers, including the layer vector, each
-    /// mesh's CPU and GPU buffers, texture, overlay, and the wireframe buffer of
-    /// non-empty triangle layers. Shared data is counted per layer.
+    /// Estimated CPU and GPU memory for the layers.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self

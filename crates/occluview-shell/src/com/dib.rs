@@ -14,7 +14,6 @@ fn pixel_byte_len(width: u32, height: u32) -> Option<u32> {
     width.checked_mul(height)?.checked_mul(4)
 }
 
-/// Build a top-down 32bpp BGRA `HBITMAP` from RGBA8 pixels; the caller owns the handle.
 pub(super) fn pixels_to_hbitmap(
     pixels: &[u8],
     width: u32,
@@ -44,7 +43,6 @@ pub(super) fn pixels_to_hbitmap(
     create_top_down_bgra_dib(width, height, &bgra)
 }
 
-/// Copy `bgra` into a new top-down 32bpp DIB; the caller owns the handle.
 pub(super) fn create_top_down_bgra_dib(
     width: u32,
     height: u32,

@@ -32,8 +32,7 @@ impl SearchControl {
         self.cancel.cancel();
     }
 
-    /// Cancellation first, then `Deadline` when elapsed time reaches or exceeds the
-    /// smaller of the two wall limits; `None` means continue.
+    /// Cancellation first, then `Deadline` once elapsed reaches the smaller wall limit; `None` continues.
     pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)
@@ -49,8 +48,7 @@ impl SearchControl {
         self.started.elapsed()
     }
 
-    /// Geometry admission: shared cancel flag, the smaller of both wall limits, no work or
-    /// input limits, and a `SURFACE_MEMORY_BYTES` memory ceiling.
+    /// Geometry admission: shared cancel flag, the smaller wall limit, and only the memory ceiling.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

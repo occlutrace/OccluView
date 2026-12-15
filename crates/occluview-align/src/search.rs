@@ -1,5 +1,4 @@
-//! Reviewable alignment search: validate the input, run the search, and classify every
-//! pose by its evidence.
+//! Reviewable alignment search: validate the input, run the search, and classify every pose by its evidence.
 
 use glam::DQuat;
 
@@ -12,16 +11,12 @@ use crate::search_result::{
 };
 use crate::{Rigid, SearchControl};
 
-/// Most triangles per scan accepted for validation and search.
 const MAX_TRIANGLES: usize = 8_000_000;
 
-/// Most vertices per scan accepted for validation and search.
 const MAX_VERTICES: usize = 12_000_000;
 
-/// Most caller seeds accepted for validation and search.
 const MAX_SEEDS: usize = 32;
 
-/// Most landmark pairs accepted for validation and search.
 const MAX_LANDMARKS: usize = 128;
 
 /// Scalars between `SearchControl::checkpoint` calls while positions are validated.
@@ -31,12 +26,9 @@ const CHECK_BLOCK: usize = 4_096;
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
-/// `settings.top_k` is clamped to one through five; inputs over the resource limits
-/// skip validation and search and return one candidate at the first seed when it is
-/// finite, canonicalized, or identity otherwise, with `Completion::ResourceLimit`.
+/// `settings.top_k` is clamped to 1..=5; inputs over the limits return one candidate at the first seed with `Completion::ResourceLimit`.
 /// # Errors
-/// Returns the field and index of the first non-finite scalar. A cancelled or expired
-/// validation leaves partial coverage and does not run the search.
+/// Returns the field and index of the first non-finite scalar; a canceled validation does not run the search.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -329,8 +321,7 @@ fn validate(
     Ok(None)
 }
 
-/// Normalized quaternion with the first nonzero of w, z, y, x made positive and the
-/// translation kept; zero rotation becomes identity with `InvalidSeed`, non-finite unchanged.
+/// Canonicalize the seed rotation; a zero rotation becomes identity with `InvalidSeed`.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {

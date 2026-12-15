@@ -6,17 +6,17 @@ use crate::hash::FxHashSet as HashSet;
 /// Kernel state on both sides of a completed stroke.
 #[derive(Default)]
 pub struct StrokeRecord {
-    /// Vertex ids whose positions the stroke changed.
+    /// Vertex ids whose positions changed.
     pub indices: Vec<u32>,
-    /// Positions before the stroke, xyz per `indices` entry, millimetres.
+    /// Positions before the stroke, xyz per entry, millimeters.
     pub before: Vec<f32>,
-    /// Positions after the stroke, xyz per `indices` entry, millimeters.
+    /// Positions after the stroke, xyz per entry, millimeters.
     pub after: Vec<f32>,
     /// Vertex ids for `normal_values`; matches `indices` order.
     pub normal_indices: Vec<u32>,
-    /// Display normals after the stroke, xyz per `normal_indices` entry.
+    /// Display normals after the stroke, xyz per entry.
     pub normal_values: Vec<f32>,
-    /// Topology edits made by the stroke, replayed for undo and redo.
+    /// Topology edits replayed for undo and redo.
     pub journal: TopoJournal,
     /// Per-dab diagnostics captured during the stroke.
     pub dab: DabDiagnostics,

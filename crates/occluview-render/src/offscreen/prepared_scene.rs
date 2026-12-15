@@ -15,7 +15,6 @@ pub struct PreparedScene {
     entries: Vec<PreparedSceneEntry>,
 }
 
-/// GPU buffers and draw state for one prepared layer.
 struct PreparedSceneEntry {
     mesh: GpuMesh,
     uniform_buffer: wgpu::Buffer,
@@ -88,10 +87,7 @@ impl PreparedScene {
         Self { entries }
     }
 
-    /// Returns `false` without writing anything when the entry count or a
-    /// topology identity differs, or when a triangle-mesh layer with live
-    /// indices requests wireframe without stored wireframe indices; the caller
-    /// must rebuild the scene.
+    /// Returns `false` without writing when entries, topology, or wireframe indices differ; the caller rebuilds.
     pub fn update(&mut self, renderer: &Renderer, updates: &[PreparedSceneUpdate]) -> bool {
         if self.entries.len() != updates.len() {
             return false;

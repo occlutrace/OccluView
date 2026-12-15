@@ -18,7 +18,7 @@ pub(in crate::app) use self::naming::{
 };
 use self::naming::default_layer_export_name;
 
-/// What Save should do with the edited layers: export this snapshot, nothing to save, or wait for a landing stroke.
+/// What Save should do with the edited layers.
 pub(in crate::app) enum PendingLayerExports {
     Ready {
         scene: Arc<Scene>,
@@ -32,7 +32,7 @@ pub(in crate::app) enum PendingLayerExports {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum SaveEditedLayersOutcome {
     AllSaved,
-    /// A dialog was canceled, an export failed, or a stroke is landing; unsaved edits remain.
+    /// A dialog was canceled, an export failed, or a stroke is landing.
     Aborted,
     NothingToSave,
 }
@@ -44,14 +44,10 @@ impl SceneContext<'_> {
         paths: &[PathBuf],
         request: LayerContextRequest,
     ) -> bool {
-        // `pending_layer_exports` already commits the stroke for Save; this covers
-        // the direct "Export layer" menu item, which has no such guard.
         let ctx = self.ui.repaint_ctx.clone();
         if self.refuse_export_during_stroke(&ctx) {
             return false;
         }
-        // Format follows the scan's source when writable, else its payload; an
-        // unknown layer opens on PLY, which keeps color and bakes an atlas into it.
         let default_format = match scene.meshes().get(request.index) {
             Some(entry) if entry.id() == request.layer_id => representable_export_format(
                 automatic_export_format(paths, request.index, &entry.mesh),
@@ -77,7 +73,6 @@ impl SceneContext<'_> {
 
         match write_layer_export_to_path(scene, request, &path) {
             Ok(report) => {
-                // The file now matches the scene, so it leaves the unsaved guard.
                 self.document.forget_unsaved_edits(&[request.layer_id]);
                 self.remember_export_directory(&path);
                 let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
@@ -137,7 +132,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Remember where an export landed for the next layer that has no file of its own.
+    /// Remember where an export landed for the next layer without a file of its own.
     pub(in crate::app) fn remember_export_directory(&mut self, written: &Path) {
         let Some(parent) = written.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
             return;
@@ -154,8 +149,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Refuse an export mid-stroke, asking the worker to commit first: the scene
-    /// advances only when the stroke lands. Returns true when the caller must stop.
+    /// Refuse an export mid-stroke and ask the worker to commit first; true when the caller must stop.
     pub(in crate::app) fn refuse_export_during_stroke(&mut self, ctx: &egui::Context) -> bool {
         if !self.document.unsaved_sculpt_stroke {
             return false;
@@ -205,7 +199,6 @@ impl SceneContext<'_> {
         let (scene, pending) = match self.pending_layer_exports() {
             PendingLayerExports::Ready { scene, pending } => (scene, pending),
             PendingLayerExports::Nothing => return SaveEditedLayersOutcome::NothingToSave,
-            // The caller keeps the guard open until the stroke has landed.
             PendingLayerExports::StrokeInFlight => return SaveEditedLayersOutcome::Aborted,
         };
         let paths = self.document.current_paths.clone();
@@ -227,7 +220,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Whether this layer sits anywhere other than where its file put it.
 fn moved_from_source(scene: &Scene, request: LayerContextRequest) -> bool {
     scene
         .meshes()
@@ -262,14 +254,12 @@ fn write_layer_export_to_path(
     .with_context(|| format!("writing {}", path.display()))
 }
 
-/// The layer's mesh with its scene transform applied to its positions and normals;
-/// the transform is evaluated in `f64` before the result is narrowed to `f32`.
+/// The layer's mesh with its scene transform applied to positions and normals.
 pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.transform == Affine3A::IDENTITY {
         return (*entry.mesh).clone();
     }
     let affine = double_affine(entry.transform);
-    // Normals transform by the inverse transpose; a placement may carry scale.
     let normal_basis = affine.matrix3.inverse().transpose();
     let vertices: Vec<Vertex> = entry
         .mesh
@@ -293,8 +283,6 @@ pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.mesh.is_point_cloud() {
         return Mesh::point_cloud(name, vertices);
     }
-    // Indices are unchanged, so validation cannot fail; on failure keep the posed
-    // vertices rather than the source mesh.
     let Ok(mut posed) = Mesh::new(
         name.clone(),
         vertices.clone(),
@@ -384,8 +372,6 @@ fn exact_layer_source_path(paths: &[PathBuf], index: usize) -> Option<&Path> {
         .filter(|path| !path.as_os_str().is_empty())
 }
 
-/// Path standing in for a layer with none of its own: the nearest sibling with a
-/// file, looking backwards first.
 fn nearest_layer_source_path(paths: &[PathBuf], index: usize) -> Option<&Path> {
     let non_empty = |path: &&PathBuf| !path.as_os_str().is_empty();
     paths
@@ -427,13 +413,11 @@ pub(in crate::app) fn automatic_export_format(
         )
 }
 
-/// Whether this scan carries anything STL cannot hold.
 fn stl_loses_payload(mesh: &Mesh) -> bool {
     mesh.texture().is_some() || mesh.has_vertex_colors() || mesh.has_uvs()
 }
 
-/// PLY when the scan holds color, UVs or a texture atlas, or is not a triangle mesh, STL for plain geometry.
-/// The writer refuses a point cloud as STL.
+/// PLY when the scan holds color, UVs, or a texture atlas, or is not a triangle mesh; else STL.
 pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
     if mesh.kind() != MeshKind::TriangleMesh || stl_loses_payload(mesh) {
         MeshWriteFormat::PlyBinaryLittleEndian
@@ -442,9 +426,6 @@ pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
     }
 }
 
-/// Keep the source format unless it cannot carry what the scan holds: STL keeps
-/// geometry only, OBJ drops the atlas image, and PLY bakes the atlas into vertex
-/// color.
 fn source_format_that_carries(
     source: MeshWriteFormat,
     mesh: &Mesh,
@@ -468,8 +449,6 @@ pub(in crate::app) fn representable_export_format(
     format
 }
 
-/// Folders a save dialog may open in, best first: the layer's own, its nearest
-/// sibling's, then the last export. [`first_existing_directory`] judges existence.
 fn export_directory_candidates(
     paths: &[PathBuf],
     index: usize,
@@ -499,7 +478,6 @@ fn export_directory_candidates(
     unique
 }
 
-/// The first candidate that is still a directory, skipping ones that are gone.
 fn first_existing_directory(candidates: Vec<PathBuf>) -> Option<PathBuf> {
     candidates.into_iter().find(|dir| dir.is_dir())
 }

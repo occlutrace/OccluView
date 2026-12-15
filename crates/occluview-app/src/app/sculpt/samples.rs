@@ -14,8 +14,7 @@ use super::input::{
 use super::stroke::{local_brush_ray_step, BrushSettings, LocalBrushRayInput};
 
 impl SceneContext<'_> {
-    /// Retries retained samples in order and stops at the first refused path break or step.
-    /// Returns `false` while any retained work remains.
+    /// Retries retained samples in order and stops at the first refused path break or step; `false` while work remains.
     pub(super) fn flush_retained_sculpt_samples(&mut self) -> bool {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return self
@@ -59,8 +58,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Sends the sample now, or retains it behind earlier samples when the worker queue refuses
-    /// it. A missing worker or a full retention queue cancels the stroke and returns `Overflow`.
+    /// Send the sample now or retain it behind earlier samples; a missing worker or full queue
+    /// cancels the stroke and returns `Overflow`.
     pub(super) fn submit_retained_sculpt_sample(
         &mut self,
         step: BrushRayStep,
@@ -138,8 +137,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Apply an active-drag event with that event's modifier state, not the frame's final state.
-    /// `true` when a sample is submitted or a flush is pending; `false` with no stroke, sample, or ray.
+    /// Apply an active-drag event with its own modifier state; `true` when a sample is submitted or a flush is pending.
     pub(super) fn submit_active_sculpt_sample(
         &mut self,
         ctx: &egui::Context,
@@ -174,8 +172,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Press captured before a session exists; `None` when the target, its positive uniform
-    /// scale, or the ray is unavailable.
+    /// Press captured before a session exists; `None` when the target, its uniform scale or the ray is unavailable.
     pub(super) fn pending_sculpt_press(
         &self,
         ctx: &egui::Context,

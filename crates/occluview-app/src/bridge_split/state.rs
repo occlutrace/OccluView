@@ -4,21 +4,15 @@ use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitE
 
 use super::job::BridgeSplitJobOutput;
 
-/// Default kerf width, in millimeters.
 pub(super) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
 
-/// Smallest kerf width the session accepts, in millimeters.
 pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 
-/// Largest kerf width the session accepts, in millimeters.
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 
-/// Shares Cut's disc radius bound.
 const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 = crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
-/// Clamps a requested kerf, in millimeters, to the inclusive range
-/// `MIN_BRIDGE_SPLIT_KERF_MM..=MAX_BRIDGE_SPLIT_KERF_MM`; a non-finite value
-/// becomes the default.
+/// Clamp `value` to the kerf range; non-finite values become the default.
 pub(super) fn clamp_bridge_split_kerf_mm(value: f32) -> f32 {
     if !value.is_finite() {
         return DEFAULT_BRIDGE_SPLIT_KERF_MM;
@@ -46,8 +40,7 @@ impl BridgeSplitPose {
     }
 }
 
-/// Snapshot of a layer; any change to id, topology, geometry,
-/// or transform stops the match, and the transform is compared by bit pattern.
+/// Snapshot of a layer; changes to id, topology, geometry, or transform stop the match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BridgeSplitTarget {
     pub(crate) layer_id: SceneMeshId,
@@ -67,7 +60,6 @@ impl BridgeSplitTarget {
     }
 }
 
-/// Identity of one preview request: session, generation, and target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BridgeSplitGuard {
     pub(super) session_id: u64,
@@ -75,27 +67,21 @@ pub(crate) struct BridgeSplitGuard {
     pub(crate) target: BridgeSplitTarget,
 }
 
-/// Identity of one warm-up request: session and target only, no generation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct BridgeSplitWarmGuard {
     pub(super) session_id: u64,
     pub(super) target: BridgeSplitTarget,
 }
 
-/// Why a preview or warm-up produced no result.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum BridgeSplitToolError {
     /// The job body panicked, a worker lock was poisoned, or the target's warm-up failed.
     WorkerStopped,
-    /// The layer transform cannot be used for editing.
     InvalidTransform { reason: String },
-    /// A transformed value cannot be represented in the kernel precision.
     Conversion { reason: String },
-    /// The split kernel rejected the input or its output.
     Kernel(BridgeSplitError),
     /// Mesh construction or validation failed; `reason` holds the message.
     Core { reason: String },
-    /// The robust CSG fallback failed.
     RobustCsg { reason: String },
 }
 
@@ -113,30 +99,23 @@ impl From<CoreBridgeSplitError> for BridgeSplitToolError {
     }
 }
 
-/// Lifecycle of one Bridge Split session.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BridgeSplitMode {
-    /// No session; the disc, preview and failure are cleared.
     #[default]
     Off,
-    /// The disc follows the pointer; nothing has been planted.
     Following,
-    /// The disc is placed and a preview for the current generation is in flight.
     PlantedPending,
-    /// The newest preview is ready to apply.
     PlantedReady,
     /// The last preview or warm-up failed; a warm-up failure lasts until `start` or `cancel`.
     Failed,
 }
 
-/// A preview result and the identity of the request that produced it.
 #[derive(Clone, Debug)]
 pub(crate) struct BridgeSplitPreview {
     pub(crate) guard: BridgeSplitGuard,
     pub(crate) result: CoreBridgeSplitResult,
 }
 
-/// One Bridge Split session: mode, planted pose, kerf, preview, and failure.
 #[derive(Clone, Debug)]
 pub(crate) struct BridgeSplitSession {
     mode: BridgeSplitMode,
@@ -198,12 +177,10 @@ impl BridgeSplitSession {
         self.failure.as_ref()
     }
 
-    /// True when a preview for the planted disc is available to apply.
     pub(crate) fn can_apply(&self) -> bool {
         matches!(self.mode, BridgeSplitMode::PlantedReady) && self.preview.is_some()
     }
 
-    /// True in the modes that accept a preview result or a new generation.
     fn planted_or_failed(&self) -> bool {
         matches!(
             self.mode,
@@ -245,9 +222,7 @@ impl BridgeSplitSession {
         self.bump_generation_pending()
     }
 
-    /// Moves a planted or failed disc and returns the guard for the new preview.
-    /// `None` when the pose is unchanged at bit level, the session is following
-    /// or off, or a warm-up failure is latched.
+    /// Move a planted or failed disc; `None` when unchanged or while following, off, or warm-failed.
     pub(crate) fn update_pose(&mut self, pose: BridgeSplitPose) -> Option<BridgeSplitGuard> {
         if self.warm_failure {
             return None;
@@ -279,7 +254,6 @@ impl BridgeSplitSession {
         None
     }
 
-    /// Guard for a planted or failed session; `None` while following or off.
     pub(super) fn current_guard(&self) -> Option<BridgeSplitGuard> {
         let target = self.target?;
         if matches!(self.mode, BridgeSplitMode::Following | BridgeSplitMode::Off) {
@@ -340,8 +314,7 @@ impl BridgeSplitSession {
         true
     }
 
-    /// Records a warm-BVH failure if session and live target match; moves to
-    /// `Failed` until `start` or `cancel`.
+    /// Record a warm-BVH failure if session and live target match; moves to `Failed`.
     pub(super) fn apply_warm_failure(
         &mut self,
         live_target: Option<BridgeSplitTarget>,
@@ -412,7 +385,6 @@ fn pose_bits(pose: BridgeSplitPose) -> [u32; 7] {
     ]
 }
 
-/// Column-major matrix axes followed by the translation, as `f32` bits.
 fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     let matrix = transform.matrix3;
     let columns = [

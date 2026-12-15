@@ -1,5 +1,4 @@
-//! In-slice measuring ruler for the Section panel: panel-pixel mapping and a
-//! world-anchored distance or wall-thickness reading.
+//! In-slice measuring ruler for the Section panel: pixel mapping and distance or thickness readings.
 
 use eframe::egui;
 use glam::Vec3;
@@ -125,7 +124,7 @@ impl SlicePlaneMap {
         )
     }
 
-    /// Zoom to cursor: the point under `cursor` keeps its pixel. `half_ratio < 1` magnifies.
+    /// Zoom to cursor: the point under `cursor` keeps its pixel; `half_ratio < 1` magnifies.
     #[cfg(test)]
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]

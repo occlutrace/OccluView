@@ -1,5 +1,4 @@
-//! Shape-preserving implicit smoothing: two bounded membrane solves keep a round
-//! form while removing fine detail.
+//! Shape-preserving implicit smoothing: two bounded membrane solves keep a round form while removing fine detail.
 
 use glam::DVec3;
 
@@ -7,15 +6,12 @@ use super::system::{fair_selection_bounded, selection_is_valid, FairingSolveBoun
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Relative residual tolerance for one bounded brush pass.
 const BRUSH_TOLERANCE: f64 = 1e-2;
 
-/// Iteration cap for one bounded brush pass.
 const BRUSH_SOLVE_STEPS: usize = 48;
 
-/// Two bounded membrane solves combine into one correction; both passes use unit
-/// shares; `out` gets moved selected targets in selection order, scaled by weight;
-/// `feature_size_mm` detail size in mm; refusal as [`fair_selection`]; zero-weight rows omitted.
+/// Shape-preserving fairing of `selection` into `out` (selection order, scaled by weight);
+/// `feature_size_mm` is the detail size; zero-weight rows are omitted.
 pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

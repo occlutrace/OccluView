@@ -8,10 +8,8 @@ use occluview_geometry::{
     CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE, TipStamp,
 };
 
-/// Fraction of the radius that holds the cylinder weight at `1.0`.
 const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
 
-/// Transverse semi-axis of the knife footprint, as a fraction of the radius.
 const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 
 const SEGMENTS: usize = 32;
@@ -29,7 +27,7 @@ pub enum SculptToolShape {
     Cone = 0,
     /// Straight-walled profile at the full radius.
     Cylinder = 1,
-    /// Tapered profile at `0.45` of the base radius unless flattened.
+    /// Tapered profile at a fraction of the base radius unless flattened.
     Knife = 2,
 }
 
@@ -39,7 +37,7 @@ pub enum SculptToolShape {
 pub enum SculptFeedbackStyle {
     /// Continuous rim line.
     Solid = 0,
-    /// Rim line broken into dashes around the footprint.
+    /// Dashed rim line around the footprint.
     Dashed = 1,
 }
 
@@ -49,7 +47,7 @@ pub enum SculptFeedbackStyle {
 pub struct SculptBrushUniform {
     /// Footprint center in world space.
     pub center: [f32; 3],
-    /// Falloff radius in world units; the feedback shader clamps it to at least `0.0001`.
+    /// Falloff radius in world units, clamped to at least `0.0001` by the shader.
     pub radius: f32,
     /// Surface normal at the center; orients the dashed rim.
     pub normal: [f32; 3],
@@ -166,7 +164,6 @@ pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
-/// Vertices and indices of the open unit tube shared by every tool profile.
 pub(crate) fn unit_tube_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
     let mut vertices = Vec::with_capacity(SEGMENTS * 4);
     let mut indices = Vec::with_capacity(SEGMENTS * 6);

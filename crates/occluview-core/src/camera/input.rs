@@ -2,10 +2,8 @@
 
 use glam::Vec2;
 
-/// Orbit radians per viewport radius.
 const CAD_ORBIT_DRAG_GAIN: f32 = 3.0;
 
-/// Natural-log zoom per scroll point.
 const CAD_ZOOM_SCROLL_SENSITIVITY: f32 = 0.0024;
 
 /// Multiplicative zoom factor for a scroll in points; below 1 zooms in; out-of-range returns 1.0.

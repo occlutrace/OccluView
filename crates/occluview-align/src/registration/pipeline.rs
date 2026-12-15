@@ -15,14 +15,13 @@ use crate::{
     RefinementTermination, Rigid, SearchControl, SearchProfile, SearchSettings, SeedOrigin,
 };
 
-/// Fine spacing floor in millimeters; a larger surface gets a wider one.
 const FINE_MM: f64 = 0.3;
 
 const FINE_POINTS: f64 = 300_000.;
 
 const COARSE_POINTS: f64 = 3_000.;
 
-/// Bounds for the smaller surface's coarse spacing, in millimeters, before the larger-area and fine-spacing raises.
+/// Bounds for the smaller surface's coarse spacing, in millimeters.
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
 
 const COARSE_MAX_POINTS: f64 = 9_000.;
@@ -36,7 +35,6 @@ const FINE_KEPT: usize = 5;
 /// Seating reaches for the coarse stage, in coarse spacings.
 const COARSE_REACH: [f64; 3] = [3., 2., 1.5];
 
-/// Fine-stage reaches in millimeters, each floored at two fine spacings.
 const FINE_REACH: [f64; 2] = [1.2, 0.6];
 
 /// Reaches for exact seating and the exact drift measure, in millimeters.
@@ -60,7 +58,7 @@ const SAME_COARSE: f64 = 1.;
 
 const SAME_MM: f64 = 0.25;
 
-/// Distance in millimeters below which a pose whose termination is not `StepSmall`, near a kept better pose of the same sign, is dropped as a duplicate basin.
+/// Basin merge distance in millimeters for poses whose termination is not `StepSmall`.
 const SAME_BASIN_MM: f64 = 1.;
 
 const SIZE_REACH: f64 = 2.;
@@ -96,12 +94,10 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    /// Polled before feature starts, each seating round and ranking.
     fn ended(&self) -> Option<Completion> {
         self.control.checkpoint(self.settings.wall_limit)
     }
 
-    /// Seating stop reason for a checkpoint stop: `Cancelled` or `Deadline`.
     fn seating_ended(&self) -> Option<RefinementTermination> {
         self.ended().map(|done| {
             if done == Completion::Cancelled {
@@ -112,7 +108,6 @@ impl Search<'_> {
         })
     }
 
-    /// Express a world-frame pose in the work frame.
     fn to_work(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -121,7 +116,6 @@ impl Search<'_> {
         )
     }
 
-    /// Express a work-frame pose in the world frame.
     fn to_world(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -219,7 +213,6 @@ impl Search<'_> {
         )
     }
 
-    /// Seat `start` with reaches, rounds per reach and least facing cosine.
     fn seat_on<T: Target>(
         &self,
         start: &mut Start,
@@ -271,7 +264,7 @@ impl Search<'_> {
         rounds
     }
 
-    /// Seat and shortlist on fine clouds; returns rounds taken and the best dropped support.
+    /// Seat and shortlist on fine clouds; returns rounds taken and best dropped support.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
         let reaches = self.fine_reaches();
         let mut rounds = 0;
@@ -292,7 +285,6 @@ impl Search<'_> {
         }
         let most = self.settings.top_k.clamp(1, 5);
         shortlist(starts, &self.moving_coarse, SAME_MM, most);
-        // The result cap applies after the shortlist given-start exception.
         starts.truncate(most);
         let best = starts.first().map_or(0., |start| start.support);
         let (mut behind, mut rank) = (0f64, 0usize);
@@ -309,7 +301,6 @@ impl Search<'_> {
         (rounds, behind)
     }
 
-    /// Seat starts on the indexed fixed triangles when available.
     fn seat_exact(&self, starts: &mut [Start]) -> u64 {
         let Some(target) = self.fixed.indexed() else {
             return 0;
@@ -326,7 +317,6 @@ impl Search<'_> {
         rounds
     }
 
-    /// What a pose is worth, on triangles when indexed, else on fine clouds.
     fn evidence(&self, start: &Start) -> CandidateEvidence {
         let mut found = match (self.moving.indexed(), self.fixed.indexed()) {
             (Some(moving), Some(fixed)) => self.read(start, &moving, &fixed, EXACT_REACH[1]),
@@ -344,17 +334,15 @@ impl Search<'_> {
         found
     }
 
-    /// Fine seating reaches in millimeters, each floored at two fine spacings.
     fn fine_reaches(&self) -> [f64; 2] {
         FINE_REACH.map(|reach| reach.max(self.layout.fine_mm * 2.))
     }
 
-    /// Evidence reach against a cloud target: the second fine reach.
     fn cloud_reach(&self) -> f64 {
         self.fine_reaches()[1]
     }
 
-    /// Read one pose in both directions and measure leave-out drift at `tightest`, the leave-out seating reach in millimeters.
+    /// Read one pose both ways and measure leave-out drift at `tightest`, the seating reach in mm.
     fn read<M: Target, F: Target>(
         &self,
         start: &Start,
@@ -384,7 +372,6 @@ impl Search<'_> {
         {
             found.size_trend = Metric::Measured(trend);
         }
-        // Missing or insufficient support skips the drift measure.
         let drift = crate::confidence::Support::from_evidence(&found)
             .filter(crate::confidence::Support::sufficient)
             .and_then(|_| evidence::hold(&forward.correspondences))
@@ -412,7 +399,7 @@ impl Search<'_> {
         found
     }
 
-    /// Order by descending score, drop a pose without `StepSmall` below `SAME_BASIN_MM` of a kept same-sign pose, and record rival gap and completeness.
+    /// Order by score, drop duplicate basins, and record rival gap and completeness.
     fn rank(&self, starts: &[Start], found: Vec<SeatedPose>, behind: f64) -> Vec<SeatedPose> {
         let stopped = self.ended().is_some();
         let scores: Vec<f64> = found
@@ -465,10 +452,7 @@ impl Search<'_> {
     }
 }
 
-/// Fine and coarse cloud spacings in millimeters from the two eligible areas: fine
-/// from the larger area with a `FINE_MM` floor; coarse from the smaller area clamped
-/// to `COARSE_RANGE`, then raised to at least 1.5 fine spacings and to the spacing
-/// that caps the larger area at `COARSE_MAX_POINTS`.
+/// Fine and coarse cloud spacings in millimeters from the two eligible areas.
 fn spacings(areas: [f64; 2]) -> [f64; 2] {
     let spacing = |area: f64, points: f64| (area * POINTS_PER_CELL / points).sqrt();
     let (smaller, larger) = (areas[0].min(areas[1]), areas[0].max(areas[1]));
@@ -480,10 +464,8 @@ fn spacings(areas: [f64; 2]) -> [f64; 2] {
     [fine, coarse]
 }
 
-/// Search for the poses that bring `input.moving` onto `input.fixed` under `settings`,
-/// polling `control` for cancellation and the wall allowance. `stopped` is `None`
-/// when the search ran to completion, or why it ended early (`Completion::NoUsableSurface`
-/// when either scan has no eligible area). `found` holds retained poses best first.
+/// Search for poses bringing `input.moving` onto `input.fixed`; `found` is best first,
+/// `stopped` is the early-end reason, or `None` when the search completed.
 pub(crate) fn register(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,

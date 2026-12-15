@@ -11,9 +11,7 @@ use super::*;
 pub struct FairingContact {
     /// Feasible position in millimeters.
     pub position: DVec3,
-    /// Unit blocked directions; entries past `normal_count` are zero.
     normals: [DVec3; 3],
-    /// Number of occupied entries in `normals`, at most 3.
     normal_count: usize,
 }
 
@@ -27,9 +25,7 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`; directions that stay near-parallel to the kept
-    /// normals after projection (non-finite or length at most `1e-6`) are dropped,
-    /// and at most three normals are kept.
+    /// Block motion along `normal`; near-parallel directions are dropped, at most three kept.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
@@ -63,17 +59,12 @@ pub struct FairingContactStats {
     pub linear_steps: usize,
     /// Step halvings rejected before a pass made progress.
     pub backtracks: usize,
-    /// Largest projected position change of the unweighted solve in the last outer
-    /// iteration, in millimeters before the per-vertex weight scale.
+    /// Largest projected position change in the last outer iteration, in millimeters.
     pub projected_residual_mm: f64,
 }
 
-/// Fair one selection under a caller-owned constraint; `constrain` gets
-/// `(vertex, original, proposed)` in millimeters and must be deterministic.
-/// The returned `position` is the constrained weighted position in millimeters and
-/// its normals block further motion. `out` receives moved weighted targets in
-/// millimeters, in graph row order; invalid input clears `out`; a non-finite result
-/// stops the solve where it is.
+/// Fair one selection under `constrain(vertex, original, proposed)`, with all positions in
+/// millimeters; `out` receives the moved weighted targets in graph row order.
 #[expect(
     clippy::too_many_arguments,
     reason = "public entry point mirrors the fair_selection argument list"
@@ -109,7 +100,6 @@ where
         let proposed = original + ((target - original) * weight);
         let accepted = constrain(vertex, original, proposed);
         if accepted.position == proposed {
-            // Keep the unconstrained solve bit-exact; inverting adds roundoff.
             Some(FairingContact {
                 position: target,
                 ..accepted
@@ -149,8 +139,6 @@ where
     stats
 }
 
-/// Active-set solution of the original quadratic: contact projection runs in the
-/// outer loop, while CG iterates the tangent-projected system with frozen contacts.
 fn continue_active_set<F>(
     operator: &FreeOperator,
     diagonal: &[f64],
@@ -177,7 +165,6 @@ where
         let mut settled = 0.0f64;
         for row in 0..positions.len() {
             residual[row] = rhs[row] - ax[row];
-            // The projected local minimizer sets the active set; there is no separate release test.
             let Some(contact) = project(
                 row,
                 positions[row] + (residual[row] * (1.0 / diagonal[row])),
@@ -203,7 +190,6 @@ where
             );
             stats.linear_steps += steps;
         }
-        // Curved obstacles invalidate a frozen tangent plane; accept only a decrease.
         let mut accepted = false;
         let mut fraction = 1.0;
         while fraction >= 1.0 / 1024.0 {
@@ -248,7 +234,6 @@ struct ContactSolveScratch {
 }
 
 impl ContactSolveScratch {
-    /// Symmetric Gauss-Seidel preconditioner for the projected system `P A P`.
     fn gauss_seidel_sweep(
         &mut self,
         operator: &FreeOperator,
