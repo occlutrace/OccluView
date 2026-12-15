@@ -522,3 +522,24 @@ fn inverting_the_mask_clears_marks_and_marks_the_rest() {
         assert_ne!(*old, *new, "a vertex kept its mask byte across inversion");
     }
 }
+
+#[test]
+fn a_missed_dab_on_a_clean_side_leaves_no_mask() {
+    let positions = grid(8);
+    let handle = mesh(&positions);
+    let mut markings = Markings::default();
+    let before = markings.revision();
+    let changed = markings.dab(
+        AlignSide::Moving,
+        &handle,
+        &dab_at(DVec3::new(500.0, 500.0, 500.0), 1.0, false),
+    );
+    assert_eq!(changed, 0);
+    assert!(
+        markings.mask_for(AlignSide::Moving, handle.identity()).is_none(),
+        "a dab that touched no vertex installed a mask"
+    );
+    assert!(!markings.has_any_mask());
+    assert!(!markings.clear(), "clear reported work after a missed dab");
+    assert_eq!(markings.revision(), before);
+}
