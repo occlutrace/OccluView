@@ -11,12 +11,11 @@ use occluview_align::{
 };
 use occluview_formats::dispatch::read_file_bytes;
 
-use super::manifest::{confidence_rank, required_confidence, resolve_asset};
-use super::receipt::{sha256, SourceRecord};
-use super::{
-    Case, Expectation, ExpectedReason, Manifest, NormalPolicySpec, ProfileSpec, RegionSpec,
-    SearchSpec,
+use super::manifest::{
+    confidence_rank, required_confidence, resolve_asset, Case, Expectation, ExpectedReason,
+    Manifest, NormalPolicySpec, ProfileSpec, RegionSpec, SearchSpec,
 };
+use super::receipt::{sha256, SourceRecord};
 
 /// One manifest case's receipt row; `passed` holds the manifest verdict.
 #[derive(Clone, Debug, Serialize)]
@@ -433,7 +432,7 @@ mod tests {
         not_verified_result, overlap_fraction, pose_result, residual_numbers,
         verify_corpus_unchanged,
     };
-    use crate::{
+    use crate::manifest::{
         AssetSpec, Case, ConfidenceSpec, Expectation, ExpectedReason, NormalPolicySpec,
         ProfileSpec, RegionSpec, SearchSpec,
     };
@@ -536,6 +535,27 @@ mod tests {
             residual_numbers(Metric::Missing(MissingReason::NoSupport)),
             (None, None)
         );
+    }
+
+    #[test]
+    fn infinite_residual_values_are_rejected() {
+        let valid = ResidualSummary {
+            median: 0.1,
+            rms: 0.2,
+            p95: 0.3,
+        };
+        for summary in [
+            ResidualSummary {
+                rms: f64::INFINITY,
+                ..valid
+            },
+            ResidualSummary {
+                p95: f64::INFINITY,
+                ..valid
+            },
+        ] {
+            assert_eq!(residual_numbers(Metric::Measured(summary)), (None, None));
+        }
     }
 
     #[test]
@@ -652,6 +672,13 @@ mod tests {
         let mut deadline = passing.clone();
         deadline.completion = Completion::Deadline;
         assert!(!pose_result(&case, &deadline).passed);
+
+        let mut partial = passing.clone();
+        partial.input_check = InputCheck::Partial {
+            checked: 0,
+            total: 1,
+        };
+        assert!(!pose_result(&case, &partial).passed);
 
         let mut landmark_case = crate::valid_pose_case("case_0123456789ab");
         if let Expectation::Pose {

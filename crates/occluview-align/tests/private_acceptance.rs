@@ -19,8 +19,6 @@ use std::path::PathBuf;
 use std::process;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
-
 use occluview_align::{
     AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
     Confidence, EvidenceReason, InputCheck, RefinementTermination, Rigid, SearchProfile,
@@ -28,133 +26,12 @@ use occluview_align::{
 };
 
 use case::{not_verified_candidates_pass, run_case, verify_corpus_unchanged};
-use manifest::{resolve_asset, valid_relative_file, validate_manifest};
+use manifest::{
+    resolve_asset, valid_relative_file, validate_manifest, AssetSpec, Case, ConfidenceSpec,
+    ControlLandmark, Expectation, ExpectedReason, Manifest, NormalPolicySpec, PoseQualityBounds,
+    ProfileSpec, RegionSpec, SearchSpec, TransformTolerance, TruthPose,
+};
 use receipt::{corpus_digest, receipt_document, sha256, write_progress, SourceRecord};
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Manifest {
-    schema_version: u32,
-    cases: Vec<Case>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Case {
-    id: String,
-    moving: AssetSpec,
-    fixed: AssetSpec,
-    search: SearchSpec,
-    expectation: Expectation,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AssetSpec {
-    file: String,
-    scale_to_mm: f64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SearchSpec {
-    normal_policy: NormalPolicySpec,
-    profile: ProfileSpec,
-    top_k: usize,
-    reference_regions: RegionSpec,
-    wall_limit_ms: u64,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum NormalPolicySpec {
-    Match,
-    Opposed,
-    Unsigned,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum ProfileSpec {
-    Standard,
-    Local,
-}
-
-/// Manifest region policy subset. This target exposes no ROI mask, so
-/// `reference_roi` is rejected at deserialization instead of running without one.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum RegionSpec {
-    AllEligible,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-enum Expectation {
-    Pose {
-        truth: TruthPose,
-        transform_tolerance: TransformTolerance,
-        control_landmarks: Vec<ControlLandmark>,
-        maximum_control_landmark_error_mm: f64,
-        quality: PoseQualityBounds,
-    },
-    NotVerified {
-        maximum_confidence: ConfidenceSpec,
-        required_reason: ExpectedReason,
-    },
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TruthPose {
-    rotation_xyzw: [f64; 4],
-    translation_mm: [f64; 3],
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TransformTolerance {
-    rotation_deg: f64,
-    translation_mm: f64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ControlLandmark {
-    moving_mm: [f64; 3],
-    fixed_mm: [f64; 3],
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PoseQualityBounds {
-    minimum_confidence: ConfidenceSpec,
-    minimum_overlap_smaller: f64,
-    maximum_rms_mm: f64,
-    maximum_p95_mm: f64,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum ConfidenceSpec {
-    Weak,
-    Ambiguous,
-    Probable,
-    Verified,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum ExpectedReason {
-    InsufficientSupport,
-    UnobservableMotion,
-    CloseRival,
-    PolicyConflict,
-    SuspectedUnitsOrDeformation,
-    MissingNormals,
-    UniquenessNotEstablished,
-    InvalidTopology,
-}
 
 #[test]
 #[ignore = "requires an explicitly supplied private manifest and corpus"]
@@ -643,6 +520,17 @@ fn a_missing_private_asset_fails_closed() {
     let root = TempDir::new();
     let asset = AssetSpec {
         file: "missing.stl".into(),
+        scale_to_mm: 1.0,
+    };
+    let _ = resolve_asset(&root.0, &asset);
+}
+
+#[test]
+#[should_panic(expected = "relative and traversal-free")]
+fn a_traversal_private_asset_fails_closed() {
+    let root = TempDir::new();
+    let asset = AssetSpec {
+        file: "../scan.stl".into(),
         scale_to_mm: 1.0,
     };
     let _ = resolve_asset(&root.0, &asset);
