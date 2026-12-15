@@ -5,6 +5,7 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use eframe::egui;
+use glam::Vec3;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 
 use crate::app::workspace::id::SceneKey;
@@ -32,9 +33,9 @@ fn named_mesh(name: &str, x_offset: f32) -> Mesh {
     Mesh::new(
         Some(name.to_string()),
         vec![
-            Vertex::at(glam::Vec3::new(x_offset, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(x_offset + 1.0, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(x_offset, 1.0, 0.0)),
+            Vertex::at(Vec3::new(x_offset, 0.0, 0.0)),
+            Vertex::at(Vec3::new(x_offset + 1.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(x_offset, 1.0, 0.0)),
         ],
         vec![0, 1, 2],
     )

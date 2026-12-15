@@ -1,5 +1,5 @@
 use eframe::egui;
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use occluview_core::Camera;
 
 use crate::app::state_document::MeshSelectionDrag;
@@ -11,6 +11,8 @@ use crate::viewer::{
     render_extent_change_requires_rerender, viewport_orbit_drag_active,
     viewport_pan_drag_active, zoom_factor_from_scroll,
 };
+
+use super::wheel_input::{raw_wheel_delta, take_raw_point_wheel_delta_for_pan};
 
 #[derive(Clone, Copy)]
 struct SecondaryPointerSample {
@@ -37,7 +39,7 @@ fn pan_camera_from_point_scroll(
     viewport_rect: egui::Rect,
     behavior: ScrollBehavior,
 ) -> bool {
-    let scroll = super::wheel_input::take_raw_point_wheel_delta_for_pan(ctx, behavior);
+    let scroll = take_raw_point_wheel_delta_for_pan(ctx, behavior);
     if scroll == egui::Vec2::ZERO || !scroll.is_finite() {
         return false;
     }
@@ -104,7 +106,7 @@ pub(super) fn zoom_camera_from_wheel(
     viewport_rect: egui::Rect,
     pointer: egui::Pos2,
 ) -> bool {
-    let wheel_zoom = zoom_factor_from_scroll(super::wheel_input::raw_wheel_delta(ctx).y);
+    let wheel_zoom = zoom_factor_from_scroll(raw_wheel_delta(ctx).y);
     // egui-winit reports macOS pinch as `Event::Zoom`, opposite to the camera's
     // height scale.
     let pinch_zoom = ctx.input(|input| {
@@ -293,7 +295,7 @@ impl SceneContext<'_> {
         orbit_drag_active
     }
 
-    fn viewport_focus_pick(&self, response: &egui::Response) -> Option<glam::Vec3> {
+    fn viewport_focus_pick(&self, response: &egui::Response) -> Option<Vec3> {
         let requested = (self.persistence.settings.double_click_resets_camera
             && response.double_clicked())
             || response.clicked_by(egui::PointerButton::Middle);

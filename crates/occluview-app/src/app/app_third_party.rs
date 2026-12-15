@@ -4,6 +4,8 @@ use std::sync::OnceLock;
 
 use eframe::egui;
 
+use crate::i18n::message_id;
+use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
 
@@ -31,7 +33,7 @@ impl SceneContext<'_> {
             return;
         }
         let mut close = false;
-        let close_label = self.ui.locale.tr(crate::i18n::message_id!("help-close"));
+        let close_label = self.ui.locale.tr(message_id!("help-close"));
         let modal_response = show_information_modal(
             ctx,
             egui::Id::new("occluview-third-party-notices-v2"),
@@ -43,8 +45,8 @@ impl SceneContext<'_> {
                     &self
                         .ui
                         .locale
-                        .tr(crate::i18n::message_id!("about-licenses")),
-                    crate::ui::icons::AppIcon::Licenses,
+                        .tr(message_id!("about-licenses")),
+                    AppIcon::Licenses,
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(&close_label).clicked() {

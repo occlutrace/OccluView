@@ -264,64 +264,20 @@ fn grid_scene(name: &str) -> Scene {
 }
 
 fn cut_one_triangle(app: &mut OccluViewApp, index: usize) {
-    let scene = app.workspace.scenes[0]
+    let total = app.workspace.scenes[0]
         .document
         .scene
         .as_ref()
         .expect("scene")
-        .clone();
-    let entry = scene.meshes()[index].clone();
-    let layer_id = entry.id();
-    let total = entry.mesh.triangle_count();
+        .meshes()[index]
+        .mesh
+        .triangle_count();
     assert!(
         total >= 8,
         "a whole-mesh selection is refused by design, and the part must be \
          large enough to cut again, so the source needs several triangles"
     );
-    assert!(
-        app.workspace.scenes[0]
-            .document
-            .edit_mode
-            .begin_face_selection(&entry, scene.as_ref()),
-        "the edit session must open"
-    );
-    let marked = total / 4;
-    for triangle_index in 0..marked {
-        assert!(
-            app.workspace.scenes[0].document.edit_mode.select_face_hit(
-                scene.as_ref(),
-                ScenePickHit {
-                    layer_index: index,
-                    layer_id,
-                    triangle_index,
-                    point: Vec3::ZERO,
-                    distance: 1.0,
-                },
-            ),
-            "face {triangle_index} must be markable"
-        );
-    }
-    let mut draft = scene.as_ref().clone();
-    let apply = apply_visible_selected_face_mesh_edit_action_for_test(
-        &mut draft,
-        &mut app.workspace.scenes[0].document.edit_mode,
-        LayerContextAction::CutSelectionToNewLayer,
-    )
-    .expect("cut ok");
-    assert!(apply.apply.scene_changed, "the cut must change the scene");
-    let ids_before: Vec<_> = scene.meshes().iter().map(SceneMesh::id).collect();
-    for id in draft
-        .meshes()
-        .iter()
-        .map(SceneMesh::id)
-        .filter(|id| !ids_before.contains(id))
-    {
-        app.workspace.scenes[0].document.mark_mesh_edits_unsaved(id);
-    }
-    let previous = app.workspace.scenes[0].document.scene.clone();
-    app.active_context()
-        .expect("live test scene")
-        .commit_structural_scene(previous.as_deref(), draft, &egui::Context::default());
+    apply_face_action(app, index, LayerContextAction::CutSelectionToNewLayer);
 }
 
 fn remove_layer(app: &mut OccluViewApp, index: usize) {
