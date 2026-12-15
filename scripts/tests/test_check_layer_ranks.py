@@ -83,6 +83,15 @@ class CheckRanksTests(unittest.TestCase):
         )
         self.assertEqual(problems, ["a (0) depends on b (1, normal)"])
 
+    def test_lower_rank_dependency_is_accepted(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "normal")), package("b")],
+                "metadata": {"layer-ranks": {"a": 1, "b": 0}},
+            }
+        )
+        self.assertEqual(problems, [])
+
     def test_same_rank_dev_dependency_is_reported(self):
         problems = check_layer_ranks.check_ranks(
             {
