@@ -206,16 +206,19 @@ unsafe fn preview_window_proc_body(
     unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
 
+fn stored_handler(hwnd: HWND) -> *const PreviewHandler {
+    // SAFETY: GWLP_USERDATA stores the raw PreviewHandler pointer set at WM_NCCREATE time.
+    unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler }
+}
+
 /// Whether `hwnd` stores `handler` in its `GWLP_USERDATA` slot.
 pub(super) fn window_owns_handler(hwnd: HWND, handler: *const PreviewHandler) -> bool {
-    // SAFETY: reads the back-pointer slot this module sets at WM_NCCREATE.
-    let stored = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler };
+    let stored = stored_handler(hwnd);
     !stored.is_null() && std::ptr::eq(stored, handler)
 }
 
 fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<PreviewHandler>> {
-    // SAFETY: GWLP_USERDATA stores the raw PreviewHandler pointer set at WM_NCCREATE time.
-    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PreviewHandler };
+    let ptr = stored_handler(hwnd);
     if ptr.is_null() {
         None
     } else {

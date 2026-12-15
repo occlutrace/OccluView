@@ -221,7 +221,7 @@ impl ThumbnailProvider {
             }
         };
 
-        // A stream Release can reenter Initialize/Unload, so fence again.
+        // A stream Release can reenter Initialize, so fence again.
         if !self.source.borrow().is_current(activation) {
             return ThumbnailAttempt::TransientFailure;
         }
