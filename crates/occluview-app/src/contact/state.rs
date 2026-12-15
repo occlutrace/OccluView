@@ -239,7 +239,7 @@ impl ContactState {
             self.status,
             Some(ContactStatus::SubjectUnusable | ContactStatus::AntagonistUnusable)
         ) {
-            // Hiding leaves geometry and pose unchanged, so the same keys rebuild the dropped fields.
+            // Hiding leaves geometry and pose unchanged, so the keys rebuild the dropped fields.
             if self.fields.is_empty() {
                 self.status = None;
             } else {
@@ -255,7 +255,7 @@ impl ContactState {
         self.override_active
     }
 
-    /// Clamp a requested penetration depth to `LOAD_MIN_MM..=LOAD_MAX_MM`; returns whether it moved.
+    /// Clamp a requested penetration depth to LOAD_MIN_MM..=LOAD_MAX_MM; true if moved.
     pub(crate) fn set_load_mm(&mut self, load_mm: f64) -> bool {
         if !load_mm.is_finite() {
             return false;
@@ -325,7 +325,7 @@ impl ContactState {
             && self.failed != Some(keys)
     }
 
-    /// Store a matching answer; `false` when held or the request is no longer in flight.
+    /// Store a matching answer; `false` when held or the request is not in flight.
     pub(crate) fn store_measured(
         &mut self,
         request: ContactRequest,

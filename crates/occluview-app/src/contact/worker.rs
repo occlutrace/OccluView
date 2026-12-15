@@ -198,7 +198,7 @@ impl ContactWorker {
             || self.has_failed()
     }
 
-    /// Whether the worker can no longer run: spawn failed, the thread panicked, or a lock was poisoned.
+    /// Whether the worker has failed: spawn failed, the thread panicked, or a lock was poisoned.
     pub(crate) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
@@ -265,7 +265,7 @@ impl ContactWorker {
             Ok(state) => !state.jobs.is_empty(),
             Err(_) => {
                 mark_failed(&self.failed, "contact queue lock poisoned");
-                false
+                return false;
             }
         };
         queued || self.busy.load(Ordering::SeqCst) > 0
