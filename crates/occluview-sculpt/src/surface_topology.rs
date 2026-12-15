@@ -1,20 +1,14 @@
-//! Welded surface topology: groups, adjacency and overlay rows.
-//! Base rows are frozen after construction; edits replace them through overlays.
+//! Welded surface topology: groups, adjacency and overlay rows; edits replace frozen base rows.
 
 use crate::hash::FxHashMap;
 
 /// Invalid caller-owned mesh buffers refused before constructing a surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SculptInputError {
-    /// Position buffer length is not a multiple of three.
     IncompletePositions,
-    /// Index buffer length is not a multiple of three.
     IncompleteTriangles,
-    /// A position coordinate is NaN or infinite.
     NonFinitePositions,
-    /// A triangle corner addresses a vertex past the position count.
     InvalidTriangleIndex,
-    /// Vertex or index counts do not fit in `u32`.
     IndexCapacityExceeded,
 }
 
@@ -46,7 +40,6 @@ pub(crate) fn position_key(point: [f32; 3]) -> (u32, u32, u32) {
 #[derive(Clone, Copy, Debug)]
 /// A welded group and its distance from a dab center.
 pub struct SurfacePoint {
-    /// Welded group shared by duplicate corners.
     pub group: u32,
     /// Millimeters from the dab center.
     pub distance: f64,
@@ -431,8 +424,7 @@ impl SurfaceTopology {
         self.incident_overlay.insert(group, row);
     }
 
-    /// Rewrite one triangle's group triple in place; new faces use
-    /// [`Self::append_triangle`]. The face count must stay in step with the journal.
+    /// Rewrite one triangle's group triple in place; new faces use [`Self::append_triangle`].
     pub fn rewrite_triangle(&mut self, triangle: u32, corners: [u32; 3]) {
         let slot = triangle as usize;
         if self.triangles.len() <= slot {
@@ -448,8 +440,7 @@ impl SurfaceTopology {
         id
     }
 
-    /// Drop appended groups, the triangle tail and overlay rows touching appended
-    /// groups. The caller truncates its own buffers to the same ids.
+    /// Drop appended groups, the triangle tail and overlay rows touching appended groups.
     pub fn truncate_appended(&mut self, base_groups: u32, base_triangles: u32) {
         let base = self.base_groups;
         self.added_members

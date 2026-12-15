@@ -234,7 +234,7 @@ impl GpuMesh {
         }
     }
 
-    /// Replace full vertex, index and wireframe buffers; `None` when the indices are invalid or a buffer cannot grow.
+    /// Replace full vertex, index and wireframe buffers; `None` on invalid indices or a buffer that cannot grow.
     pub(crate) fn write_sculpt_geometry(
         &mut self,
         device: &wgpu::Device,
@@ -414,7 +414,7 @@ fn every_new_triangle_has_an_update(
     })
 }
 
-/// Smallest capacity of at least `required_bytes`, doubling from `max(current_capacity, 4)`, or `None` on overflow.
+/// Smallest capacity at least `required_bytes`, doubling from `current_capacity.max(4)`; `None` on overflow.
 fn grown_capacity(current_capacity: u64, required_bytes: u64) -> Option<u64> {
     let mut capacity = current_capacity.max(4);
     while capacity < required_bytes {

@@ -1,5 +1,4 @@
-//! Per-pointer-call evidence for the operator console, packed into a fixed wire
-//! record. The footprint report runs only with operator diagnostics enabled.
+//! Per-pointer-call evidence for the operator console, packed into a fixed wire record.
 
 use glam::DVec3;
 
@@ -10,7 +9,6 @@ use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 const EDGE_ON_COS: f64 = 0.15;
 
 /// Packed live dab evidence in wire order; the slot layout is frozen.
-/// `words[1]` counts applied dabs, `words[39]` holds [`SCULPT_LIVE_KERNEL`].
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
     /// Integer counters and flags in wire order.
@@ -99,8 +97,7 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
-        // Bits 4 and 64 stay clear; 32 and 1024 mirror the reserved zero fields
-        // `pre_densify_ops`, `keep_restored` and `keep_candidates`.
+        // Bits 4 and 64 stay clear; 32 and 1024 mirror the reserved zero fields.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;

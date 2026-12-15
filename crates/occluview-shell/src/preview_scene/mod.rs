@@ -1,4 +1,4 @@
-//! Preview-pane scene: mesh, camera and prepared GPU data; Win32 and COM stay in `com::preview`.
+//! Preview-pane scene: mesh, camera and prepared GPU data. Win32 and COM stay in `com::preview`.
 
 mod interaction;
 mod load;

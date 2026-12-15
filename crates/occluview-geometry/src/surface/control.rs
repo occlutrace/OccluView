@@ -10,9 +10,7 @@ pub enum GeometryStop {
     Cancelled,
     Deadline,
     WorkLimit,
-    /// A memory or input-size ceiling, or a failed allocation, rejected the work.
     ResourceLimit,
-    /// A value was non-finite or not representable in the required type.
     Numerical,
 }
 
@@ -206,7 +204,6 @@ impl GeometryControl {
     }
 
     /// Charge work against the lifetime limit; the deadline is sampled on some charges.
-    ///
     /// # Errors
     /// Cancelled, past the deadline, a recorded stop, or a work ceiling or allowance is exhausted.
     pub fn charge_operations(&self, count: u64) -> Result<(), GeometryStop> {
@@ -261,7 +258,6 @@ impl GeometryControl {
     }
 
     /// Charge `count` point-pair tests against every enclosing allowance and the shared total.
-    ///
     /// # Errors
     /// Cancelled, past the deadline, a recorded stop, or a work ceiling or allowance is exhausted.
     pub fn charge_point_pairs(&self, count: u64) -> Result<(), GeometryStop> {
@@ -362,7 +358,6 @@ impl GeometryControl {
         }
     }
 
-    /// Record the first shared stop reason; a local allowance failure stops only its sharers.
     pub(super) fn stop(&self, reason: GeometryStop) -> GeometryStop {
         if reason == GeometryStop::WorkLimit && self.local_stop().is_some() {
             return reason;
@@ -392,7 +387,6 @@ impl GeometryControl {
     }
 
     /// Reserve resident bytes until the returned guard drops.
-    ///
     /// # Errors
     /// Cancelled, past the deadline, a recorded stop, or the memory ceiling rejects the bytes.
     pub fn reserve(&self, bytes: usize) -> Result<GeometryMemory, GeometryStop> {
@@ -448,7 +442,6 @@ impl Drop for GeometryMemory {
     }
 }
 
-/// Empty vector with `capacity` reserved; this does not charge resident bytes; allocation failure stops with `ResourceLimit`.
 pub(super) fn allocated_vec<T>(
     capacity: usize,
     control: &GeometryControl,
@@ -464,13 +457,10 @@ pub(super) fn allocated_vec<T>(
 #[derive(Debug)]
 pub enum BuildOutcome<T> {
     Complete(T),
-    /// Build stopped before finishing; `value` is `None`.
     Partial {
-        /// Always `None`: a stopped build discards its index.
         value: Option<T>,
         reason: GeometryStop,
     },
-    /// No triangle survived preprocessing, so no index was built.
     Empty,
 }
 
@@ -478,7 +468,6 @@ pub enum BuildOutcome<T> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum QueryOutcome<T> {
     Complete(Option<T>),
-    /// Search ended early; the hit is the best found and bounds the nearest distance from above.
     Interrupted {
         best: Option<T>,
         reason: GeometryStop,

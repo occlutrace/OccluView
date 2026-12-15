@@ -75,7 +75,7 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts plus non-twin `given` starts; same-sign kept starts stay `same` apart.
+/// Keep the best-supported `most` starts plus non-twin `given` starts; `same` is the minimum same-sign spacing.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support

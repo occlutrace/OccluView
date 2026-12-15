@@ -6,7 +6,7 @@ use windows::Win32::System::LibraryLoader::{
 };
 
 pub(crate) fn own_pinned_dll_module() -> windows::core::Result<HMODULE> {
-    // Anchor address inside this DLL; `u16` forms an opaque `PCWSTR` without widening.
+    // Anchor address inside this DLL. `u16` forms an opaque `PCWSTR` without widening.
     static ANCHOR: u16 = 0;
     let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN;
     module_from_address(PCWSTR(core::ptr::addr_of!(ANCHOR)), flags)

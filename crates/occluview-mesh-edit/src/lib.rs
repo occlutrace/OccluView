@@ -1,5 +1,4 @@
-//! Mesh editing for `occluview-core` meshes: pure geometry edits and the core adapter;
-//! face edits, hole filling, bridge splits and plane sections, all in-memory.
+//! Mesh editing for `occluview-core` meshes: pure geometry edits and the core adapter.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]

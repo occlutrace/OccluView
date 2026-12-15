@@ -11,7 +11,6 @@ impl DisjointSet {
         }
     }
 
-    /// Return the representative of `value` and compress the path to it.
     pub(super) fn root(&mut self, value: usize) -> usize {
         let mut root = value;
         while self.parent[root] != root {

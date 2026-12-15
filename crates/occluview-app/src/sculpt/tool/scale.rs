@@ -11,8 +11,7 @@ pub(crate) fn mean_uniform_scale(transform: &Affine3A) -> f32 {
     }
 }
 
-/// Uniform positive scale of equal-length orthogonal axes, or `None` for a mirrored,
-/// sheared, non-uniform or non-finite transform.
+/// Uniform positive scale of equal-length orthogonal axes, or `None` for a mirrored, sheared, non-uniform or non-finite transform.
 pub(crate) fn uniform_scale_factor(transform: &Affine3A) -> Option<f32> {
     const RELATIVE_TOLERANCE: f32 = 1.0e-4;
     let m = transform.matrix3;

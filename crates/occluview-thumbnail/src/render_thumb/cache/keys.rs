@@ -27,7 +27,7 @@ pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
-/// Content identity; the path is not part of it.
+/// Content identity. The path is not part of it.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     format_tag: u8,
@@ -52,7 +52,7 @@ impl ThumbnailFileCacheKey {
     }
 }
 
-/// Raw bit patterns; `-0.0` and `0.0` are distinct keys.
+/// Raw bit patterns. `-0.0` and `0.0` are distinct keys.
 pub(in crate::render_thumb) fn thumbnail_background_key(background: [f64; 4]) -> [u64; 4] {
     [
         background[0].to_bits(),

@@ -1,5 +1,4 @@
-//! Bridge splitting by a separator disc: clip by two parallel planes `kerf_mm` apart and cap
-//! each side. Lengths are millimeters.
+//! Bridge splitting by a separator disc: clip by two parallel planes `kerf_mm` apart and cap each side, in millimeters.
 
 mod attributes;
 mod cap;

@@ -1,6 +1,5 @@
 //! Clay (Deposit and Erode) and Flatten solvers and the shape-preserve skirt they share.
-//! Region build and weights live in `super`, budgets in `remesh`, wall and step guards
-//! in `sculpt_session::guards`; proposal groups beyond the footprint are snapshotted here.
+//! Region build and weights live in `super`, budgets in `remesh`, guards in `sculpt_session::guards`.
 
 use super::*;
 use crate::hash::FxHashMap;
@@ -79,16 +78,14 @@ impl SculptSession {
         }
     }
 
-    /// Shape-preserve skirt: smoothstep falloff over the preserve rings; weights inherit
-    /// along the shortest path.
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings, inherited along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
         }
         let rings = crate::DEFAULT_PRESERVE_RINGS;
         let reach = 0.75 * radius;
-        // Settle at pop time: a shorter path re-pushes; an entry whose distance was
-        // improved before the pop is skipped.
+        // Settle at pop time: shorter paths re-push, stale entries are skipped.
         let mut frontier: BinaryHeap<std::cmp::Reverse<SkirtFrontier>> =
             BinaryHeap::with_capacity(weighted.len() * 2);
         let mut best: FxHashMap<u32, f64> = FxHashMap::default();

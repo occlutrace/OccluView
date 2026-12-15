@@ -3,10 +3,8 @@
 use super::{position_f64, RepairReport};
 use crate::MeshEditBuffers;
 
-/// Height over the longest edge at most this fraction of it.
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 
-/// Drop repeated-index triangles and triangles below `DEGENERATE_HEIGHT_RATIO`.
 pub(super) fn remove_triangles(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let mut kept = Vec::with_capacity(mesh.indices.len());
     let mut removed = 0_usize;

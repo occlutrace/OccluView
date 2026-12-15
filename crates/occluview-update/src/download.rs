@@ -166,7 +166,7 @@ pub(super) fn stream_and_verify(
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Sync so a delayed write error surfaces before the read-back.
+    // Surface delayed write errors before the read-back.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);

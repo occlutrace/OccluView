@@ -1,8 +1,6 @@
-//! Headless render-to-texture for the thumbnail worker, preview pane and app
-//! fallback viewport.
-//!
-//! Pixels come back as RGBA8, top row first, with the row padding removed. The
-//! `_with_deadline` methods bound the render and readback with a [`RenderDeadline`].
+//! Headless render-to-texture for the thumbnail worker, preview pane and app fallback.
+//! Pixels come back RGBA8, top row first, without padding; `_with_deadline` methods
+//! bound the render and readback with a [`RenderDeadline`].
 
 use glam::Vec3;
 use occluview_core::{MeshBuilder, Vertex};
@@ -55,16 +53,14 @@ impl Offscreen {
     }
 
     /// Create a headless renderer on the forced fallback adapter.
-    /// # Errors
-    /// [`RenderError::NoAdapter`] with no fallback adapter, [`RenderError::Surface`] if setup fails.
+    /// # Errors: [`RenderError::NoAdapter`] without a fallback adapter, [`RenderError::Surface`] if setup fails.
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
     }
 
     /// Create a renderer that probes hardware first and falls back when it cannot draw.
-    /// # Errors
-    /// When neither the hardware nor the fallback adapter can be initialized.
+    /// # Errors: when neither the hardware nor the fallback adapter can be initialized.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
         Self::new_with_adapter_policy(
             AdapterPolicy::HardwareThenFallback,
@@ -74,8 +70,7 @@ impl Offscreen {
     }
 
     /// Create a renderer under the caller's adapter policy.
-    /// # Errors
-    /// When the deadline has passed or no adapter satisfying `policy` can be initialized.
+    /// # Errors: when the deadline has passed or no adapter satisfying `policy` can be initialized.
     pub async fn new_with_adapter_policy(
         policy: AdapterPolicy,
         deadline: RenderDeadline,
