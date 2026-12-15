@@ -80,7 +80,7 @@ pub struct DeviationMap {
 pub struct Unmeasured {
     /// Vertices masked out before measurement.
     pub excluded: u32,
-    /// Vertices with no surface in reach, beyond the border, or left unmeasured.
+    /// Vertices with no surface in reach, beyond the border, or cancelled.
     pub out_of_reach: u32,
     /// Vertices with a non-finite value, degenerate normal or non-finite distance.
     pub unusable: u32,
@@ -140,7 +140,7 @@ pub enum RampMode {
 /// Display and tolerance settings for coloring a deviation map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RampSettings {
-    /// Lower end of the color range, in millimeters; a positive finite `scale_mm` clamps it into `0..=scale_mm`.
+    /// Lower end of the color range, in millimeters; `NaN` reads as 0 and a positive finite `scale_mm` clamps it into `0..=scale_mm`.
     pub min_mm: f64,
     /// Magnitude reaching a ramp end, in millimeters; non-positive or non-finite maps every non-zero magnitude to an end stop.
     pub scale_mm: f64,
