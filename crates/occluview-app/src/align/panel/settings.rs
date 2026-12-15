@@ -121,3 +121,7 @@ pub(super) fn exclude(
         .on_hover_text(locale.tr(crate::i18n::message_id!("align-exclude-hint")));
     });
 }
+
+#[cfg(test)]
+#[path = "settings_tests.rs"]
+mod tests;

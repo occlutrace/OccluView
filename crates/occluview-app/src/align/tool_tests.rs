@@ -1,8 +1,9 @@
 //! Tests for the Align Scans click model.
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions.")]
 
 use glam::Vec3;
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+use occluview_core::test_support::simple_triangle_mesh;
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use super::{AlignPoint, AlignTool, ClickOutcome};
 
@@ -10,17 +11,7 @@ use super::{AlignPoint, AlignTool, ClickOutcome};
 fn ids() -> [SceneMeshId; 3] {
     let mut scene = Scene::new();
     for _ in 0..3 {
-        let mesh = Mesh::new(
-            None,
-            vec![
-                Vertex::at(Vec3::ZERO),
-                Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
-                Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
-            ],
-            vec![0, 1, 2],
-        )
-        .expect("valid mesh");
-        scene.add(SceneMesh::new(mesh));
+        scene.add(SceneMesh::new(simple_triangle_mesh(None).expect("triangle mesh")));
     }
     let meshes = scene.meshes();
     [meshes[0].id(), meshes[1].id(), meshes[2].id()]
