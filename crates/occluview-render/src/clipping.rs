@@ -29,12 +29,18 @@ impl ClipPlane {
         }
     }
 
-    /// Enable a plane from an unnormalized `normal`; `distance` is along the normalized normal, and a near-zero normal falls back to `+Z`.
+    /// Enable a plane from an unnormalized `normal`; `distance` is along the normalized normal, and a near-zero or non-finite normal falls back to `+Z`.
     #[must_use]
     pub fn new(normal: [f32; 3], distance: f32) -> Self {
         let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
-        let n = if len > 1e-6 {
+        let n = if len.is_finite() && len > 1e-6 {
             [normal[0] / len, normal[1] / len, normal[2] / len]
+        } else if !len.is_finite() && normal.iter().all(|component| component.is_finite()) {
+            let scale = normal[0].abs().max(normal[1].abs()).max(normal[2].abs());
+            let scaled = [normal[0] / scale, normal[1] / scale, normal[2] / scale];
+            let scaled_len =
+                (scaled[0] * scaled[0] + scaled[1] * scaled[1] + scaled[2] * scaled[2]).sqrt();
+            [scaled[0] / scaled_len, scaled[1] / scaled_len, scaled[2] / scaled_len]
         } else {
             [0.0, 0.0, 1.0]
         };
@@ -143,6 +149,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
     use core::mem::offset_of;
+
     use super::*;
 
     #[test]
@@ -159,6 +166,19 @@ mod tests {
         let c = ClipPlane::new([0.0, 0.0, 5.0], 0.0);
         assert_eq!(c.normal, [0.0, 0.0, 1.0]);
         assert_eq!(c.enabled, 1);
+    }
+
+    #[test]
+    fn clip_plane_normalizes_normals_whose_squared_length_overflows() {
+        assert_eq!(ClipPlane::new([f32::MAX, 0.0, 0.0], 0.0).normal, [1.0, 0.0, 0.0]);
+        let large = ClipPlane::new([f32::MAX, f32::MAX, f32::MAX], 0.0);
+        let len = (large.normal[0] * large.normal[0]
+            + large.normal[1] * large.normal[1]
+            + large.normal[2] * large.normal[2])
+        .sqrt();
+        assert!((len - 1.0).abs() < 1e-5, "large normal normalized to {large:?}");
+        let infinite = ClipPlane::new([f32::INFINITY, 0.0, 0.0], 0.0);
+        assert_eq!(infinite.normal, [0.0, 0.0, 1.0]);
     }
 
     #[test]

@@ -62,7 +62,7 @@ impl ContactFieldTexels {
 
     /// One-texel field holding the far sentinel, so nothing paints.
     #[must_use]
-    pub(crate) fn inert() -> Self {
+    fn inert() -> Self {
         Self {
             rgba: FIELD_FAR_SENTINEL_MM.to_le_bytes().to_vec(),
             width: 1,
@@ -73,23 +73,17 @@ impl ContactFieldTexels {
 
 /// Group-2 bind group pairing a base color texture with a packed contact field.
 pub(crate) struct GpuContactMaterial {
-    #[allow(dead_code)]
-    base_owned: Option<WhiteBase>,
-    #[allow(dead_code)]
-    field_texture: wgpu::Texture,
-    #[allow(dead_code)]
-    field_view: wgpu::TextureView,
+    _base_owned: Option<WhiteBase>,
+    _field_texture: wgpu::Texture,
+    _field_view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
 }
 
 /// White 1x1 base texture, view and sampler kept alive by a contact bind group.
 struct WhiteBase {
-    #[allow(dead_code)]
-    texture: wgpu::Texture,
-    #[allow(dead_code)]
-    view: wgpu::TextureView,
-    #[allow(dead_code)]
-    sampler: wgpu::Sampler,
+    _texture: wgpu::Texture,
+    _view: wgpu::TextureView,
+    _sampler: wgpu::Sampler,
 }
 
 impl GpuContactMaterial {
@@ -112,9 +106,9 @@ impl GpuContactMaterial {
                 texture.sampler(),
             );
             return Self {
-                base_owned: None,
-                field_texture,
-                field_view,
+                _base_owned: None,
+                _field_texture: field_texture,
+                _field_view: field_view,
                 bind_group,
             };
         }
@@ -123,13 +117,13 @@ impl GpuContactMaterial {
         let (field_texture, field_view, bind_group) =
             build_bind_group(renderer, device, queue, field, &view, &sampler);
         Self {
-            base_owned: Some(WhiteBase {
-                texture,
-                view,
-                sampler,
+            _base_owned: Some(WhiteBase {
+                _texture: texture,
+                _view: view,
+                _sampler: sampler,
             }),
-            field_texture,
-            field_view,
+            _field_texture: field_texture,
+            _field_view: field_view,
             bind_group,
         }
     }

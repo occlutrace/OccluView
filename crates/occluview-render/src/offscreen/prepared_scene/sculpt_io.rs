@@ -92,7 +92,7 @@ impl PreparedScene {
         true
     }
 
-    /// Apply `delta` to the first `topology` match; `None` on no match or an invalid delta.
+    /// Apply `delta` to the first `topology` match; `None` on no match, a non-triangle entry, or an invalid delta.
     pub fn write_entry_sculpt_delta(
         &mut self,
         renderer: &Renderer,

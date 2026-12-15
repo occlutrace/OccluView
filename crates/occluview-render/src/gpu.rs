@@ -12,10 +12,10 @@ pub use sculpt_buffers::{
 /// Vertex and index buffers for one mesh, plus optional wireframe indices.
 pub(crate) struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
-    pub(crate) index_buffer: wgpu::Buffer,
-    pub(crate) index_count: u32,
-    pub(crate) wireframe_index_buffer: Option<wgpu::Buffer>,
-    pub(crate) wireframe_index_count: u32,
+    index_buffer: wgpu::Buffer,
+    index_count: u32,
+    wireframe_index_buffer: Option<wgpu::Buffer>,
+    wireframe_index_count: u32,
     pub(crate) vertex_count: u32,
     pub(crate) live_index_count: u32,
     vertex_capacity_bytes: u64,
@@ -180,7 +180,9 @@ fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
 #[cfg(test)]
 mod tests {
     use core::mem::{offset_of, size_of};
+
     use occluview_core::Vertex;
+
     use super::{wireframe_indices_for_triangle_mesh, GpuMesh};
 
     #[test]
