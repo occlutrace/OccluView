@@ -1,5 +1,4 @@
-//! Align Scans: click routing, painting, and worker job submission; heavy
-//! geometry runs in [`crate::align::worker`], results apply in [`results`].
+//! Align Scans: click routing, painting, and worker job submission.
 
 mod brush;
 mod display;
@@ -30,8 +29,7 @@ use crate::i18n::message_id;
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
-    /// One frame of the tool; true when it consumed viewport input. `suppress_click`
-    /// consumes a press another overlay already claimed.
+    /// One frame of the tool; true when it consumed viewport input.
     pub(super) fn show_align_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -511,7 +509,6 @@ impl SceneContext<'_> {
         self.ui.repaint_ctx.request_repaint();
         if kind != AlignJobKind::Measure {
             self.tools.align.pending_fit = fit_key;
-            // The previous heatmap belongs to the previous fit.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
             if self.tools.align.overlay == AlignOverlay::Map {
@@ -584,7 +581,6 @@ fn to_dvec3(value: Vec3) -> DVec3 {
     DVec3::new(f64::from(value.x), f64::from(value.y), f64::from(value.z))
 }
 
-/// World form of a normal under a potentially scaled instance; zero when the result is zero or non-finite.
 fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
     let world = Vec3::from(transform.matrix3.inverse().transpose() * Vec3A::from(local));
     world.normalize_or_zero()

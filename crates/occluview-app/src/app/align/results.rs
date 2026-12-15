@@ -254,8 +254,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Re-run the measurement when the brush is closed, the fit is authorized, the map is shown,
-    /// and both roles are named.
+    /// Re-run the measurement when the brush is closed, the fit authorized, the map shown, and both roles named.
     pub(super) fn measure_if_shown(&mut self) {
         if self.tools.align.brush.is_armed() {
             return;
@@ -317,8 +316,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the pose as one history step; true when it already matches. False when the scene
-    /// or moving layer is gone, or another edit owns history.
+    /// Commit the pose as one history step; false when the scene or moving layer is gone or history is owned.
     pub(super) fn commit_align_affine(&mut self, pose: Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
@@ -348,7 +346,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Catalog key and placeholder values for a typed align failure.
 fn align_failure_parts(failure: AlignFailure) -> (MessageId, String, String) {
     match failure {
         AlignFailure::Fit(rejection) => fit_rejection_parts(rejection),

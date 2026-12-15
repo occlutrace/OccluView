@@ -21,8 +21,7 @@ const BYTES_PER_VERTEX: u64 = 36;
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
-    /// Geometry budget in bytes per source byte, applied by [`Self::from_input_of`];
-    /// over-budget pushes are dropped and finalization fails.
+    /// Geometry budget in bytes per source byte; over-budget pushes are dropped and finalization fails.
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
     /// Empty builder, no byte budget.
@@ -32,8 +31,7 @@ impl MeshBuilder {
         Self::default()
     }
 
-    /// Produce a point cloud, ignoring pushed indices in the built mesh; pushed indices
-    /// still count against the byte budget.
+    /// Produce a point cloud, ignoring pushed indices in the built mesh; pushed indices still count against the budget.
     #[inline]
     #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {

@@ -49,10 +49,8 @@ use crate::shell_diagnostics::{
     Agile = false
 )]
 pub struct ThumbnailProvider {
-    /// Bytes read at `GetThumbnail` time; empty for file-backed paths.
     bytes: std::cell::RefCell<Arc<[u8]>>,
     source: std::cell::RefCell<DeferredSource<IStream>>,
-    /// Length of an over-cap stream; `Some` renders a placeholder.
     oversize_stream_len: std::cell::Cell<Option<usize>>,
 }
 
@@ -104,7 +102,6 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Render a square of edge `size` clamped to `1..=MAX_OFFSCREEN_EDGE`.
     fn render_to_hbitmap(
         &self,
         size: u32,

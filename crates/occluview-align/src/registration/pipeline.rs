@@ -21,7 +21,6 @@ const FINE_POINTS: f64 = 300_000.;
 
 const COARSE_POINTS: f64 = 3_000.;
 
-/// Bounds for the smaller surface's coarse spacing, in millimeters.
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
 
 const COARSE_MAX_POINTS: f64 = 9_000.;

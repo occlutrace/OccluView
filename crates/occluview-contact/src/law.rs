@@ -99,8 +99,7 @@ pub struct ContactScale {
 }
 
 impl ContactScale {
-    /// Map the law's default depth to `load_mm`, clamped to [`LOAD_MIN_MM`]..[`LOAD_MAX_MM`];
-    /// a non-finite request uses the default.
+    /// Map the law's default depth to `load_mm`, clamped to [`LOAD_MIN_MM`]..[`LOAD_MAX_MM`]; non-finite uses the default.
     pub fn new(law: &'static ContactLaw, load_mm: f64) -> Self {
         let load = if load_mm.is_finite() {
             load_mm.clamp(LOAD_MIN_MM, LOAD_MAX_MM)
@@ -123,8 +122,7 @@ impl ContactScale {
         self.law.load_mm * self.load_scale
     }
 
-    /// Position of stop `index` after scaling, mm; negative stops are capped at
-    /// `-SEARCH_RADIUS_MM`, and past-the-end indices read the deepest stop.
+    /// Position of stop `index` after scaling, mm; negative stops are capped at `-SEARCH_RADIUS_MM`.
     pub fn stop_mm(&self, index: usize) -> f64 {
         let index = index.min(self.law.stops.len().saturating_sub(1));
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {
@@ -159,8 +157,7 @@ impl ContactScale {
         [red, green, blue, to_u8(weight)]
     }
 
-    /// Compile the scaled stops and paint gate for the renderer. A law with no stops yields
-    /// `count` zero and a zero ramp.
+    /// Compile the scaled stops and paint gate for the renderer; no stops yields zero count and ramp.
     pub fn stop_table(&self) -> StopTable {
         let mut table = StopTable {
             stops: [[0.0; 4]; MAX_CONTACT_STOPS],

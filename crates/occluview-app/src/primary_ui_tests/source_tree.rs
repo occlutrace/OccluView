@@ -3,12 +3,10 @@
 use super::*;
 use std::path::Path;
 
-/// Home names used by fixtures; any other is a private path.
 const FIXTURE_HOME_NAMES: &[&str] = &["clinic", "me", "operator", "user"];
 
 const HOME_PREFIXES: &[&str] = &["/home/", "/Users/", "C:\\Users\\", "C:\\\\Users\\\\"];
 
-/// Shortest digit run that reads as a case number, not a version or count.
 const MIN_CASE_NUMBER_DIGITS: usize = 5;
 
 fn segment_after(text: &str, offset: usize, prefix: &str) -> Option<String> {
@@ -25,7 +23,6 @@ fn segment_after(text: &str, offset: usize, prefix: &str) -> Option<String> {
     (!segment.is_empty()).then_some(segment)
 }
 
-/// A `/tmp` segment with a dash and a digit, like a tool scratch directory.
 fn looks_like_a_session_scratchpad(segment: &str) -> bool {
     segment.contains('-') && segment.chars().any(|character| character.is_ascii_digit())
 }
@@ -46,7 +43,6 @@ fn case_numbers_in(text: &str) -> Vec<String> {
     found
 }
 
-/// Private paths and case numbers in `text` or the file name, as `path: token`.
 fn privacy_offenders(path: &Path, text: &str) -> Vec<String> {
     let mut offenders = Vec::new();
     for &prefix in HOME_PREFIXES {
@@ -80,7 +76,6 @@ fn privacy_offenders(path: &Path, text: &str) -> Vec<String> {
     offenders
 }
 
-/// The guard's own file, which the workspace walk skips.
 fn is_guard_source(path: &Path) -> bool {
     path.ends_with("primary_ui_tests/source_tree.rs")
 }

@@ -1,5 +1,4 @@
 //! Densify: the split stage of the isotropic cycle.
-//! Edges past the policy threshold split at their f32-rounded midpoint; the journal records rewires, added faces, and minted vertices.
 
 use super::*;
 use super::topology_journal::{TopoAddedVert, TopoRewire};
@@ -254,8 +253,7 @@ impl SculptSession {
         found
     }
 
-    /// Split or weld edge (a, b) at its midpoint, returning the new or reused group;
-    /// `None` for more than two faces, an empty plan, an unusable midpoint, or a low-quality child.
+    /// Split or weld edge (a, b) at its midpoint, returning the new or reused group.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,

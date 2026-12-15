@@ -56,8 +56,7 @@ pub fn read_file_loaded_shaded(
     read_file_loaded_shaded_with_limit(path, shading, MAX_IMPORT_BYTES)
 }
 
-/// As [`read_file_loaded_shaded`], with `limit` bounding the primary file read.
-/// A companion image is attached when the mesh has texture coordinates and no texture yet.
+/// As [`read_file_loaded_shaded`], with `limit` bounding the primary file read and a companion image attached when UVs exist.
 /// # Errors
 /// [`FormatError`] for an unsupported or deferred format, a file over `limit` or the memory budget, or unreadable or rejected bytes.
 pub fn read_file_loaded_shaded_with_limit(

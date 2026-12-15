@@ -8,13 +8,11 @@ use super::EditModeController;
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
 
 impl EditModeController {
-    /// Reconcile selections, active layer, state, and undo history with `scene`.
     pub(crate) fn sync_to_scene(&mut self, scene: &Scene) {
         self.sync_scene_state(scene);
         self.sync_undo_to_scene(scene);
     }
 
-    /// Reconcile after a transfer without clearing history; the transfer owns the journal head.
     pub(crate) fn sync_after_transfer(&mut self, scene: &Scene) {
         self.sync_scene_state(scene);
     }
@@ -60,8 +58,6 @@ impl EditModeController {
         }
     }
 
-    /// Drop this scope's journal when its top undo step edits a layer the scene no
-    /// longer holds and no session is open.
     fn sync_undo_to_scene(&mut self, scene: &Scene) {
         let Some(step) = self
             .history
@@ -74,7 +70,6 @@ impl EditModeController {
             HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
                 layer_id
             }
-            // A linked transfer leaves one scene without the layer; the workspace owns the guard.
             HistoryStepKind::Transfer => return,
         };
         let layer_exists = scene

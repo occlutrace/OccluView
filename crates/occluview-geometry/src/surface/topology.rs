@@ -1,6 +1,4 @@
-//! Edge and vertex pseudonormals, open-border flags and winding coherence for an
-//! indexed triangle set. Zero-area connectors add edge uses and may add dense vertex
-//! ids, but no face normal or winding direction.
+//! Edge and vertex pseudonormals, open-border flags and winding coherence for an indexed triangle set.
 
 use std::collections::HashMap;
 
@@ -11,19 +9,12 @@ use crate::ClosestTriangleFeature;
 use super::control::allocated_vec;
 use super::{GeometryControl, GeometryStop};
 
-/// Triangle data, welded-vertex normals and border flags, including connector-only vertices.
-#[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
-    /// Dense vertex id of each corner per kept triangle slot; ids are assigned in first-use order.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
-    /// Unit pseudonormal of edge `k` per slot; zero when the contributions cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
-    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle, kept or
-    /// connector.
+    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle, kept or connector.
     pub(super) edge_border: Vec<u8>,
-    /// Angle-weighted unit pseudonormal of kept faces per welded vertex; zero if none or canceled.
     pub(super) vertex_normals: Vec<Vec3>,
-    /// Whether the welded vertex is an endpoint of an edge whose border bit is set.
     pub(super) vertex_border: Vec<bool>,
     /// Whether kept-triangle edges have at most two uses and zero net direction when used twice.
     pub(super) orientation_coherent: bool,

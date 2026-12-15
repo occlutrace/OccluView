@@ -1,5 +1,4 @@
-//! Signed, offer-only update checks: fetches and verifies `latest.json`; nothing
-//! installs without an explicit handoff call.
+//! Signed, offer-only update checks: fetches and verifies `latest.json`, never installs unasked.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used))]
@@ -119,7 +118,6 @@ pub struct AvailableUpdate {
     pub version: semver::Version,
     /// Release notes, when present.
     pub notes: Option<String>,
-    /// `None` when the release has no artifact for [`PLATFORM`].
     artifact: Option<PlatformArtifact>,
 }
 

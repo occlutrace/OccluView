@@ -1,5 +1,4 @@
-//! Orbit camera shared by the app, the shell preview and the thumbnail renderer.
-//! Positions are millimeters, angles radians, and the only projection is orthographic.
+//! Orbit camera shared by the app, the shell preview and the thumbnail renderer; millimeters and radians.
 
 mod framing;
 mod input;
@@ -44,12 +43,10 @@ pub struct Camera {
     pub pitch: f32,
     /// Free-orbit orientation; absent means derive from `yaw`/`pitch`.
     pub orientation: Option<Quat>,
-    /// Projection used to render the view.
     pub projection: CameraProjection,
     /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,
-    /// Vertical field of view in radians, expected in `(0, π)`; framing derives `distance` from it,
-    /// zero uses the radius fallback, and values outside `[0, π)` are rejected; projection ignores it.
+    /// Vertical field of view in radians in `(0, π)`; zero uses the radius fallback and projection ignores it.
     pub fovy: f32,
     /// Near clip distance in millimeters; orthographic `near` may be negative.
     pub near: f32,

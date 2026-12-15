@@ -1,5 +1,4 @@
-//! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Positions are written as stored in mesh units; preflight rejects unrepresentable meshes.
+//! Mesh export writers for binary STL, binary little-endian PLY, and OBJ; preflight rejects unrepresentable meshes.
 
 mod file;
 mod obj;

@@ -29,7 +29,6 @@ pub(super) struct Document {
     pub(super) textures: Vec<Texture>,
     #[serde(default)]
     pub(super) samplers: Vec<Sampler>,
-    /// Index of the default scene; the reader selects scene 0 when absent.
     #[serde(default)]
     pub(super) scene: Option<usize>,
     #[serde(default)]
@@ -53,7 +52,6 @@ pub(super) struct Node {
     pub(super) children: Vec<usize>,
     #[serde(default)]
     pub(super) name: Option<String>,
-    /// When present, the reader uses this matrix and ignores translation, rotation and scale.
     #[serde(default)]
     pub(super) matrix: Option<Vec<f32>>,
     #[serde(default)]
@@ -111,7 +109,6 @@ pub(super) struct Accessor {
     pub(super) count: usize,
     #[serde(rename = "type")]
     pub(super) element_type: String,
-    /// glTF component type; the readers accept only 5121, 5123, 5125 and 5126.
     pub(super) component_type: u32,
     #[serde(default)]
     pub(super) normalized: Option<bool>,
@@ -128,7 +125,6 @@ pub(super) struct BufferView {
     pub(super) byte_stride: Option<usize>,
 }
 
-/// Only the embedded GLB BIN chunk (buffer 0, no URI) is supported.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Buffer {
@@ -147,7 +143,6 @@ pub(super) struct Asset {
     pub(super) generator: Option<String>,
 }
 
-/// Encoded PNG/JPEG bytes in a buffer view; a URI-only image is rejected.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Image {

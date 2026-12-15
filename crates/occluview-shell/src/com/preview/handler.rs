@@ -160,8 +160,6 @@ impl PreviewHandler {
         ]
     }
 
-    /// Render at `width` x `height`, each edge clamped to `MAX_OFFSCREEN_EDGE`; a failure
-    /// returns a placeholder and a superseded result fails.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
         let activation = self.source.borrow().token();
         let width = width.clamp(1, MAX_OFFSCREEN_EDGE);
@@ -276,8 +274,6 @@ impl PreviewHandler {
         rendered
     }
 
-    /// Load the path or staged stream once and install the scene; an over-cap stream records
-    /// its length, and a result installs only while its activation is current.
     fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -549,7 +545,6 @@ impl PreviewHandler {
     }
 }
 
-/// Fill the client area a `covered` frame did not reach with the preview canvas color.
 fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32)) {
     let rects = uncovered_preview_rects(width, height, covered.0, covered.1);
     if rects.is_empty() {
@@ -572,7 +567,6 @@ fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32
     let _ = unsafe { DeleteObject(HGDIOBJ(brush.0)) };
 }
 
-/// Client rectangles left unpainted by a `covered_width` x `covered_height` frame.
 fn uncovered_preview_rects(
     width: u32,
     height: u32,
