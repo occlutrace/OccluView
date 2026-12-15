@@ -7,7 +7,7 @@ use crate::align::markings::{AlignSide, MaskCommand};
 use crate::align::panel::roles::AlignRoles;
 use crate::ui::chip::chip;
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const WINDOW_WIDTH: f32 = 236.0;
 
@@ -40,8 +40,8 @@ pub(crate) fn show(
 ) -> Option<BrushPanelAction> {
     let mut action = None;
     let mut open = true;
-    ui_theme::window(
-        ui_theme::ThemeTokens::from_context(ctx),
+    theme::window(
+        theme::ThemeTokens::from_context(ctx),
         view.locale
             .tr(crate::i18n::message_id!("align-brush-title")),
         WINDOW_WIDTH,
@@ -52,7 +52,7 @@ pub(crate) fn show(
     .constrain_to(view.viewport_rect)
     .show(ctx, |ui| {
         super::prepare_window_body(ui, WINDOW_WIDTH);
-        action = ui_theme::window_contents(ui, view.viewport_rect.height(), |ui| {
+        action = theme::window_contents(ui, view.viewport_rect.height(), |ui| {
             body(ui, view.brush, view.roles, view.enabled, view.locale)
         });
     });
@@ -95,12 +95,12 @@ fn mesh_selection(
             ui.painter(),
             rect,
             AppIcon::MaskBrush,
-            ui_theme::ThemeTokens::from_ui(ui).text_weak(),
+            theme::ThemeTokens::from_ui(ui).text_weak(),
         );
         ui.label(
             egui::RichText::new(locale.tr(crate::i18n::message_id!("align-brush-mesh-selection")))
                 .size(11.0)
-                .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+                .color(theme::ThemeTokens::from_ui(ui).text_muted()),
         );
     });
     for target in BrushTarget::ALL {

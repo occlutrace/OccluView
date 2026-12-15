@@ -5,7 +5,7 @@ use eframe::egui;
 use super::SceneContext;
 use crate::ui::app_chrome::status_overlay_rect;
 use crate::ui::interaction_hints::{render_contextual_hint, ContextualHint};
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 /// Show the copy cursor while files hover, without painting a frame.
 pub(super) fn set_drop_hover_cursor(ctx: &egui::Context) {
@@ -41,7 +41,7 @@ impl SceneContext<'_> {
                     ui.painter(),
                     icon_rect,
                     crate::ui::icons::AppIcon::Open,
-                    crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak(),
+                    crate::ui::theme::ThemeTokens::from_ui(ui).text_weak(),
                 );
                 ui.add_space(4.0);
                 ui.label(
@@ -50,7 +50,7 @@ impl SceneContext<'_> {
                             .locale
                             .tr(crate::i18n::message_id!("empty-open-file")),
                     )
-                    .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text())
+                    .color(crate::ui::theme::ThemeTokens::from_ui(ui).text())
                     .size(14.0)
                     .strong(),
                 );
@@ -60,12 +60,12 @@ impl SceneContext<'_> {
                             .locale
                             .tr(crate::i18n::message_id!("empty-formats-hint")),
                     )
-                    .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak())
+                    .color(crate::ui::theme::ThemeTokens::from_ui(ui).text_weak())
                     .size(11.5),
                 );
                 ui.label(
                     egui::RichText::new(crate::i18n::platform_shortcut_text("Ctrl+O"))
-                        .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_muted())
+                        .color(crate::ui::theme::ThemeTokens::from_ui(ui).text_muted())
                         .size(10.5),
                 );
             });
@@ -84,7 +84,7 @@ impl SceneContext<'_> {
             return;
         }
         let rect = status_overlay_rect(viewport_rect);
-        let ink = ui_theme::viewport_ink(self.persistence.settings.viewport_background.is_dark());
+        let ink = theme::viewport_ink(self.persistence.settings.viewport_background.is_dark());
         ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             ui.set_width(rect.width());
             ui.horizontal(|ui| {

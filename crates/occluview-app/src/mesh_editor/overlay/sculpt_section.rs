@@ -6,7 +6,7 @@ use crate::app::workspace::id::SceneKey;
 use crate::i18n::{message_id, LocaleManager};
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme::{self, RADIUS_CELL};
+use crate::ui::theme::{self, RADIUS_CELL};
 
 use super::controls::{cell_row, section_heading, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
@@ -195,7 +195,7 @@ fn sculpt_slider_row(
         ui.painter().rect_stroke(
             response.rect.shrink(1.0),
             RADIUS_CELL,
-            egui::Stroke::new(1.25_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.25_f32, theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
     }

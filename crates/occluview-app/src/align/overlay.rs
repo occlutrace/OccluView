@@ -14,13 +14,13 @@ use crate::align::tool::AlignTool;
 use crate::i18n::catalog::NumberFormat;
 use crate::i18n::LocaleManager;
 use crate::measure::draw;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 use crate::viewer::project_world_to_viewport;
 
 /// Pair marker radius, in pixels.
 const MARKER_RADIUS_PX: f32 = 6.0;
 
-fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
+fn marker_fill(theme: theme::ThemeTokens) -> egui::Color32 {
     if theme.is_dark() {
         egui::Color32::from_rgb(44, 49, 58)
     } else {
@@ -42,7 +42,7 @@ pub(crate) struct PairPaint<'a> {
 
 /// Paint the clicked pairs, the pending point, and the hover line to the pointer.
 pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
-    let theme = ui_theme::ThemeTokens::from_painter(painter);
+    let theme = theme::ThemeTokens::from_painter(painter);
     let PairPaint {
         camera,
         viewport_rect,
@@ -107,7 +107,7 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
         radius_px,
         egui::Stroke::new(
             1.1_f32,
-            ui_theme::ThemeTokens::from_painter(painter)
+            theme::ThemeTokens::from_painter(painter)
                 .accent()
                 .gamma_multiply(0.5),
         ),
@@ -142,7 +142,7 @@ fn marker(
     painter: &egui::Painter,
     at: egui::Pos2,
     ink: egui::Color32,
-    theme: ui_theme::ThemeTokens,
+    theme: theme::ThemeTokens,
     number: usize,
 ) {
     painter.circle_filled(at, MARKER_RADIUS_PX, marker_fill(theme));
@@ -268,7 +268,7 @@ pub(in crate::align) fn paint_legend(
             ui.label(
                 egui::RichText::new(text)
                     .size(10.0)
-                    .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+                    .color(theme::ThemeTokens::from_ui(ui).text_muted()),
             );
         };
         let number_format = locale.number_format();
@@ -300,7 +300,7 @@ fn no_data_key(ui: &mut egui::Ui, locale: &LocaleManager) {
         ui.label(
             egui::RichText::new(locale.tr(crate::i18n::message_id!("align-map-not-measured")))
                 .size(10.0)
-                .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+                .color(theme::ThemeTokens::from_ui(ui).text_muted()),
         )
         .on_hover_text(locale.tr(crate::i18n::message_id!("align-map-not-measured-hint")));
     });

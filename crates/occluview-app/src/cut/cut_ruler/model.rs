@@ -5,7 +5,7 @@ use eframe::egui;
 use glam::Vec3;
 
 use crate::{
-    cut::probe_section::SliceProbe, measure::draw as measure_draw, measure::format as measure_format, ui::ui_theme,
+    cut::probe_section::SliceProbe, measure::draw as measure_draw, measure::format as measure_format, ui::theme,
 };
 
 /// Normal and offset tolerances for "the same section".
@@ -304,7 +304,7 @@ impl CutRuler {
                         painter,
                         mid,
                         &measure_format::format_mm(distance, number_format),
-                        ui_theme::ThemeTokens::from_painter(painter).text(),
+                        theme::ThemeTokens::from_painter(painter).text(),
                     );
                 }
             }

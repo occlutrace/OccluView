@@ -4,7 +4,7 @@ use super::SettingsAction;
 use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::message_id;
 use crate::i18n::LocaleManager;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 pub(super) fn update_row(
     ui: &mut egui::Ui,
@@ -37,7 +37,7 @@ pub(super) fn update_row(
             }
             ui.add_space(5.0);
             let (text, color, detail) =
-                update_status_text(status, locale, ui_theme::ThemeTokens::from_ui(ui));
+                update_status_text(status, locale, theme::ThemeTokens::from_ui(ui));
             if !text.is_empty() {
                 let response = ui.label(egui::RichText::new(text).size(10.5).color(color));
                 if let Some(detail) = detail {
@@ -51,7 +51,7 @@ pub(super) fn update_row(
 fn update_status_text<'a>(
     status: &'a UpdateCheckStatus,
     locale: &LocaleManager,
-    theme: ui_theme::ThemeTokens,
+    theme: theme::ThemeTokens,
 ) -> (String, egui::Color32, Option<&'a str>) {
     match status {
         UpdateCheckStatus::Idle => (String::new(), theme.text_weak(), None),

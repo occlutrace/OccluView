@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme::{self, RADIUS_CELL};
+use crate::ui::theme::{self, RADIUS_CELL};
 
 /// One custom-painted context-menu row: a vector glyph in a fixed gutter, then the label.
 pub(super) fn menu_item(
@@ -38,9 +38,9 @@ pub(super) fn menu_item_state(
     let fg = if !enabled {
         ui.visuals().weak_text_color()
     } else if hovered {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        theme::ThemeTokens::from_ui(ui).accent()
     } else {
-        ui_theme::ThemeTokens::from_ui(ui).text()
+        theme::ThemeTokens::from_ui(ui).text()
     };
 
     let painter = ui.painter();
@@ -48,7 +48,7 @@ pub(super) fn menu_item_state(
         painter.rect_filled(
             rect,
             RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12),
+            theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12),
         );
     }
     let icon_center = egui::pos2(rect.left() + PAD_L + GUTTER * 0.5, rect.center().y);

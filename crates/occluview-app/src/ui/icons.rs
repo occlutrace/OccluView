@@ -6,9 +6,21 @@ use std::collections::HashMap;
 
 use eframe::egui;
 
-/// Icons used by application controls.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum AppIcon {
+macro_rules! app_icons {
+    ($($variant:ident),* $(,)?) => {
+        /// Icons used by application controls.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub(crate) enum AppIcon {
+            $($variant,)*
+        }
+
+        /// Every icon, in declaration order.
+        #[cfg(test)]
+        const ALL: [AppIcon; 60] = [$(AppIcon::$variant),*];
+    };
+}
+
+app_icons!(
     Open,
     Add,
     Settings,
@@ -69,7 +81,7 @@ pub(crate) enum AppIcon {
     MoveLayer,
     MoveVertical,
     MovePlane,
-}
+);
 
 impl AppIcon {
     /// SVG bytes for this icon, on the shared icon grid and stroke.
@@ -254,70 +266,6 @@ pub(crate) fn paint(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Every icon, in declaration order.
-    const ALL: [AppIcon; 60] = [
-        AppIcon::Open,
-        AppIcon::Add,
-        AppIcon::Settings,
-        AppIcon::Close,
-        AppIcon::Check,
-        AppIcon::ChevronDown,
-        AppIcon::Warn,
-        AppIcon::Error,
-        AppIcon::Github,
-        AppIcon::Globe,
-        AppIcon::Licenses,
-        AppIcon::InstallUpdate,
-        AppIcon::Export,
-        AppIcon::Palette,
-        AppIcon::ScanColors,
-        AppIcon::ScanColorsOff,
-        AppIcon::Texture,
-        AppIcon::TextureOff,
-        AppIcon::EditMesh,
-        AppIcon::Repair,
-        AppIcon::FlipNormals,
-        AppIcon::Contacts,
-        AppIcon::BridgeSplit,
-        AppIcon::Wireframe,
-        AppIcon::Trash,
-        AppIcon::Eye,
-        AppIcon::EyeOff,
-        AppIcon::FitView,
-        AppIcon::SplitView,
-        AppIcon::Ruler,
-        AppIcon::Thickness,
-        AppIcon::Align,
-        AppIcon::AngleFree,
-        AppIcon::AngleRight,
-        AppIcon::Lasso,
-        AppIcon::Object,
-        AppIcon::SelectAll,
-        AppIcon::SelectNone,
-        AppIcon::SelectInvert,
-        AppIcon::Delete,
-        AppIcon::Keep,
-        AppIcon::CloseHoles,
-        AppIcon::Smooth,
-        AppIcon::SculptAdd,
-        AppIcon::Cut,
-        AppIcon::Separate,
-        AppIcon::Undo,
-        AppIcon::Redo,
-        AppIcon::SurfaceMode,
-        AppIcon::ThroughMode,
-        AppIcon::AlignFit,
-        AppIcon::AlignRefine,
-        AppIcon::Heatmap,
-        AppIcon::MaskBrush,
-        AppIcon::TipBall,
-        AppIcon::TipKnife,
-        AppIcon::TipCylinder,
-        AppIcon::MoveLayer,
-        AppIcon::MoveVertical,
-        AppIcon::MovePlane,
-    ];
 
     #[test]
     fn every_icon_rasterizes_at_menu_and_cell_sizes() {

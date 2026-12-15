@@ -16,7 +16,7 @@ use crate::measure::format::{format_angle, format_length};
 use crate::measure::tool::{
     MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe, ThicknessReading,
 };
-use crate::ui::ui_theme;
+use crate::ui::theme;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
 
 /// Pointer distance that grabs a ruler end for dragging.
@@ -231,7 +231,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             self.painter,
             mid,
             &label,
-            ui_theme::ThemeTokens::from_painter(self.painter).text(),
+            theme::ThemeTokens::from_painter(self.painter).text(),
         );
     }
 
@@ -323,7 +323,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             painter,
             label_at,
             &format_angle(angle, self.number_format),
-            ui_theme::ThemeTokens::from_painter(painter).text(),
+            theme::ThemeTokens::from_painter(painter).text(),
         );
         Some(label_at)
     }
@@ -357,7 +357,7 @@ fn paint_probe(
                     painter,
                     label_anchor,
                     &label,
-                    ui_theme::ThemeTokens::from_painter(painter).text(),
+                    theme::ThemeTokens::from_painter(painter).text(),
                 );
             }
         }
@@ -367,7 +367,7 @@ fn paint_probe(
                 painter,
                 label_anchor,
                 &locale.tr(crate::i18n::message_id!("measure-open-no-opposite-wall")),
-                ui_theme::ThemeTokens::from_painter(painter).text_weak(),
+                theme::ThemeTokens::from_painter(painter).text_weak(),
             );
         }
     }

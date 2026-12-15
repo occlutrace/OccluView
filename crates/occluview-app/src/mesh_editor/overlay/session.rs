@@ -5,7 +5,7 @@ use eframe::egui;
 
 use crate::i18n::{message_id, LocaleManager};
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::controls::{text_button, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
@@ -15,7 +15,7 @@ pub(super) fn status_line(
     state: &MeshEditorPanelState,
     locale: &LocaleManager,
 ) {
-    let tokens = ui_theme::ThemeTokens::from_ui(ui);
+    let tokens = theme::ThemeTokens::from_ui(ui);
     ui.add_space(3.0);
     if state.busy || state.sculpt_pending {
         ui.spinner();

@@ -6,7 +6,7 @@ use crate::i18n::LocaleManager;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::ui::interaction_hints::{ALL_SECTIONS, HintContext};
 use crate::ui::modal_surface::show_information_modal;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::information_dialog::InformationDialog;
 use super::SceneContext;
@@ -56,7 +56,7 @@ impl SceneContext<'_> {
                         )
                         .strong()
                         .size(18.0)
-                        .color(ui_theme::ThemeTokens::from_context(ctx).text()),
+                        .color(theme::ThemeTokens::from_context(ctx).text()),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(&close_label).clicked() {
@@ -130,7 +130,7 @@ fn draw_help_rows(
                         egui::RichText::new(crate::i18n::platform_shortcut_text(label))
                             .strong()
                             .size(11.5)
-                            .color(ui_theme::ThemeTokens::from_ui(ui).text()),
+                            .color(theme::ThemeTokens::from_ui(ui).text()),
                     )
                     .truncate(),
                 );
@@ -139,7 +139,7 @@ fn draw_help_rows(
                     egui::Label::new(
                         egui::RichText::new(action)
                             .size(12.0)
-                            .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
+                            .color(theme::ThemeTokens::from_ui(ui).text_weak()),
                     )
                     .wrap(),
                 );

@@ -13,7 +13,7 @@ use crate::app::OccluViewApp;
 use crate::i18n::message_id;
 use crate::ui::accessibility;
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme::ThemeTokens;
+use crate::ui::theme::ThemeTokens;
 
 impl OccluViewApp {
     /// Draw one pane header and queue its activate, close, and layout commands.

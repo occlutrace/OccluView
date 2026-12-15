@@ -5,7 +5,7 @@ use eframe::egui;
 
 use crate::i18n::{message_id, LocaleManager};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::menu_row::menu_item;
 use super::CONTEXT_MENU_WIDTH_PX;
@@ -34,7 +34,7 @@ pub(crate) fn show_scene_context_menu(
     ui.add_space(4.0);
     ui.label(
         egui::RichText::new(locale.tr(message_id!("scene-menu-title")))
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
+            .color(theme::ThemeTokens::from_ui(ui).text_weak())
             .size(11.0),
     );
     ui.add_space(2.0);

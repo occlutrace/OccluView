@@ -4,7 +4,7 @@ use eframe::egui::{self, FontId, Pos2, Rect, Response, Sense, Ui, Vec2};
 
 use crate::ui::accessibility::button;
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme::{self, RADIUS_CELL};
+use crate::ui::theme::{self, RADIUS_CELL};
 
 /// Draw one icon-over-caption cell and return its response.
 ///
@@ -29,7 +29,7 @@ pub(super) fn icon_button(
     let fg = if !enabled {
         ui.visuals().weak_text_color()
     } else if active {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        theme::ThemeTokens::from_ui(ui).accent()
     } else {
         ui.visuals().widgets.inactive.fg_stroke.color
     };
@@ -39,7 +39,7 @@ pub(super) fn icon_button(
         painter.rect_filled(
             rect,
             RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui)
+            theme::ThemeTokens::from_ui(ui)
                 .accent()
                 .gamma_multiply(0.20),
         );
@@ -48,7 +48,7 @@ pub(super) fn icon_button(
             RADIUS_CELL,
             egui::Stroke::new(
                 1.2_f32,
-                ui_theme::ThemeTokens::from_ui(ui)
+                theme::ThemeTokens::from_ui(ui)
                     .accent()
                     .gamma_multiply(0.90),
             ),
@@ -58,7 +58,7 @@ pub(super) fn icon_button(
         painter.rect_filled(
             rect,
             RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui)
+            theme::ThemeTokens::from_ui(ui)
                 .accent()
                 .gamma_multiply(0.12),
         );
@@ -67,7 +67,7 @@ pub(super) fn icon_button(
             RADIUS_CELL,
             egui::Stroke::new(
                 1.0_f32,
-                ui_theme::ThemeTokens::from_ui(ui)
+                theme::ThemeTokens::from_ui(ui)
                     .accent()
                     .gamma_multiply(0.30),
             ),
@@ -98,7 +98,7 @@ pub(super) fn icon_button(
         painter.rect_stroke(
             rect.shrink(1.0),
             RADIUS_CELL,
-            egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.5_f32, theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
     }

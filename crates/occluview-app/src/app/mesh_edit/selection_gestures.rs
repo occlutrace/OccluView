@@ -5,7 +5,7 @@ use crate::app::SceneContext;
 use crate::edit_mode::ScreenPolygonSelectionRequest;
 use crate::i18n::message_id;
 use crate::mesh_editor::overlay::EditorTab;
-use crate::ui::ui_theme::ThemeTokens;
+use crate::ui::theme::ThemeTokens;
 use crate::viewer::lasso_capture::{self, LassoEvent};
 use crate::viewer::pick_scene_hit;
 

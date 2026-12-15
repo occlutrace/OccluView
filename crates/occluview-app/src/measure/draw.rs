@@ -4,7 +4,7 @@
 
 use eframe::egui;
 
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const ANCHOR_HALO_PX: f32 = 4.5;
 
@@ -40,7 +40,7 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     );
     painter.line_segment(
         [a, b],
-        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
+        egui::Stroke::new(SEGMENT_STROKE_PX, theme::ThemeTokens::from_painter(painter).accent()),
     );
 }
 
@@ -54,7 +54,7 @@ fn haloed_line(painter: &egui::Painter, points: &[egui::Pos2]) {
     ));
     painter.add(egui::Shape::line(
         points.to_vec(),
-        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
+        egui::Stroke::new(SEGMENT_STROKE_PX, theme::ThemeTokens::from_painter(painter).accent()),
     ));
 }
 
@@ -64,7 +64,7 @@ pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(
         pos,
         ANCHOR_DOT_PX,
-        ui_theme::ThemeTokens::from_painter(painter).accent(),
+        theme::ThemeTokens::from_painter(painter).accent(),
     );
 }
 
@@ -73,7 +73,7 @@ pub(super) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(
         pos,
         ANCHOR_DOT_PX,
-        ui_theme::ThemeTokens::from_painter(painter).accent(),
+        theme::ThemeTokens::from_painter(painter).accent(),
     );
 }
 
@@ -90,11 +90,11 @@ pub(crate) fn label_chip(
         ink,
     );
     let bg = egui::Rect::from_center_size(anchor, galley.size() + LABEL_PAD * 2.0);
-    painter.rect_filled(bg, 3.0, ui_theme::ThemeTokens::from_painter(painter).panel_fill());
+    painter.rect_filled(bg, 3.0, theme::ThemeTokens::from_painter(painter).panel_fill());
     painter.rect_stroke(
         bg,
         3.0,
-        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_painter(painter).hairline()),
+        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_painter(painter).hairline()),
         egui::StrokeKind::Middle,
     );
     painter.text(
@@ -142,14 +142,14 @@ pub(super) fn label_chip_beside(
     let galley = painter.layout_no_wrap(
         text.to_owned(),
         egui::FontId::proportional(LABEL_TEXT_PX),
-        ui_theme::ThemeTokens::from_painter(painter).text(),
+        theme::ThemeTokens::from_painter(painter).text(),
     );
     let size = galley.size() + LABEL_PAD * 2.0;
     label_chip(
         painter,
         label_center_beside(a, b, size, away_from),
         text,
-        ui_theme::ThemeTokens::from_painter(painter).text(),
+        theme::ThemeTokens::from_painter(painter).text(),
     );
 }
 
@@ -220,7 +220,7 @@ pub(super) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
         to,
         egui::Stroke::new(
             1.0_f32,
-            ui_theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.7),
+            theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.7),
         ),
         4.0,
     );
@@ -232,7 +232,7 @@ pub(super) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::P
         painter,
         from,
         to,
-        egui::Stroke::new(1.1_f32, ui_theme::ThemeTokens::from_painter(painter).accent()),
+        egui::Stroke::new(1.1_f32, theme::ThemeTokens::from_painter(painter).accent()),
         5.0,
     );
 }
@@ -299,7 +299,7 @@ pub(crate) fn thickness_ray(
         painter,
         egui::pos2(entry.x, entry.y - LABEL_LIFT_PX),
         label,
-        ui_theme::ThemeTokens::from_painter(painter).text(),
+        theme::ThemeTokens::from_painter(painter).text(),
     );
 }
 

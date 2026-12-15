@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 /// Icon, label, enabled and active state, tooltip, and compact flag for one toolbar button.
 pub(crate) struct ToolbarToggle<'a> {
@@ -48,7 +48,7 @@ pub(crate) fn toolbar_toggle_width(ui: &egui::Ui, label: &str, active: bool) -> 
     let galley = ui.painter().layout_no_wrap(
         label.to_owned(),
         egui::FontId::proportional(12.5),
-        ui_theme::ThemeTokens::from_ui(ui).text(),
+        theme::ThemeTokens::from_ui(ui).text(),
     );
     toggle_width_for_label_width(galley.size().x, active)
 }
@@ -63,7 +63,7 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
         tooltip,
         compact,
     } = control;
-    let tokens = ui_theme::ThemeTokens::from_ui(ui);
+    let tokens = theme::ThemeTokens::from_ui(ui);
     let ink = if !enabled {
         ui.visuals().weak_text_color()
     } else if active {
@@ -102,6 +102,14 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
     } else if enabled && response.hovered() {
         painter.rect_filled(rect, 4.0, tokens.accent().gamma_multiply(0.10));
     }
+    if response.has_focus() {
+        painter.rect_stroke(
+            rect,
+            4.0,
+            egui::Stroke::new(1.2_f32, tokens.accent()),
+            egui::StrokeKind::Inside,
+        );
+    }
     let icon_rect = egui::Rect::from_center_size(
         egui::pos2(rect.left() + 7.0 + icon_side * 0.5, rect.center().y),
         egui::Vec2::splat(icon_side),
@@ -133,6 +141,42 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::theme::ThemeTokens;
+
+    #[test]
+    fn focused_toolbar_toggle_paints_a_focus_ring() {
+        let ctx = egui::Context::default();
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(200.0, 60.0),
+            )),
+            ..Default::default()
+        };
+        let _ = ctx.run_ui(input(), |ui| {
+            let response = toolbar_toggle(
+                ui,
+                ToolbarToggle::new(AppIcon::Ruler, "Label", true, false, "tooltip"),
+            );
+            response.request_focus();
+        });
+        let output = ctx.run_ui(input(), |ui| {
+            toolbar_toggle(
+                ui,
+                ToolbarToggle::new(AppIcon::Ruler, "Label", true, false, "tooltip"),
+            );
+        });
+        let accent = ThemeTokens::from_context(&ctx).accent();
+        assert!(
+            output.shapes.iter().any(|clipped| match &clipped.shape {
+                egui::Shape::Rect(rect) => {
+                    rect.stroke.color == accent && (rect.stroke.width - 1.2).abs() <= 0.01
+                }
+                _ => false,
+            }),
+            "focused inactive toolbar toggle must paint an accent focus ring"
+        );
+    }
 
     #[test]
     fn toolbar_toggle_renders_in_every_state() {

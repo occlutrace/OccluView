@@ -64,7 +64,7 @@ fn run_panel_frame(
             magnet: false,
             texture: None,
             section: None,
-            color_for: |_id: SceneMeshId| ui_theme::ThemeTokens::from_context(ctx).text(),
+            color_for: |_id: SceneMeshId| theme::ThemeTokens::from_context(ctx).text(),
         };
         captured = Some(show_section_panel(
             ui,

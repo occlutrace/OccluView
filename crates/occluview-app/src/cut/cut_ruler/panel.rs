@@ -5,7 +5,7 @@ use occluview_mesh_edit::scene::SceneSection;
 
 use super::model::{CutRuler, SliceBasis, SliceCam, SlicePlaneMap};
 use crate::cut::cut_geometry::snap_to_contour;
-use crate::{cut::probe_section, ui::ui_theme};
+use crate::{cut::probe_section, ui::theme};
 
 /// Square so both axes share one mm-per-pixel scale.
 const MAX_IMAGE_SIDE_PX: f32 = 300.0;
@@ -237,11 +237,11 @@ where
 }
 
 fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
-    painter.rect_filled(panel_rect, 8.0, ui_theme::ThemeTokens::from_painter(painter).panel_fill());
+    painter.rect_filled(panel_rect, 8.0, theme::ThemeTokens::from_painter(painter).panel_fill());
     painter.rect_stroke(
         panel_rect,
         8.0,
-        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_painter(painter).panel_stroke()),
+        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_painter(painter).panel_stroke()),
         egui::StrokeKind::Middle,
     );
     let header_baseline = panel_rect.top() + PANEL_PAD_PX + PANEL_HEADER_PX;
@@ -250,7 +250,7 @@ fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
             egui::pos2(panel_rect.left() + 6.0, header_baseline),
             egui::pos2(panel_rect.right() - 6.0, header_baseline),
         ],
-        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_painter(painter).hairline()),
+        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_painter(painter).hairline()),
     );
 }
 
@@ -361,9 +361,9 @@ fn draw_close_button(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> 
         close_rect,
         crate::ui::icons::AppIcon::Close,
         if close_hovered {
-            ui_theme::ThemeTokens::from_ui(ui).text()
+            theme::ThemeTokens::from_ui(ui).text()
         } else {
-            ui_theme::ThemeTokens::from_ui(ui).text_weak()
+            theme::ThemeTokens::from_ui(ui).text_weak()
         },
     );
     let close_clicked = close.on_hover_text(label).clicked();
@@ -561,7 +561,7 @@ fn draw_empty_state(
         egui::Align2::CENTER_CENTER,
         locale.tr(crate::i18n::message_id!("cut-empty")),
         egui::FontId::proportional(12.0),
-        ui_theme::ThemeTokens::from_painter(painter).text_muted(),
+        theme::ThemeTokens::from_painter(painter).text_muted(),
     );
 }
 
@@ -581,7 +581,7 @@ fn draw_section_footer(
         egui::Align2::CENTER_BOTTOM,
         hint,
         egui::FontId::proportional(9.5),
-        ui_theme::ThemeTokens::from_painter(painter).text_muted(),
+        theme::ThemeTokens::from_painter(painter).text_muted(),
     );
 }
 

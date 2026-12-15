@@ -5,7 +5,7 @@ use occluview_formats::units::{recommend_glb_scale, GlbScaleRecommendation};
 use crate::i18n::{message_id, LocaleManager, MessageId};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::menu_row::{menu_item, menu_item_state, menu_title};
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH_PX};
@@ -127,7 +127,7 @@ fn show_unit_actions(
     locale: &LocaleManager,
 ) {
     ui.label(egui::RichText::new(locale.tr(message_id!("layer-units-unverified")))
-        .color(ui_theme::ThemeTokens::from_ui(ui).warning()));
+        .color(theme::ThemeTokens::from_ui(ui).warning()));
     let suggestion = match recommend_glb_scale(extent) {
         GlbScaleRecommendation::MetersToMillimeters =>
             message_id!("load-units-suggest-meters"),

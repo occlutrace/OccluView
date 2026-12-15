@@ -14,7 +14,7 @@ use crate::desktop::app_paths::app_state_dir;
 use crate::i18n::catalog::args;
 use crate::i18n::{message_id, LocaleManager};
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const WORKER_POLL_INTERVAL: Duration = Duration::from_millis(120);
 
@@ -250,8 +250,8 @@ impl UpdateNotice {
         let mut next_phase: Option<Phase> = None;
         let mut start_download: Option<AvailableUpdate> = None;
         let mut open = true;
-        let mut window = ui_theme::window(
-            ui_theme::ThemeTokens::from_context(ctx),
+        let mut window = theme::window(
+            theme::ThemeTokens::from_context(ctx),
             locale.tr(message_id!("update-window-title")),
             (ctx.content_rect().width() - 32.0).clamp(80.0, 416.0),
         )
@@ -266,7 +266,7 @@ impl UpdateNotice {
         window.show(ctx, |ui| {
             ui.set_width(392.0_f32.min((ctx.content_rect().width() - 56.0).max(0.0)));
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-            ui_theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self
+            theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self
                 .phase
             {
                 Phase::Available(update) => {
@@ -403,7 +403,7 @@ fn draw_available(
         ui.painter(),
         icon_rect,
         AppIcon::InstallUpdate,
-        ui_theme::ThemeTokens::from_ui(ui).text(),
+        theme::ThemeTokens::from_ui(ui).text(),
     );
     ui.label(
         egui::RichText::new(locale.text_with(
@@ -417,7 +417,7 @@ fn draw_available(
             message_id!("update-current-version"),
             Some(&args(&[("version", env!("CARGO_PKG_VERSION"))])),
         ))
-        .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
+        .color(theme::ThemeTokens::from_ui(ui).text_weak())
         .size(12.0),
     );
     if let Some(notes) = update.notes.as_deref() {
@@ -438,8 +438,8 @@ fn draw_available(
         if ui
             .add_sized(
                 egui::vec2(ui.available_width(), 34.0),
-                ui_theme::primary_button(
-                    ui_theme::ThemeTokens::from_context(ui.ctx()),
+                theme::primary_button(
+                    theme::ThemeTokens::from_context(ui.ctx()),
                     &label,
                 ),
             )
@@ -520,13 +520,13 @@ fn draw_ready(
     };
     ui.label(
         egui::RichText::new(handoff_hint)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
+            .color(theme::ThemeTokens::from_ui(ui).text_weak())
             .size(12.0),
     );
     if !can_install {
         ui.label(
             egui::RichText::new(locale.tr(message_id!("update-save-first")))
-                .color(ui_theme::ThemeTokens::from_ui(ui).warning()),
+                .color(theme::ThemeTokens::from_ui(ui).warning()),
         );
     }
     ui.add_space(6.0);
@@ -535,8 +535,8 @@ fn draw_ready(
         if ui
             .add_enabled(
                 can_install,
-                ui_theme::primary_button(
-                    ui_theme::ThemeTokens::from_context(ctx),
+                theme::primary_button(
+                    theme::ThemeTokens::from_context(ctx),
                     &install_label,
                 )
                     .min_size(egui::vec2(ui.available_width(), 34.0)),
@@ -570,7 +570,7 @@ fn draw_failed(
     );
     ui.label(
         egui::RichText::new(message)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
+            .color(theme::ThemeTokens::from_ui(ui).text_weak())
             .size(12.0),
     );
     ui.add_space(6.0);

@@ -5,7 +5,7 @@ use crate::i18n::catalog::EMBEDDED_TAGS;
 use crate::i18n::message_id;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::i18n::{endonym, LocaleManager};
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
 // Radio sentinel for the System row; not a catalog tag.
@@ -63,7 +63,7 @@ pub(super) fn language_section(
                             &[("tag", tag)],
                         ))
                         .size(10.5)
-                        .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+                        .color(theme::ThemeTokens::from_ui(ui).text_muted()),
                     );
                 }
             });

@@ -12,7 +12,7 @@ use crate::mesh_editor::overlay::{
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
 };
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
-use crate::ui::ui_theme::viewer_visuals;
+use crate::ui::theme::viewer_visuals;
 use crate::viewer::home_camera_for_scene;
 
 use super::information_dialog::InformationDialog;

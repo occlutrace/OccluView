@@ -7,7 +7,7 @@ use eframe::egui;
 use crate::i18n::message_id;
 use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::show_information_modal;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::information_dialog::InformationDialog;
 use super::SceneContext;
@@ -41,7 +41,7 @@ impl SceneContext<'_> {
             egui::vec2(560.0, 420.0),
             &close_label,
             |ui| {
-                ui_theme::dialog_header(
+                theme::dialog_header(
                     ui,
                     &self.ui.locale.tr(message_id!("about-licenses")),
                     AppIcon::Licenses,
@@ -66,7 +66,7 @@ impl SceneContext<'_> {
                                 egui::RichText::new(*line)
                                     .monospace()
                                     .size(11.0)
-                                    .color(ui_theme::ThemeTokens::from_context(ctx).text_weak()),
+                                    .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                             );
                         }
                     });

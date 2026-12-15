@@ -4,7 +4,7 @@ use eframe::egui;
 use occluview_align::Orientation;
 
 use crate::align::settings::AlignSettings;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 /// The reach slider and the orientation rule of best-fit matching.
 pub(super) fn matching(
@@ -17,7 +17,7 @@ pub(super) fn matching(
     ui.label(
         egui::RichText::new(locale.tr(crate::i18n::message_id!("align-max-influence")))
             .size(11.0)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
     )
     .on_hover_text(locale.tr(crate::i18n::message_id!("align-max-influence-hint")));
     ui.scope(|ui| {

@@ -7,7 +7,7 @@ use occluview_mesh_edit::RepairReport;
 use crate::i18n::LocaleManager;
 use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::show_information_modal;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 /// Gutter glyph for a report line: removal, closed rim, or neutral fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -339,13 +339,13 @@ impl RepairReportDialog {
                         egui::RichText::new(locale.tr(crate::i18n::message_id!("repair-title")))
                             .size(18.0)
                             .strong()
-                            .color(ui_theme::ThemeTokens::from_context(ctx).text()),
+                            .color(theme::ThemeTokens::from_context(ctx).text()),
                     );
                     ui.add(
                         egui::Label::new(
                             egui::RichText::new(&layer_label)
                                 .size(11.0)
-                                .color(ui_theme::ThemeTokens::from_context(ctx).text_weak()),
+                                .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                         )
                         .truncate(),
                     )
@@ -381,7 +381,7 @@ impl RepairReportDialog {
                                                 "repair-clean-headline"
                                             )),
                                         )
-                                        .color(ui_theme::ThemeTokens::from_context(ctx).text()),
+                                        .color(theme::ThemeTokens::from_context(ctx).text()),
                                     );
                                 });
                             }
@@ -394,7 +394,7 @@ impl RepairReportDialog {
                                     ui.label(
                                         egui::RichText::new(info)
                                             .size(11.0)
-                                            .color(ui_theme::ThemeTokens::from_context(ctx).text_weak()),
+                                            .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                                     );
                                 }
                             }
@@ -424,7 +424,7 @@ impl RepairReportDialog {
 fn line_row(ui: &mut egui::Ui, icon: LineIcon, text: &str) {
     ui.horizontal(|ui| {
         gutter_icon(ui, icon);
-        ui.label(egui::RichText::new(text).color(ui_theme::ThemeTokens::from_ui(ui).text()));
+        ui.label(egui::RichText::new(text).color(theme::ThemeTokens::from_ui(ui).text()));
     });
 }
 
@@ -433,13 +433,13 @@ fn gutter_icon(ui: &mut egui::Ui, icon: LineIcon) {
     let painter = ui.painter();
     match icon {
         LineIcon::Removed => {
-            crate::ui::icons::paint(painter, rect, AppIcon::Delete, ui_theme::ThemeTokens::from_ui(ui).text_weak());
+            crate::ui::icons::paint(painter, rect, AppIcon::Delete, theme::ThemeTokens::from_ui(ui).text_weak());
         }
         LineIcon::Closed => {
-            crate::ui::icons::paint(painter, rect, AppIcon::CloseHoles, ui_theme::ThemeTokens::from_ui(ui).text_weak());
+            crate::ui::icons::paint(painter, rect, AppIcon::CloseHoles, theme::ThemeTokens::from_ui(ui).text_weak());
         }
         LineIcon::Fixed => {
-            crate::ui::icons::paint(painter, rect, AppIcon::Check, ui_theme::ThemeTokens::from_ui(ui).accent());
+            crate::ui::icons::paint(painter, rect, AppIcon::Check, theme::ThemeTokens::from_ui(ui).accent());
         }
     }
 }

@@ -8,7 +8,7 @@ use crate::i18n::{message_id, LocaleManager};
 use crate::ui::accessibility::link;
 use crate::ui::icons::{paint, AppIcon};
 use crate::ui::modal_surface::show_information_modal;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 /// Egui area id of the About card, also used by its layout test.
 pub(super) const ABOUT_DIALOG_ID: &str = "occluview-about-dialog-v2";
@@ -74,7 +74,7 @@ impl SceneContext<'_> {
                     ui.label(
                         egui::RichText::new(self.ui.locale.tr(message_id!("about-license-kind")))
                             .size(10.5)
-                            .color(ui_theme::ThemeTokens::from_context(ctx).text_muted()),
+                            .color(theme::ThemeTokens::from_context(ctx).text_muted()),
                     );
                     ui.add_space(10.0);
                     if ui
@@ -113,12 +113,12 @@ fn about_header(
             egui::RichText::new(locale.tr(message_id!("about-title")))
                 .size(19.0)
                 .strong()
-                .color(ui_theme::ThemeTokens::from_ui(ui).text()),
+                .color(theme::ThemeTokens::from_ui(ui).text()),
         );
         ui.label(
             egui::RichText::new(locale.tr(message_id!("about-tagline")))
                 .size(12.0)
-                .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
+                .color(theme::ThemeTokens::from_ui(ui).text_weak()),
         );
         ui.add_space(4.0);
         ui.label(
@@ -130,7 +130,7 @@ fn about_header(
                 )])),
             ))
             .size(11.0)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
         );
         if let Some(adapter) = graphics {
             ui.add(
@@ -140,7 +140,7 @@ fn about_header(
                         Some(&args(&[("adapter", adapter)])),
                     ))
                     .size(10.5)
-                    .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+                    .color(theme::ThemeTokens::from_ui(ui).text_muted()),
                 )
                 .truncate(),
             );
@@ -175,20 +175,20 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
     if response.hovered() {
         ui.painter().rect_filled(
             rect,
-            ui_theme::RADIUS_CONTROL,
-            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08),
+            theme::RADIUS_CONTROL,
+            theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08),
         );
     }
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect,
-            ui_theme::RADIUS_CONTROL,
-            egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            theme::RADIUS_CONTROL,
+            egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
     }
     link(&response, label, true);
-    let ink = ui_theme::ThemeTokens::from_ui(ui).text();
+    let ink = theme::ThemeTokens::from_ui(ui).text();
     let font = egui::FontId::proportional(12.0);
     let galley = ui.painter().layout_no_wrap(label.to_owned(), font, ink);
     let icon_side = 14.0;
@@ -198,7 +198,7 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
         egui::pos2(content_left + icon_side * 0.5, rect.center().y),
         egui::Vec2::splat(icon_side),
     );
-    paint(ui.painter(), icon_rect, icon, ui_theme::ThemeTokens::from_ui(ui).text_weak());
+    paint(ui.painter(), icon_rect, icon, theme::ThemeTokens::from_ui(ui).text_weak());
     ui.painter().galley(
         egui::pos2(
             icon_rect.right() + 7.0,

@@ -3,7 +3,7 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 /// Height of one chip control, in points.
 pub(crate) const CHIP_HEIGHT: f32 = 26.0;
@@ -69,24 +69,24 @@ fn chip_with_accessibility(
         .inner;
     let ink = if enabled {
         if active {
-            ui_theme::ThemeTokens::from_ui(ui).accent()
+            theme::ThemeTokens::from_ui(ui).accent()
         } else {
-            ui_theme::ThemeTokens::from_ui(ui).text()
+            theme::ThemeTokens::from_ui(ui).text()
         }
     } else {
         ui.visuals().weak_text_color()
     };
     let painter = ui.painter();
     if enabled && active {
-        painter.rect_filled(rect, CHIP_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
+        painter.rect_filled(rect, CHIP_ROUNDING, theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
     } else if enabled && response.hovered() {
-        painter.rect_filled(rect, CHIP_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08));
+        painter.rect_filled(rect, CHIP_ROUNDING, theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08));
     }
     if response.has_focus() {
         painter.rect_stroke(
             rect,
             CHIP_ROUNDING,
-            egui::Stroke::new(1.2_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.2_f32, theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
     }

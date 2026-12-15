@@ -13,7 +13,7 @@ use super::{SceneContext, OPEN_DIALOG_EXTENSIONS};
 use crate::ui::toolbar_toggle::{toolbar_toggle, toolbar_toggle_width, ToolbarToggle};
 use crate::measure::tool::{self, MeasureMode};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 #[derive(Default)]
 #[expect(clippy::struct_excessive_bools, reason = "One flag per toolbar control; dispatch order is fixed.")]
@@ -131,11 +131,11 @@ impl SceneContext<'_> {
         }
 
         egui::Panel::top("toolbar")
-            .exact_size(ui_theme::TOOLBAR_HEIGHT_PX)
+            .exact_size(theme::TOOLBAR_HEIGHT_PX)
             .frame(
                 egui::Frame::default()
-                    .fill(ui_theme::ThemeTokens::from_ui(root_ui).toolbar_fill())
-                    .stroke(egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(root_ui).hairline()))
+                    .fill(theme::ThemeTokens::from_ui(root_ui).toolbar_fill())
+                    .stroke(egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_ui(root_ui).hairline()))
                     .inner_margin(egui::Margin::symmetric(8, 0)),
             )
             .show(root_ui, |ui| {
@@ -179,9 +179,9 @@ impl SceneContext<'_> {
                             rect,
                             AppIcon::ChevronDown,
                             if response.hovered() {
-                                ui_theme::ThemeTokens::from_ui(ui).text()
+                                theme::ThemeTokens::from_ui(ui).text()
                             } else {
-                                ui_theme::ThemeTokens::from_ui(ui).text_weak()
+                                theme::ThemeTokens::from_ui(ui).text_weak()
                             },
                         );
                         crate::ui::accessibility::button(
@@ -491,5 +491,5 @@ impl SceneContext<'_> {
 
 /// Slim vertical hairline between toolbar groups.
 fn toolbar_divider(ui: &mut egui::Ui) {
-    ui_theme::vertical_divider(ui, 18.0);
+    theme::vertical_divider(ui, 18.0);
 }

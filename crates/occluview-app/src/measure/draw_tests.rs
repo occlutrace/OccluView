@@ -4,7 +4,7 @@ use eframe::egui;
 use glam::Vec2;
 use occluview_geometry::closest_param_on_segment_2d;
 
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::{
     accent_dot, anchor_dot, angle_arc, angle_label_anchor, clip_segment, extension, label_chip,
@@ -33,7 +33,7 @@ fn primitives_paint_without_panic_at_extreme_coords() {
                 painter,
                 a,
                 "1.23 mm",
-                ui_theme::ThemeTokens::from_painter(painter).text(),
+                theme::ThemeTokens::from_painter(painter).text(),
             );
             thickness_ray(painter, a, b, "1.23 mm");
             label_chip_beside(painter, a, b, "1.23 mm", Some(b));
@@ -47,13 +47,13 @@ fn primitives_paint_without_panic_at_extreme_coords() {
             painter,
             egui::pos2(50.0, 50.0),
             "",
-            ui_theme::ThemeTokens::from_painter(painter).text(),
+            theme::ThemeTokens::from_painter(painter).text(),
         );
         label_chip(
             painter,
             egui::pos2(50.0, 50.0),
             "open: no opposite wall",
-            ui_theme::ThemeTokens::from_painter(painter).text_weak(),
+            theme::ThemeTokens::from_painter(painter).text_weak(),
         );
     });
 }

@@ -3,7 +3,7 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 pub(super) struct GuardDialogSpec<'a> {
     /// Area id; callers pass a distinct id so egui state does not leak between dialogs.
@@ -44,7 +44,7 @@ pub(super) fn show_guard_dialog(
         egui::vec2(480.0, 240.0),
         &cancel,
         |ui| {
-            ui_theme::dialog_header(ui, spec.title, AppIcon::Warn);
+            theme::dialog_header(ui, spec.title, AppIcon::Warn);
             ui.horizontal(|ui| {
                 let (icon_rect, _) =
                     ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::hover());
@@ -52,12 +52,12 @@ pub(super) fn show_guard_dialog(
                     ui.painter(),
                     icon_rect,
                     AppIcon::Warn,
-                    ui_theme::ThemeTokens::from_context(ctx).warning(),
+                    theme::ThemeTokens::from_context(ctx).warning(),
                 );
                 ui.label(
                     egui::RichText::new(spec.headline)
                         .strong()
-                        .color(ui_theme::ThemeTokens::from_context(ctx).text()),
+                        .color(theme::ThemeTokens::from_context(ctx).text()),
                 );
             });
             if let Some(note) = spec.note {
@@ -65,7 +65,7 @@ pub(super) fn show_guard_dialog(
             }
             ui.label(
                 egui::RichText::new(spec.detail)
-                    .color(ui_theme::ThemeTokens::from_context(ctx).text_weak())
+                    .color(theme::ThemeTokens::from_context(ctx).text_weak())
                     .size(12.0),
             );
             ui.add_space(10.0);
@@ -74,8 +74,8 @@ pub(super) fn show_guard_dialog(
                 egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
                 |ui| {
                     if ui
-                        .add(ui_theme::primary_button(
-                            ui_theme::ThemeTokens::from_context(ctx),
+                        .add(theme::primary_button(
+                            theme::ThemeTokens::from_context(ctx),
                             &locale.tr(crate::i18n::message_id!("guard-save")),
                         ))
                         .clicked()

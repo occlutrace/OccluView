@@ -2,7 +2,7 @@
 
 use eframe::egui;
 
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const BACKDROP_ALPHA: u8 = 88;
 
@@ -16,8 +16,8 @@ pub(crate) fn show_information_modal<T>(
 ) -> egui::ModalResponse<T> {
     let viewport = ctx.content_rect();
     let bounds = viewport.shrink(16.0);
-    let theme = ui_theme::ThemeTokens::from_context(ctx);
-    let frame = ui_theme::window_frame(theme).inner_margin(egui::Margin::same(20));
+    let theme = theme::ThemeTokens::from_context(ctx);
+    let frame = theme::window_frame(theme).inner_margin(egui::Margin::same(20));
     let preferred_size = default_size.min(bounds.size());
     let modal_layer = egui::LayerId::new(egui::Order::Foreground, id);
     let is_top_modal = ctx.memory_mut(|memory| {

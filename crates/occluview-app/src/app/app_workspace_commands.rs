@@ -9,7 +9,7 @@ use occluview_core::SceneMeshId;
 use crate::i18n::message_id;
 use crate::ui::icons::AppIcon;
 use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
-use crate::ui::ui_theme::{panel_shadow, ThemeTokens};
+use crate::ui::theme::{panel_shadow, ThemeTokens};
 
 use super::guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
 use super::layer_export::SaveEditedLayersOutcome;

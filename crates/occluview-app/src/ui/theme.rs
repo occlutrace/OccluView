@@ -137,6 +137,7 @@ pub(crate) fn viewport_ink(viewport_is_dark: bool) -> egui::Color32 {
     }
 }
 
+/// Halo stroke color behind viewport overlay ink, chosen by the viewport background.
 pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
     if viewport_is_dark {
         egui::Color32::from_rgba_unmultiplied(16, 19, 24, 200)
@@ -145,6 +146,7 @@ pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
     }
 }
 
+/// Corner radius, in points, of primary buttons and link rows.
 pub(crate) const RADIUS_CONTROL: f32 = 6.0;
 
 /// Corner radius of tool cells, session buttons and overlay rows.

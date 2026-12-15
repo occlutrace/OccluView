@@ -1,7 +1,7 @@
 use eframe::egui;
 
 pub(crate) use crate::ui::status_row::status_overlay_rect;
-pub(crate) use crate::ui::ui_theme::viewer_visuals;
+pub(crate) use crate::ui::theme::viewer_visuals;
 
 pub(crate) fn load_app_logo_color_image() -> Option<egui::ColorImage> {
     let image = image::load_from_memory(include_bytes!("../../assets/windows/occluview.png"))
