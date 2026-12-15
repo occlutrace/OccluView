@@ -17,11 +17,12 @@
     missing_docs
 )]
 
+use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
-use windows::core::{HSTRING, IUnknown, Interface, GUID, HRESULT};
+use windows::core::{Error, HSTRING, IUnknown, Interface, GUID, HRESULT};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
@@ -106,21 +107,21 @@ fn lock_server(flock: bool) {
     }
 }
 
-fn e_fail() -> windows::core::Error {
-    windows::core::Error::from_hresult(E_FAIL)
+fn e_fail() -> Error {
+    Error::from_hresult(E_FAIL)
 }
 
-fn e_pointer() -> windows::core::Error {
-    windows::core::Error::from_hresult(E_POINTER)
+fn e_pointer() -> Error {
+    Error::from_hresult(E_POINTER)
 }
 
-fn e_notimpl() -> windows::core::Error {
-    windows::core::Error::from_hresult(E_NOTIMPL)
+fn e_notimpl() -> Error {
+    Error::from_hresult(E_NOTIMPL)
 }
 
 /// `S_FALSE` as an error, the non-fatal "not handled" status.
-fn s_false() -> windows::core::Error {
-    windows::core::Error::from_hresult(S_FALSE)
+fn s_false() -> Error {
+    Error::from_hresult(S_FALSE)
 }
 
 /// Run a COM entry body, turning a panic into `fallback`; a panic through the vtable aborts.
@@ -139,9 +140,9 @@ pub(crate) fn com_entry<T>(
 /// `CLASS_E_CLASSNOTAVAILABLE` otherwise, `E_POINTER` for null arguments, `E_FAIL` on panic.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
-    rclsid: *const std::ffi::c_void,
-    riid: *const std::ffi::c_void,
-    ppv: *mut *mut std::ffi::c_void,
+    rclsid: *const c_void,
+    riid: *const c_void,
+    ppv: *mut *mut c_void,
 ) -> HRESULT {
     com_entry(
         "DllGetClassObject",
