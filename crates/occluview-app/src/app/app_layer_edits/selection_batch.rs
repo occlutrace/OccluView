@@ -35,8 +35,8 @@ pub(crate) struct SelectionBatchOutcome {
     pub(super) removed_layers: usize,
 }
 
-#[derive(Debug)]
 /// Reason a visible selection batch was refused without changing the scene.
+#[derive(Debug)]
 pub(super) enum SelectionBatchRefusal {
     NoSelection,
     StaleSelection,

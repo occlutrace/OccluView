@@ -1,14 +1,14 @@
 //! Operator confirmation of ambiguous source units, recorded as one undo step.
 
-use occluview_core::{SceneMeshId, SourceUnit, UnitConfidence};
+use occluview_core::{Scene, SceneMeshId, SourceUnit, UnitConfidence};
 
 use crate::app::state_document::DocumentState;
+use crate::app::SceneContext;
 use crate::edit_mode::EditModeCommand;
+use crate::i18n::message_id;
+use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 
-use super::{
-    structural_apply, with_undoable_note, LayerContextAction, LayerContextApply,
-    LayerContextRequest, Scene, SceneContext,
-};
+use super::{structural_apply, with_undoable_note};
 
 impl SceneContext<'_> {
     /// Confirm source units for every layer sharing the clicked layer's source.
@@ -50,7 +50,7 @@ impl SceneContext<'_> {
         let status = self
             .ui
             .locale
-            .tr(crate::i18n::message_id!("layer-units-confirmed"));
+            .tr(message_id!("layer-units-confirmed"));
         self.scene_ui.status_message = Some(with_undoable_note(
             &self.document.edit_mode,
             &self.ui.locale,

@@ -24,10 +24,8 @@ use super::selection_batch::{
     apply_visible_selected_face_mesh_edit_action_with_limit, SelectionBatchOutcome,
     SelectionBatchRefusal,
 };
-use super::whole_mesh::{
-    batch_action_label, close_holes_status, edit_command_for_layer_action, layer_edit_status,
-};
-use super::{resolve_layer, structural_apply, with_undoable_note, SelectedFaceEditContext};
+use super::whole_mesh::{batch_action_label, close_holes_status, edit_command_for_layer_action};
+use super::{resolve_layer, structural_apply, SelectedFaceEditContext};
 
 /// One requested layer action and the millimeter limit used by its status.
 pub(in crate::app) struct SelectionActionOptions {
@@ -125,7 +123,7 @@ fn mark_spawned_layers_unsaved(
     }
 }
 
-/// Apply one layer request through the single-layer path and set the status or error dialog.
+/// Set the refusal status for a layer request with no visible selection plan.
 fn apply_selection_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -167,70 +165,19 @@ fn apply_selection_action_with_status(
         }
     }
 
-    let ids_before = scene_layer_ids(scene);
-    match apply_selection_action(scene, request, &mut app.document.edit_mode) {
-        Ok(apply) => {
-            if apply.scene_changed {
-                app.document.mark_mesh_edits_unsaved(request.layer_id);
-                if apply.structural_scene_change {
-                    mark_spawned_layers_unsaved(app, scene, &ids_before);
-                }
-                let status = layer_edit_status(&layer_label, request.action, &app.ui.locale);
-                app.scene_ui.status_message = Some(with_undoable_note(
-                    &app.document.edit_mode,
-                    &app.ui.locale,
-                    status,
-                ));
-            } else {
-                let has_selection = app
-                    .document
-                    .edit_mode
-                    .selected_faces_for_layer(request.layer_id)
-                    .is_some_and(|selection| selection.selected_count() > 0);
-                app.scene_ui.status_message = Some(
-                    if let Some(parts) =
-                        separate_component_overflow(scene, &request, &app.document.edit_mode)
-                    {
-                        app.ui.locale.tr_with(
-                            message_id!("select-splits"),
-                            &[("parts", &parts.to_string()), ("layer", &layer_label)],
-                        )
-                    } else if has_selection {
-                        app.ui
-                            .locale
-                            .tr_with(message_id!("edit-no-changes"), &[("layer", &layer_label)])
-                    } else {
-                        app.ui.locale.tr(message_id!("edit-select-faces-first"))
-                    },
-                );
-            }
-            apply
-        }
-        Err(error) => {
-            report_selection_edit_failure(app, error, &layer_label);
-            LayerContextApply::default()
-        }
-    }
-}
-
-fn report_selection_edit_failure(
-    app: &mut SceneContext<'_>,
-    error: CoreError,
-    layer_label: &str,
-) {
-    let summary = app.ui.locale.tr_with(
-        message_id!("edit-apply-failed-summary"),
-        &[("detail", &error.to_string())],
-    );
-    app.scene_ui.status_message = Some(summary.clone());
-    app.ui.app_error = Some(AppErrorDialog {
-        title: app.ui.locale.tr(message_id!("edit-apply-failed-title")),
-        summary,
-        details: format!(
-            "Selection edit failed\n\nLayer:\n{layer_label}\n\nError:\n{error:#}"
-        ),
-        action: AppErrorAction::None,
+    let has_selection = app
+        .document
+        .edit_mode
+        .selected_faces_for_layer(request.layer_id)
+        .is_some_and(|selection| selection.selected_count() > 0);
+    app.scene_ui.status_message = Some(if has_selection {
+        app.ui
+            .locale
+            .tr_with(message_id!("edit-no-changes"), &[("layer", &layer_label)])
+    } else {
+        app.ui.locale.tr(message_id!("edit-select-faces-first"))
     });
+    LayerContextApply::default()
 }
 
 fn request_layer<'a>(scene: &'a Scene, request: &LayerContextRequest) -> Option<&'a SceneMesh> {
@@ -331,7 +278,7 @@ pub(super) fn apply_selection_action(
     if selection.selected_count() == 0 {
         return Ok(LayerContextApply::default());
     }
-    // A whole-mesh selection would empty or change nothing.
+    // Refuse a whole-mesh selection.
     if selection_covers_whole_mesh(scene, &request, edit_mode) {
         return Ok(LayerContextApply::default());
     }

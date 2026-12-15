@@ -12,6 +12,7 @@ use crate::layer_actions::LayerContextApply;
 use super::super::{commit_layer_edit, refuse_busy_layer_edit, LayerEditResolution};
 use super::vertex;
 
+/// One-layer scene named "commit" with a two-triangle quad.
 pub(super) fn commit_scene() -> Option<Scene> {
     let mesh = Mesh::new(
         Some("commit".into()),
@@ -73,6 +74,7 @@ fn commit_applied_change_marks_unsaved_stores_undo_and_notes_status() {
 
     assert!(document.has_unsaved_mesh_edits());
     assert_eq!(document.edit_mode.undo_len(), 1);
+    assert!(!document.edit_mode.is_busy());
     // Small mesh: the pre-op snapshot is kept, so no suffix is appended.
     assert_eq!(scene_ui.status_message.as_deref(), Some("Closed holes"));
     assert!(app_error.is_none());
@@ -107,6 +109,8 @@ fn commit_noop_discards_snapshot_without_unsaved_or_dialog() {
     );
 
     assert!(!document.has_unsaved_mesh_edits());
+    assert_eq!(document.edit_mode.undo_len(), 0);
+    assert!(!document.edit_mode.is_busy());
     assert_eq!(
         scene_ui.status_message.as_deref(),
         Some("Nothing to repair — mesh is clean")
@@ -143,6 +147,8 @@ fn commit_failure_finishes_error_and_opens_the_copyable_dialog() {
     );
 
     assert!(!document.has_unsaved_mesh_edits());
+    assert_eq!(document.edit_mode.undo_len(), 0);
+    assert!(!document.edit_mode.is_busy());
     let status = scene_ui
         .status_message
         .as_deref()

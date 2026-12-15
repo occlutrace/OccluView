@@ -4,19 +4,25 @@
 
 mod gesture_routing;
 
-use super::app_test_support::test_app;
-use super::*;
-use crate::mesh_editor::overlay::EditorTab;
-use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession};
-use crate::sculpt::tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
-use crate::sculpt::worker::{SculptWorker, SculptWorkerInput};
-use glam::{Affine3A, Quat, Vec3};
-use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
-use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
-use occluview_render::PreparedSceneTopology;
 use std::collections::VecDeque;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
+
+use eframe::egui;
+use glam::{Affine3A, Quat, Vec3};
+
+use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
+use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
+use occluview_render::PreparedSceneTopology;
+
+use crate::app::app_test_support::test_app;
+use crate::app::workspace;
+use crate::app::OccluViewApp;
+use crate::i18n::message_id;
+use crate::mesh_editor::overlay::{self, EditorTab};
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession};
+use crate::sculpt::tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
+use crate::sculpt::worker::{SculptWorker, SculptWorkerInput};
 
 fn triangle(x: f32) -> Mesh {
     Mesh::new(
@@ -80,7 +86,7 @@ fn press_key(app: &mut OccluViewApp, key: egui::Key, modifiers: egui::Modifiers)
     consumed
 }
 
-fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
+fn flat_sculpt_fixture() -> (OccluViewApp, Arc<Mesh>) {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
     for row in 0..17_u32 {
@@ -199,9 +205,9 @@ fn show_occluding_panel(ctx: &egui::Context) {
 fn sculpt_reentry_after_an_overlay_leaves_the_hidden_surface_untouched() {
     let (mut app, base) = flat_sculpt_fixture();
     let ctx = egui::Context::default();
-    crate::mesh_editor::overlay::set_sculpt_radius_mm(
+    overlay::set_sculpt_radius_mm(
         &ctx,
-        super::workspace::id::SceneKey::INITIAL,
+        workspace::id::SceneKey::INITIAL,
         SculptTip::Ball,
         0.5,
     );
@@ -727,7 +733,7 @@ fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
         Some(
             app.ui
                 .locale
-                .tr(crate::i18n::message_id!("sculpt-preparing"))
+                .tr(message_id!("sculpt-preparing"))
         ),
         "the operator is told the brush is still preparing rather than getting a dead press"
     );
