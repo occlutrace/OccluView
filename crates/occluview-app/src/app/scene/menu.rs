@@ -9,6 +9,7 @@ use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
 use crate::layers_overlay::SceneContextAction;
 
+/// Empty-viewport scene menu state: layer presence and whether any layer moved.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::app) struct SceneMenuState {
     pub(in crate::app) has_layers: bool,
@@ -29,6 +30,7 @@ impl SceneContext<'_> {
         SceneMenuState { has_layers, any_moved }
     }
 
+    /// Run one empty-viewport context menu action.
     pub(in crate::app) fn apply_scene_context_action(
         &mut self,
         action: SceneContextAction,
@@ -103,10 +105,12 @@ impl SceneContext<'_> {
 mod tests {
     #![allow(clippy::expect_used)]
 
+    use std::sync::Arc;
+
+    use glam::Vec3;
+
     use super::*;
     use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-    use glam::Vec3;
-    use std::sync::Arc;
 
     #[test]
     fn resetting_positions_is_one_undoable_step() {

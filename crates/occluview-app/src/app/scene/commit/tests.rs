@@ -1,8 +1,9 @@
 #![allow(clippy::expect_used)]
 
-use super::*;
 use glam::Vec3;
 use occluview_core::{Mesh, SceneMesh, Vertex};
+
+use super::*;
 
 fn vertex(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))

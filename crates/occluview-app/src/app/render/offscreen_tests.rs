@@ -61,6 +61,10 @@ fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
         );
     }
     assert!(
+        !ctx.has_requested_repaint(),
+        "a latched offscreen frame must not request another repaint"
+    );
+    assert!(
         app.workspace.scenes[0].render.rendered.is_none(),
         "no frame reached the renderer, so nothing was produced from a broken device"
     );

@@ -1,13 +1,15 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::{
-    merged_scene_mesh, scene_export_format, write_layer_export_new_with_retry, SceneMergeError,
-};
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use anyhow::Result;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshTexture, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
-use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::{
+    merged_scene_mesh, scene_export_format, write_layer_export_new_with_retry, SceneMergeError,
+};
 
 #[test]
 fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
