@@ -2,7 +2,6 @@ use eframe::egui;
 use glam::{Vec2, Vec3};
 use occluview_core::Camera;
 
-use crate::app::state_document::MeshSelectionDrag;
 use crate::app::SceneContext;
 use crate::app_settings::{ScrollBehavior, Settings};
 use crate::mesh_editor::overlay;
@@ -186,20 +185,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Consume a cut-view render request and render the offscreen slice when active, in Mesh mode and renderable.
-    pub(super) fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
-        // `take_needs_render` always clears the flag; the offscreen slice runs only
-        // in Mesh mode.
-        if self.tools.cut_view.take_needs_render()
-            && self.tools.cut_view.is_active()
-            && self.tools.cut_view.wants_offscreen_slice()
-            && self.can_render_cut_view()
-        {
-            self.render_cut_now(ctx);
-            ctx.request_repaint();
-        }
-    }
-
     /// Track an open scene's viewport aspect and, past the rerender threshold, the render extent; invalid sizes are ignored.
     pub(super) fn sync_render_extent(
         &mut self,
@@ -236,7 +221,7 @@ impl SceneContext<'_> {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
 
-        // Any camera motion suppresses the context menu, even below egui's drag threshold.
+        // Pointer motion during the secondary gesture suppresses the context menu, even below egui's drag threshold.
         if sample.released && !sample.pressed && sample.motion.length_sq() > f32::EPSILON {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
         }
@@ -407,33 +392,6 @@ impl SceneContext<'_> {
 
         if changed {
             self.request_camera_repaint(ctx);
-        }
-    }
-
-    /// Start a primary-drag marquee during an edit session. Clear the stored drag when no primary drag or stop is present.
-    pub(super) fn begin_mesh_selection_drag(
-        &mut self,
-        ctx: &egui::Context,
-        response: &egui::Response,
-        pan_drag_active: bool,
-    ) {
-        let drag_allowed = self.document.edit_mode.has_active_session()
-            && self.tools.editor_tab == overlay::EditorTab::EditMesh
-            && !pan_drag_active
-            && !ctx.input(|input| {
-                input.pointer.button_down(egui::PointerButton::Secondary)
-                    || input.pointer.button_down(egui::PointerButton::Middle)
-            });
-        if drag_allowed && response.drag_started_by(egui::PointerButton::Primary) {
-            let origin = ctx.input(|input| input.pointer.press_origin());
-            let current = response.interact_pointer_pos();
-            if let (Some(origin), Some(current)) = (origin, current) {
-                self.document.mesh_selection_drag =
-                    Some(MeshSelectionDrag::Rect { origin, current });
-                ctx.request_repaint();
-            }
-        } else if !response.dragged_by(egui::PointerButton::Primary) && !response.drag_stopped() {
-            self.document.mesh_selection_drag = None;
         }
     }
 }

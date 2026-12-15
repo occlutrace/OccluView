@@ -63,6 +63,33 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Start a primary-drag marquee during an edit session. Clear the stored drag when no primary drag or stop is present.
+    fn begin_mesh_selection_drag(
+        &mut self,
+        ctx: &egui::Context,
+        response: &egui::Response,
+        pan_drag_active: bool,
+    ) {
+        let drag_allowed = self.document.edit_mode.has_active_session()
+            && self.tools.editor_tab == EditorTab::EditMesh
+            && !pan_drag_active
+            && !ctx.input(|input| {
+                input.pointer.button_down(egui::PointerButton::Secondary)
+                    || input.pointer.button_down(egui::PointerButton::Middle)
+            });
+        if drag_allowed && response.drag_started_by(egui::PointerButton::Primary) {
+            let origin = ctx.input(|input| input.pointer.press_origin());
+            let current = response.interact_pointer_pos();
+            if let (Some(origin), Some(current)) = (origin, current) {
+                self.document.mesh_selection_drag =
+                    Some(MeshSelectionDrag::Rect { origin, current });
+                ctx.request_repaint();
+            }
+        } else if !response.dragged_by(egui::PointerButton::Primary) && !response.drag_stopped() {
+            self.document.mesh_selection_drag = None;
+        }
+    }
+
     pub(in crate::app) fn track_mesh_selection_drag(
         &mut self,
         ctx: &egui::Context,

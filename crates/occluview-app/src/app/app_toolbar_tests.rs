@@ -3,9 +3,11 @@
 use std::sync::Arc;
 
 use anyhow::Context as _;
+use eframe::egui;
 
-use super::app_test_support::named_scene;
-use super::*;
+use crate::app::app_test_support::named_scene;
+use crate::app::OccluViewApp;
+use crate::edit_mode::EditModeCommand;
 
 fn key_event(key: egui::Key) -> egui::Event {
     egui::Event::Key {
@@ -80,7 +82,7 @@ fn toolbar_shortcuts_finish_idle_editing_except_for_cut_view() -> anyhow::Result
                 .begin_scene_edit(
                     &model,
                     model.meshes()[0].id(),
-                    crate::edit_mode::EditModeCommand::MoveLayer,
+                    EditModeCommand::MoveLayer,
                 )
                 .is_some());
         }

@@ -148,6 +148,20 @@ impl SceneContext<'_> {
 }
 
 impl SceneContext<'_> {
+    /// Consume a cut-view render request and render the offscreen slice when active, in Mesh mode and renderable.
+    fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
+        // `take_needs_render` always clears the flag; the offscreen slice runs only
+        // in Mesh mode.
+        if self.tools.cut_view.take_needs_render()
+            && self.tools.cut_view.is_active()
+            && self.tools.cut_view.wants_offscreen_slice()
+            && self.can_render_cut_view()
+        {
+            self.render_cut_now(ctx);
+            ctx.request_repaint();
+        }
+    }
+
     /// Draw the Cut View overlay and return true when it consumed this frame's pointer input.
     pub(super) fn show_cut_tool_overlay(
         &mut self,
