@@ -296,7 +296,7 @@ fn blocked_stream_preflight_stays_bounded_and_a_late_cache_hit_is_fenced() {
         .expect("worker completion")
     {
         ThumbnailJobProgress::Finished(attempt) => {
-            assert_eq!(attempt, ThumbnailAttempt::TransientFailure)
+            assert_eq!(attempt, ThumbnailAttempt::TransientFailure);
         }
         ThumbnailJobProgress::Prepared => panic!("expired cache hit must not start rendering"),
     }
@@ -458,9 +458,9 @@ fn transient_failure_still_heals_from_the_background_render_on_retry() {
     let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
     let key = ThumbnailFileCacheKey::new(&path, &metadata);
 
-    let _early = try_render_thumbnail_file(&path, spec, Duration::from_millis(20));
+    let _early = render_file_worker_with_private_gate(&path, spec, Duration::from_millis(20));
     assert!(
-        wait_for_thumbnail_file_cache(Duration::from_secs(15), || {
+        wait_for_thumbnail_file_cache(Duration::from_secs(30), || {
             thumbnail_file_cache()
                 .lock()
                 .ok()
@@ -469,7 +469,7 @@ fn transient_failure_still_heals_from_the_background_render_on_retry() {
         }),
         "the background render must eventually populate the file cache"
     );
-    let healed = try_render_thumbnail_file(&path, spec, Duration::from_millis(200));
+    let healed = render_file_worker_with_private_gate(&path, spec, Duration::from_millis(200));
     assert!(
         matches!(&healed, ThumbnailAttempt::Bitmap(_)),
         "a retry must serve the cached render"

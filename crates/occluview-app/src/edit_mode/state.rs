@@ -87,8 +87,8 @@ impl EditModeState {
             Self::Inactive => None,
             Self::ActiveClean { layer }
             | Self::ActiveDirty { layer }
-            | Self::Busy { layer, .. } => Some(*layer),
-            Self::Error { layer, .. } => Some(*layer),
+            | Self::Busy { layer, .. }
+            | Self::Error { layer, .. } => Some(*layer),
         }
     }
 

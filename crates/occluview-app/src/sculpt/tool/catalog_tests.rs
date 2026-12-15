@@ -27,7 +27,7 @@ fn shift_flips_add_to_remove_and_forces_smooth() {
         BrushMode::Smooth
     );
     // Smooth Shift eases toward the cap; Add/Remove ignore Shift strength.
-    assert!((SculptToolKind::Smooth.dab_strength(0.01, true) - 0.029701).abs() < 1e-6);
+    assert!((SculptToolKind::Smooth.dab_strength(0.01, true) - 0.029_701).abs() < 1e-6);
     assert!((SculptToolKind::Smooth.dab_strength(0.3, true) - 0.657).abs() < 1e-6);
     assert!((SculptToolKind::Smooth.dab_strength(0.7, true) - 0.973).abs() < 1e-6);
     assert_eq!(SculptToolKind::Smooth.dab_strength(1.0, false), 1.0);

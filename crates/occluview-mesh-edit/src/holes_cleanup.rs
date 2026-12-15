@@ -111,9 +111,7 @@ fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
         }
         let edges = [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])];
         let boundary_edges = edges.iter().filter(|&&(a, b)| is_boundary(a, b)).count();
-        if boundary_edges >= 3 {
-            doomed.push(triangle);
-        } else if boundary_edges == 2 && is_needle(mesh, tri) {
+        if boundary_edges >= 3 || (boundary_edges == 2 && is_needle(mesh, tri)) {
             doomed.push(triangle);
         }
     }

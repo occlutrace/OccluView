@@ -1,6 +1,8 @@
 //! Tests for the nearest-surface index: build rules, exact queries, masks, sampling,
 //! control and memory.
 
+#![allow(clippy::float_cmp)]
+
 mod control;
 mod exactness;
 mod masking;

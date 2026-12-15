@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
+// Casts are range-bounded by the callers: f32 storage, f64 math, counts and lengths.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -11,6 +12,7 @@
     clippy::float_cmp,
     clippy::neg_cmp_op_on_partial_ord
 )]
+// Compact mathematical and geometry names keep formulas legible.
 #![allow(
     clippy::wildcard_imports,
     clippy::similar_names,

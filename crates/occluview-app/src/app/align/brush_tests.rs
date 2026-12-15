@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "Test fixtures assert their own preconditions and scene lookups."
-)]
-
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
 use occluview_core::Vertex;

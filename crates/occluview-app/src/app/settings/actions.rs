@@ -35,7 +35,7 @@ impl SceneContext<'_> {
             }
             SettingsAction::SetDoubleClickFocus(enabled) => {
                 self.update_persisted_setting(|settings| {
-                    settings.double_click_resets_camera = enabled
+                    settings.double_click_resets_camera = enabled;
                 });
             }
             SettingsAction::SetOrbitSensitivity(value) => {

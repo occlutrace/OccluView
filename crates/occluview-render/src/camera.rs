@@ -136,8 +136,10 @@ mod tests {
 
     #[test]
     fn orthographic_projection_clamps_aspect_to_the_floor() {
-        let mut camera = Camera::default();
-        camera.orthographic_height = 10.0;
+        let camera = Camera {
+            orthographic_height: 10.0,
+            ..Camera::default()
+        };
         let clamped = camera_ortho_proj_matrix(&camera, 0.0);
         assert_eq!(clamped, camera_ortho_proj_matrix(&camera, 0.001));
         assert!(clamped.x_axis.x > camera_ortho_proj_matrix(&camera, 1.0).x_axis.x);

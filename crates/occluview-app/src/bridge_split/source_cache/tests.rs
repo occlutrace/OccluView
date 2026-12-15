@@ -11,10 +11,6 @@ fn lock(cache: &Mutex<BridgeSplitSourceCache>) -> MutexGuard<'_, BridgeSplitSour
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "preparation of the fixed fixture must succeed"
-)]
 #[test]
 fn source_cache_reuses_each_prepared_source_across_source_switches() {
     let source = Arc::new(mesh_with_redundant_degenerate_face("A"));
@@ -35,10 +31,6 @@ fn source_cache_reuses_each_prepared_source_across_source_switches() {
     assert!(Arc::ptr_eq(&first, &second));
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "preparation of the fixed fixture must succeed"
-)]
 #[test]
 fn source_cache_remembers_open_surface_preparation() {
     let source = Arc::new(open_triangle("surface"));
@@ -144,7 +136,6 @@ fn a_new_source_does_not_wait_for_abandoned_preparation() {
     );
 }
 
-#[expect(clippy::expect_used, reason = "fixed indices form a valid mesh")]
 fn mesh_with_redundant_degenerate_face(name: &str) -> Mesh {
     let vertices = vec![
         Vertex::at([0.0, 0.0, 1.0].into()),
@@ -161,7 +152,6 @@ fn mesh_with_redundant_degenerate_face(name: &str) -> Mesh {
     Mesh::new(Some(name.to_string()), vertices, indices).expect("indexed fixture")
 }
 
-#[expect(clippy::expect_used, reason = "fixed indices form a valid mesh")]
 fn open_triangle(name: &str) -> Mesh {
     Mesh::new(
         Some(name.to_string()),

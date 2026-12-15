@@ -1,10 +1,6 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits,
 //! component queries, repair, and sculpt commits.
-
-#![expect(
-    clippy::expect_used,
-    reason = "tests use expect for fixture setup and assertions"
-)]
+#![allow(clippy::float_cmp)]
 
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};

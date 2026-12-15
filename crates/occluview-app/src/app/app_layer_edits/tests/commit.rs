@@ -1,5 +1,4 @@
 //! Tests for [`super::super::commit_layer_edit`] and the shared busy refusal.
-#![expect(clippy::expect_used)] // Dialog assertions call expect.
 
 use occluview_core::CoreError;
 

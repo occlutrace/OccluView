@@ -1,10 +1,9 @@
 //! Marked fill scenarios: rim hold, cap shape, loose pieces and rim teeth.
 
 #![expect(
-    clippy::expect_used,
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    reason = "fixtures cast grid indices and coordinates and use expect for setup"
+    reason = "fixtures cast grid indices and coordinates for setup"
 )]
 
 use std::collections::{HashMap, HashSet};

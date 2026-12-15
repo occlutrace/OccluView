@@ -60,7 +60,7 @@ pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 pub(crate) use undo::MeshEditUndoSnapshot;
 pub(crate) use undo::StructuralHistoryStep;
 
-/// Why begin_face_selection could not open an edit session.
+/// Why `begin_face_selection` could not open an edit session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum EditSessionStartFailure {
     /// The shared history could not retain the baseline required by Cancel.

@@ -198,7 +198,7 @@ impl WorkspaceHistory {
         self.trim_to_budget();
     }
 
-    /// Rebuild used_bytes from checkpoints, entries, and pending commands.
+    /// Rebuild `used_bytes` from checkpoints, entries, and pending commands.
     pub(super) fn recount_bytes(&mut self) {
         self.used_bytes = MemoryLedger::for_history(self, false).used_bytes;
     }
@@ -307,10 +307,10 @@ impl WorkspaceHistory {
             return;
         }
         if let Some((plan, retained_bytes)) = self.evict_for_bytes(0, 0, keep) {
-            if !plan.is_empty() {
-                self.remove_commands_with_linked_prefixes(plan.into_iter().collect());
-            } else {
+            if plan.is_empty() {
                 self.used_bytes = retained_bytes;
+            } else {
+                self.remove_commands_with_linked_prefixes(plan.into_iter().collect());
             }
         }
     }

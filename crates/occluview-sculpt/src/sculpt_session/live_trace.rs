@@ -5,7 +5,7 @@ use glam::DVec3;
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
+/// Camera-facing cosine magnitude below which the footprint scan counts a face as edge-on.
 const EDGE_ON_COS: f64 = 0.15;
 
 /// Packed live dab evidence in wire order; the slot layout is frozen.

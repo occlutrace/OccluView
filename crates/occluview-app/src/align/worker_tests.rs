@@ -1,9 +1,5 @@
 //! Tests for the background align worker; a `#[path]` child of `worker.rs`.
 #![expect(
-    clippy::expect_used,
-    reason = "Fixtures and assertions call expect on fixed inputs."
-)]
-#![expect(
     clippy::cast_precision_loss,
     reason = "Fixture grid indices stay far below 2^24."
 )]
@@ -413,6 +409,10 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
     )
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the helper assembles a full measurement job from its explicit inputs"
+)]
 fn measure_job_for(
     generation: u64,
     moving_positions: Vec<f32>,

@@ -145,6 +145,10 @@ fn synthetic_support_has_independent_truth_and_operators() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one test changes every field and checks the request hash"
+)]
 fn request_sha256_changes_with_each_input_field() {
     let plane = arch::plane();
     let base = alignment_input(plane.soup(), plane.soup());

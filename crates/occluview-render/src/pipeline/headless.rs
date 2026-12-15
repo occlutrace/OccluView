@@ -5,6 +5,8 @@ use super::Renderer;
 
 impl Renderer {
     /// Create a headless renderer on the forced fallback adapter.
+    /// # Errors
+    /// [`RenderError::NoAdapter`] without a fallback adapter, [`RenderError::Surface`] if setup fails.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
@@ -22,7 +24,11 @@ impl Renderer {
         force_fallback_adapter: bool,
         expected: Option<AdapterResult>,
     ) -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            // GL probes EGL even without a display and can crash the NVIDIA driver at process exit.
+            backends: wgpu::Backends::PRIMARY,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: if force_fallback_adapter {

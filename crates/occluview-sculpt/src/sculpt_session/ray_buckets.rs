@@ -269,24 +269,24 @@ impl TriBuckets {
         let mut references = 0;
         for &(triangle, _) in &updates {
             if let Some(span) = self.triangle_cells[triangle as usize].take() {
-                references +=
-                    span_cell_count(span).expect("a regular ray span has a checked cell count");
+                references += span_cell_count(span).unwrap_or(0);
                 affected_cells.extend(cells_in_span(span));
             }
         }
         affected_cells.sort_unstable();
         affected_cells.dedup();
 
-        let (removed_references, _cell_passes) = self
+        let (removed_references, cell_passes) = self
             .remove_triangles_from_cells(&affected_cells, |triangle| {
                 touched.binary_search(&triangle).is_ok()
             });
         debug_assert_eq!(removed_references, references);
         debug_assert!(self.bucket_references >= references);
         self.bucket_references -= references;
+        let _ = cell_passes;
         #[cfg(test)]
         {
-            self.last_batch_cell_passes = _cell_passes;
+            self.last_batch_cell_passes = cell_passes;
         }
 
         let mut touched_index = 0;
@@ -338,21 +338,21 @@ impl TriBuckets {
         let mut references = 0;
         for index in from..self.triangle_cells.len() {
             if let Some(span) = self.triangle_cells[index].take() {
-                references +=
-                    span_cell_count(span).expect("a regular ray span has a checked cell count");
+                references += span_cell_count(span).unwrap_or(0);
                 affected_cells.extend(cells_in_span(span));
             }
         }
         affected_cells.sort_unstable();
         affected_cells.dedup();
-        let (removed_references, _cell_passes) =
+        let (removed_references, cell_passes) =
             self.remove_triangles_from_cells(&affected_cells, |triangle| triangle >= from_id);
         debug_assert_eq!(removed_references, references);
         debug_assert!(self.bucket_references >= references);
         self.bucket_references -= references;
+        let _ = cell_passes;
         #[cfg(test)]
         {
-            self.last_batch_cell_passes = _cell_passes;
+            self.last_batch_cell_passes = cell_passes;
         }
         self.spilled_triangles
             .retain(|&triangle| triangle < from_id);

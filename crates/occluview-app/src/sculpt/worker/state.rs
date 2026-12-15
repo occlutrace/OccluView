@@ -127,7 +127,7 @@ impl WorkerState {
         }
         pick.dirty_triangles
             .extend(delta.dirty_triangles.iter().copied());
-        if let Err(failure) = self.refit_dirty_pick_mesh(&mut pick) {
+        if let Err(failure) = Self::refit_dirty_pick_mesh(&mut pick) {
             self.set_error(failure);
             return;
         }
@@ -181,13 +181,12 @@ impl WorkerState {
             return;
         }
         pick.dirty_triangles.extend(dirty_triangles);
-        if let Err(failure) = self.refit_dirty_pick_mesh(&mut pick) {
+        if let Err(failure) = Self::refit_dirty_pick_mesh(&mut pick) {
             self.set_error(failure);
-            return;
         }
     }
 
-    fn refit_dirty_pick_mesh(&self, pick: &mut SculptPickState) -> Result<(), SculptFailure> {
+    fn refit_dirty_pick_mesh(pick: &mut SculptPickState) -> Result<(), SculptFailure> {
         pick.dirty_triangles.sort_unstable();
         pick.dirty_triangles.dedup();
         if pick.dirty_triangles.len() <= MAX_DYNAMIC_PICK_TRIANGLES {

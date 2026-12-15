@@ -1,3 +1,5 @@
+#![allow(clippy::float_cmp)]
+
 use occluview_align::{Orientation, RampMode};
 
 use super::{

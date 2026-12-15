@@ -56,7 +56,7 @@ impl Traversal<'_> {
     }
 }
 
-/// Facet slot and corners recorded by the last query, used to seed the next one.
+/// Facet slot and corners recorded by the last query, reused to seed the next one.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceQueryHint {
     facet_slot_and_corners: (usize, [DVec3; 3]),

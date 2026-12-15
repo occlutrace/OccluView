@@ -1,7 +1,5 @@
-#![expect(
-    clippy::expect_used,
-    reason = "Test helpers call expect on known meshes, brush sessions and shadow locks."
-)]
+#![allow(clippy::float_cmp)]
+
 use std::thread;
 
 use glam::Vec3;

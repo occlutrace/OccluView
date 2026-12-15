@@ -3,7 +3,7 @@ use glam::DVec3;
 /// Tangential travel as a share of the shortest ring edge.
 pub const KNOT_TANGENT_SHARE: f64 = 0.5;
 
-/// Surface queries used to bound one dab against the local ring.
+/// Surface queries that bound one dab against the local ring.
 pub trait KnotSurface {
     /// Return the surface position of `vertex`.
     fn knot_position(&self, vertex: u32) -> DVec3;

@@ -140,7 +140,7 @@ fn publish_atomically(path: &Path, payload: &[u8]) -> Result<()> {
     )
 }
 
-fn wait_for_native_ack(path: &Path, kind: &[u8; 8], nonce: &str) -> bool {
+fn wait_for_native_ack(path: &Path, kind: [u8; 8], nonce: &str) -> bool {
     let deadline = Instant::now() + NATIVE_ACK_TIMEOUT;
     let max_ack_bytes = CAPABILITY_ACK.len().saturating_add(nonce.len());
     loop {
@@ -375,13 +375,15 @@ fn cleanup_orphaned_native_files(dir: &Path) {
     let mut entries = entries
         .filter_map(std::result::Result::ok)
         .collect::<Vec<_>>();
-    entries.sort_by_key(|entry| entry.path());
+    entries.sort_by_key(std::fs::DirEntry::path);
     if entries.is_empty() {
         return;
     }
-    let start = NEXT_ORPHAN_SCAN_START
-        .fetch_add(MAX_ORPHAN_FILES_SCANNED_PER_POLL as u64, Ordering::Relaxed)
-        as usize
+    let start = usize::try_from(
+        NEXT_ORPHAN_SCAN_START
+            .fetch_add(MAX_ORPHAN_FILES_SCANNED_PER_POLL as u64, Ordering::Relaxed),
+    )
+    .unwrap_or(usize::MAX)
         % entries.len();
     let scan_count = entries.len().min(MAX_ORPHAN_FILES_SCANNED_PER_POLL);
     let now = SystemTime::now();

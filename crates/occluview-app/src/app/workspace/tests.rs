@@ -152,7 +152,7 @@ fn shift_f6_cycles_focus_to_the_previous_scene() {
     }
     let third = app.workspace.scenes.last().expect("third scene").key;
 
-    let _output = ctx.run_ui(
+    ctx.run_ui(
         egui::RawInput {
             focused: true,
             events: vec![egui::Event::Key {
@@ -174,7 +174,8 @@ fn shift_f6_cycles_focus_to_the_previous_scene() {
             };
             app.route_pointer_input(ui.ctx(), &frame);
         },
-    );
+    )
+    .drop_without_applying_deltas();
 
     assert_eq!(app.workspace.input.active().scene, third);
 }

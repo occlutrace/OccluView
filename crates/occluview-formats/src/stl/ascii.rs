@@ -31,7 +31,9 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// Read an ASCII STL using `shading`; fails for the same reasons as [`read`].
+/// Read an ASCII STL using `shading`.
+/// # Errors
+/// Same as [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)

@@ -45,7 +45,7 @@ pub(super) struct Reading {
     pub correspondences: Vec<Hit>,
 }
 
-/// Read `probes` under `pose` against `target`; `trained(ordinal)` marks probes used to seat the pose.
+/// Read `probes` under `pose` against `target`; `trained(ordinal)` marks probes that seat the pose.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn read_pose<T: Target>(
     probes: &[Probe],

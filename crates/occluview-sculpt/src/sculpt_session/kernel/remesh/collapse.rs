@@ -451,8 +451,8 @@ impl SculptSession {
                 Some((tail_corners, at_last_origin, tail_groups)),
                 Some((removed_corners, at_removed_origin, _)),
             ) = (
-                read_slot(self, &predicted, &rewires, last),
-                read_slot(self, &predicted, &rewires, slot),
+                read_slot(self, &predicted, rewires, last),
+                read_slot(self, &predicted, rewires, slot),
             )
             else {
                 return None;

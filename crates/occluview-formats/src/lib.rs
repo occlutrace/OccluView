@@ -43,17 +43,6 @@ pub mod write;
 /// File extensions the v1 open surfaces accept: lowercase, without a leading dot.
 pub const V1_OPEN_EXTENSIONS: &[&str] = &["stl", "ply", "obj", "glb", "off"];
 
-/// Reads one mesh format from a complete byte buffer.
-pub trait FormatReader {
-    /// Static format name used in diagnostics.
-    fn format_name(&self) -> &'static str;
-
-    /// Decode `bytes` into a mesh.
-    /// # Errors
-    /// Returns [`FormatError`] when the bytes cannot be decoded as this format.
-    fn read(&self, bytes: &[u8]) -> Result<occluview_core::Mesh, FormatError>;
-}
-
 /// How a reader builds normals and whether it computes the principal frame.
 /// Point clouds keep authored normals and compute the principal frame under both variants.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -78,10 +67,6 @@ impl MeshShading {
     }
 }
 
-pub use dispatch::{
-    dispatch_by_extension, read_file, read_file_loaded, read_files, read_files_with_memory_budget,
-    LoadedMesh,
-};
 pub use error::FormatError;
 pub use glb_writer::write_textured_glb;
 pub use memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES;

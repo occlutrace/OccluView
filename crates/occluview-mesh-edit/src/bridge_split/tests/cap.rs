@@ -79,6 +79,7 @@ fn surface_cap_keeps_valid_loops_when_another_loop_is_unusable() {
 
 #[test]
 fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
+    const ALIAS_COLOR: [u8; 4] = [19, 81, 207, 255];
     let rings = [
         vec![
             [0.0, 0.0, 0.0],
@@ -119,7 +120,6 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
         indices,
         topology: MeshTopology::TriangleMesh,
     };
-    const ALIAS_COLOR: [u8; 4] = [19, 81, 207, 255];
     let alias = u32::try_from(mesh.vertices.len()).expect("small fixture");
     for position in [[0.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [-1.0, 1.0, 0.0]] {
         let mut vertex = EditVertex::at(position);

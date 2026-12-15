@@ -2,9 +2,10 @@
 //! shim that calls [`main_entry`].
 
 // Test setup failures must fail the test instead of passing through an early return.
-#![cfg_attr(test, expect(clippy::panic))]
 // Platform FFI code opts in with its own `allow(unsafe_code)` attribute.
 #![deny(unsafe_code)]
+// Tests compare exact floating-point fixtures and rendered values.
+#![cfg_attr(test, allow(clippy::float_cmp))]
 
 mod align;
 

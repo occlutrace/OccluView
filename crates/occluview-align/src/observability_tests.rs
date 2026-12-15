@@ -1,8 +1,4 @@
 //! Sensitivity and hidden-displacement tests on surfaces with known free directions.
-#![expect(
-    clippy::expect_used,
-    reason = "fixture setup aborts the test when a summary is missing"
-)]
 
 use glam::{DMat3, DQuat, DVec3};
 

@@ -281,7 +281,10 @@ fn close_holes_status_shows_a_fractional_rim_limit() {
         false,
         &LocaleManager::for_tests(),
     );
-    assert!(status.contains("12.5 mm limit"), "status was {status:?}");
+    assert!(
+        status.contains("\u{2068}12.5\u{2069} mm limit"),
+        "status was {status:?}"
+    );
 }
 
 #[test]

@@ -37,9 +37,9 @@ fn point_on_segment(point: Point2, a: Point2, b: Point2) -> bool {
     let ab = [b[0] - a[0], b[1] - a[1]];
     let ap = [point[0] - a[0], point[1] - a[1]];
     let cross = ab[0] * ap[1] - ab[1] * ap[0];
-    let scale = ab[0].abs().max(ab[1].abs()).max(1.0);
-    cross.abs() <= 1.0e-10 * scale * scale
-        && ap[0] * (point[0] - b[0]) + ap[1] * (point[1] - b[1]) <= 1.0e-10 * scale * scale
+    let scale = ab[0].abs().max(ab[1].abs());
+    let tolerance = 1.0e-10 * scale * scale;
+    cross.abs() <= tolerance && ap[0] * (point[0] - b[0]) + ap[1] * (point[1] - b[1]) <= tolerance
 }
 
 /// Whether two closed rims touch or cross; budget exhaustion counts as a crossing.
@@ -95,11 +95,17 @@ fn segments_intersect(a: Point2, b: Point2, c: Point2, d: Point2) -> bool {
     let ab_d = orientation(a, b, d);
     let cd_a = orientation(c, d, a);
     let cd_b = orientation(c, d, b);
+    let scale = (b[0] - a[0])
+        .abs()
+        .max((b[1] - a[1]).abs())
+        .max((d[0] - c[0]).abs())
+        .max((d[1] - c[1]).abs());
+    let tolerance = 1.0e-10 * scale * scale;
     (ab.signum() != ab_d.signum() && cd_a.signum() != cd_b.signum())
-        || (ab.abs() <= 1.0e-10 && point_on_segment(c, a, b))
-        || (ab_d.abs() <= 1.0e-10 && point_on_segment(d, a, b))
-        || (cd_a.abs() <= 1.0e-10 && point_on_segment(a, c, d))
-        || (cd_b.abs() <= 1.0e-10 && point_on_segment(b, c, d))
+        || (ab.abs() <= tolerance && point_on_segment(c, a, b))
+        || (ab_d.abs() <= tolerance && point_on_segment(d, a, b))
+        || (cd_a.abs() <= tolerance && point_on_segment(a, c, d))
+        || (cd_b.abs() <= tolerance && point_on_segment(b, c, d))
 }
 
 fn orientation(a: Point2, b: Point2, c: Point2) -> f64 {

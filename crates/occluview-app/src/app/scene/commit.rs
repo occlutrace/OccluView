@@ -40,10 +40,10 @@ pub(in crate::app) fn reconcile_scene_paths(
         .collect()
 }
 
-fn first_non_empty_path<'a>(
-    paths: &'a HashMap<SceneMeshId, PathBuf>,
+fn first_non_empty_path(
+    paths: &HashMap<SceneMeshId, PathBuf>,
     ids: [SceneMeshId; 2],
-) -> Option<&'a PathBuf> {
+) -> Option<&PathBuf> {
     ids.into_iter()
         .find_map(|id| paths.get(&id).filter(|path| !path.as_os_str().is_empty()))
 }

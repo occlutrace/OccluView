@@ -504,8 +504,7 @@ fn a_rejected_new_file_export_creates_nothing() {
     assert!(
         std::fs::read_dir(directory.path())
             .expect("read directory")
-            .filter_map(Result::ok)
-            .next()
+            .find_map(Result::ok)
             .is_none(),
         "a rejected export must leave no temporary behind"
     );

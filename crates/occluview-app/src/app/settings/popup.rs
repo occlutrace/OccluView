@@ -54,7 +54,7 @@ pub(in crate::app) fn show_settings_toolbar_toggle(
     )
 }
 
-/// Action chosen in the settings popup, applied by settings::actions.
+/// Action chosen in the settings popup, applied by `settings::actions`.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::app::settings) enum SettingsAction {
     SetRememberExportDir(bool),

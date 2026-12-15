@@ -249,6 +249,10 @@ impl SceneContext<'_> {
         update.consumed_pointer || panel_consumed
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the overlay paints the cut from the camera, viewport, section and color mapping"
+    )]
     fn paint_cut_overlay(
         &self,
         ui: &mut egui::Ui,

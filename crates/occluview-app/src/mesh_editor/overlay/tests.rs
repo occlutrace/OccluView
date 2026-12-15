@@ -1,8 +1,4 @@
-#![expect(clippy::float_cmp, reason = "tests compare live brush values")]
-#![expect(
-    clippy::expect_used,
-    reason = "test helpers unwrap rendered tree and layout queries"
-)]
+#![allow(clippy::float_cmp)]
 
 use eframe::egui;
 use glam::DVec2;

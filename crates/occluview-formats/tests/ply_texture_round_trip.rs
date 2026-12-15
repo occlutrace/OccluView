@@ -3,9 +3,9 @@
 #![allow(clippy::expect_used)]
 
 use occluview_core::{Mesh, MeshTexture, Vertex};
+use occluview_formats::dispatch::dispatch_by_extension;
 use occluview_formats::{
-    dispatch_by_extension, write_mesh_to_new_file, write_textured_glb, MeshWriteFormat,
-    MeshWriteOptions,
+    write_mesh_to_new_file, write_textured_glb, MeshWriteFormat, MeshWriteOptions,
 };
 
 fn entries(directory: &std::path::Path) -> std::io::Result<Vec<String>> {

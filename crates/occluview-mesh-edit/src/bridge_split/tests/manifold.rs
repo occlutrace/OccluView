@@ -300,14 +300,14 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
                 .then_some([first, second])
         })
         .expect("the clipper emits a horizontal inner-rim segment at +kerf/2");
-    let plane_z = (inner_segment[0][2] + inner_segment[1][2]) * 0.5;
+    let plane_z = inner_segment[0][2].midpoint(inner_segment[1][2]);
     assert!((plane_z - 0.025).abs() <= 1.0e-6);
     let tangent_start = u32::try_from(source.vertices.len()).expect("small fixture");
     for position in [
         inner_segment[0],
         inner_segment[1],
         [
-            (inner_segment[0][0] + inner_segment[1][0]) * 0.5,
+            inner_segment[0][0].midpoint(inner_segment[1][0]),
             0.0,
             plane_z,
         ],

@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used)] // Fixtures and widget lookups use expect on known values.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 

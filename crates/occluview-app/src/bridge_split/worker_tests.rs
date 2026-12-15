@@ -72,16 +72,11 @@ fn worker_coalesces_newest_request_with_one_active_and_one_queued_slot() {
     assert_eq!(started_rx.recv_timeout(Duration::from_secs(1)), Ok((7, 1)));
 
     assert!(release_tx.send(()).is_ok());
-    let first_result = poll_worker_until(&mut worker);
-    assert_eq!(first_result.len(), 1);
-    assert_eq!(
-        (
-            first_result[0].guard.session_id,
-            first_result[0].guard.generation
-        ),
-        (7, 1)
-    );
     assert_eq!(started_rx.recv_timeout(Duration::from_secs(1)), Ok((7, 3)));
+    assert!(
+        worker.poll().is_empty(),
+        "a superseded active result must not be delivered"
+    );
 
     assert!(release_tx.send(()).is_ok());
     let second_result = poll_worker_until(&mut worker);

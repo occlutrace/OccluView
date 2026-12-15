@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used)] // Fixtures unwrap fixed meshes and a freshly created channel.
-
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;

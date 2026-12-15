@@ -23,7 +23,7 @@ use crate::ShellError;
 use super::render::prepared_scene_sources;
 use super::PreviewSceneState;
 
-/// Vertical field of view used to frame a new preview scene, in radians.
+/// Vertical field of view for framing a new preview scene, in radians.
 const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
 
 impl PreviewSceneState {
@@ -249,9 +249,8 @@ f 1 2 3
             .expect("system clock after the Unix epoch")
             .as_nanos();
         let file = std::env::temp_dir().join(format!("occluview-missing-{stamp}-scan.stl"));
-        let error = match PreviewSceneState::from_file(&file) {
-            Ok(_) => panic!("a missing file must fail"),
-            Err(error) => error,
+        let Err(error) = PreviewSceneState::from_file(&file) else {
+            panic!("a missing file must fail");
         };
         let message = error.to_string();
         assert!(
@@ -301,9 +300,8 @@ f 1 2 3
         let loaded = PreviewSceneState::from_file(&file);
 
         let _ = std::fs::remove_file(&file);
-        let error = match loaded {
-            Ok(_) => panic!("a preview input over the cap must fail"),
-            Err(error) => error,
+        let Err(error) = loaded else {
+            panic!("a preview input over the cap must fail");
         };
         let message = error.to_string();
         assert!(message.contains("preview input too large"), "{message}");
@@ -329,9 +327,8 @@ f 1 2 3
         let loaded = PreviewSceneState::from_file(&directory);
 
         let _ = std::fs::remove_dir(&directory);
-        let error = match loaded {
-            Ok(_) => panic!("a directory preview input must fail"),
-            Err(error) => error,
+        let Err(error) = loaded else {
+            panic!("a directory preview input must fail");
         };
         assert!(
             error

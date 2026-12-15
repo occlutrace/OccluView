@@ -35,6 +35,10 @@ fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
         .offscreen_available());
 
     let ctx = egui::Context::default();
+    for _ in 0..3 {
+        ctx.run_ui(egui::RawInput::default(), |_| {})
+            .drop_without_applying_deltas();
+    }
     for frame in 0..3 {
         app.workspace.scenes[0].render.invalidation.request_redraw();
         assert!(

@@ -40,7 +40,7 @@ fn default_manifest_schema() -> u32 {
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "windows-x86_64";
 
-/// Manifest platform key for a Linux x86_64 build.
+/// Manifest platform key for a Linux `x86_64` build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
 
@@ -58,7 +58,7 @@ pub const PLATFORM: &str = "unsupported";
 
 const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
 
-const ARTIFACT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+const ARTIFACT_TIMEOUT: Duration = Duration::from_mins(30);
 
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 

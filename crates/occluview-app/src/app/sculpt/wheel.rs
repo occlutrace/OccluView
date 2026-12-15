@@ -51,10 +51,6 @@ pub(super) fn apply_sculpt_wheel_settings(
     true
 }
 
-#[expect(
-    clippy::float_cmp,
-    reason = "Wheel zero is a protocol sentinel; any nonzero sub-notch travel accumulates."
-)]
 fn collect_sculpt_wheel_notches(
     ctx: &egui::Context,
     scene_key: SceneKey,

@@ -34,6 +34,7 @@ fn binary_list_indices_reject_negative_and_fractional_values() {
 
 #[test]
 fn binary_list_counts_reject_negative_values() {
+    const FACE_ROW_BYTES: usize = 1 + 3 * 4;
     let original = colored_triangle_le();
     let header_end = original
         .windows(b"end_header\n".len())
@@ -46,7 +47,6 @@ fn binary_list_counts_reject_negative_values() {
     let mut bytes = header.into_bytes();
     bytes.extend_from_slice(&original[header_end..]);
     // The face row is the last 13 bytes: one count byte plus three u32 indices.
-    const FACE_ROW_BYTES: usize = 1 + 3 * 4;
     let face_count_at = bytes.len() - FACE_ROW_BYTES;
     assert_eq!(
         bytes[face_count_at], 3,

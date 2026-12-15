@@ -103,7 +103,7 @@ fn history_layer_index(
 }
 
 fn mark_restored_scene_unsaved(document: &mut DocumentState, current: &Scene, restored: &Scene) {
-    let restored_ids: BTreeSet<_> = restored.meshes().iter().map(|entry| entry.id()).collect();
+    let restored_ids: BTreeSet<_> = restored.meshes().iter().map(SceneMesh::id).collect();
     document
         .unsaved_edit_layer_ids
         .retain(|id| restored_ids.contains(id));

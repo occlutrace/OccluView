@@ -109,9 +109,7 @@ impl OrthoProjector {
         if !eye.is_finite() {
             return None;
         }
-        let Some((right, up, forward)) = super::camera::view_basis(camera) else {
-            return None;
-        };
+        let (right, up, forward) = super::camera::view_basis(camera)?;
         let half_height = camera.orthographic_height * 0.5;
         let half_width = half_height * (width / height);
         if !half_height.is_finite()

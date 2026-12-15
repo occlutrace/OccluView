@@ -86,11 +86,11 @@ fn confirm_source_units(
         ) {
             continue;
         }
-        let mut updated = entry.clone();
-        if !updated.confirm_import_units(interpretation) {
+        let mut confirmed = entry.clone();
+        if !confirmed.confirm_import_units(interpretation) {
             return false;
         }
-        updates.push((index, updated));
+        updates.push((index, confirmed));
     }
     let Some(token) =
         document

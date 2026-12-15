@@ -91,6 +91,10 @@ fn camera(eye_z: f32) -> GpuCamera {
     GpuCamera::new(view, proj, Vec3::new(-0.3, 0.4, 1.0).normalize(), eye)
 }
 
+#[expect(
+    clippy::large_types_passed_by_value,
+    reason = "the prepared scene source takes ownership of the uniform"
+)]
 fn prepared(offscreen: &Offscreen, mesh: &Mesh, uniform: GpuMeshUniform) -> PreparedScene {
     offscreen.prepare_scene(&[PreparedSceneSource {
         mesh,

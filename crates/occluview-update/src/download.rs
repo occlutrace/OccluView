@@ -14,7 +14,8 @@ use super::{
 };
 
 /// Fetch and verify the manifest; `Ok(None)` when current or newer.
-/// # Errors: [`UpdateError`] when fetch, signature, schema or version check fails.
+/// # Errors
+/// [`UpdateError`] when fetch, signature, schema or version check fails.
 pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>, UpdateError> {
     check_with(
         MANIFEST_URL,
@@ -25,7 +26,8 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
 }
 
 /// Fetch and verify a manifest from explicit URLs and keys.
-/// # Errors: same as [`check_for_update`].
+/// # Errors
+/// Same as [`check_for_update`].
 pub fn check_with(
     manifest_url: &str,
     manifest_sig_url: &str,
@@ -66,7 +68,8 @@ pub fn check_with(
 }
 
 /// Download and verify the installer into `dest_dir` with [`UPDATE_PUBKEYS`].
-/// # Errors: see [`download_with`].
+/// # Errors
+/// See [`download_with`].
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -76,7 +79,8 @@ pub fn download_update(
 }
 
 /// Download and verify the installer with explicit keys; `progress` gets `(downloaded, announced_total)`.
-/// # Errors: missing asset, unsafe directory, bad name, HTTP, oversized body, IO, hash or signature.
+/// # Errors
+/// Missing asset, unsafe directory, bad name, HTTP, oversized body, IO, hash or signature.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],

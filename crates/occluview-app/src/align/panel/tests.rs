@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "Headless UI fixtures fail when a control or AccessKit node is missing."
-)]
-
 use eframe::egui;
 use glam::Vec3;
 

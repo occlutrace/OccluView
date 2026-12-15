@@ -21,7 +21,7 @@ pub struct SceneDrawEntry<'a> {
     pub texture: Option<&'a GpuTexture>,
 }
 
-/// Mesh and display state used to upload one layer of a prepared scene.
+/// Mesh and display state for uploading one layer of a prepared scene.
 pub struct PreparedSceneSource<'a> {
     /// Geometry uploaded for this layer.
     pub mesh: &'a Mesh,

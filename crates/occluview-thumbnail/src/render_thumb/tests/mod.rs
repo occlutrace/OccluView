@@ -33,6 +33,24 @@ mod robustness;
 // Render deadline for the large fixtures; timeout behavior has dedicated tests.
 const LARGE_FIXTURE_RENDER_TIMEOUT: Duration = Duration::from_secs(30);
 
+fn render_file_worker_with_private_gate(
+    path: &Path,
+    spec: ThumbnailSpec,
+    timeout: Duration,
+) -> ThumbnailAttempt {
+    let gate = concurrency::ThumbnailJobGate::new(1);
+    let permit = gate
+        .acquire_timeout(Duration::from_secs(1))
+        .expect("private gate permit");
+    let request = ThumbnailRenderRequest::new(timeout);
+    let path = path.to_path_buf();
+    let outcome =
+        run_thumbnail_job_with_permit(permit, request.response_deadline(), move |progress| {
+            file::render_file_thumbnail_worker_for_tests(path, spec, request, progress);
+        });
+    thumbnail_attempt_for_worker_outcome(outcome, request, "file")
+}
+
 fn spec_256() -> ThumbnailSpec {
     ThumbnailSpec {
         size_px: 256,

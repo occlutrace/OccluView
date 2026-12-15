@@ -1,4 +1,7 @@
-//! Pack the signed contact field into an `Rgba8Unorm` texture as little-endian `f32` bytes, not colors.
+//! Pack the signed contact field into an `Rgba8Unorm` texture as little-endian `f32` bytes.
+//!
+//! The vertex shader decodes each texel with `textureLoad` and interpolates the scalar across
+//! the triangle; packed bytes must never be filtered or interpolated as color channels.
 
 /// Unmeasured or unused texel value, in millimeters; beyond every paint gate.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;

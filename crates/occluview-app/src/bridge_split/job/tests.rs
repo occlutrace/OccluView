@@ -18,6 +18,14 @@ fn isolated_scheduler() -> Arc<BridgeSplitScheduler> {
     Arc::new(BridgeSplitScheduler::default())
 }
 
+struct ActiveCounter(Arc<AtomicUsize>);
+
+impl Drop for ActiveCounter {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 fn test_input(session_id: u64, generation: u64, entry: &SceneMesh) -> BridgeSplitJobInput {
     BridgeSplitJobInput {
         mesh: Arc::clone(&entry.mesh),
@@ -48,12 +56,6 @@ fn controlled_worker(
     let compute = move |input: BridgeSplitJobInput| {
         let now_active = active.fetch_add(1, Ordering::SeqCst) + 1;
         maximum.fetch_max(now_active, Ordering::SeqCst);
-        struct ActiveCounter(Arc<AtomicUsize>);
-        impl Drop for ActiveCounter {
-            fn drop(&mut self) {
-                self.0.fetch_sub(1, Ordering::SeqCst);
-            }
-        }
         let _counter = ActiveCounter(Arc::clone(&active));
         let _ = started.send((input.guard.session_id, input.guard.generation, now_active));
         if let Ok(receiver) = release.lock() {
@@ -65,6 +67,10 @@ fn controlled_worker(
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one test exercises admission caps, queueing and completion ordering"
+)]
 fn process_admission_caps_jobs_and_keeps_only_latest_pending_per_worker() {
     let timeout = Duration::from_secs(5);
     let scheduler = isolated_scheduler();
@@ -210,11 +216,7 @@ fn canceled_compute_keeps_its_slot_while_replacement_uses_the_second() {
         first_started.map(|(session, generation, _)| (session, generation)),
         Ok((10, 1))
     );
-    assert_eq!(
-        replacement_started
-            .map(|(session, generation, running)| { (session, generation, running) }),
-        Ok((11, 1, 2))
-    );
+    assert_eq!(replacement_started, Ok((11, 1, 2)));
     assert_eq!(active_slots, 2);
     assert!(replacement_woke);
     assert_eq!(
@@ -306,11 +308,7 @@ fn dropping_worker_releases_pending_input_but_keeps_active_slot_until_return() {
     assert_eq!(active_mesh_count_before_drop, 2);
     assert_eq!(active_mesh_count_after_drop, 2);
     assert!(replacement_waited);
-    assert_eq!(
-        replacement_started
-            .map(|(session, generation, running)| { (session, generation, running) }),
-        Ok((34, 1, 2))
-    );
+    assert_eq!(replacement_started, Ok((34, 1, 2)));
     assert!(maximum.load(Ordering::SeqCst) <= MAX_ACTIVE_BRIDGE_JOBS);
 }
 

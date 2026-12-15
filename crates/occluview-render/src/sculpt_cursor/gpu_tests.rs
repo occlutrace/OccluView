@@ -1,4 +1,4 @@
-//! GPU parity test for the brush falloff against occluview_geometry::stamp_weight.
+//! GPU parity test for the brush falloff against `occluview_geometry::stamp_weight`.
 
 use std::borrow::Cow;
 use std::mem::size_of;

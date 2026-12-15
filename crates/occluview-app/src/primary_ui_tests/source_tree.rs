@@ -131,15 +131,15 @@ fn the_privacy_guard_flags_planted_paths_and_case_numbers() {
         };
         write(
             "machine.rs",
-            "const ROOT: &str = \"/home/zer0ltrnce/occluview\";\n",
+            "const ROOT: &str = \"/home/example/occluview\";\n",
         )?;
         write(
             "scratch.rs",
-            "const OUT: &str = \"/tmp/nerfio-1101/overlay.png\";\n",
+            "const OUT: &str = \"/tmp/session-1/overlay.png\";\n",
         )?;
         write(
             "patient.rs",
-            "const SCAN: &str = \"upper_jaw_pretreatment_#148438659.stl\";\n",
+            "const SCAN: &str = \"upper_jaw_pretreatment_#123456789.stl\";\n",
         )?;
         write(
             "clean.rs",

@@ -1,5 +1,6 @@
 use super::*;
 use occluview_core::{MeshTexture, Vertex};
+use std::fmt::Write as _;
 
 #[test]
 fn case_number_in_a_texture_filename_is_preserved() {
@@ -47,12 +48,12 @@ fn obj_file_refuses_unrepresented_used_material_properties() {
         )
         .expect("MTL");
         assert!(
-            crate::read_file(&path).is_err(),
+            crate::dispatch::read_file(&path).is_err(),
             "silently discarded {properties}"
         );
     }
     std::fs::write(directory.path().join("scan.mtl"), "newmtl unused\nmap_Kd -s 9 unused.png\nnewmtl used\nmap_Kd -s 1 1 1 -o 0 0 0 -t 0 -mm 0 1 scan.png\nKd 1 1 1\nd 1\nTr 0\n").expect("identity MTL");
-    let mesh = crate::read_file(&path).expect("identity appearance");
+    let mesh = crate::dispatch::read_file(&path).expect("identity appearance");
     assert!(mesh.texture().is_some());
 }
 
@@ -71,7 +72,7 @@ fn unnamed_obj_faces_keep_legacy_companions_after_an_unused_material_switch() {
         b"v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\nusemtl unused\n",
     )
     .expect("OBJ");
-    assert!(crate::read_file(&path)
+    assert!(crate::dispatch::read_file(&path)
         .expect("unnamed faces")
         .texture()
         .is_some());
@@ -173,7 +174,7 @@ fn a_bom_prefixed_obj_loads_its_named_companion() {
         v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 1\nvt 1 1\nvt 0 0\nf 1/1 2/2 3/3\n";
     let path = directory.path().join("scan.obj");
     std::fs::write(&path, bytes).expect("OBJ");
-    let mesh = crate::read_file(&path).expect("valid BOM OBJ");
+    let mesh = crate::dispatch::read_file(&path).expect("valid BOM OBJ");
     assert_eq!(mesh.triangle_count(), 1);
     assert_eq!(
         mesh.texture().expect("named companion").rgba,
@@ -192,7 +193,7 @@ fn a_bom_prefixed_ply_loads_its_named_companion() {
         0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n3 0 1 2\n";
     let path = directory.path().join("scan.ply");
     std::fs::write(&path, bytes).expect("PLY");
-    let mesh = crate::read_file(&path).expect("valid BOM PLY");
+    let mesh = crate::dispatch::read_file(&path).expect("valid BOM PLY");
     assert_eq!(mesh.triangle_count(), 1);
     assert_eq!(
         mesh.texture().expect("named companion").rgba,
@@ -513,7 +514,7 @@ fn material_library_lookups_stop_after_the_cap() {
     .expect("MTL");
     let mut within_cap = String::new();
     for index in 0..MAX_MATERIAL_LIBRARIES - 1 {
-        within_cap.push_str(&format!("mtllib missing{index}.mtl\n"));
+        let _ = writeln!(within_cap, "mtllib missing{index}.mtl");
     }
     within_cap.push_str("mtllib cap.mtl\n");
     assert!(
@@ -524,7 +525,7 @@ fn material_library_lookups_stop_after_the_cap() {
     );
     let mut past_cap = String::new();
     for index in 0..MAX_MATERIAL_LIBRARIES {
-        past_cap.push_str(&format!("mtllib missing{index}.mtl\n"));
+        let _ = writeln!(past_cap, "mtllib missing{index}.mtl");
     }
     past_cap.push_str("mtllib cap.mtl\n");
     assert!(

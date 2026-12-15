@@ -278,7 +278,7 @@ mod byte_order_mark {
             occluview_formats::probe::probe(None, &bytes).is_err(),
             "OBJ has no magic signature"
         );
-        let mesh = occluview_formats::dispatch_by_extension("obj", &bytes)
+        let mesh = occluview_formats::dispatch::dispatch_by_extension("obj", &bytes)
             .expect("a BOM-prefixed OBJ by extension");
         assert_eq!(mesh.triangle_count(), 1);
     }
@@ -292,7 +292,7 @@ mod byte_order_mark {
             0.0f32, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0,
         ];
         occluview_core::test_support::append_binary_stl_triangle(&mut bytes, &triangle);
-        let mesh = occluview_formats::dispatch_by_extension("stl", &bytes)
+        let mesh = occluview_formats::dispatch::dispatch_by_extension("stl", &bytes)
             .expect("a BOM-prefixed binary STL");
         assert_eq!(mesh.triangle_count(), 1);
     }
@@ -435,7 +435,7 @@ mod seeded_round_trips {
             )
             .expect("MTL file");
             std::fs::write(directory.path().join("atlas.png"), png).expect("PNG file");
-            let restored = occluview_formats::read_file(&obj_path).expect("textured OBJ");
+            let restored = occluview_formats::dispatch::read_file(&obj_path).expect("textured OBJ");
             assert_eq!(restored.texture().expect("OBJ atlas").rgba, rgba);
             assert_eq!(restored.vertices().len(), source.vertices().len());
             for (actual, expected) in restored.vertices().iter().zip(source.vertices()) {

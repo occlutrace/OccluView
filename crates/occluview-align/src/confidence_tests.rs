@@ -3,6 +3,8 @@
 use super::*;
 use crate::{CandidateEvidence, CandidateId, RefinementTermination, Rigid, SeedOrigin};
 
+type ClauseCase = (fn(&mut AlignmentCandidate), EvidenceReason, Confidence);
+
 fn clause_fixture() -> AlignmentCandidate {
     AlignmentCandidate {
         id: CandidateId {
@@ -169,7 +171,7 @@ fn a_degenerate_information_metric_is_ambiguous() {
 
 #[test]
 fn each_failed_clause_records_its_evidence_reason() {
-    let cases: [(fn(&mut AlignmentCandidate), EvidenceReason, Confidence); 8] = [
+    let cases: [ClauseCase; 8] = [
         (
             |c| c.evidence.overlap_smaller = Metric::Measured(0.19),
             EvidenceReason::InsufficientSupport,

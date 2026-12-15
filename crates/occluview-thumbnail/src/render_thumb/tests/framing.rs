@@ -1,3 +1,5 @@
+#![allow(clippy::float_cmp)]
+
 use glam::{Vec3, Vec4};
 use occluview_core::{Aabb, Camera, Mesh, MeshTexture, Vertex, DEFAULT_UNTEXTURED_MESH_TINT};
 use occluview_render::camera_view_matrix;
@@ -144,7 +146,7 @@ fn the_thumbnail_loader_keeps_the_normals_the_file_wrote() {
     }
     let mesh = load_thumbnail_mesh_from_bytes(Some("stl"), &bytes).expect("a strip is a mesh");
 
-    for (triangle, vertices) in mesh.vertices().chunks_exact(3).enumerate() {
+    for (triangle, vertices) in mesh.vertices().as_chunks::<3>().0.iter().enumerate() {
         let expected = if triangle % 2 == 0 {
             [0.0, 1.0, 0.0]
         } else {

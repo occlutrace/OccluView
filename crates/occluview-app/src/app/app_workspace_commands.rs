@@ -78,7 +78,7 @@ impl OccluViewApp {
     }
 
     /// Apply queued workspace commands in order after a render-preference change
-    /// invalidates every scene; a command dialog runs only RetryGraphics, dropping others.
+    /// invalidates every scene; a command dialog runs only `RetryGraphics`, dropping others.
     pub(super) fn apply_workspace_commands(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.ui.render_preferences_changed) {
             for scene in &mut self.workspace.scenes {

@@ -277,6 +277,10 @@ fn a_busy_hold_is_released_when_the_job_body_panics() {
 #[test]
 fn a_panicking_worker_latches_a_failure_and_stops_looking_busy() {
     let worker = ContactWorker::spawn_panicking();
+    assert!(
+        worker.submit(make_job(&worker, 0, -0.1)).is_some(),
+        "the job reaches the panicking worker"
+    );
 
     assert!(
         worker.wait_for_output(Duration::from_secs(10)),
@@ -395,6 +399,12 @@ fn a_generation_bump_discards_in_flight_work() {
         "a bumped job must not publish a completion"
     );
     let _ = worker.submit(make_job(&worker, 2, -0.1));
+    assert_eq!(
+        started_rx.recv_timeout(Duration::from_secs(5)),
+        Ok(()),
+        "the following job must reach its execution gate"
+    );
+    assert!(release_tx.send(()).is_ok());
     let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
     assert_eq!(completion.keys, job_keys(2, false));
 }

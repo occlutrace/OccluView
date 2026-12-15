@@ -12,8 +12,8 @@ pub use control::{
     BuildOutcome, CancelFlag, GeometryControl, GeometryCounters, GeometryLimits, GeometryMemory,
     GeometryStop, QueryOutcome,
 };
-pub use index::{SurfaceHit, SurfaceIndex, SurfaceQueryHint, SurfaceQueryScratch};
+pub use index::{
+    feature_voxel_key, FeaturePoint, SurfaceHit, SurfaceIndex, SurfaceQueryHint,
+    SurfaceQueryScratch, SurfaceSample, FEATURE_VOXEL_MM,
+};
 pub use soup::Soup;
-
-#[doc(hidden)]
-pub use index::{feature_voxel_key, FeaturePoint, SurfaceSample, FEATURE_VOXEL_MM};

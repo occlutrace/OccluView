@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used)] // Test fixtures use expect on known values.
-
 use eframe::egui;
 
 use crate::app::app_test_support::{named_scene, test_app};

@@ -36,6 +36,8 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 
 impl Renderer {
     /// Create a renderer on an owned device and queue; `target_format` must match the color attachment.
+    /// # Errors
+    /// [`RenderError`] when a pipeline, layout or uniform buffer cannot be created.
     pub fn with_device(
         device: wgpu::Device,
         queue: wgpu::Queue,
@@ -45,6 +47,8 @@ impl Renderer {
     }
 
     /// Create a renderer on a shared device and queue; installs the device-wide error handlers that [`Renderer::new_peer`] shares.
+    /// # Errors
+    /// [`RenderError`] when a pipeline, layout or uniform buffer cannot be created.
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -54,6 +58,8 @@ impl Renderer {
     }
 
     /// Create a renderer with an explicit sample count (0 means 1) matching eframe's draw pass; installs the device-wide error handlers shared by [`Renderer::new_peer`].
+    /// # Errors
+    /// [`RenderError`] when a pipeline, layout or uniform buffer cannot be created.
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
@@ -200,6 +206,8 @@ impl Renderer {
     }
 
     /// Create a sibling viewport renderer on the same device, queue and fault latch; errors when the device is faulted.
+    /// # Errors
+    /// [`RenderError::Surface`] when the shared device is faulted or pipeline resources cannot be created.
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(
@@ -323,6 +331,7 @@ struct PipelineResources {
     cap_pipeline_layout: wgpu::PipelineLayout,
 }
 
+#[expect(clippy::struct_field_names, reason = "one field per render pipeline")]
 struct RendererPipelines {
     triangle_pipeline: wgpu::RenderPipeline,
     point_pipeline: wgpu::RenderPipeline,

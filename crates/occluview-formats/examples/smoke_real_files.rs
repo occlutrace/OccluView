@@ -8,7 +8,7 @@
     clippy::doc_markdown
 )]
 
-use occluview_formats::dispatch_by_extension;
+use occluview_formats::dispatch::dispatch_by_extension;
 use std::path::Path;
 use std::process::ExitCode;
 

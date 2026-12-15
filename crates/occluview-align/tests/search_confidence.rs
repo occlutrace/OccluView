@@ -1,5 +1,4 @@
 //! A physically scaled scan stays below `Probable` confidence.
-#![expect(clippy::unwrap_used, reason = "a failed search fails the test")]
 mod support;
 
 use occluview_align::{

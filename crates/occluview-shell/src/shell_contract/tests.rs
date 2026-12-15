@@ -407,7 +407,7 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
         .filter_map(|node| node.attribute("Key"))
         .filter_map(|key| key.strip_prefix("Software\\Classes\\MeshFile."))
         .filter_map(|class| class.strip_suffix("\\DefaultIcon"))
-        .map(|class| class.to_ascii_lowercase())
+        .map(str::to_ascii_lowercase)
         .collect();
     let declared: BTreeSet<String> = DEDICATED_FILE_ICON_EXTENSIONS
         .iter()

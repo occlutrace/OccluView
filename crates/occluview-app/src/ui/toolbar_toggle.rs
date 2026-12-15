@@ -153,19 +153,21 @@ mod tests {
             )),
             ..Default::default()
         };
-        let _ = ctx.run_ui(input(), |ui| {
+        ctx.run_ui(input(), |ui| {
             let response = toolbar_toggle(
                 ui,
                 ToolbarToggle::new(AppIcon::Ruler, "Label", true, false, "tooltip"),
             );
             response.request_focus();
-        });
-        let output = ctx.run_ui(input(), |ui| {
+        })
+        .drop_without_applying_deltas();
+        let mut output = ctx.run_ui(input(), |ui| {
             toolbar_toggle(
                 ui,
                 ToolbarToggle::new(AppIcon::Ruler, "Label", true, false, "tooltip"),
             );
         });
+        output.textures_delta.clear();
         let accent = ThemeTokens::from_context(&ctx).accent();
         assert!(
             output.shapes.iter().any(|clipped| match &clipped.shape {

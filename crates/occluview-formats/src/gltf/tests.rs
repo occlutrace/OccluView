@@ -435,7 +435,7 @@ fn applies_node_matrix_transform_through_hierarchy() {
 fn applies_node_trs_transform_and_normalizes_normals() {
     let transform = transformed_triangle_glb(
         serde_json::json!([
-            {"mesh": 0, "translation": [10, 20, 30], "rotation": [0, 0, 0.70710677, 0.70710677], "scale": [2, 3, 4]}
+            {"mesh": 0, "translation": [10, 20, 30], "rotation": [0, 0, 0.707_106_77, 0.707_106_77], "scale": [2, 3, 4]}
         ]),
         [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0],
         [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0],

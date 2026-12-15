@@ -380,7 +380,7 @@ fn mesh_payload_bytes(mesh: &Mesh) -> u64 {
 fn private_scan_mesh() -> Mesh {
     let path = std::env::var_os("OCCLUVIEW_SCULPT_PERF_SCAN")
         .expect("set OCCLUVIEW_SCULPT_PERF_SCAN to a local scan path");
-    occluview_formats::read_file(std::path::Path::new(&path)).expect("read perf scan")
+    occluview_formats::dispatch::read_file(std::path::Path::new(&path)).expect("read perf scan")
 }
 
 fn assert_local_delta_budget(

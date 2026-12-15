@@ -245,12 +245,18 @@ mod tests {
     #[test]
     fn status_message_expires_after_four_seconds() {
         let ctx = egui::Context::default();
-        let mut scene_ui = SceneUiState::default();
-        scene_ui.status_message = Some("saved".to_owned());
+        let mut scene_ui = SceneUiState {
+            status_message: Some("saved".to_owned()),
+            ..SceneUiState::default()
+        };
         scene_ui.expire_status_message(&ctx);
         assert!(scene_ui.status_message_since.is_some());
 
-        scene_ui.status_message_since = Some(Instant::now() - Duration::from_secs(5));
+        scene_ui.status_message_since = Some(
+            Instant::now()
+                .checked_sub(Duration::from_secs(5))
+                .expect("the test clock is after the Unix epoch"),
+        );
         scene_ui.expire_status_message(&ctx);
 
         assert!(scene_ui.status_message.is_none());

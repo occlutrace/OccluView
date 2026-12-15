@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "catalog test helpers expect the English source and parsed fixtures"
-)]
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};

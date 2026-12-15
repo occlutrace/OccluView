@@ -31,10 +31,10 @@ pub(super) const CAPABILITY_PROBE: [u8; REQUEST_HEADER_BYTES] =
     [b'O', b'C', b'V', b'Q', 0, 0, 0, 0, 0, 0, 0, 0];
 
 /// Reply to a path-free capability probe; the probe is never queued.
-pub(super) const CAPABILITY_ACK: &[u8; 8] = b"OCVA\x01\x00\x01\x00";
+pub(super) const CAPABILITY_ACK: [u8; 8] = *b"OCVA\x01\x00\x01\x00";
 
 /// Reply to a native-path request after it has been parsed and queued.
-pub(super) const OPEN_REQUEST_ACK: &[u8; 8] = b"OCVA\x01\x00\x02\x00";
+pub(super) const OPEN_REQUEST_ACK: [u8; 8] = *b"OCVA\x01\x00\x02\x00";
 
 const FALLBACK_ACK_MAGIC: &[u8; 4] = b"OCFA";
 
@@ -193,7 +193,7 @@ pub(super) fn is_native_request(bytes: &[u8]) -> bool {
         )
 }
 
-pub(super) fn serialize_fallback_ack(kind: &[u8; 8], nonce: &str) -> Vec<u8> {
+pub(super) fn serialize_fallback_ack(kind: [u8; 8], nonce: &str) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(FALLBACK_ACK_HEADER_BYTES + nonce.len());
     bytes.extend_from_slice(FALLBACK_ACK_MAGIC);
     bytes.extend_from_slice(&kind[4..]);
@@ -201,11 +201,11 @@ pub(super) fn serialize_fallback_ack(kind: &[u8; 8], nonce: &str) -> Vec<u8> {
     bytes
 }
 
-pub(super) fn is_fallback_ack(bytes: &[u8], kind: &[u8; 8], nonce: &str) -> bool {
+pub(super) fn is_fallback_ack(bytes: &[u8], kind: [u8; 8], nonce: &str) -> bool {
     bytes.len() == FALLBACK_ACK_HEADER_BYTES + nonce.len()
         && bytes.starts_with(FALLBACK_ACK_MAGIC)
-        && &bytes[4..FALLBACK_ACK_HEADER_BYTES] == &kind[4..]
-        && &bytes[FALLBACK_ACK_HEADER_BYTES..] == nonce.as_bytes()
+        && bytes.get(4..FALLBACK_ACK_HEADER_BYTES) == Some(&kind[4..])
+        && bytes.get(FALLBACK_ACK_HEADER_BYTES..) == Some(nonce.as_bytes())
 }
 
 pub(super) fn parse_request(bytes: &[u8]) -> Result<OpenRequest> {
@@ -410,6 +410,10 @@ fn validate_native_path(path: &std::path::Path) -> Result<()> {
     validate_request_text(&text, "path")
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "unsupported targets return an error from this codec helper"
+)]
 fn native_path_codec_tag() -> Result<u8> {
     #[cfg(unix)]
     {
@@ -425,6 +429,10 @@ fn native_path_codec_tag() -> Result<u8> {
     }
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "unsupported targets return an error from this codec helper"
+)]
 fn encode_native_path(path: &std::path::Path) -> Result<Vec<u8>> {
     #[cfg(unix)]
     {
@@ -446,6 +454,10 @@ fn encode_native_path(path: &std::path::Path) -> Result<Vec<u8>> {
     }
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Windows branch can overflow and unsupported targets return an error"
+)]
 fn native_path_encoded_len(path: &std::path::Path) -> Result<usize> {
     #[cfg(unix)]
     {
@@ -466,6 +478,10 @@ fn native_path_encoded_len(path: &std::path::Path) -> Result<usize> {
     }
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "unsupported targets return an error from this codec helper"
+)]
 fn decode_native_path(bytes: &[u8]) -> Result<PathBuf> {
     #[cfg(unix)]
     {

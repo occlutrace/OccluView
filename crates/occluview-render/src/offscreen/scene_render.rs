@@ -38,6 +38,7 @@ impl Offscreen {
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     #[allow(
         clippy::unused_async,
+        clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
     pub async fn render_scene_with_deadline(
@@ -130,6 +131,7 @@ impl Offscreen {
     #[allow(
         clippy::too_many_lines,
         clippy::unused_async,
+        clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
     pub async fn render_prepared_scene_with_clip_with_deadline(
@@ -217,6 +219,7 @@ impl Offscreen {
     #[allow(
         clippy::too_many_lines,
         clippy::unused_async,
+        clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
     pub async fn render_prepared_viewport_with_overlay_with_deadline(
@@ -289,6 +292,7 @@ impl Offscreen {
     #[allow(
         clippy::too_many_lines,
         clippy::unused_async,
+        clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
     pub async fn render_prepared_viewport_with_clip_and_overlay_with_deadline(

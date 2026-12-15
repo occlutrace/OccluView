@@ -53,8 +53,10 @@ fn frame_occlusal_ignores_a_non_finite_bbox() {
 
 #[test]
 fn frame_occlusal_rejects_a_non_finite_fovy() {
-    let mut camera = Camera::default();
-    camera.target = Vec3::new(1.0, 2.0, 3.0);
+    let camera = Camera {
+        target: Vec3::new(1.0, 2.0, 3.0),
+        ..Camera::default()
+    };
     let unchanged = camera;
 
     assert_eq!(camera.frame_occlusal(cube_bbox(), f32::NAN), unchanged);
@@ -67,8 +69,10 @@ fn frame_occlusal_rejects_a_non_finite_fovy() {
 #[test]
 fn frame_occlusal_leaves_a_custom_camera_unchanged_when_the_bbox_radius_overflows() {
     let bbox = Aabb::from_min_max(Vec3::splat(-1.0e38), Vec3::splat(1.0e38));
-    let mut camera = Camera::default();
-    camera.target = Vec3::new(1.0, 2.0, 3.0);
+    let camera = Camera {
+        target: Vec3::new(1.0, 2.0, 3.0),
+        ..Camera::default()
+    };
     let unchanged = camera;
 
     let framed = camera.frame_occlusal(bbox, 45.0_f32.to_radians());

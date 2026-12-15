@@ -71,7 +71,7 @@ fn a_scene_export_rejects_mixed_triangle_and_point_cloud_layers() -> Result<()> 
 }
 
 #[test]
-fn merging_point_cloud_layers_keeps_a_point_cloud_with_every_vertex() -> Result<()> {
+fn merging_point_cloud_layers_keeps_a_point_cloud_with_every_vertex() {
     let mesh = Mesh::point_cloud(Some("points".to_owned()), vec![v(1.0, 0.0, 0.0)]);
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(mesh.clone()));
@@ -93,7 +93,6 @@ fn merging_point_cloud_layers_keeps_a_point_cloud_with_every_vertex() -> Result<
         ),
         "the posed point must keep its transformed position"
     );
-    Ok(())
 }
 
 #[test]

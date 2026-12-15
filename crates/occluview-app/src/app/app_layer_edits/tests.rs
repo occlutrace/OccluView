@@ -190,11 +190,7 @@ fn apply_batch(
 }
 
 /// Triangulated `cols`x`rows` quad grid on a gentle paraboloid.
-#[expect(
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::expect_used
-)]
+#[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 fn grid_mesh(cols: usize, rows: usize) -> Mesh {
     let mut vertices = Vec::with_capacity((cols + 1) * (rows + 1));
     for y in 0..=rows {
@@ -227,7 +223,7 @@ fn scene_with_mesh(mesh: Mesh) -> Scene {
 
 /// Expand a mesh into STL-style soup: three fresh vertices per triangle.
 /// Separate must weld it back to the true island count before splitting.
-#[expect(clippy::cast_possible_truncation, clippy::expect_used)]
+#[expect(clippy::cast_possible_truncation)]
 fn explode_mesh_to_soup(mesh: &Mesh) -> Mesh {
     let mut vertices = Vec::with_capacity(mesh.indices().len());
     let mut indices = Vec::with_capacity(mesh.indices().len());

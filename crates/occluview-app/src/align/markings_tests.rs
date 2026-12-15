@@ -10,6 +10,11 @@ use super::{AlignSide, AutomaticKeep, MarkedMesh, Markings, MaskCommand, MaskIde
 
 const SUBJECT: u64 = 7;
 
+fn excluded_count(mask: &[u8]) -> usize {
+    mask.iter()
+        .fold(0, |count, &slot| count + usize::from(slot == EXCLUDED))
+}
+
 fn on(vertex_count: usize) -> MaskIdentity {
     MaskIdentity {
         geometry: SUBJECT,
@@ -193,7 +198,7 @@ fn mark_automatic_keeps_the_discs_and_marks_out_the_rest() {
     assert_eq!(outcome.vertex_count, 24 * 24);
     assert_eq!(
         outcome.marked,
-        mask.iter().filter(|slot| **slot == EXCLUDED).count(),
+        excluded_count(mask.as_slice()),
         "the reported marked count disagrees with the mask"
     );
 }
@@ -515,7 +520,7 @@ fn inverting_the_mask_clears_marks_and_marks_the_rest() {
     let before = markings
         .mask_for(AlignSide::Moving, handle.identity())
         .expect("the dab leaves a mask");
-    let marked_before = before.iter().filter(|slot| **slot == EXCLUDED).count();
+    let marked_before = excluded_count(&before);
     assert!(marked_before > 0, "the fixture needs marked vertices");
 
     let outcome = markings
@@ -535,10 +540,7 @@ fn inverting_the_mask_clears_marks_and_marks_the_rest() {
     let after = markings
         .mask_for(AlignSide::Moving, handle.identity())
         .expect("the inverted mask stays resident");
-    assert_eq!(
-        after.iter().filter(|slot| **slot == EXCLUDED).count(),
-        outcome.marked
-    );
+    assert_eq!(excluded_count(&after), outcome.marked);
     for (old, new) in before.iter().zip(after.iter()) {
         assert_ne!(*old, *new, "a vertex kept its mask byte across inversion");
     }
@@ -622,7 +624,7 @@ fn a_dab_on_a_new_geometry_starts_from_a_clean_mask() {
         .mask_for(AlignSide::Moving, new_geometry.identity())
         .expect("the new geometry keeps a mask");
     assert_eq!(
-        mask.iter().filter(|slot| **slot == EXCLUDED).count(),
+        excluded_count(mask.as_slice()),
         second,
         "the new geometry inherited marks from the previous geometry's mask"
     );

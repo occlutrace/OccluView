@@ -63,7 +63,7 @@ impl LoadCoordinator {
         }
     }
 
-    /// Drop requests for the old scene lifetime and move its later Appends to `new_key`.
+    /// Drop requests for the prior scene lifetime and move its later Appends to `new_key`.
     pub(in crate::app) fn advance_scene_lifetime_after_replace(
         &mut self,
         old_key: SceneKey,
@@ -202,7 +202,7 @@ impl LoadCoordinator {
         }
     }
 
-    /// Drop work for scenes no longer in `live_keys`; an active load keeps its slot until it returns.
+    /// Drop work for scenes absent from `live_keys`; an active load keeps its slot until it returns.
     pub(in crate::app) fn reap_retired(&mut self, live_keys: &[SceneKey]) {
         self.queued
             .retain(|request| live_keys.contains(&request.scene_key));

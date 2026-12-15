@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used)]
-
 use std::sync::Arc;
 
 use eframe::egui;

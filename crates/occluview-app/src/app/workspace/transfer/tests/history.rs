@@ -185,10 +185,6 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one transfer, edit, undo and redo sequence"
-)]
 fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     let (mut app, source, layer_id, original_mesh) = app_with_layer();
     let destination = move_to_new_scene(&mut app, source, layer_id);
@@ -326,16 +322,16 @@ fn edit_checkpoint_in_source_scene_blocks_linked_undo_from_destination() {
         .navigate_workspace_history(destination, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(
-        top_step_kind(&app, source, HistoryDirection::Undo),
-        HistoryStepKind::Transfer
-    );
     assert!(app
         .workspace
         .history
         .borrow_mut()
         .cancel_edit_checkpoint(checkpoint)
         .is_some());
+    assert_eq!(
+        top_step_kind(&app, source, HistoryDirection::Undo),
+        HistoryStepKind::Transfer
+    );
 }
 
 #[test]

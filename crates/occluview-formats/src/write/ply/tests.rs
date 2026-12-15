@@ -354,7 +354,6 @@ fn ply_header_omits_payloads_the_options_exclude() {
         include_vertex_colors: false,
         include_uvs: false,
         include_texture: false,
-        ..MeshWriteOptions::default()
     };
     let mut bytes = Vec::new();
     let written = crate::write::write_mesh(

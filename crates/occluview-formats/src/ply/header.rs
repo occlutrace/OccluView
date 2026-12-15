@@ -76,14 +76,14 @@ impl FromStr for ScalarType {
 pub enum Property {
     /// A single value.
     Scalar {
-        /// Name used to route the value, such as `x` or `red`.
+        /// Name routing the value, such as `x` or `red`.
         name: String,
         /// Declared type of the value.
         ty: ScalarType,
     },
     /// A length-prefixed sequence of values.
     List {
-        /// Name used to route the values.
+        /// Name routing the values.
         name: String,
         /// Type of the leading element count.
         count_ty: ScalarType,

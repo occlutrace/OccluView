@@ -306,7 +306,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         let handle = texture(&ctx, AppIcon::Close, 20.0, egui::Color32::BLACK);
-        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             paint(
                 ui.painter(),
                 egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(24.0, 20.0)),
@@ -314,6 +314,7 @@ mod tests {
                 egui::Color32::BLACK,
             );
         });
+        output.textures_delta.clear();
         let mesh = ctx
             .tessellate(output.shapes, output.pixels_per_point)
             .into_iter()
@@ -354,11 +355,11 @@ mod tests {
                 max_y - min_y
             );
             assert!(
-                ((min_x + max_x) / 2.0 - 22.0).abs() <= 0.01,
+                ((min_x.midpoint(max_x) - 22.0).abs() <= 0.01),
                 "glyph must stay centered horizontally"
             );
             assert!(
-                ((min_y + max_y) / 2.0 - 30.0).abs() <= 0.01,
+                ((min_y.midpoint(max_y) - 30.0).abs() <= 0.01),
                 "glyph must stay centered vertically"
             );
         }

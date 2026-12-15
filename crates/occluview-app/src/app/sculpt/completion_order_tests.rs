@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "Fixture helpers call expect on known workers."
-)]
-
 use std::time::{Duration, Instant};
 
 use crate::app::OccluViewApp;

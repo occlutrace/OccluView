@@ -19,6 +19,7 @@ impl Offscreen {
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
         clippy::unused_async,
+        clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
     pub async fn render_with_deadline(
@@ -77,6 +78,7 @@ impl Offscreen {
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
         clippy::unused_async,
+        clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
     pub async fn render_clipped_with_deadline(
@@ -171,6 +173,7 @@ impl Offscreen {
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
         clippy::unused_async,
+        clippy::unused_async_trait_impl,
         clippy::too_many_lines,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]

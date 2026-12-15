@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "Tests expect live scenes and scene lookups."
-)]
-
 use std::sync::Arc;
 
 use glam::{Affine3A, DQuat, DVec3};

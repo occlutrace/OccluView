@@ -55,7 +55,7 @@ fn structural_apply() -> LayerContextApply {
     }
 }
 
-/// Route one layer request to its executor; a busy bridge split refuses all but EditMesh and a busy sculpt refuses selection, hole, normal and repair edits.
+/// Route one layer request to its executor; a busy bridge split refuses all but `EditMesh` and a busy sculpt refuses selection, hole, normal and repair edits.
 pub(super) fn apply_layer_context_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -233,7 +233,7 @@ fn with_undoable_note(
     }
 }
 
-/// Outcome of one resolved layer edit consumed by commit_layer_edit.
+/// Outcome of one resolved layer edit consumed by `commit_layer_edit`.
 enum LayerEditResolution {
     Applied {
         changed: bool,

@@ -290,7 +290,7 @@ fn disconnected_decoder_releases_slot_with_loader_error() {
         panic!("a disconnected decoder should return a decoded error");
     };
     assert_eq!(
-        decoded.result.as_ref().err().map(|error| error.to_string()),
+        decoded.result.as_ref().err().map(ToString::to_string),
         Some("scene loader stopped before returning a result".to_owned())
     );
     assert!(!coordinator.is_busy());

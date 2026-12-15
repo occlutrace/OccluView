@@ -240,7 +240,7 @@ impl<'de> DeserializeSeed<'de> for FieldKeySeed {
 
 struct FieldKeyVisitor;
 
-impl<'de> Visitor<'de> for FieldKeyVisitor {
+impl Visitor<'_> for FieldKeyVisitor {
     type Value = FieldKey;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -305,18 +305,19 @@ fn field_schema(object: ObjectKind, field: Field) -> Schema {
         (ObjectKind::Root, Field::Textures) => Schema::Sequence(SequenceKind::Texture),
         (ObjectKind::Root, Field::Samplers) => Schema::Sequence(SequenceKind::Sampler),
         (ObjectKind::Root, Field::Asset) => Schema::Object(ObjectKind::Asset),
-        (ObjectKind::Scene, Field::Nodes) => Schema::Sequence(SequenceKind::Usize),
-        (ObjectKind::Node, Field::Children) => Schema::Sequence(SequenceKind::Usize),
-        (ObjectKind::Node, Field::Name) | (ObjectKind::Mesh, Field::Name) => Schema::String,
+        (ObjectKind::Scene, Field::Nodes) | (ObjectKind::Node, Field::Children) => {
+            Schema::Sequence(SequenceKind::Usize)
+        }
+        (ObjectKind::Node | ObjectKind::Mesh, Field::Name)
+        | (ObjectKind::Accessor, Field::Type)
+        | (ObjectKind::Asset, Field::Version | Field::Generator)
+        | (ObjectKind::Buffer | ObjectKind::Image, Field::Uri)
+        | (ObjectKind::Image, Field::MimeType) => Schema::String,
         (ObjectKind::Node, Field::Matrix) => Schema::Sequence(SequenceKind::F32),
         (ObjectKind::Mesh, Field::Primitives) => Schema::Sequence(SequenceKind::Primitive),
         (ObjectKind::Primitive, Field::Targets) => Schema::Sequence(SequenceKind::Value),
         (ObjectKind::Primitive, Field::Attributes) => Schema::Object(ObjectKind::Attributes),
         (ObjectKind::Accessor, Field::Sparse) => Schema::Value,
-        (ObjectKind::Accessor, Field::Type) | (ObjectKind::Asset, Field::Version) => Schema::String,
-        (ObjectKind::Asset, Field::Generator) => Schema::String,
-        (ObjectKind::Buffer, Field::Uri) | (ObjectKind::Image, Field::Uri) => Schema::String,
-        (ObjectKind::Image, Field::MimeType) => Schema::String,
         _ => Schema::Ignore,
     }
 }

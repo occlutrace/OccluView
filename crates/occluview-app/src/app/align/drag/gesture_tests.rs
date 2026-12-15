@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "drag test fixtures expect the live scene and its layers"
-)]
-
 use std::sync::Arc;
 
 use eframe::egui;
@@ -492,6 +487,10 @@ fn an_automatically_tab_press_does_not_open_a_hand_drag() {
 /// The frame reports one final modifier state; only raw event order records a
 /// mid-frame Ctrl change.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one test steps through the raw event order across two frames"
+)]
 fn modifier_changes_keep_raw_move_order_across_frames() {
     let DragFixture {
         mut app,

@@ -40,9 +40,11 @@ fn ensure_test_runtime_dir() {
 
 #[cfg(unix)]
 pub(crate) fn refuse_symlinked_runtime_dir(dir: &Path) {
-    if std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
-        panic!("{dir:?} is a symlink; refusing to use it as the test runtime dir");
-    }
+    assert!(
+        !std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.file_type().is_symlink()),
+        "{} is a symlink; refusing to use it as the test runtime dir",
+        dir.display()
+    );
 }
 
 /// Create `dir` with mode `0o700` from the start.
@@ -59,13 +61,17 @@ pub(crate) fn create_private_runtime_dir(dir: &Path) {
     }
     let metadata = std::fs::symlink_metadata(dir)
         .unwrap_or_else(|error| panic!("read test runtime dir metadata: {error}"));
-    if !metadata.is_dir() {
-        panic!("{dir:?} exists and is not a directory");
-    }
     let mode = metadata.permissions().mode() & 0o777;
-    if mode != 0o700 {
-        panic!("{dir:?} has mode {mode:o}, refusing to use it as the test runtime dir");
-    }
+    assert!(
+        metadata.is_dir(),
+        "{} exists and is not a directory",
+        dir.display()
+    );
+    assert!(
+        mode == 0o700,
+        "{} has mode {mode:o}, refusing to use it as the test runtime dir",
+        dir.display()
+    );
 }
 
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {

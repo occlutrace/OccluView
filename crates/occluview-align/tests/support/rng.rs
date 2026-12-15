@@ -1,4 +1,4 @@
-//! Seeded SplitMix64 state and noise specification for registration tests.
+//! Seeded `SplitMix64` state and noise specification for registration tests.
 
 /// Gaussian vertex displacement: standard deviation, seed, optional correlation length.
 #[derive(Clone, Copy, Debug)]
@@ -11,7 +11,7 @@ pub struct NoiseSpec {
     pub correlation_mm: Option<f64>,
 }
 
-/// SplitMix64 stream state; `uniform` is bit-identical across platforms.
+/// `SplitMix64` stream state; `uniform` is bit-identical across platforms.
 pub struct Rng(pub u64);
 
 impl Rng {

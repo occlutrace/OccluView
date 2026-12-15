@@ -73,6 +73,10 @@ fn revision_change_alone_publishes_a_header_with_empty_floats() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one test covers every record kind rebasing onto the mark"
+)]
 fn slice_rebases_each_record_kind_onto_the_mark() {
     let mut journal = TopoJournal {
         base_verts: 3,

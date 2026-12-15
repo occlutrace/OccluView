@@ -12,7 +12,7 @@ use crate::{
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
 const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 
-/// Slice camera framing used to map panel pixels to section millimetres.
+/// Slice camera framing for mapping panel pixels to section millimetres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceCam {
     pub(crate) focus: Vec3,

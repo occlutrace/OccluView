@@ -454,6 +454,9 @@ fn an_ended_search_returns_what_it_has() {
     let result = search_alignment(&request, &expired, &SearchControl::default()).unwrap();
     metrics::assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Deadline);
+    assert!(result.candidates[0]
+        .reasons
+        .contains(&EvidenceReason::BudgetExhausted));
     assert!(result
         .candidates
         .iter()
@@ -465,6 +468,9 @@ fn an_ended_search_returns_what_it_has() {
     let result = search_alignment(&request, &SearchSettings::default(), &control).unwrap();
     metrics::assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Cancelled);
+    assert!(result.candidates[0]
+        .reasons
+        .contains(&EvidenceReason::BudgetExhausted));
     assert!(result
         .candidates
         .iter()

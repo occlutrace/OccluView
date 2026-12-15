@@ -14,6 +14,10 @@ use super::test_support::{
 };
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one test checks logging across the viewport press gate states"
+)]
 fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<()> {
     let diagnostics = DiagnosticCapture::default();
     let subscriber = tracing_subscriber::registry().with(diagnostics.clone());

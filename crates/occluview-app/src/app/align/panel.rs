@@ -201,7 +201,7 @@ impl SceneContext<'_> {
         self.tools.align.status = Some(named);
     }
 
-    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and the old fit is dropped.
+    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and the prior fit is dropped.
     pub(super) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();

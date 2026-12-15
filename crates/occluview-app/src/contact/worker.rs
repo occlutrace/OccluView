@@ -158,7 +158,18 @@ impl ContactWorker {
             thread::Builder::new()
                 .name("occluview-contacts-panic-test".into())
                 .spawn(move || {
-                    run_guarded(&failed, || panic!("a contact job body panicked"));
+                    run_guarded(&failed, || {
+                        let mut state = queue.state.lock().expect("contact queue lock");
+                        while state.jobs.is_empty() && !state.shutdown {
+                            state = queue.wake.wait(state).expect("contact queue wait");
+                        }
+                        if state.shutdown {
+                            return;
+                        }
+                        state.jobs.pop_front();
+                        drop(state);
+                        panic!("a contact job body panicked");
+                    });
                     signal_waiters(&queue);
                 })
         })
@@ -210,7 +221,7 @@ impl ContactWorker {
             self.clear_completions();
             return next;
         };
-        cancel_running(&running);
+        cancel_running(running.as_ref());
         state.jobs.clear();
         let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         drop(running);
@@ -244,12 +255,11 @@ impl ContactWorker {
         if self.has_failed() {
             return false;
         }
-        let queued = match self.queue.state.lock() {
-            Ok(state) => !state.jobs.is_empty(),
-            Err(_) => {
-                mark_failed(&self.failed, "contact queue lock poisoned");
-                return false;
-            }
+        let queued = if let Ok(state) = self.queue.state.lock() {
+            !state.jobs.is_empty()
+        } else {
+            mark_failed(&self.failed, "contact queue lock poisoned");
+            return false;
         };
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
@@ -277,7 +287,7 @@ impl ContactWorker {
             return None;
         };
         // Queue lock first, as in the worker; it makes replace and cancel atomic.
-        cancel_running(&running);
+        cancel_running(running.as_ref());
         let request_id = self.request_sequence.fetch_add(1, Ordering::SeqCst) + 1;
         job.request_id = request_id;
         state.jobs.clear();
@@ -310,7 +320,7 @@ impl Drop for ContactWorker {
     fn drop(&mut self) {
         if let Ok(mut state) = self.queue.state.lock() {
             if let Ok(running) = self.running.lock() {
-                cancel_running(&running);
+                cancel_running(running.as_ref());
             } else {
                 mark_failed(&self.failed, "contact running-job lock poisoned");
             }
@@ -319,7 +329,7 @@ impl Drop for ContactWorker {
         } else {
             mark_failed(&self.failed, "contact queue lock poisoned");
             if let Ok(running) = self.running.lock() {
-                cancel_running(&running);
+                cancel_running(running.as_ref());
             }
         }
         self.queue.wake.notify_all();
@@ -363,6 +373,10 @@ fn run_worker(
     run_worker_with_hooks(queue, completions, running, busy, failed, || {}, || {});
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the worker runner takes the queue, hooks, and test observation channels"
+)]
 fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
     queue: &Arc<JobQueue>,
     completions: &Arc<Mutex<Vec<ContactCompletion>>>,
@@ -434,7 +448,7 @@ fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
 }
 
 /// Cancel the token if registered; callers hold the running-token lock.
-fn cancel_running(running: &Option<CancelFlag>) {
+fn cancel_running(running: Option<&CancelFlag>) {
     if let Some(flag) = running {
         flag.cancel();
     }

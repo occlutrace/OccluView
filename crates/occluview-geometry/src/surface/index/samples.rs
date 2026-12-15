@@ -7,27 +7,28 @@ use crate::surface::control::GeometryStop;
 
 /// Triangle centroid with unit normal and component index.
 #[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
 pub struct SurfaceSample {
+    /// Triangle centroid, in millimeters.
     pub point: DVec3,
+    /// Unit triangle normal.
     pub normal: DVec3,
+    /// Connected-component index of the triangle.
     pub component: usize,
 }
 
 /// Mean position and normalized normal of the samples in one feature voxel.
 #[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
 pub struct FeaturePoint {
+    /// Mean sample position in the voxel, in millimeters.
     pub position: DVec3,
+    /// Normalized mean normal of the voxel samples.
     pub normal: DVec3,
 }
 
 /// Edge length of one feature-cloud voxel in millimeters.
-#[doc(hidden)]
 pub const FEATURE_VOXEL_MM: f64 = 0.7;
 
 /// Voxel key of `point`; `None` if non-finite or |floored voxel index| >= 1,000,000.
-#[doc(hidden)]
 #[allow(clippy::cast_possible_truncation)]
 pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
     let coordinate = |value: f64| {
@@ -62,7 +63,6 @@ impl SurfaceIndex {
 
     /// Area-weighted feature-voxel samples, at most 4096; empty below 10,000 triangles or failure.
     #[allow(clippy::cast_precision_loss)]
-    #[doc(hidden)]
     pub fn feature_cloud(&self) -> Vec<FeaturePoint> {
         const SAMPLE_COUNT: usize = 30_000;
         if self.corners.len() < 10_000 {
@@ -138,7 +138,6 @@ impl SurfaceIndex {
 
     /// At most `budget` samples ordered by slot; a zero budget returns none.
     #[must_use]
-    #[doc(hidden)]
     pub fn representative_samples(&self, budget: usize) -> Vec<SurfaceSample> {
         if budget == 0 || self.corners.is_empty() {
             return Vec::new();

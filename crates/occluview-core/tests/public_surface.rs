@@ -1,4 +1,5 @@
 //! Black-box tests for the crate's public surface.
+#![allow(clippy::float_cmp)]
 
 use glam::Vec3;
 

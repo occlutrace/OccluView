@@ -328,6 +328,16 @@ pub(super) struct FileThumbnailCacheKeys {
 }
 
 #[cfg(test)]
+pub(super) fn render_file_thumbnail_worker_for_tests(
+    path: PathBuf,
+    spec: ThumbnailSpec,
+    request: ThumbnailRenderRequest,
+    progress: std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
+) {
+    render_file_thumbnail_worker(path, spec, request, progress);
+}
+
+#[cfg(test)]
 pub(super) fn render_file_thumbnail_job(
     path: PathBuf,
     metadata: ThumbnailFileMetadata,

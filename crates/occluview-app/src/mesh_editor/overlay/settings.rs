@@ -99,7 +99,7 @@ fn radius_for_share(tip: SculptTip, share: f32) -> f32 {
 pub(crate) fn sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey) -> f32 {
     ctx.data(|data| data.get_temp::<f32>(sculpt_radius_share_id(scene_key)))
         .filter(|share| share.is_finite())
-        .map_or_else(|| default_radius_share(), |share| share.clamp(0.0, 1.0))
+        .map_or_else(default_radius_share, |share| share.clamp(0.0, 1.0))
 }
 
 pub(crate) fn set_sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey, share: f32) {

@@ -110,19 +110,19 @@ impl FaceSelectionSet {
     #[cfg(test)]
     pub(super) fn clear_layer(&mut self, layer_id: Option<SceneMeshId>) -> bool {
         self.layer_entry_mut(layer_id)
-            .is_some_and(|selection| selection.clear_selection())
+            .is_some_and(FaceSelectionState::clear_selection)
     }
 
     #[cfg(test)]
     pub(super) fn select_all_layer(&mut self, layer_id: Option<SceneMeshId>) -> bool {
         self.layer_entry_mut(layer_id)
-            .is_some_and(|selection| selection.select_all())
+            .is_some_and(FaceSelectionState::select_all)
     }
 
     #[cfg(test)]
     pub(super) fn invert_layer(&mut self, layer_id: Option<SceneMeshId>) -> bool {
         self.layer_entry_mut(layer_id)
-            .is_some_and(|selection| selection.invert_selection())
+            .is_some_and(FaceSelectionState::invert_selection)
     }
 
     /// Select every face of every selectable layer; true when any mark changed.

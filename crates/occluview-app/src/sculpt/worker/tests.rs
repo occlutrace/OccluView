@@ -1,10 +1,5 @@
 //! White-box tests for the sculpt command queue and worker.
-#![expect(
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::panic,
-    reason = "Worker fixtures call expect on known values, compare exact dose times and panic when a delta never arrives."
-)]
+#![expect(clippy::float_cmp, reason = "tests compare exact dose times")]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, RwLock};
@@ -665,7 +660,11 @@ fn a_rejected_face_update_leaves_pick_indices_unchanged() {
         live_index_count: before.1.len(),
         face_updates: vec![SculptFaceUpdate {
             triangle: 0,
-            indices: [0, 1, before.0.len() as u32],
+            indices: [
+                0,
+                1,
+                u32::try_from(before.0.len()).expect("fixture index fits u32"),
+            ],
         }],
         dirty_triangles: Vec::new(),
     });
@@ -687,7 +686,7 @@ fn a_face_update_past_live_indices_is_rejected_before_publication() {
         base_index_count: before.1.len(),
         live_index_count: before.1.len(),
         face_updates: vec![SculptFaceUpdate {
-            triangle: (before.1.len() / 3) as u32,
+            triangle: u32::try_from(before.1.len() / 3).expect("fixture triangle fits u32"),
             indices: [0, 1, 2],
         }],
         dirty_triangles: Vec::new(),

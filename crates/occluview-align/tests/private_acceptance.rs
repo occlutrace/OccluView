@@ -514,7 +514,7 @@ impl TempDir {
             };
             match fs::create_dir(&candidate) {
                 Ok(()) => return Self(candidate),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => panic!("cannot create a private fixture directory: {error}"),
             }
         }

@@ -47,9 +47,11 @@ fn pending_stream_is_consumed_only_by_explicit_lazy_load() {
 
 #[test]
 fn take_pending_stream_returns_owned_extension_and_keeps_metadata() {
-    let mut source = DeferredSource::<u8>::default();
-    source.pending_stream = Some(11_u8);
-    source.extension = Some("obj".to_string());
+    let mut source = DeferredSource::<u8> {
+        pending_stream: Some(11_u8),
+        extension: Some("obj".to_string()),
+        ..Default::default()
+    };
 
     let (stream, extension, _) = source.take_pending_stream().expect("staged stream");
 

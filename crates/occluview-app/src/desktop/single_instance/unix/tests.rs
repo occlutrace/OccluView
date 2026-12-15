@@ -35,7 +35,7 @@ fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
     assert!(client.shutdown(Shutdown::Write).is_ok());
     let mut response = [0u8; CAPABILITY_ACK.len()];
     assert!(client.read_exact(&mut response).is_ok());
-    assert_eq!(&response, CAPABILITY_ACK);
+    assert_eq!(&response, &CAPABILITY_ACK);
     assert!(matches!(handler.join(), Ok(Ok(true))));
     assert!(
         receiver.try_recv().is_err(),
@@ -88,7 +88,7 @@ fn native_socket_ack_follows_queue_delivery() {
     );
     let mut response = [0u8; OPEN_REQUEST_ACK.len()];
     assert!(client.read_exact(&mut response).is_ok());
-    assert_eq!(&response, OPEN_REQUEST_ACK);
+    assert_eq!(&response, &OPEN_REQUEST_ACK);
     assert!(matches!(handler.join(), Ok(Ok(true))));
 }
 
@@ -271,7 +271,7 @@ fn listener_socket_and_directory_are_owner_only() {
     let path = dir.join(SOCKET_NAME);
     let listener = bind_listener_at(&path);
     assert!(listener.is_ok(), "socket bind failed");
-    let Ok(_listener) = listener else {
+    let Ok(listener) = listener else {
         panic!("socket bind failed");
     };
     let dir_mode = std::fs::metadata(&dir).map(|meta| meta.permissions().mode() & 0o777);
@@ -286,7 +286,7 @@ fn listener_socket_and_directory_are_owner_only() {
         Some(0o600),
         "the socket must be owner-only"
     );
-    drop(_listener);
+    drop(listener);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -336,7 +336,7 @@ fn socket_request_write_times_out_instead_of_blocking() {
     assert!(std::fs::create_dir_all(&socket_dir).is_ok());
     let listener = UnixListener::bind(socket_dir.join(SOCKET_NAME));
     assert!(listener.is_ok(), "socket bind failed: {listener:?}");
-    let _listener = listener.expect("socket bind failed");
+    let listener = listener.expect("socket bind failed");
     let previous = std::env::var_os("XDG_RUNTIME_DIR");
     std::env::set_var("XDG_RUNTIME_DIR", &base);
 
@@ -349,19 +349,19 @@ fn socket_request_write_times_out_instead_of_blocking() {
         let result = send_socket_open_request(&request);
         let _ = sender.send(result.map_err(|error| error.to_string()));
     });
-    let received = receiver.recv_timeout(Duration::from_secs(7));
+    let reply = receiver.recv_timeout(SOCKET_WRITE_TIMEOUT * 3);
     match previous {
         Some(value) => std::env::set_var("XDG_RUNTIME_DIR", value),
         None => std::env::remove_var("XDG_RUNTIME_DIR"),
     }
-    let result = received.expect("the socket write must return before the timeout");
+    let result = reply.expect("the socket write must return before the timeout");
     let error = result.expect_err("an undrained socket must fail the write");
     assert!(
         error.contains("writing single-instance socket request"),
         "unexpected error: {error}"
     );
     let _ = worker.join();
-    drop(_listener);
+    drop(listener);
     let _ = std::fs::remove_dir_all(&base);
 }
 

@@ -102,7 +102,7 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
         return NativeSocketOutcome::Unconfirmed;
     }
     let mut response = [0u8; OPEN_REQUEST_ACK.len()];
-    if stream.read_exact(&mut response).is_ok() && &response == OPEN_REQUEST_ACK {
+    if stream.read_exact(&mut response).is_ok() && response == OPEN_REQUEST_ACK {
         NativeSocketOutcome::Accepted
     } else {
         NativeSocketOutcome::Unconfirmed
@@ -124,7 +124,7 @@ fn probe_socket(path: &Path) -> bool {
         return false;
     }
     let mut response = [0u8; CAPABILITY_ACK.len()];
-    stream.read_exact(&mut response).is_ok() && &response == CAPABILITY_ACK
+    stream.read_exact(&mut response).is_ok() && response == CAPABILITY_ACK
 }
 
 fn xdg_runtime_dir_from(value: Option<PathBuf>) -> Option<PathBuf> {
@@ -205,7 +205,7 @@ fn handle_socket_open_request(
         ));
     }
     if is_capability_probe(&bytes) {
-        stream.write_all(CAPABILITY_ACK)?;
+        stream.write_all(&CAPABILITY_ACK)?;
         return Ok(true);
     }
     let native_request = is_native_request(&bytes);
@@ -219,7 +219,7 @@ fn handle_socket_open_request(
     }
     super::request_open_handoff_repaint(repaint_ctx);
     if native_request {
-        stream.write_all(OPEN_REQUEST_ACK)?;
+        stream.write_all(&OPEN_REQUEST_ACK)?;
     }
     Ok(true)
 }

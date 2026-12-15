@@ -2,11 +2,7 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(
     test,
-    expect(
-        clippy::unwrap_used,
-        clippy::float_cmp,
-        reason = "unit tests unwrap fixture setup and compare exact values"
-    )
+    expect(clippy::float_cmp, reason = "unit tests compare exact values")
 )]
 
 mod confidence;

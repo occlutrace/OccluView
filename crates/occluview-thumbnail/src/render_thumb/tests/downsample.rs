@@ -28,6 +28,6 @@ fn non_divisible_sizes_and_upscale_return_source_pixels() {
 
 #[test]
 fn fully_transparent_source_downscales_to_zero_without_dividing_by_zero() {
-    let out = rendering::downsample_rgba_alpha_weighted(&vec![0_u8; 4 * 4 * 4], 4, 1);
+    let out = rendering::downsample_rgba_alpha_weighted(&[0_u8; 4 * 4 * 4], 4, 1);
     assert_eq!(out, vec![0_u8; 4]);
 }

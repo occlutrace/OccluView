@@ -301,16 +301,20 @@ fn italian_and_brazilian_markings_dropped_names_the_painting() {
 #[test]
 fn italian_and_brazilian_selection_split_count_names_parts() {
     let fields = [("parts", "261"), ("layer", "L")];
-    let italian = Catalog::build("it")
-        .expect("it catalog builds")
-        .format("select-splits", Some(&args(&fields)))
-        .expect("message is present");
+    let italian = strip_bidi_isolation(
+        Catalog::build("it")
+            .expect("it catalog builds")
+            .format("select-splits", Some(&args(&fields)))
+            .expect("message is present"),
+    );
     assert!(italian.contains("in 261 parti"), "{italian}");
     assert!(!italian.contains("261 —"), "{italian}");
-    let brazilian = Catalog::build("pt-BR")
-        .expect("pt-BR catalog builds")
-        .format("select-splits", Some(&args(&fields)))
-        .expect("message is present");
+    let brazilian = strip_bidi_isolation(
+        Catalog::build("pt-BR")
+            .expect("pt-BR catalog builds")
+            .format("select-splits", Some(&args(&fields)))
+            .expect("message is present"),
+    );
     assert!(brazilian.contains("em 261 partes"), "{brazilian}");
     assert!(!brazilian.contains("261 —"), "{brazilian}");
 }

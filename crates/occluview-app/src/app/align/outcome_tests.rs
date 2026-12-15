@@ -1,9 +1,4 @@
 //! Outcome application and fit invalidation, using synthetic meshes.
-#![expect(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "Test fixtures expect and unwrap live scene and result lookups."
-)]
 
 use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 use occluview_align::{

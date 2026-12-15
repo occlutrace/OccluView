@@ -372,6 +372,10 @@ impl SculptWorker {
     }
 
     /// Read the hit triangle, point and normal; `Busy` while a lock is held, `Unavailable` when poisoned.
+    #[expect(
+        clippy::many_single_char_names,
+        reason = "a, b, c are the three triangle corners and v, w are barycentric weights"
+    )]
     pub(crate) fn pick_local_surface(
         &self,
         origin: Vec3,

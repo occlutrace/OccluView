@@ -22,7 +22,7 @@ pub const BBOX_FRAME_FILL: f32 = 0.7;
 /// Largest orthographic view height in millimeters; zoom clamps to it.
 const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
 
-/// Projection model used to render the camera.
+/// Projection model for rendering the camera.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraProjection {
     /// Parallel projection sized by `orthographic_height`.
@@ -44,7 +44,7 @@ pub struct Camera {
     pub pitch: f32,
     /// Free-orbit orientation; absent means derive from `yaw`/`pitch`.
     pub orientation: Option<Quat>,
-    /// Projection used to render the view.
+    /// Projection for rendering the view.
     pub projection: CameraProjection,
     /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,

@@ -1,5 +1,12 @@
-//! Occlusal contacts: measure and visualize where two dental surfaces meet, in millimeters.
-//! Normals come from winding (positive gap, negative penetration); [`NO_CONTACT_MM`] marks no measurement.
+//! Geometric measurement and visualization of occlusal contacts.
+//!
+//! Inputs are triangle soups in world coordinates, in millimeters. Triangle winding sets the
+//! opposing surface normal. Positive values are Euclidean gaps; negative values are local
+//! normal-projected penetration depth; values within the sign tolerance are gaps.
+//! [`NO_CONTACT_MM`] marks an unmeasured vertex.
+//!
+//! [`TIGHTNESS`] and [`CLINICAL`] map the signed field to color. Hover classification, render
+//! opacity, and statistics use different thresholds, and no physical force is estimated.
 #![forbid(unsafe_code)]
 
 mod components;
@@ -26,7 +33,8 @@ pub use stats::ContactStats;
 /// No measurement; infinite so it is never mistaken for one.
 pub const NO_CONTACT_MM: f32 = f32::INFINITY;
 
-/// Default search radius and reach, in millimeters; scaled stops cap at this radius.
+/// Default search radius and minimum penetration-search reach, in millimeters.
+/// [`ContactSettings::search_radius_mm`] can extend it; scaled penetration stops cap at this radius.
 pub const SEARCH_RADIUS_MM: f64 = 0.6;
 
 pub(crate) const PENETRATION_EPS_MM: f32 = 0.001;

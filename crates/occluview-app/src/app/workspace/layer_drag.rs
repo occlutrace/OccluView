@@ -382,7 +382,7 @@ mod tests {
         }
     }
 
-    fn input_frame<'a>(panes: &'a [VisiblePane], workspace_rect: Rect) -> WorkspaceInputFrame<'a> {
+    fn input_frame(panes: &[VisiblePane], workspace_rect: Rect) -> WorkspaceInputFrame<'_> {
         WorkspaceInputFrame {
             central_layer: LayerId::new(Order::Background, egui::Id::new("layer-drag-test")),
             panes,

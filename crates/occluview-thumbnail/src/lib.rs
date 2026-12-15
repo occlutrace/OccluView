@@ -6,7 +6,7 @@
 //! rejected before parsing.
 
 #![deny(unsafe_code)]
-#![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
+#![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::float_cmp))]
 
 pub mod error;
 pub mod fast_thumb;

@@ -1,8 +1,7 @@
 //! Structural-op tests: Separate, Cut, Delete and Crop, and the component cap.
 #![expect(
-    clippy::expect_used,
     clippy::float_cmp,
-    reason = "tests expect valid fixtures and compare exact grid coordinates and tint arrays"
+    reason = "tests compare exact grid coordinates and tint arrays"
 )]
 
 use glam::Vec3;

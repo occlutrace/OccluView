@@ -15,7 +15,10 @@ const WALL_PROBE_CONE_DEG: f64 = 30.0;
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {
-    /// Open a session over a welded triangle mesh in millimeters; invalid buffers return [`crate::SculptInputError`].
+    /// Open a session over a welded triangle mesh in millimeters.
+    ///
+    /// # Errors
+    /// Returns [`crate::SculptInputError`] when the buffers are not a valid welded triangle mesh.
     #[expect(
         clippy::too_many_lines,
         reason = "one constructor fills every session field in one place"

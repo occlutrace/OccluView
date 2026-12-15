@@ -1,8 +1,4 @@
 //! Tests for the sculpt commit boundary.
-#![expect(
-    clippy::expect_used,
-    reason = "Test fixtures call expect on known values."
-)]
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -226,7 +222,7 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
         .sculpt
         .queue_pending_press(queued_ray_press(layer_id, old_topology, 180.0));
 
-    // The first stroke remeshes while both queued presses target the old topology.
+    // The first stroke remeshes while both queued presses target the prior topology.
     {
         let worker = app.workspace.scenes[0]
             .tools

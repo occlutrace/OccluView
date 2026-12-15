@@ -1,5 +1,7 @@
 //! Cache identity, size fallback, eviction, and content-key behavior.
 
+#![allow(clippy::float_cmp)]
+
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};

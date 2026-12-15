@@ -198,7 +198,9 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
         .strip_prefix("warm_sample=")
         .map(|value| value.trim_matches('"'))
         .expect("the warm sample assignment is a quoted path");
-    assert!(warm_sample.ends_with(".stl"));
+    assert!(std::path::Path::new(warm_sample)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("stl")));
 }
 
 #[test]

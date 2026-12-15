@@ -43,7 +43,7 @@ pub fn search_alignment(
             .seeds
             .first()
             .copied()
-            .filter(|seed| seed.is_finite())
+            .filter(Rigid::is_finite)
             .map(|seed| canonical_seed(seed, &mut reasons));
         (Vec::new(), start)
     } else {
@@ -70,6 +70,11 @@ pub fn search_alignment(
         result.candidates[0]
             .reasons
             .push(EvidenceReason::UnvalidatedInput);
+        if matches!(done, Completion::Deadline | Completion::Cancelled) {
+            result.candidates[0]
+                .reasons
+                .push(EvidenceReason::BudgetExhausted);
+        }
     } else {
         let request = AlignmentInput {
             seeds: &seeds,

@@ -10,7 +10,7 @@ use occluview_contact::{
     ContactScale, ContactSettings, SEARCH_RADIUS_MM, TIGHTNESS,
 };
 use occluview_core::{Mesh, MeshBuilder, SceneMesh, Vertex};
-use occluview_formats::read_files;
+use occluview_formats::dispatch::read_files;
 use occluview_render::{
     AdapterPolicy, ContactFieldTexels, ContactPaintSource, GpuCamera, GpuMeshUniform, Offscreen,
     PreparedScene, PreparedSceneSource, RenderDeadline, RenderError, ViewportSpec,

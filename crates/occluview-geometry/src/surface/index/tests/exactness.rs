@@ -92,7 +92,9 @@ fn triangle_winding_sets_the_normal_sign() {
 fn reversed_triangle_winding_reverses_the_normal() {
     let (positions, indices) = plane(4, 1.0);
     let reversed: Vec<u32> = indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .flat_map(|triangle| [triangle[0], triangle[2], triangle[1]])
         .collect();
     let index = SurfaceIndex::build(soup(&positions, &reversed)).unwrap();

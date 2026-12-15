@@ -67,6 +67,9 @@ pub struct ContactField {
 }
 
 /// Measure `subject` against `antagonist` in world space; cancellation is advisory.
+///
+/// Reversing an antagonist triangle's winding reverses the normal used for penetration
+/// classification.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -130,6 +133,7 @@ pub fn compute_contact_field(
     }
 }
 
+/// Vertex stride for advisory cancellation checks; a canceled check skips only that vertex query.
 const CANCEL_CHECK_STRIDE: usize = 4096;
 
 fn probe(

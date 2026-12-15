@@ -40,7 +40,8 @@ depends on align, contact, sculpt, core, mesh-edit, formats, i18n, render,
 update, and geometry. `occluview-cli` depends on core, mesh-edit, formats,
 render, and thumbnail.
 
-The ranks are metadata that review keeps accurate; no build step enforces them.
+The ranks are enforced by `scripts/check-layer-ranks.py`, which reads
+`cargo metadata` in the pull-request and manual-verification workflows.
 `occluview-shell` builds a COM DLL and is Windows-only. It is absent from
 `default-members`, so `cargo check` and `cargo test` without `--workspace` skip
 it.
@@ -220,5 +221,5 @@ pushes, and adds Windows checks, dependency policy checks, parser fuzz smoke
 tests, and a Debian package build. Render tests use a software rasterizer
 (Lavapipe on Linux, WARP on Windows), so `cargo test` needs no GPU.
 
-The crate list, the layer ranks, and the dependency direction are reviewed from
-the manifests; no repository-contract test enforces them.
+The crate list, layer ranks, and dependency direction are checked by
+`scripts/check-layer-ranks.py`; dependency direction prose is reviewed by hand.

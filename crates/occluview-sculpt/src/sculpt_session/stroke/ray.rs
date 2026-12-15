@@ -137,6 +137,7 @@ impl SculptSession {
 
     #[expect(
         clippy::too_many_lines,
+        clippy::too_many_arguments,
         reason = "the DDA walk, exact fallback and normal reconstruction share one ray setup"
     )]
     fn raycast_visible_with_normal_inner<C: Cancellation>(

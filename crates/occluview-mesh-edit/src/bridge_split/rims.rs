@@ -38,6 +38,10 @@ struct LineageScan {
 }
 
 impl LineageScan {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one edge carries endpoint keys, vertex ids and lineage"
+    )]
     fn record_edge(
         &mut self,
         from_key: PositionKey,
@@ -55,7 +59,7 @@ impl LineageScan {
             }
             self.lineage_representatives
                 .entry(position)
-                .or_insert_with(BTreeMap::new)
+                .or_default()
                 .entry(lineage.key)
                 .and_modify(|lowest| *lowest = (*lowest).min(vertex_index))
                 .or_insert(vertex_index);
@@ -423,6 +427,10 @@ fn build_surface_cut_graph(
     })
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one completed loop carries its geometry, lineage maps and strictness"
+)]
 fn finish_lineage_loop(
     mesh: &MeshEditBuffers,
     vertices: Vec<usize>,

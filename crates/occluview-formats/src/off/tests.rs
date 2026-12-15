@@ -74,7 +74,7 @@ fn bom_prefixed_ascii_off_agrees_with_format_probing() {
         crate::probe::probe(Some("off"), bytes).expect("OFF signature"),
         crate::probe::FormatKind::Off
     );
-    let mesh = crate::dispatch_by_extension("off", bytes).expect("BOM-prefixed OFF");
+    let mesh = crate::dispatch::dispatch_by_extension("off", bytes).expect("BOM-prefixed OFF");
     assert_eq!(mesh.indices(), &[0, 1, 2]);
     assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
 }

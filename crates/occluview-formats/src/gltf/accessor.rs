@@ -96,7 +96,7 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; only FLOAT and UNSIGNED_BYTE components are
+/// `COLOR_0` as `Vec<[u8; 4]>`; only `FLOAT` and `UNSIGNED_BYTE` components are
 /// accepted. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE
 /// components are copied, a missing alpha is 255, and `normalized` is ignored.
 pub(super) fn read_color(
@@ -118,6 +118,10 @@ pub(super) fn read_color(
     match acc.component_type {
         5126 => {
             let bytes = read_accessor_elements(doc, acc, comp_per_elem * 4, bin_chunk)?;
+            #[expect(
+                clippy::cast_sign_loss,
+                reason = "the value is clamped to 0..=1 before scaling to 0..=255"
+            )]
             let to_u8 = |f: f32| (f.clamp(0.0, 1.0) * 255.0) as u8;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {

@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "fixture meshes expect construction to succeed"
-)]
-
 use eframe::egui;
 use glam::Vec3;
 use occluview_core::{Mesh, Vertex};

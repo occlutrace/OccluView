@@ -67,6 +67,10 @@ pub(super) struct WallProbe {
 }
 
 impl WallProbe {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one constructor sizes, fills and flattens the triangle grid"
+    )]
     pub(super) fn new(
         verts: Vec<f32>,
         tris: Vec<u32>,
@@ -297,6 +301,10 @@ impl WallProbe {
         (best <= reach && best_opposes).then_some(best)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one face test updates the shared ray search state across its inputs"
+    )]
     fn test_face(
         &self,
         origin: DVec3,

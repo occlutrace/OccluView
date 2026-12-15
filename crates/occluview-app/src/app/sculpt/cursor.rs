@@ -279,6 +279,10 @@ fn animate_axis(
             pose.layer == layer && pose.direction.dot(target) >= 50.0_f32.to_radians().cos()
         })
         .map_or(target, |pose| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "elapsed time is clamped to 0.064 s before conversion to f32"
+            )]
             let dt = (now - pose.at).clamp(0.0, 0.064) as f32;
             pose.direction
                 .lerp(target, 1.0 - (-dt / 0.04).exp())

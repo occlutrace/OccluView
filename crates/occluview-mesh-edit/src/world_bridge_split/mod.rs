@@ -76,6 +76,8 @@ pub enum CoreBridgeSplitError {
 
 /// Prepare and cache placement-independent Bridge Split work; a source that normalizes to
 /// neither form returns unchanged for the surface fallback.
+/// # Errors
+/// Returns a normalization error that cannot be treated as surface-split input.
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
@@ -126,7 +128,9 @@ fn normalized_source(source: Arc<Mesh>) -> Result<Arc<Mesh>, CoreBridgeSplitErro
 }
 
 /// Prepare one imported mesh for a Bridge Split session: `Ok(None)` for healthy input,
-/// `Ok(Some(mesh))` for repaired input, and an error when repair cannot validate it.
+/// `Ok(Some(mesh))` for repaired input.
+/// # Errors
+/// Returns the validation or repair error when the input cannot be normalized to a valid split mesh.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     normalize_bridge_split_input_with_policy(source, false)
 }
@@ -180,7 +184,9 @@ fn normalize_bridge_split_input_with_policy(
 }
 
 /// Apply a circular separator disc to one locally stored mesh; both parts come back in
-/// source-local coordinates. Errors on a bad request, a failed split or an unrepresentable one.
+/// source-local coordinates.
+/// # Errors
+/// Returns an error on a bad request, a failed split or an unrepresentable result.
 pub fn bridge_split_mesh_in_world(
     source: &Mesh,
     transform: Affine3A,
@@ -192,6 +198,8 @@ pub fn bridge_split_mesh_in_world(
 }
 
 /// Apply one world-space separator placement to a cached prepared source.
+/// # Errors
+/// Returns an error on a bad request, a failed split or an unrepresentable result.
 pub fn bridge_split_prepared_mesh_in_world(
     prepared: &PreparedBridgeSplitSource,
     transform: Affine3A,

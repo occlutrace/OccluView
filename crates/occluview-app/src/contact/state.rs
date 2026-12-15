@@ -245,7 +245,7 @@ impl ContactState {
         self.override_active
     }
 
-    /// Clamp a requested penetration depth to LOAD_MIN_MM..=LOAD_MAX_MM; true if moved.
+    /// Clamp a requested penetration depth to `LOAD_MIN_MM..=LOAD_MAX_MM`; true if moved.
     pub(crate) fn set_load_mm(&mut self, load_mm: f64) -> bool {
         if !load_mm.is_finite() {
             return false;

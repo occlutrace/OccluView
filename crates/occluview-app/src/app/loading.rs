@@ -26,7 +26,7 @@ struct LoadAuthorization {
 }
 
 fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
-    occluview_formats::read_files_with_memory_budget(paths, retained_scene_bytes).map_err(
+    occluview_formats::dispatch::read_files_with_memory_budget(paths, retained_scene_bytes).map_err(
         |(path, error)| {
             anyhow::Error::new(error).context(format!("{}: format reader failed", path.display()))
         },

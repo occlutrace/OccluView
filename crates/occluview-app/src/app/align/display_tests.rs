@@ -1,7 +1,6 @@
 #![expect(
-    clippy::expect_used,
     clippy::float_cmp,
-    reason = "Fixtures expect live scenes and compare f32 display opacity exactly."
+    reason = "Fixtures compare f32 display opacity exactly."
 )]
 
 use std::sync::Arc;

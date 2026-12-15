@@ -105,7 +105,7 @@ fn an_exported_layer_lands_on_disk_in_the_pose_the_operator_sees() -> Result<()>
         };
         write_layer_export_to_path(&scene, request, &path)?;
 
-        let read_back = occluview_formats::read_file(&path)
+        let read_back = occluview_formats::dispatch::read_file(&path)
             .map_err(|error| anyhow::anyhow!("reading back {extension}: {error}"))?;
         let _ = std::fs::remove_file(&path);
 

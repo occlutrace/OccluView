@@ -277,11 +277,10 @@ impl SceneContext<'_> {
     /// Bridge-split clip plane while that tool is active (disabled without a frame), else Cut View's.
     pub(in crate::app) fn active_viewport_clip_plane(&self, bbox: Aabb) -> ClipPlane {
         if self.tools.bridge_split_active() {
-            return self
-                .tools
-                .bridge_split_section
-                .frame()
-                .map_or_else(ClipPlane::disabled, |frame| frame.clip_plane());
+            return self.tools.bridge_split_section.frame().map_or_else(
+                ClipPlane::disabled,
+                crate::cut::section_view::SectionViewFrame::clip_plane,
+            );
         }
         self.tools.cut_view.viewport_clip_plane(bbox)
     }

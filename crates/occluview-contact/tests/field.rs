@@ -267,7 +267,7 @@ fn contact_field_probe_reuses_one_scratch_per_worker() {
         bits(&baseline_antagonist),
         "the reused-scratch probe changed the antagonist field"
     );
-    let ceiling_ms = (baseline_ms + measured.diagnostics.worker_ms) / 2.0;
+    let ceiling_ms = baseline_ms.midpoint(measured.diagnostics.worker_ms);
     assert!(
         measured.diagnostics.worker_ms < ceiling_ms,
         "the reused-scratch probe took {:.1} ms, not below the {:.1} ms midpoint of the {:.1} ms per-call baseline",

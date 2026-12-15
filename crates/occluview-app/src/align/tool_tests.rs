@@ -1,8 +1,4 @@
 //! Tests for the Align Scans click model.
-#![expect(
-    clippy::expect_used,
-    reason = "Test fixtures assert their own preconditions."
-)]
 
 use glam::{DVec3, Vec3};
 

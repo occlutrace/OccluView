@@ -125,11 +125,13 @@ fn draw_help_rows(
             .find(|row| row.gesture == gesture)
             .map(|row| locale.tr(row.action_key(scroll_behavior)))
     };
-    let row_height = ((ui.ctx().content_rect().height() - 110.0) / HELP_ROWS.len() as f32 - 3.0)
+    let row_height = ((ui.ctx().content_rect().height() - 110.0)
+        / f32::from(u16::try_from(HELP_ROWS.len()).unwrap_or(u16::MAX))
+        - 3.0)
         .clamp(18.0, HELP_ROW_HEIGHT);
     for (label, action) in HELP_ROWS {
         let action = match action {
-            HelpAction::Gesture(gesture) => catalogue(*gesture).unwrap_or_default(),
+            HelpAction::Gesture(gesture) => catalogue(gesture).unwrap_or_default(),
             HelpAction::Message(id) => locale.tr(*id),
         };
         ui.allocate_ui_with_layout(

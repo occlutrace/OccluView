@@ -43,10 +43,6 @@ fn marked_mesh<'a>(entry: &SceneMesh, positions: &'a [f32], pose: Rigid) -> Mark
 
 impl SceneContext<'_> {
     /// Paint or clear under the pointer; returns whether the brush owns the pointer.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one stroke transaction pairs hit capture with mask invalidation"
-    )]
     pub(super) fn handle_align_brush(
         &mut self,
         response: &egui::Response,

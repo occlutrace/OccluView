@@ -58,12 +58,11 @@ impl SculptCommandQueue {
     }
 
     fn lock_state(&self) -> Option<MutexGuard<'_, QueueState>> {
-        match self.state.lock() {
-            Ok(state) => Some(state),
-            Err(_) => {
-                self.report_failure();
-                None
-            }
+        if let Ok(state) = self.state.lock() {
+            Some(state)
+        } else {
+            self.report_failure();
+            None
         }
     }
 
@@ -283,9 +282,7 @@ impl SculptCommandQueue {
     }
 
     pub(super) fn next_command(&self) -> Option<SculptCommand> {
-        let Some(mut state) = self.lock_state() else {
-            return None;
-        };
+        let mut state = self.lock_state()?;
         loop {
             if state.shutdown {
                 return None;

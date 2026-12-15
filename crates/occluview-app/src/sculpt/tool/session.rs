@@ -74,6 +74,10 @@ impl SculptSession {
     }
 
     /// Snapshot the pre-stroke mesh once; `Err` is the terminal dab outcome.
+    #[expect(
+        clippy::result_large_err,
+        reason = "the error is the terminal dab outcome returned directly to the caller"
+    )]
     fn ensure_stroke_baseline(&mut self) -> Result<(), DabOutcome> {
         if self.stroke_start_mesh.is_some() {
             return Ok(());

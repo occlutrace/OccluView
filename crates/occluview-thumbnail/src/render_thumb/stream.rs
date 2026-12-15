@@ -153,6 +153,10 @@ fn try_render_thumbnail_shared_impl(
 }
 
 /// Worker body for one stream thumbnail; sends `Finished` progress on every return path.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one stream render carries its extension, source, cache, spec, deadline and hooks"
+)]
 pub(super) fn render_stream_thumbnail_worker<F>(
     extension: Option<String>,
     bytes: Arc<[u8]>,

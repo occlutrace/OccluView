@@ -1,10 +1,6 @@
 //! Input ownership for the sculpt brush and align tool: hotkey routing,
 //! pointer and overlay gates, and how modifiers shape a queued brush sample.
-#![expect(
-    clippy::expect_used,
-    clippy::float_cmp,
-    reason = "fixtures expect valid meshes and worker state; tests compare strengths exactly"
-)]
+#![expect(clippy::float_cmp, reason = "tests compare strengths exactly")]
 
 mod gesture_routing;
 

@@ -117,14 +117,20 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    /// Build a catalog for an embedded tag; errors when the tag is missing or unparseable.
+    /// Build a catalog for an embedded tag.
+    ///
+    /// # Errors
+    /// Returns the missing-tag or Fluent parse error.
     pub fn build(tag: &'static str) -> Result<Self, String> {
         let source =
             embedded_source(tag).ok_or_else(|| format!("no embedded catalog for '{tag}'"))?;
         Self::from_source(tag, source)
     }
 
-    /// Build a catalog from a Fluent source string; errors on a bad tag or source.
+    /// Build a catalog from a Fluent source string.
+    ///
+    /// # Errors
+    /// Returns a bad-tag or Fluent parse error.
     pub fn from_source(tag: &'static str, source: &str) -> Result<Self, String> {
         let langid: LanguageIdentifier = tag.parse().map_err(|_| format!("bad tag '{tag}'"))?;
         let resource = FluentResource::try_new(source.to_owned())
@@ -272,7 +278,6 @@ fn join_errors<T: std::fmt::Display>(errors: &[T]) -> String {
 
 #[cfg(test)]
 mod tests {
-    #![expect(clippy::expect_used, reason = "tests assert on catalog output")]
 
     use super::*;
 
@@ -325,7 +330,7 @@ mod tests {
             "EMBEDDED_TAGS and EMBEDDED_SOURCES disagree"
         );
         for tag in EMBEDDED_TAGS {
-            assert!(Catalog::build(*tag).is_ok(), "{tag} does not parse");
+            assert!(Catalog::build(tag).is_ok(), "{tag} does not parse");
         }
     }
 

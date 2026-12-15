@@ -80,7 +80,7 @@ enum ActiveWork {
 }
 
 enum WorkCompletion {
-    Preview(BridgeSplitJobResult),
+    Preview(Box<BridgeSplitJobResult>),
     Warm(Result<(), BridgeSplitToolError>),
 }
 
@@ -440,20 +440,16 @@ impl BridgeSplitScheduler {
 
 fn same_active(left: &ActiveWork, right: &ActiveWork) -> bool {
     match (left, right) {
-        (ActiveWork::Preview { token: left, .. }, ActiveWork::Preview { token: right, .. }) => {
-            Arc::ptr_eq(left, right)
-        }
-        (ActiveWork::Warm { token: left, .. }, ActiveWork::Warm { token: right, .. }) => {
+        (ActiveWork::Preview { token: left, .. }, ActiveWork::Preview { token: right, .. })
+        | (ActiveWork::Warm { token: left, .. }, ActiveWork::Warm { token: right, .. }) => {
             Arc::ptr_eq(left, right)
         }
         _ => false,
     }
 }
 
-fn token_is(current: &Option<Arc<()>>, token: &Arc<()>) -> bool {
-    current
-        .as_ref()
-        .is_some_and(|candidate| Arc::ptr_eq(candidate, token))
+fn token_is(current: Option<&Arc<()>>, token: &Arc<()>) -> bool {
+    current.is_some_and(|candidate| Arc::ptr_eq(candidate, token))
 }
 
 fn same_session_target(preview_guard: &BridgeSplitGuard, warm_guard: BridgeSplitWarmGuard) -> bool {
@@ -491,9 +487,9 @@ fn complete_mailbox_work(
         .retain(|candidate| !same_active(candidate, &active));
     match active {
         ActiveWork::Preview { token, guard } => {
-            if token_is(&state.current_token, &token) {
+            if token_is(state.current_token.as_ref(), &token) {
                 let result = match completion {
-                    WorkCompletion::Preview(result) => result,
+                    WorkCompletion::Preview(result) => *result,
                     WorkCompletion::Warm(_) => Err(BridgeSplitToolError::WorkerStopped),
                 };
                 state.output = Some(BridgeSplitJobOutput { guard, result });
@@ -504,7 +500,7 @@ fn complete_mailbox_work(
             false
         }
         ActiveWork::Warm { guard, token } => {
-            if state.warm_guard != Some(guard) || !token_is(&state.warm_token, &token) {
+            if state.warm_guard != Some(guard) || !token_is(state.warm_token.as_ref(), &token) {
                 if let Some(wake) = state.wake.as_ref() {
                     wakes.push(Arc::clone(wake));
                 }
@@ -547,10 +543,10 @@ fn enqueue_if_ready(scheduler: &mut SchedulerState, mailbox: &WorkerMailbox) {
     let state = lock_recover(&mailbox.state);
     let ready = match state.pending.as_ref() {
         Some(PendingWork::Warm { token, .. }) => {
-            !token_is(&state.warmed_token, token)
-                && !token_is(&state.failed_warm_token, token)
+            !token_is(state.warmed_token.as_ref(), token)
+                && !token_is(state.failed_warm_token.as_ref(), token)
                 && !warm_is_active(&state, token)
-                && token_is(&state.warm_token, token)
+                && token_is(state.warm_token.as_ref(), token)
         }
         Some(PendingWork::Preview(preview)) => preview_is_ready(&state, preview),
         None => false,
@@ -567,7 +563,7 @@ fn preview_is_ready(state: &WorkerMailboxState, preview: &PendingPreview) -> boo
             && !state
                 .warm_token
                 .as_ref()
-                .is_some_and(|token| token_is(&state.warmed_token, token))
+                .is_some_and(|token| token_is(state.warmed_token.as_ref(), token))
     });
     let same_session_active = state.active.iter().any(|work| {
         matches!(
@@ -587,14 +583,14 @@ fn take_ready_work(state: &mut WorkerMailboxState) -> Option<ScheduledWork> {
             mesh,
             after_warm,
         } => {
-            if state.warm_guard != Some(guard) || !token_is(&state.warm_token, &token) {
+            if state.warm_guard != Some(guard) || !token_is(state.warm_token.as_ref(), &token) {
                 return None;
             }
-            if token_is(&state.warmed_token, &token) || warm_is_active(state, &token) {
+            if token_is(state.warmed_token.as_ref(), &token) || warm_is_active(state, &token) {
                 state.pending = after_warm.map(PendingWork::Preview);
                 return take_ready_work(state);
             }
-            if token_is(&state.failed_warm_token, &token) {
+            if token_is(state.failed_warm_token.as_ref(), &token) {
                 return None;
             }
             state.pending = after_warm.map(PendingWork::Preview);
@@ -626,7 +622,7 @@ fn launch_work(
             ScheduledWork::Preview(preview) => {
                 let result = catch_unwind(AssertUnwindSafe(|| (compute)(preview.input)))
                     .unwrap_or(Err(BridgeSplitToolError::WorkerStopped));
-                scheduler.finish(worker_id, active, WorkCompletion::Preview(result));
+                scheduler.finish(worker_id, active, WorkCompletion::Preview(Box::new(result)));
             }
             ScheduledWork::Warm { mesh, .. } => {
                 let result = catch_unwind(AssertUnwindSafe(|| (warm)(mesh)))
@@ -662,7 +658,7 @@ fn pump_scheduler(
             scheduler.active = scheduler.active.saturating_sub(1);
             let completion = match &active {
                 ActiveWork::Preview { .. } => {
-                    WorkCompletion::Preview(Err(BridgeSplitToolError::WorkerStopped))
+                    WorkCompletion::Preview(Box::new(Err(BridgeSplitToolError::WorkerStopped)))
                 }
                 ActiveWork::Warm { .. } => {
                     WorkCompletion::Warm(Err(BridgeSplitToolError::WorkerStopped))

@@ -2,10 +2,6 @@
 //!
 //! A clicked point and its normal stay in the layer's local frame; the fixed half
 //! reaches the fit in world coordinates, its normal as the inverse transpose.
-#![expect(
-    clippy::expect_used,
-    reason = "Test fixtures and headless egui frames assert their own preconditions."
-)]
 
 use std::sync::Arc;
 

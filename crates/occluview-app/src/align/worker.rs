@@ -236,11 +236,6 @@ impl AlignWorker {
     }
 
     #[cfg(test)]
-    #[expect(
-        clippy::expect_used,
-        clippy::panic,
-        reason = "The poisoning helper must panic while holding the lock."
-    )]
     pub(crate) fn poison_queue_for_tests(&mut self) {
         let queue = Arc::clone(&self.queue);
         let _ = thread::spawn(move || {

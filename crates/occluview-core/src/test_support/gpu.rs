@@ -16,6 +16,8 @@ pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
 /// Serializes renderer tests and installs `XDG_RUNTIME_DIR` on Unix.
 /// `runtime_name` must be one non-empty non-dot path component; only the first name is used, and a symlinked dir panics.
 pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> {
+    static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
     assert!(
         !runtime_name.is_empty()
             && !runtime_name.contains(['/', '\\'])
@@ -23,7 +25,6 @@ pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> 
             && runtime_name != "..",
         "runtime_name must be one path component"
     );
-    static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     let guard = RENDER_TEST_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
@@ -43,7 +44,8 @@ fn ensure_test_runtime_dir(runtime_name: &str) {
     if let Ok(metadata) = std::fs::symlink_metadata(&dir) {
         assert!(
             !metadata.file_type().is_symlink(),
-            "{dir:?} is a symlink; refusing to use it as the test runtime dir"
+            "{} is a symlink; refusing to use it as the test runtime dir",
+            dir.display()
         );
     }
 

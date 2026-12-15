@@ -196,7 +196,12 @@ fn german_interactive_copy_avoids_formal_address() {
         "measure-units-unverified",
         "load-units-multiple",
     ] {
-        let text = catalog.text(id).expect("message is present");
+        let text = if id == "load-memory-budget-exceeded" {
+            catalog.format(id, Some(&args(&[("size", "1"), ("limit", "2")])))
+        } else {
+            catalog.text(id)
+        }
+        .expect("message is present");
         for formal in ["Sie ", "Ihnen", "Ihr ", "Ihre "] {
             assert!(!text.contains(formal), "{id}: {text}");
         }

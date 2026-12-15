@@ -268,7 +268,7 @@ impl OccluViewApp {
                         .iter()
                         .find(|scene| scene.key == record.destination)
                         .is_some_and(|scene| {
-                            auto_created_destination_was_touched(scene, created, &record)
+                            auto_created_destination_was_touched(scene, created, record)
                         })
             })
         } else {

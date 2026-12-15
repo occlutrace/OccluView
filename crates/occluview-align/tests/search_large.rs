@@ -1,10 +1,9 @@
 //! Whole-scan search on synthetic meshes: a correctness check and an opt-in benchmark.
 #![expect(
     clippy::expect_used,
-    clippy::unwrap_used,
     clippy::cast_possible_truncation,
     clippy::print_stdout,
-    reason = "fixtures unwrap results, coordinates narrow to f32, and the benchmark prints"
+    reason = "benchmark context must parse, coordinates narrow to f32, and the benchmark prints"
 )]
 mod support;
 

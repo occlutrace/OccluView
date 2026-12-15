@@ -5,7 +5,15 @@
 //! millimeters. No I/O; no `unsafe`.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unwrap_used,
+        clippy::float_cmp
+    )
+)]
 
 use glam::{DVec3, Vec2, Vec3};
 

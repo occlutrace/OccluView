@@ -4,7 +4,7 @@ use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene};
 use occluview_render::GpuCamera;
 
-/// Full vertical field of view used to fit the occlusal framing; the orthographic projection ignores it.
+/// Full vertical field of view for fitting the occlusal framing; the orthographic projection ignores it.
 const FRAME_FOV_RAD: f32 = 45.0_f32.to_radians();
 
 /// Camera framed on the scene bounding box in the occlusal orientation; an
