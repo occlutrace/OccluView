@@ -8,7 +8,11 @@ pub(super) fn plane(n: usize, step: f64) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::with_capacity((n + 1) * (n + 1) * 3);
     for j in 0..=n {
         for i in 0..=n {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_precision_loss,
+                reason = "test grid indices and coordinates are small integers"
+            )]
             {
                 positions.push((i as f64 * step) as f32);
                 positions.push((j as f64 * step) as f32);
@@ -44,7 +48,10 @@ impl Xorshift {
         Self(0x2545_F491_4F6C_DD1D)
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "the test RNG mantissa narrows to f64 exactly"
+    )]
     fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
@@ -59,7 +66,10 @@ impl Xorshift {
 }
 
 /// Full scan of indexed facets for the closest hit; normals and border come from `surface_hit`.
-#[allow(clippy::float_cmp)]
+#[allow(
+    clippy::float_cmp,
+    reason = "the brute-force oracle compares exact squared distances for ties"
+)]
 pub(super) fn brute_nearest(index: &SurfaceIndex, point: DVec3, radius: f64) -> Option<SurfaceHit> {
     if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {
         return None;
@@ -115,7 +125,10 @@ pub(super) fn awkward_mesh() -> (Vec<f32>, Vec<u32>) {
     for j in 0..=side {
         for i in 0..=side {
             let step = 0.3 + f64::from(i) * 0.25;
-            #[allow(clippy::cast_possible_truncation)]
+            #[allow(
+                clippy::cast_possible_truncation,
+                reason = "test coordinates narrow from f64 to f32"
+            )]
             {
                 positions.push((f64::from(i) * step) as f32);
                 positions.push((f64::from(j) * 0.7) as f32);
@@ -159,7 +172,10 @@ pub(super) fn sheet_3_4_5(z: f32, positions: &mut Vec<f32>, indices: &mut Vec<u3
     let (columns, rows) = (4u32, 3u32);
     for row in 0..=rows {
         for column in 0..=columns {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "test grid indices are small integers"
+            )]
             positions.extend_from_slice(&[(column * 3) as f32, (row * 4) as f32, z]);
         }
     }

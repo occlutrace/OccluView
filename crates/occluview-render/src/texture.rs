@@ -14,19 +14,28 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
 
     let width = tex.width.div_ceil(factor).max(1);
     let height = tex.height.div_ceil(factor).max(1);
-    let mut rgba = Vec::with_capacity((width as usize) * (height as usize) * 4);
-    for y in 0..height {
-        for x in 0..width {
-            let mut sums = [0u32; 4];
-            let mut counted = 0u32;
-            for source_y in y * factor..((y + 1) * factor).min(tex.height) {
-                for source_x in x * factor..((x + 1) * factor).min(tex.width) {
-                    let at = ((source_y as usize) * (tex.width as usize) + source_x as usize) * 4;
+    let width_px = width as usize;
+    let height_px = height as usize;
+    let source_width = tex.width as usize;
+    let source_height = tex.height as usize;
+    let factor = factor as usize;
+    let mut rgba = Vec::with_capacity(width_px * height_px * 4);
+    for y in 0..height_px {
+        for x in 0..width_px {
+            let mut sums = [0u64; 4];
+            let mut counted = 0u64;
+            let y_start = y.saturating_mul(factor);
+            let y_end = (y + 1).saturating_mul(factor).min(source_height);
+            for source_y in y_start..y_end {
+                let x_start = x.saturating_mul(factor);
+                let x_end = (x + 1).saturating_mul(factor).min(source_width);
+                for source_x in x_start..x_end {
+                    let at = (source_y * source_width + source_x) * 4;
                     let Some(pixel) = tex.rgba.get(at..at + 4) else {
                         continue;
                     };
                     for (sum, channel) in sums.iter_mut().zip(pixel) {
-                        *sum += u32::from(*channel);
+                        *sum += u64::from(*channel);
                     }
                     counted += 1;
                 }
@@ -197,7 +206,7 @@ impl GpuTexture {
         )
     }
 
-    /// Upload `tex`, boxing it to the device limit; a zero-sized texture yields the fallback.
+    /// Upload `tex`, boxing it to the device limit; a zero-sized texture or mismatched pixel buffer yields the fallback.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -267,7 +276,10 @@ impl GpuTexture {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "texture tests assert box-filter output and fallback behavior"
+    )]
 
     #[test]
     fn an_oversized_texture_is_boxed_down_to_the_device_limit() {

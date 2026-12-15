@@ -56,7 +56,10 @@ fn separate_two_strips_yields_two_layers_and_deterministic_order() {
 }
 
 #[test]
-#[expect(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Small grid indices are truncated intentionally into byte color channels."
+)]
 fn separate_preserves_vertex_attributes_on_components() {
     let mut mesh = grid_mesh(4, 1);
     let colored: Vec<Vertex> = mesh
@@ -103,7 +106,11 @@ fn separate_preserves_vertex_attributes_on_components() {
 }
 
 /// `n` pairwise-disconnected triangles, so a full selection has `n` components.
-#[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    reason = "Small isolated-triangle fixtures fit exactly in f32 and u32."
+)]
 fn isolated_triangles_mesh(n: usize) -> Mesh {
     let mut vertices = Vec::with_capacity(n * 3);
     let mut indices = Vec::with_capacity(n * 3);

@@ -27,7 +27,11 @@ pub(in crate::app) fn scene_mesh_uniform_with_contact(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::float_cmp)]
+    #![allow(
+        clippy::expect_used,
+        clippy::float_cmp,
+        reason = "Contact paint tests compare exact uniform floats and assert fixture setup."
+    )]
 
     use glam::Vec3;
     use occluview_contact::{ContactScale, TIGHTNESS};

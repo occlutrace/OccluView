@@ -40,7 +40,7 @@
       <key>LSItemContentTypes</key>
       <array>
         <!-- The system's own identifiers: macOS already declares these
-             extensions, so a type of our own for them is never chosen and
+             extensions, so an app-specific type for them is never chosen and
              the app would not be offered for the files. -->
         <string>public.standard-tesselated-geometry-format</string>
         <string>public.polygon-file-format</string>

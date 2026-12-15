@@ -1,4 +1,9 @@
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "Input tests assert fixed transitions with expect, panic and unwrap."
+)]
 
 use super::{
     ActivationResult, GestureKind, InputArbiter, PaneTarget, PointerButtons, PointerRoute,

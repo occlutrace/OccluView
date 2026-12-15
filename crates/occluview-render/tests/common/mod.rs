@@ -1,8 +1,9 @@
 //! Shared helpers for render integration tests.
 
 #![allow(
-    dead_code, // Each integration test uses a subset of the shared helpers.
+    dead_code,
     clippy::panic,
+    reason = "each integration test uses a subset of shared helpers and asserts failures with panic"
 )]
 
 #[cfg(unix)]
@@ -119,7 +120,10 @@ pub(crate) fn dome_mesh(ring: usize, color_at: impl Fn(usize) -> [u8; 4]) -> Mes
     );
     let rim: Vec<u32> = (0..ring)
         .map(|step| {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "ring step converts to f32 for fixture angles"
+            )]
             let angle = std::f32::consts::TAU * step as f32 / ring as f32;
             let position = Vec3::new(0.6 * angle.cos(), 0.6 * angle.sin(), 0.0);
             builder.push_vertex(

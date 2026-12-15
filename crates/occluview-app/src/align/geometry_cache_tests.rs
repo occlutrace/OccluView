@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(clippy::expect_used)]
 
 use glam::{Affine3A, Vec3};
 

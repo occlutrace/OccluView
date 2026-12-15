@@ -44,7 +44,8 @@ The ranks are enforced by `scripts/check-layer-ranks.py`, which reads
 `cargo metadata` in the pull-request and manual-verification workflows.
 `occluview-shell` builds a COM DLL and is Windows-only. It is absent from
 `default-members`, so `cargo check` and `cargo test` without `--workspace` skip
-it.
+it. The leaf libraries `occluview-geometry` and `occluview-i18n` are also
+absent from `default-members`; use `--workspace` to cover every crate.
 
 ## Data model and state
 
@@ -93,8 +94,8 @@ A structural edit builds a draft `Scene` and installs it with
 `commit_structural_scene`. The pre-operation scene snapshot recorded by
 `begin_scene_edit` makes the whole edit one Undo step, and path reconciliation
 keeps the source file of each derived layer. Scene installation then updates
-state in a fixed order: document, tools, camera, and render. `set_scene` drops
-prepared render scenes, marks the frame, scene, and overlay cursors stale with
+the document, tool, camera, and render state. `set_scene` drops prepared render
+scenes, marks the frame, scene, and overlay cursors stale with
 `scene_geometry_changed`, and the render state consumes those cursors on the
 next frame.
 
@@ -104,11 +105,12 @@ next frame.
 pipelines, and `Offscreen`, which renders prepared scenes into RGBA8 textures
 and reads rows back top-down without padding. WGSL sources live in
 `shaders/`; `mesh.wgsl` draws triangle and point meshes with vertex colors,
-textures, or the measured contact map.
+textures, a measured deviation color map, and the optional contact ramp.
 
 Bindings follow one layout. Group 0 is the camera, group 1 is the per-mesh
-uniform, and group 2 holds the texture, its sampler, and the contact field.
-`GpuMeshUniform` mirrors the `MeshUniform` WGSL struct field by field.
+uniform, group 2 holds the texture, its sampler, and the contact field, and
+group 3 carries the cut-view clip plane. `GpuMeshUniform` mirrors the
+`MeshUniform` WGSL struct field by field.
 
 The contact field travels as one `f32` per texel in an `Rgba8Unorm` texture.
 Each texel carries the little-endian byte pattern of one millimeter distance
@@ -119,10 +121,11 @@ bitcasts it, and the varying interpolates the scalar across the triangle. The
 fragment stage looks up the contact ramp color per fragment. The packed bytes
 are never sampled or filtered as color channels.
 
-The live viewport paints through the render callback held by `RenderState`.
-When the live viewport is unavailable, the app renders the frame through
-`Offscreen` instead. The same offscreen path serves the shell preview and the
-thumbnail pipeline. The thumbnail crate loads geometry through
+The live viewport paints through an egui render callback built from the
+`SharedLiveViewport` held by `RenderState`. When the live viewport is
+unavailable, the app renders the frame through `Offscreen` instead. The same
+offscreen path serves the shell preview and the thumbnail pipeline. The
+thumbnail crate loads geometry through
 `occluview-formats`, using the canonical readers for small files and its
 decimating readers for large ones, then builds a prepared scene and renders it.
 A CPU-drawn placeholder is returned when rendering fails.
@@ -137,7 +140,8 @@ Long work runs off the UI thread and returns through state the UI polls.
   request are discarded.
 - Sculpt: the frame thread submits brush commands to a bounded queue and drains
   topology deltas, sparse vertex updates, and completions. The kernel never runs
-  on the frame thread. Queue overflow forces a full sync from the worker.
+  on the frame thread. An overflowing touched-vertex update forces a full sync
+  from the worker; a full command queue aborts the stroke and reports it.
 - Bridge Split: jobs run on worker threads with per-worker mailboxes, a bounded
   scheduler, and a prepared-source cache. Each result carries a session and
   target guard; the controller discards it when the active session or target
@@ -212,14 +216,15 @@ The lock helpers create a private `0700` runtime directory under the system
 temporary directory on their first call, point `XDG_RUNTIME_DIR` at it when the
 variable is unset, and refuse a symlink at that path.
 
-Manual verification is the command set in `CONTRIBUTING.md`: `cargo fmt --all
---check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`,
-`cargo test --workspace --all-targets --locked`, and `RUSTDOCFLAGS="-D warnings"
-cargo doc --workspace --no-deps --all-features --locked`. The `Manual
-verification` GitHub Actions workflow runs on demand, not on pull requests or
-pushes, and adds Windows checks, dependency policy checks, parser fuzz smoke
-tests, and a Debian package build. Render tests use a software rasterizer
-(Lavapipe on Linux, WARP on Windows), so `cargo test` needs no GPU.
+Manual verification uses the command set in `CONTRIBUTING.md`, including
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets
+--all-features --locked -- -D warnings`, `cargo test --workspace --all-targets
+--locked`, and `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+--all-features --locked`. The `Manual verification` GitHub Actions workflow
+runs on demand, not on pull requests or pushes, and adds Windows and macOS
+checks, parser fuzz smoke tests, and package builds including a Debian
+package. Render tests use a software rasterizer (Lavapipe on Linux, WARP on
+Windows), so `cargo test` needs no GPU.
 
 The crate list, layer ranks, and dependency direction are checked by
 `scripts/check-layer-ranks.py`; dependency direction prose is reviewed by hand.

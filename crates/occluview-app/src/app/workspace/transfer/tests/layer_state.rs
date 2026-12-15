@@ -1,4 +1,7 @@
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "Layer-state tests compare exact opacity and tint floats."
+)]
 
 use std::path::PathBuf;
 use std::sync::Arc;

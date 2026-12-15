@@ -1,7 +1,5 @@
 //! Cross-crate contact law and texture contracts.
 
-#![allow(clippy::float_cmp)]
-
 use occluview_contact::{ContactScale, TIGHTNESS};
 
 #[test]

@@ -1,4 +1,4 @@
-#![allow(clippy::float_cmp, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use super::*;
 use crate::cut::cut_manipulator::SurfaceSample;
@@ -362,6 +362,34 @@ fn a_new_probe_re_aims_the_same_disc() {
     assert_eq!(tool.pose().expect("pose"), repose);
     assert_eq!(tool.section.ruler().thickness_reading_mm(), Some(3.5));
     assert!(tool.is_probe_linked());
+}
+
+#[test]
+fn a_re_aimed_probe_keeps_its_thickness_when_the_mesh_slice_lands() {
+    let mut tool = CutTool::default();
+    tool.enable();
+    tool.section.set_display_mode(SectionDisplay::Mesh);
+    tool.update(&hover(Vec3::ZERO), Vec3::new(0.0, 0.0, 100.0));
+    tool.store_slice(&egui::Context::default(), slice_image(), slice_cam());
+    assert!(tool.slice_visible());
+
+    let repose = DiscPose {
+        center: Vec3::new(-4.0, 1.0, 3.0),
+        plane_normal: Vec3::X,
+        radius_mm: 6.0,
+    };
+    tool.plant_from_probe(
+        repose,
+        false,
+        SliceProbe {
+            entry: Vec3::new(-4.0, 1.0, 3.0),
+            exit: Vec3::new(-4.0, 1.0, 6.5),
+            thickness_mm: 3.5,
+        },
+    );
+    let cam = tool.section.live_cam().expect("live section camera");
+    tool.store_slice(&egui::Context::default(), slice_image(), cam);
+    assert_eq!(tool.section.ruler().thickness_reading_mm(), Some(3.5));
 }
 
 #[test]

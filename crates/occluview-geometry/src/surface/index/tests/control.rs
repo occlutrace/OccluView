@@ -319,7 +319,7 @@ fn deadline_and_work_caps_are_honest_in_builds() {
                 DAffine3::IDENTITY,
                 &control
             ),
-            BuildOutcome::Partial { value: None, reason } if reason == expected
+            BuildOutcome::Partial { reason } if reason == expected
         ));
         assert!(control.counters().operations <= operations);
         assert!(control.counters().peak_memory_bytes <= memory_bytes as u64);
@@ -399,7 +399,6 @@ fn cancel_every_stage_of_surface_index() {
             let stopped = matches!(
                 result,
                 BuildOutcome::Partial {
-                    value: None,
                     reason: GeometryStop::Cancelled
                 }
             );

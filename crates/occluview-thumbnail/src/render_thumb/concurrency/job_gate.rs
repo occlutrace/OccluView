@@ -66,7 +66,8 @@ impl ThumbnailJobGate {
         &self,
         timeout: Duration,
     ) -> Option<ThumbnailJobPermit> {
-        self.acquire_by(Instant::now() + timeout)
+        let now = Instant::now();
+        self.acquire_by(now.checked_add(timeout).unwrap_or(now))
     }
 
     /// Waits for a lane until `deadline`; `None` if it expires first.

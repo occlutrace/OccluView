@@ -3,6 +3,7 @@
 
 # Binary file types: never merge or diff as text.
 *.png binary
+*.bmp binary
 *.jpg binary
 *.jpeg binary
 *.gif binary

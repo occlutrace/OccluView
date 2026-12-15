@@ -46,7 +46,7 @@ pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
 }
 
 fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>, FormatError> {
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let bytes = crate::strip_utf8_bom(bytes);
     // A command-line relative path has an empty parent; its files are in the working directory.
     let directory = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
@@ -222,7 +222,7 @@ fn used_face_material(obj: &[u8]) -> Option<String> {
 }
 
 fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item = String> + 'a {
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let bytes = crate::strip_utf8_bom(bytes);
     std::str::from_utf8(bytes)
         .into_iter()
         .flat_map(str::lines)

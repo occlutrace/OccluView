@@ -268,6 +268,7 @@ fn viewer_surfaces_publish_named_controls_with_roles_and_toggle_states() {
     });
     output.textures_delta.clear();
     let controls = controls(&output, "toolbar, layers, align, ruler strip, and settings");
+    let close_brush = LocaleManager::for_tests().tr(message_id!("align-brush-close"));
 
     for name in [
         "Open",
@@ -290,7 +291,7 @@ fn viewer_surfaces_publish_named_controls_with_roles_and_toggle_states() {
         "1. Perform alignment",
         "2. Best fit matching",
         "max influence",
-        "Close the brush — the markings are kept",
+        close_brush.as_str(),
         "brush size",
         "automatic radius",
         "Any angle",

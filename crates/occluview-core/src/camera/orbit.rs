@@ -14,10 +14,10 @@ impl Camera {
         let mut yaw = self.yaw;
         let mut pitch = self.pitch;
         if yaw_delta.is_finite() {
-            yaw = wrap_angle_rad(yaw + yaw_delta);
+            yaw = wrap_angle_rad(wrap_angle_sum(yaw, yaw_delta));
         }
         if pitch_delta.is_finite() {
-            pitch = wrap_angle_rad(pitch + pitch_delta);
+            pitch = wrap_angle_rad(wrap_angle_sum(pitch, pitch_delta));
         }
         self.set_yaw_pitch(yaw, pitch);
         self.rotate_view_center_by_orientation_change(orientation_before);
@@ -92,6 +92,19 @@ impl Camera {
         if next.is_finite() {
             self.target = next;
         }
+    }
+}
+
+fn wrap_angle_sum(angle: f32, delta: f32) -> f32 {
+    let sum = angle + delta;
+    if sum.is_finite() {
+        return sum;
+    }
+    let wrapped = wrap_angle_rad(angle) + wrap_angle_rad(delta);
+    if wrapped.is_finite() {
+        wrapped
+    } else {
+        angle
     }
 }
 

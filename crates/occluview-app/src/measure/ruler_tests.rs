@@ -146,6 +146,17 @@ fn a_degenerate_base_measures_to_its_point_not_nan() {
 }
 
 #[test]
+fn a_base_line_shorter_than_the_direction_floor_has_no_angle() {
+    let segments = resolve_rulers(&[
+        free(Vec3::ZERO, Vec3::X * 5.0e-4),
+        on_line(Vec3::new(0.0, 10.0, 0.0), 0, 0.5),
+    ]);
+    let segment = segments[1];
+    assert_eq!(segment.b, Vec3::ZERO);
+    assert_eq!(segment.foot.and_then(|foot| foot.angle_deg), None);
+}
+
+#[test]
 fn moving_the_base_keeps_the_right_angle() {
     let mut rulers = vec![
         free(Vec3::ZERO, Vec3::X * 10.0),

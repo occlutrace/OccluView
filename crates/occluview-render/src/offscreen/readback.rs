@@ -241,7 +241,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(
+        clippy::expect_used,
+        reason = "readback tests unpack fixture buffers with explicit expectations"
+    )]
     fn expired_deadline_readback_does_not_leave_a_pending_map() {
         let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
         let device = offscreen.renderer().device();

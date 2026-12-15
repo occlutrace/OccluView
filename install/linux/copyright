@@ -7,7 +7,8 @@ Comment: Statically linked third-party Rust crates and bundled fonts are
  /usr/share/doc/occluview/THIRD-PARTY-NOTICES.md, next to the Apache
  NOTICE file for this product. The statically linked C++ components --
  Manifold (Apache-2.0), oneTBB (Apache-2.0) and Clipper2 (BSL-1.0) -- are
- invisible to Cargo tooling and are listed separately at
+ invisible to Cargo tooling; their notices, together with the Open3D FPFH
+ attribution and vendored Lucide icon notices, are listed separately at
  /usr/share/doc/occluview/THIRD-PARTY-NOTICES-NATIVE.md.
 
 Files: *

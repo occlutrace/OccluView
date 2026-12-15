@@ -146,6 +146,32 @@ fn panel_controls(
         .unwrap_or_default()
 }
 
+fn settled_manual_controls(busy: bool, locale: &crate::i18n::LocaleManager) -> Vec<(String, bool)> {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let _ = panel_controls(&ctx, super::AlignTab::Manually, busy, locale);
+    panel_controls(&ctx, super::AlignTab::Manually, busy, locale)
+}
+
+#[test]
+fn manual_drag_constraints_disable_while_a_job_runs() {
+    let locale = crate::i18n::LocaleManager::for_tests();
+    let label = locale.tr(crate::i18n::message_id!("align-constraint-free"));
+
+    let busy = settled_manual_controls(true, &locale);
+    assert!(
+        busy.iter()
+            .any(|(name, disabled)| name == &label && *disabled),
+        "a running job must disable the manual drag constraints: {busy:?}"
+    );
+    let idle = settled_manual_controls(false, &locale);
+    assert!(
+        idle.iter()
+            .any(|(name, disabled)| name == &label && !*disabled),
+        "the manual drag constraints must be usable when idle: {idle:?}"
+    );
+}
+
 #[test]
 fn the_exclusion_brush_is_offered_on_the_automatic_tab_only() {
     let locale = crate::i18n::LocaleManager::for_tests();

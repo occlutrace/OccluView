@@ -100,7 +100,10 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "Scene menu tests assert fixture setup and expected layer transforms."
+    )]
 
     use std::sync::Arc;
 

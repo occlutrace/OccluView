@@ -1,6 +1,9 @@
 //! Scene draw-list alpha-blending and entry-order tests.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "scene-blending tests assert layer order and pixel output"
+)]
 
 mod common;
 

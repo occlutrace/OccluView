@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Naming tests assert fixed export path expectations."
+)]
 
 use super::*;
 use crate::app::layer_export::naming::sanitize_filename_stem;

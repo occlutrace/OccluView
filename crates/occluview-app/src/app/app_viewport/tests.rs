@@ -1,4 +1,7 @@
-#![expect(clippy::float_cmp)] // Exact camera height equality asserts an unchanged or default height.
+#![expect(
+    clippy::float_cmp,
+    reason = "Exact camera height equality asserts an unchanged or default height."
+)]
 
 use eframe::egui;
 use glam::vec3;

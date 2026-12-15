@@ -27,7 +27,11 @@ pub(super) fn scene_mesh_uniform(entry: &SceneMesh) -> GpuMeshUniform {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::float_cmp)]
+    #![allow(
+        clippy::expect_used,
+        clippy::float_cmp,
+        reason = "Uniform tests compare exact copied float fields and assert fixture setup."
+    )]
 
     use std::sync::Arc;
 

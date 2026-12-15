@@ -1,4 +1,8 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "Scene export tests assert fixture setup and expected outcomes."
+)]
 
 use std::time::{SystemTime, UNIX_EPOCH};
 

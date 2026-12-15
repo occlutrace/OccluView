@@ -1,7 +1,10 @@
 //! Headless OccluView CLI: thumbnails, conversion, hole closing, and mesh statistics.
 
-// CLI tool: stdout and stderr are its output.
-#![allow(clippy::print_stdout, clippy::print_stderr)]
+#![allow(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "CLI writes command results to stdout and diagnostics to stderr"
+)]
 // The Windows thumbnail replacement is the crate's only FFI; its module opts back in.
 #![deny(unsafe_code)]
 

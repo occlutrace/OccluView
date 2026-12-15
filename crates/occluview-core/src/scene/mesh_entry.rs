@@ -26,8 +26,10 @@ struct MeshOverlay {
 }
 
 /// A mesh layer with its display state and import provenance.
-// Display toggles, not a state machine; `show_texture` needs `show_vertex_colors`.
-#[expect(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "display toggles, not a state machine; show_texture needs show_vertex_colors"
+)]
 #[derive(Clone, Debug)]
 pub struct SceneMesh {
     id: SceneMeshId,

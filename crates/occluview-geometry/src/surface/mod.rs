@@ -12,5 +12,5 @@ pub use control::{
     BuildOutcome, CancelFlag, GeometryControl, GeometryCounters, GeometryLimits, GeometryMemory,
     GeometryStop, QueryOutcome,
 };
-pub use index::{SurfaceHit, SurfaceIndex, SurfaceQueryHint, SurfaceQueryScratch};
+pub use index::{SurfaceHit, SurfaceIndex, SurfaceQueryScratch};
 pub use soup::Soup;

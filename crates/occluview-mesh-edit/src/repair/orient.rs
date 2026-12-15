@@ -105,7 +105,15 @@ fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -
     closed
 }
 
-fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
+pub(super) fn six_times_signed_volume(
+    mesh: &MeshEditBuffers,
+    members: &[usize],
+    flip: &[bool],
+) -> f64 {
+    let Some(&first_triangle) = members.first() else {
+        return 0.0;
+    };
+    let origin = position_f64(mesh, mesh.indices[first_triangle * 3]);
     let mut six_volume = 0.0_f64;
     for &triangle in members {
         let base = triangle * 3;
@@ -114,9 +122,9 @@ fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bo
         if flip[triangle] {
             std::mem::swap(&mut second, &mut third);
         }
-        let a = position_f64(mesh, mesh.indices[base]);
-        let b = position_f64(mesh, second);
-        let c = position_f64(mesh, third);
+        let a = position_f64(mesh, mesh.indices[base]) - origin;
+        let b = position_f64(mesh, second) - origin;
+        let c = position_f64(mesh, third) - origin;
         six_volume += a.dot(b.cross(c));
     }
     six_volume

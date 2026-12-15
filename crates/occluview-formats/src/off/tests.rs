@@ -184,6 +184,43 @@ fn tolerates_comments_and_blanks() {
 }
 
 #[test]
+fn tolerates_inline_comments_in_ascii_off() {
+    let text =
+        "OFF # header comment\n3 1 0 # counts\n0 0 0 # first\n1 0 0\n0 1 0\n3 0 1 2 # face\n";
+    let mesh = read(text.as_bytes()).expect("inline comments are ignored");
+    assert_eq!(mesh.vertices().len(), 3);
+    assert_eq!(mesh.triangle_count(), 1);
+}
+
+#[test]
+fn degenerate_faces_still_reject_out_of_range_indices() {
+    let ascii = "OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n2 0 9\n";
+    assert!(matches!(
+        read(ascii.as_bytes()),
+        Err(FormatError::Core(
+            occluview_core::CoreError::IndexOutOfRange { value: 9, .. }
+        ))
+    ));
+
+    let mut bytes = b"OFF BINARY\n".to_vec();
+    for count in [3_i32, 1, 0] {
+        bytes.extend_from_slice(&count.to_be_bytes());
+    }
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_be_bytes());
+    }
+    for value in [2_i32, 0, 9, 0] {
+        bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    assert!(matches!(
+        read(&bytes),
+        Err(FormatError::Core(
+            occluview_core::CoreError::IndexOutOfRange { value: 9, .. }
+        ))
+    ));
+}
+
+#[test]
 fn bounded_capacity_caps_an_inflated_count_but_keeps_a_truthful_one() {
     assert_eq!(bounded_capacity::<Vec3>(3, 4096), 3);
     assert_eq!(bounded_capacity::<Vec3>(4_000_000_000, 24), 2);

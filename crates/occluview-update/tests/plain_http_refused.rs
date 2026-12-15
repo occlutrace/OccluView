@@ -1,7 +1,10 @@
 //! The shipped updater refuses plain-HTTP manifest URLs at the transport. This is an
 //! integration test because `download.rs` allows plain HTTP under `cfg(test)`.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "the integration test unwraps its local listener and channels"
+)]
 
 use occluview_update::{check_with, UpdateError};
 use std::io::Read;

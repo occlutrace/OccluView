@@ -426,7 +426,7 @@ impl SceneContext<'_> {
             layer_id: hit.layer_id,
             visible: entry.visible,
             wireframe: entry.wireframe,
-            face_editable: !entry.mesh.is_point_cloud(),
+            face_editable: !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0,
             can_export: !entry.mesh.vertices().is_empty(),
             show_vertex_colors: entry.show_vertex_colors,
             show_texture: entry.show_texture && entry.show_vertex_colors,
@@ -706,7 +706,10 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "Layer interaction tests assert fixture setup and expected scene state."
+    )]
 
     use eframe::egui;
     use occluview_core::Scene;

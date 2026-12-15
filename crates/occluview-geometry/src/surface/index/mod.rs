@@ -53,12 +53,6 @@ impl Traversal<'_> {
     }
 }
 
-/// Facet slot and corners recorded by the last query, reused to seed the next one.
-#[derive(Clone, Copy, Debug)]
-pub struct SurfaceQueryHint {
-    facet_slot_and_corners: (usize, [DVec3; 3]),
-}
-
 /// Reusable query state that keeps the tested-slot cache and facet hint across queries.
 pub struct SurfaceQueryScratch {
     tested: [u64; 1024],
@@ -85,16 +79,16 @@ impl SurfaceQueryScratch {
     }
 
     /// Hint recorded by the last query, if any.
-    pub fn facet_hint(&self) -> Option<SurfaceQueryHint> {
-        self.hint.map(|facet| SurfaceQueryHint {
-            facet_slot_and_corners: facet,
-        })
+    #[cfg(test)]
+    fn facet_hint(&self) -> Option<(usize, [DVec3; 3])> {
+        self.hint
     }
 
     /// Prefer `hint` for the next query; `None` keeps the preceding hint.
-    pub fn set_facet_hint(&mut self, hint: Option<SurfaceQueryHint>) {
+    #[cfg(test)]
+    fn set_facet_hint(&mut self, hint: Option<(usize, [DVec3; 3])>) {
         if let Some(hint) = hint {
-            self.hint = Some(hint.facet_slot_and_corners);
+            self.hint = Some(hint);
         }
     }
 
@@ -193,10 +187,7 @@ impl SurfaceIndex {
         match Self::try_build(soup, local_to_query, control) {
             Ok(Some(index)) => BuildOutcome::Complete(index),
             Ok(None) => BuildOutcome::Empty,
-            Err(reason) => BuildOutcome::Partial {
-                value: None,
-                reason,
-            },
+            Err(reason) => BuildOutcome::Partial { reason },
         }
     }
 

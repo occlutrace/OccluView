@@ -287,10 +287,10 @@ impl SculptSession {
         if let Some(existing) = snap
             .get(&position_key(mid))
             .copied()
-            .filter(|&existing| self.weld_candidate(existing, a_group, b_group))
+            .filter(|&existing| self.weld_candidate(&plan, existing, a_group, b_group))
             .or_else(|| {
                 self.grid_snapped_group(mid, a_group, b_group)
-                    .filter(|&existing| self.weld_candidate(existing, a_group, b_group))
+                    .filter(|&existing| self.weld_candidate(&plan, existing, a_group, b_group))
             })
         {
             let vertex = self.topology.representative(existing);
@@ -356,24 +356,104 @@ impl SculptSession {
 }
 
 impl SculptSession {
-    fn weld_candidate(&self, existing: u32, a_group: u32, b_group: u32) -> bool {
+    fn weld_candidate(
+        &self,
+        plan: &[EdgeSplitFace],
+        existing: u32,
+        a_group: u32,
+        b_group: u32,
+    ) -> bool {
         existing != a_group
             && existing != b_group
             && self.sheet_component.get(existing as usize).copied()
                 == self.sheet_component.get(a_group as usize).copied()
             && self.group_is_live(existing)
-            && self.weld_is_manifold_preserving(existing, a_group, b_group)
+            && self.split_reuse_preserves_manifold(plan, existing, a_group, b_group)
     }
 
-    fn weld_is_manifold_preserving(&self, existing: u32, a: u32, b: u32) -> bool {
+    /// Whether replacing `plan`'s faces with children that reuse `existing` keeps every link one fan.
+    fn split_reuse_preserves_manifold(
+        &self,
+        plan: &[EdgeSplitFace],
+        existing: u32,
+        a_group: u32,
+        b_group: u32,
+    ) -> bool {
         if !self.group_is_live(existing) {
             return false;
         }
-        if self.topology.incident_triangles(existing).is_empty() {
-            return true;
+        let split_vertex = self.topology.representative(existing);
+        let replaced: Vec<u32> = plan.iter().map(|face| face.tri).collect();
+        let mut new_faces: Vec<[u32; 3]> = Vec::with_capacity(plan.len() * 2);
+        let mut affected: Vec<u32> = vec![existing];
+        for face in plan {
+            for group in face.corners.map(|corner| self.topology.group_of(corner)) {
+                if !affected.contains(&group) {
+                    affected.push(group);
+                }
+            }
+            let (in_place, added) = Self::split_corners(
+                face.corners,
+                face.slot,
+                face.pair,
+                a_group,
+                b_group,
+                split_vertex,
+            );
+            for child in [in_place, added] {
+                let triple = child.map(|corner| self.topology.group_of(corner));
+                for group in triple {
+                    if !affected.contains(&group) {
+                        affected.push(group);
+                    }
+                }
+                new_faces.push(triple);
+            }
         }
-        self.topology.neighbors(existing).contains(&a)
-            && self.topology.neighbors(existing).contains(&b)
+        for &vertex in &affected {
+            let mut edges: Vec<(u32, u32)> = Vec::new();
+            for &triangle in self.topology.incident_triangles(vertex) {
+                if replaced.contains(&triangle) {
+                    continue;
+                }
+                let Some(corners) = self.topology.triangle(triangle) else {
+                    continue;
+                };
+                if !corners.contains(&vertex) {
+                    continue;
+                }
+                let others: Vec<u32> = corners
+                    .into_iter()
+                    .filter(|&group| group != vertex)
+                    .collect();
+                if others.len() != 2 || others[0] == others[1] {
+                    return false;
+                }
+                edges.push((others[0], others[1]));
+            }
+            for face in &new_faces {
+                let occurrences = face.iter().filter(|&&group| group == vertex).count();
+                if occurrences == 0 {
+                    continue;
+                }
+                if occurrences > 1 {
+                    return false;
+                }
+                let others: Vec<u32> = face
+                    .iter()
+                    .copied()
+                    .filter(|&group| group != vertex)
+                    .collect();
+                if others[0] == others[1] {
+                    return false;
+                }
+                edges.push((others[0], others[1]));
+            }
+            if !edges.is_empty() && !remesh::link_edges_are_one_fan(&edges) {
+                return false;
+            }
+        }
+        true
     }
 
     /// Split footprint edges past the policy threshold, longest first, within budget.
@@ -422,6 +502,7 @@ impl SculptSession {
         let tri_base = (self.tris.len() / 3) as u32;
         let rewired_mark = journal.rewired.len();
         let mut fresh: Vec<(u32, u32, u32, u32)> = Vec::new();
+        let mut reused: Vec<u32> = Vec::new();
         let mut new_tris: Vec<u32> = Vec::new();
         for _ in 0..policy.max_densify_sweeps {
             if !self.topology_operation_open(policy, journal) {
@@ -498,6 +579,9 @@ impl SculptSession {
                 self.dab_topo_ops += 1;
                 progressed = true;
                 new_tris.extend(sweep_new_tris.iter().copied());
+                if sweep_fresh.is_empty() {
+                    reused.push(split);
+                }
                 for (fresh_group, record) in sweep_fresh {
                     let position = self.group_v(fresh_group);
                     snap.entry(position_key(position)).or_insert(fresh_group);
@@ -592,8 +676,10 @@ impl SculptSession {
             }
         }
         {
-            let fresh_groups: Vec<u32> = fresh.iter().map(|(group, _, _, _)| *group).collect();
-            let scope = self.collect_normal_scope(&fresh_groups);
+            let mut changed_groups: Vec<u32> =
+                fresh.iter().map(|(group, _, _, _)| *group).collect();
+            changed_groups.extend_from_slice(&reused);
+            let scope = self.collect_normal_scope(&changed_groups);
             self.refresh_scope_normals(&scope);
             // A rewire can change a display normal without moving the vertex.
             self.topo_touched.extend_from_slice(&scope);
@@ -664,5 +750,51 @@ mod tests {
             midpoint_f32(a, DVec3::new(1.5, 0.0, 0.0)),
             Some(DVec3::new(1.25, 0.0, 0.0))
         );
+    }
+
+    #[test]
+    fn split_reuse_refuses_a_neighbor_vertex_that_would_break_manifold_links() {
+        // Edge 0-1 has a third common neighbor at its midpoint: the vertex fan around it is
+        // already closed, so rewiring the edge through it would create duplicate edges.
+        let mut session = SculptSession::new(
+            vec![
+                0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, -1.0, 1.0,
+            ],
+            vec![0, 1, 3, 1, 0, 4, 3, 1, 2, 3, 2, 0, 0, 2, 4, 1, 4, 2],
+        )
+        .expect("valid bipyramid fixture");
+        let existing = session.topology.group_of(2);
+        session.start_stroke();
+        let mut journal = std::mem::take(&mut session.topo_journal);
+        let mut added_faces = Vec::new();
+        let mut fresh_groups = Vec::new();
+
+        let split = session.split_welded_edge(
+            &mut journal,
+            &HashMap::default(),
+            0,
+            1,
+            &mut added_faces,
+            &mut fresh_groups,
+        );
+
+        let split = split.expect("a fresh midpoint splits the edge");
+        assert_ne!(split, existing, "the closed fan vertex must not be reused");
+        assert_eq!(session.verts.len() / 3, 6);
+        assert_eq!(session.faces().len() / 3, 8);
+        assert_eq!(fresh_groups.len(), 1);
+        let mut edges = HashMap::default();
+        for triangle in session.faces().as_chunks::<3>().0 {
+            for side in 0..3 {
+                let (from, to) = (triangle[side], triangle[(side + 1) % 3]);
+                let key = if from < to { (from, to) } else { (to, from) };
+                *edges.entry(key).or_insert(0usize) += 1;
+            }
+        }
+        assert!(
+            edges.values().all(|&count| count == 2),
+            "split children must keep every edge two-face manifold: {edges:?}"
+        );
+        session.topo_journal = journal;
     }
 }

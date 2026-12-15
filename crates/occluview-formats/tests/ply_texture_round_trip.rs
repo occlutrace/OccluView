@@ -1,6 +1,9 @@
 //! A textured PLY export bakes color into per-vertex RGBA.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "round-trip tests assert fixture parsing with explicit expectations"
+)]
 
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_formats::dispatch::dispatch_by_extension;

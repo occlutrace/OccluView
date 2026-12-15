@@ -126,6 +126,10 @@ impl PlyVertexLayout {
             blue,
         })
     }
+
+    fn has_color(&self) -> bool {
+        self.red.is_some() || self.green.is_some() || self.blue.is_some()
+    }
 }
 
 fn fast_ply_ascii_vertices(
@@ -156,7 +160,8 @@ fn fast_ply_ascii_vertices(
             parse_ascii_scalar(tokens.get(layout.y.property_index).copied())?,
             parse_ascii_scalar(tokens.get(layout.z.property_index).copied())?,
         ));
-        if let Some(color) = parse_ply_ascii_color(tokens.as_slice(), layout)? {
+        if layout.has_color() {
+            let color = parse_ply_ascii_color(tokens.as_slice(), layout)?;
             vertex = vertex.with_color(color);
         }
         push_finite_point(builder, vertex);
@@ -189,20 +194,18 @@ fn parse_ascii_scalar(token: Option<&str>) -> Result<f32, FormatError> {
 fn parse_ply_ascii_color(
     tokens: &[&str],
     layout: &PlyVertexLayout,
-) -> Result<Option<[u8; 4]>, FormatError> {
-    let Some(red) = layout.red else {
-        return Ok(None);
-    };
-    let Some(green) = layout.green else {
-        return Ok(None);
-    };
-    let Some(blue) = layout.blue else {
-        return Ok(None);
-    };
-    let r = parse_color_field(tokens.get(red.property_index).copied(), red.ty)?;
-    let g = parse_color_field(tokens.get(green.property_index).copied(), green.ty)?;
-    let b = parse_color_field(tokens.get(blue.property_index).copied(), blue.ty)?;
-    Ok(Some([r, g, b, 255]))
+) -> Result<[u8; 4], FormatError> {
+    let mut color = [255, 255, 255, 255];
+    for (channel, field) in [layout.red, layout.green, layout.blue]
+        .into_iter()
+        .enumerate()
+    {
+        if let Some(field) = field {
+            color[channel] =
+                parse_color_field(tokens.get(field.property_index).copied(), field.ty)?;
+        }
+    }
+    Ok(color)
 }
 
 fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatError> {
@@ -271,13 +274,17 @@ fn fast_ply_binary_vertices(
             read_scalar_f32(row, layout.y, endian)?,
             read_scalar_f32(row, layout.z, endian)?,
         ));
-        if let (Some(red), Some(green), Some(blue)) = (layout.red, layout.green, layout.blue) {
-            vertex = vertex.with_color([
-                read_scalar_u8(row, red, endian)?,
-                read_scalar_u8(row, green, endian)?,
-                read_scalar_u8(row, blue, endian)?,
-                255,
-            ]);
+        if layout.has_color() {
+            let mut color = [255, 255, 255, 255];
+            for (channel, field) in [layout.red, layout.green, layout.blue]
+                .into_iter()
+                .enumerate()
+            {
+                if let Some(field) = field {
+                    color[channel] = read_scalar_u8(row, field, endian)?;
+                }
+            }
+            vertex = vertex.with_color(color);
         }
         push_finite_point(builder, vertex);
     }

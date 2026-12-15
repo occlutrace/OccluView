@@ -1,6 +1,10 @@
 //! The compiled stop table the shader reads. CPU/GPU agreement is checked in `occluview-render`.
 
-#![allow(clippy::unwrap_used, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::float_cmp,
+    reason = "stop-table tests unwrap fixtures and compare exact values"
+)]
 
 use occluview_contact::{
     ContactScale, CLINICAL, LOAD_MAX_MM, MAX_CONTACT_STOPS, SEARCH_RADIUS_MM, TIGHTNESS,

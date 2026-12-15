@@ -1,6 +1,9 @@
 //! Cache identity, size fallback, eviction, and content-key behavior.
 
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "cache tests compare exact cached pixel fixtures"
+)]
 
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};

@@ -104,8 +104,10 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         .iter()
         .enumerate()
         .map(|(index, vertex)| {
-            // Exact: the length was just checked against `u32::MAX`.
-            #[allow(clippy::cast_possible_truncation)]
+            #[allow(
+                clippy::cast_possible_truncation,
+                reason = "the length was just checked against u32::MAX"
+            )]
             (position_key(vertex.position), index as u32)
         })
         .collect();

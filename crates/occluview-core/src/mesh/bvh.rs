@@ -1,7 +1,10 @@
 //! Lazy triangle BVH for mesh-local ray picking and refit.
 
-// Triangle ordinals fit u32; a/b/c and u/v follow ray-math notation.
-#![allow(clippy::cast_possible_truncation, clippy::many_single_char_names)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::many_single_char_names,
+    reason = "triangle ordinals fit u32 and ray-math notation uses a/b/c and u/v"
+)]
 
 use glam::Vec3;
 use rayon::prelude::*;

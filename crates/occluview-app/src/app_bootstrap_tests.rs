@@ -617,6 +617,7 @@ fn a_crash_report_never_carries_a_scan_path() {
 
 #[test]
 fn a_path_shaped_field_never_reaches_the_crash_buffer() {
+    let _dispatch = crate::test_support::lock_tracing_dispatch();
     // Unique and separator-bearing, so the value is path-shaped.
     let secret = "patients/1980-surname-firstname/scan.stl";
 

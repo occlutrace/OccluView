@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Pane paint tests assert fixture setup and expected paint output."
+)]
 
 use eframe::egui;
 

@@ -71,8 +71,11 @@ pub fn colored_uv_triangle_mesh(name: Option<&str>) -> Result<Mesh, CoreError> {
 }
 
 /// Five-by-three vertex grid raised in the middle row, for coarse relief tests.
-// The 5x3 grid keeps every index in u32 range and every coordinate exact in f32.
-#[expect(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "the 5x3 grid keeps every index in u32 range and every coordinate exact in f32"
+)]
 pub fn coarse_ridge_mesh() -> Result<Mesh, CoreError> {
     let mut vertices = Vec::new();
     for j in 0..3usize {

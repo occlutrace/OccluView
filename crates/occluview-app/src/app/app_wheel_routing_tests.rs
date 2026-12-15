@@ -1,4 +1,7 @@
-#![expect(clippy::float_cmp)] // A drained wheel must leave the camera height unchanged.
+#![expect(
+    clippy::float_cmp,
+    reason = "A drained wheel must leave the camera height unchanged."
+)]
 
 use eframe::egui;
 

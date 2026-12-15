@@ -15,7 +15,10 @@ use super::readback::{
 };
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "sculpt pipeline tests assert rendered profiles and helper setup"
+)]
 fn sculpt_tool_actions_render_distinct_body_profiles() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
@@ -39,7 +42,10 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "sculpt pipeline tests assert rendered profiles and helper setup"
+)]
 fn sculpt_tool_shapes_render_distinct_body_profiles() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
@@ -103,7 +109,10 @@ fn render_sculpt_tool_profile(
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "sculpt pipeline tests assert rendered profiles and helper setup"
+)]
 fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
@@ -155,7 +164,10 @@ fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "sculpt pipeline tests assert rendered profiles and helper setup"
+)]
 fn sculpt_feedback_styles_render_distinct_rims() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
@@ -205,7 +217,10 @@ fn render_sculpt_feedback_ground(
     )
 }
 
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "sculpt pipeline tests assert rendered profiles and helper setup"
+)]
 fn prepare_sculpt_feedback_ground(
     renderer: &Renderer,
     visible: bool,

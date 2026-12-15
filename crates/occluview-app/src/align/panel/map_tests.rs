@@ -14,7 +14,7 @@ fn nonfinite_heatmap_limits_cannot_panic_or_reach_the_range_widgets() {
             min_display_mm,
             ..AlignSettings::default()
         };
-        let _ = heatmap_frame(&ctx, &mut settings, true, Vec::new());
+        let _ = heatmap_frame(&ctx, &mut settings, true, false, Vec::new());
         assert!(settings.scale_mm.is_finite());
         assert!(settings.min_display_mm.is_finite());
         assert!((0.001..=DISPLAY_MAX_MM).contains(&settings.scale_mm));
@@ -26,6 +26,7 @@ fn heatmap_frame(
     ctx: &egui::Context,
     settings: &mut AlignSettings,
     ready: bool,
+    worker_failed: bool,
     events: Vec<egui::Event>,
 ) -> egui::FullOutput {
     let mut output = ctx.run_ui(
@@ -43,6 +44,7 @@ fn heatmap_frame(
                 settings,
                 ready,
                 false,
+                worker_failed,
                 &crate::i18n::LocaleManager::for_tests(),
             );
         },
@@ -53,14 +55,18 @@ fn heatmap_frame(
 
 #[test]
 fn disabled_heatmap_explains_missing_refinement_or_busy_measurement() {
-    for (ready, expected) in [(false, "Run Best fit matching first"), (true, "Measuring…")] {
+    for (ready, worker_failed, expected) in [
+        (false, false, "Run Best fit matching first"),
+        (true, false, "Measuring…"),
+        (true, true, "Alignment worker stopped"),
+    ] {
         let ctx = egui::Context::default();
         ctx.all_styles_mut(|style| {
             style.interaction.tooltip_delay = 0.0;
             style.interaction.show_tooltips_only_when_still = false;
         });
         let mut settings = AlignSettings::default();
-        let output = heatmap_frame(&ctx, &mut settings, ready, Vec::new());
+        let output = heatmap_frame(&ctx, &mut settings, ready, worker_failed, Vec::new());
         let position = output.shapes.iter().find_map(|shape| match &shape.shape {
             egui::Shape::Text(text) if text.galley.text() == "Heatmap" => {
                 Some(text.pos + text.galley.rect.center().to_vec2())
@@ -73,9 +79,10 @@ fn disabled_heatmap_explains_missing_refinement_or_busy_measurement() {
             &ctx,
             &mut settings,
             ready,
+            worker_failed,
             vec![egui::Event::PointerMoved(pos)],
         );
-        let output = heatmap_frame(&ctx, &mut settings, ready, Vec::new());
+        let output = heatmap_frame(&ctx, &mut settings, ready, worker_failed, Vec::new());
         assert!(
             output.shapes.iter().any(|shape| matches!(
                 &shape.shape,

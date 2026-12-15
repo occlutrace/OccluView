@@ -318,7 +318,7 @@ impl SculptCommandQueue {
         };
         state.shutdown = true;
         state.commands.clear();
-        self.wake.notify_one();
+        self.wake.notify_all();
     }
 
     pub(super) fn mark_idle(&self) {

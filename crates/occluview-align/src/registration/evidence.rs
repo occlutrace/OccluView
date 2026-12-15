@@ -343,7 +343,7 @@ pub(super) fn combine_readings(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::panic)]
+    #![allow(clippy::panic, reason = "test assertions panic on unexpected evidence")]
     use super::super::cloud::{Cloud, CloudBuilder};
     use super::*;
 
@@ -354,10 +354,17 @@ mod tests {
 
     fn sheet(width: f64, lift: impl Fn(f64, f64) -> f64) -> Cloud {
         let mut gather = CloudBuilder::new(0.25);
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the test sheet width derives a small non-negative step count"
+        )]
         let steps = (width / 0.25) as usize;
         let at = |i: usize, j: usize| {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "test grid indices are small integers"
+            )]
             let (x, y) = (i as f64 * 0.25, j as f64 * 0.25);
             DVec3::new(x, y, lift(x, y))
         };

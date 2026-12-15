@@ -10,7 +10,7 @@ pub mod ascii;
 pub mod binary;
 
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
-    let stripped = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let stripped = crate::strip_utf8_bom(bytes);
     if binary_layout_matches(bytes) {
         return binary::estimate_peak_bytes(bytes);
     }
@@ -45,7 +45,7 @@ pub(crate) fn read_admitted(
     if binary_layout_matches(bytes) {
         return binary::read_admitted(bytes, shading);
     }
-    let stripped = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let stripped = crate::strip_utf8_bom(bytes);
     if stripped.len() != bytes.len() && binary_layout_matches(stripped) {
         return binary::read_admitted(stripped, shading);
     }

@@ -61,7 +61,11 @@ pub fn camera_ortho_proj_matrix(camera: &Camera, aspect: f32) -> Mat4 {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::panic)]
+    #![allow(
+        clippy::expect_used,
+        clippy::panic,
+        reason = "camera tests assert projection and view matrices with exact expectations"
+    )]
 
     use core::mem::{offset_of, size_of};
 

@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "export tests assert fixture setup and parsed output with expect"
+)]
 
 use std::fs;
 

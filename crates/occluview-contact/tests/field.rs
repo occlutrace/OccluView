@@ -1,7 +1,12 @@
 //! The measurement: sign, reach, determinism and cancellation. A gap is
 //! positive, an interference negative, and repeated runs agree bit for bit.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "field tests unwrap fixtures and compare exact values"
+)]
 
 mod support;
 
@@ -193,7 +198,10 @@ fn the_measurement_is_bit_identical_across_runs_and_thread_counts() {
 }
 
 /// Per-call probe baseline: build the index, then call `nearest` once per vertex.
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "test positions are small and narrow to f32"
+)]
 fn per_call_probe(subject: &support::Mesh, antagonist: &support::Mesh) -> Vec<f32> {
     let index = occluview_geometry::surface::SurfaceIndex::build(antagonist.soup()).expect("index");
     let penetration_eps = f64::from(0.001_f32);
@@ -291,6 +299,19 @@ fn a_job_cancelled_before_start_measures_nothing() {
             .all(|value| *value == NO_CONTACT_MM),
         "a job cancelled before it started measured nothing"
     );
+    assert_eq!(
+        cancelled.antagonist_signed_mm.len(),
+        antagonist.vertex_count()
+    );
+    assert!(
+        cancelled
+            .antagonist_signed_mm
+            .iter()
+            .all(|value| *value == NO_CONTACT_MM),
+        "a job cancelled before it started measured nothing on the antagonist"
+    );
+    assert_eq!(cancelled.diagnostics.subject_measured, 0);
+    assert_eq!(cancelled.diagnostics.antagonist_measured, 0);
     assert_eq!(cancelled.stats, occluview_contact::ContactStats::default());
 }
 

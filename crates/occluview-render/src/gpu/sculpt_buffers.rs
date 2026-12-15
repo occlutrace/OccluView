@@ -235,7 +235,7 @@ impl GpuMesh {
         }
     }
 
-    /// Replace full vertex, index and wireframe buffers; `None` on invalid indices or a buffer that cannot grow.
+    /// Replace full vertex, index and wireframe buffers; `None` on invalid indices, a missing wireframe buffer or a buffer that cannot grow.
     pub(crate) fn write_sculpt_geometry(
         &mut self,
         device: &wgpu::Device,
@@ -620,7 +620,10 @@ fn write_degenerate_wireframe_faces(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "sculpt buffer tests assert byte layouts and update outcomes"
+    )]
 
     use super::{GpuMesh, SculptGeometry};
     use glam::Vec3;

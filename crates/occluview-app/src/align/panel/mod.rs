@@ -255,6 +255,7 @@ fn automatic_tab(
         view.settings,
         view.fit_ready,
         enabled,
+        view.worker_failed,
         locale,
     ))
 }
@@ -283,7 +284,7 @@ fn manual_tab(
                 width,
                 value.icon(),
                 &locale.tr(value.label_key()),
-                true,
+                enabled,
                 *constraint == value,
             )
             .on_hover_text(locale.tr(value.hint_key()))

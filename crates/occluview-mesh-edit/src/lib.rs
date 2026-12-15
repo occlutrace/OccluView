@@ -2,7 +2,6 @@
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
-// Tests assert with unwraps and compare floats exactly.
 #![cfg_attr(
     test,
     allow(
@@ -14,6 +13,7 @@
         clippy::cast_precision_loss,
         clippy::cast_lossless,
         clippy::cast_possible_wrap,
+        reason = "tests assert with unwraps and exact float comparisons and build fixtures with bounded casts"
     )
 )]
 

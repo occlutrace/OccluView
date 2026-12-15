@@ -454,13 +454,13 @@ mod tests {
     }
 
     #[test]
-    fn non_positive_or_non_finite_feature_size_leaves_out_empty() {
+    fn invalid_or_overflowing_feature_size_leaves_out_empty() {
         let surface = GridSurface {
             positions: vec![DVec3::ZERO; 2],
             neighbors: vec![vec![1], vec![0]],
         };
         let mut scratch = FairingScratch::default();
-        for feature_size_mm in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        for feature_size_mm in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::MAX] {
             let mut out = vec![(0, DVec3::X)];
             fair_selection(
                 &surface,

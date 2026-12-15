@@ -109,12 +109,17 @@ pub(super) fn line_place_under_ray(
 fn angle_to_line_deg(a: Vec3, b: Vec3, line_a: Vec3, line_b: Vec3) -> Option<f64> {
     let ruler = DVec3::from(a) - DVec3::from(b);
     let line = DVec3::from(line_b) - DVec3::from(line_a);
-    let lengths = ruler.length() * line.length();
     let min_length = f64::from(MIN_BASE_LENGTH_MM);
-    if !lengths.is_finite() || lengths < min_length * min_length {
+    let ruler_length = ruler.length();
+    let line_length = line.length();
+    if !ruler_length.is_finite()
+        || !line_length.is_finite()
+        || ruler_length < min_length
+        || line_length < min_length
+    {
         return None;
     }
-    let cosine = (ruler.dot(line).abs() / lengths).clamp(0.0, 1.0);
+    let cosine = (ruler.dot(line).abs() / (ruler_length * line_length)).clamp(0.0, 1.0);
     Some(cosine.acos().to_degrees())
 }
 

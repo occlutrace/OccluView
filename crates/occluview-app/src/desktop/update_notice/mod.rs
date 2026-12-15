@@ -173,6 +173,16 @@ impl UpdateNotice {
         }
     }
 
+    fn mark_skipped(&mut self, version: String) {
+        self.check_status = UpdateCheckStatus::Skipped(version);
+        self.phase = Phase::Dismissed;
+    }
+
+    fn skip_update(&mut self, version: String) {
+        store_skipped_version(&version);
+        self.mark_skipped(version);
+    }
+
     fn finish_check(&mut self, result: CheckResult) {
         match result {
             Err(error) => self.check_status = UpdateCheckStatus::Failed(error),
@@ -218,6 +228,7 @@ impl UpdateNotice {
                     self.check_status = UpdateCheckStatus::Failed(
                         "the update-check worker stopped unexpectedly".to_string(),
                     );
+                    ctx.request_repaint();
                 }
                 Err(TryRecvError::Empty) => {}
             }
@@ -239,6 +250,7 @@ impl UpdateNotice {
     fn draw_window(&mut self, ctx: &egui::Context, locale: &LocaleManager, can_install: bool) {
         let mut next_phase: Option<Phase> = None;
         let mut start_download: Option<AvailableUpdate> = None;
+        let mut skipped_version: Option<String> = None;
         let mut open = true;
         let mut window = theme::window(
             theme::ThemeTokens::from_context(ctx),
@@ -258,7 +270,14 @@ impl UpdateNotice {
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
             theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self.phase {
                 Phase::Available(update) => {
-                    draw_available(ui, locale, update, &mut start_download, &mut next_phase);
+                    draw_available(
+                        ui,
+                        locale,
+                        update,
+                        &mut start_download,
+                        &mut next_phase,
+                        &mut skipped_version,
+                    );
                 }
                 Phase::Downloading {
                     update,
@@ -283,7 +302,9 @@ impl UpdateNotice {
         if !open {
             next_phase = Some(Phase::Dismissed);
         }
-        if let Some(update) = start_download {
+        if let Some(version) = skipped_version {
+            self.skip_update(version);
+        } else if let Some(update) = start_download {
             self.phase = self.start_download(update);
             if self.download_rx.is_some() {
                 schedule_worker_poll(ctx);
@@ -379,12 +400,17 @@ fn drain_download_events(
     outcome
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The offer renders update details and reports its download, dismissal, and skip choices."
+)]
 fn draw_available(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
     update: &AvailableUpdate,
     start_download: &mut Option<AvailableUpdate>,
     next_phase: &mut Option<Phase>,
+    skipped_version: &mut Option<String>,
 ) {
     let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
     paint(
@@ -447,8 +473,7 @@ fn draw_available(
             .on_hover_text(locale.tr(message_id!("update-skip-tooltip")))
             .clicked()
         {
-            store_skipped_version(&update.version.to_string());
-            *next_phase = Some(Phase::Dismissed);
+            *skipped_version = Some(update.version.to_string());
         }
     });
 }

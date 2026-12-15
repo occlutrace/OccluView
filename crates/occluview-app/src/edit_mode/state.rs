@@ -2,7 +2,7 @@ use occluview_core::SceneMeshId;
 
 /// App-level identity for an edit-session layer, stable across scene-index shifts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct LayerKey(u64);
+pub(in crate::edit_mode) struct LayerKey(u64);
 
 impl LayerKey {
     #[cfg(test)]

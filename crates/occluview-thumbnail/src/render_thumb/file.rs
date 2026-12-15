@@ -8,7 +8,7 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use crate::placeholder::placeholder_thumbnail;
 use crate::ThumbnailError;
 
-use super::fallback::placeholder_for_oversize_input;
+use super::fallback::placeholder_for_oversize_file;
 use super::loading::{
     load_thumbnail_mesh_from_file, load_thumbnail_mesh_from_opened_file,
     thumbnail_format_kind_from_file_bytes,
@@ -126,7 +126,7 @@ fn preflight_failure_attempt(
             ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec))
         }
         FileThumbnailPreflightError::Oversize { byte_len } => {
-            ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, byte_len))
+            ThumbnailAttempt::Bitmap(placeholder_for_oversize_file(spec, byte_len))
         }
     }
 }
@@ -140,7 +140,7 @@ fn read_thumbnail_file_source(
         Ok(source) => source,
         Err(FormatError::TooLarge { bytes, .. }) => {
             let byte_len = usize::try_from(bytes).unwrap_or(usize::MAX);
-            return Err(ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(
+            return Err(ThumbnailAttempt::Bitmap(placeholder_for_oversize_file(
                 spec, byte_len,
             )));
         }

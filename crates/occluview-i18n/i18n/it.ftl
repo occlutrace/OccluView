@@ -118,6 +118,7 @@ help-hint-layers-preview-toggle-preview-wireframe = Alterna il wireframe
 
 toolbar-open-label = Apri
 toolbar-open-hint = Apri file 3D ({ $shortcut })
+dialog-filter-3d-files = File 3D
 toolbar-recent-hint = File recenti
 toolbar-add-label = Aggiungi
 toolbar-add-hint = Aggiungi file alla scena

@@ -208,6 +208,30 @@ fn ignored_interaction_input_leaves_the_camera_unchanged() {
 }
 
 #[test]
+fn degenerate_viewport_and_clamped_zoom_report_no_change() {
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
+    let before = state.camera;
+
+    assert!(!state.orbit_drag_delta(Vec2::new(20.0, 0.0), [0, 180]));
+    assert!(!state.orbit_drag_delta(Vec2::new(20.0, 0.0), [320, 0]));
+    assert!(!state.pan_drag(Vec2::new(20.0, 0.0), [0, 180]));
+    assert!(!state.pan_drag(Vec2::new(20.0, 0.0), [320, 0]));
+    assert!(!state.focus_pointer(Vec2::new(10.0, 10.0), [0, 180]));
+    assert_eq!(state.camera, before);
+
+    state.camera.orthographic_height = MIN_ORTHOGRAPHIC_HEIGHT_MM;
+    let at_minimum = state.camera;
+    assert!(
+        !state.zoom_scroll(120.0),
+        "a zoom clamped at the minimum height must not report a change"
+    );
+    assert_eq!(state.camera, at_minimum);
+}
+
+#[test]
 fn fit_view_reports_an_empty_scene() {
     let mut state = loaded_stl(
         &binary_stl_triangle(),

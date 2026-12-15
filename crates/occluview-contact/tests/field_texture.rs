@@ -3,7 +3,7 @@
 #![allow(
     clippy::unwrap_used,
     clippy::float_cmp,
-    clippy::assertions_on_constants
+    reason = "packing tests unwrap decoded bytes and compare exact values"
 )]
 
 use occluview_contact::{
@@ -80,6 +80,10 @@ fn an_empty_field_packs_one_sentinel_texel() {
 }
 
 #[test]
+#[allow(
+    clippy::assertions_on_constants,
+    reason = "FIELD_FAR_SENTINEL_MM is a compile-time constant"
+)]
 fn the_sentinel_stays_outside_every_law_paint_range() {
     assert!(FIELD_FAR_SENTINEL_MM.is_finite());
     for law in [&TIGHTNESS, &CLINICAL] {

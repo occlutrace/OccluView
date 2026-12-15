@@ -237,7 +237,10 @@ fn add_grid_layer(scene: &mut Scene, name: &str, x_offset: f32) {
 }
 
 // Grid coordinates stay below 2^24.
-#[expect(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Grid fixture coordinates are small integers exactly representable as f32."
+)]
 fn grid_scene(name: &str) -> Scene {
     let cols = 4;
     let rows = 4;

@@ -67,12 +67,15 @@ impl FairingJob {
         {
             return None;
         }
+        let time = TIME_PER_SCALE_SQUARED * feature_size_mm * feature_size_mm;
+        if !time.is_finite() || time <= 0.0 {
+            return None;
+        }
         let (ordered_selection, persist_warm_start) = match policy {
             FairingSolvePolicy::General => (graph_order_rows(surface, selection, scratch), true),
             FairingSolvePolicy::Brush => (selection.to_vec(), false),
         };
         let system = build_system(surface, &ordered_selection, scratch)?;
-        let time = TIME_PER_SCALE_SQUARED * feature_size_mm * feature_size_mm;
         let (b, diagonal) = system.right_hand_side(time);
         let operator = FreeOperator::new(&system, time);
         let preconditioner = ModifiedIncompleteCholesky::new(&operator, &diagonal);

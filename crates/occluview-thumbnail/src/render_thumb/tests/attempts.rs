@@ -321,7 +321,7 @@ fn unsupported_extension_is_a_deterministic_placeholder_verdict() {
     assert_eq!(
         attempt,
         ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec_64())),
-        "an extension we never registered reproduces on every retry; cache it"
+        "an extension that was never registered reproduces on every retry; cache it"
     );
     let _ = fs::remove_file(path);
 }

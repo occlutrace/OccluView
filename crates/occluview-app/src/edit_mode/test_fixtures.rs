@@ -1,6 +1,10 @@
 //! Fixtures shared by the edit-mode tests.
 
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "Shared edit fixtures assert setup with expect and panic."
+)]
 
 use std::f32::consts::TAU;
 

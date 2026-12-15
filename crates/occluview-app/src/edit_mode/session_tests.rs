@@ -1,6 +1,9 @@
 //! Session lifecycle, sync re-arming, redo and no-op controller tests.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Edit session tests assert layer fixtures and expected state transitions."
+)]
 
 use std::sync::Arc;
 

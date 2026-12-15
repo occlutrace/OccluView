@@ -152,7 +152,12 @@ impl std::error::Error for IdExhausted {}
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+    #![allow(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unwrap_used,
+        reason = "Identity tests unwrap fixed allocation results and assert expected values."
+    )]
     use std::num::NonZeroU64;
 
     use super::{IdAllocator, PaneId, SceneId, SceneKey};

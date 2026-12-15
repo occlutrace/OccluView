@@ -3,8 +3,13 @@
 
 // Platform FFI code opts in with its own `allow(unsafe_code)` attribute.
 #![deny(unsafe_code)]
-// Tests compare exact floating-point fixtures and rendered values.
-#![cfg_attr(test, allow(clippy::float_cmp))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::float_cmp,
+        reason = "Tests compare exact floating-point fixtures and rendered values."
+    )
+)]
 
 mod align;
 
@@ -53,6 +58,21 @@ mod startup;
 mod ui;
 
 mod viewer;
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::sync::{Mutex, MutexGuard};
+
+    static TRACING_DISPATCH_LOCK: Mutex<()> = Mutex::new(());
+
+    /// Serialize tests that install a thread-local tracing subscriber because
+    /// subscriber registration rebuilds the process-wide callsite interest cache.
+    pub(crate) fn lock_tracing_dispatch() -> MutexGuard<'static, ()> {
+        TRACING_DISPATCH_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
 
 pub use app_bootstrap::main_entry;
 

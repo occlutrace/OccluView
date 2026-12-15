@@ -1,12 +1,12 @@
 //! CPU rasterizer for the Explorer preview context-menu icons: white straight-alpha masks.
 
-// Casts and short math names are intentional for normalized icon rasterization.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::many_single_char_names,
-    clippy::too_many_arguments
+    clippy::too_many_arguments,
+    reason = "normalized icon rasterization uses bounded pixel casts and short math names"
 )]
 
 use glam::Vec2;

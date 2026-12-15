@@ -1,6 +1,9 @@
 //! End-to-end tests for the occlusal contact paint path.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "contact paint tests assert rendered band colors with expectations"
+)]
 
 mod common;
 
@@ -97,7 +100,10 @@ fn packed_field(values: &[f32]) -> Arc<ContactFieldTexels> {
 }
 
 fn field_at_column(x: usize) -> f32 {
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "pixel column index converts to f32 for shader coordinate math"
+    )]
     let ndc = (x as f32 + 0.5) / WIDTH as f32 * 2.0 - 1.0;
     let across = (ndc + QUAD_HALF) / (2.0 * QUAD_HALF);
     FIELD_LEFT_MM + (FIELD_RIGHT_MM - FIELD_LEFT_MM) * across
@@ -237,7 +243,11 @@ fn a_contact_field_paints_the_stop_colour_and_leaves_the_rest_bare() {
 
     let feather = pixel(&painted, FEATHER_PX, SAMPLE_ROW);
     let shade = f64::from(deep[0]) / f64::from(LOAD_STOP_SRGB[0]);
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "rounded shaded sRGB channels are bounded to 0..=255"
+    )]
     let touch_shaded: [u8; 3] =
         TOUCH_STOP_SRGB.map(|channel| (f64::from(channel) * shade).round() as u8);
     assert!(

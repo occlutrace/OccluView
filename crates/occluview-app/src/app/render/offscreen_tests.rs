@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Offscreen render tests assert fixture and renderer setup."
+)]
 
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -476,6 +479,7 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
 fn a_second_viewport_frame_does_not_log_at_info() {
     use tracing_subscriber::prelude::*;
 
+    let _dispatch = crate::test_support::lock_tracing_dispatch();
     let mut app = test_app("offscreen-repaint-does-not-log-info");
     let ctx = egui::Context::default();
     app.workspace.scenes[0].document.scene = Some(named_scene("scan", 0.0).into());

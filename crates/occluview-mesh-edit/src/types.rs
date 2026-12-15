@@ -217,7 +217,7 @@ pub struct MeshEditReport {
     pub skipped_damaged_rims: usize,
     /// Hole filling: rims a selection touches but does not hold.
     pub skipped_partial_rims: usize,
-    /// Rims repaired by welding or cleanup.
+    /// Healing repairs counted from dropped triangles, welded vertices and removed loose pieces.
     pub healed_rims: usize,
     /// Non-fatal issues raised by the edit.
     pub warnings: Vec<MeshEditWarning>,

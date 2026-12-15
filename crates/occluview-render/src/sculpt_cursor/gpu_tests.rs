@@ -23,7 +23,10 @@ struct FieldProbe {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "GPU cursor tests assert field readback and value comparisons"
+)]
 fn gpu_sculpt_feedback_field_matches_the_kernel_field() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let probes = field_probes(SculptBrushUniform::hidden());
@@ -90,7 +93,10 @@ fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
 }
 ";
 
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "GPU cursor tests assert field readback and value comparisons"
+)]
 fn gpu_field_values(renderer: &crate::Renderer, probes: &[FieldProbe]) -> Vec<f32> {
     let device = renderer.device();
     let queue = renderer.queue();
@@ -192,7 +198,10 @@ fn field_probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
     pipeline
 }
 
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "GPU cursor tests assert field readback and value comparisons"
+)]
 fn assert_field_values(probes: &[FieldProbe], actual: &[f32]) {
     assert_eq!(probes.len(), actual.len());
     for (index, (probe, actual)) in probes.iter().zip(actual).enumerate() {

@@ -1,7 +1,9 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits,
 //! component queries, repair, and sculpt commits.
-// Tests compare exact float coordinates.
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "adapter round-trip tests compare exact stored float values"
+)]
 
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};

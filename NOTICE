@@ -12,4 +12,6 @@ Hack, Ubuntu, and Noto Emoji fonts.
 That file is generated from Cargo metadata and therefore covers the Rust
 dependency graph only. The statically linked C++ geometry kernel and its own
 dependencies -- Manifold, oneTBB and Clipper2 -- are listed with their
-notices in THIRD-PARTY-NOTICES-NATIVE.md, shipped in the same place.
+notices in THIRD-PARTY-NOTICES-NATIVE.md, shipped in the same place. That
+file also carries the Open3D FPFH attribution and the vendored Lucide icon
+notices.

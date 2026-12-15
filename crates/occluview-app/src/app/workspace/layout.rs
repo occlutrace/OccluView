@@ -225,8 +225,16 @@ fn finite_rect(rect: Rect) -> Rect {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::float_cmp)]
-    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+    #![allow(
+        clippy::float_cmp,
+        reason = "Layout geometry tests compare exact expected coordinates and ratios."
+    )]
+    #![allow(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unwrap_used,
+        reason = "Layout tests assert fixture setup with expect, panic and unwrap."
+    )]
 
     use eframe::egui::{pos2, vec2, Rect};
 

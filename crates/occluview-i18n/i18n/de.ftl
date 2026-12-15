@@ -118,6 +118,7 @@ help-hint-layers-preview-toggle-preview-wireframe = Vorschau-Drahtgitter umschal
 
 toolbar-open-label = Öffnen
 toolbar-open-hint = 3D-Dateien öffnen ({ $shortcut })
+dialog-filter-3d-files = 3D-Dateien
 toolbar-recent-hint = Zuletzt verwendet
 toolbar-add-label = Hinzufügen
 toolbar-add-hint = Weitere Dateien zur Szene hinzufügen

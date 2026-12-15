@@ -118,6 +118,7 @@ help-hint-layers-preview-toggle-preview-wireframe = Basculer le filaire
 
 toolbar-open-label = Ouvrir
 toolbar-open-hint = Ouvrir des fichiers 3D ({ $shortcut })
+dialog-filter-3d-files = Fichiers 3D
 toolbar-recent-hint = Fichiers récents
 toolbar-add-label = Ajouter
 toolbar-add-hint = Ajouter des fichiers à la scène

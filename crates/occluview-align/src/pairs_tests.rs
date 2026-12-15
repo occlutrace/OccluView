@@ -25,7 +25,10 @@ fn centre(points: &[DVec3]) -> DVec3 {
     if points.is_empty() {
         return DVec3::ZERO;
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "a click set has at most MAX_PAIRS points and fits f64 exactly"
+    )]
     let count = points.len() as f64;
     points.iter().fold(DVec3::ZERO, |sum, point| sum + *point) / count
 }

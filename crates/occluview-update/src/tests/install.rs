@@ -46,6 +46,25 @@ fn windows_handoff_runs_the_system_msiexec_and_not_a_path_lookup() {
     );
 }
 
+#[cfg(target_os = "windows")]
+#[test]
+fn windows_system_root_validation_rejects_relative_and_traversing_paths() {
+    let system_root = std::env::var_os("SystemRoot").expect("SystemRoot is set on Windows");
+    assert!(crate::install::valid_windows_system_root(
+        std::path::Path::new(&system_root)
+    ));
+    for invalid in [
+        std::path::Path::new("Windows"),
+        std::path::Path::new(""),
+        std::path::Path::new(r"C:\Windows\..\Temp"),
+    ] {
+        assert!(
+            !crate::install::valid_windows_system_root(invalid),
+            "accepted invalid SystemRoot {invalid:?}"
+        );
+    }
+}
+
 #[test]
 fn an_installer_swapped_after_download_is_caught_before_launch() {
     let (keypair, pubkey) = test_keypair();

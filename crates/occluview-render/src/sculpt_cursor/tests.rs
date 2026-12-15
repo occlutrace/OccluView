@@ -1,6 +1,10 @@
 //! Tests for the Sculpt cursor field, strength curve and tool geometry.
 
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "sculpt cursor tests assert uniform bytes and tool profile geometry"
+)]
 
 use std::mem::{offset_of, size_of};
 

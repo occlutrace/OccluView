@@ -81,7 +81,7 @@ struct DetentCatalog {
 /// Step one wheel notch inward or outward and snap to the catalog step, within `min..=max`.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "The value is clamped to the catalog's f32 bounds before conversion."
+    reason = "Catalog arithmetic uses f64 decimals; the clamped six-decimal result is stored as the nearest f32 UI value."
 )]
 fn snap_detent_by_ratio(value: f32, catalog: DetentCatalog, direction: f32, ratio: f64) -> f32 {
     let DetentCatalog {

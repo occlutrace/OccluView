@@ -93,6 +93,11 @@ pub(crate) fn finite_coordinate(
     }
 }
 
+/// Strip a leading UTF-8 byte-order mark when present.
+pub(crate) fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::V1_OPEN_EXTENSIONS;

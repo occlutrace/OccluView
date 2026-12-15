@@ -1,6 +1,9 @@
 //! Color tests for texture, vertex color and layer tint through an unencoded RGBA8 target.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "colour-space tests assert rendered channel values with expectations"
+)]
 
 mod common;
 

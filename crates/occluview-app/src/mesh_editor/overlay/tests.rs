@@ -1,5 +1,3 @@
-#![allow(clippy::float_cmp)]
-
 use eframe::egui;
 use glam::DVec2;
 

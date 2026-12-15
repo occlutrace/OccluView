@@ -69,6 +69,7 @@ impl MeasureTool {
         self.pending = None;
         self.dragged_anchor = None;
         self.drag_start_measurement = None;
+        self.drag_moved = false;
     }
 
     /// Exit the tool and drop its overlays.
@@ -79,6 +80,7 @@ impl MeasureTool {
         self.probe = None;
         self.dragged_anchor = None;
         self.drag_start_measurement = None;
+        self.drag_moved = false;
     }
 
     /// Place an anchor at `point`; the second of a pair returns its length in mm.

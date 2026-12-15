@@ -1,6 +1,9 @@
 //! Tests for the nearest-surface index: build rules, exact queries, masks, control and memory.
 
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "surface-index tests compare exact expected values"
+)]
 
 mod control;
 mod exactness;
@@ -140,7 +143,6 @@ fn non_finite_build_frame_is_a_partial_numerical_stop() {
     assert!(matches!(
         outcome,
         BuildOutcome::Partial {
-            value: None,
             reason: GeometryStop::Numerical
         }
     ));

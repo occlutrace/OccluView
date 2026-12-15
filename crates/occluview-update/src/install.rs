@@ -91,14 +91,32 @@ fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
     }
 }
 
-/// Build the installer command from `%SystemRoot%\System32`, not a `PATH` lookup.
+/// Build the installer command from `%SystemRoot%\System32`, not a `PATH` lookup;
+/// a relative, traversing or incomplete system root is refused.
 #[cfg(target_os = "windows")]
 pub(super) fn windows_installer_command(
     installer: &Path,
 ) -> Result<std::process::Command, UpdateError> {
     let system_root = std::env::var_os("SystemRoot").ok_or(UpdateError::Unsupported)?;
-    let mut command =
-        std::process::Command::new(Path::new(&system_root).join("System32").join("msiexec.exe"));
+    let system_root = Path::new(&system_root);
+    if !valid_windows_system_root(system_root) {
+        return Err(UpdateError::Unsupported);
+    }
+    let mut command = std::process::Command::new(system_root.join("System32").join("msiexec.exe"));
     command.arg("/i").arg(installer);
     Ok(command)
+}
+
+#[cfg(target_os = "windows")]
+pub(super) fn valid_windows_system_root(root: &Path) -> bool {
+    use std::path::Component;
+
+    root.is_absolute()
+        && root.components().all(|component| {
+            matches!(
+                component,
+                Component::Prefix(_) | Component::RootDir | Component::Normal(_)
+            )
+        })
+        && root.join("System32").join("msiexec.exe").is_file()
 }

@@ -78,7 +78,12 @@ fn nice_length_mm(target_mm: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::float_cmp,
+        reason = "Scale bar tests compare exact lengths and unwrap fixed valid fixtures."
+    )]
     use super::*;
 
     #[test]

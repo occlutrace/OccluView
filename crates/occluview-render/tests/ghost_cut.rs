@@ -2,14 +2,14 @@
 //! the hard clip and the cut-away side is faint; with the plane disabled the
 //! ghost path renders bit-identically to the plain viewport.
 
-// Test-only casts, expect calls, short vertex names and six-argument probes.
 #![allow(
     clippy::expect_used,
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::many_single_char_names,
-    clippy::too_many_arguments
+    clippy::too_many_arguments,
+    reason = "ghost tests convert fixture coordinates and pass six-argument probes"
 )]
 
 mod common;

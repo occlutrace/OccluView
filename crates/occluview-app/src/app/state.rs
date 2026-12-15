@@ -268,14 +268,11 @@ impl SceneContext<'_> {
         self.render.invalidation.request_redraw();
     }
 
-    /// Record an intentional camera change: queue a redraw, mark the scene as
-    /// user-used, and flag camera motion while a load is in flight.
+    /// Record an intentional camera change: queue a redraw and mark the scene as
+    /// user-used.
     pub(super) fn request_camera_repaint(&mut self, ctx: &egui::Context) {
         self.render.invalidation.request_redraw();
         *self.preserve_on_transfer_undo = true;
-        if self.loader.has_work_for(self.scene_key) {
-            self.document.camera_modified_during_load = true;
-        }
         ctx.request_repaint();
     }
 
@@ -287,13 +284,12 @@ impl SceneContext<'_> {
             .is_some_and(|scene| CutTool::can_render_bbox(scene.bbox()))
     }
 
-    /// True when at least one visible layer is not a point cloud.
+    /// True when at least one visible triangle mesh has faces.
     pub(super) fn has_measurable_layer(&self) -> bool {
         self.document.scene.as_ref().is_some_and(|scene| {
-            scene
-                .meshes()
-                .iter()
-                .any(|entry| entry.visible && !entry.mesh.is_point_cloud())
+            scene.meshes().iter().any(|entry| {
+                entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
+            })
         })
     }
 

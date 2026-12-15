@@ -1,6 +1,7 @@
 use glam::DVec3;
 
 use super::*;
+use crate::repair::orient::six_times_signed_volume;
 
 #[test]
 fn translated_closed_components_keep_outward_winding() {
@@ -48,6 +49,43 @@ fn translated_closed_components_keep_outward_winding() {
             );
         }
     }
+}
+
+#[test]
+fn signed_volume_is_translation_invariant_far_from_the_origin() {
+    const BASE_BITS: u32 = ((127 + 100) << 23) | 0x0012_3456;
+    let near = |offset: i32| {
+        let magnitude = offset.unsigned_abs();
+        let bits = if offset >= 0 {
+            BASE_BITS + magnitude
+        } else {
+            BASE_BITS - magnitude
+        };
+        f32::from_bits(bits)
+    };
+    let origin = [near(0), near(17), near(-31)];
+    let translated = [
+        origin,
+        [near(100_001), near(17), near(-31)],
+        [near(0), near(100_017), near(-31)],
+        [near(0), near(17), near(100_031)],
+    ];
+    let local: Vec<_> = translated
+        .into_iter()
+        .map(|position| std::array::from_fn(|axis| position[axis] - origin[axis]))
+        .collect();
+    let indices = vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
+    let translated_mesh = mesh(translated.map(v).to_vec(), indices.clone());
+    let local_mesh = mesh(local.into_iter().map(v).collect(), indices);
+    let flip = [false; 4];
+
+    let local_volume = six_times_signed_volume(&local_mesh, &[0, 1, 2, 3], &flip);
+    let translated_volume = six_times_signed_volume(&translated_mesh, &[0, 1, 2, 3], &flip);
+    assert_ne!(local_volume, 0.0);
+    assert!(
+        (translated_volume - local_volume).abs() <= local_volume.abs() * 1.0e-12,
+        "far-origin volume {translated_volume} drifted from local {local_volume}"
+    );
 }
 
 #[test]

@@ -27,8 +27,6 @@ pub struct ContactLaw {
     pub far_fade_mm: f64,
     /// Penetration depth mapped to the red stop, in millimeters.
     pub load_mm: f64,
-    /// Magnitude of the deepest stop in `stops`, in millimeters.
-    pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending.
     pub stops: &'static [(f64, [u8; 3])],
     oklab: OnceLock<Vec<Oklab>>,
@@ -40,7 +38,6 @@ pub static TIGHTNESS: ContactLaw = ContactLaw {
     paint_far_mm: 0.01,
     far_fade_mm: 0.01,
     load_mm: 0.22,
-    clamp_mm: 0.5,
     stops: &[
         (0.01, [29, 78, 216]),
         (0.0, [29, 78, 216]),
@@ -63,7 +60,6 @@ pub static CLINICAL: ContactLaw = ContactLaw {
     paint_far_mm: 0.2,
     far_fade_mm: 0.06,
     load_mm: 0.12,
-    clamp_mm: 0.35,
     stops: &[
         (0.2, [165, 216, 255]),
         (0.12, [77, 171, 247]),
@@ -248,7 +244,10 @@ impl ContactLaw {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::float_cmp)]
+    #![allow(
+        clippy::float_cmp,
+        reason = "contact law tests compare exact stop and color values"
+    )]
 
     use super::*;
 
@@ -257,7 +256,6 @@ mod tests {
         paint_far_mm: 0.2,
         far_fade_mm: 0.0,
         load_mm: 0.5,
-        clamp_mm: 0.5,
         stops: &[
             (0.0, [255, 255, 255]),
             (-0.01, [240, 240, 240]),

@@ -248,12 +248,6 @@ impl LoadCoordinator {
         self.decoded = Some(decoded);
     }
 
-    pub(in crate::app) fn has_queued_append_for(&self, scene_key: SceneKey) -> bool {
-        self.queued
-            .iter()
-            .any(|request| request.scene_key == scene_key && request.mode == SceneLoadMode::Append)
-    }
-
     pub(in crate::app) fn has_queued_for(&self, scene_key: SceneKey) -> bool {
         self.queued
             .iter()

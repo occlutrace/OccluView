@@ -3,7 +3,10 @@
 //! Covers a renderer built from shared device and queue handles and the adapter
 //! expectation (`WGPU_BACKEND`, `WGPU_ADAPTER_NAME`) of the test lane.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "prepared-scene pass tests assert render setup and pixel output"
+)]
 
 mod common;
 

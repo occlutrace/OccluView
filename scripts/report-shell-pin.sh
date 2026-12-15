@@ -148,14 +148,17 @@ reachable = os.environ["REPORT_REACHABLE"] == "1"
 # A rewritten clone can make the pin look unreachable; the remote's tags are
 # authoritative.
 remote_tag = None
-remote = subprocess.run(
-    ["git", "ls-remote", "--tags", "origin"],
-    capture_output=True,
-    text=True,
-    check=False,
-    timeout=60,
-)
-if remote.returncode == 0:
+try:
+    remote = subprocess.run(
+        ["git", "ls-remote", "--tags", "origin"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+    remote = None
+if remote is not None and remote.returncode == 0:
     wanted = {revision, delta_base}
     for line in remote.stdout.splitlines():
         fields = line.split()

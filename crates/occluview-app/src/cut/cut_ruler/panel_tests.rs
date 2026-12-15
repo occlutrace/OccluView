@@ -1,5 +1,4 @@
 #![allow(
-    clippy::float_cmp,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::many_single_char_names,

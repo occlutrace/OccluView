@@ -12,10 +12,10 @@ const DENYLIST: &[&str] = &["c", "posix"];
 /// Canonicalize a raw locale identifier; `None` for empty, over-long or shape-invalid tags, `C`, and `POSIX`.
 pub fn canonicalize(raw: &str) -> Option<String> {
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
-    let mut parts: Vec<&str> = without_suffix
-        .split(['-', '_'])
-        .filter(|part| !part.is_empty())
-        .collect();
+    let mut parts: Vec<&str> = without_suffix.split(['-', '_']).collect();
+    if parts.iter().any(|part| part.is_empty()) {
+        return None;
+    }
     if let Some(cut) = parts.iter().position(|part| part.len() == 1) {
         parts.truncate(cut);
     }
@@ -222,6 +222,9 @@ mod tests {
         assert_eq!(canonicalize("zh-hans-cn"), Some("zh-Hans-CN".to_owned()));
         assert_eq!(canonicalize("en-US-u-va-posix"), Some("en-US".to_owned()));
         assert_eq!(canonicalize(""), None);
+        assert_eq!(canonicalize("-de"), None);
+        assert_eq!(canonicalize("de-"), None);
+        assert_eq!(canonicalize("de--DE"), None);
         assert_eq!(canonicalize("C"), None);
         assert_eq!(canonicalize("POSIX"), None);
         assert_eq!(canonicalize("x-private"), None);

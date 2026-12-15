@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "uniform tests assert shader-facing field values with explicit expectations"
+)]
 
 use std::mem::offset_of;
 
@@ -54,7 +57,10 @@ fn shader_type_name(module: &naga::Module, ty: naga::Handle<naga::Type>) -> Stri
     }
 }
 
-#[allow(clippy::panic)]
+#[allow(
+    clippy::panic,
+    reason = "the test asserts a shader capacity invariant by panic"
+)]
 fn struct_fields(module: &naga::Module, name: &str) -> Vec<(String, usize, String)> {
     let (_, ty) = module
         .types

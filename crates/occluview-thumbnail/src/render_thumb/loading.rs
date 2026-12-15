@@ -164,6 +164,6 @@ fn non_renderable_thumbnail_error(kind: FormatKind) -> FormatError {
     FormatError::Malformed {
         format,
         offset: 0,
-        reason: "no renderable geometry (all triangles degenerate or non-finite)".to_string(),
+        reason: "no renderable geometry (empty, degenerate or non-finite)".to_string(),
     }
 }

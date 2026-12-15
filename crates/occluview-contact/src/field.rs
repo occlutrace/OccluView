@@ -134,10 +134,6 @@ pub fn compute_contact_field(
     }
 }
 
-/// Vertex stride for advisory cancellation checks; a canceled check skips only that vertex
-/// query, and the parallel loop continues for other vertices.
-const CANCEL_CHECK_STRIDE: usize = 4096;
-
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,
@@ -157,7 +153,7 @@ fn probe(
             SurfaceQueryScratch::new(&control).ok()
         },
         |scratch, (vertex, slot)| {
-            if vertex % CANCEL_CHECK_STRIDE == 0 && cancel.is_cancelled() {
+            if cancel.is_cancelled() {
                 return;
             }
             let offset = vertex * 3;
@@ -258,5 +254,26 @@ mod tests {
         );
         assert!((f64::from(at_epsilon) - f64::from(PENETRATION_EPS_MM)).abs() < 1e-9);
         assert!((f64::from(below) + f64::from(PENETRATION_EPS_MM) * 1.001).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_cancelled_probe_skips_every_vertex_query() {
+        let target = [0.0_f32, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0];
+        let index = SurfaceIndex::build(Soup {
+            positions: &target,
+            indices: &[0, 1, 2],
+            mask: None,
+        })
+        .unwrap();
+        let positions = [
+            2.0_f32, 2.0, 0.1, 3.0, 3.0, 0.1, 4.0, 4.0, 0.1, 5.0, 5.0, 0.1,
+        ];
+        let cancel = CancelFlag::new();
+        cancel.cancel();
+        let measured = probe(&positions, &index, SEARCH_RADIUS_MM, &cancel);
+        assert!(
+            measured.iter().all(|value| *value == NO_CONTACT_MM),
+            "a cancelled probe must not measure vertices: {measured:?}"
+        );
     }
 }

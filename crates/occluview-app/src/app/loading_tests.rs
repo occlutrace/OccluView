@@ -1,4 +1,8 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "Loading tests assert fixture setup and expected outcomes."
+)]
 
 use std::path::PathBuf;
 
@@ -137,7 +141,7 @@ fn replace_delivered_into_an_idle_clean_session_is_applied() {
 }
 
 #[test]
-fn replace_with_queued_append_keeps_camera_reset_idle() {
+fn replace_with_queued_append_frames_the_new_scene() {
     let mut app = test_app("replace-queued-append");
     let mut target = app.active_context().expect("test scene");
     target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
@@ -157,16 +161,12 @@ fn replace_with_queued_append_keeps_camera_reset_idle() {
         dirty_at_request: false,
         requested_at: pending.requested_at + Duration::from_millis(1),
     });
-    assert!(target.loader.has_queued_append_for(target.scene_key));
+    assert!(target.loader.has_queued_for(target.scene_key));
 
     let loaded = named_scene("scene-b", 10.0);
     let expected_camera = home_camera_for_scene(&loaded);
     apply_result(&mut target, pending, Ok(loaded));
 
-    assert_eq!(
-        target.document.load_queue_camera_reset,
-        LoadQueueCameraReset::Idle
-    );
     assert_eq!(target.render.camera, Some(expected_camera));
 }
 
@@ -505,7 +505,7 @@ fn decoded_append_waits_until_a_pending_mesh_edit_finishes() {
 }
 
 #[test]
-fn failed_final_append_preserves_camera_navigation() -> Result<()> {
+fn failed_append_leaves_camera_untouched() -> Result<()> {
     for navigated in [false, true] {
         let mut app = test_app("append-failure-camera");
         let mut target = app
@@ -513,7 +513,6 @@ fn failed_final_append_preserves_camera_navigation() -> Result<()> {
             .ok_or_else(|| anyhow::anyhow!("missing scene"))?;
         target.document.scene = Some(Arc::new(named_scene("loaded", 0.0)));
         target.reset_camera_to_home();
-        let home = target.render.camera;
         let pending = delivered_load_for_scene(
             target.scene_key,
             target.document.content_revision,
@@ -522,7 +521,6 @@ fn failed_final_append_preserves_camera_navigation() -> Result<()> {
             "/cases/unreadable.stl",
         );
         target.loader.install_active(pending);
-        target.document.load_queue_camera_reset = LoadQueueCameraReset::WhenQueueDrains;
         let camera = target
             .render
             .camera
@@ -541,13 +539,8 @@ fn failed_final_append_preserves_camera_navigation() -> Result<()> {
         apply_result(&mut target, pending, Err(anyhow::anyhow!("unreadable")));
 
         assert_eq!(
-            target.render.camera,
-            if navigated { before_failure } else { home },
-            "finishing a failed append must respect navigation during the load"
-        );
-        assert_eq!(
-            target.document.load_queue_camera_reset,
-            LoadQueueCameraReset::Idle
+            target.render.camera, before_failure,
+            "a failed append must leave the camera where the operator put it"
         );
         assert!(target.ui.app_error.is_some());
         assert_eq!(scene_names_for_context(&target), vec!["loaded"]);

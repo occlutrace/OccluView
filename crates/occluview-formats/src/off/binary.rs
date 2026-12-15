@@ -5,10 +5,6 @@ use super::bounded_capacity;
 use crate::error::FormatError;
 
 /// Read admitted `OFF BINARY` bytes with any BOM already stripped; the prefix is already verified.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one record loop for counts, vertices, and faces"
-)]
 pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     // The header line starts with "OFF BINARY" and may carry a comment before
     // the newline; the counts begin after it.
@@ -43,22 +39,8 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
         });
     }
     let mut cur = cursor_start;
-    let read_i32 = |b: &[u8], off: &mut usize| -> Result<i32, FormatError> {
-        // `.get()` so truncation yields `Truncated`, not a panic.
-        let arr: [u8; 4] = b
-            .get(*off..*off + 4)
-            .and_then(|slice| slice.try_into().ok())
-            .ok_or(FormatError::Truncated {
-                format: "OFF (binary)",
-                expected: *off + 4,
-                got: b.len(),
-            })?;
-        *off += 4;
-        Ok(i32::from_be_bytes(arr))
-    };
-
     let read_count = |off: &mut usize| -> Result<usize, FormatError> {
-        usize::try_from(read_i32(bytes, off)?).map_err(|_| FormatError::Malformed {
+        usize::try_from(read_i32_be(bytes, off)?).map_err(|_| FormatError::Malformed {
             format: "OFF (binary)",
             offset: *off - 4,
             reason: "structural counts must be nonnegative integers".to_string(),
@@ -66,7 +48,7 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     };
     let v_count = read_count(&mut cur)?;
     let f_count = read_count(&mut cur)?;
-    let edge_count = read_i32(bytes, &mut cur)?;
+    let edge_count = read_i32_be(bytes, &mut cur)?;
     if edge_count > 0 {
         return Err(FormatError::Malformed {
             format: "OFF (binary)",
@@ -88,8 +70,8 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     for _ in 0..f_count {
         let n = read_count(&mut cur)?;
         if n < 3 {
-            for _ in 0..n {
-                let _ = read_i32(bytes, &mut cur)?;
+            for k in 0..n {
+                read_face_vertex(bytes, &mut cur, k, v_count)?;
             }
             let color_components = read_count(&mut cur)?;
             for _ in 0..color_components {
@@ -100,21 +82,7 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
         let mut idxs: Vec<u32> =
             Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len().saturating_sub(cur)));
         for k in 0..n {
-            let raw = read_i32(bytes, &mut cur)?;
-            let idx = u32::try_from(raw).map_err(|_| FormatError::Malformed {
-                format: "OFF (binary)",
-                offset: cur - 4,
-                reason: format!("negative vertex index {raw} in face"),
-            })?;
-            if idx as usize >= v_count {
-                return Err(FormatError::Core(
-                    occluview_core::CoreError::IndexOutOfRange {
-                        at_index: k,
-                        value: idx,
-                        vertex_count: v_count as u32,
-                    },
-                ));
-            }
+            let idx = read_face_vertex(bytes, &mut cur, k, v_count)?;
             idxs.push(idx);
         }
         let color_components = read_count(&mut cur)?;
@@ -135,6 +103,37 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
         });
     }
     builder.build().map_err(FormatError::Core)
+}
+
+fn read_i32_be(bytes: &[u8], off: &mut usize) -> Result<i32, FormatError> {
+    // `.get()` so truncation yields `Truncated`, not a panic.
+    let arr: [u8; 4] = bytes
+        .get(*off..*off + 4)
+        .and_then(|slice| slice.try_into().ok())
+        .ok_or(FormatError::Truncated {
+            format: "OFF (binary)",
+            expected: *off + 4,
+            got: bytes.len(),
+        })?;
+    *off += 4;
+    Ok(i32::from_be_bytes(arr))
+}
+
+fn read_face_vertex(
+    bytes: &[u8],
+    off: &mut usize,
+    at_index: usize,
+    v_count: usize,
+) -> Result<u32, FormatError> {
+    let raw = read_i32_be(bytes, off)?;
+    let offset = *off - 4;
+    let idx = u32::try_from(raw).map_err(|_| FormatError::Malformed {
+        format: "OFF (binary)",
+        offset,
+        reason: format!("negative vertex index {raw} in face"),
+    })?;
+    super::validate_face_index(idx, at_index, v_count)?;
+    Ok(idx)
 }
 
 fn read_f32_be(b: &[u8], off: &mut usize) -> Result<f32, FormatError> {

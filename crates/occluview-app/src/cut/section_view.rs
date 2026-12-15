@@ -73,7 +73,7 @@ impl SectionMainView {
         Self { right, up }
     }
 
-    pub(crate) fn slice_basis(self, normal: Vec3) -> SliceBasis {
+    fn slice_basis(self, normal: Vec3) -> SliceBasis {
         SliceBasis::from_view_axes(normal, self.right, self.up)
     }
 }
@@ -84,11 +84,11 @@ impl SectionViewFrame {
         (normal.length_squared() > f32::EPSILON).then_some(Self { pose, normal })
     }
 
-    pub(crate) fn pose(self) -> DiscPose {
+    fn pose(self) -> DiscPose {
         self.pose
     }
 
-    pub(crate) fn normal(self) -> Vec3 {
+    pub(super) fn normal(self) -> Vec3 {
         self.normal
     }
 
@@ -96,7 +96,7 @@ impl SectionViewFrame {
         ClipPlane::new(self.normal.to_array(), self.normal.dot(self.pose.center))
     }
 
-    pub(crate) fn section_plane(self) -> Option<SectionPlane> {
+    fn section_plane(self) -> Option<SectionPlane> {
         SectionPlane::new(self.normal, self.normal.dot(self.pose.center)).ok()
     }
 
@@ -208,7 +208,7 @@ impl SectionView {
         needs_render
     }
 
-    pub(crate) fn mark_dirty(&mut self) {
+    pub(super) fn mark_dirty(&mut self) {
         if self.current_frame.is_some() {
             self.slice_ready = false;
             self.needs_render = self.wants_offscreen_slice();
@@ -244,7 +244,7 @@ impl SectionView {
         })
     }
 
-    pub(crate) fn slice_zoom(&self) -> f32 {
+    pub(super) fn slice_zoom(&self) -> f32 {
         self.slice_view.zoom
     }
 
@@ -259,7 +259,7 @@ impl SectionView {
     }
 
     /// Anchor the cursor using the final framing after the zoom clamps.
-    pub(crate) fn zoom_at_cursor_with_frame(
+    pub(super) fn zoom_at_cursor_with_frame(
         &mut self,
         viewport_rect: egui::Rect,
         pointer: Option<egui::Pos2>,
@@ -347,12 +347,7 @@ impl SectionView {
             render,
             locale,
         );
-        if out.mode != self.prefs.mode {
-            self.prefs.mode = out.mode;
-            if matches!(out.mode, SectionDisplay::Mesh) {
-                self.slice_ready = false;
-                self.needs_render = true;
-            }
+        if self.apply_display_mode(out.mode) {
             outcome.viewport_needs_render = true;
         }
         self.prefs.measure_mode = out.measure_mode;
@@ -369,13 +364,13 @@ impl SectionView {
         outcome
     }
 
-    pub(crate) fn set_thickness(&mut self, entry: Vec3, exit: Vec3, thickness_mm: f32) {
-        if let Some(cam) = self.panel_cam() {
+    pub(super) fn set_thickness(&mut self, entry: Vec3, exit: Vec3, thickness_mm: f32) {
+        if let Some(cam) = self.live_slice_cam() {
             self.ruler.set_thickness(entry, exit, thickness_mm, cam);
         }
     }
 
-    pub(crate) fn set_measure_mode(&mut self, mode: SliceMeasureMode) {
+    pub(super) fn set_measure_mode(&mut self, mode: SliceMeasureMode) {
         self.prefs.measure_mode = mode;
     }
 
@@ -383,72 +378,78 @@ impl SectionView {
         self.slice_basis
     }
 
+    fn apply_display_mode(&mut self, mode: SectionDisplay) -> bool {
+        if self.prefs.mode == mode {
+            return false;
+        }
+        self.prefs.mode = mode;
+        self.slice_ready = false;
+        self.needs_render = matches!(mode, SectionDisplay::Mesh);
+        true
+    }
+
     #[cfg(test)]
-    pub(crate) fn measure_mode(&self) -> SliceMeasureMode {
+    pub(super) fn measure_mode(&self) -> SliceMeasureMode {
         self.prefs.measure_mode
     }
 
     #[cfg(test)]
-    pub(crate) fn set_display_mode(&mut self, mode: SectionDisplay) {
-        if self.prefs.mode != mode {
-            self.prefs.mode = mode;
-            self.slice_ready = false;
-            self.needs_render = matches!(mode, SectionDisplay::Mesh);
-        }
+    pub(super) fn set_display_mode(&mut self, mode: SectionDisplay) {
+        let _ = self.apply_display_mode(mode);
     }
 
     #[cfg(test)]
-    pub(crate) fn display_mode(&self) -> SectionDisplay {
+    pub(super) fn display_mode(&self) -> SectionDisplay {
         self.prefs.mode
     }
 
     #[cfg(test)]
-    pub(crate) fn set_magnet(&mut self, magnet: bool) {
+    pub(super) fn set_magnet(&mut self, magnet: bool) {
         self.prefs.magnet = magnet;
     }
 
     #[cfg(test)]
-    pub(crate) fn magnet(&self) -> bool {
+    pub(super) fn magnet(&self) -> bool {
         self.prefs.magnet
     }
 
     #[cfg(test)]
-    pub(crate) fn texture_id(&self) -> Option<egui::TextureId> {
+    pub(super) fn texture_id(&self) -> Option<egui::TextureId> {
         self.texture.as_ref().map(egui::TextureHandle::id)
     }
 
     #[cfg(test)]
-    pub(crate) fn slice_ready(&self) -> bool {
+    pub(super) fn slice_ready(&self) -> bool {
         self.slice_ready
     }
 
     #[cfg(test)]
-    pub(crate) fn needs_render(&self) -> bool {
+    pub(super) fn needs_render(&self) -> bool {
         self.needs_render
     }
 
     #[cfg(test)]
-    pub(crate) fn live_cam(&self) -> Option<SliceCam> {
+    pub(super) fn live_cam(&self) -> Option<SliceCam> {
         self.live_slice_cam()
     }
 
     #[cfg(test)]
-    pub(crate) fn ruler(&self) -> &CutRuler {
+    pub(super) fn ruler(&self) -> &CutRuler {
         &self.ruler
     }
 
     #[cfg(test)]
-    pub(crate) fn ruler_mut(&mut self) -> &mut CutRuler {
+    pub(super) fn ruler_mut(&mut self) -> &mut CutRuler {
         &mut self.ruler
     }
 
     #[cfg(test)]
-    pub(crate) fn set_pan(&mut self, pan: Vec3) {
+    pub(super) fn set_pan(&mut self, pan: Vec3) {
         self.slice_view.pan = pan;
     }
 
     #[cfg(test)]
-    pub(crate) fn pan(&self) -> Vec3 {
+    pub(super) fn pan(&self) -> Vec3 {
         self.slice_view.pan
     }
 

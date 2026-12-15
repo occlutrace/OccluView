@@ -21,6 +21,14 @@ from urllib.parse import urlencode
 
 MACOS_PACKAGES = ("OccluView-macOS-AppleSilicon.dmg", "OccluView-macOS-AppleSilicon.pkg")
 
+PLATFORM_PACKAGES = {
+    "windows-x86_64": "OccluView-Windows-Setup.msi",
+    "linux-x86_64": "OccluView-Linux.deb",
+}
+
+MACOS_PLATFORM = "macos-aarch64"
+MACOS_PACKAGE = "OccluView-macOS-AppleSilicon.pkg"
+
 
 def api(repo, path, method="GET", payload=None):
     command = ["gh", "api", f"repos/{repo}/{path}", "--method", method]
@@ -75,6 +83,54 @@ def signed_asset_names(primaries):
     return names
 
 
+def validate_manifest(manifest, tag, repo, primaries, folder):
+    require(isinstance(manifest, dict), "The update manifest is not a JSON object.")
+    require(
+        type(manifest.get("schema")) is int and manifest.get("schema") == 1,
+        "The update manifest schema is not supported.",
+    )
+    require(manifest.get("version") == tag[1:], "The update manifest names a different version.")
+    platforms = manifest.get("platforms")
+    require(isinstance(platforms, dict), "The update manifest has no platform table.")
+    expected = dict(PLATFORM_PACKAGES)
+    macos_present = [name for name in MACOS_PACKAGES if name in primaries]
+    require(
+        len(macos_present) in (0, len(MACOS_PACKAGES)),
+        "Release files are incomplete.",
+    )
+    if macos_present:
+        expected[MACOS_PLATFORM] = MACOS_PACKAGE
+    require(
+        set(platforms) == set(expected),
+        "The update manifest platforms do not match the release packages.",
+    )
+    release_prefix = f"https://github.com/{repo}/releases/download/{tag}/"
+    for platform_name, package_name in expected.items():
+        platform = platforms[platform_name]
+        require(
+            isinstance(platform, dict),
+            f"The update manifest entry for {platform_name} is not an object.",
+        )
+        url = platform.get("url")
+        require(
+            isinstance(url, str) and url.startswith(release_prefix),
+            "An update URL points outside this release.",
+        )
+        name = url[len(release_prefix) :]
+        require(
+            name == package_name,
+            "An update URL does not name the expected release package.",
+        )
+        require(
+            platform.get("sha256") == sha256(folder / name),
+            "An update hash differs from its package.",
+        )
+        require(
+            platform.get("signature") == (folder / (name + ".minisig")).read_text(),
+            "An update signature differs from its sidecar.",
+        )
+
+
 def validate_source(repo, release, tag, source_sha):
     remote_sha = api(repo, f"commits/{tag}")["sha"]
     require(remote_sha == source_sha, "The remote tag does not match the build source.")
@@ -112,14 +168,7 @@ def verify_release_assets(repo, tag, source_sha, assets, primaries, assets_dir):
                 recorded = (folder / (name + ".sha256")).read_text().split()
                 require(recorded == [sha256(folder / name), name], f"Checksum sidecar mismatch: {name}")
         manifest = json.loads((folder / "latest.json").read_text())
-        require(manifest["version"] == tag[1:], "The update manifest names a different version.")
-        for platform in manifest["platforms"].values():
-            prefix = f"https://github.com/{repo}/releases/download/{tag}/"
-            require(platform["url"].startswith(prefix), "An update URL points outside this release.")
-            name = platform["url"][len(prefix):]
-            require(name in primaries, "An update URL does not name a release package.")
-            require(platform["sha256"] == sha256(folder / name), "An update hash differs from its package.")
-            require(platform["signature"] == (folder / (name + ".minisig")).read_text(), "An update signature differs from its sidecar.")
+        validate_manifest(manifest, tag, repo, primaries, folder)
 
 
 def main():
@@ -141,9 +190,14 @@ def main():
     release = find_release(args.repo, args.tag)
     if args.assets_dir:
         notes = (args.assets_dir / "release-notes.md").read_text()
-        for name in MACOS_PACKAGES:
-            if (args.assets_dir / name).is_file():
-                primaries.append(name)
+        macos_packages = [
+            name for name in MACOS_PACKAGES if (args.assets_dir / name).is_file()
+        ]
+        require(
+            len(macos_packages) in (0, len(MACOS_PACKAGES)),
+            "Release files are incomplete.",
+        )
+        primaries.extend(macos_packages)
         names = signed_asset_names(primaries)
         require(all((args.assets_dir / name).is_file() for name in names), "Release files are incomplete.")
         if release:

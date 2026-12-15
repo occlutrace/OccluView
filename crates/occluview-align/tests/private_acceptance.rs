@@ -1,8 +1,15 @@
 //! Private-corpus acceptance, opt-in and ignored by default, together with the
 //! manifest, path and receipt checks that run in every test run. The acceptance
 //! contract is in `private-acceptance.md`.
-#![allow(clippy::panic, clippy::expect_used)] // a failed acceptance run must stop the harness
-#![allow(clippy::cast_possible_truncation)] // asset coordinates are narrowed to f32
+#![allow(
+    clippy::panic,
+    clippy::expect_used,
+    reason = "a failed acceptance run must stop the harness"
+)]
+#![allow(
+    clippy::cast_possible_truncation,
+    reason = "asset coordinates are narrowed to f32"
+)]
 #[path = "private_acceptance/case.rs"]
 mod case;
 

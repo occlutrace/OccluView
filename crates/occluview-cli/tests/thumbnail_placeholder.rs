@@ -1,6 +1,9 @@
 //! Integration contract for `occluview-cli thumbnail`: placeholder and real renders.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "thumbnail CLI tests assert fixture setup and PNG decoding with expect"
+)]
 
 use std::process::Command;
 

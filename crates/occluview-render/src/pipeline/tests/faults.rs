@@ -46,7 +46,10 @@ fn gpu_fault_stays_fail_closed_after_its_message_is_drained() {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "GPU fault tests assert renderer setup and readback with explicit expectations"
+)]
 fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
@@ -89,7 +92,11 @@ fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
 
 #[test]
 // Poisoning needs a panic while a guard is held; the drain must return `None`.
-#[allow(clippy::expect_used, clippy::panic)]
+#[allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "the poisoned-latch test asserts mutex recovery with expect and panic"
+)]
 fn gpu_error_latch_poison_is_ignored_not_fatal() {
     let latch: GpuErrorLatch = Arc::new(Mutex::new(None));
     let poisoned = Arc::clone(&latch);
@@ -106,7 +113,10 @@ fn gpu_error_latch_poison_is_ignored_not_fatal() {
 
 /// A recorded GPU fault must fail the readback, not return a blank thumbnail.
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "GPU fault tests assert renderer setup and readback with explicit expectations"
+)]
 fn a_recorded_gpu_fault_fails_the_readback_instead_of_returning_a_blank_frame() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let offscreen = pollster::block_on(Offscreen::new()).expect("an offscreen adapter");

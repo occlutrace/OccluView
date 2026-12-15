@@ -6,7 +6,15 @@
 //! rejected before parsing.
 
 #![deny(unsafe_code)]
-#![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::float_cmp))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::float_cmp,
+        reason = "thumbnail tests assert pixel fixtures with explicit comparisons and expectations"
+    )
+)]
 
 pub mod error;
 pub mod fast_thumb;
@@ -14,6 +22,7 @@ pub mod fidelity;
 mod offscreen_factory;
 pub mod placeholder;
 pub mod render_thumb;
+mod robust_range;
 pub mod stream_read;
 pub mod thumbnail_format;
 

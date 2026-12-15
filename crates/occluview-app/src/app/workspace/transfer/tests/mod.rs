@@ -1,4 +1,7 @@
-#![allow(clippy::unwrap_used)]
+#![allow(
+    clippy::unwrap_used,
+    reason = "Transfer tests unwrap prepared fixture scenes and records."
+)]
 
 use std::sync::Arc;
 

@@ -29,10 +29,11 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     let w = weight.min(1.0);
     let here = surface.knot_position(vertex);
     let normal = surface.knot_normal(vertex);
-    if !normal.is_finite() || normal.length() <= 1e-12 {
+    let normal_length = normal.length();
+    if !normal.is_finite() || !normal_length.is_finite() || normal_length <= 1e-12 {
         return raw * w;
     }
-    let unit = normal * (1.0 / normal.length());
+    let unit = normal * (1.0 / normal_length);
     let along = raw.dot(unit);
     let tangent = raw - unit * along;
     let travel = tangent.length();
@@ -62,4 +63,38 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
         return unit * (along * w);
     }
     (unit * (along * w)) + (tangent * ((bound / travel) * w))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct OverflowNormal;
+
+    impl KnotSurface for OverflowNormal {
+        fn knot_position(&self, vertex: u32) -> DVec3 {
+            if vertex == 0 {
+                DVec3::ZERO
+            } else {
+                DVec3::X
+            }
+        }
+
+        fn knot_normal(&self, _vertex: u32) -> DVec3 {
+            DVec3::splat(f64::MAX)
+        }
+
+        fn knot_neighbors(&self, _vertex: u32) -> &[u32] {
+            &[1]
+        }
+    }
+
+    #[test]
+    fn overflowing_normal_falls_back_to_scaled_raw_displacement() {
+        let raw = DVec3::new(0.0, 2.0, 0.0);
+        assert_eq!(
+            clamp_dab_displacement(&OverflowNormal, 0, 0.5, raw),
+            raw * 0.5
+        );
+    }
 }

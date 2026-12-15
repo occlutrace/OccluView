@@ -75,6 +75,7 @@ fn commit_noop_discards_snapshot_without_unsaved_or_dialog() {
     else {
         panic!("a fresh layer edit should begin");
     };
+    let clean_status = locale.tr(crate::i18n::message_id!("repair-clean-headline"));
 
     commit_layer_edit(
         &mut document,
@@ -85,7 +86,7 @@ fn commit_noop_discards_snapshot_without_unsaved_or_dialog() {
         layer_id,
         LayerEditResolution::Applied {
             changed: false,
-            status: "Nothing to repair — mesh is clean".to_string(),
+            status: clean_status.clone(),
         },
     );
 
@@ -94,7 +95,7 @@ fn commit_noop_discards_snapshot_without_unsaved_or_dialog() {
     assert!(!document.edit_mode.is_busy());
     assert_eq!(
         scene_ui.status_message.as_deref(),
-        Some("Nothing to repair — mesh is clean")
+        Some(clean_status.as_str())
     );
     assert!(app_error.is_none());
 }

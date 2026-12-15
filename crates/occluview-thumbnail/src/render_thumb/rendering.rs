@@ -135,7 +135,7 @@ fn supersampled_thumbnail_spec(spec: ThumbnailSpec) -> ThumbnailSpec {
     ThumbnailSpec { size_px, ..spec }
 }
 
-/// Alpha-weighted whole-factor downscale of `source_size`-square RGBA8; else unchanged.
+/// Alpha-weighted whole-factor downscale of `source_size`-square RGBA8; mismatched or unsupported sizes are unchanged.
 pub(super) fn downsample_rgba_alpha_weighted(
     pixels: &[u8],
     source_size: u16,
@@ -148,6 +148,12 @@ pub(super) fn downsample_rgba_alpha_weighted(
     }
     let scale = source_size / target_size;
     if scale == 0 || source_size % target_size != 0 {
+        return pixels.to_vec();
+    }
+    let expected_source = source_size
+        .checked_mul(source_size)
+        .and_then(|pixels| pixels.checked_mul(4));
+    if expected_source != Some(pixels.len()) {
         return pixels.to_vec();
     }
 
@@ -186,10 +192,18 @@ pub(super) fn downsample_rgba_alpha_weighted(
     out
 }
 
-/// Spread visible pixels into 3x3 neighborhoods when fewer than `max(8, area/48)`.
-fn dilate_sparse_thumbnail_pixels(mut pixels: Vec<u8>, size_px: u16) -> Vec<u8> {
+/// Spread visible pixels into 3x3 neighborhoods when fewer than `max(8, area/48)`; sizes above
+/// the output cap or mismatched buffers are unchanged.
+pub(super) fn dilate_sparse_thumbnail_pixels(mut pixels: Vec<u8>, size_px: u16) -> Vec<u8> {
     let size = usize::from(size_px.max(1));
     if size > usize::from(MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX) {
+        return pixels;
+    }
+    if size
+        .checked_mul(size)
+        .and_then(|pixels| pixels.checked_mul(4))
+        != Some(pixels.len())
+    {
         return pixels;
     }
 
@@ -394,8 +408,8 @@ fn projected_mesh_frame(mesh: &Mesh, camera: &Camera) -> Option<ProjectedMeshFra
 
     us.sort_by(f32::total_cmp);
     vs.sort_by(f32::total_cmp);
-    let (min_u, max_u) = robust_range(&us);
-    let (min_v, max_v) = robust_range(&vs);
+    let (min_u, max_u) = crate::robust_range::trimmed_range(&us)?;
+    let (min_v, max_v) = crate::robust_range::trimmed_range(&vs)?;
     let span_u = max_u - min_u;
     let span_v = max_v - min_v;
     let span = span_u.max(span_v);
@@ -450,15 +464,6 @@ fn projected_triangle_area_score(mesh: &Mesh, camera: &Camera) -> f32 {
 fn projected_vertex_uv(position: [f32; 3], center: Vec3, right: Vec3, up: Vec3) -> Vec2 {
     let rel = Vec3::from_array(position) - center;
     Vec2::new(rel.dot(right), rel.dot(up))
-}
-
-/// Sorted-slice endpoints after trimming `len / 100` per end at 128+ samples; panics if empty.
-fn robust_range(sorted: &[f32]) -> (f32, f32) {
-    if sorted.len() < 128 {
-        return (sorted[0], sorted[sorted.len() - 1]);
-    }
-    let trim = (sorted.len() / 100).clamp(1, sorted.len() / 10);
-    (sorted[trim], sorted[sorted.len() - 1 - trim])
 }
 
 fn bbox_corners(bbox: Aabb) -> [Vec3; 8] {

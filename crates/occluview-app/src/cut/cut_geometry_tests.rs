@@ -1,6 +1,6 @@
 //! Unit tests for the cut-disc geometry helpers.
 
-#![allow(clippy::float_cmp, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use eframe::egui::pos2;
 

@@ -50,6 +50,21 @@ fn orbit_by_wraps_large_pitch_to_stable_range() {
 }
 
 #[test]
+fn orbit_by_wraps_finite_deltas_whose_sum_overflows() {
+    let mut camera = Camera {
+        yaw: 3.0e38,
+        pitch: -3.0e38,
+        ..Camera::default()
+    };
+
+    camera.orbit_by(3.0e38, -3.0e38);
+
+    assert!(camera.yaw.is_finite(), "yaw={}", camera.yaw);
+    assert!(camera.pitch.is_finite(), "pitch={}", camera.pitch);
+    assert!(camera.resolved_orientation().is_finite());
+}
+
+#[test]
 fn view_relative_orbit_keeps_horizontal_drag_active_from_vertical_view() {
     let mut camera = Camera {
         distance: 100.0,

@@ -20,6 +20,19 @@ fn bounded_capacity<T>(declared: usize, available_bytes: usize) -> usize {
     declared.min(available_bytes / size_of::<T>().max(1))
 }
 
+fn validate_face_index(idx: u32, at_index: usize, v_count: usize) -> Result<(), FormatError> {
+    if idx as usize >= v_count {
+        return Err(FormatError::Core(
+            occluview_core::CoreError::IndexOutOfRange {
+                at_index,
+                value: idx,
+                vertex_count: v_count as u32,
+            },
+        ));
+    }
+    Ok(())
+}
+
 /// Read an OFF file from raw bytes.
 /// # Errors
 /// [`FormatError`] on budget overflow, an unknown signature, or a parse failure.
@@ -33,7 +46,7 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
 }
 
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let bytes = crate::strip_utf8_bom(bytes);
     if bytes.starts_with(b"OFF BINARY") {
         read_binary(bytes)
     } else if bytes.starts_with(b"OFF") {

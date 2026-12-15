@@ -1,6 +1,9 @@
 //! Point-cloud splat tests for the offscreen renderer.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "point-cloud tests assert renderer setup and splat pixel counts"
+)]
 
 mod common;
 

@@ -476,7 +476,10 @@ mod tests {
 
     #[test]
     fn registered_contextual_lines_are_pinned_to_the_catalog() {
-        #![allow(clippy::expect_used)]
+        #![allow(
+            clippy::expect_used,
+            reason = "Hint catalogue tests build the embedded English catalog with expect."
+        )]
         let catalog = crate::i18n::catalog::Catalog::build("en").expect("en builds");
         for behavior in [ScrollBehavior::Pan, ScrollBehavior::Zoom] {
             for context in CONTEXTS_UNDER_TEST {
@@ -493,7 +496,10 @@ mod tests {
 
     #[test]
     fn navigation_help_matches_trackpad_scroll_support() {
-        #![allow(clippy::expect_used)]
+        #![allow(
+            clippy::expect_used,
+            reason = "Hint catalogue tests build the embedded English catalog with expect."
+        )]
         let macos = cfg!(target_os = "macos");
         let navigation = ALL_SECTIONS
             .iter()
@@ -548,7 +554,10 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_trackpad_hints_follow_the_selected_scroll_action() {
-        #![allow(clippy::expect_used)]
+        #![allow(
+            clippy::expect_used,
+            reason = "Hint catalogue tests build the embedded English catalog with expect."
+        )]
         use super::macos_navigation_line_key;
 
         let catalog = crate::i18n::catalog::Catalog::build("en").expect("en builds");

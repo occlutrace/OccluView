@@ -168,7 +168,7 @@ impl Offscreen {
         .await
     }
 
-    /// Render `mesh` with the cut plane applied; the cross-section is capped unless `cut.show_hollow` is set.
+    /// Render `mesh` with the cut plane applied; a triangle mesh's cross-section is capped unless `cut.show_hollow` is set.
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
@@ -215,7 +215,8 @@ impl Offscreen {
             color: &color_view,
             depth: &depth_view,
         };
-        let solid_cap = cut.plane.enabled != 0 && !cut.show_hollow;
+        let solid_cap =
+            mesh.kind() == MeshKind::TriangleMesh && cut.plane.enabled != 0 && !cut.show_hollow;
         if solid_cap {
             self.encode_cut_stencil_mask(
                 &mut encoder,

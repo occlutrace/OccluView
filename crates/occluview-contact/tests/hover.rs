@@ -1,6 +1,10 @@
 //! Reading a value off the surface: its side of touch, magnitude, and corner blend.
 
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "hover tests expect finite readings and compare exact values"
+)]
 
 use occluview_contact::{
     interpolate_field_at_triangle, is_no_contact, ContactReading, ContactReadingKind,

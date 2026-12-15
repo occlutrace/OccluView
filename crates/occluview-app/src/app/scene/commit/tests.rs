@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Structural commit tests assert fixture setup and expected scene installation."
+)]
 
 use std::sync::Arc;
 

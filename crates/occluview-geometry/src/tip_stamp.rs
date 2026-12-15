@@ -37,10 +37,12 @@ pub const KNIFE_CROSS_RADIUS_SHARE: f64 = 0.55;
 /// Axis length at or below which the knife falls back to a ball.
 pub const KNIFE_AXIS_MIN_LENGTH: f64 = 1e-12;
 
-/// Ball falloff `(1 - distance_mm / radius_mm)^2` clamped to `[0, 1]`; zero at or beyond the radius or on bad input.
+/// Ball falloff `(1 - distance_mm / radius_mm)^2` clamped to `[0, 1]`; zero at or
+/// beyond the radius, for a negative or non-finite distance, or on a bad radius.
 #[must_use]
 pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
+        || distance_mm < 0.0
         || radius_mm <= 0.0
         || !distance_mm.is_finite()
         || !radius_mm.is_finite()
@@ -72,10 +74,12 @@ pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     ball_weight(along.hypot(across / KNIFE_CROSS_RADIUS_SHARE), radius_mm)
 }
 
-/// Cylinder falloff: full weight to `CYLINDER_PLATEAU * radius_mm`, then smoothstep to zero at `radius_mm`; zero on bad input.
+/// Cylinder falloff: full weight to `CYLINDER_PLATEAU * radius_mm`, then smoothstep
+/// to zero at `radius_mm`; zero for a negative or non-finite distance or bad radius.
 #[must_use]
 pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
+        || distance_mm < 0.0
         || radius_mm <= 0.0
         || !distance_mm.is_finite()
         || !radius_mm.is_finite()
@@ -108,7 +112,10 @@ pub fn stamp_weight(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::float_cmp)]
+    #![allow(
+        clippy::float_cmp,
+        reason = "tip falloff tests compare exact expected weights"
+    )]
     use super::*;
 
     #[test]
@@ -130,10 +137,12 @@ mod tests {
         assert!(close(ball_weight(2.0, 2.0), 0.0));
         assert!(close(ball_weight(2.5, 2.0), 0.0));
         assert!(close(ball_weight(f64::NAN, 2.0), 0.0));
+        assert!(close(ball_weight(-1.0, 2.0), 0.0));
         assert!(close(ball_weight(0.0, f64::INFINITY), 0.0));
         assert!(close(cylinder_weight(0.0, 2.0), 1.0));
         assert!(close(cylinder_weight(2.0 * CYLINDER_PLATEAU, 2.0), 1.0));
         assert!(close(cylinder_weight(2.0, 2.0), 0.0));
+        assert!(close(cylinder_weight(-1.0, 2.0), 0.0));
     }
 
     #[test]

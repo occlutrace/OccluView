@@ -8,17 +8,29 @@ use crate::ui::icons::AppIcon;
 use crate::{align::overlay, ui::theme};
 
 /// Show the heatmap block; returns the action the operator asked for.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Heatmap block takes UI, settings, fit/enabled gates, worker failure, and locale."
+)]
 pub(super) fn show(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
     fit_ready: bool,
     enabled: bool,
+    worker_failed: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     if !fit_ready {
         settings.show_deviation = false;
     }
-    let mut action = heatmap_toggle(ui, settings, fit_ready, enabled && fit_ready, locale);
+    let mut action = heatmap_toggle(
+        ui,
+        settings,
+        fit_ready,
+        enabled && fit_ready,
+        worker_failed,
+        locale,
+    );
     if !fit_ready || !settings.show_deviation {
         return action;
     }
@@ -27,11 +39,16 @@ pub(super) fn show(
     action
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Heatmap toggle takes UI, settings, fit/enabled gates, worker failure, and locale."
+)]
 fn heatmap_toggle(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
     fit_ready: bool,
     enabled: bool,
+    worker_failed: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     let mut action = None;
@@ -61,10 +78,12 @@ fn heatmap_toggle(
                 ),
             )
             .on_hover_text(locale.tr(crate::i18n::message_id!("align-map-heatmap-hint")))
-            .on_disabled_hover_text(if fit_ready {
-                locale.tr(crate::i18n::message_id!("align-job-measure"))
-            } else {
+            .on_disabled_hover_text(if !fit_ready {
                 locale.tr(crate::i18n::message_id!("align-map-requires-refine"))
+            } else if worker_failed {
+                locale.tr(crate::i18n::message_id!("align-status-worker-unavailable"))
+            } else {
+                locale.tr(crate::i18n::message_id!("align-job-measure"))
             })
             .changed()
         {

@@ -1,4 +1,8 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "Unit confirmation tests assert fixture setup and expected outcomes."
+)]
 
 use std::sync::Arc;
 

@@ -1,5 +1,11 @@
 //! Opt-in JSONL lifecycle log for the Windows shell hosts; scan names, paths, mesh data and error text are never written.
-#![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
+#![cfg_attr(
+    all(windows, feature = "diagnostic-logs"),
+    allow(
+        unsafe_code,
+        reason = "Windows diagnostics call SHGetKnownFolderPath and free its CoTaskMem buffer"
+    )
+)]
 // Test builds compile this module on every host; the shell hosts are Windows-only.
 
 use std::fs::OpenOptions;

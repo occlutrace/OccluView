@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "PNG output tests assert fixture setup and decoded images with expect"
+)]
 
 use std::path::PathBuf;
 

@@ -69,3 +69,16 @@ fn prime_wall_region_computes_nothing_for_invalid_bounds() {
     assert_eq!(session.prime_wall_region(DVec3::ZERO, f64::INFINITY, 8), 0);
     assert_eq!(session.prime_wall_region(DVec3::ZERO, 1.0, 0), 0);
 }
+
+#[test]
+fn set_dab_axis_rejects_axes_whose_length_overflows() {
+    let mut session = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh fixture");
+    session.set_dab_axis(Some(DVec3::splat(f64::MAX)));
+    assert!(session.dab_axis.is_none());
+    session.set_dab_axis(Some(DVec3::X));
+    assert_eq!(session.dab_axis, Some(DVec3::X));
+}

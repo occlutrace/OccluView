@@ -1,6 +1,6 @@
 use eframe::egui;
 use glam::{Vec2, Vec3};
-use occluview_core::{orbit_delta_from_pointer_motion, Camera, Scene, ScenePickHit};
+use occluview_core::{orbit_delta_from_pointer_motion, Camera, Scene, SceneMeshId, ScenePickHit};
 
 pub(crate) fn orbit_delta_from_drag(
     delta_px: egui::Vec2,
@@ -73,7 +73,7 @@ pub(crate) fn pick_layer_hit(
     viewport_rect: egui::Rect,
     pointer: egui::Pos2,
     scene: &Scene,
-    layer: occluview_core::SceneMeshId,
+    layer: SceneMeshId,
 ) -> Option<ScenePickHit> {
     let (origin, direction) = viewport_ray_for_scene(camera, viewport_rect, pointer, scene)?;
     scene.pick_layer_ray_hit(origin, direction, layer)

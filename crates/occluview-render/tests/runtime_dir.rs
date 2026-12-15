@@ -1,7 +1,10 @@
 //! Private runtime-directory tests.
 
 #![cfg(unix)]
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "runtime-dir tests assert directory setup and render output"
+)]
 
 mod common;
 

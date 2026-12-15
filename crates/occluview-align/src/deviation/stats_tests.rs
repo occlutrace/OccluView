@@ -21,7 +21,7 @@ fn statistics_count_only_measured_vertices() {
     let stats = deviation_stats(&map, 0.2);
     assert_eq!(stats.unmeasured.total(), 1);
     assert_eq!(stats.unmeasured.out_of_reach, 1);
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_possible_truncation, reason = "COUNT is 40 and fits u32")]
     let expected_measured = COUNT as u32 - 1;
     assert_eq!(stats.measured, expected_measured);
     let summary = stats

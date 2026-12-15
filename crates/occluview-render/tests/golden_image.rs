@@ -1,6 +1,9 @@
 //! Golden-image tests for the offscreen renderer; regenerate the baseline with `cargo test -p occluview-render --test golden_image -- --ignored regenerate_golden_triangle`.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "golden-image tests assert fixture decoding and pixel comparisons"
+)]
 
 mod common;
 

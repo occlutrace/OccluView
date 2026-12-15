@@ -31,3 +31,16 @@ fn fully_transparent_source_downscales_to_zero_without_dividing_by_zero() {
     let out = rendering::downsample_rgba_alpha_weighted(&[0_u8; 4 * 4 * 4], 4, 1);
     assert_eq!(out, vec![0_u8; 4]);
 }
+
+#[test]
+fn short_source_buffers_are_returned_unchanged_without_panicking() {
+    let short = vec![1_u8; 4];
+    assert_eq!(
+        rendering::downsample_rgba_alpha_weighted(&short, 2, 1),
+        short
+    );
+    assert_eq!(
+        rendering::dilate_sparse_thumbnail_pixels(short.clone(), 2),
+        short
+    );
+}

@@ -135,8 +135,7 @@ impl SlicePlaneMap {
     /// Zoom to cursor: the point under `cursor` keeps its pixel; `half_ratio < 1` magnifies.
     #[cfg(test)]
     #[must_use]
-    #[allow(
-        clippy::cast_possible_truncation,
+    #[expect(
         clippy::too_many_arguments,
         reason = "Cursor mapping takes focus, extent, cursor, ratio, and basis."
     )]
@@ -254,7 +253,7 @@ impl CutRuler {
     }
 
     #[cfg(test)]
-    pub(crate) fn anchors(&self) -> &[Vec3] {
+    pub(super) fn anchors(&self) -> &[Vec3] {
         &self.anchors
     }
 

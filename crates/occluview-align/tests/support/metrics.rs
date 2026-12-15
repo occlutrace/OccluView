@@ -130,7 +130,10 @@ fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
 }
 
 /// Area-weighted information eigenvalues from `mesh` plus the count of integer-mm cells hit; panics if `mesh.spec` is `None`.
-#[expect(clippy::unwrap_used)] // requires the analytic spec
+#[expect(
+    clippy::unwrap_used,
+    reason = "the reference fixture always carries its analytic spec"
+)]
 pub fn reference_information(mesh: &SyntheticMesh) -> ([f64; 6], usize) {
     let spec = mesh.spec.as_ref().unwrap();
     let mut cells = std::collections::BTreeSet::new();

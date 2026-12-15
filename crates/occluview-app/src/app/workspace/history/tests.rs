@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "History tests assert fixed journal fixtures and expected retention."
+)]
 
 use std::mem::size_of;
 use std::path::PathBuf;

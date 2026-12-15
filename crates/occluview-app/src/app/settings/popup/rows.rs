@@ -39,10 +39,11 @@ const NUMERIC_LABEL_HEIGHT: f32 = 16.0;
 /// Numeric slider row with immediate preview.
 #[expect(
     clippy::too_many_arguments,
-    reason = "label, value, range, suffix, tooltip, action slot, and setter describe one row"
+    reason = "label, value, range, suffix, tooltip, locale, action slot, and setter describe one row"
 )]
 pub(super) fn slider_f32_row(
     ui: &mut egui::Ui,
+    locale: &LocaleManager,
     label: &str,
     value: f32,
     range: std::ops::RangeInclusive<f32>,
@@ -58,19 +59,21 @@ pub(super) fn slider_f32_row(
         range,
         suffix,
         tooltip,
+        locale,
         action,
         false,
         |value, _commit| action_for(value),
     );
 }
 
-/// Preview UI scale during drag; persist after release so widgets stay stable.
+/// Collect UI scale changes while dragging and mark them for persistence only on release.
 #[expect(
     clippy::too_many_arguments,
-    reason = "label, value, range, suffix, tooltip, action slot, and setter describe one row"
+    reason = "label, value, range, suffix, tooltip, locale, action slot, and setter describe one row"
 )]
 pub(super) fn slider_row_deferred_commit(
     ui: &mut egui::Ui,
+    locale: &LocaleManager,
     label: &str,
     value: f32,
     range: std::ops::RangeInclusive<f32>,
@@ -85,6 +88,7 @@ pub(super) fn slider_row_deferred_commit(
         range,
         suffix,
         tooltip,
+        locale,
         action,
         true,
         |value, commit| SettingsAction::SetUiScale { value, commit },
@@ -93,7 +97,7 @@ pub(super) fn slider_row_deferred_commit(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "a row needs its label, value, range, suffix, tooltip, action slot, commit policy, and setter"
+    reason = "a row needs its label, value, range, suffix, tooltip, locale, action slot, commit policy, and setter"
 )]
 fn slider_f32_row_inner(
     ui: &mut egui::Ui,
@@ -102,6 +106,7 @@ fn slider_f32_row_inner(
     range: std::ops::RangeInclusive<f32>,
     suffix: &str,
     tooltip: &str,
+    locale: &LocaleManager,
     action: &mut Option<SettingsAction>,
     defer_pointer_commit: bool,
     action_for: impl Fn(f32, bool) -> SettingsAction,
@@ -161,9 +166,12 @@ fn slider_f32_row_inner(
     )
     .add(
         egui::Label::new(
-            egui::RichText::new(format!("{edit:.2}{suffix}"))
-                .size(11.0)
-                .color(theme::ThemeTokens::from_ui(ui).text_muted()),
+            egui::RichText::new(format!(
+                "{}{suffix}",
+                locale.number_format().decimal(f64::from(edit), 2)
+            ))
+            .size(11.0)
+            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
         )
         .truncate(),
     );

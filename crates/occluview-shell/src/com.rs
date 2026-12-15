@@ -1,6 +1,5 @@
 //! COM server root for the shell DLL: entry points, renderer warmup and shared helpers.
 
-// FFI/COM glue: raw pointers and ABI casts.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,
@@ -14,7 +13,8 @@
     clippy::unnecessary_cast,
     clippy::cast_precision_loss,
     clippy::doc_markdown,
-    missing_docs
+    missing_docs,
+    reason = "COM and Win32 glue uses raw ABI pointers, bounded casts and concise internal docs"
 )]
 
 use std::ffi::c_void;

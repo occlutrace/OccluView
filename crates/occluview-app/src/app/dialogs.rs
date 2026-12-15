@@ -25,8 +25,12 @@ impl SceneContext<'_> {
     }
 
     pub(super) fn open_files_dialog(&mut self) {
+        let filter = self
+            .ui
+            .locale
+            .tr(crate::i18n::message_id!("dialog-filter-3d-files"));
         if let Some(paths) = rfd::FileDialog::new()
-            .add_filter("3D files", OPEN_DIALOG_EXTENSIONS)
+            .add_filter(&filter, OPEN_DIALOG_EXTENSIONS)
             .pick_files()
         {
             self.replace_paths(&paths, "open");

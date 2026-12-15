@@ -118,7 +118,7 @@ impl SculptSession {
         }
     }
 
-    /// The layer mesh as a cold undo baseline; caches rebuild on restore.
+    /// The layer mesh as a cold undo baseline; bounds and picking tree start cold.
     fn snapshot_mesh(&self) -> Result<Arc<Mesh>, DabFailure> {
         let shadow = self.shadow.read().map_err(|_| DabFailure::ShadowPoisoned)?;
         let shadow_count = shadow.len();

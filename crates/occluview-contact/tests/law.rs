@@ -1,6 +1,9 @@
 //! The color laws: stops, gate, feather and slider.
 
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "color-law tests compare exact computed values"
+)]
 
 use occluview_contact::{
     ContactScale, CLINICAL, FIELD_FAR_SENTINEL_MM, LOAD_MAX_MM, LOAD_MIN_MM, SEARCH_RADIUS_MM,
@@ -253,7 +256,7 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
 }
 
 #[test]
-fn an_out_of_range_stop_reads_zero() {
+fn an_out_of_range_stop_clamps_to_the_last_stop() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
     let deepest = scale.stop_mm(TIGHTNESS.stops.len() - 1);
     assert_eq!(scale.stop_mm(TIGHTNESS.stops.len()), deepest);

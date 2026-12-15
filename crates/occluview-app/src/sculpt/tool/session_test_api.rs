@@ -22,7 +22,10 @@ impl SculptSession {
     }
 
     /// Cancellable variant; `None` means the dab was canceled.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The test API mirrors the sculpt dab parameters."
+    )]
     pub(crate) fn apply_dab_cancellable(
         &mut self,
         stroke: BrushStroke,
@@ -35,7 +38,10 @@ impl SculptSession {
         self.apply_dab_inner(stroke, mode, Some(cancel), tip, axis, dose)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The test API mirrors the sculpt dab parameters."
+    )]
     fn apply_dab_inner(
         &mut self,
         stroke: BrushStroke,

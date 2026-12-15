@@ -33,6 +33,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             })?
             .to_string(),
     };
+    let counts_line = counts_line.split('#').next().unwrap_or_default().trim();
     if !counts_line
         .trim_start()
         .starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '+')
@@ -71,23 +72,16 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     for _ in 0..f_count {
         let n = lexer.next_u32()? as usize;
         if n < 3 {
-            for _ in 0..n {
-                let _ = lexer.next_u32()?;
+            for k in 0..n {
+                let idx = lexer.next_u32()?;
+                super::validate_face_index(idx, k, v_count)?;
             }
             continue;
         }
         let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len()));
         for k in 0..n {
             let idx = lexer.next_u32()?;
-            if idx as usize >= v_count {
-                return Err(FormatError::Core(
-                    occluview_core::CoreError::IndexOutOfRange {
-                        at_index: k,
-                        value: idx,
-                        vertex_count: v_count as u32,
-                    },
-                ));
-            }
+            super::validate_face_index(idx, k, v_count)?;
             idxs.push(idx);
         }
         let f0 = idxs[0];
@@ -144,11 +138,11 @@ impl<'a> Lexer<'a> {
                 expected: self.data_len + 1,
                 got: self.data_len,
             })?;
-            let trimmed = line.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
+            let content = line.split('#').next().unwrap_or_default().trim();
+            if content.is_empty() {
                 continue;
             }
-            self.tokens = trimmed.split_whitespace();
+            self.tokens = content.split_whitespace();
         }
     }
 }

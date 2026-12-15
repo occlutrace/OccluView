@@ -1,4 +1,4 @@
-//! glTF 2.0 and GLB reader.
+//! glTF 2.0 GLB reader; JSON `.gltf` files are deferred by dispatch.
 
 #![allow(
     clippy::cast_possible_truncation,

@@ -26,9 +26,6 @@ pub use visible_ray::SculptRayConstraints;
 /// Brush time one full dab dose stands for, in milliseconds.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 
-/// Same dose expressed in seconds.
-pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
-
 /// Smallest item count that takes a rayon-parallel path with the `parallel` feature.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;

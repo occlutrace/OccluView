@@ -1,6 +1,6 @@
 //! Tests for the measurement tool state and reading formatting.
 
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(clippy::expect_used)]
 
 use super::*;
 use crate::i18n::catalog::NumberFormat;
@@ -134,6 +134,26 @@ fn a_drag_follows_the_pointer_only_after_it_moves_and_then_stays_live() {
     tool.end_ruler_drag();
     assert!(tool.begin_ruler_drag(anchor));
     assert!(!tool.ruler_drag_follows(false), "each drag starts still");
+}
+
+#[test]
+fn arming_or_disarming_clears_a_latched_drag_follow() {
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Ruler);
+    tool.place_ruler_point(Vec3::ZERO);
+    tool.place_ruler_point(Vec3::X);
+    let anchor = RulerAnchorRef {
+        ruler_index: 0,
+        endpoint: RulerEndpoint::A,
+    };
+    assert!(tool.begin_ruler_drag(anchor));
+    assert!(tool.ruler_drag_follows(true));
+    tool.arm(MeasureMode::Thickness);
+    assert!(!tool.drag_moved);
+    assert!(tool.begin_ruler_drag(anchor));
+    assert!(tool.ruler_drag_follows(true));
+    tool.disarm();
+    assert!(!tool.drag_moved);
 }
 
 #[test]

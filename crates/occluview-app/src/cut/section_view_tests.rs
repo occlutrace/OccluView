@@ -65,3 +65,14 @@ fn mesh_section_requeues_the_same_panel_render_after_camera_rotation() {
     assert!(view.sync_main_view(rotated));
     assert!(view.needs_render());
 }
+
+#[test]
+fn switching_back_to_lines_drops_a_pending_mesh_render() {
+    let mut view = SectionView::default();
+    view.sync(Some(frame(Vec3::ZERO, 4.0)));
+    view.set_display_mode(SectionDisplay::Mesh);
+    assert!(view.needs_render());
+    view.set_display_mode(SectionDisplay::Lines);
+    assert!(!view.needs_render());
+    assert!(!view.wants_offscreen_slice());
+}

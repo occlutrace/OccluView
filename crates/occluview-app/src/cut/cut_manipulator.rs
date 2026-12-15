@@ -167,7 +167,9 @@ impl CutManipulator {
     }
 
     pub(crate) fn arm_with_radius(&mut self, radius_mm: f32) {
-        self.radius_mm = radius_mm.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM);
+        if radius_mm.is_finite() {
+            self.radius_mm = radius_mm.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM);
+        }
         self.arm();
     }
 
@@ -410,7 +412,7 @@ pub(crate) fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::float_cmp, clippy::expect_used, clippy::unnecessary_wraps)]
+    #![allow(clippy::expect_used, clippy::unnecessary_wraps)]
     use super::*;
 
     #[test]
@@ -437,7 +439,7 @@ mod tests {
         );
         assert!(
             framed_after > framed_before / (step * step),
-            "one notch must not swing the framing by the square of the step — that \
+            "one notch must not swing the framing by the square of the step: that \
              is the lurch the square root is here to avoid: {framed_after}"
         );
     }

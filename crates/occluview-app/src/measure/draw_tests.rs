@@ -1,5 +1,3 @@
-#![allow(clippy::float_cmp)]
-
 use eframe::egui;
 use glam::Vec2;
 use occluview_geometry::closest_param_on_segment_2d;

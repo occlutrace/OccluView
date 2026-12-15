@@ -107,6 +107,21 @@ fn a_failed_manual_check_remains_a_failure() {
 }
 
 #[test]
+fn skipping_an_offer_dismisses_the_notice_and_updates_the_settings_status() {
+    let mut notice = UpdateNotice::idle();
+    notice.phase = Phase::Failed("download failed".to_string());
+    notice.check_status = UpdateCheckStatus::Available("1.2.3".to_string());
+
+    notice.mark_skipped("1.2.3".to_string());
+
+    assert_eq!(
+        notice.check_status(),
+        &UpdateCheckStatus::Skipped("1.2.3".to_string())
+    );
+    assert!(matches!(notice.phase, Phase::Dismissed));
+}
+
+#[test]
 fn a_disconnected_download_worker_becomes_a_failure() {
     let (sender, receiver) = mpsc::channel();
     drop(sender);

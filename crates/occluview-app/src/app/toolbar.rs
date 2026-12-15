@@ -419,7 +419,11 @@ impl SceneContext<'_> {
                 scene
                     .meshes()
                     .iter()
-                    .find(|entry| !entry.mesh.is_point_cloud() && entry.visible)
+                    .find(|entry| {
+                        !entry.mesh.is_point_cloud()
+                            && entry.visible
+                            && entry.mesh.triangle_count() > 0
+                    })
                     .map(occluview_core::SceneMesh::id)
             });
             if let (false, true, Some(layer_id)) = (edit_active, can_edit_mesh, first_layer) {
@@ -482,8 +486,12 @@ impl SceneContext<'_> {
             self.open_files_dialog();
         }
         if actions.add_files {
+            let filter = self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("dialog-filter-3d-files"));
             if let Some(paths) = rfd::FileDialog::new()
-                .add_filter("3D files", OPEN_DIALOG_EXTENSIONS)
+                .add_filter(&filter, OPEN_DIALOG_EXTENSIONS)
                 .pick_files()
             {
                 self.append_paths(&paths, "add");

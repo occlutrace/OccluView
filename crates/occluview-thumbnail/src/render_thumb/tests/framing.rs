@@ -1,4 +1,7 @@
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "framing tests compare exact camera fixture values"
+)]
 
 use glam::{Vec3, Vec4};
 use occluview_core::{Aabb, Camera, Mesh, MeshTexture, Vertex, DEFAULT_UNTEXTURED_MESH_TINT};

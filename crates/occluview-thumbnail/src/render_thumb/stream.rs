@@ -12,6 +12,7 @@ use super::concurrency::{
     run_thumbnail_job_with_permit, ThumbnailJobPermit, ThumbnailJobProgress,
 };
 use super::fallback::placeholder_for_oversize_input;
+use super::limits::MAX_THUMBNAIL_INPUT_BYTES;
 use super::loading::load_thumbnail_mesh_from_bytes_kind;
 use super::outcome::{
     thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome, ThumbnailAttempt,
@@ -56,6 +57,9 @@ pub fn render_thumbnail_or_placeholder_with_timeout(
     spec: ThumbnailSpec,
     timeout: Duration,
 ) -> Vec<u8> {
+    if bytes.len() > MAX_THUMBNAIL_INPUT_BYTES {
+        return placeholder_for_oversize_input(spec, bytes.len());
+    }
     let extension = extension.map(ToOwned::to_owned);
     let bytes = Arc::<[u8]>::from(bytes.to_vec());
     try_render_thumbnail_shared_with_request(
@@ -121,6 +125,9 @@ fn try_render_thumbnail_shared_impl(
 ) -> ThumbnailAttempt {
     if Instant::now() >= request.response_deadline() {
         return ThumbnailAttempt::TransientFailure;
+    }
+    if bytes.len() > MAX_THUMBNAIL_INPUT_BYTES {
+        return ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, bytes.len()));
     }
 
     let worker_request = reservation.as_ref().map_or(request, |reserved| {

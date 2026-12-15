@@ -19,6 +19,7 @@ use super::test_support::{
     reason = "one test checks logging across the viewport press gate states"
 )]
 fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<()> {
+    let _dispatch = crate::test_support::lock_tracing_dispatch();
     let diagnostics = DiagnosticCapture::default();
     let subscriber = tracing_subscriber::registry().with(diagnostics.clone());
     tracing::subscriber::with_default(subscriber, || -> anyhow::Result<()> {

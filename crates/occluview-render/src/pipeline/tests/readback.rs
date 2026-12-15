@@ -261,7 +261,10 @@ pub(super) fn render_profile_target(
     read_sculpt_profile_pixels(device, &target.readback)
 }
 
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "map helper asserts device readback setup with explicit expectations"
+)]
 fn map_read_pixels(
     device: &wgpu::Device,
     buffer: &wgpu::Buffer,

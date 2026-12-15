@@ -1,5 +1,3 @@
-#![allow(clippy::float_cmp)]
-
 use std::thread;
 
 use glam::Vec3;

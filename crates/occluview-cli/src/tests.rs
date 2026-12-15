@@ -1,4 +1,8 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "CLI unit tests panic on invalid command arguments and output"
+)]
 
 use std::ffi::OsString;
 use std::path::PathBuf;

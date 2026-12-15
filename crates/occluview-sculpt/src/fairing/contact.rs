@@ -30,7 +30,14 @@ impl FairingContact {
         if self.normal_count == 3 {
             return;
         }
-        let mut normal = normal;
+        if !normal.is_finite() {
+            return;
+        }
+        let normal_length = normal.length();
+        if !normal_length.is_finite() || normal_length <= 1e-6 {
+            return;
+        }
+        let mut normal = normal * (1.0 / normal_length);
         for _ in 0..2 {
             normal = self.tangent(normal);
         }

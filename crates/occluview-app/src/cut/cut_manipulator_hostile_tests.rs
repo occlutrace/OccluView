@@ -1,6 +1,6 @@
 //! Multi-frame gesture tests for the cut-disc state machine.
 
-#![allow(clippy::float_cmp, clippy::expect_used, clippy::unnecessary_wraps)]
+#![allow(clippy::expect_used, clippy::unnecessary_wraps)]
 
 use eframe::egui::pos2;
 use glam::Vec3;
@@ -68,6 +68,18 @@ fn radius_control_updates_follow_mode_without_a_hover() {
     m.disarm();
     assert!(!m.set_radius_mm(9.0));
     assert_eq!(m.radius_mm(), 6.0);
+}
+
+#[test]
+fn non_finite_arm_radius_keeps_the_previous_finite_radius() {
+    let mut m = CutManipulator::default();
+    m.arm_with_radius(12.0);
+    m.arm_with_radius(f32::NAN);
+    assert_eq!(m.radius_mm(), 12.0);
+    m.arm_with_radius(1_000.0);
+    assert_eq!(m.radius_mm(), MAX_DISC_RADIUS_MM);
+    m.arm_with_radius(-1_000.0);
+    assert_eq!(m.radius_mm(), MIN_DISC_RADIUS_MM);
 }
 
 /// Press the center handle and hold it.

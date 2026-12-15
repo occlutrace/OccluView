@@ -19,19 +19,19 @@ const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
 )]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LassoFrameInput {
-    pub pressed: bool,
-    pub down: bool,
-    pub double_clicked: bool,
-    pub enter: bool,
-    pub escape: bool,
+    pub(crate) pressed: bool,
+    pub(crate) down: bool,
+    pub(crate) double_clicked: bool,
+    pub(crate) enter: bool,
+    pub(crate) escape: bool,
     /// Pointer is over the viewport and not covered by an egui window or panel.
-    pub over_viewport: bool,
+    pub(crate) over_viewport: bool,
     /// Press position on a press frame, else the cursor.
-    pub pointer_pos: Option<Pos2>,
+    pub(crate) pointer_pos: Option<Pos2>,
     /// First captured point, if any.
-    pub first_point: Option<Pos2>,
-    pub last_point: Option<Pos2>,
-    pub point_count: usize,
+    pub(crate) first_point: Option<Pos2>,
+    pub(crate) last_point: Option<Pos2>,
+    pub(crate) point_count: usize,
 }
 
 /// One frame's decision for the lasso outline.

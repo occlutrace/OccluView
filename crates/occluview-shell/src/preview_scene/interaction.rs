@@ -12,20 +12,23 @@ impl PreviewSceneState {
         let Some(orbit_delta) = orbit_delta_from_pointer_motion(drag_delta_px, viewport) else {
             return false;
         };
+        let before = self.camera;
         self.camera.orbit_view_by(orbit_delta.x, orbit_delta.y);
-        true
+        self.camera != before
     }
 
     pub(crate) fn pan_drag(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
         if !drag_delta_px.is_finite()
             || drag_delta_px.length_squared() <= f32::EPSILON
-            || !viewport.is_finite()
+            || viewport.x <= 0.0
+            || viewport.y <= 0.0
         {
             return false;
         }
+        let before = self.camera;
         self.camera.pan_screen(drag_delta_px, viewport);
-        true
+        self.camera != before
     }
 
     pub(crate) fn zoom_scroll(&mut self, scroll_y: f32) -> bool {
@@ -33,8 +36,9 @@ impl PreviewSceneState {
         if (scale - 1.0).abs() <= f32::EPSILON {
             return false;
         }
+        let before = self.camera;
         self.camera.zoom_by(scale);
-        true
+        self.camera != before
     }
 
     pub(crate) fn fit_view(&mut self) -> bool {

@@ -422,7 +422,10 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "Cut View tests assert fixture setup and expected viewport state."
+    )]
 
     use super::*;
     use crate::app::app_test_support::{named_scene, push_named_layer, test_app};

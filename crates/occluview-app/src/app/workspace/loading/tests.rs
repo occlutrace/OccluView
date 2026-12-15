@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Loading queue tests assert fixture setup and expected queue states."
+)]
 
 use std::path::PathBuf;
 use std::sync::mpsc;

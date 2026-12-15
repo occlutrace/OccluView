@@ -3,7 +3,11 @@
 //! and indices, mutated input either errors or yields a consistent mesh without a
 //! panic or a hang, and writer output parses back to the same geometry.
 
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "reader property tests compare exact fixture values and geometry"
+)]
 
 use proptest::prelude::*;
 

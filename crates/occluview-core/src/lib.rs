@@ -15,6 +15,7 @@
         clippy::cast_precision_loss,
         clippy::cast_lossless,
         clippy::cast_possible_wrap,
+        reason = "unit tests may unwrap, panic, compare exact values and cast small test counts"
     )
 )]
 

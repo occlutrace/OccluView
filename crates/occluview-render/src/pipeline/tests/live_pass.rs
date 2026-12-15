@@ -93,7 +93,10 @@ fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "live pass tests assert pipeline compatibility and clamped state"
+)]
 fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
@@ -110,7 +113,10 @@ fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "live pass tests assert pipeline compatibility and clamped state"
+)]
 fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let single = pollster::block_on(crate::Renderer::new_headless(
@@ -176,7 +182,10 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "live pass tests assert pipeline compatibility and clamped state"
+)]
 fn a_zero_sample_count_is_treated_as_one() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let single = pollster::block_on(crate::Renderer::new_headless(
@@ -241,7 +250,10 @@ fn cap_vertex_layout_matches_the_cap_shader_vertex_input() {
 }
 
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "live pass tests assert pipeline compatibility and clamped state"
+)]
 fn zero_point_splat_viewport_is_clamped_to_one() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(

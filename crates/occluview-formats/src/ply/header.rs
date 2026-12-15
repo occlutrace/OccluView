@@ -152,7 +152,7 @@ pub struct ParsedHeader<'a> {
 /// # Errors
 /// [`FormatError::BadSignature`], [`FormatError::Malformed`] or [`FormatError::Truncated`].
 pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let bytes = crate::strip_utf8_bom(bytes);
 
     if !bytes.starts_with(b"ply")
         || bytes

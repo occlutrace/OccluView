@@ -183,6 +183,7 @@ fn appearance_section(
     );
     slider_row_deferred_commit(
         ui,
+        locale,
         &locale.tr(message_id!("settings-scale")),
         settings.ui_scale,
         0.85..=1.5,
@@ -282,6 +283,7 @@ fn scene_section(
     }
     slider_f32_row(
         ui,
+        locale,
         &locale.tr(message_id!("settings-orbit")),
         settings.orbit_sensitivity,
         0.25..=4.0,
@@ -292,6 +294,7 @@ fn scene_section(
     );
     slider_f32_row(
         ui,
+        locale,
         &locale.tr(message_id!("settings-zoom")),
         settings.zoom_sensitivity,
         0.25..=4.0,

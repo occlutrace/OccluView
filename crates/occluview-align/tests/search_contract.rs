@@ -1,5 +1,5 @@
 //! Result-contract gates for the align search.
-#![allow(clippy::unwrap_used)] // test bodies unwrap the search result
+#![allow(clippy::unwrap_used, reason = "test bodies unwrap the search result")]
 mod support;
 
 use std::time::Duration;

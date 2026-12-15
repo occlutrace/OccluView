@@ -292,8 +292,12 @@ fn read_accessor_elements(
         })?);
     }
     if acc.component_type == 5126 {
-        for component in out.as_chunks::<4>().0 {
-            crate::finite_coordinate(f32::from_le_bytes(*component), "glTF", start)?;
+        let components_per_element = (bytes_per_elem / 4).max(1);
+        for (chunk_index, component) in out.as_chunks::<4>().0.iter().enumerate() {
+            let element = chunk_index / components_per_element;
+            let component_offset = (chunk_index % components_per_element) * 4;
+            let offset = start + element * stride + component_offset;
+            crate::finite_coordinate(f32::from_le_bytes(*component), "glTF", offset)?;
         }
     }
     Ok(out)
@@ -596,6 +600,10 @@ mod tests {
         let error =
             read_f32_vec3(&doc, 0, &bin).expect_err("a NaN position component must be refused");
         assert!(error.to_string().contains("not finite"), "{error}");
+        assert!(
+            matches!(error, FormatError::Malformed { offset: 12, .. }),
+            "{error}"
+        );
     }
 
     #[test]

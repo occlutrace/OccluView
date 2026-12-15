@@ -14,7 +14,8 @@ release_version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.to
 release_tag="v$release_version"
 release_sha="$(git rev-parse HEAD)"
 
-if [[ -n "$(git status --porcelain)" ]]; then
+worktree_status="$(git status --porcelain)"
+if [[ -n "$worktree_status" ]]; then
   echo "Commit the release source before handing it off." >&2
   exit 1
 fi
@@ -23,7 +24,8 @@ if [[ "${2:-}" == --resume ]]; then
   exec python3 scripts/publish-release.py --repo "$release_repo" \
     --tag "$release_tag" --source-sha "$release_sha"
 fi
-if [[ -n "$(git ls-remote --tags origin "refs/tags/$release_tag")" ]]; then
+remote_tag="$(git ls-remote --tags origin "refs/tags/$release_tag")"
+if [[ -n "$remote_tag" ]]; then
   echo "Release tag $release_tag already exists; existing releases are never overwritten." >&2
   exit 1
 fi

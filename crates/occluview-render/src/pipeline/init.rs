@@ -47,6 +47,7 @@ impl Renderer {
     }
 
     /// Create a renderer on a shared device and queue; installs the device-wide error handlers that [`Renderer::new_peer`] shares.
+    /// A second owner renderer on the same device replaces those handlers; create additional viewports with [`Renderer::new_peer`].
     /// # Errors
     /// [`RenderError`] when a pipeline, layout or uniform buffer cannot be created.
     pub fn with_shared_device(
@@ -58,6 +59,7 @@ impl Renderer {
     }
 
     /// Create a renderer with an explicit sample count (0 means 1) matching eframe's draw pass; installs the device-wide error handlers shared by [`Renderer::new_peer`].
+    /// A second owner renderer on the same device replaces those handlers; create additional viewports with [`Renderer::new_peer`].
     /// # Errors
     /// [`RenderError`] when a pipeline, layout or uniform buffer cannot be created.
     #[allow(

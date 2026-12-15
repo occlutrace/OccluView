@@ -47,7 +47,6 @@ fn a_stopped_index_build_is_not_reported_as_a_missing_surface() {
     ));
     assert!(matches!(
         super::surface_outcome(super::BuildOutcome::<SurfaceIndex>::Partial {
-            value: None,
             reason: GeometryStop::ResourceLimit,
         }),
         Err(super::AlignFailure::MeasurementUnavailable)
@@ -660,7 +659,7 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     let completions = harvest_quiet(&worker, &repaint_rx);
     assert!(
         !completions.is_empty() && completions.len() <= 2,
-        "five submissions produced {} results — the queue is not collapsing",
+        "five submissions produced {} results: the queue is not collapsing",
         completions.len()
     );
 }

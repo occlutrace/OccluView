@@ -177,20 +177,24 @@ pub(super) fn consensus(
 }
 
 fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid, Vec<usize>) {
-    let mut followers = Vec::new();
+    let followers_near = |pose: Rigid| {
+        (0..pairs.len())
+            .filter(|&i| {
+                pose.apply(pairs[i].moving).distance_squared(pairs[i].fixed) <= follow * follow
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut followers = followers_near(pose);
     for _ in 0..REFITS {
-        followers.clear();
-        followers.extend((0..pairs.len()).filter(|&i| {
-            pose.apply(pairs[i].moving).distance_squared(pairs[i].fixed) <= follow * follow
-        }));
-        match rigid_from_pairs(
+        let Some(next) = rigid_from_pairs(
             followers
                 .iter()
                 .map(|&i| (pairs[i].moving, pairs[i].fixed, 1.)),
-        ) {
-            Some(next) => pose = next,
-            None => break,
-        }
+        ) else {
+            break;
+        };
+        pose = next;
+        followers = followers_near(pose);
     }
     (pose, followers)
 }
@@ -308,6 +312,30 @@ mod tests {
         let far = Rigid::new(DQuat::IDENTITY, DVec3::new(2., 0., 0.));
         assert!(repeats(&found, &all, edge, 1.5, 1));
         assert!(!repeats(&found, &all, far, 1.5, 1));
+    }
+
+    #[test]
+    fn refit_returns_the_followers_of_the_pose_it_returns() {
+        let follow = 1.0;
+        let pairs: Vec<Pairing> = [0.0, 0.0, 0.0, 1.95, 1.7, 1.4]
+            .into_iter()
+            .map(|z| Pairing {
+                moving: DVec3::ZERO,
+                moving_normal: DVec3::Z,
+                fixed: DVec3::new(0.0, 0.0, z),
+                fixed_normal: DVec3::Z,
+            })
+            .collect();
+        let start = Rigid::new(DQuat::IDENTITY, DVec3::new(0.0, 0.0, 1.0));
+
+        let (pose, followers) = refit_to_followers(&pairs, start, follow);
+
+        let expected: Vec<usize> = (0..pairs.len())
+            .filter(|&i| {
+                pose.apply(pairs[i].moving).distance_squared(pairs[i].fixed) <= follow * follow
+            })
+            .collect();
+        assert_eq!(followers, expected);
     }
 
     #[test]

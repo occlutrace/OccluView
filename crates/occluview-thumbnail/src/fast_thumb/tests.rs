@@ -1,4 +1,7 @@
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "fast thumbnail tests compare exact fixture coordinates"
+)]
 
 use std::io::Write;
 
@@ -182,6 +185,24 @@ fn binary_stl_fast_path_drops_non_finite_triangles() {
 }
 
 #[test]
+fn binary_stl_fast_path_drops_non_finite_normals() {
+    let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
+    bytes[STL_HEADER_SIZE..STL_FIRST_TRIANGLE_OFFSET].copy_from_slice(&1u32.to_le_bytes());
+    occluview_core::test_support::append_binary_stl_facet(
+        &mut bytes,
+        [f32::NAN, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    );
+    assert!(matches!(
+        fast_binary_stl_thumbnail_mesh(&bytes),
+        Err(FormatError::Deferred { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes).is_none());
+}
+
+#[test]
 fn binary_stl_fast_path_declines_all_degenerate_soup() {
     let triangles: Vec<_> = (0..16)
         .map(|i| {
@@ -254,6 +275,19 @@ fn byte_backed_fast_path_detects_binary_stl_without_extension() {
 
     assert_eq!(mesh.triangle_count(), 1);
     assert!(!mesh.is_point_cloud());
+}
+
+#[test]
+fn fast_binary_stl_accepts_a_utf8_bom() {
+    let mut bytes = b"\xef\xbb\xbf".to_vec();
+    bytes.extend_from_slice(&binary_stl_from_triangles(&[(
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    )]));
+    let mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
+        .expect("BOM-prefixed binary STL");
+    assert_eq!(mesh.triangle_count(), 1);
 }
 
 #[test]
@@ -634,4 +668,32 @@ end_header
     let mesh = fast_ply_thumbnail_mesh(bytes).expect("short color properties");
 
     assert_eq!(mesh.vertices()[0].color, [10, 20, 30, 255]);
+}
+
+#[test]
+fn ply_fast_path_fills_missing_color_channels_white() {
+    let ascii = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property uchar red
+property uchar blue
+end_header
+0 0 0 7 9
+";
+    let mesh = fast_ply_thumbnail_mesh(ascii).expect("ascii partial colors");
+    assert_eq!(mesh.vertices()[0].color, [7, 255, 9, 255]);
+
+    let mut binary = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\n\
+property float x\nproperty float y\nproperty float z\n\
+property uchar red\nproperty uchar blue\nend_header\n"
+        .to_vec();
+    for value in [0.0_f32, 0.0, 0.0] {
+        binary.extend_from_slice(&value.to_le_bytes());
+    }
+    binary.extend_from_slice(&[7, 9]);
+    let mesh = fast_ply_thumbnail_mesh(&binary).expect("binary partial colors");
+    assert_eq!(mesh.vertices()[0].color, [7, 255, 9, 255]);
 }

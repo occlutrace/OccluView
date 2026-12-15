@@ -1,7 +1,13 @@
 //! Signed, offer-only update checks: fetches and verifies `latest.json`, never installs unasked.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(test, allow(clippy::expect_used))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::expect_used,
+        reason = "unit tests unwrap fixtures and signed payloads"
+    )
+)]
 
 mod download;
 mod install;

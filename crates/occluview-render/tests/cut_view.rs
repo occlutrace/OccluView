@@ -1,6 +1,9 @@
 //! Cut-view tests for the offscreen renderer.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "cut-view tests assert renderer setup and pixel statistics"
+)]
 
 mod common;
 
@@ -15,7 +18,7 @@ use occluview_render::{
 
 use common::{
     camera_looking_at_origin, count_lit_pixels, dark_thumbnail_spec, gpu_test_lock,
-    test_render_deadline,
+    point_cloud_mesh, test_render_deadline,
 };
 
 fn closed_cube_mesh() -> Mesh {
@@ -217,6 +220,34 @@ fn hollow_cut_omits_the_cap() {
     );
     let lit = count_lit_pixels(&pixels);
     assert!(lit > 0, "a hollow cut must still draw the mesh");
+}
+
+#[test]
+fn point_cloud_cut_does_not_paint_a_solid_cap() {
+    let _gpu = gpu_test_lock();
+    let mesh = point_cloud_mesh();
+    let cam = camera_looking_at_origin();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let cut = green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0));
+    let pixels = pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
+        mesh: &mesh,
+        camera: &cam,
+        cut: &cut,
+        half_extent: 2.0,
+        spec: dark_thumbnail_spec(),
+        deadline: test_render_deadline(),
+    }))
+    .expect("point-cloud cut render");
+
+    assert_eq!(
+        green_cap_pixels(&pixels),
+        0,
+        "a point cloud has no cross-section to cap"
+    );
+    assert!(
+        count_lit_pixels(&pixels) > 0,
+        "a point-cloud cut must still draw splats on the kept side"
+    );
 }
 
 #[test]

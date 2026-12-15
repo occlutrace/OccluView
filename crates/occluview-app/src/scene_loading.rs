@@ -15,12 +15,6 @@ pub(crate) enum SceneLoadMode {
     Append,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LoadQueueCameraReset {
-    Idle,
-    WhenQueueDrains,
-}
-
 pub(crate) struct SceneLoadRequest {
     pub(crate) scene_key: SceneKey,
     pub(crate) paths: Vec<PathBuf>,

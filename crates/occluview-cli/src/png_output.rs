@@ -113,7 +113,10 @@ mod replace_file {
 
 #[cfg(windows)]
 mod replace_file {
-    #![allow(unsafe_code)]
+    #![allow(
+        unsafe_code,
+        reason = "MoveFileExW write-through replacement is the crate's only Windows FFI call"
+    )]
 
     use std::os::windows::ffi::OsStrExt;
     use std::path::Path;

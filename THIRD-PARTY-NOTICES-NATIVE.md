@@ -1,4 +1,4 @@
-# Third-party notices — native components
+# Third-party notices: native components
 
 `THIRD-PARTY-NOTICES.md` is generated from `Cargo.lock` and therefore covers
 only the Rust dependency graph. The shipped binaries also statically link a C++
@@ -9,30 +9,31 @@ build script fetches and builds Manifold from source, and Manifold's CMake in
 turn fetches oneTBB and Clipper2.
 
 This file carries their notices, as Apache-2.0 section 4 requires of anyone
-redistributing the work, and the notice for the Open3D feature-histogram
-algorithm adapted in the Rust alignment crate. It is written by hand and updated when
-`manifold-csg-sys` is upgraded, because the versions below come from that
-crate's pinned reference and Manifold's own `cmake/manifoldDeps.cmake` rather
-than from any manifest in this repository.
+redistributing the work, and the notice for the Open3D FPFH histogram
+construction adapted in the Rust alignment crate. It is written by hand and
+updated when `manifold-csg-sys` is upgraded, because the versions below come
+from that crate's pinned reference and Manifold's own
+`cmake/manifoldDeps.cmake` rather than from any manifest in this repository.
 
 | Component | Version | License | How it gets here |
 | --- | --- | --- | --- |
-| Manifold | 3.5.1 | Apache-2.0 | `manifold-csg-sys` clones `github.com/elalish/manifold` at tag `v3.5.1` and builds it |
+| Manifold | 3.5.3 | Apache-2.0 | `manifold-csg-sys` clones `github.com/elalish/manifold` at tag `v3.5.3` and builds it |
 | oneTBB | 2022.3.0 | Apache-2.0 | Manifold's CMake fetches it; `libtbb.a` and `libtbbmalloc.a` are linked in |
-| Clipper2 | 2.0.1 | BSL-1.0 | Manifold's CMake fetches it and links it into `libmanifold.a` |
-| Open3D FPFH | 0.19.0 | MIT | Its local normal-histogram construction is adapted in `occluview-align/src/feature_seed.rs`; Open3D is not linked or bundled |
+| Clipper2 | 2.0.1 (commit `46f6391`) | BSL-1.0 | Manifold's CMake fetches that commit; `libClipper2.a` is linked alongside `libmanifold.a` |
+| Open3D FPFH | 0.19.0 | MIT | Its local normal-histogram construction is adapted in `occluview-align/src/registration/descriptor.rs`; Open3D is not linked or bundled |
 
-Two things a reader should know rather than discover:
+Two build properties to note:
 
-* **The upstream reference is a tag, not a commit.** `manifold-csg-sys` checks
-  out `v3.5.1`, and a tag can be moved. Two builds of the same OccluView commit
-  can therefore link different C++ sources, and a retagged upstream would reach
-  a signed installer. Setting `MANIFOLD_CSG_LIB_DIR` to a prebuilt library skips
-  the clone entirely and is the way to make a build independent of it.
+* **Manifold's upstream reference is a tag, not a commit.** `manifold-csg-sys`
+  checks out `v3.5.3`, and a tag can be moved. Two builds of the same OccluView
+  commit can therefore link different C++ sources, and a retagged upstream
+  would reach a signed installer. Setting `MANIFOLD_CSG_LIB_DIR` to a prebuilt
+  library skips the clone entirely and is the way to make a build independent
+  of it.
 * **`cargo deny` and the CycloneDX SBOM do not see any of this.** Both walk the
   Cargo graph. License and advisory scanning therefore stops at the Rust
   wrappers, and the SBOM shipped with a release describes the Rust half of the
-  binary. That is a real gap, stated here rather than left to be found.
+  binary.
 
 ---
 
@@ -510,10 +511,11 @@ DEALINGS IN THE SOFTWARE.
 
 ## Open3D FPFH algorithm
 
-The local 33-bin feature construction in `occluview-align` follows
-`cpp/open3d/pipelines/registration/Feature.cpp` from Open3D v0.19.0.
-The registration, surface sampling, deterministic consensus, and acceptance
-checks are OccluView code. Open3D itself is not part of the package.
+The local FPFH descriptor construction in `occluview-align` (three 12-bin angle
+histograms at two radii per point, stored as square roots) follows
+`cpp/open3d/pipelines/registration/Feature.cpp` from Open3D v0.19.0. The
+registration, surface sampling, deterministic consensus, and acceptance checks
+are OccluView code. Open3D itself is not part of the package.
 
 ```
 The MIT License (MIT)

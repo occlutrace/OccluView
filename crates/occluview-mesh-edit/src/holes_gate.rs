@@ -223,8 +223,8 @@ pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEdi
     Err(MeshEditError::InvalidOptions {
         reason: format!(
             "hole filling on {triangles} triangles whose corners are not shared is quadratic; \
-             weld the soup first (coincident corners that differ in colour or UV cannot be \
-             welded by position)"
+             weld the soup first (coincident corners that differ in colour cannot be welded \
+             by position)"
         ),
     })
 }

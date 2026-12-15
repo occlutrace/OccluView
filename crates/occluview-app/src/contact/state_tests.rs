@@ -1,7 +1,6 @@
 //! Tests for contact state.
 
-// Exact float comparisons are intentional.
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(clippy::expect_used)]
 
 use occluview_contact::{ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
 use occluview_core::{SceneMesh, SceneMeshId};

@@ -12,8 +12,14 @@ use super::readback::{visible_pixel_stats, PeerIsolationTarget};
 
 /// Peers share one device submission; catches camera/clip uniform aliasing.
 #[test]
-#[allow(clippy::expect_used)]
-#[allow(clippy::too_many_lines)]
+#[allow(
+    clippy::expect_used,
+    reason = "peer renderer tests assert independent camera and fault state"
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one test renders two renderer peers in one submission"
+)]
 fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let left = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
@@ -167,7 +173,10 @@ fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
 
 /// A faulted device must not hand out another viewport.
 #[test]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "peer renderer tests assert independent camera and fault state"
+)]
 fn new_peer_refuses_a_faulted_device() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))

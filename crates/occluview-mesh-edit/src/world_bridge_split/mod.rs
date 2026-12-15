@@ -33,7 +33,7 @@ pub struct CoreBridgeSplitResult {
     pub part_a: Mesh,
     /// Negative-normal side.
     pub part_b: Mesh,
-    /// Triangle counts, gap and closure state from the split kernel.
+    /// Counts, disc radii, cut loops and closure state from the split kernel.
     pub report: BridgeSplitReport,
 }
 

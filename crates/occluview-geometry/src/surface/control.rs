@@ -496,10 +496,8 @@ pub(super) fn allocated_vec<T>(
 pub enum BuildOutcome<T> {
     /// Index built with no interruption.
     Complete(T),
-    /// Build stopped before finishing; `value` is `None`.
+    /// Build stopped before finishing; no index is returned.
     Partial {
-        /// Always `None`: a stopped build discards its index.
-        value: Option<T>,
         /// Stop that ended the build.
         reason: GeometryStop,
     },

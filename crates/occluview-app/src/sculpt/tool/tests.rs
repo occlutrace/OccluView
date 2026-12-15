@@ -1,7 +1,5 @@
 //! White-box tests for `SculptTool` and the retained pointer-sample buffer.
 
-#![allow(clippy::float_cmp)]
-
 use std::collections::VecDeque;
 use std::sync::Arc;
 

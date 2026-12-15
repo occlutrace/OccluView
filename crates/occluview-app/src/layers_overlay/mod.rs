@@ -184,7 +184,8 @@ pub(crate) fn show_panel(
                                         opacity: entry.opacity,
                                         tint: entry.tint,
                                         wireframe: entry.wireframe,
-                                        face_editable: !entry.mesh.is_point_cloud(),
+                                        face_editable: !entry.mesh.is_point_cloud()
+                                            && entry.mesh.triangle_count() > 0,
                                         can_export: !entry.mesh.vertices().is_empty(),
                                         show_vertex_colors: entry.show_vertex_colors,
                                         show_texture: entry.show_texture

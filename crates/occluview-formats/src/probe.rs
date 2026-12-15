@@ -48,7 +48,7 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
     }
-    let magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
+    let magic = crate::strip_utf8_bom(magic);
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
     }

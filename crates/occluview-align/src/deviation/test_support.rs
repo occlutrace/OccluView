@@ -1,5 +1,8 @@
 //! Shared fixtures for the [`crate::deviation`] tests.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "fixtures expect small test grids and fixed indices"
+)]
 
 use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
 
@@ -60,7 +63,10 @@ pub(super) fn lifted(positions: &[f32], by: f32) -> Vec<f32> {
 pub(super) fn many_positions(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "test index and count are small integers"
+            )]
             let along = index as f32 / count as f32 * 9.0;
             [along, along, 0.0]
         })
@@ -104,7 +110,10 @@ pub(super) fn grid(x0: f32, y0: f32, nx: u32, ny: u32, step: f32) -> (Vec<f32>, 
     let mut positions = Vec::new();
     for j in 0..=ny {
         for i in 0..=nx {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "test grid indices are small integers"
+            )]
             positions.extend_from_slice(&[x0 + i as f32 * step, y0 + j as f32 * step, 0.0]);
         }
     }

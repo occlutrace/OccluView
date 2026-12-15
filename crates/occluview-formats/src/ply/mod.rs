@@ -84,7 +84,11 @@ pub(crate) fn read_admitted(
     atlas_beside: bool,
 ) -> Result<Mesh, FormatError> {
     let mut parsed = header::parse(bytes)?;
-    let embedded = embedded_texture(&parsed.texture);
+    let embedded = if header_has_uvs(&parsed) {
+        embedded_texture(&parsed.texture)
+    } else {
+        None
+    };
     parsed.keep_corner_uvs = atlas_beside || embedded.is_some();
     let mut mesh = match parsed.format {
         header::Format::Ascii => ascii::read_shaded(&parsed, shading)?,
@@ -119,6 +123,10 @@ pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
     let Ok(parsed) = header::parse(bytes) else {
         return false;
     };
+    header_has_uvs(&parsed)
+}
+
+fn header_has_uvs(parsed: &header::ParsedHeader<'_>) -> bool {
     parsed.elements.iter().any(|element| {
         element.name == "vertex"
             && element.properties.iter().any(|property| {

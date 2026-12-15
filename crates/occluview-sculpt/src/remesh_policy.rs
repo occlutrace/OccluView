@@ -61,6 +61,9 @@ impl RemeshPolicy {
     pub fn target_for_radius(&self, radius: f64) -> Option<f64> {
         if radius.is_finite() && radius > 0.0 {
             let target = radius * self.target_fraction_of_radius;
+            if !target.is_finite() || target <= 0.0 {
+                return None;
+            }
             Some(match self.max_target_mm {
                 Some(cap) if cap.is_finite() && cap > 0.0 => target.min(cap),
                 _ => target,
@@ -72,12 +75,21 @@ impl RemeshPolicy {
 
     /// Whether an edge of `length` should split for `target`; non-finite lengths never split.
     pub fn should_split(&self, length: f64, target: f64) -> bool {
-        length.is_finite() && target > 0.0 && length > target * self.split_hysteresis
+        length.is_finite()
+            && target > 0.0
+            && self.split_hysteresis.is_finite()
+            && self.split_hysteresis > 0.0
+            && length > target * self.split_hysteresis
     }
 
     /// Largest edge length that may collapse for `target`; edges at or above it are kept.
     pub fn collapse_threshold(&self, target: f64) -> f64 {
-        target * self.collapse_hysteresis
+        let threshold = target * self.collapse_hysteresis;
+        if threshold.is_finite() && threshold > 0.0 {
+            threshold
+        } else {
+            0.0
+        }
     }
 
     /// Face groups still allowed by the stroke and session caps.
@@ -93,5 +105,29 @@ impl RemeshPolicy {
                 self.max_added_groups_per_session
                     .saturating_sub(groups.saturating_sub(session_base) as usize),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RemeshPolicy;
+
+    #[test]
+    fn invalid_policy_factors_refuse_split_and_collapse() {
+        let mut policy = RemeshPolicy::standard();
+        policy.target_fraction_of_radius = f64::NAN;
+        assert_eq!(policy.target_for_radius(2.0), None);
+
+        let mut policy = RemeshPolicy::standard();
+        policy.split_hysteresis = f64::NAN;
+        assert!(!policy.should_split(10.0, 1.0));
+        policy.split_hysteresis = -1.0;
+        assert!(!policy.should_split(10.0, 1.0));
+
+        let mut policy = RemeshPolicy::standard();
+        policy.collapse_hysteresis = f64::NAN;
+        assert_eq!(policy.collapse_threshold(1.0), 0.0);
+        policy.collapse_hysteresis = f64::INFINITY;
+        assert_eq!(policy.collapse_threshold(1.0), 0.0);
     }
 }

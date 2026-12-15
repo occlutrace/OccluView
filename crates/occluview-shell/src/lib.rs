@@ -1,6 +1,13 @@
 //! Explorer integration: a thumbnail provider, a preview handler and shell self-registration.
 #![cfg_attr(not(test), deny(unsafe_code))]
-#![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::expect_used,
+        clippy::panic,
+        reason = "shell tests assert with expect and panic on contract mismatches"
+    )
+)]
 
 #[cfg(any(windows, test))]
 mod deferred_source;

@@ -1,6 +1,6 @@
 //! Tests for the viewport measurement overlay.
 
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
+#![allow(clippy::expect_used, clippy::panic)]
 
 use eframe::egui;
 use glam::Vec3;

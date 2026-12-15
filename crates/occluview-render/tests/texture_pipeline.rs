@@ -1,6 +1,9 @@
 //! Texture sampling tests for the offscreen renderer.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "texture-pipeline tests assert sampling and rendered pixels"
+)]
 
 mod common;
 

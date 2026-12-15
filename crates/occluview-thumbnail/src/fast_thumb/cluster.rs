@@ -57,17 +57,8 @@ impl RobustBoundsSampler {
 }
 
 pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
-    if values.is_empty() {
-        return None;
-    }
     values.sort_by(f32::total_cmp);
-    let len = values.len();
-    let trim = if len < 128 {
-        0
-    } else {
-        (len / 100).clamp(1, len / 10)
-    };
-    Some((values[trim], values[len - 1 - trim]))
+    crate::robust_range::trimmed_range(values)
 }
 
 pub(super) struct SurfaceGridCluster {
@@ -136,11 +127,13 @@ impl SurfaceGridCluster {
     }
 
     pub(super) fn push_triangle(&mut self, a: Vertex, b: Vertex, c: Vertex) {
-        // A non-finite corner would become a representative, so drop the whole triangle.
-        if !Vec3::from_array(a.position).is_finite()
-            || !Vec3::from_array(b.position).is_finite()
-            || !Vec3::from_array(c.position).is_finite()
-        {
+        // A non-finite corner or normal would poison representative shading, so drop the triangle.
+        let usable = |vertex: &Vertex| {
+            let position = Vec3::from_array(vertex.position);
+            let normal = Vec3::from_array(vertex.normal);
+            position.is_finite() && normal.is_finite() && normal.length_squared().is_finite()
+        };
+        if !usable(&a) || !usable(&b) || !usable(&c) {
             return;
         }
         let ia = self.corner(a);

@@ -13,7 +13,7 @@ const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
 const RADIUS_PER_THICKNESS: f32 = 4.0;
 
-/// Cut disc whose plane contains the probe chord; `None` for a degenerate chord.
+/// Cut disc whose plane contains the probe chord; `None` for a degenerate chord or non-finite input.
 #[must_use]
 pub(crate) fn disc_pose_through_chord(
     entry: Vec3,
@@ -21,7 +21,11 @@ pub(crate) fn disc_pose_through_chord(
     scale_hint: f32,
 ) -> Option<DiscPose> {
     let chord = exit - entry;
-    if !entry.is_finite() || !chord.is_finite() || chord.length_squared() < MIN_CHORD_MM.powi(2) {
+    if !entry.is_finite()
+        || !chord.is_finite()
+        || !scale_hint.is_finite()
+        || chord.length_squared() < MIN_CHORD_MM.powi(2)
+    {
         return None;
     }
     let dir = chord.normalize();
@@ -180,7 +184,7 @@ fn cross_2d(u: Vec2, v: Vec2) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::float_cmp, clippy::expect_used)]
+    #![allow(clippy::expect_used)]
     use super::*;
 
     #[test]
@@ -224,6 +228,12 @@ mod tests {
             disc_pose_through_chord(Vec3::new(f32::INFINITY, 0.0, 0.0), p, 40.0).is_none(),
             "non-finite entry"
         );
+        for scale_hint in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(
+                disc_pose_through_chord(p, Vec3::new(2.0, 2.0, 4.0), scale_hint).is_none(),
+                "non-finite scale hint {scale_hint}"
+            );
+        }
     }
 
     #[test]

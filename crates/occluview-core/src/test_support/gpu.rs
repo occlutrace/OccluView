@@ -1,8 +1,10 @@
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// Reports a GPU-test skip on stderr; fails if `OCCLUVIEW_REQUIRE_GPU_TESTS` is set and not `0`.
-// Skipped tests print to stderr; required tests fail through the assert.
-#[expect(clippy::print_stderr)]
+#[expect(
+    clippy::print_stderr,
+    reason = "skipped tests print to stderr and required tests fail through the assert"
+)]
 pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
     let reason = reason.replace(['\n', '\r'], " ");
     let may_skip = std::env::var_os("OCCLUVIEW_REQUIRE_GPU_TESTS").is_none_or(|value| value == "0");

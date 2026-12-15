@@ -1,7 +1,9 @@
 //! Windows VERSIONINFO for the console binary, `occluview-cli.exe`.
 
-// Build scripts print cargo directives for Cargo.
-#![allow(clippy::print_stdout)]
+#![allow(
+    clippy::print_stdout,
+    reason = "Cargo build scripts communicate directives to Cargo on stdout"
+)]
 
 use std::env;
 use std::fs;

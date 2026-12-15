@@ -208,7 +208,11 @@ fn upload_field_texture(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::float_cmp)]
+    #![allow(
+        clippy::expect_used,
+        clippy::float_cmp,
+        reason = "contact texture tests compare exact texel values and sentinels"
+    )]
 
     use super::*;
 

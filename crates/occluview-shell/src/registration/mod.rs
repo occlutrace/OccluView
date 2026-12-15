@@ -1,7 +1,6 @@
 //! Self-registration for the shell DLL and shell-association notification.
 //! `DllRegisterServer` writes handler CLSIDs and extension keys; `DllUnregisterServer` removes them.
 
-// FFI and COM registration relax raw-pointer, cast and documentation lints.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,
@@ -11,7 +10,8 @@
     clippy::ptr_as_ptr,
     clippy::borrow_as_ptr,
     clippy::unnecessary_cast,
-    clippy::doc_markdown
+    clippy::doc_markdown,
+    reason = "Windows self-registration uses raw registry/FFI pointers and bounded casts"
 )]
 
 mod associations;

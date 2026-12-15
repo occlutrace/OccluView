@@ -17,9 +17,7 @@ use super::layer_actions::LayerContextRequest;
 use super::layers_overlay::{self, LayerOverlayChanges};
 use super::live_viewport;
 use super::mesh_editor::overlay;
-use super::scene_loading::{
-    combine_loaded_scene, load_status_message, LoadQueueCameraReset, SceneLoadMode,
-};
+use super::scene_loading::{combine_loaded_scene, load_status_message, SceneLoadMode};
 #[cfg(test)]
 use super::viewer::home_camera_for_scene;
 use super::viewer::pick_scene_hit;

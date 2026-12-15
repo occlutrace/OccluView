@@ -42,6 +42,15 @@ fn block_normal_drops_a_near_parallel_direction() {
 }
 
 #[test]
+fn block_normal_drops_a_scaled_near_parallel_direction() {
+    let mut contact = FairingContact::free(DVec3::ZERO);
+    contact.block_normal(DVec3::X);
+    contact.block_normal(DVec3::new(1.0e12, 1.0e3, 0.0));
+    assert_eq!(contact.normal_count, 1);
+    assert_eq!(contact.tangent(DVec3::Y).length(), 1.0);
+}
+
+#[test]
 fn block_normal_ignores_directions_after_three_normals() {
     let mut contact = FairingContact::free(DVec3::ZERO);
     for normal in [DVec3::X, DVec3::Y, DVec3::Z] {

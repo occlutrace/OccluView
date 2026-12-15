@@ -214,6 +214,18 @@ fn ensure_format_can_represent(
             "STL export requires a triangle mesh; point clouds are not supported",
         ));
     }
+    if format == MeshWriteFormat::StlBinary && u32::try_from(mesh.triangle_count()).is_err() {
+        return Err(malformed("triangle count exceeds STL limit"));
+    }
+    if format == MeshWriteFormat::PlyBinaryLittleEndian
+        && mesh.kind() == MeshKind::TriangleMesh
+        && mesh
+            .indices()
+            .iter()
+            .any(|&index| i32::try_from(index).is_err())
+    {
+        return Err(malformed("triangle index exceeds i32"));
+    }
     Ok(())
 }
 

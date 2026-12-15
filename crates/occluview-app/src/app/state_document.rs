@@ -10,7 +10,7 @@ use eframe::egui;
 use occluview_core::{OverlayKind, Scene, SceneMeshId};
 
 use crate::edit_mode::EditModeController;
-use crate::scene_loading::{replace_result_requires_guard, LoadQueueCameraReset};
+use crate::scene_loading::replace_result_requires_guard;
 
 /// Per-scene document state: live scene, paths, unsaved markers, and load bookkeeping.
 pub(super) struct DocumentState {
@@ -26,8 +26,6 @@ pub(super) struct DocumentState {
     pub(super) hidden_layer_stack: Vec<SceneMeshId>,
     pub(super) translucent_layer_restore: HashMap<SceneMeshId, f32>,
     pub(super) mesh_selection_drag: Option<MeshSelectionDrag>,
-    pub(super) load_queue_camera_reset: LoadQueueCameraReset,
-    pub(super) camera_modified_during_load: bool,
     pub(super) unsaved_drag_pose: bool,
     pub(super) unsaved_sculpt_stroke: bool,
 }
@@ -96,8 +94,6 @@ impl DocumentState {
             hidden_layer_stack: Vec::new(),
             translucent_layer_restore: HashMap::new(),
             mesh_selection_drag: None,
-            load_queue_camera_reset: LoadQueueCameraReset::Idle,
-            camera_modified_during_load: false,
             unsaved_drag_pose: false,
             unsaved_sculpt_stroke: false,
         }
@@ -202,8 +198,6 @@ impl DocumentState {
 
     pub(super) fn finish_scene_clear(&mut self) {
         self.mesh_selection_drag = None;
-        self.load_queue_camera_reset = LoadQueueCameraReset::Idle;
-        self.camera_modified_during_load = false;
         self.edit_mode.clear();
         self.discard_edit_metadata();
     }

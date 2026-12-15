@@ -2,8 +2,6 @@
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
-// Numeric lints: casts are range-bounded by callers (f32 storage, f64 math, counts, lengths);
-// exact float comparisons and negated partial-order tests are intentional.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -11,18 +9,26 @@
     clippy::cast_lossless,
     clippy::cast_sign_loss,
     clippy::float_cmp,
-    clippy::neg_cmp_op_on_partial_ord
+    clippy::neg_cmp_op_on_partial_ord,
+    reason = "casts are range-bounded by callers; exact float and negated partial-order comparisons are intentional"
 )]
-// Stylistic lints: compact math names, boolean-heavy structs and inline result types.
 #![allow(
     clippy::wildcard_imports,
     clippy::similar_names,
     clippy::many_single_char_names,
     clippy::struct_excessive_bools,
-    clippy::type_complexity
+    clippy::type_complexity,
+    reason = "the math kernel favors compact names, parent wildcard imports and inline result types"
 )]
-// Tests assert with unwraps and compare floats exactly.
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        reason = "tests assert with unwraps and panics on mismatched fixtures"
+    )
+)]
 
 use glam::DVec3;
 

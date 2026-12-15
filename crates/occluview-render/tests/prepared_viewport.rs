@@ -1,6 +1,9 @@
 //! Prepared-viewport rendering tests: overlay draw order, studio lighting, point-cloud splats, viewport extent and opacity.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "prepared-viewport tests assert render setup and pixel output"
+)]
 
 mod common;
 

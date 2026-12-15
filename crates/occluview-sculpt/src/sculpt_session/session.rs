@@ -217,9 +217,11 @@ impl SculptSession {
         self.brush_tip = tip;
     }
 
-    /// Set the mesh-local knife bearing for the next [`Self::dab`]; zero-length or non-finite axes store `None`.
+    /// Set the mesh-local knife bearing for the next [`Self::dab`]; zero or non-finite length axes store `None`.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
-        self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
+        self.dab_axis = axis.filter(|value| {
+            value.is_finite() && value.length().is_finite() && value.length() > 1e-12
+        });
     }
 
     /// Enable the shape-preserve skirt for Deposit, Erode and Flatten dabs until changed.

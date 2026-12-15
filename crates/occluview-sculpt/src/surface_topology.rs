@@ -304,15 +304,6 @@ impl SurfaceTopology {
         &self.incident_triangles[start..end]
     }
 
-    /// Opening-mesh incident faces, ignoring overlay rewrites so the sampler stays still.
-    pub fn base_incident_triangles(&self, group: u32) -> &[u32] {
-        if group < self.base_group_count() {
-            self.base_incident(group)
-        } else {
-            &[]
-        }
-    }
-
     #[inline]
     /// One-ring group neighbors, following any densification overlay.
     pub fn neighbors(&self, group: u32) -> &[u32] {
@@ -384,6 +375,9 @@ impl SurfaceTopology {
         for &triangle in self.incident_triangles(a) {
             if edge.len == EdgeFaces::CAPACITY {
                 break;
+            }
+            if edge.faces[..edge.len].contains(&triangle) {
+                continue;
             }
             if self
                 .triangles
@@ -465,8 +459,9 @@ impl SurfaceTopology {
         self.triangles.truncate(base_triangles as usize);
     }
 
-    /// Expand `vertices` over exactly `rings` connected one-rings into welded groups.
-    pub fn vertex_ring_groups(&self, vertices: &[u32], rings: u32) -> Option<Vec<u32>> {
+    /// Test helper: expand `vertices` over exactly `rings` connected one-rings into welded groups.
+    #[cfg(test)]
+    fn vertex_ring_groups(&self, vertices: &[u32], rings: u32) -> Option<Vec<u32>> {
         let mut selected = vec![false; self.group_count()];
         let mut frontier = Vec::new();
         for &vertex in vertices {

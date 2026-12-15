@@ -1,5 +1,8 @@
 //! Black-box tests for the crate's public surface.
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::float_cmp,
+    reason = "public-surface tests compare exact constant values"
+)]
 
 use glam::Vec3;
 

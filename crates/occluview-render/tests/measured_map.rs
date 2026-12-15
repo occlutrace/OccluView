@@ -1,7 +1,10 @@
 //! End-to-end GPU color fidelity tests for the measured deviation map. Ramp fixtures
 //! are copied from `occluview-align`; the deviation-to-color mapping is tested there.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "measured-map tests assert texel sampling and GPU setup"
+)]
 
 mod common;
 

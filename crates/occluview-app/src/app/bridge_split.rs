@@ -595,7 +595,10 @@ fn to_bridge_pose(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "Bridge Split tests assert fixture setup and expected session states."
+    )]
     use super::*;
     use crate::align::state::AlignDrag;
     use crate::app::app_test_support::{named_scene, test_app};

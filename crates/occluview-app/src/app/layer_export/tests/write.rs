@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Layer export tests assert fixture setup and expected written bytes."
+)]
 
 use super::*;
 
@@ -118,7 +121,7 @@ fn an_exported_layer_lands_on_disk_in_the_pose_the_operator_sees() -> Result<()>
             let got = Vec3::from_array(vertex.position);
             assert!(
                 (got - *want).length() < 1e-3,
-                "{extension}: vertex {slot} came back at {got:?}, not the posed {want:?} — \
+                "{extension}: vertex {slot} came back at {got:?}, not the posed {want:?}; \
                      the operator's alignment was thrown away"
             );
         }

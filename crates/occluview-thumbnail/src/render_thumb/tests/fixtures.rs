@@ -74,7 +74,11 @@ pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
 }
 
 /// Binary STL of a tessellated 30 mm plane with at least `min_bytes`.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "fixture dimensions and float coordinates are bounded by fixture byte targets"
+)]
 pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     const SPAN_MM: f32 = 30.0;
     const TRIANGLE_BYTES: usize = 50;
@@ -122,7 +126,11 @@ fn tessellated_plane_covers_requested_min_bytes() {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "fixture dimensions and float coordinates are bounded by fixture byte targets"
+)]
 pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     let triangle_target = (min_bytes.saturating_sub(84) / 50).max(8);
     let stacks = ((triangle_target as f64 / 4.0).sqrt().ceil() as usize).max(4);
@@ -175,7 +183,10 @@ pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<
     out
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "fixture triangle arithmetic stays within its bounded byte target"
+)]
 pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8> {
     const HEADER: usize = 84;
     const RECORD: usize = 50;
@@ -548,7 +559,11 @@ end_header
 "
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "fixture dimensions and float coordinates are bounded by fixture byte targets"
+)]
 pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     const ROW_BYTES: usize = (4 * 3) + 3;
     const HEADER_RESERVE: usize = 256;
@@ -580,7 +595,11 @@ pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "fixture dimensions and float coordinates are bounded by fixture byte targets"
+)]
 pub(super) fn large_binary_ply_surface_grid(min_bytes: usize) -> Vec<u8> {
     const VERTEX_ROW_BYTES: usize = (4 * 3) + 3;
     const FACE_ROW_BYTES: usize = 1 + (4 * 3);

@@ -140,7 +140,7 @@ mod plane_basis {
 
     fn normalize(a: &[f32; 3]) -> [f32; 3] {
         let len = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
-        if len < 1e-6 {
+        if !len.is_finite() || len < 1e-6 {
             return [0.0, 0.0, 1.0];
         }
         [a[0] / len, a[1] / len, a[2] / len]
@@ -149,7 +149,11 @@ mod plane_basis {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::panic)]
+    #![allow(
+        clippy::expect_used,
+        clippy::panic,
+        reason = "clipping tests construct planes and assert their geometry"
+    )]
 
     use core::mem::offset_of;
 

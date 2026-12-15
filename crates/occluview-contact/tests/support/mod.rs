@@ -1,7 +1,9 @@
 //! Mesh fixtures and field helpers for the contact tests.
 
-// Each test binary uses a different subset of the fixtures.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test binary uses a different subset of the fixtures"
+)]
 
 use occluview_contact::{compute_contact_field, ContactField, ContactSettings};
 use occluview_geometry::surface::{CancelFlag, Soup};
@@ -48,8 +50,10 @@ impl Mesh {
     }
 }
 
-// Six independent geometry parameters.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the fixture exposes six independent geometry parameters"
+)]
 pub fn plate(
     half_x: f64,
     half_y: f64,
@@ -86,8 +90,10 @@ pub fn plate(
     Mesh::new(&points, &indices)
 }
 
-// Six independent geometry parameters.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the fixture exposes six independent geometry parameters"
+)]
 pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
     let points = [
         [x0, y0, z_mm],
@@ -146,12 +152,18 @@ fn index_fraction(index: usize, count: usize) -> f64 {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "test points are small f64 coordinates narrowed to f32"
+)]
 fn to_f32(value: f64) -> f32 {
     value as f32
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "test counts are small and fit f64 exactly"
+)]
 fn to_f64(value: usize) -> f64 {
     value as f64
 }

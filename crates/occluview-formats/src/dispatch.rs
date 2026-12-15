@@ -178,18 +178,11 @@ pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, Fo
 
 fn looks_like_json(bytes: &[u8]) -> bool {
     matches!(
-        strip_utf8_bom(bytes)
+        crate::strip_utf8_bom(bytes)
             .iter()
             .find(|b| !b.is_ascii_whitespace()),
         Some(b'{')
     )
-}
-
-fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
-    match bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        Some(rest) => rest,
-        None => bytes,
-    }
 }
 
 #[cfg(test)]

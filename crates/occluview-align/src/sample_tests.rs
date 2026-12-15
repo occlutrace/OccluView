@@ -130,7 +130,11 @@ fn masked_geometry_does_not_influence_bounds() {
 }
 
 #[test]
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // Fixture grid.
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    reason = "the fixture grid uses small integer counts"
+)]
 fn emptiness_never_depends_on_the_sampling_budget() {
     let count = 250_000usize;
     let positions: Vec<f32> = (0..count).flat_map(|i| [i as f32, 0.0, 0.0]).collect();

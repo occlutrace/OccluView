@@ -1,6 +1,11 @@
 //! What a reading counts: contact clusters, area, and penetration depth.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "field statistics tests unwrap fixtures and compare exact values"
+)]
 
 mod support;
 

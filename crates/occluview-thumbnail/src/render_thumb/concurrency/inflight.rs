@@ -98,12 +98,18 @@ fn wait_for_inflight_thumbnail_by(
 }
 
 #[cfg(test)]
+fn test_deadline_after(timeout: Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_add(timeout).unwrap_or(now)
+}
+
+#[cfg(test)]
 pub(in crate::render_thumb) fn render_coalesced_thumbnail(
     key: ThumbnailRequestKey,
     timeout: Duration,
     render: impl FnOnce() -> ThumbnailAttempt,
 ) -> ThumbnailAttempt {
-    render_coalesced_thumbnail_by_inner(key, Instant::now() + timeout, render, || {})
+    render_coalesced_thumbnail_by_inner(key, test_deadline_after(timeout), render, || {})
 }
 
 #[cfg(test)]
@@ -113,7 +119,7 @@ pub(in crate::render_thumb) fn render_coalesced_thumbnail_with_follower_notice(
     render: impl FnOnce() -> ThumbnailAttempt,
     on_follower_wait: impl FnOnce(),
 ) -> ThumbnailAttempt {
-    render_coalesced_thumbnail_by_inner(key, Instant::now() + timeout, render, on_follower_wait)
+    render_coalesced_thumbnail_by_inner(key, test_deadline_after(timeout), render, on_follower_wait)
 }
 
 /// Run or join a coalesced render until a deadline fixed by the caller.

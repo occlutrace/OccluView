@@ -1,6 +1,9 @@
 //! Prepared-scene tests.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "prepared-scene tests assert update outcomes and setup"
+)]
 
 mod common;
 

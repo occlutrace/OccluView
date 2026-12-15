@@ -38,6 +38,7 @@ pub fn try_read_fast_thumbnail_mesh(extension: Option<&str>, bytes: &[u8]) -> Op
 pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> Option<Mesh> {
     match kind {
         FormatKind::Stl => {
+            let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
             if stl_ascii::looks_like_ascii(bytes) {
                 None
             } else {

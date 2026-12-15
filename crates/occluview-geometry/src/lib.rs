@@ -11,7 +11,8 @@
         clippy::expect_used,
         clippy::panic,
         clippy::unwrap_used,
-        clippy::float_cmp
+        clippy::float_cmp,
+        reason = "unit tests may unwrap, panic and compare exact values"
     )
 )]
 

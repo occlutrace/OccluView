@@ -1,6 +1,9 @@
 //! Canonical multi-layer selection behavior.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Selection tests assert mesh fixtures and expected selection counts."
+)]
 
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Scene, SceneMesh, SceneMeshId};

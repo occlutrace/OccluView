@@ -1,6 +1,9 @@
 //! Black-box tests for the command-line interface.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "black-box CLI tests assert subprocess setup and output with expect"
+)]
 
 use std::path::Path;
 use std::process::{Command, Output};

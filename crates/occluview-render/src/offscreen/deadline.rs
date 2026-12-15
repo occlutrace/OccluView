@@ -72,7 +72,10 @@ impl RenderDeadline {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "deadline tests check timeout and error construction"
+    )]
 
     use std::time::{Duration, Instant};
 

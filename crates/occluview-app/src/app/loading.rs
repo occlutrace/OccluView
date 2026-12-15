@@ -12,8 +12,8 @@ use super::load_errors::{redact_paths_from_failure, LoadAction};
 use super::workspace::loading::DecoderPoll;
 use super::{
     combine_loaded_scene, load_error_dialog, load_failure_summary, load_status_message,
-    AppErrorAction, AppErrorDialog, LoadQueueCameraReset, PendingReplaceOpen, SceneContext,
-    SceneLoadMode, FOREGROUND_PULSE_DURATION,
+    AppErrorAction, AppErrorDialog, PendingReplaceOpen, SceneContext, SceneLoadMode,
+    FOREGROUND_PULSE_DURATION,
 };
 use crate::desktop::single_instance;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
@@ -197,10 +197,6 @@ impl SceneContext<'_> {
             dirty_at_request,
             requested_at,
         };
-        if mode == SceneLoadMode::Replace {
-            self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
-            self.document.camera_modified_during_load = false;
-        }
         let queued = self.loader.is_busy()
             || self.loader.queued_len() > 0
             || self.ui.modal_dialog_open()
@@ -507,10 +503,6 @@ impl SceneContext<'_> {
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One ordered commit: memory recheck, epoch, scene install, lifetime advance, recent list."
-    )]
     fn commit_loaded_scene(
         &mut self,
         pending: PendingSceneLoad,
@@ -562,32 +554,12 @@ impl SceneContext<'_> {
             (scene, pending.paths.clone())
         };
         let recent_paths = current_paths.clone();
-        let queued_after_current = append && self.loader.has_queued_append_for(old_key);
         if !append {
             self.forget_replaced_scene_state();
         }
-        let reset_camera = if append {
-            let reset = self.document.load_queue_camera_reset
-                == LoadQueueCameraReset::WhenQueueDrains
-                && !queued_after_current
-                && !self.document.camera_modified_during_load;
-            if reset {
-                self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
-            }
-            reset
-        } else {
-            self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
-            self.persistence.settings.frame_scene_on_open
-        };
+        let reset_camera = !append && self.persistence.settings.frame_scene_on_open;
         self.document.current_paths = current_paths;
         self.set_scene(scene, reset_camera);
-        if self.document.load_queue_camera_reset == LoadQueueCameraReset::WhenQueueDrains
-            && queued_after_current
-        {
-            self.render.invalidation.suppress_redraw();
-            self.render.rendered = None;
-            self.clear_live_viewport();
-        }
         if let Some(epoch) = next_epoch {
             *self.key_epoch = epoch;
             let new_key = crate::app::workspace::id::SceneKey::new(old_key.id, epoch);
@@ -603,8 +575,6 @@ impl SceneContext<'_> {
                 self.scene_key,
                 &mut self.persistence.settings,
             );
-            self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
-            self.document.camera_modified_during_load = false;
         }
         self.persistence.push_recent_paths(&recent_paths);
         self.persistence.save_recent_files();
@@ -627,16 +597,6 @@ impl SceneContext<'_> {
         } else {
             LoadAction::Open
         };
-        if !append {
-            self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
-        } else if self.document.load_queue_camera_reset == LoadQueueCameraReset::WhenQueueDrains
-            && !self.loader.has_queued_for(self.scene_key)
-        {
-            self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
-            if self.document.scene.is_some() && !self.document.camera_modified_during_load {
-                self.reset_camera_to_home();
-            }
-        }
         self.scene_ui.status_message = Some(load_failure_summary(&self.ui.locale, action, &error));
         self.ui.app_error = Some(load_error_dialog(
             &self.ui.locale,

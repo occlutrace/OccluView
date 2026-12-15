@@ -12,7 +12,10 @@ use crate::app::OccluViewApp;
 use crate::viewer::{home_camera_for_scene, project_world_to_viewport};
 
 // AccessKit reports f64 bounds while egui positions widgets in f32.
-#[expect(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Screen coordinates fit in f32 for this layout test."
+)]
 fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     egui::pos2(
         bounds.x0.midpoint(bounds.x1) as f32,

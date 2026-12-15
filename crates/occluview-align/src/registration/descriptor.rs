@@ -182,7 +182,10 @@ pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<De
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::cast_precision_loss)]
+    #![allow(
+        clippy::cast_precision_loss,
+        reason = "test grid indices are small integers"
+    )]
     use glam::{DQuat, DVec3};
 
     use super::super::cloud::CloudBuilder;

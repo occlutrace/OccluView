@@ -135,13 +135,22 @@ fn node_transform(node: &schema::Node) -> Result<Mat4, FormatError> {
 
     let translation = Vec3::from_array(node.translation.unwrap_or([0.0, 0.0, 0.0]));
     let rotation = node.rotation.unwrap_or([0.0, 0.0, 0.0, 1.0]);
-    let rotation = {
-        let quat = Quat::from_xyzw(rotation[0], rotation[1], rotation[2], rotation[3]);
-        if quat.length_squared() > 0.0 {
-            quat.normalize()
-        } else {
-            Quat::IDENTITY
-        }
+    let [x, y, z, w] = rotation.map(f64::from);
+    let length_squared = x * x + y * y + z * z + w * w;
+    if !length_squared.is_finite() {
+        return Err(malformed("node rotation must be finite"));
+    }
+    let rotation = if length_squared > 0.0 {
+        let inverse_length = length_squared.sqrt().recip();
+        Quat::from_xyzw(
+            (x * inverse_length) as f32,
+            (y * inverse_length) as f32,
+            (z * inverse_length) as f32,
+            (w * inverse_length) as f32,
+        )
+        .normalize()
+    } else {
+        Quat::IDENTITY
     };
     let scale = Vec3::from_array(node.scale.unwrap_or([1.0, 1.0, 1.0]));
 
@@ -234,6 +243,20 @@ mod tests {
         assert_eq!(
             transform.transform_point3(Vec3::new(1.0, 0.0, 0.0)),
             Vec3::new(2.0, 2.0, 3.0)
+        );
+    }
+
+    #[test]
+    fn an_extreme_rotation_quaternion_is_normalized_without_overflow() {
+        let node: schema::Node = serde_json::from_value(serde_json::json!({
+            "rotation": [1.0e30, 0.0, 0.0, 0.0],
+            "translation": [1.0, 2.0, 3.0]
+        }))
+        .expect("node with a huge quaternion");
+        let transform = node_transform(&node).expect("finite rotation");
+        assert_eq!(
+            transform.transform_point3(Vec3::new(0.0, 1.0, 0.0)),
+            Vec3::new(1.0, 1.0, 3.0)
         );
     }
 }

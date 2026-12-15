@@ -118,6 +118,7 @@ help-hint-layers-preview-toggle-preview-wireframe = Alternar malla de alambre
 
 toolbar-open-label = Abrir
 toolbar-open-hint = Abrir archivos 3D ({ $shortcut })
+dialog-filter-3d-files = Archivos 3D
 toolbar-recent-hint = Archivos recientes
 toolbar-add-label = Añadir
 toolbar-add-hint = Añadir archivos a la escena actual
