@@ -342,3 +342,31 @@ fn socket_request_write_times_out_instead_of_blocking() {
     drop(_listener);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn legacy_socket_request_is_queued_without_an_ack() {
+    let pair = UnixStream::pair();
+    assert!(pair.is_ok());
+    let Ok((mut client, server)) = pair else {
+        panic!("Unix stream pair setup failed");
+    };
+    let (sender, receiver) = mpsc::channel();
+    let context = egui::Context::default();
+    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+
+    assert!(client.write_all(b"/tmp/a.stl\n/tmp/b.obj\n").is_ok());
+    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
+    let queued = receiver.recv_timeout(std::time::Duration::from_secs(1));
+    assert!(queued.is_ok(), "the legacy request must be queued");
+    let Ok(queued) = queued else {
+        panic!("legacy request was not queued");
+    };
+    assert_eq!(
+        queued.paths,
+        vec![PathBuf::from("/tmp/a.stl"), PathBuf::from("/tmp/b.obj")]
+    );
+    let mut response = Vec::new();
+    assert!(client.read_to_end(&mut response).is_ok());
+    assert!(response.is_empty(), "a legacy request gets no acknowledgment");
+    assert!(matches!(handler.join(), Ok(Ok(true))));
+}

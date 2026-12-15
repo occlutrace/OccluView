@@ -450,3 +450,91 @@ fn native_envelope_with_control_character_path_is_rejected_on_parse() {
         "unexpected error: {error:?}"
     );
 }
+
+#[test]
+fn request_parser_rejects_header_shorter_than_the_envelope_header() {
+    let parsed = parse_request(b"OCVQ\x01\x00");
+    assert!(parsed.is_err(), "a short envelope header must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("header truncated"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn request_parser_rejects_token_truncated_inside_payload() {
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
+    payload.extend_from_slice(&0_u16.to_le_bytes());
+    payload.extend_from_slice(&5_u32.to_le_bytes());
+    payload.extend_from_slice(&4_u32.to_le_bytes());
+    payload.push(b't');
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "a truncated token payload must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("truncated inside token payload"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn request_parser_rejects_non_utf8_text_path() {
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_PATHS_ONLY.to_le_bytes());
+    payload.extend_from_slice(&1_u16.to_le_bytes());
+    payload.extend_from_slice(&6_u32.to_le_bytes());
+    payload.extend_from_slice(&2_u32.to_le_bytes());
+    payload.extend_from_slice(&[0xff, b'a']);
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "a non-UTF-8 text path must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("not valid utf-8"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn legacy_request_with_non_utf8_bytes_is_rejected() {
+    let parsed = parse_request(&[0xff]);
+    assert!(parsed.is_err(), "non-UTF-8 legacy bytes must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("not utf-8"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_native_envelope_with_odd_utf16_path_length_is_rejected() {
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_NATIVE_PATHS_ONLY.to_le_bytes());
+    payload.extend_from_slice(&1_u16.to_le_bytes());
+    payload.extend_from_slice(&8_u32.to_le_bytes());
+    payload.push(NATIVE_PATH_CODEC_WINDOWS_UTF16LE);
+    payload.extend_from_slice(&3_u32.to_le_bytes());
+    payload.extend_from_slice(&[b'x', 0, b'y']);
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "an odd UTF-16 byte length must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("odd byte length"),
+        "unexpected error: {error:?}"
+    );
+}
