@@ -1,4 +1,4 @@
-//! The record a two-scene transfer commits, and the drafts it is built from.
+//! The record a two-scene transfer commits.
 
 use std::collections::{BTreeSet, HashMap};
 use std::mem::size_of;
@@ -44,6 +44,7 @@ pub(super) struct DocumentDraft {
     pub(super) translucent_layer_restore: HashMap<SceneMeshId, f32>,
 }
 
+/// Inputs to `make_transfer_record`: source and destination scenes, layers, prior active scene, and auto-created destination.
 pub(super) struct TransferIntent<'a> {
     pub(super) source: SceneKey,
     pub(super) destination: SceneKey,
@@ -53,6 +54,7 @@ pub(super) struct TransferIntent<'a> {
 }
 
 impl DocumentDraft {
+    /// Snapshots `document` into a draft with reconciled layer paths and layer state.
     pub(super) fn from_document(document: &DocumentState) -> Self {
         let was_uninitialized = document.scene.is_none();
         let scene = document
@@ -72,6 +74,7 @@ impl DocumentDraft {
         }
     }
 
+    /// Writes the draft into `document`; an empty draft becomes no scene when `restore_uninitialized`.
     pub(super) fn install_into(self, document: &mut DocumentState, restore_uninitialized: bool) {
         let keep_none = restore_uninitialized && self.scene.meshes().is_empty();
         document.scene = if keep_none {
@@ -137,7 +140,7 @@ impl OccluViewApp {
         if requested_ids.len() != requested.as_slice().len() {
             return Err("A layer was selected more than once.".to_owned());
         }
-        let mut source_rows = source_scene
+        let source_rows = source_scene
             .meshes()
             .iter()
             .enumerate()
@@ -147,7 +150,6 @@ impl OccluViewApp {
         if source_rows.len() != requested_ids.len() {
             return Err("One of the selected layers is no longer in the source scene.".to_owned());
         }
-        source_rows.sort_by_key(|(index, _)| *index);
 
         let mut destination_hidden_index = destination_session.document.hidden_layer_stack.len();
         let mut transfer_layers = Vec::with_capacity(source_rows.len());

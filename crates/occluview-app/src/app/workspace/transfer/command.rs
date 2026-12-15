@@ -256,6 +256,7 @@ impl OccluViewApp {
         Ok(source_index)
     }
 
+    /// Rejects a missing `key` or a scene with edit, drag, align, sculpt, or bridge-split work in progress.
     pub(super) fn ensure_transfer_ready(&self, key: SceneKey) -> Result<(), String> {
         let scene = self
             .workspace
@@ -300,6 +301,7 @@ impl OccluViewApp {
         Ok(())
     }
 
+    /// Requests input activation of the scene `key`; fails when no open scene has it.
     pub(super) fn activate_scene(&mut self, key: SceneKey) -> Result<(), String> {
         let target = self
             .workspace
@@ -324,6 +326,7 @@ impl OccluViewApp {
             .map(|scene| scene.name.clone())
     }
 
+    /// Removes `destination` when `auto` is present and restores the saved layout, split, and tab rectangles.
     pub(super) fn remove_auto_created_destination(
         &mut self,
         auto: Option<&AutoCreatedDestination>,

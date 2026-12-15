@@ -38,6 +38,7 @@ pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) save_before_close_pending: bool,
 }
 
+/// Close request for one scene or the whole window.
 #[derive(Clone, Debug)]
 pub(in crate::app) enum CloseRequest {
     Scene(SceneKey),
@@ -45,6 +46,7 @@ pub(in crate::app) enum CloseRequest {
 }
 
 impl WorkspaceState {
+    /// Create a workspace with one open scene in a single pane.
     pub(in crate::app) fn new(viewport: Option<SharedLiveViewport>, name: String) -> Self {
         let (ids, key, pane) = IdAllocator::new_with_initial_scene();
         let history = WorkspaceHistory::shared(
@@ -70,6 +72,7 @@ impl WorkspaceState {
         }
     }
 
+    /// Scene id of the active input target.
     pub(in crate::app) fn active_id(&self) -> SceneId {
         self.input.active().scene.id
     }
@@ -80,10 +83,12 @@ impl WorkspaceState {
         self.pending_drop.is_some() && self.scenes.len() > 1
     }
 
+    /// Session for scene id `id`, or `None` when no open scene has it.
     pub(in crate::app) fn scene(&self, id: SceneId) -> Option<&SceneSession> {
         self.scenes.iter().find(|scene| scene.key.id == id)
     }
 
+    /// Keys of every open scene in insertion order.
     pub(in crate::app) fn keys(&self) -> Vec<SceneKey> {
         self.scenes.iter().map(|scene| scene.key).collect()
     }
