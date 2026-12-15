@@ -11,12 +11,14 @@ use crate::contact::state::ContactState;
 use crate::cut::cut_manipulator::CutManipulator;
 use crate::cut::cut_tool::CutTool;
 use crate::cut::section_view::SectionView;
+use crate::i18n::message_id;
 use crate::measure::tool::MeasureTool;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::tool::SculptTool;
 
 use super::SceneContext;
 
+/// Viewport tool about to take pointer ownership.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum ViewportTool {
     Edit,
@@ -46,7 +48,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("repair-edit-busy")),
+                    .tr(message_id!("repair-edit-busy")),
             );
             ctx.request_repaint();
             return false;
@@ -56,7 +58,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("cut-blocked-by-edit")),
+                    .tr(message_id!("cut-blocked-by-edit")),
             );
             ctx.request_repaint();
             return false;
@@ -79,7 +81,7 @@ impl SceneContext<'_> {
             let reason = self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("bridge-canceled"));
+                .tr(message_id!("bridge-canceled"));
             self.cancel_bridge_split(&reason);
         }
         self.abort_sculpt_stroke();
@@ -137,6 +139,7 @@ impl SceneContext<'_> {
     }
 }
 
+/// Per-scene controllers for the editing tools and the contacts readout.
 pub(super) struct ToolState {
     pub(super) cut_view: CutTool,
     /// Bridge Split, separate from Cut View's clipping.
