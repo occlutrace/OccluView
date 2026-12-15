@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions and scene lookups.")]
 
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
@@ -6,7 +6,7 @@ use occluview_core::Vertex;
 
 use crate::align::brush::AlignBrush;
 use crate::align::markings::MARKED_OUT_COLOR;
-use crate::app::align::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use crate::app::align::test_support::candidate_result;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
@@ -69,7 +69,7 @@ fn a_vertex_with_no_scan_colour_still_stays_white_when_unmarked() {
     let vertices = [Vertex::at(Vec3::ZERO)];
     let color = region_color(&vertices, Some(&[occluview_align::INCLUDED]), 0);
     assert_eq!(color[3], 0, "an included vertex carries no paint");
-    assert!(color[0] > 0 && color[1] > 0 && color[2] > 0);
+    assert_eq!(color, [255, 255, 255, 0]);
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "One stroke checks the map drop, fit revocation, marking survival and worker state.")]
 fn a_stroke_drops_the_map_instead_of_recomputing_it() {
     use crate::align::markings::{AlignSide, MarkedMesh};
     use occluview_align::MaskEdit;

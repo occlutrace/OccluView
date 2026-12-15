@@ -32,7 +32,8 @@ for test in scripts/tests/test-*.sh; do
   if [[ $status -ne 0 && $status -ne 77 ]]; then exit "$status"; fi
 done
 ```
-This runs `test-build-deb-reproducible.sh`, `test-gen-third-party.sh`, `test-report-shell-pin.sh`, and `test-test-linux.sh`.
+This runs `test-build-deb-reproducible.sh`, `test-gen-third-party.sh`,
+`test-report-shell-pin.sh`, and `test-test-linux.sh`.
 
 The `Manual verification` GitHub Actions workflow is started on demand. It is
 not a pull-request or release gate and adds Windows and macOS checks, parser
@@ -41,27 +42,28 @@ fuzz smoke tests, and package builds. The minimum supported Rust version is
 toolchain.
 
 Headless render tests need a usable adapter: Lavapipe on Linux, WARP on Windows,
-and Metal on the macOS lane. A lane without one reports a skip as described under
+and Metal on the macOS lane. A lane without one reports a skip unless it sets
+`OCCLUVIEW_REQUIRE_GPU_TESTS` to a value other than `0`, as described under
 Tests.
 
 ## Workspace
 
 The workspace contains these crates:
 
-- `occluview-geometry` — Shared geometry constants, pure math, and triangle-surface queries; the bottom leaf, importing no other workspace crate.
-- `occluview-i18n` — Fluent catalogs and locale resolution shared by the app and the shell.
-- `occluview-update` — Signed update-manifest checks; the only crate carrying HTTP and signature verification.
-- `occluview-sculpt` — Surface sculpting kernel with a default-on `parallel` feature.
-- `occluview-core` — Pure data model: math, units, mesh, scene and camera, with no I/O, GPU or platform code.
-- `occluview-mesh-edit` — Product-neutral mesh-editing kernel plus the adapter to core meshes; the `robust` module owns the optional native CSG fallback (feature `robust-csg`).
-- `occluview-align` — Scan registration and signed deviation metrology.
-- `occluview-contact` — Occlusal contact metrology and contact color laws.
-- `occluview-formats` — Import and export readers and writers for the supported scan formats.
-- `occluview-render` — wgpu renderer for the live viewer and the offscreen thumbnail path.
-- `occluview-thumbnail` — Platform-neutral thumbnail loading, rendering and fallback.
-- `occluview-shell` — Windows COM shell extension: Explorer thumbnails and the preview pane.
-- `occluview-app` — Desktop viewer binary (`occluview`), built with egui and wgpu.
-- `occluview-cli` — Headless CLI (`occluview-cli`): renders PNG thumbnails, converts formats, closes holes, and reports mesh statistics.
+- `occluview-geometry`: Shared geometry constants, pure math, and triangle-surface queries; a leaf importing no other workspace crate.
+- `occluview-i18n`: Fluent catalogs and locale resolution shared by the app and the shell.
+- `occluview-update`: Signed update-manifest checks; the only crate carrying HTTP and signature verification.
+- `occluview-sculpt`: Surface sculpting kernel with a default-on `parallel` feature.
+- `occluview-core`: Pure data model: math, units, mesh, scene and camera, with no I/O, GPU or platform code.
+- `occluview-mesh-edit`: Product-neutral mesh-editing kernel plus the adapter to core meshes; the `robust` module owns the optional native CSG fallback (feature `robust-csg`).
+- `occluview-align`: Scan registration and signed deviation metrology.
+- `occluview-contact`: Occlusal contact metrology and contact color laws.
+- `occluview-formats`: Import and export readers and writers for the supported scan formats.
+- `occluview-render`: wgpu renderer for the live viewer and the offscreen thumbnail path.
+- `occluview-thumbnail`: Platform-neutral thumbnail loading, rendering and fallback.
+- `occluview-shell`: Windows COM shell extension: Explorer thumbnails and the preview pane.
+- `occluview-app`: Desktop viewer binary (`occluview`), built with egui and wgpu.
+- `occluview-cli`: Headless CLI (`occluview-cli`): renders PNG thumbnails, converts formats, closes holes, and reports mesh statistics.
 
 New crate names follow `occluview-<noun>` and avoid role suffixes; do not add
 `-kernel`, `-math`, `-core`, `-index`, `-csg`, `-query`, or `-session`. The
@@ -118,15 +120,15 @@ support bundles, so every recorded event is treated as public.
 
 Choose the lowest level that fits:
 
-- `error!` — the operation failed and someone has to act. One event per failure,
+- `error!`: the operation failed and someone has to act. One event per failure,
   naming the operation that failed.
-- `warn!` — the operation continued with a degraded result, or an optional
+- `warn!`: the operation continued with a degraded result, or an optional
   channel (a dialog, a notification, an icon) was unavailable.
-- `info!` — a state transition that reconstructs a session: startup, scene load,
+- `info!`: a state transition that reconstructs a session: startup, scene load,
   diagnostics. Not a per-frame or per-item event.
-- `debug!` — development detail behind `RUST_LOG`. It still reaches the ring, so
+- `debug!`: development detail behind `RUST_LOG`. It still reaches the ring, so
   the rules below apply.
-- `trace!` — unused; prefer `debug!`.
+- `trace!`: unused; prefer `debug!`.
 
 Forbidden fields. Never log a scan path, an export path, a patient name, or any
 other case identifier, whether as an event field or inside the message. A scan
@@ -163,8 +165,8 @@ For behavior changes, add or update tests. Prefer behavioral assertions over
 source-text checks. Keep performance thresholds tied to a reproducible
 measurement.
 
-GPU tests without an available adapter report
-`SKIPPED (no GPU adapter): <test name>` and return. Setting
+GPU tests that cannot run report `SKIPPED (<reason>): <test name>` on stderr and
+return; a missing adapter uses the reason `no GPU adapter`. Setting
 `OCCLUVIEW_REQUIRE_GPU_TESTS` to any value other than `0` makes the shared test
 helper panic instead, so a CI lane that promises GPU coverage cannot pass
 vacuously.
@@ -204,18 +206,19 @@ the implementation or its checks.
 Bump the workspace version and tag `vX.Y.Z`. The `Package` workflow builds and
 signs the distributable packages and publishes a short download list. The
 `Manual verification` workflow is separate from packaging and is not a release
-gate.
-Signing-key rotation is
-described in `SECURITY.md`.
+gate. Signing-key rotation is described in `SECURITY.md`.
 
 Every crate is `publish = false`, so the workspace carries no semver obligation
 to crates.io. The one compatibility-committed artifact is the update feed:
 installed copies fetch `latest.json` from the latest release and verify it
 against the key compiled into the binary, so the manifest's field names and
-platform keys are a stable contract. Add a field when a release needs one —
-older clients ignore what they do not know — but do not rename, remove, or
+platform keys are a stable contract. Add a field when a release needs one
+(older clients ignore what they do not know), but do not rename, remove, or
 repurpose one without bumping the `schema` the reader checks.
-`scripts/write-latest-json.py` writes the manifest and must agree with the platform keys in `crates/occluview-update`. The installers it names are the Windows MSI, the Linux `.deb`, and, when the release includes one, the notarized macOS `.pkg`.
+`scripts/write-latest-json.py` writes the manifest and must agree with the
+platform keys in `crates/occluview-update`. The installers it names are the
+Windows MSI, the Linux `.deb`, and, when the release includes one, the notarized
+macOS `.pkg`.
 
 Regenerate a lockfile in the same commit as any manifest change it resolves:
 `Cargo.lock` for the workspace and `fuzz/Cargo.lock` for the fuzz crate. The

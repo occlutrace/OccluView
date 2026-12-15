@@ -105,6 +105,63 @@ class InstallContractTests(unittest.TestCase):
             with self.subTest(script=name):
                 self.assertEqual(sizes, hicolor)
 
+    def test_check_deb_requires_exact_exec_lines(self):
+        script = (ROOT / "install" / "linux" / "check-deb.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'grep -Fxq "Exec=occluview %F" '
+            '"$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null',
+            script,
+        )
+        self.assertIn(
+            'grep -Fxq "Exec=occluview-cli thumbnail %i -o %o --size %s" '
+            '"$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null',
+            script,
+        )
+        self.assertNotIn('grep -F "Exec=', script)
+
+    def test_build_msi_join_path_lines_use_single_separators(self):
+        script = ROOT / "install" / "build-msi.ps1"
+        join_path_lines = [
+            (number, line)
+            for number, line in enumerate(
+                script.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            if "Join-Path" in line
+        ]
+        self.assertTrue(join_path_lines)
+        for number, line in join_path_lines:
+            with self.subTest(line=number):
+                self.assertNotIn("\\\\", line)
+
+    def test_build_msi_cargo_commands_pass_manifest_path(self):
+        script = ROOT / "install" / "build-msi.ps1"
+        script_text = script.read_text(encoding="utf-8")
+        lines = script_text.splitlines()
+
+        def array_block(variable: str) -> str:
+            start = next(
+                index
+                for index, line in enumerate(lines)
+                if line.strip() == f"${variable} = @("
+            )
+            end = next(
+                index
+                for index in range(start + 1, len(lines))
+                if lines[index].strip() == ")"
+            )
+            return "\n".join(lines[start : end + 1])
+
+        manifest_argument = '"--manifest-path", $cargoToml'
+        self.assertEqual(script_text.count(manifest_argument), 2)
+        self.assertEqual(array_block("cargoArgs").count(manifest_argument), 1)
+        self.assertEqual(array_block("shellCargoArgs").count(manifest_argument), 1)
+        self.assertIn(
+            "& cargo clean -p manifold-csg-sys --manifest-path $cargoToml",
+            [line.strip() for line in lines],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

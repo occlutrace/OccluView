@@ -48,3 +48,20 @@ fn sculpt_accepts_small_positive_uniform_scales() {
         assert!(transform.inverse().is_finite());
     }
 }
+
+#[test]
+fn non_finite_scales_are_rejected() {
+    assert!(uniform_scale_factor(&Affine3A::from_scale(Vec3::splat(f32::NAN))).is_none());
+    assert!(
+        uniform_scale_factor(&Affine3A::from_scale(Vec3::new(f32::INFINITY, 1.0, 1.0)))
+            .is_none()
+    );
+}
+
+#[test]
+fn mean_uniform_scale_defaults_to_one_for_a_non_finite_transform() {
+    assert_eq!(
+        mean_uniform_scale(&Affine3A::from_scale(Vec3::splat(f32::NAN))),
+        1.0
+    );
+}

@@ -148,3 +148,14 @@ fn a_full_retained_sample_queue_refuses_further_input() {
     assert!(!stroke.retain_sample(retained_sample(0.0, true)));
     assert_eq!(stroke.retained_samples.len(), MAX_RETAINED_SCULPT_SAMPLES);
 }
+
+#[test]
+fn toggling_a_tool_arms_it_and_toggling_again_disarms() {
+    let mut tool = SculptTool::default();
+    tool.toggle(SculptToolKind::AddRemove);
+    assert_eq!(tool.armed, Some(SculptToolKind::AddRemove));
+    tool.toggle(SculptToolKind::Smooth);
+    assert_eq!(tool.armed, Some(SculptToolKind::Smooth));
+    tool.toggle(SculptToolKind::Smooth);
+    assert_eq!(tool.armed, None);
+}

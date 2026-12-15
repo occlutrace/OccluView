@@ -1,47 +1,24 @@
 //! Outcome application and fit invalidation, using synthetic meshes.
-#![allow(clippy::unwrap_used)]
+#![expect(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "Test fixtures expect and unwrap live scene and result lookups."
+)]
 
 use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 use occluview_align::{
     AlignmentInputError, Confidence, FitRejection, InputField, Orientation, Rigid,
 };
-use occluview_core::SceneMeshId;
 
+use crate::align::markings::MaskCommand;
 use crate::align::panel::AlignTab;
 use crate::align::worker::{AlignFailure, AlignOutcome};
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 use crate::i18n::{message_id, MessageId};
 
-use super::super::test_support::candidate_result;
-
-fn fixture(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
-    let mut app = test_app(name);
-    let mut model = named_scene("fixed", 0.);
-    let fixed = model.meshes()[0].id();
-    let moving = push_named_layer(&mut model, "moving", 5.);
-    app.workspace.scenes[0].document.scene = Some(model.into());
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0]
-        .tools
-        .align
-        .tool
-        .imply_pair(&[moving, fixed]);
-    (app, moving, fixed)
-}
-
-fn moving_transform(app: &OccluViewApp, moving: SceneMeshId) -> Affine3A {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .unwrap()
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == moving)
-        .unwrap()
-        .transform
-}
+use super::super::test_support::{
+    app_with_a_landed_fit, app_with_a_pair, candidate_result, layer_pose,
+};
 
 fn status_is(app: &OccluViewApp, key: MessageId) -> bool {
     app.workspace.scenes[0].tools.align.status.as_deref() == Some(app.ui.locale.tr(key).as_str())
@@ -56,7 +33,7 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
         Confidence::Ambiguous,
         Confidence::Verified,
     ] {
-        let (mut app, moving, _) = fixture("best-fit-applied-at-once");
+        let (mut app, moving, _) = app_with_a_pair("best-fit-applied-at-once");
         let authored = Affine3A::from_mat3_translation(
             Mat3::from_cols(Vec3::new(1.2, 0., 0.), Vec3::new(0.1, 0.9, 0.), Vec3::Z),
             Vec3::new(4., -2., 1.),
@@ -92,7 +69,7 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
             "a landed fit shows its heatmap without being asked"
         );
         assert!(scene.document.has_unsaved_mesh_edits());
-        for (a, b) in moving_transform(&app, moving)
+        for (a, b) in layer_pose(&app, moving)
             .to_cols_array()
             .into_iter()
             .zip(expected.to_cols_array())
@@ -102,7 +79,7 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
 
         let mut scene = app.active_context().unwrap();
         scene.apply_history_navigation_now(false, &egui::Context::default());
-        assert_eq!(moving_transform(&app, moving), authored);
+        assert_eq!(layer_pose(&app, moving), authored);
         assert!(app.workspace.scenes[0].tools.align.fitted.is_none());
         assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
     }
@@ -110,7 +87,7 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
 
 #[test]
 fn a_point_fit_moves_the_scan_without_claiming_a_surface_fit() {
-    let (mut app, moving, _) = fixture("point-fit-applied-at-once");
+    let (mut app, moving, _) = app_with_a_pair("point-fit-applied-at-once");
     let correction = Rigid::new(DQuat::from_rotation_z(0.2), DVec3::new(1., 2., -0.5));
     let mut scene = app.active_context().unwrap();
     scene.mark_fitted_for_tests();
@@ -125,7 +102,7 @@ fn a_point_fit_moves_the_scan_without_claiming_a_surface_fit() {
     assert!(scene.tools.align.fitted.is_none());
     assert!(!scene.tools.align.settings.show_deviation);
     assert!(!scene.alignment_measurement_ready());
-    assert_eq!(moving_transform(&app, moving), correction.to_affine());
+    assert_eq!(layer_pose(&app, moving), correction.to_affine());
     assert!(status_is(
         &app,
         message_id!("align-status-aligned")
@@ -135,7 +112,7 @@ fn a_point_fit_moves_the_scan_without_claiming_a_surface_fit() {
 #[test]
 fn a_result_for_a_changed_pair_is_dropped() {
     for stale in 0..6 {
-        let (mut app, moving, _) = fixture("stale-fit-dropped");
+        let (mut app, moving, _) = app_with_a_pair("stale-fit-dropped");
         let mut scene = app.active_context().unwrap();
         scene.tools.align.pending_fit = scene.current_fit_key();
         let before = match stale {
@@ -175,7 +152,7 @@ fn a_result_for_a_changed_pair_is_dropped() {
         assert_eq!(scene.document.edit_mode.undo_len(), 0, "case {stale}");
         assert!(scene.tools.align.fitted.is_none(), "case {stale}");
         assert!(scene.tools.align.pending_fit.is_none(), "case {stale}");
-        assert_eq!(moving_transform(&app, moving), before, "case {stale}");
+        assert_eq!(layer_pose(&app, moving), before, "case {stale}");
         assert!(
             status_is(&app, message_id!("align-fit-outdated")),
             "case {stale}"
@@ -186,7 +163,7 @@ fn a_result_for_a_changed_pair_is_dropped() {
 #[test]
 fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
     for change in 0..4 {
-        let (mut app, moving, _) = fixture("fitted-map-invalidation");
+        let (mut app, moving, _) = app_with_a_pair("fitted-map-invalidation");
         let mut scene = app.active_context().unwrap();
         scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(Rigid::new(
             DQuat::IDENTITY,
@@ -196,7 +173,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
         assert!(scene.tools.align.settings.show_deviation);
         match change {
             0 => scene
-                .apply_align_mask_command(crate::align::markings::MaskCommand::FitNowhere),
+                .apply_align_mask_command(MaskCommand::FitNowhere),
             1 => {
                 scene.nudge_align_layer(moving, Affine3A::from_translation(Vec3::Y));
                 scene.forget_align_fit("manual pose changed");
@@ -214,7 +191,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
 
 #[test]
 fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
-    let (mut app, _, _) = fixture("heatmap-tab-round-trip");
+    let (mut app, _, _) = app_with_a_pair("heatmap-tab-round-trip");
     let mut scene = app.active_context().unwrap();
     scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(Rigid::new(
         DQuat::IDENTITY,
@@ -239,15 +216,13 @@ fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
 
 #[test]
 fn hiding_the_heatmap_keeps_the_fit_it_describes() {
-    let (mut app, _, _) = fixture("heatmap-hide-keeps-fit");
+    let (mut app, _, _) = app_with_a_pair("heatmap-hide-keeps-fit");
     let mut scene = app.active_context().unwrap();
     scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(Rigid::new(
         DQuat::IDENTITY,
         DVec3::X,
     ))));
-    scene.tools.align.settings.show_deviation = false;
-    scene.abandon_align_jobs();
-    scene.clear_deviation_overlay();
+    scene.hide_align_map();
     assert!(scene.alignment_measurement_ready());
     scene.tools.align.settings.show_deviation = true;
     scene.run_align_measure();
@@ -256,7 +231,7 @@ fn hiding_the_heatmap_keeps_the_fit_it_describes() {
 
 #[test]
 fn an_invalid_result_cannot_move_the_scan() {
-    let (mut app, moving, _) = fixture("invalid-fit-result");
+    let (mut app, moving, _) = app_with_a_pair("invalid-fit-result");
     let mut result = candidate_result(Rigid::IDENTITY);
     result.candidates[0].pose.rotation = DQuat::from_xyzw(f64::NAN, 0., 0., 1.);
     let mut scene = app.active_context().unwrap();
@@ -280,7 +255,7 @@ fn an_invalid_result_cannot_move_the_scan() {
         rejection: AlignFailure::Fit(FitRejection::TooFewPairs { have: 1, need: 2 }),
     });
     assert!(scene.tools.align.pending_fit.is_none());
-    assert_eq!(moving_transform(&app, moving), Affine3A::IDENTITY);
+    assert_eq!(layer_pose(&app, moving), Affine3A::IDENTITY);
     assert!(status_is(
         &app,
         message_id!("align-reject-toofew")
@@ -290,7 +265,7 @@ fn an_invalid_result_cannot_move_the_scan() {
 /// A correction whose quaternion is not unit length must be refused before it moves the scan.
 #[test]
 fn a_scaled_correction_quaternion_cannot_move_the_scan() {
-    let (mut app, moving, _) = fixture("scaled-correction-refused");
+    let (mut app, moving, _) = app_with_a_pair("scaled-correction-refused");
     let mut scene = app.active_context().unwrap();
     let correction = Rigid {
         rotation: DQuat::from_xyzw(0., 0., 0., 2.),
@@ -299,7 +274,7 @@ fn a_scaled_correction_quaternion_cannot_move_the_scan() {
     scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(correction)));
     assert_eq!(scene.document.edit_mode.undo_len(), 0);
     assert!(scene.tools.align.fitted.is_none());
-    assert_eq!(moving_transform(&app, moving), Affine3A::IDENTITY);
+    assert_eq!(layer_pose(&app, moving), Affine3A::IDENTITY);
     assert!(status_is(
         &app,
         message_id!("align-reject-nonfinite")
@@ -309,22 +284,55 @@ fn a_scaled_correction_quaternion_cannot_move_the_scan() {
 /// A correction that leaves the pose where it is must not add a history step.
 #[test]
 fn a_correction_that_matches_the_pose_records_no_history() {
-    let (mut app, moving, _) = fixture("unchanged-correction");
-    let before = moving_transform(&app, moving);
+    let (mut app, moving, _) = app_with_a_pair("unchanged-correction");
+    let before = layer_pose(&app, moving);
     let mut scene = app.active_context().unwrap();
     scene.tools.align.pending_fit = scene.current_fit_key();
     assert!(scene.apply_fit_correction(Rigid::IDENTITY));
     assert_eq!(scene.document.edit_mode.undo_len(), 0);
-    assert_eq!(moving_transform(&app, moving), before);
+    assert_eq!(layer_pose(&app, moving), before);
 }
 
 /// A scene reset must not leave a fit key for a job it has just discarded.
 #[test]
 fn a_scene_reset_clears_the_pending_fit() {
-    let (mut app, _, _) = fixture("reset-clears-pending-fit");
+    let (mut app, _, _) = app_with_a_pair("reset-clears-pending-fit");
     let mut scene = app.active_context().unwrap();
     scene.tools.align.pending_fit = scene.current_fit_key();
     assert!(scene.tools.align.pending_fit.is_some());
     scene.reset_align_state_for_scene_clear();
     assert!(scene.tools.align.pending_fit.is_none());
+}
+
+#[test]
+fn resetting_the_align_state_discards_a_queued_completion() {
+    let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-reset-generation");
+    let mut scene = app.active_context().expect("live test scene");
+    scene.tools.align.pending_fit = scene.current_fit_key();
+    let stale_generation = scene.align_worker_mut().generation();
+    let worker = scene.align_worker_mut();
+    worker.publish_for_tests(
+        stale_generation,
+        AlignOutcome::Candidates(candidate_result(Rigid::new(
+            DQuat::IDENTITY,
+            DVec3::X,
+        ))),
+    );
+
+    scene.reset_align_state_for_scene_clear();
+    assert_ne!(
+        scene.align_worker_mut().generation(),
+        stale_generation,
+        "the reset must revoke the generation the completion was stamped with"
+    );
+    assert!(
+        scene.align_worker_mut().drain().is_empty(),
+        "a completion queued before the reset is discarded"
+    );
+    scene.drain_align_worker(&egui::Context::default());
+    assert_eq!(
+        scene.document.edit_mode.undo_len(),
+        0,
+        "the discarded completion must not become a history step"
+    );
 }

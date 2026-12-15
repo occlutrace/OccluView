@@ -129,9 +129,7 @@ struct VertexOut {
 /// field texture.
 ///
 /// One f32 per texel, stored as the little-endian byte pattern across the RGBA
-/// channels of an Rgba8Unorm texture: four-byte formats cannot be bound next to
-/// a filtering sampler (`unfilterable-float`), so the value is smuggled through
-/// a filterable one and unpacked by hand. `contact_field_width` turns the vertex
+/// channels of an Rgba8Unorm texture. `contact_field_width` turns the vertex
 /// index into a coordinate, which keeps the shader free of
 /// `textureDimensions` and lets the field be row-padded on the CPU.
 fn contact_field_mm(vertex_index: u32) -> f32 {
@@ -207,7 +205,7 @@ fn vertex_out(
     );
     // Transform the normal by the model matrix (ignoring translation). For
     // uniform-scale transforms this is correct; non-uniform scale would need
-    // the inverse-transpose, which OccluView does not use for scene placement.
+    // the inverse-transpose.
     out.normal = (mesh_uniform.model * vec4<f32>(in.normal, 0.0)).xyz;
     out.uv = in.uv;
     out.world_pos = world_pos.xyz;
@@ -376,8 +374,8 @@ fn fs_main(
         let t = clamp((far - in.contact_mm) / max(fade, 1e-6), 0.0, 1.0);
         let weight = t * t * (3.0 - 2.0 * t);
         if (weight > 0.0) {
-            // Divide the light back out so the ramp arrives at the legend
-            // color; one scalar on all three channels keeps the hue.
+            // Divide the light back out; one scalar on all three channels
+            // keeps the hue.
             let ramp = contact_ramp_color(in.contact_mm)
                 / max(lit * form_contrast, CONTACT_LIGHT_FLOOR);
             paint_srgb = mix(paint_srgb, min(ramp, vec3<f32>(1.0)), weight);

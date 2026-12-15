@@ -12,6 +12,15 @@ ABOUT = ROOT / "about.toml"
 DENY = ROOT / "deny.toml"
 
 
+def image_lock_versions(lock_path: Path) -> list[str]:
+    lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
+    return [
+        package["version"]
+        for package in lock["package"]
+        if package["name"] == "image"
+    ]
+
+
 def workspace_image_requirement() -> str:
     for line in CARGO.read_text(encoding="utf-8").splitlines():
         name, separator, value = line.partition("=")
@@ -43,6 +52,14 @@ class DependencyPolicyTests(unittest.TestCase):
         about = tomllib.loads(ABOUT.read_text(encoding="utf-8"))
         deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
         self.assertEqual(set(about["accepted"]), set(deny["licenses"]["allow"]))
+
+    def test_fuzz_lock_image_satisfies_workspace_requirement(self):
+        workspace_versions = image_lock_versions(ROOT / "Cargo.lock")
+        self.assertEqual(workspace_versions, ["0.25.9"])
+        self.assertEqual(
+            image_lock_versions(ROOT / "fuzz" / "Cargo.lock"),
+            workspace_versions,
+        )
 
     def test_deny_skipped_versions_exist_in_lock(self):
         deny = tomllib.loads(DENY.read_text(encoding="utf-8"))

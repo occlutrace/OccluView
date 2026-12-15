@@ -2,9 +2,10 @@ from pathlib import Path
 import re
 import unittest
 
+from workflow_steps import USES
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
-USES = re.compile(r"^\s*(?:-\s*)?uses:\s*(\S+)", re.MULTILINE)
 PINNED = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 
 

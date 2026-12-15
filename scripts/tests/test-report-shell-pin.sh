@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for scripts/report-shell-pin.sh.
+# Tests for scripts/report-shell-pin.sh.
 # Usage: bash scripts/tests/test-report-shell-pin.sh
 set -euo pipefail
 
@@ -227,6 +227,55 @@ test_missing_pinned_revision_is_rejected() {
   fi
 }
 
+test_revision_that_is_not_a_commit_sha_is_rejected() {
+  revision="HEAD"
+  write_pin '["occluview-core"]'
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a revision that is not a commit SHA was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q 'has an invalid "revision" field' "$work/stderr" || fail "stderr does not reject the non-SHA revision"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
+test_missing_pin_file_is_rejected() {
+  build_fixture "$work/missing-pin"
+  rm -f "$fixture/install/shell-pin.json"
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a missing pin file was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "report-shell-pin: install/shell-pin.json is missing" "$work/stderr" \
+    || fail "stderr does not report the missing pin file"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
+test_shell_crate_without_manifest_is_rejected() {
+  build_fixture "$work/absent-crate"
+  revision="$(git -C "$fixture" rev-parse HEAD)"
+  write_pin '["absent"]'
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a shell crate without a manifest was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "report-shell-pin: shell_crates names crates/absent, which is not a workspace member" \
+    "$work/stderr" \
+    || fail "stderr does not report the absent workspace member"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
 test_report_writes_output_file
 test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
@@ -238,4 +287,7 @@ test_rewritten_clone_measures_from_matching_tree
 test_annotated_tag_is_reported
 test_crate_commit_is_counted_in_delta
 test_missing_pinned_revision_is_rejected
+test_revision_that_is_not_a_commit_sha_is_rejected
+test_missing_pin_file_is_rejected
+test_shell_crate_without_manifest_is_rejected
 echo "report-shell-pin tests passed."

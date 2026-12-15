@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 
 # Keep in step with MANIFEST_SCHEMA in crates/occluview-update/src/lib.rs.
 SCHEMA = 1
@@ -44,9 +45,19 @@ def parse_args() -> argparse.Namespace:
         "--output", default="dist/latest.json", help="where to write the manifest"
     )
     args = parser.parse_args()
+    if re.fullmatch(r"\d+\.\d+\.\d+", args.version) is None:
+        parser.error("version must be X.Y.Z")
+    if args.tag != f"v{args.version}":
+        parser.error("tag must be v followed by version")
     macos_arguments = (args.macos_name, args.macos_sha256, args.macos_signature)
     if any(macos_arguments) and not all(macos_arguments):
         parser.error("the macOS artifact requires name, SHA-256, and signature together")
+    hashes = [("windows_sha256", args.windows_sha256), ("linux_sha256", args.linux_sha256)]
+    if args.macos_name:
+        hashes.append(("macos_sha256", args.macos_sha256))
+    for field, value in hashes:
+        if re.fullmatch(r"[0-9a-f]{64}", value) is None:
+            parser.error(f"{field} must be a lowercase hexadecimal SHA-256")
     signatures = [args.windows_signature, args.linux_signature]
     if args.macos_name:
         signatures.append(args.macos_signature)
@@ -95,7 +106,7 @@ def main() -> int:
     manifest = {
         "schema": SCHEMA,
         "version": args.version,
-        "notes": f"OccluView {args.tag} \u2014 see the GitHub release for details.",
+        "notes": f"OccluView {args.tag} - see the GitHub release for details.",
         "platforms": platforms,
     }
     output = Path(args.output)

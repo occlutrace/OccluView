@@ -33,14 +33,14 @@ pub(crate) enum MaskCommand {
 }
 
 impl MaskCommand {
-    pub(crate) const ALL: [Self; 4] = [
+    pub(in crate::align) const ALL: [Self; 4] = [
         Self::FitEverywhere,
         Self::FitNowhere,
         Self::InvertMarkings,
         Self::MarkAutomatic,
     ];
 
-    pub(crate) fn label_key(self) -> crate::i18n::MessageId {
+    pub(in crate::align) fn label_key(self) -> crate::i18n::MessageId {
         match self {
             Self::FitEverywhere => crate::i18n::message_id!("align-mask-fit-everywhere"),
             Self::FitNowhere => crate::i18n::message_id!("align-mask-fit-nowhere"),
@@ -49,7 +49,7 @@ impl MaskCommand {
         }
     }
 
-    pub(crate) fn hint_key(self) -> crate::i18n::MessageId {
+    pub(in crate::align) fn hint_key(self) -> crate::i18n::MessageId {
         match self {
             Self::FitEverywhere => crate::i18n::message_id!("align-mask-fit-everywhere-hint"),
             Self::FitNowhere => crate::i18n::message_id!("align-mask-fit-nowhere-hint"),
@@ -175,8 +175,12 @@ impl Markings {
     /// Paint one dab; returns how many vertices changed.
     pub(crate) fn dab(&mut self, side: AlignSide, mesh: &MarkedMesh<'_>, edit: &MaskEdit) -> usize {
         let mut touched = std::mem::take(&mut self.side_mut(side).touched);
-        let mut owned = self.side_mut(side).take_for_edit(mesh.identity());
         touched.clear();
+        let identity = mesh.identity();
+        let matching = self.side(side).mask_for_mesh(identity).cloned();
+        let reuse = matching.is_some();
+        let mut owned = matching.unwrap_or_else(|| Arc::new(vec![INCLUDED; mesh.vertex_count]));
+        let marked_before = if reuse { self.side(side).marked } else { 0 };
         let changed = apply_brush(
             Arc::make_mut(&mut owned).as_mut_slice(),
             mesh.positions,
@@ -185,14 +189,15 @@ impl Markings {
             &mut touched,
         );
         let state = self.side_mut(side);
-        state.marked = if edit.erase {
-            state.marked.saturating_sub(changed)
-        } else {
-            state.marked.saturating_add(changed)
-        };
-        state.mask = Some(owned);
         state.touched = touched;
         if changed > 0 {
+            state.marked = if edit.erase {
+                marked_before.saturating_sub(changed)
+            } else {
+                marked_before.saturating_add(changed)
+            };
+            state.mask = Some(owned);
+            state.painted_on = Some(identity);
             self.stroke_open = true;
             self.revision = self.revision.wrapping_add(1);
         }
@@ -295,7 +300,7 @@ pub(crate) struct MarkedMesh<'a> {
 }
 
 impl MarkedMesh<'_> {
-    pub(crate) fn identity(&self) -> MaskIdentity {
+    fn identity(&self) -> MaskIdentity {
         MaskIdentity {
             geometry: self.geometry,
             vertex_count: self.vertex_count,

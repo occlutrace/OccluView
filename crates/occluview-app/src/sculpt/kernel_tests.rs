@@ -73,3 +73,20 @@ fn prepare_rejects_an_index_past_the_last_vertex() {
         Err(MeshEditError::MalformedMesh { .. })
     ));
 }
+
+#[test]
+fn prepare_rejects_a_non_finite_vertex_position() {
+    let buffers = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([f32::NAN, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+        ],
+        indices: vec![0, 1, 2],
+        topology: MeshTopology::TriangleMesh,
+    };
+    assert!(matches!(
+        BrushSession::prepare(&buffers),
+        Err(MeshEditError::MalformedMesh { .. })
+    ));
+}

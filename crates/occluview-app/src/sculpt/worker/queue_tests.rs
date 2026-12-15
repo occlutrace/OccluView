@@ -1,4 +1,5 @@
 use super::*;
+use super::{dab, ray_step};
 
 #[test]
 fn a_full_stroke_backlog_refuses_the_new_dab_and_keeps_the_earlier_ones() {
@@ -334,4 +335,20 @@ fn shutdown_drops_queued_samples_and_refuses_new_pushes() {
     );
     assert!(!queue.push_ray_step(ray_step(1.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
     assert!(!queue.push_finish(), "shutdown refuses the finish marker");
+}
+
+#[test]
+fn a_break_or_finish_with_no_open_stroke_is_accepted_without_queuing() {
+    let queue = SculptCommandQueue::new();
+    assert!(queue.push_break_path());
+    assert!(queue.push_finish());
+    assert!(queue.is_idle());
+}
+
+#[test]
+fn shutdown_refuses_break_and_warmup_push_requests() {
+    let queue = SculptCommandQueue::new();
+    queue.shutdown();
+    assert!(!queue.push_break_path());
+    assert!(!queue.push_prime_wall_region(DVec3::ZERO, 1.0, 1));
 }

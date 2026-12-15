@@ -126,7 +126,7 @@ fn mark_spawned_layers_unsaved(
 }
 
 /// Apply one layer request through the single-layer path and set the status or error dialog.
-pub(super) fn apply_selection_action_with_status(
+fn apply_selection_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
     paths: &[PathBuf],
@@ -233,7 +233,8 @@ fn report_selection_edit_failure(
     });
 }
 
-/// Apply a context-menu action to visible marked layers, falling back to one layer.
+/// Apply a context-menu action to every visible layer with marked faces; with no
+/// visible plan, set the single-layer status.
 pub(super) fn apply_visible_selection_batch_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -354,16 +355,17 @@ pub(super) fn apply_selection_action(
     let Some(token) = token else {
         return Ok(LayerContextApply::default());
     };
+    let context = SelectedFaceEditContext {
+        index,
+        layer_id,
+        token,
+    };
 
     match action {
         LayerContextAction::DeleteSelectedFaces | LayerContextAction::CropToSelectedFaces => {
             apply_single_layer_selected_face_edit(
                 scene,
-                SelectedFaceEditContext {
-                    index,
-                    layer_id,
-                    token,
-                },
+                context,
                 action,
                 &selection,
                 edit_mode,
@@ -371,21 +373,13 @@ pub(super) fn apply_selection_action(
         }
         LayerContextAction::CutSelectionToNewLayer => apply_cut_selection_to_new_layer(
             scene,
-            SelectedFaceEditContext {
-                index,
-                layer_id,
-                token,
-            },
+            context,
             &selection,
             edit_mode,
         ),
         LayerContextAction::SeparateSelectedComponents => apply_separate_selected_components(
             scene,
-            SelectedFaceEditContext {
-                index,
-                layer_id,
-                token,
-            },
+            context,
             &selection,
             edit_mode,
         ),

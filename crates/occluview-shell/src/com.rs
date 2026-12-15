@@ -18,14 +18,18 @@
 )]
 
 use std::ffi::c_void;
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use windows::core::{Error, HSTRING, IUnknown, Interface, GUID, HRESULT};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::UI::Shell::{IShellItem, SIGDN_FILESYSPATH};
 
 mod app_launch;
 mod dib;
@@ -86,6 +90,19 @@ fn path_extension(path: &Path) -> Option<String> {
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.trim_start_matches('.').to_ascii_lowercase())
         .filter(|ext| !ext.is_empty())
+}
+
+fn shell_item_path(item: &IShellItem) -> windows::core::Result<PathBuf> {
+    // SAFETY: `GetDisplayName` returns a CoTaskMem UTF-16 path; copy before freeing.
+    let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
+    if path_ptr.is_null() {
+        return Err(e_fail());
+    }
+    // SAFETY: GetDisplayName returned a live NUL-terminated path; copy it.
+    let path = OsString::from_wide(unsafe { path_ptr.as_wide() });
+    // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
+    unsafe { CoTaskMemFree(Some(path_ptr.as_ptr().cast())) };
+    Ok(PathBuf::from(path))
 }
 
 /// Replace the final component of path with filename; None without a backslash.

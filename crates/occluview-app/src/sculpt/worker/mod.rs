@@ -12,7 +12,7 @@ use std::time::Instant;
 use glam::{Affine3A, DVec3, Vec3};
 
 use occluview_core::{Mesh, SceneMeshId, Vertex};
-use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
+use occluview_render::PreparedSceneTopology;
 
 use crate::sculpt::kernel::BrushRayStep;
 #[cfg(test)]
@@ -23,9 +23,11 @@ use crate::sculpt::tool::SculptTip;
 
 mod queue;
 mod run;
+mod state;
 
 use queue::SculptCommandQueue;
 use run::{panic_message, run_worker};
+use state::{SculptOutputSnapshot, SculptPickState, WorkerState};
 
 #[cfg(test)]
 mod test_api;
@@ -66,7 +68,7 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
 
 /// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
 #[allow(clippy::float_cmp)]
-pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
+fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
         && a.tip == b.tip
         && a.radius_mm == b.radius_mm
@@ -79,12 +81,19 @@ pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
 }
 
 /// Whether two samples coalesce: origins within 1e-3 mm and a direction dot product of at least 1 - 1e-6; zero directions do not match.
-pub(crate) fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
+fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
     let a_direction = Vec3::from_array(a.direction).normalize_or_zero();
     let b_direction = Vec3::from_array(b.direction).normalize_or_zero();
     a_origin.distance_squared(b_origin) <= 1e-6 && a_direction.dot(b_direction) >= 1.0 - 1e-6
+}
+
+/// Whether two samples coalesce: equal brush and clip settings and either both travel or both hold at one ray.
+pub(in crate::sculpt) fn ray_samples_coalesce(previous: &BrushRayStep, next: &BrushRayStep) -> bool {
+    let both_travel = !previous.hold && !next.hold;
+    let same_held_ray = previous.hold && next.hold && same_ray(previous, next);
+    same_brush_and_clip(previous, next) && (both_travel || same_held_ray)
 }
 
 enum SculptCommand {
@@ -113,37 +122,6 @@ enum SculptCommand {
         dose: DabDose,
     },
     Finish,
-}
-
-/// Display geometry the worker refreshes for pick queries.
-struct SculptPickState {
-    mesh: Arc<Mesh>,
-    shadow: Arc<RwLock<Vec<Vertex>>>,
-    dirty_triangles: Vec<usize>,
-    indices: Vec<u32>,
-}
-
-/// State shared between the frame thread and the worker thread.
-struct WorkerState {
-    shadow: Arc<RwLock<Vec<Vertex>>>,
-    pick: Arc<RwLock<SculptPickState>>,
-    pending_touched: Mutex<Vec<usize>>,
-    full_sync: AtomicBool,
-    /// Ordered local topology publications; base counts chain.
-    topology_deltas: Mutex<VecDeque<SculptTopologyDelta>>,
-    completions: Mutex<VecDeque<SculptCompletion>>,
-    /// Serializes publication and draining of geometry updates and completions.
-    publish_boundary: Mutex<()>,
-    /// Odd while the worker mutates the shared display geometry.
-    geometry_revision: AtomicU64,
-    geometry_dirty: AtomicBool,
-    completion_wake: Condvar,
-    stopping: AtomicBool,
-    error: Arc<Mutex<Option<SculptFailure>>>,
-    #[cfg(test)]
-    panic_on_next_command: AtomicBool,
-    #[cfg(test)]
-    input_trace: Mutex<Vec<SculptWorkerInput>>,
 }
 
 #[cfg(test)]
@@ -179,12 +157,6 @@ impl DabDispatchClock {
     }
 }
 
-type SculptOutputSnapshot = (
-    VecDeque<SculptTopologyDelta>,
-    VecDeque<SculptCompletion>,
-    Option<SculptUpdate>,
-);
-
 /// Why the worker produced nothing trustworthy; the UI formats user-facing text.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum SculptFailure {
@@ -207,279 +179,6 @@ fn record_failure(error: &Mutex<Option<SculptFailure>>, failure: SculptFailure) 
     };
     if slot.is_none() {
         *slot = Some(failure);
-    }
-}
-
-impl WorkerState {
-    fn begin_geometry_update(&self) {
-        self.geometry_revision.fetch_add(1, Ordering::AcqRel);
-    }
-
-    fn finish_geometry_update(&self) {
-        self.geometry_revision.fetch_add(1, Ordering::Release);
-    }
-
-    #[cfg(test)]
-    fn record_input(&self, input: SculptWorkerInput) {
-        if let Ok(mut trace) = self.input_trace.lock() {
-            trace.push(input);
-        }
-    }
-
-    fn reset_pick_geometry(&self, mesh: Arc<Mesh>, indices: Vec<u32>) {
-        match self.pick.write() {
-            Ok(mut pick) => {
-                pick.mesh = mesh;
-                pick.indices = indices;
-                pick.dirty_triangles.clear();
-            }
-            Err(_) => self.set_error(SculptFailure::WorkerStatePoisoned),
-        }
-    }
-
-    /// Validate and queue one local vertex and face patch for the next frame.
-    fn record_topology(&self, delta: SculptTopologyDelta) {
-        let Ok(_publish) = self.publish_boundary.lock() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return;
-        };
-        let Ok(mut pick) = self.pick.write() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return;
-        };
-        if pick.indices.len() != delta.base_index_count {
-            self.set_error(SculptFailure::ShadowShapeMismatch);
-            return;
-        }
-        pick.indices.resize(delta.live_index_count, 0);
-        for update in &delta.face_updates {
-            let start = update.triangle as usize * 3;
-            let Some(row) = pick.indices.get_mut(start..start + 3) else {
-                self.set_error(SculptFailure::ShadowShapeMismatch);
-                return;
-            };
-            row.copy_from_slice(&update.indices);
-        }
-        let Ok(shadow) = pick.shadow.read() else {
-            self.set_error(SculptFailure::ShadowPoisoned);
-            return;
-        };
-        let shadow_len = shadow.len();
-        drop(shadow);
-        if pick
-            .indices
-            .iter()
-            .any(|&index| index as usize >= shadow_len)
-        {
-            self.set_error(SculptFailure::InvalidVertexIndex);
-            return;
-        }
-        pick.dirty_triangles
-            .extend(delta.dirty_triangles.iter().copied());
-        if let Err(failure) = self.refit_dirty_pick_mesh(&mut pick) {
-            self.set_error(failure);
-            return;
-        }
-        let Ok(mut topology_deltas) = self.topology_deltas.lock() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return;
-        };
-        topology_deltas.push_back(delta);
-        self.geometry_dirty.store(true, Ordering::Release);
-    }
-
-    /// Queue touched vertex ids and dirty pick triangles; a touched overflow forces a full sync.
-    fn record_touched(&self, touched: Vec<usize>, dirty_triangles: Vec<usize>) {
-        let has_touched = !touched.is_empty();
-        let Ok(_publish) = self.publish_boundary.lock() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return;
-        };
-        if !touched.is_empty() && !self.full_sync.load(Ordering::Acquire) {
-            let Ok(mut pending) = self.pending_touched.lock() else {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return;
-            };
-            pending.extend(touched);
-            if pending.len() > MAX_PENDING_TOUCHED_VERTICES {
-                pending.clear();
-                self.full_sync.store(true, Ordering::Release);
-            }
-        }
-        if has_touched {
-            self.geometry_dirty.store(true, Ordering::Release);
-        }
-
-        let Ok(mut pick) = self.pick.write() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return;
-        };
-        let Ok(shadow) = pick.shadow.read() else {
-            self.set_error(SculptFailure::ShadowPoisoned);
-            return;
-        };
-        let shadow_len = shadow.len();
-        drop(shadow);
-        if shadow_len < pick.mesh.vertices().len()
-            || pick
-                .indices
-                .iter()
-                .any(|&index| index as usize >= shadow_len)
-        {
-            self.set_error(SculptFailure::ShadowShapeMismatch);
-            return;
-        }
-        pick.dirty_triangles.extend(dirty_triangles);
-        if let Err(failure) = self.refit_dirty_pick_mesh(&mut pick) {
-            self.set_error(failure);
-            return;
-        }
-    }
-
-    /// Sort the dirty pick triangles and refit the dynamic pick mesh past the bound.
-    fn refit_dirty_pick_mesh(&self, pick: &mut SculptPickState) -> Result<(), SculptFailure> {
-        pick.dirty_triangles.sort_unstable();
-        pick.dirty_triangles.dedup();
-        if pick.dirty_triangles.len() <= MAX_DYNAMIC_PICK_TRIANGLES {
-            return Ok(());
-        }
-        let shadow = pick
-            .shadow
-            .read()
-            .map_err(|_| SculptFailure::ShadowPoisoned)?
-            .clone();
-        let mesh = pick
-            .mesh
-            .with_sculpted_geometry(shadow, pick.indices.clone())
-            .ok_or(SculptFailure::ShadowShapeMismatch)?;
-        mesh.warm_bvh();
-        pick.mesh = Arc::new(mesh);
-        pick.dirty_triangles.clear();
-        Ok(())
-    }
-
-    /// Block while the completion buffer is full; `false` when stopping or a lock is poisoned.
-    fn push_completion(&self, completion: SculptCompletion) -> bool {
-        let Ok(mut completions) = self.completions.lock() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return false;
-        };
-        while completions.len() >= MAX_PENDING_COMPLETIONS && !self.stopping.load(Ordering::Acquire)
-        {
-            completions = if let Ok(completions) = self.completion_wake.wait(completions) {
-                completions
-            } else {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return false;
-            };
-        }
-        if self.stopping.load(Ordering::Acquire) {
-            return false;
-        }
-        // Release the completion lock before taking the publish boundary, or a
-        // backlog can deadlock.
-        drop(completions);
-        let Ok(_publish) = self.publish_boundary.lock() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return false;
-        };
-        let Ok(mut completions) = self.completions.lock() else {
-            self.set_error(SculptFailure::WorkerStatePoisoned);
-            return false;
-        };
-        if self.stopping.load(Ordering::Acquire) || completions.len() >= MAX_PENDING_COMPLETIONS {
-            return false;
-        }
-        completions.push_back(completion);
-        #[cfg(test)]
-        self.completion_wake.notify_all();
-        true
-    }
-
-    fn set_error(&self, failure: SculptFailure) {
-        record_failure(&self.error, failure);
-    }
-
-    fn has_error(&self) -> bool {
-        match self.error.lock() {
-            Ok(error) => error.is_some(),
-            Err(poisoned) => poisoned.into_inner().is_some(),
-        }
-    }
-
-    /// Re-queue a drained update the frame path could not apply; never blocks,
-    /// and a busy publication or backlog lock marks the next drain as a full sync.
-    fn restore_update(&self, update: SculptUpdate) {
-        let _publish = match self.publish_boundary.try_lock() {
-            Ok(publish) => publish,
-            Err(TryLockError::WouldBlock) => {
-                self.full_sync.store(true, Ordering::Release);
-                return;
-            }
-            Err(TryLockError::Poisoned(_)) => {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return;
-            }
-        };
-        if update.full_sync {
-            self.full_sync.store(true, Ordering::Release);
-            return;
-        }
-        if update.touched.is_empty() {
-            return;
-        }
-        let mut pending = match self.pending_touched.try_lock() {
-            Ok(pending) => pending,
-            Err(TryLockError::WouldBlock) => {
-                self.full_sync.store(true, Ordering::Release);
-                return;
-            }
-            Err(TryLockError::Poisoned(_)) => {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return;
-            }
-        };
-        pending.extend(update.touched);
-        if pending.len() > MAX_PENDING_TOUCHED_VERTICES {
-            pending.clear();
-            self.full_sync.store(true, Ordering::Release);
-        }
-    }
-
-    /// Mark the next drain authoritative.
-    fn request_full_sync(&self) {
-        self.full_sync.store(true, Ordering::Release);
-    }
-
-    /// Non-blocking output lock; a poisoned lock latches `WorkerStatePoisoned`.
-    fn try_lock_output<'a, T>(
-        &self,
-        slot: &'a Mutex<T>,
-    ) -> Result<std::sync::MutexGuard<'a, T>, ()> {
-        match slot.try_lock() {
-            Ok(guard) => Ok(guard),
-            Err(TryLockError::WouldBlock) => Err(()),
-            Err(TryLockError::Poisoned(_)) => {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                Err(())
-            }
-        }
-    }
-
-    /// Non-blocking drain of all output queues; `Err` when a lock is busy or poisoned (poison latches `WorkerStatePoisoned`).
-    fn take_ordered_outputs(&self) -> Result<SculptOutputSnapshot, ()> {
-        let _publish = self.try_lock_output(&self.publish_boundary)?;
-        let mut topology_deltas = self.try_lock_output(&self.topology_deltas)?;
-        let mut completions = self.try_lock_output(&self.completions)?;
-        let mut pending = self.try_lock_output(&self.pending_touched)?;
-        let topology_deltas = std::mem::take(&mut *topology_deltas);
-        let completions = std::mem::take(&mut *completions);
-        let full_sync = self.full_sync.swap(false, Ordering::AcqRel);
-        let touched = std::mem::take(&mut *pending);
-        self.completion_wake.notify_all();
-        let update =
-            (full_sync || !touched.is_empty()).then_some(SculptUpdate { touched, full_sync });
-        Ok((topology_deltas, completions, update))
     }
 }
 
@@ -619,7 +318,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue a break in the swept pointer path; `false` only when the queue is full or shut down.
+    /// Queue a break in the swept pointer path; `true` when queued or a no-op on a running queue.
     pub(crate) fn try_break_ray_path(&self) -> bool {
         self.queue.push_break_path()
     }
@@ -655,16 +354,17 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue the commit of the open stroke; `true` when no stroke is open,
-    /// `false` when the queue is full or shut down.
+    /// Queue the commit of the open stroke; `true` when queued or a no-op on a running queue.
     pub(crate) fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
 
+    /// Display shadow vertices shared with the brush session.
     pub(crate) fn shadow(&self) -> Arc<RwLock<Vec<Vertex>>> {
         Arc::clone(&self.state.shadow)
     }
 
+    /// Whether display geometry changed and no commit has cleared it.
     pub(crate) fn has_uncommitted_geometry(&self) -> bool {
         self.state.geometry_dirty.load(Ordering::Acquire)
     }
@@ -698,8 +398,8 @@ impl SculptWorker {
         (before == after).then_some((vertices, indices))
     }
 
-    /// Read the hit and interpolated normal; `Ok(None)` when no triangle is hit,
-    /// `Busy` while a worker mutation holds the lock, `Unavailable` when it is poisoned.
+    /// Read the hit triangle, point and normal; `Ok(None)` when no usable hit exists,
+    /// `Busy` while a worker mutation holds a lock, `Unavailable` when poisoned.
     pub(crate) fn pick_local_surface(
         &self,
         origin: Vec3,
@@ -766,10 +466,12 @@ impl SculptWorker {
         }
     }
 
+    /// Re-queue a drained update the frame path could not apply.
     pub(crate) fn restore_update(&self, update: SculptUpdate) {
         self.state.restore_update(update);
     }
 
+    /// Request a full live-geometry re-read on the next drain.
     pub(crate) fn request_full_sync(&self) {
         self.state.request_full_sync();
     }

@@ -5,6 +5,7 @@ use std::mem::size_of;
 use std::sync::mpsc;
 
 use glam::DVec3;
+
 use occluview_geometry::{stamp_weight, TipStamp};
 
 use super::SculptBrushUniform;

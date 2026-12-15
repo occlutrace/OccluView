@@ -4,21 +4,26 @@ use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene};
 use occluview_render::GpuCamera;
 
-/// Fit field of view in radians; the orthographic projection ignores it.
-const FRAME_HALF_ANGLE_RAD: f32 = 45.0_f32.to_radians();
+/// Full vertical field of view used to fit the occlusal framing; the orthographic projection ignores it.
+const FRAME_FOV_RAD: f32 = 45.0_f32.to_radians();
 
+/// Camera framed on the scene bounding box in the occlusal orientation; an
+/// empty or non-finite box returns the default camera.
 pub(crate) fn home_camera_for_scene(scene: &Scene) -> Camera {
-    Camera::default().frame_occlusal(scene.bbox(), FRAME_HALF_ANGLE_RAD)
+    Camera::default().frame_occlusal(scene.bbox(), FRAME_FOV_RAD)
 }
 
+/// World-to-view matrix for `cam`.
 pub(crate) fn build_view_matrix(cam: &Camera) -> Mat4 {
     occluview_render::camera_view_matrix(cam)
 }
 
+/// Orthographic view-to-clip matrix for `cam` at `aspect` (width / height).
 pub(crate) fn build_proj_matrix(cam: &Camera, aspect: f32) -> Mat4 {
     occluview_render::camera_ortho_proj_matrix(cam, aspect)
 }
 
+/// World-space direction toward the studio key light for `cam`.
 pub(crate) fn camera_studio_light_dir(cam: &Camera) -> Vec3 {
     let forward = cam.view_direction();
     let up = cam.view_up();

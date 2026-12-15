@@ -1,14 +1,12 @@
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+#![expect(clippy::expect_used, reason = "Test fixtures expect live scenes and layer lookups.")]
 
 use std::sync::Arc;
 
-use glam::{Affine3A, DQuat, DVec3, Vec3};
-use occluview_align::Rigid;
+use glam::{Affine3A, Vec3};
 
 use crate::edit_mode::EditModeCommand;
 
-use super::*;
-use super::super::test_support::{app_with_a_landed_fit, candidate_result};
+use super::super::test_support::app_with_a_landed_fit;
 
 #[test]
 fn a_pose_equal_to_the_current_one_records_nothing() {
@@ -155,37 +153,4 @@ fn a_pose_is_refused_while_another_edit_owns_the_transaction() {
         .document
         .edit_mode
         .finish_edit_error(token, "Canceled".into());
-}
-
-#[test]
-fn resetting_the_align_state_discards_a_queued_completion() {
-    let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-reset-generation");
-    let mut scene = app.active_context().expect("live test scene");
-    scene.tools.align.pending_fit = scene.current_fit_key();
-    let stale_generation = scene.align_worker_mut().generation();
-    let worker = scene.align_worker_mut();
-    worker.publish_for_tests(
-        stale_generation,
-        AlignOutcome::Candidates(candidate_result(Rigid::new(
-            DQuat::IDENTITY,
-            DVec3::X,
-        ))),
-    );
-
-    scene.reset_align_state_for_scene_clear();
-    assert_ne!(
-        scene.align_worker_mut().generation(),
-        stale_generation,
-        "the reset must revoke the generation the completion was stamped with"
-    );
-    assert!(
-        scene.align_worker_mut().drain().is_empty(),
-        "a completion queued before the reset is discarded"
-    );
-    scene.drain_align_worker(&egui::Context::default());
-    assert_eq!(
-        scene.document.edit_mode.undo_len(),
-        0,
-        "the discarded completion must not become a history step"
-    );
 }

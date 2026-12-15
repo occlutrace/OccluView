@@ -13,6 +13,7 @@ pub(super) fn status_line(
     state: &MeshEditorPanelState,
     locale: &crate::i18n::LocaleManager,
 ) {
+    let tokens = ui_theme::ThemeTokens::from_ui(ui);
     ui.add_space(3.0);
     if state.busy || state.sculpt_pending {
         ui.spinner();
@@ -20,10 +21,10 @@ pub(super) fn status_line(
         ui.horizontal(|ui| {
             let (icon_rect, _) =
                 ui.allocate_exact_size(egui::vec2(13.0, 13.0), egui::Sense::hover());
-            crate::ui::icons::paint(ui.painter(), icon_rect, AppIcon::Warn, ui_theme::ThemeTokens::from_ui(ui).warning());
+            crate::ui::icons::paint(ui.painter(), icon_rect, AppIcon::Warn, tokens.warning());
             ui.label(
                 egui::RichText::new(locale.tr(crate::i18n::message_id!("meshedit-status-unsaved")))
-                    .color(ui_theme::ThemeTokens::from_ui(ui).warning())
+                    .color(tokens.warning())
                     .size(11.0),
             );
         })

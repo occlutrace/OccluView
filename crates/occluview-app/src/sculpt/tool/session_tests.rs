@@ -184,7 +184,7 @@ fn shadow_shape_mismatch_is_not_treated_as_an_empty_dab() {
     );
 }
 
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+#[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 fn flat_grid(side: usize) -> Mesh {
     let mut vertices = Vec::with_capacity(side * side);
     for j in 0..side {
@@ -355,7 +355,7 @@ fn hold_ms() -> f32 {
 }
 
 /// Share of a full dose one hold interval stands for.
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     reason = "The fixed 120 ms dose is exactly representable as f32."
 )]

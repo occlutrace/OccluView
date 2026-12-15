@@ -7,6 +7,7 @@ mod common;
 use std::sync::MutexGuard;
 
 use glam::Vec3;
+
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen, SceneDrawEntry};
 

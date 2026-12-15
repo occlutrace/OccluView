@@ -6,7 +6,7 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 use crate::i18n::MessageId;
 use crate::ui::icons::AppIcon;
 
-/// Largest turn one Ctrl-drag frame may apply, in radians.
+/// Largest turn one `turn_following_grab` call may apply, in radians.
 const MAX_TILT_STEP_RAD: f32 = 0.18;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -44,7 +44,7 @@ impl DragConstraint {
 }
 
 /// Millimeters per pixel for an orthographic view: camera height over viewport height,
-/// each clamped positive.
+/// with the height floored at `f32::EPSILON` and the viewport height floored at 1.0.
 pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f32 {
     orthographic_height.max(f32::EPSILON) / viewport_height.max(1.0)
 }

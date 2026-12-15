@@ -1,7 +1,9 @@
-use super::{prepare_bridge_split_source, BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY};
-use occluview_core::{Mesh, Vertex};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread;
+
+use occluview_core::{Mesh, Vertex};
+
+use super::{prepare_bridge_split_source, BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY};
 
 fn lock(cache: &Mutex<BridgeSplitSourceCache>) -> MutexGuard<'_, BridgeSplitSourceCache> {
     cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner)

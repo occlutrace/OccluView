@@ -1,12 +1,12 @@
-use occluview_align::{DeviationSettings, Orientation, RampMode, RampSettings};
+use occluview_align::{DeviationSettings, NormalPolicy, Orientation, RampMode, RampSettings, SearchSettings};
 
 /// Upper limit of the heatmap display range, in millimeters.
-pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
+pub(in crate::align) const DISPLAY_MAX_MM: f64 = 0.10;
 const DISPLAY_MIN_MM: f64 = 0.0;
 /// Lowest display range the panel accepts, in millimeters.
-pub(crate) const WORKING_SCALE_MIN_MM: f64 = 0.0;
+pub(in crate::align) const WORKING_SCALE_MIN_MM: f64 = 0.0;
 /// Default tolerance band for the deviation statistics, in millimeters.
-pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
+const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 
 /// Align Scans settings; distances in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,8 +37,7 @@ impl Default for AlignSettings {
 
 impl AlignSettings {
     /// Best-fit search settings with the normal policy implied by `orientation`.
-    pub(in crate::align) fn search(self) -> occluview_align::SearchSettings {
-        use occluview_align::{NormalPolicy, SearchSettings};
+    pub(in crate::align) fn search(self) -> SearchSettings {
         SearchSettings {
             normal_policy: match self.orientation {
                 Orientation::Match => NormalPolicy::Match,
@@ -57,7 +56,7 @@ impl AlignSettings {
         }
     }
 
-    /// Display range in millimeters, clamped to the working maximum; NaN falls back to the default.
+    /// Display range (min, max) in millimeters, clamped within the working bounds; NaN uses the default.
     pub(in crate::align) fn display_limits(self) -> (f64, f64) {
         let scale_mm = if self.scale_mm.is_nan() {
             DISPLAY_MAX_MM
@@ -87,7 +86,7 @@ impl AlignSettings {
     }
 }
 
-/// Whether an optimizer input changed, so a landed fit and its map no longer apply.
+/// Whether the influence radius or orientation changed; a landed fit and its map are then stale.
 pub(crate) fn fit_inputs_changed(before: AlignSettings, after: AlignSettings) -> bool {
     before.influence_radius_mm.to_bits() != after.influence_radius_mm.to_bits()
         || before.orientation != after.orientation

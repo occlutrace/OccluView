@@ -1,9 +1,11 @@
 //! Staging one undoable layer-pose change against a scene clone. Installing the
 //! staged scene, its render state, and its tool claims stays with the caller.
 
-use crate::edit_mode::{EditModeCommand, EditModeController};
 use glam::Affine3A;
+
 use occluview_core::{Scene, SceneMeshId};
+
+use crate::edit_mode::{EditModeCommand, EditModeController};
 
 /// Outcome of staging one layer-pose change.
 pub(super) enum PoseMutation {

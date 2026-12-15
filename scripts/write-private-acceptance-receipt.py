@@ -162,7 +162,8 @@ for case in cases:
         if not isinstance(asset.get("file"), str):
             raise SystemExit("private acceptance manifest has an invalid asset path; no receipt was written")
         relative = pathlib.PurePosixPath(asset["file"])
-        if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts) or asset["file"].startswith("./"):
+        parts = asset["file"].split("/")
+        if relative.is_absolute() or not parts or any(part in ("", ".", "..") for part in parts):
             raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")
         if "\\" in asset["file"] or ":" in asset["file"]:
             raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")

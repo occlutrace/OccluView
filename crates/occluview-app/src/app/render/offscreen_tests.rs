@@ -348,7 +348,7 @@ fn rendering_a_cut_slice_without_a_scene_disables_cut_view() {
 
 #[test]
 fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
-    use crate::app::align::display::AlignOverlay;
+    use crate::align::state::AlignOverlay;
 
     let mut app = test_app("offscreen-replays-measured-colours");
     let scene = named_scene("scan", 0.0);

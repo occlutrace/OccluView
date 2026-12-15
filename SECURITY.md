@@ -32,7 +32,7 @@ own signature before the OS receives it. On macOS, the verified `.pkg` is opened
 with LaunchServices; Installer presents the package and the operator authorizes
 changes to `/Applications`. OccluView never requests elevation itself; the OS
 installer prompts the operator for any elevation the install needs. The update
-check keeps a dismissed-version marker and the downloaded installer under the
+check keeps a skipped-update marker and the downloaded installer under the
 state directory.
 
 Set `OCCLUVIEW_NO_UPDATE_CHECK` (any value) to disable the check entirely.

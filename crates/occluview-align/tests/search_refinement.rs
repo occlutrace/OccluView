@@ -6,19 +6,18 @@
 mod support;
 
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use glam::{DMat3, DQuat, DVec3};
+use glam::{DQuat, DVec3};
 
 use occluview_align::{
     search_alignment, AlignmentInput, AlignmentSearchResult, CancelFlag, Completion, Confidence,
     EvidenceReason, Metric, NormalPolicy, RegionPolicy, Rigid, SearchControl, SearchSettings,
 };
 
-use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
-
-/// Wall allowance for every search in this target. A safety timeout, not a performance budget.
-const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
+use support::{
+    alignment_input, arch, metrics, operators, SyntheticMesh, TEST_SEARCH_SAFETY_ALLOWANCE,
+};
 
 struct Accuracy<'a> {
     id: &'a str,
@@ -33,7 +32,7 @@ struct Observation {
     /// Pose error, `[degrees, millimeters]`.
     error: [f64; 2],
     /// Probe RMS error in millimeters.
-    probe: f64,
+    probe_rms_mm: f64,
 }
 
 impl Observation {
@@ -81,7 +80,7 @@ fn observe_input(
         let result = search_alignment(input, &settings, &control).unwrap();
         (result, clock.elapsed())
     };
-    assert!((1..=5).contains(&result.candidates.len()));
+    metrics::assert_well_formed(&result);
     let count = if accuracy.top1 {
         1
     } else {
@@ -108,13 +107,10 @@ fn observe_input(
         best.0.evidence.overlap_smaller,
         result.work.iterations
     );
-    assert!(result.candidates.iter().all(|c| c.pose.is_finite()
-        && (c.pose.rotation.length() - 1.).abs() <= 1e-12
-        && (DMat3::from_quat(c.pose.rotation).determinant() - 1.).abs() <= 1e-10));
     Observation {
         result,
         error,
-        probe: probe[0],
+        probe_rms_mm: probe[0],
     }
 }
 
@@ -153,7 +149,7 @@ struct CropCase<'a> {
     id: &'a str,
     fraction: f64,
     tolerance: [f64; 2],
-    probe_rms: f64,
+    probe_rms_mm: f64,
     top1: bool,
     window: operators::CropWindow,
 }
@@ -161,11 +157,46 @@ struct CropCase<'a> {
 const WIDE_CROP_PROBE_RMS_MM: f64 = 0.12;
 
 const CROP_CASES: &[CropCase<'static>] = &[
-    CropCase { id: "ID04", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::Centered },
-    CropCase { id: "ID05", fraction: 0.5, tolerance: [0.3, 0.07], probe_rms: 0.08, top1: true, window: operators::CropWindow::Centered },
-    CropCase { id: "ID06", fraction: 0.7, tolerance: [0.25, 0.05], probe_rms: 0.06, top1: true, window: operators::CropWindow::Centered },
-    CropCase { id: "ID08", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::OneSided },
-    CropCase { id: "ID09", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: 0.10, top1: false, window: operators::CropWindow::TwoIslands },
+    CropCase {
+        id: "ID04",
+        fraction: 0.3,
+        tolerance: [0.5, 0.1],
+        probe_rms_mm: WIDE_CROP_PROBE_RMS_MM,
+        top1: false,
+        window: operators::CropWindow::Centered,
+    },
+    CropCase {
+        id: "ID05",
+        fraction: 0.5,
+        tolerance: [0.3, 0.07],
+        probe_rms_mm: 0.08,
+        top1: true,
+        window: operators::CropWindow::Centered,
+    },
+    CropCase {
+        id: "ID06",
+        fraction: 0.7,
+        tolerance: [0.25, 0.05],
+        probe_rms_mm: 0.06,
+        top1: true,
+        window: operators::CropWindow::Centered,
+    },
+    CropCase {
+        id: "ID08",
+        fraction: 0.3,
+        tolerance: [0.5, 0.1],
+        probe_rms_mm: WIDE_CROP_PROBE_RMS_MM,
+        top1: false,
+        window: operators::CropWindow::OneSided,
+    },
+    CropCase {
+        id: "ID09",
+        fraction: 0.3,
+        tolerance: [0.5, 0.1],
+        probe_rms_mm: 0.10,
+        top1: false,
+        window: operators::CropWindow::TwoIslands,
+    },
 ];
 
 fn crop_case(id: &str) {
@@ -191,7 +222,7 @@ fn crop_case(id: &str) {
         };
         let moving = operators::rigid_offset(&crop, truth);
         let observation = observe(&moving, &fixed, &accuracy, &unsigned());
-        passed += usize::from(observation.passes(&accuracy) && observation.probe <= case.probe_rms);
+        passed += usize::from(observation.passes(&accuracy) && observation.probe_rms_mm <= case.probe_rms_mm);
     }
     assert_eq!(passed, 2, "{id}: complete accuracy {passed}/2");
 }
@@ -207,7 +238,7 @@ fn small_rigid_offset_recovers() {
     };
     let moving = operators::rigid_offset(&operators::resample_density(&fixed, 1.), accuracy.truth);
     let observation = observe(&moving, &fixed, &accuracy, &unsigned());
-    assert!(observation.passes(&accuracy) && observation.probe <= 0.06);
+    assert!(observation.passes(&accuracy) && observation.probe_rms_mm <= 0.06);
 }
 
 #[test]
@@ -307,7 +338,7 @@ fn smooth_crop_keeps_uncertain_pose() {
         .candidates
         .iter()
         .all(|c| matches!(c.confidence, Confidence::Weak | Confidence::Ambiguous)));
-    assert!(observation.result.completion == Completion::Complete && observation.probe <= 0.5);
+    assert!(observation.result.completion == Completion::Complete && observation.probe_rms_mm <= 0.5);
 }
 
 #[test]
@@ -355,7 +386,7 @@ fn noisy_corpus(sigma: f64, id: &str, tolerance: [f64; 2], top1: bool, rms: f64)
             top1,
         };
         let observation = observe(&moving, &fixed, &accuracy, &unsigned());
-        passed += usize::from(observation.passes(&accuracy) && observation.probe <= rms);
+        passed += usize::from(observation.passes(&accuracy) && observation.probe_rms_mm <= rms);
     }
     println!("{id}: complete recall={passed}/20");
     assert!(passed >= 19, "{id}: {passed}/20");
@@ -476,7 +507,7 @@ fn intaglio_roi_disambiguates() {
         top1: true,
     };
     let observation = observe_input(&input, &moving, &accuracy, &settings);
-    assert!(observation.passes(&accuracy) && observation.probe <= 0.08);
+    assert!(observation.passes(&accuracy) && observation.probe_rms_mm <= 0.08);
 }
 
 #[test]
@@ -557,9 +588,6 @@ fn scale_corpus(factor: f64, id: &str) {
         };
         let observation = observe(&moving, &fixed, &accuracy, &SearchSettings::default());
         for candidate in &observation.result.candidates {
-            assert!(
-                (DMat3::from_quat(candidate.pose.rotation).determinant() - 1.).abs() <= 1e-10
-            );
             assert!(matches!(
                 candidate.confidence,
                 Confidence::Weak | Confidence::Ambiguous

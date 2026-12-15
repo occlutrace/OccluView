@@ -4,7 +4,7 @@ use crate::offscreen::{adapter_result_for_device_type, AdapterResult};
 use super::Renderer;
 
 impl Renderer {
-    /// Create a headless renderer on the fallback (software or virtual) adapter.
+    /// Create a headless renderer on the forced fallback adapter.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }

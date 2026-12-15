@@ -3,7 +3,7 @@
 use eframe::egui;
 use occluview_contact::{ContactScale, LOAD_MAX_MM, LOAD_MIN_MM};
 
-use super::super::SceneContext;
+use super::SceneContext;
 use super::details::DetailsContent;
 use super::status_hint_key;
 use crate::app::workspace::id::SceneKey;
@@ -13,28 +13,48 @@ use crate::ui::ui_theme;
 
 /// Height of the whole strip, frame included, in points.
 const BAR_HEIGHT: f32 = 42.0;
+
 const BAR_TOP_INSET: f32 = 10.0;
+
 const LEGEND_HEIGHT: f32 = 10.0;
+
 const LEGEND_LABEL_HEIGHT: f32 = 11.0;
+
 /// Width below which the ramp paints no end labels.
 const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
+
+/// Narrowest legend width, in points, at which the strip paints the legend.
 pub(super) const LEGEND_MIN_WIDTH: f32 = 100.0;
+
 const LEGEND_MAX_WIDTH: f32 = 260.0;
+
 /// Cells painted along the ramp.
 const LEGEND_STEPS: usize = 96;
+
 const MODE_BUTTON_WIDTH: f32 = 88.0;
+
 const SLIDER_WIDTH: f32 = 196.0;
+
 const LOAD_VALUE_WIDTH: f32 = 52.0;
+
 /// Height of one control row, matching `ui::chip::CHIP_HEIGHT`.
 const CHIP_HEIGHT: f32 = 26.0;
+
 const DETAILS_BUTTON_WIDTH: f32 = 92.0;
+
 const BAR_MAX_WIDTH: f32 = 940.0;
+
 const BAR_SIDE_MIN_WIDTH: f32 = 520.0;
+
 const BAR_EDGE_INSET: f32 = 16.0;
+
 const BAR_LAYERS_GAP: f32 = 12.0;
+
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
+
 /// Horizontal inner margin of `ui_theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
+
 /// Horizontal spacing between controls in the strip.
 const BAR_ITEM_SPACING: f32 = 8.0;
 
@@ -268,49 +288,63 @@ fn paint_strip(
         ui.scope_builder(egui::UiBuilder::new().max_rect(actions_rect), |ui| {
             ui.set_width(actions_width);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (close_rect, close_response) = ui.allocate_exact_size(
-                    egui::vec2(CLOSE_BUTTON_WIDTH, CHIP_HEIGHT),
-                    egui::Sense::click(),
-                );
-                crate::ui::accessibility::button(
-                    &close_response,
-                    &locale.tr(crate::i18n::message_id!("contact-close-hint")),
-                    true,
-                    None,
-                );
-                crate::ui::icons::paint(
-                    ui.painter(),
-                    close_rect.shrink(5.0),
-                    AppIcon::Close,
-                    if close_response.hovered() {
-                        ui_theme::ThemeTokens::from_ui(ui).accent()
-                    } else {
-                        ui_theme::ThemeTokens::from_ui(ui).text_weak()
-                    },
-                );
-                if close_response
-                    .on_hover_text(locale.tr(crate::i18n::message_id!("contact-close-hint")))
-                    .clicked()
-                {
-                    request.close = true;
-                }
+                paint_close_control(ui, locale, request);
                 paint_details_toggle(ui, locale, view.details_open, request);
-                if view.refused
-                    && crate::ui::chip::chip(
-                        ui,
-                        78.0,
-                        None,
-                        &locale.tr(crate::i18n::message_id!("contact-retry")),
-                        !view.busy,
-                        false,
-                    )
-                    .clicked()
-                {
+                if view.refused && paint_retry_chip(ui, locale, !view.busy) {
                     request.retry = true;
                 }
             });
         });
     });
+}
+
+fn paint_close_control(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    request: &mut ContactBarRequest,
+) {
+    let (close_rect, close_response) = ui.allocate_exact_size(
+        egui::vec2(CLOSE_BUTTON_WIDTH, CHIP_HEIGHT),
+        egui::Sense::click(),
+    );
+    crate::ui::accessibility::button(
+        &close_response,
+        &locale.tr(crate::i18n::message_id!("contact-close-hint")),
+        true,
+        None,
+    );
+    crate::ui::icons::paint(
+        ui.painter(),
+        close_rect.shrink(5.0),
+        AppIcon::Close,
+        if close_response.hovered() {
+            ui_theme::ThemeTokens::from_ui(ui).accent()
+        } else {
+            ui_theme::ThemeTokens::from_ui(ui).text_weak()
+        },
+    );
+    if close_response
+        .on_hover_text(locale.tr(crate::i18n::message_id!("contact-close-hint")))
+        .clicked()
+    {
+        request.close = true;
+    }
+}
+
+fn paint_retry_chip(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    enabled: bool,
+) -> bool {
+    crate::ui::chip::chip(
+        ui,
+        78.0,
+        None,
+        &locale.tr(crate::i18n::message_id!("contact-retry")),
+        enabled,
+        false,
+    )
+    .clicked()
 }
 
 /// Width the legend may take before it crowds the depth slider and pinned actions.

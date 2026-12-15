@@ -2,12 +2,18 @@
 //! change revokes.
 
 use eframe::egui;
-use occluview_align::FitRejection;
+use glam::Affine3A;
+use occluview_align::{
+    AlignmentInputError, AlignmentSearchResult, DeviationStats, FitRejection, Observability,
+};
 use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
-use super::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
+use super::pose_mutation::{stage_layer_pose, PoseMutation};
+use crate::align::state::FittedAlignment;
 use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
+use crate::i18n::{message_id, MessageId};
 
 fn change_affects_pair(
     moving: Option<SceneMeshId>,
@@ -34,12 +40,12 @@ impl SceneContext<'_> {
             let reason = self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-visibility-changed"));
+                .tr(message_id!("align-status-visibility-changed"));
             self.invalidate_deviation_map(&reason);
         }
     }
 
-    /// Drop the landed fit, rejected pairs, shown map, and jobs when a geometry change touches the current pair.
+    /// Drop the fit, rejected pairs, shown map, and jobs when a geometry change touches the pair.
     pub(in crate::app) fn invalidate_alignment_for_geometry_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -52,7 +58,7 @@ impl SceneContext<'_> {
             let reason = self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-scan-changed"));
+                .tr(message_id!("align-status-scan-changed"));
             self.forget_align_fit(&reason);
         }
     }
@@ -69,6 +75,7 @@ impl SceneContext<'_> {
             // A failed worker ends the fit; operator markings stay.
             self.tools.align.fitted = None;
             self.tools.align.pending_fit = None;
+            self.tools.align.rejected.clear();
             self.tools.align.settings.show_deviation = false;
             if self.tools.align.overlay == AlignOverlay::Map {
                 self.clear_deviation_overlay();
@@ -76,7 +83,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-worker-unavailable")),
+                    .tr(message_id!("align-status-worker-unavailable")),
             );
             // Drop the stopped worker so the next job can spawn a fresh one.
             self.tools.align.worker = None;
@@ -120,23 +127,23 @@ impl SceneContext<'_> {
                     &self
                         .ui
                         .locale
-                        .tr(crate::i18n::message_id!("align-status-aligned-points")),
+                        .tr(message_id!("align-status-aligned-points")),
                 );
                 self.tools.align.rejected = rejected;
                 self.tools.align.status = Some(
                     self.ui
                         .locale
-                        .tr(crate::i18n::message_id!("align-status-aligned")),
+                        .tr(message_id!("align-status-aligned")),
                 );
             }
             AlignOutcome::Candidates(found) => self.apply_best_fit(&found),
             AlignOutcome::InvalidInput(error) => {
                 self.tools.align.pending_fit = None;
                 self.tools.align.fitted = None;
-                let occluview_align::AlignmentInputError::NonFinite { field, index } = error;
+                let AlignmentInputError::NonFinite { field, index } = error;
                 tracing::warn!(?field, index, "alignment input is non-finite");
                 self.tools.align.status = Some(self.ui.locale.tr_with(
-                    crate::i18n::message_id!("align-input-nonfinite"),
+                    message_id!("align-input-nonfinite"),
                     &[
                         ("field", format!("{field:?}").as_str()),
                         ("index", index.to_string().as_str()),
@@ -169,7 +176,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    fn apply_best_fit(&mut self, found: &occluview_align::AlignmentSearchResult) {
+    fn apply_best_fit(&mut self, found: &AlignmentSearchResult) {
         let Some(best) = found.candidates.first() else {
             self.tools.align.pending_fit = None;
             return;
@@ -180,14 +187,14 @@ impl SceneContext<'_> {
         // The commit drops derived claims, so record the fit against the landed pose.
         self.tools.align.fitted =
             self.current_fit_key()
-                .map(|key| crate::align::state::FittedAlignment {
+                .map(|key| FittedAlignment {
                     key,
                     confidence: best.confidence,
                 });
         self.tools.align.status = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-refined")),
+                .tr(message_id!("align-status-refined")),
         );
         if self.tools.contacts.is_open() {
             let ctx = self.ui.repaint_ctx.clone();
@@ -197,13 +204,13 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale and colors when the map is authorized and shown.
-    /// A refused map sets the status that explains it.
+    /// Adopt the measurement's scale and colors when the map is authorized and shown;
+    /// a hidden or unauthorized result returns silently, a refused map sets its status.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
-        stats: occluview_align::DeviationStats,
-        seen: Option<occluview_align::Observability>,
+        stats: DeviationStats,
+        seen: Option<Observability>,
         scale_mm: f64,
     ) {
         // A late result must not resurrect a hidden or unauthorized map.
@@ -215,7 +222,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-measure-dropped")),
+                    .tr(message_id!("align-status-measure-dropped")),
             );
             return;
         }
@@ -226,7 +233,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-no-summary")),
+                    .tr(message_id!("align-status-no-summary")),
             );
             return;
         };
@@ -236,7 +243,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-fail-unobservable")),
+                    .tr(message_id!("align-fail-unobservable")),
             );
             return;
         }
@@ -248,14 +255,14 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-measure-unavailable")),
+                    .tr(message_id!("align-status-measure-unavailable")),
             );
             return;
         }
         self.tools.align.status = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-measured")),
+                .tr(message_id!("align-status-measured")),
         );
     }
 
@@ -273,6 +280,13 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Hide the heatmap, cancel running align jobs, and clear the overlay; the landed fit stays.
+    pub(super) fn hide_align_map(&mut self) {
+        self.tools.align.settings.show_deviation = false;
+        self.abandon_align_jobs();
+        self.clear_deviation_overlay();
+    }
+
     /// Drop the landed fit, shown map, and jobs for `reason`; operator markings stay.
     pub(super) fn invalidate_deviation_map(&mut self, reason: &str) {
         // Cancel work for the previous pose before clearing its map.
@@ -285,7 +299,7 @@ impl SceneContext<'_> {
         }
         self.clear_deviation_overlay();
         self.tools.align.status = Some(self.ui.locale.tr_with(
-            crate::i18n::message_id!("align-status-remeasure"),
+            message_id!("align-status-remeasure"),
             &[("reason", reason)],
         ));
     }
@@ -313,29 +327,29 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-map-elsewhere")),
+                    .tr(message_id!("align-status-map-elsewhere")),
             );
         }
     }
 
     /// Commit the pose as one history step; true also when it already matches.
     /// False when the scene or moving layer is gone, or another edit owns history.
-    pub(super) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
+    pub(super) fn commit_align_affine(&mut self, pose: Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
         };
         let Some(moving_id) = self.tools.align.tool.moving_layer() else {
             return false;
         };
-        let next = match super::pose_mutation::stage_layer_pose(
+        let next = match stage_layer_pose(
             scene.as_ref(),
             &mut self.document.edit_mode,
             moving_id,
             pose,
         ) {
-            super::pose_mutation::PoseMutation::Refused => return false,
-            super::pose_mutation::PoseMutation::Unchanged => return true,
-            super::pose_mutation::PoseMutation::Changed(next) => next,
+            PoseMutation::Refused => return false,
+            PoseMutation::Unchanged => return true,
+            PoseMutation::Changed(next) => next,
         };
         self.set_scene(next, false);
         // An aligned scan is unsaved work; the close guard reads this flag.
@@ -351,47 +365,47 @@ impl SceneContext<'_> {
 }
 
 /// Catalog key and placeholder values for a typed align failure.
-fn align_failure_parts(failure: AlignFailure) -> (crate::i18n::MessageId, String, String) {
+fn align_failure_parts(failure: AlignFailure) -> (MessageId, String, String) {
     match failure {
         AlignFailure::Fit(rejection) => fit_rejection_parts(rejection),
         AlignFailure::FixedSurfaceMissing => (
-            crate::i18n::message_id!("align-fail-no-surface-fixed"),
+            message_id!("align-fail-no-surface-fixed"),
             String::new(),
             String::new(),
         ),
         AlignFailure::MovingSurfaceMissing => (
-            crate::i18n::message_id!("align-fail-no-surface-moving"),
+            message_id!("align-fail-no-surface-moving"),
             String::new(),
             String::new(),
         ),
         AlignFailure::MeasurementUnavailable => (
-            crate::i18n::message_id!("align-fail-recolor"),
+            message_id!("align-fail-recolor"),
             String::new(),
             String::new(),
         ),
         AlignFailure::MeasurementUnobservable => (
-            crate::i18n::message_id!("align-fail-unobservable"),
+            message_id!("align-fail-unobservable"),
             String::new(),
             String::new(),
         ),
     }
 }
 
-fn fit_rejection_parts(rejection: FitRejection) -> (crate::i18n::MessageId, String, String) {
+fn fit_rejection_parts(rejection: FitRejection) -> (MessageId, String, String) {
     let key = match rejection {
         FitRejection::TooManyPairs { .. } => {
-            crate::i18n::message_id!("align-reject-toomany")
+            message_id!("align-reject-toomany")
         }
-        FitRejection::TooFewPairs { .. } => crate::i18n::message_id!("align-reject-toofew"),
-        FitRejection::Unpaired { .. } => crate::i18n::message_id!("align-reject-unpaired"),
+        FitRejection::TooFewPairs { .. } => message_id!("align-reject-toofew"),
+        FitRejection::Unpaired { .. } => message_id!("align-reject-unpaired"),
         FitRejection::Degenerate { .. } => {
-            crate::i18n::message_id!("align-reject-degenerate-plain")
+            message_id!("align-reject-degenerate-plain")
         }
-        FitRejection::UnitMismatch { .. } => crate::i18n::message_id!("align-reject-unit"),
-        FitRejection::Apart { .. } => crate::i18n::message_id!("align-reject-apart"),
-        FitRejection::NonFinite => crate::i18n::message_id!("align-reject-nonfinite"),
+        FitRejection::UnitMismatch { .. } => message_id!("align-reject-unit"),
+        FitRejection::Apart { .. } => message_id!("align-reject-apart"),
+        FitRejection::NonFinite => message_id!("align-reject-nonfinite"),
         FitRejection::Inconsistent { .. } => {
-            crate::i18n::message_id!("align-reject-inconsistent")
+            message_id!("align-reject-inconsistent")
         }
     };
     (key, String::new(), String::new())
@@ -406,169 +420,8 @@ mod authority_tests;
 mod pose_tests;
 
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
-
-    use occluview_align::Rigid;
-
-    #[test]
-    fn typed_failures_resolve_to_their_catalog_keys() {
-        let cases = [
-            (
-                super::AlignFailure::FixedSurfaceMissing,
-                "align-fail-no-surface-fixed",
-            ),
-            (
-                super::AlignFailure::MeasurementUnavailable,
-                "align-fail-recolor",
-            ),
-            (
-                super::AlignFailure::MeasurementUnobservable,
-                "align-fail-unobservable",
-            ),
-            (
-                super::AlignFailure::MovingSurfaceMissing,
-                "align-fail-no-surface-moving",
-            ),
-            (
-                super::AlignFailure::Fit(occluview_align::FitRejection::NonFinite),
-                "align-reject-nonfinite",
-            ),
-        ];
-        for (failure, key) in cases {
-            assert_eq!(super::align_failure_parts(failure).0.as_str(), key);
-        }
-        for (reason, key) in [
-            (
-                occluview_align::FitRejection::TooManyPairs {
-                    have: 129,
-                    max: occluview_align::MAX_PAIRS,
-                },
-                "align-reject-toomany",
-            ),
-            (
-                occluview_align::FitRejection::TooFewPairs { have: 2, need: 3 },
-                "align-reject-toofew",
-            ),
-            (
-                occluview_align::FitRejection::Unpaired {
-                    moving: 4,
-                    fixed: 5,
-                },
-                "align-reject-unpaired",
-            ),
-            (
-                occluview_align::FitRejection::Degenerate {
-                    weak_axes: [false; 3],
-                },
-                "align-reject-degenerate-plain",
-            ),
-            (
-                occluview_align::FitRejection::Degenerate {
-                    weak_axes: [true, false, true],
-                },
-                "align-reject-degenerate-plain",
-            ),
-            (
-                occluview_align::FitRejection::UnitMismatch { ratio: 2.5 },
-                "align-reject-unit",
-            ),
-            (
-                occluview_align::FitRejection::Apart {
-                    separation: 12.0,
-                    allowed: 3.0,
-                },
-                "align-reject-apart",
-            ),
-            (
-                occluview_align::FitRejection::NonFinite,
-                "align-reject-nonfinite",
-            ),
-        ] {
-            assert_eq!(super::fit_rejection_parts(reason).0.as_str(), key);
-        }
-    }
-
-    #[test]
-    fn a_committed_pose_is_applied_undoable_and_unsaved_work() {
-        use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-        use glam::Affine3A;
-
-        let mut app = test_app("commit-align-pose");
-        let mut scene = named_scene("lower", 0.0);
-        let moving_id = push_named_layer(&mut scene, "upper", 5.0);
-        let fixed_id = scene.meshes()[0].id();
-        app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
-        app.workspace.scenes[0].tools.align.tool.arm();
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .imply_pair(&[moving_id, fixed_id]);
-
-        assert!(
-            app.active_context()
-                .expect("live test scene")
-                .current_fit_key()
-                .is_some(),
-            "the fixture names two distinct live layers"
-        );
-        let pose = Rigid::new(glam::DQuat::IDENTITY, glam::DVec3::new(1.5, -2.0, 0.25));
-        assert!(
-            app.active_context()
-                .expect("live test scene")
-                .commit_align_affine(pose.to_affine()),
-            "a fit on a live scene commits"
-        );
-
-        let moved = app.workspace.scenes[0]
-            .document
-            .scene
-            .as_ref()
-            .expect("scene")
-            .meshes()[1]
-            .transform;
-        assert_eq!(moved, pose.to_affine(), "the pose reaches the live scene");
-        assert!(
-            app.workspace.scenes[0].document.has_unsaved_mesh_edits(),
-            "the close guard must see the alignment, or it is lost without asking"
-        );
-
-        app.active_context()
-            .expect("live test scene")
-            .apply_history_navigation_now(false, &egui::Context::default());
-        assert_eq!(
-            app.workspace.scenes[0]
-                .document
-                .scene
-                .as_ref()
-                .expect("scene")
-                .meshes()[1]
-                .transform,
-            Affine3A::IDENTITY,
-            "Ctrl+Z returns the scan to where it was"
-        );
-    }
-
-    #[test]
-    fn change_invalidation_is_scoped_to_the_selected_pair() {
-        use super::change_affects_pair;
-        use occluview_core::{Mesh, SceneMesh};
-
-        let moving = SceneMesh::new(Mesh::empty()).id();
-        let fixed = SceneMesh::new(Mesh::empty()).id();
-        let unrelated = SceneMesh::new(Mesh::empty()).id();
-
-        assert!(change_affects_pair(Some(moving), Some(fixed), &[moving]));
-        assert!(change_affects_pair(Some(moving), Some(fixed), &[fixed]));
-        assert!(!change_affects_pair(
-            Some(moving),
-            Some(fixed),
-            &[unrelated]
-        ));
-        assert!(!change_affects_pair(None, None, &[]));
-    }
-}
+#[path = "results_tests.rs"]
+mod results_tests;
 
 #[cfg(test)]
 #[path = "outcome_tests.rs"]

@@ -2,6 +2,7 @@
 # Build the Debian package for the workspace version.
 # Usage: install/linux/build-deb.sh [--no-build]
 set -euo pipefail
+umask 022
 
 build_release=1
 for arg in "$@"; do
@@ -36,10 +37,14 @@ fi
 
 # Both binaries use the release-unwind profile so the sculpt worker keeps its
 # panic boundary.
-release_profile_dir="release-unwind"
-release_viewer="target/$release_profile_dir/occluview"
-release_cli="target/$release_profile_dir/occluview-cli"
-provenance_file="target/$release_profile_dir/.occluview-build-provenance"
+cargo_target_dir="${CARGO_TARGET_DIR:-target}"
+if [[ "$cargo_target_dir" != /* ]]; then
+  cargo_target_dir="$repo_root/$cargo_target_dir"
+fi
+release_profile_dir="$cargo_target_dir/release-unwind"
+release_viewer="$release_profile_dir/occluview"
+release_cli="$release_profile_dir/occluview-cli"
+provenance_file="$release_profile_dir/.occluview-build-provenance"
 feature_profile=default
 
 source_revision="$(git rev-parse HEAD 2>/dev/null || true)"
@@ -191,7 +196,7 @@ if [[ -z "$release_epoch" ]]; then
   exit 1
 fi
 # Debian expects RFC 2822 in the trailer.
-release_date_rfc="$(date -u -d "@$release_epoch" '+%a, %d %b %Y %H:%M:%S +0000')"
+release_date_rfc="$(LC_ALL=C date -u -d "@$release_epoch" '+%a, %d %b %Y %H:%M:%S +0000')"
 # dpkg-deb stamps the ar header and clamps tar mtimes to this epoch.
 export SOURCE_DATE_EPOCH="$release_epoch"
 
