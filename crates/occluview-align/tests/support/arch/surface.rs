@@ -1,8 +1,8 @@
-//! Analytic dental-arch surfaces with exact derivatives and normals.
+//! Analytic dental-arch surfaces with closed-form partial derivatives and normals.
 
 use glam::DVec3;
 
-use super::super::Rng;
+use crate::support::rng::Rng;
 
 /// Analytic arch parameters. `theta_range` is radians; lengths are millimeters.
 #[derive(Clone, Debug)]

@@ -1,9 +1,9 @@
-//! Independent reference metrics, after Gelfand et al. (2003),
+//! Independent reference metrics and result pose checks, after Gelfand et al. (2003),
 //! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>.
 
-use glam::DVec3;
+use glam::{DMat3, DVec3};
 
-use occluview_align::Rigid;
+use occluview_align::{AlignmentSearchResult, Rigid};
 
 /// Pose error as `[degrees, millimeters]`.
 pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
@@ -17,6 +17,16 @@ pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
             .to_degrees(),
         estimated.translation.distance(truth.translation),
     ]
+}
+
+/// Panics unless the result holds one to five finite proper rigid candidates.
+pub fn assert_well_formed(result: &AlignmentSearchResult) {
+    assert!((1..=5).contains(&result.candidates.len()));
+    for c in &result.candidates {
+        assert!(c.pose.is_finite());
+        assert!((c.pose.rotation.length() - 1.).abs() <= 1e-12);
+        assert!((DMat3::from_quat(c.pose.rotation).determinant() - 1.).abs() <= 1e-10);
+    }
 }
 
 /// Probe error as `[rms, max]` in millimeters; empty input returns zeros.
