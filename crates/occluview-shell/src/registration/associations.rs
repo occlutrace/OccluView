@@ -136,7 +136,7 @@ pub(super) fn register_extension_fallback(
     Ok(())
 }
 
-/// Remove `.ext` fallback values only while the extension still identifies OccluView.
+/// Remove `.ext` default, cutoff, overlay and icon values that still match OccluView.
 pub(super) fn unregister_extension_fallback(
     ext: &str,
     app_path: Option<&HSTRING>,

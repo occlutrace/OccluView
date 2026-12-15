@@ -1,8 +1,11 @@
-use super::{app_exe_path, sibling_path};
 use std::fs;
+
 use windows::core::HSTRING;
 
+use crate::com::sibling_path;
 use crate::registration::test_support::unique_temp_dir;
+
+use super::app_exe_path;
 
 #[test]
 fn sibling_path_returns_none_without_a_directory_separator() {

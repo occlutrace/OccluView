@@ -1,6 +1,7 @@
-use super::*;
 use windows::Win32::Foundation::{SetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_HANDLE};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+
+use super::*;
 
 #[test]
 fn registry_errors_use_the_returned_win32_code() {

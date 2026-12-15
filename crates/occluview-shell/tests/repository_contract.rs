@@ -202,7 +202,10 @@ fn workflow_secrets_and_tokens_stay_in_their_steps() {
     let mut workflows = std::fs::read_dir(&root)
         .expect("the workflow directory is readable")
         .map(|entry| entry.expect("the workflow entry is readable").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "yml" || extension == "yaml")
+        })
         .collect::<Vec<_>>();
     workflows.sort();
     assert!(!workflows.is_empty(), "the repository has workflow files");

@@ -199,3 +199,26 @@ fn fit_view_reports_an_empty_scene() {
     state.scene = occluview_core::Scene::new();
     assert!(!state.fit_view());
 }
+
+#[test]
+fn fit_view_rejects_bounds_whose_framing_overflows() {
+    let mut state =
+        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mesh = occluview_core::Mesh::new(
+        None,
+        vec![
+            occluview_core::Vertex::at(Vec3::new(1.0e30, 0.0, 0.0)),
+            occluview_core::Vertex::at(Vec3::new(-1.0e30, 0.0, 0.0)),
+            occluview_core::Vertex::at(Vec3::new(0.0, 1.0e30, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("large triangle mesh should build");
+    let mut scene = occluview_core::Scene::new();
+    scene.add(occluview_core::SceneMesh::new(mesh));
+    state.scene = scene;
+    let before = state.camera;
+
+    assert!(!state.fit_view());
+    assert_eq!(state.camera, before);
+}

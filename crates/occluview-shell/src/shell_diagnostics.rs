@@ -27,7 +27,7 @@ use occluview_render::RenderError;
 
 use crate::ShellError;
 
-/// Ceiling for the log file, in bytes; a file at the ceiling accepts no further lines until it is deleted.
+/// Diagnostic log size limit in bytes, checked before each append.
 const MAX_DIAGNOSTIC_LOG_BYTES: u64 = 64 * 1024;
 
 /// Events buffered for the writer thread; new events are dropped while it is full.

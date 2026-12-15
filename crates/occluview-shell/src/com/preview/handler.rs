@@ -131,12 +131,12 @@ impl PreviewHandler {
         drop(retired);
     }
 
-    /// Pane size from the stored rectangle, each edge at least one pixel.
+    /// Pane size from the stored rectangle, each edge in `1..=i32::MAX`.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
-            rect.right.abs_diff(rect.left).max(1),
-            rect.bottom.abs_diff(rect.top).max(1),
+            rect.right.abs_diff(rect.left).clamp(1, i32::MAX as u32),
+            rect.bottom.abs_diff(rect.top).clamp(1, i32::MAX as u32),
         )
     }
 
@@ -181,13 +181,9 @@ impl PreviewHandler {
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
                 self.preview_scene.borrow_mut().take();
-                if let Some(byte_len) = self.oversize_stream_len.get() {
-                    oversize_preview_placeholder(width, height, byte_len, theme.canvas_rgba())
-                } else {
-                    centered_preview_placeholder(width, height, theme.canvas_rgba(), |spec| {
-                        occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
-                    })
-                }
+                centered_preview_placeholder(width, height, theme.canvas_rgba(), |spec| {
+                    occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
+                })
             }
         };
         pixels_to_hbitmap(&pixels, width, height)
@@ -273,7 +269,7 @@ impl PreviewHandler {
 
     /// Load the path or staged stream once and install the scene. An over-cap stream
     /// records its length instead; a result installs only while its activation is current.
-    pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
+    fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
         }
