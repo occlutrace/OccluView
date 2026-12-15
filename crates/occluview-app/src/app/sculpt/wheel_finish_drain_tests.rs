@@ -1,5 +1,3 @@
-#![allow(clippy::expect_used)]
-
 use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
 use crate::sculpt::kernel::{BrushMode, BrushRayStep};
@@ -10,7 +8,7 @@ use super::test_support::{
 };
 
 #[test]
-#[allow(
+#[expect(
     clippy::float_cmp,
     reason = "The queued Finish must preserve the exact parameter, and an idle notch selects an exact catalog value."
 )]

@@ -32,7 +32,7 @@ struct CursorAxis {
 
 impl SceneContext<'_> {
     /// Paint one live-surface pose; a miss clears it.
-    pub(in crate::app) fn paint_sculpt_cursor_impl(
+    pub(in crate::app) fn paint_sculpt_cursor(
         &self,
         ui: &egui::Ui,
         viewport_response: &egui::Response,

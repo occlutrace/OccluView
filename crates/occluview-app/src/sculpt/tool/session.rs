@@ -15,7 +15,6 @@ use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
 use super::SculptTip;
 
-/// One prepared brush session over a layer: kernel state, display shadow and transform.
 pub(crate) struct SculptSession {
     pub(crate) layer_id: SceneMeshId,
     /// Topology identity when prepared; a change forces re-preparation.

@@ -441,6 +441,7 @@ fn blend_channel(a: u8, b: u8) -> u8 {
 #[cfg(test)]
 #[path = "kernel_test_api.rs"]
 mod test_api;
+
 #[cfg(test)]
 pub(crate) use self::test_api::{BrushStroke, DabDose};
 
