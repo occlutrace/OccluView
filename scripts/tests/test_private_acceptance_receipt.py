@@ -11,7 +11,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "write-private-acceptance-receipt
 
 
 class PrivateAcceptanceReceiptTests(unittest.TestCase):
-    def run_receipt(self, manifest_text, result_text=None, assets=None, extra_env=None):
+    def run_receipt(self, manifest_text, result_text=None, assets=None, extra_env=None, symlinks=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
@@ -23,6 +23,10 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             path = corpus / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
+        for name, target in (symlinks or {}).items():
+            path = corpus / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(target, path)
         result = root / "result.json"
         if result_text is not None:
             result.write_text(result_text, encoding="utf-8")
@@ -171,6 +175,27 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
                     receipt,
                     "private acceptance manifest has an unsafe asset path; no receipt was written",
                 )
+
+    @unittest.skipUnless(os.name == "posix", "symlinks require POSIX")
+    def test_symlink_asset_is_rejected(self):
+        manifest_text = json.dumps({
+            "schema_version": 1,
+            "cases": [{
+                "id": "case_0123456789ab",
+                "moving": {"file": "linked.stl", "scale_to_mm": 1.0},
+                "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+            }],
+        })
+        completed, receipt = self.run_receipt(
+            manifest_text,
+            assets={"fixed.stl": "b"},
+            symlinks={"linked.stl": "fixed.stl"},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance asset is unavailable or uses a symlink; no receipt was written",
+        )
 
     def test_result_that_is_not_an_object_is_reported(self):
         completed, receipt = self.run_receipt(
