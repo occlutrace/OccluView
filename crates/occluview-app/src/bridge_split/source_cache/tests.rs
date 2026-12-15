@@ -9,7 +9,7 @@ fn lock(cache: &Mutex<BridgeSplitSourceCache>) -> MutexGuard<'_, BridgeSplitSour
     cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-#[expect(clippy::expect_used, reason = "a cache miss here is a test failure")]
+#[expect(clippy::expect_used, reason = "preparation of the fixed fixture must succeed")]
 #[test]
 fn source_cache_reuses_each_prepared_source_across_source_switches() {
     let source = Arc::new(mesh_with_redundant_degenerate_face("A"));
@@ -33,7 +33,7 @@ fn source_cache_reuses_each_prepared_source_across_source_switches() {
     assert!(Arc::ptr_eq(&first, &second));
 }
 
-#[expect(clippy::expect_used, reason = "a cache miss here is a test failure")]
+#[expect(clippy::expect_used, reason = "preparation of the fixed fixture must succeed")]
 #[test]
 fn source_cache_remembers_open_surface_preparation() {
     let source = Arc::new(open_triangle("surface"));
@@ -42,7 +42,7 @@ fn source_cache_remembers_open_surface_preparation() {
 
     BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
         .expect("open surface is eligible for the surface fallback");
-    let cache = cache.lock().expect("cache");
+    let cache = lock(&cache);
     assert!(cache.entries.contains_key(&geometry_id));
     assert!(cache.recency.contains(&geometry_id));
 }

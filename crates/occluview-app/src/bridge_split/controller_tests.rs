@@ -7,15 +7,13 @@ use std::time::Duration;
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, Vertex};
 
+use super::job::{BridgeSplitJobOutput, BridgeSplitWorker};
 use super::state::{next_nonzero_session_id, BridgeSplitGuard};
 use super::test_fixtures::{
     planted_controller, poll_controller_until, poll_controller_until_job_started, sample_entry,
     sample_mesh, sample_pose, sample_result, submit_scene_entry,
 };
-use super::{
-    BridgeSplitController, BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitTarget,
-    BridgeSplitWorker,
-};
+use super::{BridgeSplitController, BridgeSplitMode, BridgeSplitTarget};
 
 #[test]
 fn submits_share_snapshot_until_direct_restart_replaces_it() {

@@ -5,8 +5,6 @@ mod source_cache;
 mod state;
 
 pub(crate) use controller::BridgeSplitController;
-#[cfg(test)]
-use job::{BridgeSplitJobInput, BridgeSplitJobOutput, BridgeSplitWorker};
 pub(crate) use scene_apply::apply_preview_to_scene;
 pub(crate) use state::{
     BridgeSplitMode, BridgeSplitPose, BridgeSplitSession, BridgeSplitTarget, BridgeSplitToolError,

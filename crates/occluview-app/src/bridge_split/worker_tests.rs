@@ -4,14 +4,12 @@ use std::time::Duration;
 
 use occluview_mesh_edit::BridgeSplitError;
 
+use super::job::BridgeSplitWorker;
 use super::test_fixtures::{
     poll_controller_until, poll_worker_until, sample_entry, sample_input, sample_pose,
     sample_result, sample_target,
 };
-use super::{
-    BridgeSplitController, BridgeSplitMode, BridgeSplitTarget, BridgeSplitToolError,
-    BridgeSplitWorker,
-};
+use super::{BridgeSplitController, BridgeSplitMode, BridgeSplitTarget, BridgeSplitToolError};
 
 #[test]
 fn worker_failure_becomes_typed_tool_failure() {
