@@ -263,7 +263,8 @@ pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     out
 }
 
-/// Per-vertex mask in the `Soup` polarity: zero includes, nonzero excludes.
+/// Per-vertex mask in the `Soup` polarity: zero includes, nonzero excludes. Vertices
+/// of any triangle whose region tag is in `regions` are included; every other vertex is excluded.
 pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     let mut mask = vec![1; mesh.positions.len() / 3];
     for (t, r) in mesh
@@ -312,7 +313,8 @@ pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> Synth
     out
 }
 
-/// Replace the requested area with a disconnected unrelated patch.
+/// Replace `fraction` of the total area with a disconnected plane patch tagged
+/// region 5, centered above vertex 0 with `seed` choosing its height along +z.
 pub fn outliers(mesh: &SyntheticMesh, fraction: f64, seed: u64) -> SyntheticMesh {
     let mut out = crop_by_area(mesh, 1. - fraction, CropWindow::Centered);
     let wanted = mesh.area() - out.area();
@@ -345,7 +347,7 @@ pub fn outer_extent(shell: &SyntheticMesh, gum_area: f64) -> SyntheticMesh {
     out
 }
 
-/// Identical analytic surfaces at two triangle densities.
+/// Identical analytic surfaces at two triangle densities; returns `[sparse, dense]` with `spec.grid` and `spec.remesh_offset` replaced for each mesh.
 pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     let sparse = arch::ArchSpec {
         grid: [32, 8],
