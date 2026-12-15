@@ -5,8 +5,10 @@
 #![allow(clippy::cast_possible_truncation)] // asset coordinates are narrowed to f32
 #[path = "private_acceptance/case.rs"]
 mod case;
+
 #[path = "private_acceptance/manifest.rs"]
 mod manifest;
+
 #[path = "private_acceptance/receipt.rs"]
 mod receipt;
 
@@ -270,7 +272,7 @@ fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
         "insufficient_support",
     ));
 
-    // With the rival capped at `Ambiguous`, every candidate meets the ceiling.
+    // With the rival capped at `Ambiguous`, every candidate meets the ceiling; the required reason still applies to the selected candidate only.
     result.candidates[1].confidence = Confidence::Ambiguous;
     assert!(!not_verified_candidates_pass(
         &result,
@@ -455,11 +457,67 @@ fn manifest_validation_rejects_an_out_of_range_overlap_bound() {
 }
 
 #[test]
+fn reference_roi_region_policy_is_rejected() {
+    assert!(serde_json::from_str::<RegionSpec>("\"reference_roi\"").is_err());
+    assert!(serde_json::from_str::<RegionSpec>("\"all_eligible\"").is_ok());
+}
+
+#[test]
 #[should_panic(expected = "maximum RMS bound must be finite and nonnegative")]
 fn manifest_validation_rejects_a_negative_rms_bound() {
     let mut case = valid_pose_case("case_0123456789ab");
     if let Expectation::Pose { quality, .. } = &mut case.expectation {
         quality.maximum_rms_mm = -0.5;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "maximum p95 bound must be finite and nonnegative")]
+fn manifest_validation_rejects_a_negative_p95_bound() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose { quality, .. } = &mut case.expectation {
+        quality.maximum_p95_mm = -0.5;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "rotation tolerance must be finite and nonnegative")]
+fn manifest_validation_rejects_a_negative_rotation_tolerance() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose {
+        transform_tolerance, ..
+    } = &mut case.expectation
+    {
+        transform_tolerance.rotation_deg = -1.0;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "translation tolerance must be finite and nonnegative")]
+fn manifest_validation_rejects_a_negative_translation_tolerance() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose {
+        transform_tolerance, ..
+    } = &mut case.expectation
+    {
+        transform_tolerance.translation_mm = -1.0;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "control landmark bound must be finite and nonnegative")]
+fn manifest_validation_rejects_a_negative_landmark_error_bound() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose {
+        maximum_control_landmark_error_mm,
+        ..
+    } = &mut case.expectation
+    {
+        *maximum_control_landmark_error_mm = -1.0;
     }
     validate_manifest(&manifest_with(vec![case]));
 }

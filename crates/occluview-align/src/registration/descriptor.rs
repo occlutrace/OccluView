@@ -179,7 +179,7 @@ pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<De
 #[cfg(test)]
 mod tests {
     #![allow(clippy::cast_precision_loss)]
-    use glam::DQuat;
+    use glam::{DQuat, DVec3};
 
     use super::super::cloud::CloudBuilder;
     use super::*;
@@ -221,6 +221,19 @@ mod tests {
         for (a, b) in here.iter().zip(back) {
             assert!((a - b).abs() < 1e-9, "{a} {b}");
         }
+    }
+
+    #[test]
+    fn pair_angles_refuse_coincident_points_or_a_parallel_normal() {
+        assert!(pair_angles(DVec3::ZERO, DVec3::Z, DVec3::ZERO, DVec3::Z).is_none());
+        assert!(pair_angles(DVec3::ZERO, DVec3::Z, DVec3::Z, DVec3::Z).is_none());
+        assert!(pair_angles(
+            DVec3::ZERO,
+            DVec3::new(f64::NAN, 0., 1.),
+            DVec3::X,
+            DVec3::Z
+        )
+        .is_none());
     }
 
     #[test]

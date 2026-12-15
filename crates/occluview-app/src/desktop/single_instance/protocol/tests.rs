@@ -379,3 +379,42 @@ fn windows_native_paths_round_trip_unpaired_utf16_units() {
         original_units
     );
 }
+
+#[test]
+fn envelope_header_path_count_over_limit_is_rejected() {
+    let path_count = u16::try_from(MAX_REQUEST_PATHS + 1);
+    assert!(path_count.is_ok(), "the path limit must fit a u16 header field");
+    let Ok(path_count) = path_count else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_PATHS_ONLY.to_le_bytes());
+    payload.extend_from_slice(&path_count.to_le_bytes());
+    payload.extend_from_slice(&0_u32.to_le_bytes());
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "a header above the path limit must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(error.to_string().contains("max is"), "unexpected error: {error:?}");
+}
+
+#[test]
+fn envelope_path_length_past_the_payload_end_is_rejected() {
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_PATHS_ONLY.to_le_bytes());
+    payload.extend_from_slice(&1_u16.to_le_bytes());
+    payload.extend_from_slice(&4_u32.to_le_bytes());
+    payload.extend_from_slice(&5_u32.to_le_bytes());
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "a path past the payload end must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("truncated inside path payload"),
+        "unexpected error: {error:?}"
+    );
+}

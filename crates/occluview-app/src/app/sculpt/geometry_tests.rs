@@ -224,6 +224,76 @@ fn sculpt_face_normal_rejects_a_hit_past_the_last_triangle() -> anyhow::Result<(
 }
 
 #[test]
+fn sculpt_face_normal_rejects_a_stale_layer_id() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )?;
+    let mut scene = Scene::new();
+    let first = scene.add(SceneMesh::new(mesh.clone()));
+    let second = scene.add(SceneMesh::new(mesh));
+    let stale_id = scene.meshes()[second].id();
+    let camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        target: Vec3::ZERO,
+        distance: 10.0,
+        ..Camera::default()
+    };
+    let hit = ScenePickHit {
+        layer_index: first,
+        layer_id: stale_id,
+        triangle_index: 0,
+        point: Vec3::ZERO,
+        distance: 10.0,
+    };
+
+    assert!(sculpt_face_normal(&scene, &hit, &camera, None).is_none());
+    Ok(())
+}
+
+#[test]
+fn sculpt_face_normal_accepts_a_small_uniform_scale() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )?;
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[index].id();
+    scene.meshes_mut()[index].transform = Affine3A::from_scale(Vec3::splat(0.001));
+    let camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        target: Vec3::ZERO,
+        distance: 10.0,
+        ..Camera::default()
+    };
+    let hit = ScenePickHit {
+        layer_index: index,
+        layer_id,
+        triangle_index: 0,
+        point: Vec3::ZERO,
+        distance: 10.0,
+    };
+
+    let normal = sculpt_face_normal(&scene, &hit, &camera, Some(Vec3::NEG_Z))
+        .ok_or_else(|| anyhow::anyhow!("a small uniform scale still has a normal"))?;
+    assert!(normal.z > 0.9);
+    Ok(())
+}
+
+#[test]
 fn orient_tool_axis_aligns_y_with_the_projected_request() {
     let oriented = orient_tool_axis(Quat::IDENTITY, Vec3::Z, Vec3::X + Vec3::Z);
     let axis = oriented * Vec3::Y;
@@ -241,4 +311,11 @@ fn orient_tool_axis_returns_base_for_a_degenerate_request() {
 fn orient_tool_axis_returns_base_for_a_zero_normal() {
     let base = Quat::from_rotation_z(0.25);
     assert_eq!(orient_tool_axis(base, Vec3::ZERO, Vec3::NEG_Y), base);
+}
+
+#[test]
+fn orient_tool_axis_normalizes_a_non_unit_surface_normal() {
+    let oriented = orient_tool_axis(Quat::IDENTITY, Vec3::Z * 2.0, Vec3::X);
+    let axis = oriented * Vec3::Y;
+    assert!((axis - Vec3::X).length() < 1e-4);
 }

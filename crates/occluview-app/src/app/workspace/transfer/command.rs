@@ -95,7 +95,7 @@ impl OccluViewApp {
         };
 
         if self.loader.has_work_for(destination_key) {
-            self.remove_uncommitted_destination(auto_created.as_ref(), destination_key);
+            self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
             return Err(self
                 .ui
                 .locale
@@ -108,7 +108,7 @@ impl OccluViewApp {
             .iter()
             .any(|scene| scene.key == destination_key)
         {
-            self.remove_uncommitted_destination(auto_created.as_ref(), destination_key);
+            self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
             return Err(self
                 .ui
                 .locale
@@ -116,7 +116,7 @@ impl OccluViewApp {
         }
 
         if let Err(error) = self.ensure_transfer_ready(destination_key) {
-            self.remove_uncommitted_destination(auto_created.as_ref(), destination_key);
+            self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
             return Err(error);
         }
 
@@ -129,7 +129,7 @@ impl OccluViewApp {
         }) {
             Ok(record) => record,
             Err(error) => {
-                self.remove_uncommitted_destination(auto_created.as_ref(), destination_key);
+                self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
                 return Err(error);
             }
         };
@@ -143,7 +143,7 @@ impl OccluViewApp {
         let history_id = match prepare_result {
             Ok(id) => id,
             Err(error) => {
-                self.remove_uncommitted_destination(auto_created.as_ref(), destination_key);
+                self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
                 return Err(history_error_text(error, &self.ui.locale));
             }
         };
@@ -154,7 +154,7 @@ impl OccluViewApp {
                 .history
                 .borrow_mut()
                 .discard_pending(history_id);
-            self.remove_uncommitted_destination(auto_created.as_ref(), destination_key);
+            self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
             return Err(error);
         }
 
@@ -177,7 +177,7 @@ impl OccluViewApp {
                 .borrow_mut()
                 .discard_pending(history_id);
             if let Some(auto) = record.auto_created_destination.as_ref() {
-                self.remove_uncommitted_destination(Some(auto), record.destination);
+                self.remove_auto_created_destination(Some(auto), record.destination);
             }
             let _ = self.activate_scene(record.active_scene_before);
             return Err(format!(
@@ -312,17 +312,8 @@ impl OccluViewApp {
                     .locale
                     .tr(crate::i18n::message_id!("workspace-stale-target"))
             })?;
-        match self.workspace.input.request_activation(target) {
-            crate::app::workspace::input::ActivationResult::DeferredUntilInputIdle
-            | crate::app::workspace::input::ActivationResult::IgnoredWhileInputFenced => {
-                Err(self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("workspace-wait-gesture")))
-            }
-            crate::app::workspace::input::ActivationResult::Activated
-            | crate::app::workspace::input::ActivationResult::Unchanged => Ok(()),
-        }
+        let _ = self.workspace.input.request_activation(target);
+        Ok(())
     }
 
     fn scene_name(&self, key: SceneKey) -> Option<String> {
@@ -333,7 +324,7 @@ impl OccluViewApp {
             .map(|scene| scene.name.clone())
     }
 
-    fn remove_uncommitted_destination(
+    pub(super) fn remove_auto_created_destination(
         &mut self,
         auto: Option<&AutoCreatedDestination>,
         destination: SceneKey,

@@ -1,28 +1,37 @@
 //! One selection action applied to every layer with a visible face selection as
 //! a single undo step; a refused or failed plan leaves the scene unchanged.
 
-use super::super::{
-    EditModeCommand, EditModeController, LayerContextAction, LayerContextApply, Scene,
+use std::sync::Arc;
+
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
+use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection, MeshEditReport};
+
+use crate::edit_mode::{EditModeCommand, EditModeController};
+use crate::layer_actions::{
+    clone_layer_with_mesh, next_layer_tint, LayerContextAction, LayerContextApply,
 };
-use super::selection_ops::run_face_edit;
+
 use super::cut_separate::{
     cut_selection_meshes, split_selection_into_meshes, MAX_SEPARATE_COMPONENTS,
 };
+use super::selection_ops::run_face_edit;
 use super::structural_apply;
 use super::whole_mesh::{
     close_holes_changes_content, close_holes_in_mesh, edit_command_for_layer_action,
 };
-use occluview_core::{CoreError, Mesh, SceneMeshId};
-use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection, MeshEditReport};
-use std::sync::Arc;
 
+/// Outcome of one selection batch: the change flags, optional refusal, Close Holes
+/// reports, source layers edited in place, and removed layer count.
 #[derive(Debug)]
 pub(crate) struct SelectionBatchOutcome {
     pub(crate) apply: LayerContextApply,
     pub(super) refusal: Option<SelectionBatchRefusal>,
+    /// Close Holes report per targeted layer.
     pub(super) holes: Vec<(SceneMeshId, MeshEditReport)>,
-    /// Layers whose mesh changed and that are still in the scene.
-    pub(crate) changed_layers: Vec<SceneMeshId>,
+    /// Source layers whose mesh changed in place and that are still in the scene;
+    /// layers spawned by Cut or Separate are not listed.
+    pub(in crate::app) changed_layers: Vec<SceneMeshId>,
+    /// Number of layers removed by the plan.
     pub(super) removed_layers: usize,
 }
 
@@ -98,9 +107,8 @@ impl PlannedEdit {
     }
 }
 
-/// Apply one selection operation to every visible, selected layer, all or nothing.
 #[cfg(test)]
-pub(crate) fn apply_visible_selected_face_mesh_edit_action_for_test(
+pub(in crate::app) fn apply_visible_selected_face_mesh_edit_action_for_test(
     scene: &mut Scene,
     edit_mode: &mut EditModeController,
     action: LayerContextAction,
@@ -108,6 +116,8 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_for_test(
     apply_visible_selected_face_mesh_edit_action_with_limit(scene, edit_mode, action, None)
 }
 
+/// Apply one selection operation to every visible, selected layer, all or nothing.
+/// `close_holes_limit_mm` caps the rim perimeter only for `CloseHoles`.
 pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
     scene: &mut Scene,
     edit_mode: &mut EditModeController,
@@ -173,7 +183,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
 }
 
 fn plan_layer_edit(
-    source: &occluview_core::SceneMesh,
+    source: &SceneMesh,
     selection: &FaceSelection,
     action: LayerContextAction,
 ) -> Result<Result<PlannedEdit, SelectionBatchRefusal>, CoreError> {
@@ -271,7 +281,7 @@ fn commit_selection_plan(
         scene
             .meshes()
             .iter()
-            .map(occluview_core::SceneMesh::id)
+            .map(SceneMesh::id)
             .find(|id| stays(*id))
     };
     let changed_layers = planned
@@ -389,8 +399,8 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
             scene.meshes_mut()[index].mesh = Arc::new(remainder);
             scene.insert(
                 index + 1,
-                crate::layer_actions::clone_layer_with_mesh(&source, extracted)
-                    .with_tint(crate::layer_actions::next_layer_tint(source.tint)),
+                clone_layer_with_mesh(&source, extracted)
+                    .with_tint(next_layer_tint(source.tint)),
             );
         }
         PlannedEdit::Separate {
@@ -401,10 +411,10 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
             scene.meshes_mut()[index].mesh = Arc::new(remainder);
             let mut part_tint = source.tint;
             for (offset, mesh) in components.into_iter().enumerate() {
-                part_tint = crate::layer_actions::next_layer_tint(part_tint);
+                part_tint = next_layer_tint(part_tint);
                 scene.insert(
                     index + 1 + offset,
-                    crate::layer_actions::clone_layer_with_mesh(&source, mesh)
+                    clone_layer_with_mesh(&source, mesh)
                         .with_tint(part_tint),
                 );
             }

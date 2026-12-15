@@ -17,7 +17,6 @@ pub(super) fn dropped_paths(ctx: &egui::Context) -> Vec<PathBuf> {
 }
 
 impl OccluViewApp {
-    /// Queue dropped paths; route directly when only one scene is open.
     pub(super) fn collect_native_drops(&mut self, ctx: &egui::Context) {
         let paths = dropped_paths(ctx);
         if paths.is_empty() {
@@ -28,10 +27,7 @@ impl OccluViewApp {
         } else {
             self.workspace.pending_drop = Some(paths);
         }
-        if self.workspace.scenes.len() == 1 {
-            let key = self.workspace.scenes[0].key;
-            self.enqueue_drop(key);
-        }
+        self.enqueue_single_scene_drop();
     }
 
     /// Move queued paths into the scene at `key`; the paths are discarded when that scene is gone.
@@ -44,14 +40,18 @@ impl OccluViewApp {
         }
     }
 
+    fn enqueue_single_scene_drop(&mut self) -> bool {
+        if self.workspace.scenes.len() != 1 {
+            return false;
+        }
+        let key = self.workspace.scenes[0].key;
+        self.enqueue_drop(key);
+        true
+    }
+
     pub(super) fn show_workspace_dialogs(&mut self, ctx: &egui::Context) {
-        if self.workspace.pending_drop.is_some() {
-            if self.workspace.scenes.len() == 1 {
-                let key = self.workspace.scenes[0].key;
-                self.enqueue_drop(key);
-            } else {
-                self.show_drop_target_dialog(ctx);
-            }
+        if self.workspace.pending_drop.is_some() && !self.enqueue_single_scene_drop() {
+            self.show_drop_target_dialog(ctx);
         }
         self.ui.workspace_modal_open = self.workspace.pending_drop_dialog();
     }

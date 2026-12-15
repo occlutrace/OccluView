@@ -595,7 +595,7 @@ fn to_bridge_pose(
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;
-    use crate::app::align::drag::AlignDrag;
+    use crate::align::state::AlignDrag;
     use crate::app::app_test_support::{named_scene, test_app};
     use crate::cut::cut_manipulator::DiscPose;
     use glam::{Affine3A, Vec3};

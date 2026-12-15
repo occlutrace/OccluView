@@ -8,8 +8,9 @@ use occluview_render::GpuMeshUniform;
 /// hides the scan texture; a paint overlay mixes the layer's vertex colors over
 /// the base color by alpha, with the visibility flags of a plain layer.
 pub(super) fn scene_mesh_uniform(entry: &SceneMesh) -> GpuMeshUniform {
-    let measured = entry.overlay_kind() == Some(OverlayKind::Measured);
-    let paint = entry.overlay_kind() == Some(OverlayKind::Paint);
+    let overlay = entry.overlay_kind();
+    let measured = overlay == Some(OverlayKind::Measured);
+    let paint = overlay == Some(OverlayKind::Paint);
     GpuMeshUniform {
         model: Mat4::from(entry.transform).to_cols_array(),
         tint: entry.tint,
@@ -27,6 +28,8 @@ pub(super) fn scene_mesh_uniform(entry: &SceneMesh) -> GpuMeshUniform {
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, clippy::float_cmp)]
+
+    use std::sync::Arc;
 
     use glam::Vec3;
     use occluview_core::{Mesh, Vertex};
@@ -55,10 +58,10 @@ mod tests {
         assert_eq!(plain.overlay_paint, 0);
         assert_eq!(plain.show_vertex_colors, 0);
 
-        let colors = std::sync::Arc::new(vec![[0u8, 0, 0, 255]; 3]);
+        let colors = Arc::new(vec![[0u8, 0, 0, 255]; 3]);
         let measured = entry
             .clone()
-            .with_overlay(OverlayKind::Measured, Some(std::sync::Arc::clone(&colors)));
+            .with_overlay(OverlayKind::Measured, Some(Arc::clone(&colors)));
         let mapped = scene_mesh_uniform(&measured);
         assert_eq!(mapped.measured_map, 1, "a deviation map must draw unlit");
         assert_eq!(mapped.overlay_paint, 0);
@@ -69,7 +72,7 @@ mod tests {
         textured.show_vertex_colors = true;
         let textured = textured.with_overlay(
             OverlayKind::Measured,
-            Some(std::sync::Arc::clone(&colors)),
+            Some(Arc::clone(&colors)),
         );
         let textured_mapped = scene_mesh_uniform(&textured);
         assert_eq!(

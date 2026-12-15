@@ -13,11 +13,10 @@ use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::{PreparedSceneTopology, SculptFaceUpdate, SculptTopologyDelta};
 
-use super::*;
-use super::test_api::{dab, ray_step};
 use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
 use crate::sculpt::kernel::BrushSession;
 use crate::sculpt::tool::mean_uniform_scale;
+use super::*;
 
 fn session_for(mesh: &Mesh) -> SculptSession {
     let entry = SceneMesh::new(mesh.clone());
@@ -79,6 +78,32 @@ fn ridge_stroke() -> BrushStroke {
         radius_mm: 3.5,
         strength: 1.0,
         view_dir: [0.0, 0.0, -1.0],
+    }
+}
+
+fn dab() -> BrushStroke {
+    BrushStroke {
+        center: [0.0, 0.0, 0.0],
+        radius_mm: 2.0,
+        strength: 1.0,
+        view_dir: [0.0, 0.0, -1.0],
+    }
+}
+
+fn ray_step(x: f32, mode: BrushMode, radius_mm: f32, dose: DabDose) -> BrushRayStep {
+    BrushRayStep {
+        origin: [x, 0.0, 5.0],
+        direction: [0.0, 0.0, -1.0],
+        near_mm: 0.0,
+        far_mm: 10.0,
+        clip_plane: None,
+        radius_mm,
+        strength: 0.5,
+        mode,
+        tip: SculptTip::Ball,
+        axis: None,
+        hold: dose.hold,
+        preserve_skirt: false,
     }
 }
 

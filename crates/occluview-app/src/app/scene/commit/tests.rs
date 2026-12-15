@@ -1,9 +1,12 @@
 #![allow(clippy::expect_used)]
 
+use std::sync::Arc;
+
 use glam::Vec3;
 use occluview_core::{Mesh, SceneMesh, Vertex};
 
 use super::*;
+use crate::app::app_test_support::test_app;
 
 fn vertex(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
@@ -34,10 +37,10 @@ fn a_layer_restored_by_history_keeps_its_source_path() {
     let both = scene_with_layers([lower, upper.clone()]);
     let only_upper = scene_with_layers([upper]);
     let paths = vec![PathBuf::from("lower.stl"), PathBuf::from("upper.stl")];
-    let mut app = crate::app::app_test_support::test_app("departed-layer-path");
+    let mut app = test_app("departed-layer-path");
     let ctx = egui::Context::default();
     let mut context = app.active_context().expect("live test scene");
-    context.document.scene = Some(std::sync::Arc::new(both.clone()));
+    context.document.scene = Some(Arc::new(both.clone()));
     context.document.current_paths.clone_from(&paths);
 
     context.commit_structural_scene(Some(&both), only_upper.clone(), &ctx);
@@ -56,10 +59,10 @@ fn a_structural_commit_drops_unsaved_edits_of_removed_layers() {
     let removed_id = removed.id();
     let scene = scene_with_layers([kept.clone(), removed]);
     let draft = scene_with_layers([kept]);
-    let mut app = crate::app::app_test_support::test_app("unsaved-edit-retention");
+    let mut app = test_app("unsaved-edit-retention");
     let ctx = egui::Context::default();
     let mut context = app.active_context().expect("live test scene");
-    context.document.scene = Some(std::sync::Arc::new(scene.clone()));
+    context.document.scene = Some(Arc::new(scene.clone()));
     context.document.current_paths = vec![PathBuf::new(); scene.meshes().len()];
     context
         .document
@@ -196,10 +199,10 @@ fn committing_an_empty_draft_clears_the_scene_and_its_paths() {
     let layer = named_layer("Lower");
     let layer_id = layer.id();
     let scene = scene_with_layers([layer]);
-    let mut app = crate::app::app_test_support::test_app("empty-structural-commit");
+    let mut app = test_app("empty-structural-commit");
     let ctx = egui::Context::default();
     let mut context = app.active_context().expect("live test scene");
-    context.document.scene = Some(std::sync::Arc::new(scene.clone()));
+    context.document.scene = Some(Arc::new(scene.clone()));
     context.document.current_paths = vec![PathBuf::from("/cases/lower.stl")];
     context
         .document
@@ -226,7 +229,7 @@ fn committing_an_empty_draft_clears_the_scene_and_its_paths() {
 fn a_structural_commit_without_a_previous_scene_starts_with_blank_paths() {
     let layer = named_layer("Lower");
     let scene = scene_with_layers([layer]);
-    let mut app = crate::app::app_test_support::test_app("first-structural-commit");
+    let mut app = test_app("first-structural-commit");
     let ctx = egui::Context::default();
     let mut context = app.active_context().expect("live test scene");
     context.document.current_paths = vec![PathBuf::from("/cases/stale.stl")];

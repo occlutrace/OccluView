@@ -35,8 +35,6 @@ def git(cwd, *arguments):
 class WorktreeSnapshotTests(unittest.TestCase):
     def run_snapshot(self, cwd, git_dir=None):
         environment = base_environment()
-        environment["GIT_CONFIG_GLOBAL"] = os.devnull
-        environment["GIT_CONFIG_SYSTEM"] = os.devnull
         if git_dir is not None:
             environment["GIT_DIR"] = str(git_dir)
         completed = subprocess.run(

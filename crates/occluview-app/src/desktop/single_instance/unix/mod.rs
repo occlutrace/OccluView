@@ -1,5 +1,6 @@
 use std::io::{Read, Write};
 use std::net::Shutdown;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -17,6 +18,11 @@ use super::{OpenRequest, SingleInstance};
 
 const SOCKET_NAME: &str = "open-requests.sock";
 const LOCK_FILE_NAME: &str = "single-instance.lock";
+
+/// Timeout for one socket read, so a peer that sends nothing times out.
+const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
+/// Timeout for one socket write to a peer.
+const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(super) fn acquire() -> Result<SingleInstance> {
     let lock_path = lock_file_path().context("locating single-instance lock file")?;
@@ -65,13 +71,15 @@ pub(super) fn send_socket_open_request(request: &OpenRequest) -> Result<()> {
     Ok(())
 }
 
+/// `Unavailable` falls back to the disk queue; `Unconfirmed` may already be queued.
 pub(super) enum NativeSocketOutcome {
     Accepted,
     Unavailable,
     Unconfirmed,
 }
 
-/// Probe support, send the request, then require an acknowledgement.
+/// Probe support, send the request, then require an acknowledgment; `Unavailable`
+/// when no socket answers, `Unconfirmed` when the write or acknowledgment fails.
 pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOutcome {
     let Some(path) = socket_path() else {
         return NativeSocketOutcome::Unavailable;
@@ -80,15 +88,9 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
         return NativeSocketOutcome::Unavailable;
     }
 
-    let mut stream = match UnixStream::connect(&path) {
-        Ok(stream) => stream,
-        Err(_) => return NativeSocketOutcome::Unavailable,
-    };
-    if stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT)).is_err()
-        || stream.set_write_timeout(Some(SOCKET_WRITE_TIMEOUT)).is_err()
-    {
+    let Some(mut stream) = connect_socket(&path) else {
         return NativeSocketOutcome::Unavailable;
-    }
+    };
     if stream.write_all(payload).is_err() || stream.shutdown(Shutdown::Write).is_err() {
         return NativeSocketOutcome::Unconfirmed;
     }
@@ -100,17 +102,18 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
     }
 }
 
+fn connect_socket(path: &Path) -> Option<UnixStream> {
+    let stream = UnixStream::connect(path).ok()?;
+    stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT)).ok()?;
+    stream.set_write_timeout(Some(SOCKET_WRITE_TIMEOUT)).ok()?;
+    Some(stream)
+}
+
 fn probe_socket(path: &Path) -> bool {
-    let Ok(mut stream) = UnixStream::connect(path) else {
+    let Some(mut stream) = connect_socket(path) else {
         return false;
     };
-    if stream
-        .set_read_timeout(Some(SOCKET_READ_TIMEOUT))
-        .is_err()
-        || stream
-            .set_write_timeout(Some(SOCKET_WRITE_TIMEOUT))
-            .is_err()
-        || stream.write_all(&CAPABILITY_PROBE).is_err()
+    if stream.write_all(&CAPABILITY_PROBE).is_err()
         || stream.shutdown(Shutdown::Write).is_err()
     {
         return false;
@@ -173,17 +176,19 @@ fn bind_socket_listener() -> std::io::Result<UnixListener> {
     let path = socket_path().ok_or_else(|| {
         std::io::Error::new(std::io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is not set")
     })?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let _ = std::fs::remove_file(&path);
-    UnixListener::bind(path)
+    bind_listener_at(&path)
 }
 
-/// Timeout for one socket read, so a peer that sends nothing times out.
-const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
-/// Timeout for one socket write to a peer.
-const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+fn bind_listener_at(path: &Path) -> std::io::Result<UnixListener> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))?;
+    }
+    let _ = std::fs::remove_file(path);
+    let listener = UnixListener::bind(path)?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    Ok(listener)
+}
 
 fn handle_socket_open_request(
     mut stream: UnixStream,

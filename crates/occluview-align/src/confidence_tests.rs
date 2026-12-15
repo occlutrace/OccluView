@@ -330,3 +330,18 @@ fn exact_verification_cutoffs_still_verify() {
     classify(&mut candidate);
     assert_eq!(candidate.confidence, Confidence::Verified);
 }
+
+#[test]
+fn exact_support_cutoffs_still_reach_probable() {
+    let mut candidate = clause_fixture();
+    candidate.evidence.overlap_smaller = Metric::Measured(0.20);
+    candidate.evidence.common_area_mm2 = Metric::Measured(25.);
+    candidate.evidence.effective_cells = Metric::Measured(64);
+    candidate.evidence.euclidean_mm = Metric::Measured(ResidualSummary {
+        median: 0.15,
+        rms: 0.25,
+        p95: 0.50,
+    });
+    classify(&mut candidate);
+    assert_eq!(candidate.confidence, Confidence::Probable);
+}

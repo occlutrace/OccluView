@@ -13,7 +13,7 @@ use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_render::ContactFieldTexels;
 
 use crate::app::OccluViewApp;
-use crate::app::align::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::app::workspace::id::SceneKey;
 use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};

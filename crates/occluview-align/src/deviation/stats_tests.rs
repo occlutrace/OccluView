@@ -1,5 +1,4 @@
 //! Deviation statistics tests.
-#![allow(clippy::expect_used)]
 
 use occluview_geometry::surface::Soup;
 

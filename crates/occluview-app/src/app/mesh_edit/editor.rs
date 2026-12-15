@@ -3,6 +3,8 @@
 
 use eframe::egui;
 
+use occluview_core::SceneMesh;
+
 use crate::app::app_layer_edits::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
     apply_visible_selected_face_mesh_edit_action_with_limit, selection_batch_status,
@@ -12,6 +14,7 @@ use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::workspace::commands::WorkspaceCommand;
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
 use crate::app::SceneContext;
+use crate::i18n::{message_id, MessageId};
 use crate::layer_actions::LayerContextAction;
 use crate::mesh_editor::overlay::{self, MeshEditorAction};
 
@@ -60,7 +63,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("sculpt-finishing")),
+                    .tr(message_id!("sculpt-finishing")),
             );
             ctx.request_repaint();
             return;
@@ -77,7 +80,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("edit-select-faces-first")),
+                    .tr(message_id!("edit-select-faces-first")),
             );
             ctx.request_repaint();
             return;
@@ -85,7 +88,7 @@ impl SceneContext<'_> {
         let ids_before = scene
             .meshes()
             .iter()
-            .map(occluview_core::SceneMesh::id)
+            .map(SceneMesh::id)
             .collect::<Vec<_>>();
         let mut draft = scene.as_ref().clone();
         let close_holes_limit_mm = (layer_action == LayerContextAction::CloseHoles)
@@ -107,7 +110,7 @@ impl SceneContext<'_> {
             let spawned = draft
                 .meshes()
                 .iter()
-                .map(occluview_core::SceneMesh::id)
+                .map(SceneMesh::id)
                 .filter(|id| !ids_before.contains(id))
                 .collect::<Vec<_>>();
             self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);
@@ -136,7 +139,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
     ) {
         let summary = self.ui.locale.tr_with(
-            crate::i18n::message_id!("edit-apply-failed-summary"),
+            message_id!("edit-apply-failed-summary"),
             &[("detail", &error.to_string())],
         );
         self.scene_ui.status_message = Some(summary.clone());
@@ -144,7 +147,7 @@ impl SceneContext<'_> {
             title: self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("edit-apply-failed-title")),
+                .tr(message_id!("edit-apply-failed-title")),
             summary,
             details: format!("Multi-layer selection edit failed\n\nError:\n{error:#}"),
             action: AppErrorAction::None,
@@ -157,8 +160,8 @@ impl SceneContext<'_> {
         &mut self,
         ctx: &egui::Context,
         armed: bool,
-        on: crate::i18n::MessageId,
-        off: crate::i18n::MessageId,
+        on: MessageId,
+        off: MessageId,
     ) {
         self.abort_sculpt_stroke();
         self.tools.sculpt.disarm();
@@ -180,8 +183,8 @@ impl SceneContext<'_> {
         self.apply_selection_mode_change(
             ctx,
             armed,
-            crate::i18n::message_id!("sculpt-lasso-armed"),
-            crate::i18n::message_id!("sculpt-lasso-off"),
+            message_id!("sculpt-lasso-armed"),
+            message_id!("sculpt-lasso-off"),
         );
     }
 
@@ -197,8 +200,8 @@ impl SceneContext<'_> {
         self.apply_selection_mode_change(
             ctx,
             armed,
-            crate::i18n::message_id!("sculpt-object-on"),
-            crate::i18n::message_id!("sculpt-object-off"),
+            message_id!("sculpt-object-on"),
+            message_id!("sculpt-object-off"),
         );
     }
 
@@ -246,7 +249,7 @@ impl SceneContext<'_> {
                     self.scene_ui.status_message = Some(
                         self.ui
                             .locale
-                            .tr(crate::i18n::message_id!("sculpt-selection-cleared")),
+                            .tr(message_id!("sculpt-selection-cleared")),
                     );
                     ctx.request_repaint();
                 }
@@ -275,11 +278,11 @@ impl SceneContext<'_> {
                         Some(if self.document.edit_mode.through_mesh() {
                             self.ui
                                 .locale
-                                .tr(crate::i18n::message_id!("sculpt-through-on"))
+                                .tr(message_id!("sculpt-through-on"))
                         } else {
                             self.ui
                                 .locale
-                                .tr(crate::i18n::message_id!("sculpt-through-off"))
+                                .tr(message_id!("sculpt-through-off"))
                         });
                     ctx.request_repaint();
                 }
@@ -315,13 +318,13 @@ impl SceneContext<'_> {
             let layers = self.document.edit_mode.visible_selected_layer_count(scene);
             if layers > 1 {
                 self.ui.locale.tr_plural(
-                    crate::i18n::message_id!("edit-selected-faces-across"),
+                    message_id!("edit-selected-faces-across"),
                     &[],
                     &[("faces", faces), ("layers", layers)],
                 )
             } else {
                 self.ui.locale.tr_plural(
-                    crate::i18n::message_id!("edit-selected-faces"),
+                    message_id!("edit-selected-faces"),
                     &[],
                     &[("faces", faces)],
                 )
@@ -342,7 +345,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("sculpt-finishing")),
+                    .tr(message_id!("sculpt-finishing")),
             );
             ctx.request_repaint();
             return;
@@ -360,7 +363,7 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("session-applied")),
+                .tr(message_id!("session-applied")),
         );
         ctx.request_repaint();
     }
@@ -382,7 +385,7 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("session-reverted")),
+                .tr(message_id!("session-reverted")),
         );
     }
 
@@ -399,7 +402,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("sculpt-finishing-history")),
+                    .tr(message_id!("sculpt-finishing-history")),
             );
             ctx.request_repaint();
             return;
@@ -446,6 +449,7 @@ impl SceneContext<'_> {
             apply_last_mesh_edit_undo_with_status(self, &mut draft, &paths)
         };
         if !apply.scene_changed {
+            ctx.request_repaint();
             return;
         }
         self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);
@@ -454,7 +458,7 @@ impl SceneContext<'_> {
             &self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-stepped")),
+                .tr(message_id!("align-status-stepped")),
         );
     }
 }

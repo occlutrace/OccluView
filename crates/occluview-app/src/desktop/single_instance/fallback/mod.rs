@@ -1,6 +1,6 @@
 //! Disk queue for single-instance handoff: request files polled into the listener channel.
 
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -45,18 +45,39 @@ pub(super) fn write_macos_startup_open_request(request: &OpenRequest) -> Result<
     publish_new_open_request_in(&dir, &payload)
 }
 
+fn ensure_private_dir(dir: &Path) -> io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(dir)
+}
+
+fn write_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    file.write_all(bytes)
+}
+
 fn publish_new_open_request_in(dir: &Path, payload: &[u8]) -> Result<()> {
-    std::fs::create_dir_all(dir).context("creating the open request directory")?;
+    ensure_private_dir(dir).context("creating the open request directory")?;
     let request_path = dir.join(unique_request_file_name());
-    publish_request_file(&request_path, payload, |path, payload| {
-        std::fs::write(path, payload)
-    })
+    publish_request_file(&request_path, payload, write_private_file)
 }
 
 /// Probe the disk listener, binding each ack to the request nonce.
 pub(super) fn write_native_disk_open_request(payload: &[u8]) -> Result<NativeDiskOutcome> {
     let dir = open_request_dir().context("locating the single-instance request queue")?;
-    std::fs::create_dir_all(&dir).context("creating the single-instance request queue")?;
+    ensure_private_dir(&dir).context("creating the single-instance request queue")?;
     let nonce = unique_request_id();
     let probe_path = dir.join(format!("{nonce}.probe"));
     let ack_path = dir.join(format!("{nonce}.ack"));
@@ -90,7 +111,7 @@ fn publish_atomically(path: &Path, payload: &[u8]) -> Result<()> {
     publish_file(
         path,
         payload,
-        |file_path, bytes| std::fs::write(file_path, bytes),
+        write_private_file,
         "writing a single-instance queue file",
         "publishing a single-instance queue file",
     )

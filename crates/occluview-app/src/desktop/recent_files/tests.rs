@@ -59,6 +59,16 @@ fn push_paths_keeps_scene_grouped_and_promotes_existing_entry() {
 }
 
 #[test]
+fn new_clamps_zero_limit_to_one() {
+    let mut recent = RecentFiles::new(0);
+
+    recent.push("a.stl");
+    recent.push("b.stl");
+
+    assert_eq!(entry_paths(&recent), vec![vec![PathBuf::from("b.stl")]]);
+}
+
+#[test]
 fn serialized_round_trip_preserves_order_and_escaped_paths() {
     let mut recent = RecentFiles::new(8);
     recent.push(r"C:\cases\lower%scan.stl");
@@ -123,6 +133,21 @@ fn deserialize_accepts_single_path_lines_as_single_entry_scenes() {
             vec![PathBuf::from("a.stl")],
             vec![PathBuf::from("b.stl")],
             vec![PathBuf::from("c.stl")]
+        ]
+    );
+}
+
+#[test]
+fn legacy_decode_preserves_malformed_percent_sequences() {
+    let restored = deserialize_supported(4, "a%b.stl\nc%2.stl\nd%zz.stl\ne%");
+
+    assert_eq!(
+        entry_paths(&restored),
+        vec![
+            vec![PathBuf::from("a%b.stl")],
+            vec![PathBuf::from("c%2.stl")],
+            vec![PathBuf::from("d%zz.stl")],
+            vec![PathBuf::from("e%")]
         ]
     );
 }

@@ -28,7 +28,10 @@ struct MeasurePass<'a> {
 /// Measure every moving vertex in the fixed surface's frame; `pose` maps moving vertices there.
 /// A vertex is [`Validity::Measured`] when a fixed triangle lies within the inclusive
 /// `settings.influence_radius_mm`, it is not excluded, and the boundary and finiteness rules pass;
-/// otherwise `signed_mm` keeps `0.0`, `validity` gives the cause, and cancellation or interruption yields [`Validity::OutOfReach`].
+/// otherwise `signed_mm` keeps `0.0` and `validity` gives the cause. An interrupted query yields
+/// [`Validity::OutOfReach`]; a pass cancelled mid-run can still contain [`Validity::Measured`]
+/// vertices measured before the cancellation was observed. Callers that pass `cancel` discard
+/// the result once it fires.
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
@@ -83,6 +86,9 @@ fn measure_vertex(
         return (0.0, Validity::NonFinite);
     };
     let point = pass.pose.apply(local);
+    if !point.is_finite() {
+        return (0.0, Validity::NonFinite);
+    }
     let hit = match measured_hit_with_scratch(
         pass.fixed,
         point,

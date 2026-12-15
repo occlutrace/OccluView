@@ -30,6 +30,9 @@ impl SceneContext<'_> {
             self.set_nonuniform_scale_status();
             return false;
         }
+        if !is_sculptable(entry) {
+            return false;
+        }
         if self
             .tools
             .sculpt
@@ -123,6 +126,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Whether the unsaved sculpt stroke marker is set.
     pub(in crate::app) fn sculpt_has_live_work(&self) -> bool {
         self.document.unsaved_sculpt_stroke
     }
@@ -140,7 +144,6 @@ impl SceneContext<'_> {
     /// Drops the worker and the stroke marker, then invalidates sculpt topology.
     pub(super) fn invalidate_sculpt_session_silent(&mut self) {
         self.document.unsaved_sculpt_stroke = false;
-        // Drop workers prepared from the pre-edit scene so a stale result cannot activate.
         self.tools.sculpt.invalidate_session();
         self.render.invalidation.sculpt_topology_changed();
     }

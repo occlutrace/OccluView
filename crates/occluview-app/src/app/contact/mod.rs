@@ -93,7 +93,7 @@ impl SceneContext<'_> {
         if self.tools.align.settings.show_deviation
             || !matches!(
                 self.tools.align.overlay,
-                super::align::display::AlignOverlay::Nothing
+                crate::align::state::AlignOverlay::Nothing
             )
         {
             self.tools.align.settings.show_deviation = false;
@@ -438,7 +438,7 @@ impl SceneContext<'_> {
     ) -> (GpuMeshUniform, Option<ContactPaintSource>) {
         let scale = self.tools.contacts.scale();
         let field = self.tools.contacts.field_for(entry.id());
-        let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
+        let mut uniform = super::render::scene_mesh_uniform_with_contact(
             entry,
             field.map(|_| &scale),
             field_texel_width(field),

@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
 use glam::Affine3A;
+
 use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
@@ -14,7 +15,6 @@ use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
 use super::SculptTip;
 
-/// One prepared brush session over a layer: kernel state, display shadow and transform.
 pub(crate) struct SculptSession {
     pub(crate) layer_id: SceneMeshId,
     /// Topology identity when prepared; a change forces re-preparation.

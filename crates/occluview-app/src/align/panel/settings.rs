@@ -60,7 +60,7 @@ pub(super) fn matching(
 }
 
 /// The surface-orientation rule for matching; disabled while a fit runs.
-pub(super) fn orientation_controls(
+fn orientation_controls(
     ui: &mut egui::Ui,
     orientation: &mut Orientation,
     enabled: bool,

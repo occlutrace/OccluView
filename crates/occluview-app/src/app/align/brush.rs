@@ -4,13 +4,15 @@ use glam::DVec3;
 use occluview_align::{EXCLUDED, MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId, Vertex};
 
-use super::super::SceneContext;
-use super::display::AlignOverlay;
+use crate::app::SceneContext;
+use crate::align::state::AlignOverlay;
 use super::{layer_of, mask_identity};
 use crate::align::brush::AlignBrush;
+use crate::align::drag::mm_per_pixel;
 use crate::align::markings::{
     AlignSide, AutomaticKeep, MARKED_OUT_COLOR, MarkedMesh, MaskCommand, MaskCommandOutcome,
 };
+use crate::i18n::message_id;
 use crate::viewer::pick_layer_hit;
 
 fn resize_align_brush_from_wheel(
@@ -18,7 +20,7 @@ fn resize_align_brush_from_wheel(
     ctx: &egui::Context,
 ) -> bool {
     // Shifted wheels arrive as horizontal scroll on some platforms.
-    let raw = super::super::app_input::raw_wheel_delta(ctx);
+    let raw = crate::app::app_input::raw_wheel_delta(ctx);
     let scroll = if raw.y.abs() >= raw.x.abs() {
         raw.y
     } else {
@@ -64,7 +66,7 @@ impl SceneContext<'_> {
                     &self
                         .ui
                         .locale
-                        .tr(crate::i18n::message_id!("align-status-markings-changed")),
+                        .tr(message_id!("align-status-markings-changed")),
                 );
                 // An armed brush owns the release click, or a dab would also drop an arrow.
                 return true;
@@ -102,7 +104,7 @@ impl SceneContext<'_> {
                 .collect();
             if named.is_empty() {
                 self.tools.align.status =
-                    Some(self.ui.locale.tr(crate::i18n::message_id!("brush-no-mesh")));
+                    Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
                 return true;
             }
             for (side, layer_id) in named {
@@ -147,7 +149,7 @@ impl SceneContext<'_> {
         let reason = self
             .ui
             .locale
-            .tr(crate::i18n::message_id!("align-status-markings-changed"));
+            .tr(message_id!("align-status-markings-changed"));
         self.forget_align_fit(&reason);
         self.tools.align.status = Some(reason);
         for (layer_id, side) in painted_layers {
@@ -178,7 +180,7 @@ impl SceneContext<'_> {
         }
         let radius_mm = f64::from(self.tools.align.brush.radius_mm());
         self.tools.align.status = Some(self.ui.locale.tr_with(
-            crate::i18n::message_id!("align-brush-size-status"),
+            message_id!("align-brush-size-status"),
             &[(
                 "size",
                 &self.ui.locale.number_format().decimal(radius_mm, 1),
@@ -206,7 +208,7 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, viewport_rect, pointer) {
             return;
         }
-        let mm_per_pixel = crate::align::drag::mm_per_pixel(
+        let mm_per_pixel = mm_per_pixel(
             camera.orthographic_height,
             viewport_rect.height(),
         );
@@ -227,8 +229,8 @@ impl SceneContext<'_> {
     }
 
     /// Apply one whole-mesh command to every side the brush target covers. A side
-    /// without a layer is skipped, and reaching no side reports why. A command that
-    /// changes marks repaints their overlay and revokes the landed fit and its map.
+    /// without a layer is skipped, and reaching no side reports why. Reaching a
+    /// side repaints its mark overlay and revokes the landed fit and its map.
     pub(super) fn apply_align_mask_command(&mut self, command: MaskCommand) {
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
@@ -252,9 +254,9 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(if command == MaskCommand::MarkAutomatic {
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-place-arrow-first"))
+                    .tr(message_id!("align-status-place-arrow-first"))
             } else {
-                self.ui.locale.tr(crate::i18n::message_id!("brush-no-mesh"))
+                self.ui.locale.tr(message_id!("brush-no-mesh"))
             });
             return;
         }
@@ -266,7 +268,7 @@ impl SceneContext<'_> {
             let reason = self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-mask-automatic-empty"));
+                .tr(message_id!("align-mask-automatic-empty"));
             self.tools.align.status = Some(reason.clone());
             self.invalidate_deviation_map(&reason);
             return;
@@ -289,11 +291,11 @@ impl SceneContext<'_> {
                 AlignSide::Moving => self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-brush-moving")),
+                    .tr(message_id!("align-brush-moving")),
                 AlignSide::Fixed => self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-brush-fixed")),
+                    .tr(message_id!("align-brush-fixed")),
             },
             |roles| roles.side_name(*side),
         );
@@ -383,7 +385,7 @@ impl SceneContext<'_> {
         }
         if !reached {
             self.tools.align.status =
-                Some(self.ui.locale.tr(crate::i18n::message_id!("brush-no-mesh")));
+                Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
         }
     }
 

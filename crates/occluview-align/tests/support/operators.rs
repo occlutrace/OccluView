@@ -5,8 +5,9 @@ use glam::DVec3;
 
 use occluview_align::Rigid;
 
-use super::arch;
-use super::{NoiseSpec, Rng, SyntheticMesh};
+use crate::support::arch;
+use crate::support::mesh::SyntheticMesh;
+use crate::support::rng::{NoiseSpec, Rng};
 
 /// Parameter windows for [`crop_by_area`].
 #[derive(Clone, Copy)]
@@ -19,7 +20,8 @@ pub enum CropWindow {
     TwoIslands,
 }
 
-/// Crop to the window whose measured area is closest to `fraction` of the total.
+/// Crop to the parameter window whose measured triangle area is `fraction` of
+/// the total, found by bisection; `fraction` is clamped to 0..=1.
 pub fn crop_by_area(mesh: &SyntheticMesh, fraction: f64, window: CropWindow) -> SyntheticMesh {
     let min = mesh
         .parameters
@@ -165,8 +167,8 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
 }
 
 /// Rebuild with cell counts scaled by `sqrt(factor)` and clamped as in
-/// `arch::dental_arch`. `factor == 1` selects the fixed 193x47 remesh with
-/// offset 0.37; a mesh without `spec` starts from `ArchSpec::default()`.
+/// `arch::dental_arch`. A `factor` with `|factor - 1| < 1e-12` selects the fixed
+/// 193x47 remesh with offset 0.37; a mesh without `spec` starts from `ArchSpec::default()`.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {
@@ -261,7 +263,8 @@ pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     out
 }
 
-/// Per-vertex mask in the `Soup` polarity: zero includes, nonzero excludes.
+/// Per-vertex mask in the `Soup` polarity: zero includes, nonzero excludes. Vertices
+/// of any triangle whose region tag is in `regions` are included; every other vertex is excluded.
 pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     let mut mask = vec![1; mesh.positions.len() / 3];
     for (t, r) in mesh
@@ -310,7 +313,8 @@ pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> Synth
     out
 }
 
-/// Replace the requested area with a disconnected unrelated patch.
+/// Replace `fraction` of the total area with a disconnected plane patch tagged
+/// region 5, centered above vertex 0 with `seed` choosing its height along +z.
 pub fn outliers(mesh: &SyntheticMesh, fraction: f64, seed: u64) -> SyntheticMesh {
     let mut out = crop_by_area(mesh, 1. - fraction, CropWindow::Centered);
     let wanted = mesh.area() - out.area();
@@ -343,7 +347,7 @@ pub fn outer_extent(shell: &SyntheticMesh, gum_area: f64) -> SyntheticMesh {
     out
 }
 
-/// Identical analytic surfaces at two triangle densities.
+/// Identical analytic surfaces at two triangle densities; returns `[sparse, dense]` with `spec.grid` and `spec.remesh_offset` replaced for each mesh.
 pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     let sparse = arch::ArchSpec {
         grid: [32, 8],

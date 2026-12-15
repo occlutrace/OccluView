@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use eframe::egui;
 
+use crate::app::SceneContext;
 use crate::sculpt::kernel::BrushRayStep;
 use crate::sculpt::tool::{PendingSculptPress, StrokeState};
 
-use super::super::super::SceneContext;
 use super::super::input::{
     pointer_changed, SculptFrameState, SculptRaySample, SculptSampleAdmission,
     SculptTargetRaySample,
@@ -63,7 +63,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Start the oldest queued press when its session is ready; `true` once one is dequeued.
+    /// Pop the oldest queued press and try to start it; `true` when one was queued.
     pub(super) fn process_next_pending_press(&mut self, ctx: &egui::Context) -> bool {
         let Some(pending) = self.tools.sculpt.pending_presses.pop_front() else {
             return false;

@@ -1,7 +1,10 @@
-use super::history::WorkspaceHistoryHandle;
+use super::history::{
+    WorkspaceHistoryHandle, DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT,
+};
 use super::id::{PaneId, SceneKey};
 use super::input::PaneTarget;
 use crate::app::state_document::DocumentState;
+use crate::edit_mode::EditModeController;
 use crate::app::state_render::RenderState;
 use crate::app::state_tool::ToolState;
 use crate::app::state_ui::SceneUiState;
@@ -28,11 +31,11 @@ impl SceneSession {
         history: &WorkspaceHistoryHandle,
     ) -> Self {
         let mut document = DocumentState::new();
-        document.edit_mode = crate::edit_mode::EditModeController::new_for_scene(
+        document.edit_mode = EditModeController::new_for_scene(
             history.clone(),
             key,
-            super::history::DEFAULT_HISTORY_COUNT,
-            super::history::DEFAULT_HISTORY_BYTES,
+            DEFAULT_HISTORY_COUNT,
+            DEFAULT_HISTORY_BYTES,
         );
         Self {
             key,

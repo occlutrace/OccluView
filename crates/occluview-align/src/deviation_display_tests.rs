@@ -160,6 +160,14 @@ fn a_map_out_of_step_with_its_mesh_is_returned_as_it_is() {
 }
 
 #[test]
+fn a_map_whose_validity_lags_its_mesh_is_returned_as_it_is() {
+    let (positions, indices) = grid();
+    let mut raw = measured(vec![0.5; SIDE * SIDE]);
+    raw.validity.truncate(3);
+    assert_eq!(display_map(&raw, soup(&positions, &indices)), raw);
+}
+
+#[test]
 fn a_non_finite_measured_value_neither_spreads_nor_colors_its_neighbors() {
     let (positions, indices) = grid();
     let mut raw = measured(vec![f32::MIN_POSITIVE; SIDE * SIDE]);

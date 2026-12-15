@@ -34,7 +34,7 @@ mod stroke_tests;
 mod test_support;
 mod wheel;
 #[cfg(test)]
-mod wheel_settings_tests;
-#[cfg(test)]
 mod wheel_finish_drain_tests;
-mod worker;
+#[cfg(test)]
+mod wheel_settings_tests;
+mod worker_bridge;

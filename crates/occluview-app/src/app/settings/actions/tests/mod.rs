@@ -9,6 +9,7 @@ use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::os::OsLocaleSource;
 use crate::i18n::preference::UiLanguagePreference;
+use crate::i18n::LocaleManager;
 
 mod popup;
 mod language;
@@ -23,8 +24,8 @@ impl OsLocaleSource for FixedLocales {
     }
 }
 
-fn locale_from_system_languages(tags: &'static [&'static str]) -> crate::i18n::LocaleManager {
-    crate::i18n::LocaleManager::startup(None, &FixedLocales(tags)).0
+fn locale_from_system_languages(tags: &'static [&'static str]) -> LocaleManager {
+    LocaleManager::startup(None, &FixedLocales(tags)).0
 }
 
 fn standard_screen() -> egui::Rect {
@@ -42,14 +43,14 @@ fn run_toolbar_frame(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
 ) -> anyhow::Result<ToolbarFrame> {
-    let locale = crate::i18n::LocaleManager::for_tests();
+    let locale = LocaleManager::for_tests();
     run_toolbar_frame_with_locale(ctx, events, &locale)
 }
 
 fn run_toolbar_frame_with_locale(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> anyhow::Result<ToolbarFrame> {
     run_toolbar_frame_at(ctx, events, locale, standard_screen())
 }
@@ -58,7 +59,7 @@ fn run_toolbar_frame_with_locale(
 fn run_toolbar_frame_at(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     screen: egui::Rect,
 ) -> anyhow::Result<ToolbarFrame> {
     run_toolbar_frame_at_with_settings(ctx, events, locale, screen, &Settings::default())
@@ -67,7 +68,7 @@ fn run_toolbar_frame_at(
 fn run_toolbar_frame_at_with_settings(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     screen: egui::Rect,
     settings: &Settings,
 ) -> anyhow::Result<ToolbarFrame> {
@@ -80,7 +81,6 @@ fn run_toolbar_frame_at_with_settings(
     let mut action = None;
     let mut settings_trigger = None;
     let mut recent_trigger = None;
-    let settings_for_frame = settings.clone();
     let mut recent = RecentFiles::new(1);
     recent.push("case.stl");
     let mut output = ctx.run_ui(input, |ui| {
@@ -88,11 +88,11 @@ fn run_toolbar_frame_at_with_settings(
             .exact_size(30.0)
             .show(ui, |ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let settings = show_settings_toolbar_toggle(ui, true, locale, false);
-                    settings_trigger = Some(settings.rect);
+                    let trigger = show_settings_toolbar_toggle(ui, true, locale, false);
+                    settings_trigger = Some(trigger.rect);
                     action = settings_popup(
-                        &settings,
-                        &settings_for_frame,
+                        &trigger,
+                        settings,
                         locale,
                         &UpdateCheckStatus::Idle,
                         None,
@@ -162,7 +162,7 @@ fn pointer_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
 fn click(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
     click_with_locale(
         ctx,
-        &crate::i18n::LocaleManager::for_tests(),
+        &LocaleManager::for_tests(),
         standard_screen(),
         position,
     )
@@ -170,7 +170,7 @@ fn click(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFra
 
 fn click_with_locale(
     ctx: &egui::Context,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     screen: egui::Rect,
     position: egui::Pos2,
 ) -> anyhow::Result<ToolbarFrame> {
@@ -229,14 +229,14 @@ fn run_tall_toolbar_frame(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
 ) -> anyhow::Result<ToolbarFrame> {
-    let locale = crate::i18n::LocaleManager::for_tests();
+    let locale = LocaleManager::for_tests();
     run_tall_toolbar_frame_with_locale(ctx, events, &locale)
 }
 
 fn run_tall_toolbar_frame_with_locale(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> anyhow::Result<ToolbarFrame> {
     run_toolbar_frame_at(ctx, events, locale, tall_screen())
 }
@@ -244,7 +244,7 @@ fn run_tall_toolbar_frame_with_locale(
 fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
     click_with_locale(
         ctx,
-        &crate::i18n::LocaleManager::for_tests(),
+        &LocaleManager::for_tests(),
         tall_screen(),
         position,
     )
@@ -252,7 +252,7 @@ fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Resul
 
 fn click_tall_screen_with_locale(
     ctx: &egui::Context,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     position: egui::Pos2,
 ) -> anyhow::Result<ToolbarFrame> {
     click_with_locale(ctx, locale, tall_screen(), position)

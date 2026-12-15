@@ -1,7 +1,8 @@
 //! Shared UI tokens for OccluView chrome.
 
-use crate::app_settings::ThemePreference;
 use eframe::egui;
+
+use crate::app_settings::ThemePreference;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ThemeTokens {
@@ -255,7 +256,7 @@ pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
 }
 
 /// Height of the top toolbar band, in pixels.
-pub(crate) const MENUBAR_HEIGHT_PX: f32 = 34.0;
+pub(crate) const TOOLBAR_HEIGHT_PX: f32 = 34.0;
 
 pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     use crate::ui::ui_theme::ThemeTokens;

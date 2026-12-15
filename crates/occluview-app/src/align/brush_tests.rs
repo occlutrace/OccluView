@@ -19,13 +19,6 @@ fn a_new_brush_is_closed_at_a_usable_size_and_aims_both_scans() {
 }
 
 #[test]
-fn a_fresh_brush_commands_both_scans() {
-    let brush = AlignBrush::default();
-    assert_eq!(brush.target(), BrushTarget::Both);
-    assert_eq!(brush.target().sides().len(), 2);
-}
-
-#[test]
 fn both_covers_the_pair_and_a_named_target_covers_one_side() {
     assert_eq!(BrushTarget::Both.sides(), &AlignSide::BOTH);
     assert_eq!(BrushTarget::Moving.sides(), &[AlignSide::Moving]);

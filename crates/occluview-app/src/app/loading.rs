@@ -729,7 +729,7 @@ impl SceneContext<'_> {
 
     #[cfg(not(windows))]
     pub(super) fn request_open_repaint(ctx: &egui::Context) {
-        ctx.request_repaint_after(super::LINUX_OPEN_REQUEST_REPAINT_INTERVAL);
+        ctx.request_repaint_after(super::NON_WINDOWS_OPEN_REQUEST_REPAINT_INTERVAL);
     }
 
     #[cfg(windows)]

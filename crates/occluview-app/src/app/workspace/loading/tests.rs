@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use occluview_core::Scene;
 
@@ -81,7 +81,7 @@ fn blocked_append_does_not_stall_other_scenes_and_per_scene_order_holds() {
             mode,
             content_revision_at_request: 0,
             dirty_at_request: false,
-            requested_at: requested_at + std::time::Duration::from_millis(offset),
+            requested_at: requested_at + Duration::from_millis(offset),
         });
     }
 
@@ -130,20 +130,20 @@ fn delayed_replace_keeps_only_appends_accepted_after_its_request() {
             SceneLoadMode::Append,
             "before-guard.stl",
             requested_at
-                .checked_sub(std::time::Duration::from_millis(1))
+                .checked_sub(Duration::from_millis(1))
                 .expect("earlier request time"),
         ),
         (
             other,
             SceneLoadMode::Append,
             "other.stl",
-            requested_at + std::time::Duration::from_millis(1),
+            requested_at + Duration::from_millis(1),
         ),
         (
             first,
             SceneLoadMode::Append,
             "after-guard.stl",
-            requested_at + std::time::Duration::from_millis(2),
+            requested_at + Duration::from_millis(2),
         ),
     ] {
         coordinator.enqueue(SceneLoadRequest {
@@ -195,18 +195,18 @@ fn lifetime_advance_drops_old_requests_and_rebinds_only_later_appends() {
             old_key,
             "superseded.stl",
             requested_at
-                .checked_sub(std::time::Duration::from_millis(1))
+                .checked_sub(Duration::from_millis(1))
                 .expect("earlier request time"),
         ),
         (
             other_key,
             "other.stl",
-            requested_at + std::time::Duration::from_millis(1),
+            requested_at + Duration::from_millis(1),
         ),
         (
             old_key,
             "follow-up.stl",
-            requested_at + std::time::Duration::from_millis(2),
+            requested_at + Duration::from_millis(2),
         ),
     ] {
         coordinator.queued.push_back(SceneLoadRequest {
@@ -259,4 +259,34 @@ fn superseded_decoder_result_frees_the_slot_and_is_reported() {
     assert!(!coordinator.is_busy(), "the slot is free again");
     assert!(coordinator.active_for_test().is_none());
     assert!(coordinator.decoded_for_test().is_none());
+}
+
+#[test]
+fn disconnected_decoder_releases_slot_with_loader_error() {
+    let key = SceneKey::from_raw_for_test(1, 1).expect("scene key");
+    let (sender, receiver) = mpsc::channel();
+    let mut coordinator = LoadCoordinator::default();
+    coordinator.install_active(PendingSceneLoad {
+        scene_key: key,
+        paths: vec![PathBuf::from("stopped.stl")],
+        source: "test",
+        mode: SceneLoadMode::Replace,
+        started_at: Instant::now(),
+        receiver,
+        superseded: false,
+        content_revision_at_request: 0,
+        dirty_at_request: false,
+        requested_at: Instant::now(),
+    });
+    assert!(matches!(coordinator.poll_decoder(key), DecoderPoll::Pending));
+    drop(sender);
+    let DecoderPoll::Decoded(decoded) = coordinator.poll_decoder(key) else {
+        panic!("a disconnected decoder should return a decoded error");
+    };
+    assert_eq!(
+        decoded.result.as_ref().err().map(|error| error.to_string()),
+        Some("scene loader stopped before returning a result".to_owned())
+    );
+    assert!(!coordinator.is_busy());
+    assert!(coordinator.active_for_test().is_none());
 }

@@ -2,17 +2,12 @@
 #![expect(clippy::unwrap_used, reason = "a failed search fails the test")]
 mod support;
 
-use std::time::Duration;
-
 use occluview_align::{
     search_alignment, CancelFlag, Completion, Confidence, EvidenceReason, SearchControl,
     SearchSettings,
 };
 
-use support::{alignment_input, arch, operators};
-
-/// Wall allowance for this check. A safety timeout, not a performance budget.
-const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
+use support::{alignment_input, arch, operators, TEST_SEARCH_SAFETY_ALLOWANCE};
 
 #[test]
 fn incomplete_scale_conflict_cannot_publish_probable() {

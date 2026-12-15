@@ -38,7 +38,7 @@ impl SceneContext<'_> {
             self.tools.measure.disarm();
         }
         if self.can_render_cut_view() {
-            // A planted disc holds a world plane that a scene replace drops.
+            // Re-arm an active disc in follow mode for the new scene.
             if self.tools.cut_view.is_active() {
                 self.tools.cut_view.enable();
             }

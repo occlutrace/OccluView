@@ -67,7 +67,7 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Submit one pointer sample; a matching later sample replaces the newest queued one.
+    /// Submit a sample; a matching sample replaces the newest queued one unless first.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -205,7 +205,7 @@ impl SculptCommandQueue {
     }
 
     #[cfg(test)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     pub(super) fn push_apply(
         &self,
         stroke: BrushStroke,

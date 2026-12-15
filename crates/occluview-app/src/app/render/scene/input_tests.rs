@@ -2,8 +2,13 @@ use std::time::Instant;
 
 use occluview_core::Scene;
 
+use crate::app::app_test_support::named_scene;
 use crate::app::OccluViewApp;
-use super::test_support::*;
+
+use super::test_support::{
+    click_control, control_point, frame, frame_with_focus, has_control, input_app, key,
+    pointer_button, rest_editor_control, secondary_button, secondary_menu,
+};
 
 #[test]
 fn empty_pane_right_click_opens_scene_menu_before_any_render() {
@@ -51,9 +56,7 @@ fn decoded_open_routes_restore_active_input_and_panel_buttons() -> anyhow::Resul
         let mut app = input_app(&ctx);
         let original_key = app.workspace.scenes[0].key;
         let (sender, receiver) = std::sync::mpsc::channel();
-        sender.send(Ok(crate::app::app_test_support::named_scene(
-            "surface", 0.0,
-        )))?;
+        sender.send(Ok(named_scene("surface", 0.0)))?;
         app.loader.install_active(PendingSceneLoad {
             scene_key: original_key,
             paths: vec![std::path::PathBuf::from("input-test.stl")],
@@ -143,7 +146,7 @@ fn window_focus_and_information_dialog_release_the_edit_panel() -> anyhow::Resul
         .active_context()
         .ok_or_else(|| anyhow::anyhow!("initial scene"))?;
     scene.set_scene(
-        crate::app::app_test_support::named_scene("surface", 0.0),
+        named_scene("surface", 0.0),
         true,
     );
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
@@ -180,7 +183,7 @@ fn scene_creation_switching_and_close_keep_the_active_input_target() -> anyhow::
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("initial scene"))?
         .set_scene(
-            crate::app::app_test_support::named_scene("first", 0.0),
+            named_scene("first", 0.0),
             true,
         );
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
@@ -195,7 +198,7 @@ fn scene_creation_switching_and_close_keep_the_active_input_target() -> anyhow::
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("new active scene"))?
         .set_scene(
-            crate::app::app_test_support::named_scene("second", 0.0),
+            named_scene("second", 0.0),
             true,
         );
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
@@ -238,7 +241,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             let ctx = egui::Context::default();
             ctx.enable_accesskit();
             let mut app = input_app(&ctx);
-            let model = crate::app::app_test_support::named_scene("surface", 0.0);
+            let model = named_scene("surface", 0.0);
             app.active_context()
                 .ok_or_else(|| anyhow::anyhow!("active scene"))?
                 .set_scene(model.clone(), true);
@@ -359,7 +362,7 @@ fn entering_a_viewport_tool_finishes_edit_selection_except_cut_view() -> anyhow:
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let mut app = input_app(&ctx);
-        let model = crate::app::app_test_support::named_scene("surface", 0.0);
+        let model = named_scene("surface", 0.0);
         app.active_context()
             .ok_or_else(|| anyhow::anyhow!("active scene"))?
             .set_scene(model.clone(), true);
@@ -427,7 +430,7 @@ fn editing_keeps_alignment_poses_without_restoring_its_display_on_cancel() -> an
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("active scene"))?
         .set_scene(
-            crate::app::app_test_support::named_scene("surface", 0.0),
+            named_scene("surface", 0.0),
             true,
         );
     {
@@ -445,7 +448,7 @@ fn editing_keeps_alignment_poses_without_restoring_its_display_on_cancel() -> an
         assert!(scene.attach_overlay_colors(
             layer,
             vec![[255, 0, 0, 255]; 3],
-            crate::app::align::display::AlignOverlay::Map
+            crate::align::state::AlignOverlay::Map
         ));
         scene
             .document
@@ -481,7 +484,7 @@ fn decision_dialogs_block_layer_controls_until_dismissed() -> anyhow::Result<()>
         app.active_context()
             .ok_or_else(|| anyhow::anyhow!("initial scene"))?
             .set_scene(
-                crate::app::app_test_support::named_scene("surface", 0.0),
+                named_scene("surface", 0.0),
                 true,
             );
         frame(&mut app, &ctx, vec![]);

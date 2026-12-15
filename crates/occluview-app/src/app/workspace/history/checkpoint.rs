@@ -14,6 +14,7 @@ impl WorkspaceHistory {
             .find_map(|(id, checkpoint)| (checkpoint.scope == scope).then_some(*id))
     }
 
+    /// Whether an Edit checkpoint is open for `scope`.
     pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
         self.checkpoint_id_for_scope(Some(scope)).is_some()
     }

@@ -17,5 +17,5 @@ mod request;
 mod rng;
 
 pub use mesh::SyntheticMesh;
-pub use request::alignment_input;
+pub use request::{alignment_input, TEST_SEARCH_SAFETY_ALLOWANCE};
 pub use rng::{NoiseSpec, Rng};

@@ -5,12 +5,12 @@ use std::path::PathBuf;
 use eframe::egui;
 use glam::vec3;
 
-use crate::viewer::project_world_to_viewport;
-
-use super::app_test_support::{named_scene, test_app};
-use super::workspace::commands::SplitSide;
-use super::workspace::layout::WorkspaceLayout;
-use super::{home_camera_for_scene, OccluViewApp, RenderedFrame};
+use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::state_render::RenderedFrame;
+use crate::app::workspace::commands::SplitSide;
+use crate::app::workspace::layout::WorkspaceLayout;
+use crate::app::OccluViewApp;
+use crate::viewer::{home_camera_for_scene, project_world_to_viewport};
 
 fn key_event(key: egui::Key) -> egui::Event {
     egui::Event::Key {

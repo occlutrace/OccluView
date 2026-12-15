@@ -4,7 +4,7 @@ mod support;
 
 use std::time::Duration;
 
-use glam::{DAffine3, DMat3, DQuat, DVec3};
+use glam::{DAffine3, DQuat, DVec3};
 
 use occluview_align::{
     search_alignment, AlignmentInput, AlignmentInputError, AlignmentSearchResult, CancelFlag,
@@ -12,10 +12,9 @@ use occluview_align::{
     PointPair, Rigid, SearchControl, SearchProfile, SearchSettings, SeedOrigin, Soup,
 };
 
-use support::{alignment_input as input, arch, metrics, operators};
-
-/// Safety timeout for the correctness searches, not a performance budget.
-const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
+use support::{
+    alignment_input as input, arch, metrics, operators, TEST_SEARCH_SAFETY_ALLOWANCE,
+};
 
 fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
     search_alignment(
@@ -28,15 +27,6 @@ fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
         &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
     )
     .unwrap()
-}
-
-fn assert_well_formed(result: &AlignmentSearchResult) {
-    assert!((1..=5).contains(&result.candidates.len()));
-    for c in &result.candidates {
-        assert!(c.pose.is_finite());
-        assert!((c.pose.rotation.length() - 1.).abs() <= 1e-12);
-        assert!((DMat3::from_quat(c.pose.rotation).determinant() - 1.).abs() <= 1e-10);
-    }
 }
 
 #[test]
@@ -68,7 +58,7 @@ fn finite_empty_or_masked_returns_weak() {
     };
     for soup in [empty, coincident, collinear, invalid, masked] {
         let r = search(&input(soup, soup));
-        assert_well_formed(&r);
+        metrics::assert_well_formed(&r);
         assert_eq!(r.candidates[0].confidence, Confidence::Weak);
         assert_eq!(r.candidates[0].pose, Rigid::IDENTITY);
         assert!(matches!(
@@ -217,7 +207,7 @@ fn nonfinite_input_is_the_only_numeric_error() {
         r.input_check,
         InputCheck::Partial { checked: 0, .. }
     ));
-    assert_well_formed(&r);
+    metrics::assert_well_formed(&r);
     for q in [
         DQuat::from_array([0.; 4]),
         DQuat::from_xyzw(f64::MAX, 0., 0., f64::MAX),
@@ -229,7 +219,7 @@ fn nonfinite_input_is_the_only_numeric_error() {
         }];
         let mut i = input(empty, empty);
         i.seeds = &seeds;
-        assert_well_formed(&search(&i));
+        metrics::assert_well_formed(&search(&i));
     }
 }
 
@@ -260,7 +250,7 @@ fn seed_limit_returns_partial_without_scanning_extra_seeds() {
     assert!(result.candidates[0]
         .reasons
         .contains(&EvidenceReason::UnvalidatedInput));
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
     assert_eq!(result.work.examined_poses, 0);
     assert_eq!(result.work.iterations, 0);
     assert!(result.work.families.is_empty());
@@ -289,7 +279,7 @@ fn nonfinite_first_seed_uses_finite_partial_pose_when_seed_limit_is_hit() {
     assert!(result.candidates[0]
         .reasons
         .contains(&EvidenceReason::UnvalidatedInput));
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
 }
 
 #[test]
@@ -319,7 +309,7 @@ fn landmark_limit_returns_partial_without_scanning_extra_landmarks() {
     assert!(result.candidates[0]
         .reasons
         .contains(&EvidenceReason::UnvalidatedInput));
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
 }
 
 #[test]
@@ -328,7 +318,7 @@ fn unsupported_poses_are_not_certified_and_say_why() {
     let fixed = arch::sphere();
     let result = search(&input(plane.soup(), fixed.soup()));
     assert_eq!(result.completion, Completion::Complete);
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
     assert_ne!(result.candidates[0].confidence, Confidence::Verified);
     assert_ne!(result.candidates[0].confidence, Confidence::Probable);
     assert!(!result.candidates[0].reasons.is_empty());
@@ -345,7 +335,7 @@ fn unsupported_poses_are_not_certified_and_say_why() {
     assert!(result.candidates[0]
         .reasons
         .contains(&EvidenceReason::InsufficientSupport));
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
 }
 
 /// Negative controls: every ordered pair of mismatched primitive shapes, and
@@ -358,7 +348,7 @@ fn negative_controls_remain_uncertified() {
             if a != b {
                 let r = search(&input(shapes[a].soup(), shapes[b].soup()));
                 assert_eq!(r.completion, Completion::Complete);
-                assert_well_formed(&r);
+                metrics::assert_well_formed(&r);
                 assert!(r
                     .candidates
                     .iter()
@@ -379,7 +369,7 @@ fn negative_controls_remain_uncertified() {
                 &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
             )
             .unwrap();
-            assert_well_formed(&r);
+            metrics::assert_well_formed(&r);
             assert_eq!(r.completion, Completion::Complete);
             assert!(
                 r.candidates
@@ -435,7 +425,7 @@ fn equal_requests_give_equal_results() {
             &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
         )
         .unwrap();
-        assert_well_formed(&result);
+        metrics::assert_well_formed(&result);
         assert_eq!(result.completion, Completion::Complete);
         assert_eq!(result.provenance.settings.top_k, 5);
         assert_eq!(result.provenance.input_revisions, [1, 2]);
@@ -467,7 +457,7 @@ fn an_ended_search_returns_what_it_has() {
         ..SearchSettings::default()
     };
     let result = search_alignment(&request, &expired, &SearchControl::default()).unwrap();
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Deadline);
     assert!(result
         .candidates
@@ -478,7 +468,7 @@ fn an_ended_search_returns_what_it_has() {
     let control = SearchControl::default();
     control.cancel();
     let result = search_alignment(&request, &SearchSettings::default(), &control).unwrap();
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Cancelled);
     assert!(result
         .candidates
@@ -518,7 +508,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
     let mut request = input(moving.soup(), fixed.soup());
     request.landmarks = &pairs;
     let result = search(&request);
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Complete);
     assert!(result
         .work
@@ -547,7 +537,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         .collect();
     request.landmarks = &line;
     let result = search(&request);
-    assert_well_formed(&result);
+    metrics::assert_well_formed(&result);
     assert_eq!(result.completion, Completion::Complete);
     assert!(result.candidates[0].reasons.iter().any(|reason| matches!(
         reason,

@@ -3,9 +3,11 @@
 use eframe::egui;
 use glam::{Quat, Vec3};
 use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
+
 use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
 use crate::sculpt::worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
+
 use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 
@@ -96,6 +98,10 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
         return base;
     }
+    let surface_normal = surface_normal.normalize();
+    if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
+        return base;
+    }
     let target =
         (requested_axis - surface_normal * requested_axis.dot(surface_normal)).normalize_or_zero();
     let current = (base * Vec3::Y).normalize_or_zero();
@@ -133,7 +139,7 @@ pub(super) fn sculpt_face_normal(
         return None;
     }
     let determinant = entry.transform.matrix3.determinant();
-    if !determinant.is_finite() || determinant.abs() <= f32::EPSILON {
+    if !determinant.is_finite() || determinant.abs() <= f32::MIN_POSITIVE {
         return None;
     }
     let normal = entry

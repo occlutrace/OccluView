@@ -15,7 +15,7 @@ use glam::{Affine3A, DVec3, Vec3, Vec3A};
 use occluview_align::Rigid;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use self::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use super::SceneContext;
 use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::transform_key;
@@ -154,7 +154,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Clear align tool state, overlays, masks, jobs, and session poses for a cleared or replaced scene.
+    /// Clear align tool state, overlays, masks, jobs, and session poses.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
@@ -284,6 +284,60 @@ impl SceneContext<'_> {
                 .tr(message_id!("align-status-wrong-scan")),
         });
         ctx.request_repaint();
+        true
+    }
+
+    /// A stationary right-click removes the last pending point or pair; returns whether it
+    /// consumed the click.
+    fn handle_align_undo_click(
+        &mut self,
+        response: &egui::Response,
+        ctx: &egui::Context,
+    ) -> bool {
+        let (pressed, down, motion) = ctx.input(|input| {
+            (
+                input.pointer.button_pressed(egui::PointerButton::Secondary),
+                input.pointer.button_down(egui::PointerButton::Secondary),
+                input.pointer.motion().unwrap_or(input.pointer.delta()),
+            )
+        });
+        // Track the gesture here too: a consumed click never reaches the camera path.
+        if pressed {
+            self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
+        }
+        if down && motion.length_sq() > f32::EPSILON {
+            self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
+        }
+        if !response.secondary_clicked()
+            || self.scene_ui.viewport_secondary_gesture_moved_since_press
+        {
+            return false;
+        }
+        if !self.undo_align_arrow() {
+            return false;
+        }
+        ctx.request_repaint();
+        true
+    }
+
+    /// Drop the half-placed point, else the last whole arrow.
+    fn undo_align_arrow(&mut self) -> bool {
+        if !self.tools.align.tool.back() {
+            return false;
+        }
+        self.abandon_align_jobs();
+        self.tools.align.rejected.clear();
+        self.tools.align.status = Some(match self.tools.align.tool.pairs().len() {
+            0 if self.tools.align.tool.pending().is_none() => self
+                .ui
+                .locale
+                .tr(message_id!("align-status-click-alternate")),
+            remaining => self.ui.locale.tr_plural(
+                message_id!("align-arrow-removed"),
+                &[],
+                &[("n", remaining)],
+            ),
+        });
         true
     }
 
@@ -523,6 +577,7 @@ impl SceneContext<'_> {
     }
 }
 
+/// The entry in `scene` whose layer id is `id`, or `None` when it is absent.
 pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
     scene.meshes().iter().find(|entry| entry.id() == id)
 }

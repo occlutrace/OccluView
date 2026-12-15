@@ -30,15 +30,15 @@ use super::whole_mesh::{
 use super::{resolve_layer, structural_apply, with_undoable_note, SelectedFaceEditContext};
 
 /// One requested layer action and the millimeter limit used by its status.
-pub(crate) struct SelectionActionOptions {
-    pub(crate) action: LayerContextAction,
+pub(in crate::app) struct SelectionActionOptions {
+    pub(in crate::app) action: LayerContextAction,
     /// Rim perimeter limit in millimeters shown in the Close Holes status.
-    pub(crate) close_holes_limit_mm: Option<f32>,
+    pub(in crate::app) close_holes_limit_mm: Option<f32>,
 }
 
 /// Status line for a batch outcome: the refusal, the per-layer Close Holes
 /// reports, or the count of changed and removed layers.
-pub(crate) fn selection_batch_status(
+pub(in crate::app) fn selection_batch_status(
     outcome: &SelectionBatchOutcome,
     scene: &Scene,
     paths: &[PathBuf],
@@ -126,7 +126,7 @@ fn mark_spawned_layers_unsaved(
 }
 
 /// Apply one layer request through the single-layer path and set the status or error dialog.
-pub(super) fn apply_selection_action_with_status(
+fn apply_selection_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
     paths: &[PathBuf],
@@ -233,7 +233,8 @@ fn report_selection_edit_failure(
     });
 }
 
-/// Apply a context-menu action to visible marked layers, falling back to one layer.
+/// Apply a context-menu action to every visible layer with marked faces; with no
+/// visible plan, set the single-layer status.
 pub(super) fn apply_visible_selection_batch_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -354,16 +355,17 @@ pub(super) fn apply_selection_action(
     let Some(token) = token else {
         return Ok(LayerContextApply::default());
     };
+    let context = SelectedFaceEditContext {
+        index,
+        layer_id,
+        token,
+    };
 
     match action {
         LayerContextAction::DeleteSelectedFaces | LayerContextAction::CropToSelectedFaces => {
             apply_single_layer_selected_face_edit(
                 scene,
-                SelectedFaceEditContext {
-                    index,
-                    layer_id,
-                    token,
-                },
+                context,
                 action,
                 &selection,
                 edit_mode,
@@ -371,21 +373,13 @@ pub(super) fn apply_selection_action(
         }
         LayerContextAction::CutSelectionToNewLayer => apply_cut_selection_to_new_layer(
             scene,
-            SelectedFaceEditContext {
-                index,
-                layer_id,
-                token,
-            },
+            context,
             &selection,
             edit_mode,
         ),
         LayerContextAction::SeparateSelectedComponents => apply_separate_selected_components(
             scene,
-            SelectedFaceEditContext {
-                index,
-                layer_id,
-                token,
-            },
+            context,
             &selection,
             edit_mode,
         ),

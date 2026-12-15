@@ -327,10 +327,10 @@ function Assert-StaticMsvcRuntime {
 function Assert-ManifoldStaticMsvcRuntime {
     param(
         [Parameter(Mandatory = $true)][string]$Target,
-        [Parameter(Mandatory = $true)][string]$RepoRoot
+        [Parameter(Mandatory = $true)][string]$CargoTargetDir
     )
 
-    $targetDir = Join-Path $RepoRoot "target\$Target"
+    $targetDir = Join-Path $CargoTargetDir $Target
     $caches = @(
         Get-ChildItem -Path $targetDir -Filter "CMakeCache.txt" -Recurse -File -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -match '[\\/]manifold-csg-sys-[^\\/]+[\\/]out[\\/]build[\\/]CMakeCache\.txt$' }
@@ -417,7 +417,15 @@ $profileDir = switch ($Configuration) {
 $isDiagnosticPackage = $Configuration -eq "diagnostic"
 # Diagnostic MSIs are support artifacts, never GitHub Release assets. They
 # package remapped PDBs and JSONL helpers, never patient data.
-$buildDir = Join-Path $repoRoot (Join-Path "target\$Target" $profileDir)
+$cargoTargetDir = if (-not [string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
+    $env:CARGO_TARGET_DIR
+} else {
+    Join-Path $repoRoot "target"
+}
+if (-not [IO.Path]::IsPathRooted($cargoTargetDir)) {
+    $cargoTargetDir = Join-Path $repoRoot $cargoTargetDir
+}
+$buildDir = Join-Path $cargoTargetDir (Join-Path $Target $profileDir)
 $shellDllDestination = Join-Path $buildDir "occluview_shell.dll"
 $appExe = Join-Path $buildDir "occluview.exe"
 $appPdbDestination = Join-Path $buildDir "occluview.pdb"
@@ -442,7 +450,8 @@ if (-not $SkipBuild) {
         "build",
         "--locked",
         "-p", "occluview-app",
-        "--target", $Target
+        "--target", $Target,
+        "--manifest-path", $cargoToml
     )
     # The shell DLL is a cdylib. panic=abort would kill Explorer's dllhost, so
     # it builds in an unwind profile like the app's sculpt worker.
@@ -450,7 +459,8 @@ if (-not $SkipBuild) {
         "build",
         "--locked",
         "-p", "occluview-shell",
-        "--target", $Target
+        "--target", $Target,
+        "--manifest-path", $cargoToml
     )
     if ($Configuration -eq "release") {
         $cargoArgs += @("--profile", "release-unwind")
@@ -465,9 +475,11 @@ if (-not $SkipBuild) {
     $previousEncodedRustFlags = [Environment]::GetEnvironmentVariable("CARGO_ENCODED_RUSTFLAGS")
     $previousCmakeToolchain = [Environment]::GetEnvironmentVariable("CMAKE_TOOLCHAIN_FILE")
     $previousBaseCmakeToolchain = [Environment]::GetEnvironmentVariable("OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE")
+    $previousCargoTargetDir = [Environment]::GetEnvironmentVariable("CARGO_TARGET_DIR")
     $referenceShellRoot = $null
     $referenceShellAdded = $false
     try {
+        $env:CARGO_TARGET_DIR = $cargoTargetDir
         $rustFlags = @()
         if ($Configuration -in @("release", "diagnostic")) {
             $rustFlags += "--remap-path-prefix=$repoRoot=occluview"
@@ -505,7 +517,7 @@ if (-not $SkipBuild) {
             # Cargo does not know the CMake runtime setting changed, so drop the
             # Manifold build cache before an /MD build is reused for a self-contained
             # MSI.
-            & cargo clean -p manifold-csg-sys
+            & cargo clean -p manifold-csg-sys --manifest-path $cargoToml
             if ($LASTEXITCODE -ne 0) {
                 throw "cargo clean could not invalidate the Manifold CMake build"
             }
@@ -538,6 +550,7 @@ if (-not $SkipBuild) {
             $referenceShellAdded = $true
             Set-ReferenceShellPackageVersion -ReferenceRoot $referenceShellRoot -PackageVersion $Version
             $referenceShellBuildDir = Join-Path $referenceShellRoot (Join-Path "target\$Target" "release-unwind")
+            $env:CARGO_TARGET_DIR = Join-Path $referenceShellRoot "target"
             $referenceShellCargoArgs = @(
                 "build",
                 "--locked",
@@ -591,6 +604,11 @@ if (-not $SkipBuild) {
         } else {
             $env:OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE = $previousBaseCmakeToolchain
         }
+        if ($null -eq $previousCargoTargetDir) {
+            Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue
+        } else {
+            $env:CARGO_TARGET_DIR = $previousCargoTargetDir
+        }
         if ($referenceShellAdded -and $worktreeRemoveExit -ne 0) {
             throw "git worktree remove failed for temporary preview shell source: $referenceShellRoot"
         }
@@ -620,7 +638,7 @@ if ($isDiagnosticPackage) {
     }
 }
 if ($Target -like "*-pc-windows-msvc") {
-    Assert-ManifoldStaticMsvcRuntime -Target $Target -RepoRoot $repoRoot
+    Assert-ManifoldStaticMsvcRuntime -Target $Target -CargoTargetDir $cargoTargetDir
     Assert-StaticMsvcRuntime -Paths $required
 }
 

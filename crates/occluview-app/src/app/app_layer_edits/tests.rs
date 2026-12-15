@@ -212,7 +212,7 @@ fn scene_with_mesh(mesh: Mesh) -> Scene {
     scene
 }
 
-pub(super) fn separate_directly(
+fn separate_directly(
     scene: &mut Scene,
     selection: &FaceSelection,
     edit_mode: &mut EditModeController,

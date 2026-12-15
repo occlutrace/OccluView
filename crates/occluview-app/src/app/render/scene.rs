@@ -2,9 +2,17 @@ use std::time::Instant;
 
 use eframe::egui;
 
+use occluview_core::UnitConfidence;
+
+use crate::align::overlay::{paint_pairs, PairPaint};
 use crate::app::app_scale_bar::paint_scale_bar;
+use crate::app::state_ui::ToolGateState;
+use crate::app::viewport_overlays::set_drop_hover_cursor;
 use crate::app::SceneContext;
+use crate::i18n::message_id;
 use crate::live_viewport;
+use crate::measure::measure_overlay::paint_measurements;
+use crate::ui::ui_theme::viewport_ink;
 use crate::viewer::{paint_axis_gizmo, AxisGizmoInput};
 
 impl SceneContext<'_> {
@@ -82,7 +90,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
         input_allowed: bool,
     ) {
-        crate::app::viewport_overlays::set_drop_hover_cursor(ctx);
+        set_drop_hover_cursor(ctx);
         if self
             .document
             .scene
@@ -103,14 +111,14 @@ impl SceneContext<'_> {
             );
             if self.document.scene.as_ref().is_some_and(|scene| {
                 scene.meshes().iter().any(|layer| layer.visible
-                    && layer.import_units().confidence == occluview_core::UnitConfidence::Ambiguous)
+                    && layer.import_units().confidence == UnitConfidence::Ambiguous)
             }) {
                 ui.painter().text(
                     response.rect.left_bottom() + egui::vec2(16.0, -52.0),
                     egui::Align2::LEFT_BOTTOM,
-                    self.ui.locale.tr(crate::i18n::message_id!("measure-units-unverified")),
+                    self.ui.locale.tr(message_id!("measure-units-unverified")),
                     egui::FontId::proportional(11.0),
-                    crate::ui::ui_theme::viewport_ink(
+                    viewport_ink(
                         self.persistence.settings.viewport_background.is_dark(),
                     ),
                 );
@@ -169,7 +177,7 @@ impl SceneContext<'_> {
             self.handle_viewport_input(ctx, response, response.rect, axis_snap.is_some());
         }
         // The sculpt hit resolves once and is reused by the cursor and its GPU uniforms.
-        self.paint_sculpt_cursor_impl(ui, response);
+        self.paint_sculpt_cursor(ui, response);
     }
 
     fn log_skipped_tool_input_for_pane(&mut self, ctx: &egui::Context, viewport: egui::Rect) {
@@ -180,7 +188,7 @@ impl SceneContext<'_> {
             })
         });
         self.scene_ui.log_skipped_tool_input(
-            crate::app::state_ui::ToolGateState {
+            ToolGateState {
                 scene_key: self.scene_key,
                 active_scene_key: self.active_scene_key,
                 is_active: self.is_active,
@@ -204,7 +212,7 @@ impl SceneContext<'_> {
     ) {
         self.paint_mesh_selection_drag_overlay(ui);
         if let Some(camera) = self.render.camera {
-            crate::measure::measure_overlay::paint_measurements(
+            paint_measurements(
                 ui.painter(),
                 &camera,
                 viewport,
@@ -216,9 +224,9 @@ impl SceneContext<'_> {
             );
             if self.tools.align.tool.is_armed() {
                 if let Some(scene) = self.document.scene.as_deref() {
-                    crate::align::overlay::paint_pairs(
+                    paint_pairs(
                         ui.painter(),
-                        &crate::align::overlay::PairPaint {
+                        &PairPaint {
                             camera: &camera,
                             viewport_rect: viewport,
                             scene,

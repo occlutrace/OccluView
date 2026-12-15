@@ -3,11 +3,9 @@
 // Shell COM and PROPVARIANT cleanup are `unsafe` by construction.
 #![allow(unsafe_code)]
 
-use crate::desktop::jump_list_model::JumpListItem;
-use crate::desktop::recent_files::RecentFiles;
-use crate::APP_USER_MODEL_ID;
 use std::mem::ManuallyDrop;
 use std::path::Path;
+
 use windows::core::{Interface, BSTR, HSTRING};
 use windows::Win32::Storage::EnhancedStorage::PKEY_Title;
 use windows::Win32::System::Com::StructuredStorage::{
@@ -23,6 +21,10 @@ use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
     DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, ShellLink,
 };
+
+use crate::desktop::jump_list_model::JumpListItem;
+use crate::desktop::recent_files::RecentFiles;
+use crate::APP_USER_MODEL_ID;
 
 const CATEGORY: &str = "Recent scans";
 
@@ -147,10 +149,11 @@ impl Drop for ComApartment {
 
 #[cfg(test)]
 mod tests {
-    use super::hstring_from_path;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
     use std::path::PathBuf;
+
+    use super::hstring_from_path;
 
     #[test]
     fn executable_path_hstring_preserves_native_utf16_units() {

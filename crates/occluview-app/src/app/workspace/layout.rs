@@ -5,8 +5,11 @@ use eframe::egui::{pos2, vec2, Rect};
 use super::commands::SplitSide;
 use super::id::PaneId;
 
+/// Smallest share of the content width the left pane may take.
 pub(super) const MIN_RATIO: f32 = 0.05;
+/// Largest share of the content width the left pane may take.
 pub(super) const MAX_RATIO: f32 = 0.95;
+/// Ratio used for new splits, divider reset, and non-finite input.
 pub(super) const DEFAULT_RATIO: f32 = 0.5;
 /// Width fraction from each outer edge that creates a new scene on release.
 const EDGE_DROP_ZONE_FRACTION: f32 = 0.4;

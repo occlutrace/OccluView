@@ -1,5 +1,8 @@
 #![allow(clippy::expect_used)]
 
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
 use occluview_render::RenderError;
 
 use super::device::OFFSCREEN_RETRY_DELAY;
@@ -88,7 +91,7 @@ fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
         .render
         .offscreen_retry_after
         .expect("the next attempt must be deferred, not silently dropped");
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     assert!(
         deadline > now,
         "a deferral in the past is no deferral: the failed submit is retried at once"
@@ -104,7 +107,7 @@ fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
         "no frame may use the path while the backoff is running"
     );
 
-    app.workspace.scenes[0].render.offscreen_retry_after = Some(std::time::Instant::now());
+    app.workspace.scenes[0].render.offscreen_retry_after = Some(Instant::now());
     assert!(
         app.active_context()
             .expect("live test scene")
@@ -117,7 +120,7 @@ fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
 fn retrying_a_graphics_fault_clears_the_offscreen_latch() {
     let mut app = test_app("offscreen-retry-clears-latch");
     app.workspace.scenes[0].render.offscreen_failed = true;
-    app.workspace.scenes[0].render.offscreen_retry_after = Some(std::time::Instant::now());
+    app.workspace.scenes[0].render.offscreen_retry_after = Some(Instant::now());
     assert!(
         !app.active_context()
             .expect("live test scene")
@@ -202,7 +205,7 @@ fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
         );
     }
 
-    app.workspace.scenes[0].render.offscreen_retry_after = Some(std::time::Instant::now());
+    app.workspace.scenes[0].render.offscreen_retry_after = Some(Instant::now());
     assert!(
         app.active_context()
             .expect("live test scene")
@@ -215,7 +218,7 @@ fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
 fn a_frame_deferred_by_the_retry_delay_keeps_its_redraw_pending() {
     let mut app = test_app("offscreen-deferral-keeps-redraw");
     app.workspace.scenes[0].render.offscreen_retry_after =
-        Some(std::time::Instant::now() + OFFSCREEN_RETRY_DELAY);
+        Some(Instant::now() + OFFSCREEN_RETRY_DELAY);
     app.workspace.scenes[0].render.invalidation.request_redraw();
 
     let ctx = egui::Context::default();
@@ -263,7 +266,7 @@ fn a_latched_offscreen_path_reports_the_latch_not_a_readback_timeout() {
 #[test]
 fn a_deferred_offscreen_request_does_not_extend_the_retry_deadline() {
     let mut app = test_app("offscreen-deferral-cause");
-    let armed = std::time::Instant::now() + OFFSCREEN_RETRY_DELAY;
+    let armed = Instant::now() + OFFSCREEN_RETRY_DELAY;
     app.workspace.scenes[0].render.offscreen_retry_after = Some(armed);
 
     let error = app
@@ -345,7 +348,7 @@ fn rendering_a_cut_slice_without_a_scene_disables_cut_view() {
 
 #[test]
 fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
-    use crate::app::align::display::AlignOverlay;
+    use crate::align::state::AlignOverlay;
 
     let mut app = test_app("offscreen-replays-measured-colours");
     let scene = named_scene("scan", 0.0);
@@ -436,7 +439,7 @@ fn a_second_viewport_frame_does_not_log_at_info() {
 }
 
 #[derive(Clone, Default)]
-struct InfoCapture(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+struct InfoCapture(Arc<Mutex<Vec<String>>>);
 
 impl InfoCapture {
     fn events(&self) -> Vec<String> {

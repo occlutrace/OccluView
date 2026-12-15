@@ -137,3 +137,76 @@ fn restore_divider_ratio_returns_false_when_owner_is_not_divider_or_ratio_alread
     assert!(!restore_divider_ratio(&mut changed, click));
     assert_eq!(changed, expected);
 }
+
+#[test]
+fn shift_f6_cycles_focus_to_the_previous_scene() {
+    use eframe::egui;
+    use super::pointer::WorkspaceInputFrame;
+    use super::state::SceneSession;
+    use crate::app::OccluViewApp;
+
+    let ctx = egui::Context::default();
+    let mut app = OccluViewApp::new_for_tests(ctx.clone());
+    for name in ["Second", "Third"] {
+        let key = app.workspace.ids.allocate_scene().expect("scene key");
+        let pane = app.workspace.ids.allocate_pane_id().expect("pane key");
+        let session = SceneSession::new(key, pane, name.to_owned(), None, &app.workspace.history);
+        app.workspace.scenes.push(session);
+    }
+    let third = app.workspace.scenes.last().expect("third scene").key;
+
+    let _output = ctx.run_ui(
+        egui::RawInput {
+            focused: true,
+            events: vec![egui::Event::Key {
+                key: egui::Key::F6,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::SHIFT,
+            }],
+            ..Default::default()
+        },
+        |ui| {
+            let frame = WorkspaceInputFrame {
+                central_layer: ui.layer_id(),
+                panes: &[],
+                workspace_rect: egui::Rect::NOTHING,
+                divider_rect: None,
+                modal_open: false,
+            };
+            app.route_pointer_input(ui.ctx(), &frame);
+        },
+    );
+
+    assert_eq!(app.workspace.input.active().scene, third);
+}
+
+#[test]
+fn default_split_uses_the_first_two_scenes_or_a_single_pane() {
+    use super::state::{SceneSession, WorkspaceState};
+    use crate::app::workspace::layout::DEFAULT_RATIO;
+
+    let mut workspace = WorkspaceState::new(None, "first".to_owned());
+    let first = workspace.scenes[0].pane;
+    assert_eq!(workspace.default_split(), WorkspaceLayout::single(first));
+
+    let key = workspace.ids.allocate_scene().expect("second scene key");
+    let pane = workspace.ids.allocate_pane_id().expect("second pane key");
+    let session = SceneSession::new(key, pane, "second".to_owned(), None, &workspace.history);
+    workspace.scenes.push(session);
+    assert_eq!(
+        workspace.default_split(),
+        WorkspaceLayout::SideBySide {
+            left: first,
+            right: pane,
+            ratio: DEFAULT_RATIO,
+        }
+    );
+
+    workspace.scenes.clear();
+    assert_eq!(
+        workspace.default_split(),
+        WorkspaceLayout::single(PaneId::INITIAL)
+    );
+}

@@ -1,49 +1,21 @@
 //! Tests for the sculpt commit boundary.
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used
-)]
+#![expect(clippy::expect_used, reason = "Test fixtures call expect on known values.")]
 
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
-use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
-use occluview_render::PreparedSceneTopology;
+use glam::Affine3A;
+use occluview_core::test_support::coarse_ridge_mesh;
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use crate::app::align::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
-use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession, BrushStroke};
-use crate::sculpt::tool::{PendingSculptPress, SculptSession, SculptTip, SculptToolKind};
-use crate::sculpt::worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushStroke};
+use crate::sculpt::tool::{PendingSculptPress, SculptTip, SculptToolKind};
 
-use super::test_support::{densifying_stroke, layer_mesh};
-
-/// A small folded lattice the brush can deform.
-fn coarse_ridge_mesh() -> Mesh {
-    let mut vertices = Vec::new();
-    for j in 0..3usize {
-        for i in 0..5usize {
-            let x = i as f32 * 4.0 - 8.0;
-            let y = j as f32 * 4.0 - 4.0;
-            let z = if j == 1 { 4.0 } else { 0.0 };
-            vertices.push(Vertex::at(Vec3::new(x, y, z)));
-        }
-    }
-    let mut indices = Vec::new();
-    let idx = |i: usize, j: usize| (j * 5 + i) as u32;
-    for j in 0..2usize {
-        for i in 0..4usize {
-            indices.extend_from_slice(&[idx(i, j), idx(i + 1, j), idx(i + 1, j + 1)]);
-            indices.extend_from_slice(&[idx(i, j), idx(i + 1, j + 1), idx(i, j + 1)]);
-        }
-    }
-    Mesh::new(Some("coarse-ridge".to_string()), vertices, indices).expect("ridge mesh")
-}
+use super::test_support::{densifying_stroke, layer_mesh, worker_for};
 
 fn a_stroke_that_moves_geometry() -> BrushStroke {
     BrushStroke {
@@ -54,27 +26,9 @@ fn a_stroke_that_moves_geometry() -> BrushStroke {
     }
 }
 
-fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
-    mesh.warm_bvh();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
-    SculptWorker::spawn(SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session: brush,
-        base_mesh: Arc::new(mesh.clone()),
-        shadow: Arc::new(RwLock::new(mesh.vertices().to_vec())),
-        topology: PreparedSceneTopology::from_mesh(mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    })
-}
-
 fn app_with_a_sculpt_worker(name: &str) -> (OccluViewApp, SceneMeshId) {
     let mut app = test_app(name);
-    let mesh = coarse_ridge_mesh();
+    let mesh = coarse_ridge_mesh().expect("ridge mesh");
     let mut scene = Scene::new();
     let index = scene.add(SceneMesh::new(mesh));
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));

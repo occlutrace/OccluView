@@ -211,19 +211,20 @@ impl OccluViewApp {
                 ));
             }
         }
+        let rollback = HistoryNavigationRollback {
+            history_id,
+            before: &record,
+            working: &applied_record,
+            applied: move_direction,
+            rekeyed: plan.recreate_destination,
+        };
         let history_updated = self
             .workspace
             .history
             .borrow_mut()
             .update_transfer_record(history_id, |stored| *stored = record_with_flags.clone());
         if !history_updated {
-            self.rollback_history_navigation(HistoryNavigationRollback {
-                history_id,
-                before: &record,
-                working: &applied_record,
-                applied: move_direction,
-                rekeyed: plan.recreate_destination,
-            });
+            self.rollback_history_navigation(rollback);
             return Err("The transfer history entry changed during navigation.".to_owned());
         }
         let navigation_commit = self
@@ -232,13 +233,7 @@ impl OccluViewApp {
             .borrow_mut()
             .commit_navigation(history_id, direction);
         if let Err(error) = navigation_commit {
-            self.rollback_history_navigation(HistoryNavigationRollback {
-                history_id,
-                before: &record,
-                working: &applied_record,
-                applied: move_direction,
-                rekeyed: plan.recreate_destination,
-            });
+            self.rollback_history_navigation(rollback);
             return Err(navigation_error_text(error, &self.ui.locale));
         }
 
@@ -246,12 +241,7 @@ impl OccluViewApp {
             if let Some(created) = auto {
                 if !plan.retain_destination {
                     self.retain_scene_frame_until_next_pass(record.destination);
-                    self.workspace
-                        .scenes
-                        .retain(|scene| scene.key != record.destination);
-                    self.workspace.layout = created.previous_layout;
-                    self.workspace.saved_split = created.previous_saved_split;
-                    self.workspace.scene_tab_rects.clear();
+                    self.remove_auto_created_destination(Some(created), record.destination);
                 }
             }
             self.activate_scene(record.active_scene_before)?;
