@@ -7,7 +7,7 @@ use super::{
 };
 
 impl WorkspaceHistory {
-    /// Reserve a pending transfer with the caller's byte estimate; rejects equal scenes, empty layers, an active edit session, or a full journal.
+    /// Reserve a pending transfer with the caller's byte estimate; rejects equal scenes, empty layers, or an active edit session.
     pub(in crate::app::workspace) fn prepare_transfer(
         &mut self,
         record: TransferRecord,

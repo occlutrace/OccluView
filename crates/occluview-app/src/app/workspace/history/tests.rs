@@ -7,8 +7,9 @@ use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_core::test_support::simple_triangle_mesh;
 
 use super::{
-    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryRecordError,
-    HistorySnapshot, HistoryStepKind, TransferRecord, TransferredLayer, WorkspaceHistory,
+    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryPayload,
+    HistoryRecordError, HistorySnapshot, HistoryStepKind, MemoryContribution, TransferRecord,
+    TransferredLayer, WorkspaceHistory,
 };
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::layout::WorkspaceLayout;
@@ -18,6 +19,18 @@ fn scene_key(id: u64, epoch: u64) -> SceneKey {
     match SceneKey::from_raw_for_test(id, epoch) {
         Some(key) => key,
         None => panic!("test scene identity must be nonzero"),
+    }
+}
+
+impl HistoryPayload for String {
+    fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
+        MemoryContribution::from_exclusive(declared_bytes)
+    }
+}
+
+impl HistoryPayload for &'static str {
+    fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
+        MemoryContribution::from_exclusive(declared_bytes)
     }
 }
 
@@ -94,6 +107,36 @@ fn commit_transfer(
     };
     assert_eq!(history.commit_transfer(id), Ok(()));
     id
+}
+
+fn journal_kind() -> HistoryStepKind {
+    HistoryStepKind::LayerEdit {
+        layer_id: SceneMesh::new(Mesh::empty()).id(),
+    }
+}
+
+fn commit_journal_edit(history: &mut WorkspaceHistory, value: &'static str, bytes: usize) {
+    let command = history
+        .push_pending_edit(None, journal_kind(), value, bytes)
+        .expect("snapshot fits");
+    assert!(history.commit_pending_edit(command));
+}
+
+fn navigate_journal(
+    history: &mut WorkspaceHistory,
+    direction: HistoryDirection,
+    current: &'static str,
+) -> Option<&'static str> {
+    let command = history.top_step(None, direction)?.command_id;
+    history.navigate_edit(
+        None,
+        direction,
+        command,
+        HistorySnapshot {
+            value: current,
+            bytes: 4,
+        },
+    )
 }
 
 #[test]
@@ -594,36 +637,6 @@ fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
         size_of::<SceneMesh>(),
         "the shared mesh is counted once across the checkpoint and the command"
     );
-}
-
-fn journal_kind() -> HistoryStepKind {
-    HistoryStepKind::LayerEdit {
-        layer_id: SceneMesh::new(Mesh::empty()).id(),
-    }
-}
-
-fn commit_journal_edit(history: &mut WorkspaceHistory, value: &'static str, bytes: usize) {
-    let command = history
-        .push_pending_edit(None, journal_kind(), value, bytes)
-        .expect("snapshot fits");
-    assert!(history.commit_pending_edit(command));
-}
-
-fn navigate_journal(
-    history: &mut WorkspaceHistory,
-    direction: HistoryDirection,
-    current: &'static str,
-) -> Option<&'static str> {
-    let command = history.top_step(None, direction)?.command_id;
-    history.navigate_edit(
-        None,
-        direction,
-        command,
-        HistorySnapshot {
-            value: current,
-            bytes: 4,
-        },
-    )
 }
 
 #[test]

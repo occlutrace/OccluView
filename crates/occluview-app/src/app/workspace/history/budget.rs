@@ -157,7 +157,7 @@ fn scene_allocations(scene: &Scene, memory: &mut MemoryContribution) {
 }
 
 impl MemoryContribution {
-    pub(crate) fn from_exclusive(bytes: usize) -> Self {
+    pub(super) fn from_exclusive(bytes: usize) -> Self {
         Self { exclusive_bytes: bytes, ..Self::default() }
     }
 
@@ -230,7 +230,6 @@ impl WorkspaceHistory {
 
         let mut projected = self.eviction_timelines();
         let mut planned = HashSet::new();
-        let mut blocked = HashSet::new();
         let mut candidates = self.entry_order.iter().copied();
         loop {
             let remaining_count = count.saturating_sub(planned.len());
@@ -242,7 +241,6 @@ impl WorkspaceHistory {
             let Some(candidate) = candidates.find(|id| {
                 Some(*id) != exclude
                     && !planned.contains(id)
-                    && !blocked.contains(id)
                     && self.entries.contains_key(id)
             }) else {
                 // A step over the soft target must never block an edit.
@@ -261,7 +259,6 @@ impl WorkspaceHistory {
                     HashSet::from([candidate]),
                 );
                 if exclude.is_some_and(|id| ids.contains(&id)) {
-                    blocked.insert(candidate);
                     continue;
                 }
                 projected = candidate_timelines;
