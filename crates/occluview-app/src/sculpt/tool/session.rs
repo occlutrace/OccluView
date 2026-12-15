@@ -38,10 +38,12 @@ pub(crate) struct SculptSession {
 pub(crate) enum DabFailure {
     /// The shadow lock was poisoned; the live geometry is unreadable.
     ShadowPoisoned,
+    /// The shadow and kernel shapes differ, or the topology delta does not match the shadow.
     ShadowShapeMismatch {
         shadow_count: usize,
         live_count: usize,
     },
+    /// A moved vertex id is at or past the kernel vertex count.
     InvalidVertexIndex {
         vertex_id: usize,
         vertex_count: usize,
@@ -51,9 +53,13 @@ pub(crate) enum DabFailure {
 /// One dab's result: published vertex and triangle changes, or a terminal failure.
 #[derive(Default)]
 pub(crate) struct DabOutcome {
+    /// Vertex ids whose shadow positions or normals were written.
     pub(crate) touched: Vec<usize>,
+    /// Triangle ids the kernel marked dirty.
     pub(crate) dirty_triangles: Vec<usize>,
+    /// Appended vertices and changed faces when the dab changed topology.
     pub(crate) topology_delta: Option<SculptTopologyDelta>,
+    /// Terminal failure; on `Some`, no geometry was published.
     pub(crate) failure: Option<DabFailure>,
 }
 

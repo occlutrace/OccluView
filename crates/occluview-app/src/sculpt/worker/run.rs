@@ -5,7 +5,8 @@ use std::time::Instant;
 use crate::sculpt::tool::{DabFailure, DabOutcome, SculptSession};
 
 use super::queue::SculptCommandQueue;
-use super::{DabDispatchClock, SculptCommand, SculptCompletion, SculptFailure, WorkerState};
+use super::state::WorkerState;
+use super::{DabDispatchClock, SculptCommand, SculptCompletion, SculptFailure};
 
 /// Run queued commands until the queue closes, the worker stops or a command latches a failure.
 pub(super) fn run_worker(
@@ -138,10 +139,10 @@ fn finish_stroke(
         session.topology = occluview_render::PreparedSceneTopology::from_mesh(&mesh);
         session.topology_id = mesh.topology_id();
         state.reset_pick_geometry(Arc::clone(&mesh), session.session.indices().to_vec());
-        state.finish_geometry_update();
         if state.has_error() {
             return finish_geometry_and_stop(state, queue);
         }
+        state.finish_geometry_update();
         let geometry_revision = state.geometry_revision.load(Ordering::Acquire);
         if !state.push_completion(SculptCompletion {
             before,
