@@ -3,10 +3,13 @@
 //! `fast_thumb` surrogate above it, and the fallback to the other reader when the
 //! preferred one yields no drawable geometry.
 
+use std::fs;
+
 use occluview_formats::dispatch::{
     dispatch_by_kind, dispatch_by_kind_shaded, read_file, read_file_shaded,
 };
 use occluview_formats::{FormatKind, MeshShading};
+use occluview_render::{RenderDeadline, ThumbnailSpec};
 
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;

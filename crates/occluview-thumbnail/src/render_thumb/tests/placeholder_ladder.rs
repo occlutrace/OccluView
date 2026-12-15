@@ -1,11 +1,14 @@
 //! Failure-to-placeholder mapping: corrupt files get the "!" badge, other failures a plain cube.
 
+use std::fs;
+
 use occluview_core::CoreError;
 use occluview_formats::FormatError;
 use occluview_render::RenderError;
 
-use crate::placeholder::PlaceholderKind;
+use crate::placeholder::{PlaceholderKind, placeholder_thumbnail_kind};
 use crate::render_thumb::fallback::placeholder_kind_for_error;
+use crate::ThumbnailError;
 
 use super::*;
 
