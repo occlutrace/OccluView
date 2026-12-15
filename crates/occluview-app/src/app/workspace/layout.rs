@@ -41,6 +41,7 @@ pub(in crate::app) enum WorkspaceLayout {
 }
 
 impl WorkspaceLayout {
+    /// Single-pane layout showing `pane`.
     #[must_use]
     pub(in crate::app) const fn single(pane: PaneId) -> Self {
         Self::Single { pane }
@@ -63,6 +64,7 @@ impl WorkspaceLayout {
         })
     }
 
+    /// Set a split ratio, normalized like `side_by_side`; a single layout is unchanged.
     #[must_use]
     pub(in crate::app) fn with_ratio(self, ratio: f32) -> Self {
         match self {
@@ -174,6 +176,7 @@ pub(super) enum SingleViewReason {
     InsufficientWidth,
 }
 
+/// Why a pane layout request was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum LayoutError {
     DuplicatePane,
