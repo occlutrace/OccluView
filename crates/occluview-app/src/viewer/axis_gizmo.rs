@@ -34,7 +34,7 @@ struct AxisGizmoPalette {
     label: egui::Color32,
 }
 
-fn palette(background: ViewportBackground) -> AxisGizmoPalette {
+fn axis_gizmo_palette(background: ViewportBackground) -> AxisGizmoPalette {
     if background.is_dark() {
         AxisGizmoPalette {
             shadow: egui::Color32::from_black_alpha(180),
@@ -80,7 +80,7 @@ pub(crate) fn paint_axis_gizmo(input: AxisGizmoInput<'_>) -> Option<CameraAxisVi
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
 
-    let palette = palette(background);
+    let palette = axis_gizmo_palette(background);
     let painter = ui.painter();
     markers.sort_by(|left, right| left.depth.total_cmp(&right.depth));
     for marker in &markers {
@@ -309,8 +309,8 @@ mod tests {
 
     #[test]
     fn axis_gizmo_palette_changes_with_the_viewport_background() {
-        let light = palette(ViewportBackground::White);
-        let dark = palette(ViewportBackground::Dark);
+        let light = axis_gizmo_palette(ViewportBackground::White);
+        let dark = axis_gizmo_palette(ViewportBackground::Dark);
 
         assert_ne!(light.hub_fill, dark.hub_fill);
         assert_ne!(light.label, dark.label);

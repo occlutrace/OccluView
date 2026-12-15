@@ -1,5 +1,6 @@
-use super::*;
 use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
+
+use super::*;
 
 #[test]
 fn orbit_delta_from_drag_is_relative_and_unbounded() {
@@ -299,4 +300,34 @@ fn non_finite_viewport_is_not_projected() {
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::INFINITY, 400.0));
 
     assert!(project_world_to_viewport(&camera, viewport, Vec3::ZERO).is_none());
+}
+
+#[test]
+fn scene_point_pick_falls_back_to_the_bounding_box_off_the_surface() {
+    let camera = ortho_camera();
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    let mesh_result = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::new(-10.0, -10.0, 0.0)),
+            Vertex::at(Vec3::new(10.0, -10.0, 0.0)),
+            Vertex::at(Vec3::new(0.0, 10.0, 0.0)),
+        ],
+        vec![0, 1, 2],
+    );
+    assert!(mesh_result.is_ok(), "valid mesh should construct");
+    let Ok(mesh) = mesh_result else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let pointer = egui::pos2(168.0, 164.0);
+
+    let picked = pick_scene_point(&camera, viewport, pointer, &scene);
+
+    assert!(pick_scene_hit(&camera, viewport, pointer, &scene).is_none());
+    let Some(point) = picked else {
+        panic!("the bounding-box entry is returned off the surface");
+    };
+    assert!((point - Vec3::new(-8.0, 9.0, 0.0)).length() < 1e-3, "point={point}");
 }
