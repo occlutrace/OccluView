@@ -3,15 +3,17 @@
 
 use eframe::egui;
 
+use crate::i18n::{message_id, LocaleManager};
+use crate::ui::icons::{paint, AppIcon};
+use crate::ui::ui_theme;
+
 use super::controls::{text_button, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
-use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
 
 pub(super) fn status_line(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     let tokens = ui_theme::ThemeTokens::from_ui(ui);
     ui.add_space(3.0);
@@ -21,24 +23,24 @@ pub(super) fn status_line(
         ui.horizontal(|ui| {
             let (icon_rect, _) =
                 ui.allocate_exact_size(egui::vec2(13.0, 13.0), egui::Sense::hover());
-            crate::ui::icons::paint(ui.painter(), icon_rect, AppIcon::Warn, tokens.warning());
+            paint(ui.painter(), icon_rect, AppIcon::Warn, tokens.warning());
             ui.label(
-                egui::RichText::new(locale.tr(crate::i18n::message_id!("meshedit-status-unsaved")))
+                egui::RichText::new(locale.tr(message_id!("meshedit-status-unsaved")))
                     .color(tokens.warning())
                     .size(11.0),
             );
         })
         .response
-        .on_hover_text(locale.tr(crate::i18n::message_id!("meshedit-status-unsaved-hint")));
+        .on_hover_text(locale.tr(message_id!("meshedit-status-unsaved-hint")));
     }
     let hint = if state.sculpt_armed.is_some() {
-        locale.tr(crate::i18n::message_id!("meshedit-status-hint-sculpt"))
+        locale.tr(message_id!("meshedit-status-hint-sculpt"))
     } else if state.object_mode {
-        locale.tr(crate::i18n::message_id!("meshedit-status-hint-object"))
+        locale.tr(message_id!("meshedit-status-hint-object"))
     } else if state.lasso_armed {
-        locale.tr(crate::i18n::message_id!("meshedit-status-hint-lasso"))
+        locale.tr(message_id!("meshedit-status-hint-lasso"))
     } else {
-        locale.tr(crate::i18n::message_id!("meshedit-status-hint-default"))
+        locale.tr(message_id!("meshedit-status-hint-default"))
     };
     ui.label(egui::RichText::new(hint).weak().size(10.0));
 }
@@ -48,7 +50,7 @@ pub(super) fn commit_bar(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
     enabled: bool,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     ui.add_space(6.0);
@@ -59,8 +61,8 @@ pub(super) fn commit_bar(
             ui,
             history_button_width,
             AppIcon::Undo,
-            &locale.tr(crate::i18n::message_id!("meshedit-session-undo")),
-            &locale.tr(crate::i18n::message_id!("meshedit-session-undo-hint")),
+            &locale.tr(message_id!("meshedit-session-undo")),
+            &locale.tr(message_id!("meshedit-session-undo-hint")),
             state.can_undo && enabled && !state.sculpt_pending,
             false,
         )
@@ -72,8 +74,8 @@ pub(super) fn commit_bar(
             ui,
             history_button_width,
             AppIcon::Redo,
-            &locale.tr(crate::i18n::message_id!("meshedit-session-redo")),
-            &locale.tr(crate::i18n::message_id!("meshedit-session-redo-hint")),
+            &locale.tr(message_id!("meshedit-session-redo")),
+            &locale.tr(message_id!("meshedit-session-redo-hint")),
             state.can_redo && enabled && !state.sculpt_pending,
             false,
         )
@@ -85,11 +87,11 @@ pub(super) fn commit_bar(
         if text_button(
             ui,
             commit_button_width,
-            &locale.tr(crate::i18n::message_id!("meshedit-session-cancel")),
+            &locale.tr(message_id!("meshedit-session-cancel")),
             enabled,
             false,
         )
-        .on_hover_text(locale.tr(crate::i18n::message_id!("meshedit-session-cancel-hint")))
+        .on_hover_text(locale.tr(message_id!("meshedit-session-cancel-hint")))
         .clicked()
         {
             action = Some(MeshEditorAction::Cancel);
@@ -97,11 +99,11 @@ pub(super) fn commit_bar(
         if text_button(
             ui,
             commit_button_width,
-            &locale.tr(crate::i18n::message_id!("meshedit-session-done")),
+            &locale.tr(message_id!("meshedit-session-done")),
             enabled,
             true,
         )
-        .on_hover_text(locale.tr(crate::i18n::message_id!("meshedit-session-done-hint")))
+        .on_hover_text(locale.tr(message_id!("meshedit-session-done-hint")))
         .clicked()
         {
             action = Some(MeshEditorAction::Done);
