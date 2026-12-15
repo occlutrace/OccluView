@@ -1,5 +1,5 @@
 //! Load the mesh for one preview scene from a file or a byte slice.
-//! Inputs at or below the format's budget use the canonical reader first, larger ones the fast surrogate.
+//! Below the format budget the canonical reader runs first; above it the fast surrogate.
 
 use std::path::Path;
 

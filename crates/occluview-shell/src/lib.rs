@@ -17,6 +17,7 @@ mod preview_canvas;
 #[cfg(any(windows, test))]
 mod preview_menu;
 
+#[cfg(any(windows, test))]
 mod preview_scene;
 
 mod shell_contract;
