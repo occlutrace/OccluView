@@ -35,6 +35,7 @@ pub(super) struct SelectionOverlayScene {
 }
 
 impl SelectionOverlayScene {
+    /// Prepared sources for each selected layer in the overlay.
     pub(super) fn prepared_sources(&self) -> Vec<PreparedSceneSource<'_>> {
         self.layers
             .iter()

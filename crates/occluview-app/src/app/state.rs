@@ -67,6 +67,7 @@ pub(super) fn restore_sculpt_preferences(
     }
 }
 
+/// Root window state: workspace, load coordinator, UI, persistence, and platform state.
 pub(crate) struct OccluViewApp {
     pub(super) workspace: WorkspaceState,
     pub(super) loader: LoadCoordinator,

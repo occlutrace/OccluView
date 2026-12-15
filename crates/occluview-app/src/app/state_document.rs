@@ -12,6 +12,7 @@ use occluview_core::{OverlayKind, Scene, SceneMeshId};
 use crate::edit_mode::EditModeController;
 use crate::scene_loading::{replace_result_requires_guard, LoadQueueCameraReset};
 
+/// Per-scene document state: live scene, paths, unsaved markers, and load bookkeeping.
 pub(super) struct DocumentState {
     pub(super) scene: Option<Arc<Scene>>,
     pub(super) current_paths: Vec<PathBuf>,

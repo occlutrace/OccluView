@@ -1,3 +1,4 @@
+/// Information dialog currently shown, or `None` when none is open.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum InformationDialog {
     #[default]
