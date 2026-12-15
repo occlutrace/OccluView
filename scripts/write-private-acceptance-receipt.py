@@ -15,6 +15,7 @@ import os
 import pathlib
 import re
 import stat
+import tempfile
 
 CONFIDENCE_RANK = {"weak": 0, "ambiguous": 1, "probable": 2, "verified": 3}
 KNOWN_REASONS = {
@@ -31,6 +32,7 @@ KNOWN_REASONS = {
     "uniqueness_not_established",
     "invalid_topology",
 }
+MANIFEST_REASONS = KNOWN_REASONS - {"unvalidated_input", "budget_exhausted", "invalid_seed", "landmark_rejected"}
 NUMERIC_FIELDS = (
     "rotation_error_deg",
     "translation_error_mm",
@@ -133,6 +135,23 @@ def hash_checked_asset(relative):
         raise SystemExit("private acceptance asset changed during receipt validation; no receipt was written")
     return digest.digest()
 
+def write_receipt(path: pathlib.Path, text: str) -> None:
+    try:
+        descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    except OSError:
+        raise SystemExit("private acceptance receipt path is unavailable; no receipt was written") from None
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            raise SystemExit("private acceptance receipt path already exists; no receipt was written") from None
+        except OSError:
+            raise SystemExit("private acceptance receipt path is unavailable; no receipt was written") from None
+    finally:
+        os.unlink(temporary)
+
 corpus_digest = hashlib.sha256()
 update_field(corpus_digest, b"occluview-private-acceptance-corpus-v1")
 update_field(corpus_digest, manifest_sha)
@@ -143,7 +162,7 @@ for case in cases:
         if not isinstance(asset.get("file"), str):
             raise SystemExit("private acceptance manifest has an invalid asset path; no receipt was written")
         relative = pathlib.PurePosixPath(asset["file"])
-        if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts):
+        if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts) or asset["file"].startswith("./"):
             raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")
         if "\\" in asset["file"] or ":" in asset["file"]:
             raise SystemExit("private acceptance manifest has an unsafe asset path; no receipt was written")
@@ -239,7 +258,7 @@ for planned, observed in zip(cases, actual, strict=True):
         if not isinstance(tolerance, dict) or not isinstance(quality, dict):
             raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
         minimum_confidence = quality.get("minimum_confidence")
-        if minimum_confidence is not None and not isinstance(minimum_confidence, str):
+        if not isinstance(minimum_confidence, str) or minimum_confidence not in CONFIDENCE_RANK:
             raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
         checks = (
             observed.get("rotation_error_deg") is not None
@@ -275,7 +294,9 @@ for planned, observed in zip(cases, actual, strict=True):
             raise SystemExit(
                 "private acceptance rejection result does not meet the all-candidate confidence cap; no receipt was written"
             )
-        if not isinstance(required_reason, str) or required_reason not in selected["reasons"]:
+        if not isinstance(required_reason, str) or required_reason not in MANIFEST_REASONS:
+            raise SystemExit("private acceptance manifest schema is invalid; no receipt was written")
+        if required_reason not in selected["reasons"]:
             raise SystemExit("private acceptance rejection reason is missing; no receipt was written")
     else:
         raise SystemExit("private acceptance manifest has an unknown expectation; no receipt was written")
@@ -324,7 +345,4 @@ receipt = {
     "cases": receipt_cases,
     "verdict": "passed",
 }
-pathlib.Path(os.environ["PRIVATE_RECEIPT"]).write_text(
-    json.dumps(receipt, indent=2, allow_nan=False) + "\n",
-    encoding="utf-8",
-)
+write_receipt(pathlib.Path(os.environ["PRIVATE_RECEIPT"]), json.dumps(receipt, indent=2, allow_nan=False) + "\n")

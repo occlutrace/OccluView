@@ -2,9 +2,9 @@
 """Write ``dist/latest.json``, the signed update manifest.
 
 The manifest shape is a contract with installed copies: the reader in
-``crates/occluview-update`` deserialises these fields and matches the platform
-keys. Adding a field is safe -- older clients ignore what they do not know --
-but changing an existing field's meaning must bump ``SCHEMA`` on both sides.
+``crates/occluview-update`` deserializes these fields and matches the platform
+keys. Older clients ignore unknown fields; changing an existing field's meaning
+must bump ``SCHEMA`` on both sides.
 """
 
 from __future__ import annotations
