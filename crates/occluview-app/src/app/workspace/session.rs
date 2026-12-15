@@ -10,6 +10,7 @@ use crate::app::state_ui::SceneUiState;
 use crate::edit_mode::EditModeController;
 use crate::live_viewport::SharedLiveViewport;
 
+/// One open scene with its document, render, tool, and presentation state.
 pub(in crate::app) struct SceneSession {
     pub(in crate::app) key: SceneKey,
     pub(in crate::app) pane: PaneId,
@@ -23,6 +24,7 @@ pub(in crate::app) struct SceneSession {
 }
 
 impl SceneSession {
+    /// Create a session for `key` in `pane`, with an edit controller on `history`.
     pub(in crate::app) fn new(
         key: SceneKey,
         pane: PaneId,
@@ -49,6 +51,7 @@ impl SceneSession {
         }
     }
 
+    /// The `PaneTarget` naming this scene and pane.
     pub(in crate::app) fn target(&self) -> PaneTarget {
         PaneTarget {
             scene: self.key,
@@ -57,6 +60,7 @@ impl SceneSession {
     }
 }
 
+/// Cloneable identity and name of one open scene.
 #[derive(Clone)]
 pub(in crate::app) struct SceneSummary {
     pub(in crate::app) key: SceneKey,

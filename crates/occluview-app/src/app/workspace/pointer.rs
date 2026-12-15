@@ -371,6 +371,7 @@ impl OccluViewApp {
         self.workspace.input.synchronize_pointer_state(buttons);
     }
 
+    /// Cancel the workspace-owned gesture when Escape is pressed outside text entry and modals.
     pub(super) fn handle_workspace_escape(&mut self, ctx: &egui::Context, modal_open: bool) {
         if modal_open || ctx.text_edit_focused() {
             return;
