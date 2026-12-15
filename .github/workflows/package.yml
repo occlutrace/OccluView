@@ -20,7 +20,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: package-${{ github.ref }}-${{ inputs.windows_configuration || 'release' }}
@@ -81,7 +80,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      actions: read
     env:
       OCCLUVIEW_SIGN_TIMESTAMP_URL: ${{ vars.OCCLUVIEW_SIGN_TIMESTAMP_URL }}
     steps:

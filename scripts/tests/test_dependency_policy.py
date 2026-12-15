@@ -44,6 +44,16 @@ class DependencyPolicyTests(unittest.TestCase):
         deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
         self.assertEqual(set(about["accepted"]), set(deny["licenses"]["allow"]))
 
+    def test_deny_skipped_versions_exist_in_lock(self):
+        deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
+        skipped = {
+            (entry["name"], entry["version"].lstrip("="))
+            for entry in deny["bans"]["skip"]
+        }
+        lock = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
+        packages = {(package["name"], package["version"]) for package in lock["package"]}
+        self.assertEqual(skipped - packages, set())
+
 
 if __name__ == "__main__":
     unittest.main()
