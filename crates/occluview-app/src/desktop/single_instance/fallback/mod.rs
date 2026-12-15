@@ -25,12 +25,17 @@ const MAX_ORPHAN_FILES_SCANNED_PER_POLL: usize = 32;
 static NEXT_REQUEST_NONCE: AtomicU64 = AtomicU64::new(0);
 static NEXT_ORPHAN_SCAN_START: AtomicU64 = AtomicU64::new(0);
 
+/// Result of a disk-queue native-path handoff.
 pub(super) enum NativeDiskOutcome {
+    /// The running copy acknowledged the request.
     Accepted,
+    /// No running copy acknowledged the capability probe.
     Unsupported,
+    /// The request was published but not acknowledged; it may already be queued.
     Unconfirmed,
 }
 
+/// Queue an open request in the disk request directory.
 pub(super) fn write_disk_open_request(request: &OpenRequest) -> Result<()> {
     let dir = open_request_dir().context("locating open request directory")?;
     let payload = serialize_request(request)?;
