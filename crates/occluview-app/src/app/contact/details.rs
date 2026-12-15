@@ -16,7 +16,7 @@ use crate::ui::chip::chip;
 use crate::ui::ui_theme;
 
 /// Occupied rect the details popover published in egui temp memory, if it painted.
-pub(in crate::app) fn contact_details_rect(
+pub(in crate::app) fn occupied_contact_details_rect(
     ctx: &egui::Context,
     scene_key: SceneKey,
 ) -> Option<egui::Rect> {
@@ -25,6 +25,7 @@ pub(in crate::app) fn contact_details_rect(
 
 /// Width of the details popover, in points.
 const DETAILS_WIDTH: f32 = 268.0;
+
 /// Space kept between the popover and the viewport edge, in points.
 const DETAILS_EDGE_MARGIN: f32 = 4.0;
 
@@ -197,7 +198,9 @@ fn paint_antagonist_picker(
 /// Statistics and status sentence shown in the details popover.
 #[derive(Clone, Copy)]
 pub(super) struct DetailsContent {
+    /// Latest measured statistics for the open reading.
     pub(super) numbers: Option<ContactStats>,
+    /// Latest status sentence for the open reading.
     pub(super) sentence: Option<ContactStatus>,
 }
 

@@ -25,7 +25,7 @@ const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
 /// One preview job: mesh snapshot, layer transform, request, and guard.
 #[derive(Debug)]
-pub(crate) struct BridgeSplitJobInput {
+pub(super) struct BridgeSplitJobInput {
     pub(super) mesh: Arc<Mesh>,
     pub(super) transform: Affine3A,
     pub(super) request: BridgeSplitRequest,
@@ -34,7 +34,7 @@ pub(crate) struct BridgeSplitJobInput {
 
 /// Preview result paired with the guard of the request it answers.
 #[derive(Debug)]
-pub(crate) struct BridgeSplitJobOutput {
+pub(super) struct BridgeSplitJobOutput {
     pub(super) guard: BridgeSplitGuard,
     pub(super) result: BridgeSplitJobResult,
 }
@@ -196,7 +196,7 @@ fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// Handle to one worker mailbox: at most one pending preview, replaced by the
 /// newest submit; the scheduler admits at most `MAX_ACTIVE_BRIDGE_JOBS` jobs at
 /// once, and only the current preview's result is latched for `poll`.
-pub(crate) struct BridgeSplitWorker {
+pub(super) struct BridgeSplitWorker {
     scheduler: Arc<BridgeSplitScheduler>,
     mailbox: Arc<WorkerMailbox>,
 }

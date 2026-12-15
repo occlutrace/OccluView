@@ -13,28 +13,48 @@ use crate::ui::ui_theme;
 
 /// Height of the whole strip, frame included, in points.
 const BAR_HEIGHT: f32 = 42.0;
+
 const BAR_TOP_INSET: f32 = 10.0;
+
 const LEGEND_HEIGHT: f32 = 10.0;
+
 const LEGEND_LABEL_HEIGHT: f32 = 11.0;
+
 /// Width below which the ramp paints no end labels.
 const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
+
+/// Narrowest legend width, in points, at which the strip paints the legend.
 pub(super) const LEGEND_MIN_WIDTH: f32 = 100.0;
+
 const LEGEND_MAX_WIDTH: f32 = 260.0;
+
 /// Cells painted along the ramp.
 const LEGEND_STEPS: usize = 96;
+
 const MODE_BUTTON_WIDTH: f32 = 88.0;
+
 const SLIDER_WIDTH: f32 = 196.0;
+
 const LOAD_VALUE_WIDTH: f32 = 52.0;
+
 /// Height of one control row, matching `ui::chip::CHIP_HEIGHT`.
 const CHIP_HEIGHT: f32 = 26.0;
+
 const DETAILS_BUTTON_WIDTH: f32 = 92.0;
+
 const BAR_MAX_WIDTH: f32 = 940.0;
+
 const BAR_SIDE_MIN_WIDTH: f32 = 520.0;
+
 const BAR_EDGE_INSET: f32 = 16.0;
+
 const BAR_LAYERS_GAP: f32 = 12.0;
+
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
+
 /// Horizontal inner margin of `ui_theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
+
 /// Horizontal spacing between controls in the strip.
 const BAR_ITEM_SPACING: f32 = 8.0;
 
