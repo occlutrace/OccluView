@@ -8,6 +8,45 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / "write-latest-json.py"
 
 
+def write_signatures(root):
+    windows_signature = root / "OccluView-Windows-Setup.msi.minisig"
+    windows_signature.write_text("windows signature", encoding="utf-8")
+    linux_signature = root / "OccluView-Linux.deb.minisig"
+    linux_signature.write_text("linux signature", encoding="utf-8")
+    return windows_signature, linux_signature
+
+
+def run_latest_json(
+    windows_signature,
+    linux_signature,
+    output,
+    macos_arguments=(),
+    version="1.3.0",
+    tag="v1.3.0",
+    windows_sha256="0" * 64,
+):
+    return subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            version,
+            tag,
+            "OccluView-Windows-Setup.msi",
+            windows_sha256,
+            str(windows_signature),
+            "OccluView-Linux.deb",
+            "0" * 64,
+            str(linux_signature),
+            *macos_arguments,
+            "--output",
+            str(output),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 class WriteLatestJsonTests(unittest.TestCase):
     def test_partial_macos_arguments_are_rejected(self):
         for macos_name, macos_sha256, macos_signature in (
@@ -21,32 +60,13 @@ class WriteLatestJsonTests(unittest.TestCase):
                 directory = tempfile.TemporaryDirectory()
                 self.addCleanup(directory.cleanup)
                 root = Path(directory.name)
-                windows_signature = root / "OccluView-Windows-Setup.msi.minisig"
-                windows_signature.write_text("windows signature", encoding="utf-8")
-                linux_signature = root / "OccluView-Linux.deb.minisig"
-                linux_signature.write_text("linux signature", encoding="utf-8")
+                windows_signature, linux_signature = write_signatures(root)
                 output = root / "dist" / "latest.json"
-                completed = subprocess.run(
-                    [
-                        sys.executable,
-                        str(SCRIPT),
-                        "1.3.0",
-                        "v1.3.0",
-                        "OccluView-Windows-Setup.msi",
-                        "0" * 64,
-                        str(windows_signature),
-                        "OccluView-Linux.deb",
-                        "0" * 64,
-                        str(linux_signature),
-                        macos_name,
-                        macos_sha256,
-                        macos_signature,
-                        "--output",
-                        str(output),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                completed = run_latest_json(
+                    windows_signature,
+                    linux_signature,
+                    output,
+                    (macos_name, macos_sha256, macos_signature),
                 )
                 self.assertEqual(completed.returncode, 2)
                 self.assertIn(
@@ -73,29 +93,15 @@ class WriteLatestJsonTests(unittest.TestCase):
                 directory = tempfile.TemporaryDirectory()
                 self.addCleanup(directory.cleanup)
                 root = Path(directory.name)
-                windows_signature = root / "OccluView-Windows-Setup.msi.minisig"
-                windows_signature.write_text("windows signature", encoding="utf-8")
-                linux_signature = root / "OccluView-Linux.deb.minisig"
-                linux_signature.write_text("linux signature", encoding="utf-8")
+                windows_signature, linux_signature = write_signatures(root)
                 output = root / "dist" / "latest.json"
-                completed = subprocess.run(
-                    [
-                        sys.executable,
-                        str(SCRIPT),
-                        version,
-                        tag,
-                        "OccluView-Windows-Setup.msi",
-                        windows_sha256,
-                        str(windows_signature),
-                        "OccluView-Linux.deb",
-                        "0" * 64,
-                        str(linux_signature),
-                        "--output",
-                        str(output),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                completed = run_latest_json(
+                    windows_signature,
+                    linux_signature,
+                    output,
+                    version=version,
+                    tag=tag,
+                    windows_sha256=windows_sha256,
                 )
                 self.assertEqual(completed.returncode, 2)
                 self.assertIn(expected, completed.stderr)
@@ -108,35 +114,17 @@ class WriteLatestJsonTests(unittest.TestCase):
                 directory = tempfile.TemporaryDirectory()
                 self.addCleanup(directory.cleanup)
                 root = Path(directory.name)
-                linux_signature = root / "OccluView-Linux.deb.minisig"
-                linux_signature.write_text("linux signature", encoding="utf-8")
+                windows_signature, linux_signature = write_signatures(root)
                 if kind == "missing":
                     windows_signature = root / "missing.minisig"
                 elif kind == "directory":
                     windows_signature = root / "signatures"
                     windows_signature.mkdir()
                 else:
-                    windows_signature = root / "OccluView-Windows-Setup.msi.minisig"
                     windows_signature.write_bytes(b"\xff\xfe")
                 output = root / "dist" / "latest.json"
-                completed = subprocess.run(
-                    [
-                        sys.executable,
-                        str(SCRIPT),
-                        "1.3.0",
-                        "v1.3.0",
-                        "OccluView-Windows-Setup.msi",
-                        "0" * 64,
-                        str(windows_signature),
-                        "OccluView-Linux.deb",
-                        "0" * 64,
-                        str(linux_signature),
-                        "--output",
-                        str(output),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                completed = run_latest_json(
+                    windows_signature, linux_signature, output
                 )
                 self.assertEqual(completed.returncode, 2)
                 self.assertIn("signature file is unreadable", completed.stderr)
@@ -147,30 +135,9 @@ class WriteLatestJsonTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
-        windows_signature = root / "OccluView-Windows-Setup.msi.minisig"
-        windows_signature.write_text("windows signature", encoding="utf-8")
-        linux_signature = root / "OccluView-Linux.deb.minisig"
-        linux_signature.write_text("linux signature", encoding="utf-8")
+        windows_signature, linux_signature = write_signatures(root)
         output = root / "latest.json"
-        completed = subprocess.run(
-            [
-                sys.executable,
-                str(SCRIPT),
-                "1.3.0",
-                "v1.3.0",
-                "OccluView-Windows-Setup.msi",
-                "0" * 64,
-                str(windows_signature),
-                "OccluView-Linux.deb",
-                "0" * 64,
-                str(linux_signature),
-                "--output",
-                str(output),
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        completed = run_latest_json(windows_signature, linux_signature, output)
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertNotIn(
             "\u2014", json.loads(output.read_text(encoding="utf-8"))["notes"]
