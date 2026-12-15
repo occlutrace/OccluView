@@ -350,7 +350,7 @@ fn dropping_the_worker_stops_it_cleanly() {
     drop(worker);
 }
 
-/// A submit paused at its queue lock cancels the token published after dequeue.
+/// A submit paused before its queue lock cancels the token published after dequeue.
 #[test]
 fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     let (dequeued_tx, dequeued_rx) = mpsc::channel();

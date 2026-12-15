@@ -15,7 +15,7 @@ pub(crate) struct ScreenPolygonSelectionRequest<'a> {
     pub(crate) polygon_px: &'a [egui::Pos2],
     /// Clear covered marks instead of setting them.
     pub(crate) unmark: bool,
-    /// Select back-facing triangles as well as front-facing ones.
+    /// Select back-facing and degenerate triangles as well as front-facing ones.
     pub(crate) through_mesh: bool,
 }
 
@@ -150,7 +150,7 @@ impl FaceSelectionState {
         let polygon_bbox = outline_bounds(polygon, request.viewport_rect)?;
         let polygon_pts: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
 
-        // One basis per call; `toward_viewer` is the constant view direction.
+        // One basis per call; `toward_viewer` is the constant direction toward the viewer.
         let projector = OrthoProjector::new(camera, request.viewport_rect)?;
         let toward_viewer = projector.toward_viewer();
         let mark = !request.unmark;
