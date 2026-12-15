@@ -124,6 +124,29 @@ fn stream_read_with_a_future_deadline_completes() {
 }
 
 #[test]
+fn stream_shorter_than_its_declared_length_completes_with_the_bytes_read() {
+    let data = *b"short";
+    let mut cursor = 0usize;
+    let result = read_capped_stream(
+        StreamReadBounds {
+            declared_len: Some(64),
+            ..BOUNDS
+        },
+        |buf| {
+            if cursor >= data.len() {
+                return Ok(0);
+            }
+            let take = (data.len() - cursor).min(buf.len());
+            buf[..take].copy_from_slice(&data[cursor..cursor + take]);
+            cursor += take;
+            Ok(take)
+        },
+    );
+
+    assert_eq!(result, StreamRead::Complete(data.to_vec()));
+}
+
+#[test]
 fn unknown_length_stream_reads_to_completion_instead_of_overcap() {
     let data = *b"stream without a declared size";
     let mut cursor = 0usize;
