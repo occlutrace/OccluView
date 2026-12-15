@@ -95,11 +95,7 @@ impl LoadCoordinator {
             }
         }
         self.queued.retain(|request| request.scene_key != scene_key);
-        if self
-            .decoded
-            .as_ref()
-            .is_some_and(|decoded| decoded.pending.scene_key == scene_key)
-        {
+        if self.decoded_for(scene_key) {
             self.decoded = None;
         }
     }
@@ -153,11 +149,11 @@ impl LoadCoordinator {
     }
 
     fn take_active_for(&mut self, scene_key: SceneKey) -> Option<PendingSceneLoad> {
-        self.active
-            .as_ref()
-            .is_some_and(|active| active.scene_key == scene_key)
-            .then(|| self.active.take())
-            .flatten()
+        if self.active_for(scene_key) {
+            self.active.take()
+        } else {
+            None
+        }
     }
 
     /// Poll the active decoder only when it belongs to `scene_key`. A superseded result releases the slot.
@@ -195,11 +191,11 @@ impl LoadCoordinator {
         &mut self,
         scene_key: SceneKey,
     ) -> Option<DecodedSceneLoad> {
-        self.decoded
-            .as_ref()
-            .is_some_and(|decoded| decoded.pending.scene_key == scene_key)
-            .then(|| self.decoded.take())
-            .flatten()
+        if self.decoded_for(scene_key) {
+            self.decoded.take()
+        } else {
+            None
+        }
     }
 
     /// Drop work for scenes no longer in `live_keys`; an active load keeps its slot until it returns.

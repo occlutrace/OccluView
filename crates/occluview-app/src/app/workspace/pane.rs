@@ -2,8 +2,6 @@
 
 use eframe::egui::{self, pos2, vec2, Rect};
 
-use super::pane_geometry::pane_header_rect;
-use super::pointer::VisiblePane;
 use crate::app::workspace::commands::WorkspaceCommand;
 use crate::app::workspace::input::{GestureKind, PaneTarget};
 use crate::app::workspace::layout::{
@@ -14,6 +12,8 @@ use crate::i18n::message_id;
 use crate::ui::accessibility;
 use crate::ui::icons::{paint, AppIcon};
 use crate::ui::ui_theme::ThemeTokens;
+use super::pane_geometry::pane_header_rect;
+use super::pointer::VisiblePane;
 
 impl OccluViewApp {
     /// Draw one pane header and queue its activate, close, and layout commands.

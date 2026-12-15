@@ -16,6 +16,7 @@ use crate::ui::ui_theme::ThemeTokens;
 /// Distance outside an edge band that keeps the split-edge target active
 /// after the pointer leaves the band.
 const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
+const MAX_DRAG_LABEL_CHARS: usize = 64;
 
 impl OccluViewApp {
     /// Resolve where a live layer drag would land; preview and release share it.
@@ -239,7 +240,7 @@ impl OccluViewApp {
         let tokens = ThemeTokens::from_painter(painter);
         let tint = color32_from_tint(payload.tint);
         let galley = painter.layout_no_wrap(
-            payload.label.clone(),
+            drag_label_text(&payload.label),
             egui::FontId::proportional(13.0),
             tokens.text(),
         );
@@ -299,7 +300,11 @@ impl OccluViewApp {
         let Some(label) = self.layer_drop_label(target) else {
             return;
         };
-        let galley = painter.layout_no_wrap(label, egui::FontId::proportional(14.0), tokens.text());
+        let galley = painter.layout_no_wrap(
+            drag_label_text(&label),
+            egui::FontId::proportional(14.0),
+            tokens.text(),
+        );
         // Shift the pill back inside the workspace so the panel cannot clip it.
         let wanted = Rect::from_center_size(rect.center(), galley.size() + vec2(24.0, 16.0));
         let shift = vec2(
@@ -344,6 +349,15 @@ fn ghost_icon_ink(tint: egui::Color32) -> egui::Color32 {
     }
 }
 
+fn drag_label_text(label: &str) -> String {
+    if label.chars().count() <= MAX_DRAG_LABEL_CHARS {
+        return label.to_owned();
+    }
+    let mut text: String = label.chars().take(MAX_DRAG_LABEL_CHARS - 1).collect();
+    text.push('…');
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use eframe::egui::{self, pos2, vec2, LayerId, Order, Rect};
@@ -355,6 +369,8 @@ mod tests {
     use crate::app::workspace::id::SceneKey;
     use crate::app::workspace::layout::edge_drop_band;
     use crate::app::workspace::pointer::{VisiblePane, WorkspaceInputFrame};
+    use super::drag_label_text;
+    use super::MAX_DRAG_LABEL_CHARS;
 
     fn layer_payload(source: SceneKey) -> LayerDragPayload {
         LayerDragPayload {
@@ -437,5 +453,45 @@ mod tests {
             app.resolve_layer_drop_target(&ctx, pos2(460.0, 560.0), &frame, &payload),
             None
         );
+    }
+
+    #[test]
+    fn scene_create_control_is_a_target_and_source_tab_cancels() {
+        let mut app = test_app("layer-drag-create-chrome");
+        let scene_key = app.workspace.scenes[0].key;
+        let scene_pane = app.workspace.scenes[0].pane;
+        let workspace = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+        let panes = [VisiblePane {
+            key: scene_key,
+            pane: scene_pane,
+            name: String::new(),
+            frame: workspace,
+            canvas: workspace,
+        }];
+        let frame = input_frame(&panes, workspace);
+        let ctx = egui::Context::default();
+        let payload = layer_payload(scene_key);
+        let create = Rect::from_min_size(pos2(700.0, 560.0), vec2(80.0, 20.0));
+        app.workspace.scene_create_rect = Some(create);
+        assert_eq!(
+            app.resolve_layer_drop_target(&ctx, pos2(720.0, 570.0), &frame, &payload),
+            Some(LayerDropTarget::NewScene { rect: create })
+        );
+        let tab = Rect::from_min_size(pos2(700.0, 400.0), vec2(80.0, 20.0));
+        app.workspace.scene_tab_rects = vec![(scene_key, tab)];
+        assert_eq!(
+            app.resolve_layer_drop_target(&ctx, pos2(720.0, 410.0), &frame, &payload),
+            None,
+            "chrome cancels the drag even inside the source canvas"
+        );
+    }
+
+    #[test]
+    fn drag_label_text_caps_untrusted_layer_names() {
+        let long = "x".repeat(10_000);
+        let text = drag_label_text(&long);
+        assert_eq!(text.chars().count(), MAX_DRAG_LABEL_CHARS);
+        assert!(text.ends_with('…'));
+        assert_eq!(drag_label_text("short"), "short");
     }
 }

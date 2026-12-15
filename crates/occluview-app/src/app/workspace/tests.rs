@@ -1,12 +1,12 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::pointer::{restore_divider_ratio, workspace_owns_escape};
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::input::{
     ActivationResult, GestureKind, GestureOwner, InputArbiter, PaneTarget, PointerButtons,
     PressResult, ReleaseResult,
 };
 use crate::app::workspace::layout::WorkspaceLayout;
+use super::pointer::{restore_divider_ratio, workspace_owns_escape};
 
 fn captured_owner(kind: GestureKind) -> GestureOwner {
     let target = PaneTarget {
