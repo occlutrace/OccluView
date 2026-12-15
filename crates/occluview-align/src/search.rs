@@ -1,4 +1,4 @@
-//! Reviewable alignment search: validate the input, run the search, and class every
+//! Reviewable alignment search: validate the input, run the search, and classify every
 //! pose by its evidence.
 
 use glam::DQuat;
@@ -32,7 +32,8 @@ const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
 /// `settings.top_k` is clamped to one through five; inputs over the resource limits
-/// skip the search and keep the first seed pose with `Completion::ResourceLimit`.
+/// skip validation and search and return one candidate at the first finite seed
+/// or identity, with `Completion::ResourceLimit`.
 /// # Errors
 /// Returns the field and index of the first non-finite scalar. A cancelled or expired
 /// validation leaves partial coverage and does not run the search.
@@ -328,6 +329,8 @@ fn validate(
     Ok(None)
 }
 
+/// Normalized quaternion with the first nonzero of w, z, y, x made positive and the
+/// translation kept; zero rotation becomes identity with `InvalidSeed`, non-finite unchanged.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {

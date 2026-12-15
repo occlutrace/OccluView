@@ -82,7 +82,8 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts, with no two same-sign starts closer than `same`.
+/// Keep the best-supported `most` starts plus `given` starts that are not twins;
+/// same-sign kept starts stay at least `same` apart.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -103,7 +104,7 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Poses turning `moving`'s principal axes onto `fixed`'s, centers together; four sign variants.
+/// Poses turning `moving`'s principal axes onto `fixed`'s, centered; up to four finite sign flips.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);

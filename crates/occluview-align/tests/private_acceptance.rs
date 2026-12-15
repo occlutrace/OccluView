@@ -345,6 +345,14 @@ fn a_valid_manifest_passes_validation() {
 }
 
 #[test]
+fn manifest_deserialization_rejects_unknown_fields() {
+    let error = serde_json::from_str::<Manifest>(
+        r#"{"schema_version":1,"cases":[],"unexpected":true}"#,
+    );
+    assert!(error.is_err());
+}
+
+#[test]
 #[should_panic(expected = "unsupported private manifest schema")]
 fn manifest_validation_fails_closed_on_an_unknown_schema() {
     let mut manifest = manifest_with(vec![valid_pose_case("case_0123456789ab")]);
@@ -409,6 +417,16 @@ fn manifest_validation_caps_a_not_verified_ceiling_below_verified() {
     case.expectation = Expectation::NotVerified {
         maximum_confidence: ConfidenceSpec::Verified,
         required_reason: ExpectedReason::InsufficientSupport,
+    };
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+fn manifest_validation_accepts_a_not_verified_case_below_verified() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    case.expectation = Expectation::NotVerified {
+        maximum_confidence: ConfidenceSpec::Probable,
+        required_reason: ExpectedReason::CloseRival,
     };
     validate_manifest(&manifest_with(vec![case]));
 }
