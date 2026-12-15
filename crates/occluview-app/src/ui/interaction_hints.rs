@@ -374,35 +374,6 @@ pub(crate) const ALL_SECTIONS: &[HintSection] = &[
     },
 ];
 
-#[cfg(test)]
-const fn contextual_line_english(
-    context: HintContext,
-    _scroll_behavior: ScrollBehavior,
-) -> &'static str {
-    match context {
-        #[cfg(target_os = "macos")]
-        HintContext::Navigation => macos_navigation_line(_scroll_behavior),
-        #[cfg(not(target_os = "macos"))]
-        HintContext::Navigation => {
-            "RMB drag orbit · MMB drag pan · Wheel/pinch zoom · MMB click focus"
-        }
-        HintContext::MeshEditing => {
-            "LMB select · Shift+click unmark · Drag rectangle · Ctrl+Z undo"
-        }
-        HintContext::Sculpt => {
-            "LMB sculpt · Shift changes mode · Shift+wheel size · Ctrl+wheel force"
-        }
-        HintContext::Align => "LMB place · Ctrl/Command+drag rotate · Shift+drag erase · RMB undo",
-        HintContext::Cut => {
-            "LMB plant or move · Ctrl+wheel in Section resizes · F flips · Esc closes"
-        }
-        HintContext::Measure => "LMB measure · RMB clears · Wheel zooms · Esc closes",
-        HintContext::Contacts => {
-            "Right-click a layer · Show contacts · drag Red at to repaint · Esc closes"
-        }
-    }
-}
-
 const fn contextual_line_key(
     context: HintContext,
     _scroll_behavior: ScrollBehavior,
@@ -418,18 +389,6 @@ const fn contextual_line_key(
         HintContext::Cut => crate::i18n::message_id!("help-hintline-cut"),
         HintContext::Measure => crate::i18n::message_id!("help-hintline-measure"),
         HintContext::Contacts => crate::i18n::message_id!("help-hintline-contacts"),
-    }
-}
-
-#[cfg(all(target_os = "macos", test))]
-const fn macos_navigation_line(scroll_behavior: ScrollBehavior) -> &'static str {
-    match scroll_behavior {
-        ScrollBehavior::Pan => {
-            "RMB drag orbit · MMB drag pan · Trackpad scroll pan · Wheel/pinch zoom · MMB click focus"
-        }
-        ScrollBehavior::Zoom => {
-            "RMB drag orbit · MMB drag pan · Trackpad scroll zoom · Wheel/pinch zoom · MMB click focus"
-        }
     }
 }
 
@@ -473,10 +432,50 @@ pub(crate) fn render_contextual_hint(
 #[cfg(test)]
 mod tests {
     use super::{
-        contextual_hint_line, contextual_line_english, contextual_line_key, ContextualHint,
-        HintContext, ALL_SECTIONS, TRACKPAD_SCROLL_GESTURE,
+        contextual_hint_line, contextual_line_key, ContextualHint, HintContext, ALL_SECTIONS,
+        TRACKPAD_SCROLL_GESTURE,
     };
     use crate::app_settings::ScrollBehavior;
+
+    const fn contextual_line_english(
+        context: HintContext,
+        _scroll_behavior: ScrollBehavior,
+    ) -> &'static str {
+        match context {
+            #[cfg(target_os = "macos")]
+            HintContext::Navigation => macos_navigation_line(_scroll_behavior),
+            #[cfg(not(target_os = "macos"))]
+            HintContext::Navigation => {
+                "RMB drag orbit · MMB drag pan · Wheel/pinch zoom · MMB click focus"
+            }
+            HintContext::MeshEditing => {
+                "LMB select · Shift+click unmark · Drag rectangle · Ctrl+Z undo"
+            }
+            HintContext::Sculpt => {
+                "LMB sculpt · Shift changes mode · Shift+wheel size · Ctrl+wheel force"
+            }
+            HintContext::Align => "LMB place · Ctrl/Command+drag rotate · Shift+drag erase · RMB undo",
+            HintContext::Cut => {
+                "LMB plant or move · Ctrl+wheel in Section resizes · F flips · Esc closes"
+            }
+            HintContext::Measure => "LMB measure · RMB clears · Wheel zooms · Esc closes",
+            HintContext::Contacts => {
+                "Right-click a layer · Show contacts · drag Red at to repaint · Esc closes"
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    const fn macos_navigation_line(scroll_behavior: ScrollBehavior) -> &'static str {
+        match scroll_behavior {
+            ScrollBehavior::Pan => {
+                "RMB drag orbit · MMB drag pan · Trackpad scroll pan · Wheel/pinch zoom · MMB click focus"
+            }
+            ScrollBehavior::Zoom => {
+                "RMB drag orbit · MMB drag pan · Trackpad scroll zoom · Wheel/pinch zoom · MMB click focus"
+            }
+        }
+    }
 
     const CONTEXTS_UNDER_TEST: &[HintContext] = &[
         HintContext::Navigation,
@@ -577,7 +576,7 @@ mod tests {
     #[test]
     fn macos_trackpad_hints_follow_the_selected_scroll_action() {
         #![allow(clippy::expect_used)]
-        use super::{macos_navigation_line, macos_navigation_line_key};
+        use super::macos_navigation_line_key;
 
         let catalog = crate::i18n::catalog::Catalog::build("en").expect("en builds");
         let navigation = ALL_SECTIONS

@@ -24,7 +24,7 @@ impl ThemeTokens {
         Self::from_context(painter.ctx())
     }
 
-    pub(crate) fn from_preference(theme: ThemePreference) -> Self {
+    fn from_preference(theme: ThemePreference) -> Self {
         Self {
             dark: theme == ThemePreference::Dark,
         }
@@ -145,9 +145,11 @@ pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
 }
 
 pub(crate) const RADIUS_CONTROL: f32 = 6.0;
+
 /// Corner radius of tool cells, session buttons and overlay rows.
 pub(crate) const RADIUS_CELL: f32 = 4.0;
-pub(crate) const RADIUS_PANEL: f32 = 10.0;
+
+const RADIUS_PANEL: f32 = 10.0;
 
 pub(crate) fn panel_shadow() -> egui::epaint::Shadow {
     egui::epaint::Shadow {
@@ -168,7 +170,7 @@ pub(crate) fn overlay_frame(theme: ThemeTokens) -> egui::Frame {
 }
 
 /// Opaque frame for dialogs and tool windows; scene colours must not tint text.
-pub(crate) fn window_frame(theme: ThemeTokens) -> egui::Frame {
+pub(super) fn window_frame(theme: ThemeTokens) -> egui::Frame {
     egui::Frame::NONE
         .fill(theme.pick(
             egui::Color32::WHITE,

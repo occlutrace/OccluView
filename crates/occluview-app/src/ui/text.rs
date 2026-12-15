@@ -1,7 +1,7 @@
 //! Text fit helpers shared by panels.
 
 /// Maximum characters in a shortened scan name.
-pub(crate) const NAME_BUDGET: usize = 13;
+const NAME_BUDGET: usize = 13;
 
 /// Trims whitespace; names over NAME_BUDGET characters become an ellipsis plus the tail.
 pub(crate) fn shorten_tail(name: &str) -> String {
