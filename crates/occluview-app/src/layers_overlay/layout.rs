@@ -1,16 +1,27 @@
 use eframe::egui;
 
 pub(super) const LAYER_ROW_HEIGHT_PX: f32 = 28.0;
+
 const LAYER_OVERLAY_HEADER_HEIGHT_PX: f32 = 32.0;
+
 const LAYER_SCENE_FOOTER_HEIGHT_PX: f32 = 40.0;
+
 pub(super) const LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX: f32 = 22.0;
+
 pub(super) const LAYER_ROW_GAP_PX: f32 = 8.0;
+
 pub(super) const LAYER_ROW_CONTROL_HEIGHT_PX: f32 = 18.0;
+
 pub(super) const LAYER_ROW_EYE_WIDTH_PX: f32 = 18.0;
+
 pub(super) const LAYER_ROW_SLIDER_WIDTH_PX: f32 = 96.0;
+
 pub(super) const LAYER_ROW_TINT_WIDTH_PX: f32 = 18.0;
+
 pub(super) const LAYER_ROW_REMOVE_WIDTH_PX: f32 = 18.0;
+
 pub(super) const LAYER_ROW_REMOVE_GAP_PX: f32 = 6.0;
+
 const LAYER_ROW_CONTROL_WIDTH_PX: f32 = LAYER_ROW_EYE_WIDTH_PX
     + LAYER_ROW_SLIDER_WIDTH_PX
     + LAYER_ROW_TINT_WIDTH_PX
@@ -211,5 +222,15 @@ mod tests {
             action_gap >= 4.0,
             "remove action needs a distinct gap from the tint swatch"
         );
+    }
+
+    #[test]
+    fn a_wide_viewport_caps_the_panel_at_its_maximum_width() {
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(4000.0, 800.0));
+
+        let rect = layer_overlay_rect(viewport, 2);
+
+        assert_near(rect.width(), 320.0);
+        assert!(viewport.contains_rect(rect));
     }
 }

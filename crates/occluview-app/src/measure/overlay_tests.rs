@@ -6,9 +6,20 @@
     clippy::float_cmp,
     clippy::panic
 )]
-use super::*;
-use crate::measure::tool::MeasureMode;
-use occluview_core::CameraProjection;
+
+use eframe::egui;
+use glam::Vec3;
+use occluview_core::{Camera, CameraProjection};
+
+use crate::app_settings::{RulerLineAngle, UnitDisplay};
+use crate::i18n::LocaleManager;
+use crate::measure::ruler::LinePlacement;
+use crate::measure::tool::{
+    MeasureMode, MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe, ThicknessReading,
+};
+use crate::viewer::{project_world_to_viewport, viewport_ray};
+
+use super::{paint_measurements, ruler_anchor_at, ruler_line_target};
 
 fn camera() -> Camera {
     Camera {

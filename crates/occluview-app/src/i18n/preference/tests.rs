@@ -158,3 +158,18 @@ fn explicit_unavailable_catalog_is_kept_but_renders_english() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn save_creates_missing_state_directory() {
+    let root = std::env::temp_dir().join(format!(
+        "occluview-i18n-test-missing-dir-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    let dir = root.join("nested");
+    save(&dir, &UiLanguagePreference::Explicit("ru")).expect("save ru");
+    assert_eq!(load(&dir), (UiLanguagePreference::Explicit("ru"), None));
+    let _ = std::fs::remove_dir_all(&root);
+}

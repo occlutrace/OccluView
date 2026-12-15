@@ -40,8 +40,9 @@ pub(crate) fn layer_label(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use occluview_core::Mesh;
+
+    use super::*;
 
     fn english() -> LocaleManager {
         LocaleManager::for_tests()

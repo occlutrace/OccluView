@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::tags;
 
 const SIDECAR_FILE: &str = "ui-language-preference.json";
+
 const SIDECAR_SCHEMA_VERSION: u32 = 1;
 
 /// Saved language choice: follow the OS list or pin a known tag.
