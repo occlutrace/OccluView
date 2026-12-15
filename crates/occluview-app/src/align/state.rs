@@ -67,7 +67,7 @@ pub(crate) struct AlignState {
     pub(crate) constraint: DragConstraint,
     pub(crate) brush: AlignBrush,
     pub(crate) overlay: AlignOverlay,
-    /// Poses at arm time, one per layer, so the session can be reverted as one step.
+    /// Poses, one per layer, so the session can be reverted as one step.
     pub(crate) session_poses: Vec<(SceneMeshId, Affine3A)>,
     pub(crate) tab: AlignTab,
     /// Layers faded while the map is up; never written into the scene.
@@ -92,7 +92,7 @@ pub(crate) struct FitKey {
     pub(crate) mask_revision: u64,
     /// The influence radius in raw f64 bits, so the key compares exactly.
     pub(crate) influence_radius_bits: u64,
-    /// How fixed normals are compared.
+    /// Normal policy for the fit and sign convention for the measured deviation.
     pub(crate) orientation: occluview_align::Orientation,
 }
 

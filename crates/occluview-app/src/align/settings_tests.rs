@@ -5,7 +5,6 @@ use super::{
     WORKING_SCALE_MIN_MM,
 };
 
-/// The default display keeps the 100-micrometer range fixed across fits.
 #[test]
 fn the_window_opens_with_a_fixed_hundred_micrometre_range() {
     let settings = AlignSettings::default();

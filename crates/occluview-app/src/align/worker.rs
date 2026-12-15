@@ -45,7 +45,7 @@ pub(crate) struct MeasureKey {
     pub(crate) fixed: SurfaceKey,
     /// Markings revision that shaped the moving-side mask.
     pub(crate) mask: u64,
-    /// The reach, in raw bits so the key compares exactly.
+    /// The influence radius, in raw bits so the key compares exactly.
     pub(crate) influence_radius_bits: u64,
     /// Sign convention of the measured deviation.
     pub(crate) orientation: Orientation,

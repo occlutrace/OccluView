@@ -1,4 +1,4 @@
-use occluview_align::{DeviationSettings, Orientation, RampMode, RampSettings};
+use occluview_align::{DeviationSettings, NormalPolicy, Orientation, RampMode, RampSettings, SearchSettings};
 
 /// Upper limit of the heatmap display range, in millimeters.
 pub(in crate::align) const DISPLAY_MAX_MM: f64 = 0.10;
@@ -37,8 +37,7 @@ impl Default for AlignSettings {
 
 impl AlignSettings {
     /// Best-fit search settings with the normal policy implied by `orientation`.
-    pub(in crate::align) fn search(self) -> occluview_align::SearchSettings {
-        use occluview_align::{NormalPolicy, SearchSettings};
+    pub(in crate::align) fn search(self) -> SearchSettings {
         SearchSettings {
             normal_policy: match self.orientation {
                 Orientation::Match => NormalPolicy::Match,
