@@ -4,11 +4,11 @@ use std::collections::HashMap;
 
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
+use super::record::{DocumentDraft, MoveDirection};
 use crate::app::workspace::history::TransferRecord;
 use crate::app::workspace::state::{SceneSession, WorkspaceState};
 use crate::app::OccluViewApp;
 use crate::viewer::home_camera_for_scene;
-use super::record::{DocumentDraft, MoveDirection};
 
 impl OccluViewApp {
     /// Applies `record` in `direction` to both session documents.
@@ -295,9 +295,9 @@ fn available_focus(requested: Option<SceneMeshId>, scene: &Scene) -> Option<Scen
 
 #[cfg(test)]
 mod tests {
-    use occluview_core::{Mesh, Scene, SceneMesh};
-    use crate::app::workspace::state::{SceneSession, WorkspaceState};
     use super::{available_focus, two_sessions_mut};
+    use crate::app::workspace::state::{SceneSession, WorkspaceState};
+    use occluview_core::{Mesh, Scene, SceneMesh};
 
     #[test]
     fn two_sessions_mut_returns_source_then_destination_for_both_index_orders() {

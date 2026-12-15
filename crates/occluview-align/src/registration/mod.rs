@@ -12,7 +12,9 @@ mod solve;
 mod starts;
 mod surface;
 
-use crate::{CandidateEvidence, Completion, FitRejection, Rigid, RefinementTermination, SeedOrigin};
+use crate::{
+    CandidateEvidence, Completion, FitRejection, RefinementTermination, Rigid, SeedOrigin,
+};
 pub(crate) use horn::horn_quaternion;
 pub(crate) use pipeline::register;
 

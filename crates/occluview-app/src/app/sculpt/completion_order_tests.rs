@@ -1,4 +1,7 @@
-#![expect(clippy::expect_used, reason = "Fixture helpers call expect on known workers.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Fixture helpers call expect on known workers."
+)]
 
 use std::time::{Duration, Instant};
 

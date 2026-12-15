@@ -53,10 +53,7 @@ impl SceneContext<'_> {
             self.tools.align.tool.fixed_layer(),
             changed_layers,
         ) {
-            let reason = self
-                .ui
-                .locale
-                .tr(message_id!("align-status-scan-changed"));
+            let reason = self.ui.locale.tr(message_id!("align-status-scan-changed"));
             self.forget_align_fit(&reason);
         }
     }
@@ -124,11 +121,8 @@ impl SceneContext<'_> {
                         .tr(message_id!("align-status-aligned-points")),
                 );
                 self.tools.align.rejected = rejected;
-                self.tools.align.status = Some(
-                    self.ui
-                        .locale
-                        .tr(message_id!("align-status-aligned")),
-                );
+                self.tools.align.status =
+                    Some(self.ui.locale.tr(message_id!("align-status-aligned")));
             }
             AlignOutcome::Candidates(found) => self.apply_best_fit(&found),
             AlignOutcome::InvalidInput(error) => {
@@ -177,17 +171,11 @@ impl SceneContext<'_> {
         if !self.apply_fit_correction(best.pose) {
             return;
         }
-        self.tools.align.fitted =
-            self.current_fit_key()
-                .map(|key| FittedAlignment {
-                    key,
-                    confidence: best.confidence,
-                });
-        self.tools.align.status = Some(
-            self.ui
-                .locale
-                .tr(message_id!("align-status-refined")),
-        );
+        self.tools.align.fitted = self.current_fit_key().map(|key| FittedAlignment {
+            key,
+            confidence: best.confidence,
+        });
+        self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-refined")));
         if self.tools.contacts.is_open() {
             let ctx = self.ui.repaint_ctx.clone();
             self.close_contacts(&ctx);
@@ -219,21 +207,15 @@ impl SceneContext<'_> {
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
             self.clear_align_overlay();
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-no-summary")),
-            );
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-status-no-summary")));
             return;
         };
         if seen.is_none() {
             self.tools.align.settings.show_deviation = false;
             self.clear_align_overlay();
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-fail-unobservable")),
-            );
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-fail-unobservable")));
             return;
         }
         if !self.apply_deviation_colors(colors) {
@@ -247,11 +229,7 @@ impl SceneContext<'_> {
             );
             return;
         }
-        self.tools.align.status = Some(
-            self.ui
-                .locale
-                .tr(message_id!("align-status-measured")),
-        );
+        self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-measured")));
     }
 
     /// Re-run the measurement when the brush is closed, the fit authorized, the map shown, and both roles named.
@@ -283,10 +261,11 @@ impl SceneContext<'_> {
             return;
         }
         self.clear_align_overlay();
-        self.tools.align.status = Some(self.ui.locale.tr_with(
-            message_id!("align-status-remeasure"),
-            &[("reason", reason)],
-        ));
+        self.tools.align.status = Some(
+            self.ui
+                .locale
+                .tr_with(message_id!("align-status-remeasure"), &[("reason", reason)]),
+        );
     }
 
     /// Discard pending and finished align jobs without waiting on the worker.
@@ -308,11 +287,8 @@ impl SceneContext<'_> {
             || !self.tools.align.ghosted.is_empty();
         if had_derived_overlay {
             self.clear_align_overlay();
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-map-elsewhere")),
-            );
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-status-map-elsewhere")));
         }
     }
 

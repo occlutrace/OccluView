@@ -1,7 +1,7 @@
 use occluview_core::{Mesh, MeshTexture, Vertex};
 
-use crate::write::MeshWriteOptions;
 use super::{baked_colors, sample_bilinear};
+use crate::write::MeshWriteOptions;
 
 /// A UV outside the atlas clamps to the edge, matching the renderer.
 #[test]
@@ -25,20 +25,26 @@ fn both_axes_use_their_own_fraction() {
         2,
         2,
         vec![
-            0, 0, 0, 255,
-            200, 200, 200, 255,
-            100, 100, 100, 255,
-            255, 255, 255, 255,
+            0, 0, 0, 255, 200, 200, 200, 255, 100, 100, 100, 255, 255, 255, 255, 255,
         ],
     );
-    assert_eq!(sample_bilinear(&texture, [0.375, 0.625]), [117, 117, 117, 255]);
+    assert_eq!(
+        sample_bilinear(&texture, [0.375, 0.625]),
+        [117, 117, 117, 255]
+    );
 }
 
 #[test]
 fn a_non_finite_uv_is_neutral_white() {
     let texture = MeshTexture::new(1, 1, vec![9, 8, 7, 6]);
-    assert_eq!(sample_bilinear(&texture, [f32::NAN, 0.0]), [255, 255, 255, 255]);
-    assert_eq!(sample_bilinear(&texture, [0.0, f32::INFINITY]), [255, 255, 255, 255]);
+    assert_eq!(
+        sample_bilinear(&texture, [f32::NAN, 0.0]),
+        [255, 255, 255, 255]
+    );
+    assert_eq!(
+        sample_bilinear(&texture, [0.0, f32::INFINITY]),
+        [255, 255, 255, 255]
+    );
 }
 
 #[test]
@@ -57,8 +63,14 @@ fn baking_requires_the_color_and_texture_options() {
 
     assert!(baked_colors(&mesh, &MeshWriteOptions::default()).is_some());
     for options in [
-        MeshWriteOptions { include_vertex_colors: false, ..Default::default() },
-        MeshWriteOptions { include_texture: false, ..Default::default() },
+        MeshWriteOptions {
+            include_vertex_colors: false,
+            ..Default::default()
+        },
+        MeshWriteOptions {
+            include_texture: false,
+            ..Default::default()
+        },
     ] {
         assert!(baked_colors(&mesh, &options).is_none(), "{options:?}");
     }

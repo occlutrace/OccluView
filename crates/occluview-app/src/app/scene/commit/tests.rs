@@ -15,7 +15,11 @@ fn vertex(x: f32, y: f32, z: f32) -> Vertex {
 fn named_layer(name: &str) -> SceneMesh {
     let mesh = Mesh::new(
         Some(name.to_string()),
-        vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
+        vec![
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+        ],
         vec![0, 1, 2],
     )
     .expect("the fixture's fixed triangle list is a valid mesh");
@@ -241,5 +245,8 @@ fn a_structural_commit_without_a_previous_scene_starts_with_blank_paths() {
         vec![PathBuf::new()],
         "a first commit has no previous layer files to inherit"
     );
-    assert!(context.document.scene.is_some(), "the draft becomes the live scene");
+    assert!(
+        context.document.scene.is_some(),
+        "the draft becomes the live scene"
+    );
 }

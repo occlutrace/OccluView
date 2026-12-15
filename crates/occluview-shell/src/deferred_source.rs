@@ -39,7 +39,11 @@ impl<S> DeferredSource<S> {
         retired
     }
 
-    pub(crate) fn initialize_path(&mut self, path: PathBuf, extension: Option<String>) -> Option<S> {
+    pub(crate) fn initialize_path(
+        &mut self,
+        path: PathBuf,
+        extension: Option<String>,
+    ) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();
         self.path = Some(path);

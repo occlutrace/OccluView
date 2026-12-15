@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used, reason = "test setup expects fixed catalog renders and temp directories")]
+#![allow(
+    clippy::expect_used,
+    reason = "test setup expects fixed catalog renders and temp directories"
+)]
 
 use super::catalog::args;
 use super::os::OsLocaleSource;
@@ -41,10 +44,7 @@ fn mac_command_modifier_is_not_doubled() {
         super::platform_shortcut_text_for("Strg/⌘+Ziehen", true),
         "⌘+Ziehen"
     );
-    assert_eq!(
-        super::platform_shortcut_text_for("Strg+Rad", true),
-        "⌘+Rad"
-    );
+    assert_eq!(super::platform_shortcut_text_for("Strg+Rad", true), "⌘+Rad");
     assert_eq!(
         super::platform_shortcut_text_for("Ctrl/Command+drag", true),
         "⌘+drag"

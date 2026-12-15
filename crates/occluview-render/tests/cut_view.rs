@@ -355,7 +355,10 @@ fn render_cut_view_end_to_end() {
         .iter()
         .filter(|px| px[0] > 220 && px[1] < 20 && px[2] < 20)
         .count();
-    assert!(cap_pixels > 0, "render_cut_view produced no red cap pixels: {cap_pixels}");
+    assert!(
+        cap_pixels > 0,
+        "render_cut_view produced no red cap pixels: {cap_pixels}"
+    );
 }
 
 #[test]

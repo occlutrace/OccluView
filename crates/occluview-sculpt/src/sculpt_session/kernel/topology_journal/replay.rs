@@ -229,7 +229,11 @@ impl TopoJournal {
 
     fn changed_faces(&self) -> Vec<u32> {
         let mut changed: Vec<u32> = self.rewired.iter().map(|item| item.tri).collect();
-        changed.extend(self.collapsed.iter().flat_map(|slot| [slot.removed, slot.last]));
+        changed.extend(
+            self.collapsed
+                .iter()
+                .flat_map(|slot| [slot.removed, slot.last]),
+        );
         changed
     }
 }

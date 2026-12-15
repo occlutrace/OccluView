@@ -103,7 +103,8 @@ impl GpuMesh {
     ) -> Option<SculptDeltaLayout> {
         let base_vertex_count = usize::try_from(self.vertex_count).ok()?;
         let base_index_count = usize::try_from(self.live_index_count).ok()?;
-        let wireframe_tracked = self.wireframe_index_buffer.is_some() && self.wireframe_index_count > 0;
+        let wireframe_tracked =
+            self.wireframe_index_buffer.is_some() && self.wireframe_index_count > 0;
         if delta.base_vertex_count != base_vertex_count
             || delta.base_index_count != base_index_count
             || !delta.live_index_count.is_multiple_of(3)
@@ -389,15 +390,24 @@ fn delta_updates_are_ordered_and_in_range(
     vertex_count: usize,
     live_triangles: usize,
 ) -> bool {
-    delta.updated_vertices.windows(2).all(|pair| pair[0].vertex < pair[1].vertex)
+    delta
+        .updated_vertices
+        .windows(2)
+        .all(|pair| pair[0].vertex < pair[1].vertex)
         && delta
             .updated_vertices
             .iter()
             .all(|update| (update.vertex as usize) < delta.base_vertex_count)
-        && delta.face_updates.windows(2).all(|pair| pair[0].triangle < pair[1].triangle)
+        && delta
+            .face_updates
+            .windows(2)
+            .all(|pair| pair[0].triangle < pair[1].triangle)
         && delta.face_updates.iter().all(|update| {
             (update.triangle as usize) < live_triangles
-                && update.indices.iter().all(|&index| (index as usize) < vertex_count)
+                && update
+                    .indices
+                    .iter()
+                    .all(|&index| (index as usize) < vertex_count)
         })
 }
 
@@ -606,10 +616,10 @@ fn write_degenerate_wireframe_faces(
 mod tests {
     #![allow(clippy::expect_used)]
 
+    use super::{GpuMesh, SculptGeometry};
     use glam::Vec3;
     use occluview_core::test_support::render_triangle_mesh;
     use occluview_core::Vertex;
-    use super::{GpuMesh, SculptGeometry};
 
     #[test]
     fn a_rejected_wireframe_geometry_write_keeps_the_existing_buffers() {

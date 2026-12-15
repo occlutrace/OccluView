@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_formats::dispatch::dispatch_by_extension_shaded;
 use occluview_formats::{
-    FormatError, MeshShading, MeshWriteFormat, MeshWriteOptions, write_mesh, write_textured_glb,
+    write_mesh, write_textured_glb, FormatError, MeshShading, MeshWriteFormat, MeshWriteOptions,
 };
 
 pub(super) struct TestRng(u64);
@@ -53,11 +53,7 @@ pub(super) fn seeded_mesh(seed: u64) -> Mesh {
 }
 
 fn ply(mesh: &Mesh, binary: bool) -> Vec<u8> {
-    let encoding = if binary {
-        "binary_big_endian"
-    } else {
-        "ascii"
-    };
+    let encoding = if binary { "binary_big_endian" } else { "ascii" };
     let mut bytes = format!(
         "ply\nformat {encoding} 1.0\ncomment TextureCoordinateOrigin top-left\nelement vertex {}\n\
              property float x\nproperty float y\nproperty float z\n\
@@ -120,8 +116,7 @@ fn off(mesh: &Mesh, binary: bool) -> Vec<u8> {
     };
     if binary {
         for count in [mesh.vertices().len(), mesh.triangle_count(), 0] {
-            bytes
-                .extend_from_slice(&i32::try_from(count).expect("bounded count").to_be_bytes());
+            bytes.extend_from_slice(&i32::try_from(count).expect("bounded count").to_be_bytes());
         }
     } else {
         bytes.extend_from_slice(

@@ -4,8 +4,8 @@ use glam::Vec3;
 
 use occluview_core::scene::DEFAULT_COLORED_MESH_TINT;
 use occluview_core::{
-    DEFAULT_UNTEXTURED_MESH_TINT as ROOT_DEFAULT_UNTEXTURED_MESH_TINT, Mesh,
-    Scene as RootScene, SceneMesh as RootSceneMesh, SceneMeshId as RootSceneMeshId,
+    Mesh, Scene as RootScene, SceneMesh as RootSceneMesh, SceneMeshId as RootSceneMeshId,
+    DEFAULT_UNTEXTURED_MESH_TINT as ROOT_DEFAULT_UNTEXTURED_MESH_TINT,
 };
 
 #[test]

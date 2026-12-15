@@ -188,4 +188,3 @@ pub(crate) fn rotation_about_pivot(turn: Quat, pivot: Vec3) -> Affine3A {
 #[cfg(test)]
 #[path = "drag_tests.rs"]
 mod tests;
-

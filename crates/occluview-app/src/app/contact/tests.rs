@@ -12,17 +12,17 @@ use occluview_contact::{ContactDiagnostics, ContactStats};
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_render::ContactFieldTexels;
 
-use crate::app::OccluViewApp;
+use super::bar::occupied_contact_bar_rect;
+use super::details::occupied_contact_details_rect;
 use crate::align::state::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::app::workspace::id::SceneKey;
+use crate::app::OccluViewApp;
 use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};
 use crate::contact::worker::{ContactCompletion, ContactFailure, ContactOutcome, ContactWorker};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::layers_overlay::LayerOverlayChanges;
 use crate::viewer::home_camera_for_scene;
-use super::bar::occupied_contact_bar_rect;
-use super::details::occupied_contact_details_rect;
 
 pub(super) fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(
@@ -255,9 +255,7 @@ fn a_worker_that_dies_with_a_job_in_flight_releases_the_reading() {
     );
     assert_eq!(
         app.workspace.scenes[0].tools.contacts.status(),
-        Some(ContactStatus::Failed(
-            ContactFailure::WorkerFailed
-        )),
+        Some(ContactStatus::Failed(ContactFailure::WorkerFailed)),
         "and it must say the reading failed"
     );
     assert!(
@@ -365,10 +363,7 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
         "the sentence must not outlive the reason for it"
     );
     assert!(
-        !app.workspace.scenes[0]
-            .tools
-            .contacts
-            .has_status_override(),
+        !app.workspace.scenes[0].tools.contacts.has_status_override(),
         "and the override must be gone, not merely overwritten"
     );
 }
@@ -454,7 +449,10 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
         .drain_contacts_worker(&ctx);
 
     let state = &app.workspace.scenes[0].tools.contacts;
-    assert!(state.fields().is_empty(), "held fields must stay off the scans");
+    assert!(
+        state.fields().is_empty(),
+        "held fields must stay off the scans"
+    );
     assert!(state.measured_keys().is_none());
     assert!(
         state.pending_request().is_none(),
@@ -471,7 +469,10 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
     );
 
     app.workspace.scenes[0].tools.contacts.resume_after_drag();
-    assert!(app.workspace.scenes[0].tools.contacts.needs_measurement(keys));
+    assert!(app.workspace.scenes[0]
+        .tools
+        .contacts
+        .needs_measurement(keys));
     app.active_context()
         .expect("live test scene")
         .sync_contacts_with_scene(&ctx);
@@ -804,10 +805,9 @@ fn hovering_the_reading_panels_paints_no_field_readout() {
     };
     frame(None).drop_without_applying_deltas();
     let scene_key = SceneKey::INITIAL;
-    let bar = occupied_contact_bar_rect(&ctx, scene_key)
-        .expect("the strip publishes its rect");
-    let details = occupied_contact_details_rect(&ctx, scene_key)
-        .expect("the popover publishes its rect");
+    let bar = occupied_contact_bar_rect(&ctx, scene_key).expect("the strip publishes its rect");
+    let details =
+        occupied_contact_details_rect(&ctx, scene_key).expect("the popover publishes its rect");
 
     let over_strip = frame(Some(bar.center()));
     assert_eq!(
@@ -825,7 +825,10 @@ fn hovering_the_reading_panels_paints_no_field_readout() {
     );
     over_details.drop_without_applying_deltas();
 
-    let exposed = frame(Some(egui::pos2(viewport.center().x - 300.0, viewport.center().y)));
+    let exposed = frame(Some(egui::pos2(
+        viewport.center().x - 300.0,
+        viewport.center().y,
+    )));
     assert_eq!(
         gap_readouts(&exposed),
         1,

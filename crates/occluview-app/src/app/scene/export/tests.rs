@@ -7,7 +7,10 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshKind, MeshTexture, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 
-use super::{merge_drops_visible_texture, merged_scene_mesh, write_layer_export_new_with_retry, SceneMergeError};
+use super::{
+    merge_drops_visible_texture, merged_scene_mesh, write_layer_export_new_with_retry,
+    SceneMergeError,
+};
 
 fn v(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
@@ -85,11 +88,9 @@ fn merging_point_cloud_layers_keeps_a_point_cloud_with_every_vertex() -> Result<
     assert_eq!(merged.vertices().len(), 2);
     assert!(merged.indices().is_empty());
     assert!(
-        merged
-            .vertices()
-            .iter()
-            .any(|vertex| vertex.position.map(f32::to_bits)
-                == [1.0_f32, 2.0, 0.0].map(f32::to_bits)),
+        merged.vertices().iter().any(
+            |vertex| vertex.position.map(f32::to_bits) == [1.0_f32, 2.0, 0.0].map(f32::to_bits)
+        ),
         "the posed point must keep its transformed position"
     );
     Ok(())

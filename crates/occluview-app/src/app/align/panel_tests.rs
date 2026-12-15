@@ -22,14 +22,8 @@ fn manual_tab_never_authorizes_a_heatmap_from_stale_readiness() {
 
 #[test]
 fn a_tab_switch_discards_the_action_collected_for_the_previous_tab() {
-    assert_eq!(
-        action_for_tab(Some(AlignPanelAction::Refine), true),
-        None
-    );
-    assert_eq!(
-        action_for_tab(Some(AlignPanelAction::Measure), true),
-        None
-    );
+    assert_eq!(action_for_tab(Some(AlignPanelAction::Refine), true), None);
+    assert_eq!(action_for_tab(Some(AlignPanelAction::Measure), true), None);
     assert_eq!(
         action_for_tab(Some(AlignPanelAction::Refine), false),
         Some(AlignPanelAction::Refine)
@@ -108,9 +102,7 @@ fn a_pending_completion_requests_the_idle_ui_poll() {
         ctx.request_repaint();
     }
     assert!(
-        receiver
-            .recv_timeout(Duration::from_secs(1))
-            .is_ok(),
+        receiver.recv_timeout(Duration::from_secs(1)).is_ok(),
         "an undrained result must keep the idle egui loop alive once"
     );
 }

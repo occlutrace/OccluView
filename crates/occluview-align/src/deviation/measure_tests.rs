@@ -286,7 +286,9 @@ fn a_non_positive_or_non_finite_influence_radius_measures_nothing() {
             },
         );
         assert!(
-            map.validity.iter().all(|state| *state == Validity::OutOfReach),
+            map.validity
+                .iter()
+                .all(|state| *state == Validity::OutOfReach),
             "radius {radius} must measure no vertex"
         );
     }
@@ -312,6 +314,9 @@ fn a_non_finite_pose_reports_every_vertex_non_finite() {
         &settings(),
         &CancelFlag::new(),
     );
-    assert!(map.validity.iter().all(|state| *state == Validity::NonFinite));
+    assert!(map
+        .validity
+        .iter()
+        .all(|state| *state == Validity::NonFinite));
     assert!(map.signed_mm.iter().all(|value| *value == 0.));
 }

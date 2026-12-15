@@ -103,7 +103,9 @@ impl MeshBuilder {
         }
         let vertex_count = self.vertices.len();
         if self.indices.iter().any(|&index| {
-            usize::try_from(index).ok().is_none_or(|at| at >= vertex_count)
+            usize::try_from(index)
+                .ok()
+                .is_none_or(|at| at >= vertex_count)
         }) {
             return;
         }
@@ -174,11 +176,12 @@ impl MeshBuilder {
     }
 
     fn outgrew_error(&self) -> Option<CoreError> {
-        self.outgrew_source.then(|| CoreError::MeshOutgrewItsSource {
-            mesh_bytes: self.mesh_bytes(),
-            input_bytes: self.mesh_byte_budget.unwrap_or(0)
-                / Self::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE,
-        })
+        self.outgrew_source
+            .then(|| CoreError::MeshOutgrewItsSource {
+                mesh_bytes: self.mesh_bytes(),
+                input_bytes: self.mesh_byte_budget.unwrap_or(0)
+                    / Self::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE,
+            })
     }
 
     /// Finalize into a [`Mesh`]; point-cloud builders ignore pushed indices, triangle builders validate them.

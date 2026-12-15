@@ -215,23 +215,13 @@ impl SceneContext<'_> {
                 .view_direction()
                 .cross(camera.view_up())
                 .normalize_or_zero();
-            let world_per_pixel = mm_per_pixel(
-                camera.orthographic_height,
-                viewport.height(),
-            );
-            let moved = screen_delta_to_world(
-                motion,
-                right,
-                camera.view_up(),
-                world_per_pixel,
-            );
-            return Some(Affine3A::from_translation(
-                constrain_translation(
-                    moved,
-                    self.tools.align.constraint,
-                    -camera.view_direction(),
-                ),
-            ));
+            let world_per_pixel = mm_per_pixel(camera.orthographic_height, viewport.height());
+            let moved = screen_delta_to_world(motion, right, camera.view_up(), world_per_pixel);
+            return Some(Affine3A::from_translation(constrain_translation(
+                moved,
+                self.tools.align.constraint,
+                -camera.view_direction(),
+            )));
         }
         let (grabbed, turn_frame) = self.align_turn_frame(drag, camera)?;
         let travel = screen_delta_to_world(
@@ -275,11 +265,7 @@ impl SceneContext<'_> {
     }
 
     /// Draw the turn ball while a Ctrl or Command drag is open; nothing otherwise.
-    pub(super) fn paint_align_turn_ball(
-        &self,
-        painter: &egui::Painter,
-        viewport: egui::Rect,
-    ) {
+    pub(super) fn paint_align_turn_ball(&self, painter: &egui::Painter, viewport: egui::Rect) {
         let turning = self
             .tools
             .align
@@ -297,8 +283,7 @@ impl SceneContext<'_> {
         else {
             return;
         };
-        let world_per_pixel =
-            mm_per_pixel(camera.orthographic_height, viewport.height());
+        let world_per_pixel = mm_per_pixel(camera.orthographic_height, viewport.height());
         crate::align::overlay::paint_turn_ball(
             painter,
             centre,

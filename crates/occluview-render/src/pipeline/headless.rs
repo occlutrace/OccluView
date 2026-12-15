@@ -36,8 +36,7 @@ impl Renderer {
             })
             .await
             .map_err(|_| RenderError::NoAdapter)?;
-        let adapter_result =
-            adapter_result_for_device_type(adapter.get_info().device_type);
+        let adapter_result = adapter_result_for_device_type(adapter.get_info().device_type);
         if expected.is_some_and(|required| required != adapter_result) {
             return Err(RenderError::NoAdapter);
         }

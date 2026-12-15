@@ -9,8 +9,8 @@ fn cube_bbox() -> Aabb {
 }
 
 mod clip;
-mod framing;
 mod focus;
+mod framing;
 mod input;
 mod orbit;
 mod orientation;

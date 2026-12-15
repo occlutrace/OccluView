@@ -1,4 +1,7 @@
-#![expect(clippy::float_cmp, reason = "Catalog and detent tests compare exact binary float values.")]
+#![expect(
+    clippy::float_cmp,
+    reason = "Catalog and detent tests compare exact binary float values."
+)]
 use super::*;
 
 #[test]
@@ -68,7 +71,10 @@ fn brush_wheel_detents_follow_donor_ratios_and_slider_quantization() {
 #[test]
 fn a_non_finite_brush_value_steps_from_the_default() {
     assert_eq!(SculptToolKind::AddRemove.step_strength(f32::NAN, 1.0), 0.45);
-    assert_eq!(SculptToolKind::Smooth.step_strength(f32::INFINITY, -1.0), 0.12);
+    assert_eq!(
+        SculptToolKind::Smooth.step_strength(f32::INFINITY, -1.0),
+        0.12
+    );
 }
 
 #[test]

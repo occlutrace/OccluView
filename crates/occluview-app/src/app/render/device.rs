@@ -42,9 +42,9 @@ impl std::fmt::Display for OffscreenGate {
             Self::Deferred => {
                 formatter.write_str("offscreen rendering is waiting out a retry delay")
             }
-            Self::Disabled => formatter.write_str(
-                "offscreen rendering is disabled after a previous GPU failure",
-            ),
+            Self::Disabled => {
+                formatter.write_str("offscreen rendering is disabled after a previous GPU failure")
+            }
         }
     }
 }
@@ -148,11 +148,7 @@ impl SceneContext<'_> {
             }
         }
         tracing::info!("operator asked to resume drawing after a graphics fault");
-        self.scene_ui.status_message = Some(
-            self.ui
-                .locale
-                .tr(message_id!("gpu-retry-status")),
-        );
+        self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("gpu-retry-status")));
         self.render.invalidation.scene_geometry_changed();
         ctx.request_repaint();
     }
@@ -173,21 +169,11 @@ impl SceneContext<'_> {
             return false;
         };
         tracing::error!(gpu_error = %error, "surfacing GPU error to the operator");
-        self.scene_ui.status_message = Some(
-            self.ui
-                .locale
-                .tr(message_id!("gpu-failed-status")),
-        );
+        self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("gpu-failed-status")));
         if self.ui.app_error.is_none() {
             self.ui.app_error = Some(AppErrorDialog {
-                title: self
-                    .ui
-                    .locale
-                    .tr(message_id!("gpu-failed-title")),
-                summary: self
-                    .ui
-                    .locale
-                    .tr(message_id!("gpu-failed-summary")),
+                title: self.ui.locale.tr(message_id!("gpu-failed-title")),
+                summary: self.ui.locale.tr(message_id!("gpu-failed-summary")),
                 details: format!("wgpu uncaptured error\n\n{error}"),
                 action: AppErrorAction::RetryGraphics,
             });

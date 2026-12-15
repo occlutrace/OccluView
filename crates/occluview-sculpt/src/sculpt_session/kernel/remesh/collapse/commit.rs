@@ -29,7 +29,8 @@ impl SculptSession {
                 self.inherit_wall_reading(plan.survivor, plan.survivor, plan.retired);
             }
         }
-        self.brush_grid.relocate(plan.survivor, plan.survivor_target);
+        self.brush_grid
+            .relocate(plan.survivor, plan.survivor_target);
         self.brush_grid.relocate(plan.retired, plan.survivor_target);
     }
 

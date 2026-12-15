@@ -55,20 +55,21 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
         return LayerContextApply::default();
     };
     let layer_label = layers_overlay::layer_label(paths, &current, index, &app.ui.locale);
-    let redid_status = app.ui.locale.tr_with(
-        message_id!("redo-redid"),
-        &[("layer", &layer_label)],
-    );
+    let redid_status = app
+        .ui
+        .locale
+        .tr_with(message_id!("redo-redid"), &[("layer", &layer_label)]);
 
     match app.document.edit_mode.redo_last_scene_edit(scene, layer_id) {
         StructuralHistoryStep::Restored(restored_scene) => {
             return install_restored_scene(app, scene, restored_scene, redid_status);
         }
         StructuralHistoryStep::SceneChanged => {
-            app.scene_ui.status_message = Some(app.ui.locale.tr_with(
-                message_id!("redo-unavailable"),
-                &[("layer", &layer_label)],
-            ));
+            app.scene_ui.status_message = Some(
+                app.ui
+                    .locale
+                    .tr_with(message_id!("redo-unavailable"), &[("layer", &layer_label)]),
+            );
             return LayerContextApply::default();
         }
         StructuralHistoryStep::NotAvailable => {}
@@ -90,7 +91,11 @@ fn history_layer_index(
     layer_id: SceneMeshId,
     missing: MessageId,
 ) -> Option<usize> {
-    let Some(index) = scene.meshes().iter().position(|entry| entry.id() == layer_id) else {
+    let Some(index) = scene
+        .meshes()
+        .iter()
+        .position(|entry| entry.id() == layer_id)
+    else {
         app.scene_ui.status_message = Some(app.ui.locale.tr(missing));
         return None;
     };
@@ -98,11 +103,7 @@ fn history_layer_index(
 }
 
 fn mark_restored_scene_unsaved(document: &mut DocumentState, current: &Scene, restored: &Scene) {
-    let restored_ids: BTreeSet<_> = restored
-        .meshes()
-        .iter()
-        .map(|entry| entry.id())
-        .collect();
+    let restored_ids: BTreeSet<_> = restored.meshes().iter().map(|entry| entry.id()).collect();
     document
         .unsaved_edit_layer_ids
         .retain(|id| restored_ids.contains(id));
@@ -149,10 +150,10 @@ pub(super) fn apply_layer_undo_with_status(
     let Some((_, layer_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
         return LayerContextApply::default();
     };
-    let undid_status = app.ui.locale.tr_with(
-        message_id!("undo-undid"),
-        &[("layer", &layer_label)],
-    );
+    let undid_status = app
+        .ui
+        .locale
+        .tr_with(message_id!("undo-undid"), &[("layer", &layer_label)]);
     // Structural undo refuses when the scene changed since the snapshot.
     match app
         .document
@@ -163,10 +164,11 @@ pub(super) fn apply_layer_undo_with_status(
             return install_restored_scene(app, scene, restored, undid_status);
         }
         StructuralHistoryStep::SceneChanged => {
-            app.scene_ui.status_message = Some(app.ui.locale.tr_with(
-                message_id!("undo-unavailable"),
-                &[("layer", &layer_label)],
-            ));
+            app.scene_ui.status_message = Some(
+                app.ui
+                    .locale
+                    .tr_with(message_id!("undo-unavailable"), &[("layer", &layer_label)]),
+            );
             return LayerContextApply::default();
         }
         StructuralHistoryStep::NotAvailable => {}

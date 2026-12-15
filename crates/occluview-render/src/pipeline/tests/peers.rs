@@ -170,10 +170,8 @@ fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
 #[allow(clippy::expect_used)]
 fn new_peer_refuses_a_faulted_device() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
-    let renderer = pollster::block_on(Renderer::new_headless(
-        wgpu::TextureFormat::Rgba8Unorm,
-    ))
-    .expect("a headless renderer");
+    let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
+        .expect("a headless renderer");
     record_gpu_fault(
         &renderer.gpu_error,
         &renderer.gpu_faulted,

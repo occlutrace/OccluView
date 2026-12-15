@@ -72,9 +72,7 @@ pub(super) fn language_section(
 
 fn selected_language_summary(locale: &LocaleManager) -> String {
     match &locale.snapshot().preference {
-        UiLanguagePreference::Auto => {
-            locale.tr(message_id!("settings-language-auto"))
-        }
+        UiLanguagePreference::Auto => locale.tr(message_id!("settings-language-auto")),
         UiLanguagePreference::Explicit(_) => endonym(locale.snapshot().render_tag).to_owned(),
     }
 }

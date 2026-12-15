@@ -1,4 +1,4 @@
-use occluview_formats::{FormatError, FormatKind, probe};
+use occluview_formats::{probe, FormatError, FormatKind};
 
 use super::{infer_thumbnail_format, looks_like_obj_text};
 
@@ -19,7 +19,10 @@ fn the_obj_probe_does_not_read_the_whole_file() {
 fn the_obj_probe_does_not_decode_more_than_the_record_cap() {
     let mut bytes = vec![b' '; 4096];
     bytes.extend_from_slice(b"v 0 0 0\n");
-    assert!(!looks_like_obj_text(&bytes), "a record after the per-line cap must not be decoded");
+    assert!(
+        !looks_like_obj_text(&bytes),
+        "a record after the per-line cap must not be decoded"
+    );
 }
 
 #[test]
@@ -41,7 +44,10 @@ fn a_text_obj_is_still_recognised_after_comments_and_a_bom() {
 fn obj_text_with_bom_before_an_indented_comment_is_detected() {
     let obj = b"\xef\xbb\xbf   # scanner metadata\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
     assert!(looks_like_obj_text(obj));
-    assert!(matches!(infer_thumbnail_format(None, obj), Ok(FormatKind::Obj)));
+    assert!(matches!(
+        infer_thumbnail_format(None, obj),
+        Ok(FormatKind::Obj)
+    ));
 }
 
 #[test]

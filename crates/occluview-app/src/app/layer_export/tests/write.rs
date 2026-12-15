@@ -40,11 +40,9 @@ fn write_layer_export_rejects_stale_layer_identity() -> Result<()> {
         Err(error) => error,
     };
 
-    assert!(
-        error
-            .to_string()
-            .contains("layer identity changed before export")
-    );
+    assert!(error
+        .to_string()
+        .contains("layer identity changed before export"));
     assert!(!path.exists());
     Ok(())
 }

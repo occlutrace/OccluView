@@ -104,8 +104,9 @@ impl SceneContext<'_> {
         let over_egui = pointer.is_some_and(|point| {
             layers_rect.contains(point)
                 || (self.tools.contacts.is_open()
-                    && self.scene_contact_bar_rect(ctx, viewport_rect)
-                    .contains(point))
+                    && self
+                        .scene_contact_bar_rect(ctx, viewport_rect)
+                        .contains(point))
                 || super::contact::occupied_contact_bar_rect(ctx, self.scene_key)
                     .is_some_and(|rect| rect.contains(point))
                 || super::contact::occupied_contact_details_rect(ctx, self.scene_key)
@@ -188,18 +189,17 @@ impl SceneContext<'_> {
             return false;
         };
 
-        let (update, hover_pos, panel_zoom_notches) = if self.input_allowed
-            && !self.ui.modal_dialog_open()
-        {
-            let (frame, wheel) = self.cut_frame_input(ctx, &camera, &scene, viewport_rect);
-            (
-                self.tools.cut_view.update(&frame, frame.eye),
-                frame.pointer,
-                wheel,
-            )
-        } else {
-            (crate::cut::cut_manipulator::CutUpdate::default(), None, 0.0)
-        };
+        let (update, hover_pos, panel_zoom_notches) =
+            if self.input_allowed && !self.ui.modal_dialog_open() {
+                let (frame, wheel) = self.cut_frame_input(ctx, &camera, &scene, viewport_rect);
+                (
+                    self.tools.cut_view.update(&frame, frame.eye),
+                    frame.pointer,
+                    wheel,
+                )
+            } else {
+                (crate::cut::cut_manipulator::CutUpdate::default(), None, 0.0)
+            };
         let orientation_changed = self
             .tools
             .cut_view
@@ -259,13 +259,7 @@ impl SceneContext<'_> {
     ) {
         let painter = ui.painter();
         if let Some(section) = section {
-            cut_overlay::paint_section_contour(
-                painter,
-                camera,
-                viewport_rect,
-                section,
-                &color_for,
-            );
+            cut_overlay::paint_section_contour(painter, camera, viewport_rect, section, &color_for);
         }
         if let Some(pose) = self.tools.cut_view.pose() {
             cut_overlay::paint_disc(
@@ -359,11 +353,7 @@ impl SceneContext<'_> {
             pointer,
             over_section_panel,
             over_viewport,
-        } = self.viewport_pointer(
-            ctx,
-            viewport_rect,
-            self.tools.cut_view.slice_visible(),
-        );
+        } = self.viewport_pointer(ctx, viewport_rect, self.tools.cut_view.slice_visible());
 
         let probe_linked = self.tools.cut_view.is_probe_linked();
 

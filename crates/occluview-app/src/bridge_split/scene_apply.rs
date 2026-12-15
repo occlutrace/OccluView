@@ -3,8 +3,8 @@
 use occluview_core::{Scene, SceneMeshId};
 use occluview_mesh_edit::CoreBridgeSplitResult;
 
-use crate::layer_actions::clone_layer_with_mesh;
 use super::BridgeSplitTarget;
+use crate::layer_actions::clone_layer_with_mesh;
 
 /// Why an accepted preview cannot be applied to the scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

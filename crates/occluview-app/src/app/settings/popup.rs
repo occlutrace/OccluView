@@ -12,8 +12,8 @@ use crate::i18n::message_id;
 use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::overlay::ruler_line_angle_key;
 use crate::ui::icons::AppIcon;
-use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
 use crate::ui::theme;
+use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
 
 use rows::{checkbox_row, segmented_row, slider_f32_row, slider_row_deferred_commit};
 
@@ -165,10 +165,7 @@ fn appearance_section(
     action: &mut Option<SettingsAction>,
 ) {
     let theme = theme::ThemeTokens::from_ui(ui);
-    section_label(
-        ui,
-        &locale.tr(message_id!("settings-section-appearance")),
-    );
+    section_label(ui, &locale.tr(message_id!("settings-section-appearance")));
     segmented_row(
         ui,
         locale,
@@ -191,11 +188,9 @@ fn appearance_section(
     language::language_section(ui, locale, action);
     if language_save_error.is_some() {
         ui.label(
-            egui::RichText::new(
-                locale.tr(message_id!("settings-language-save-error")),
-            )
-            .size(10.5)
-            .color(theme.danger()),
+            egui::RichText::new(locale.tr(message_id!("settings-language-save-error")))
+                .size(10.5)
+                .color(theme.danger()),
         );
     }
 }
@@ -207,16 +202,11 @@ fn files_section(
     action: &mut Option<SettingsAction>,
 ) {
     section_rule(ui);
-    section_label(
-        ui,
-        &locale.tr(message_id!("settings-section-files")),
-    );
+    section_label(ui, &locale.tr(message_id!("settings-section-files")));
     if let Some(remember) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-remember-export")),
-        Some(locale.tr(message_id!(
-            "settings-remember-export-hint"
-        ))),
+        Some(locale.tr(message_id!("settings-remember-export-hint"))),
         settings.remember_export_dir,
     ) {
         *action = Some(SettingsAction::SetRememberExportDir(remember));
@@ -230,10 +220,7 @@ fn scene_section(
     action: &mut Option<SettingsAction>,
 ) {
     section_rule(ui);
-    section_label(
-        ui,
-        &locale.tr(message_id!("settings-section-scene")),
-    );
+    section_label(ui, &locale.tr(message_id!("settings-section-scene")));
     segmented_row(
         ui,
         locale,
@@ -275,9 +262,7 @@ fn scene_section(
     if let Some(frame_on_open) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-frame-on-open")),
-        Some(locale.tr(message_id!(
-            "settings-frame-on-open-hint"
-        ))),
+        Some(locale.tr(message_id!("settings-frame-on-open-hint"))),
         settings.frame_scene_on_open,
     ) {
         *action = Some(SettingsAction::SetFrameSceneOnOpen(frame_on_open));
@@ -285,9 +270,7 @@ fn scene_section(
     if let Some(double_click_focus) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-double-click")),
-        Some(locale.tr(message_id!(
-            "settings-double-click-hint"
-        ))),
+        Some(locale.tr(message_id!("settings-double-click-hint"))),
         settings.double_click_resets_camera,
     ) {
         *action = Some(SettingsAction::SetDoubleClickFocus(double_click_focus));
@@ -332,16 +315,11 @@ fn mesh_section(
     action: &mut Option<SettingsAction>,
 ) {
     section_rule(ui);
-    section_label(
-        ui,
-        &locale.tr(message_id!("settings-section-mesh")),
-    );
+    section_label(ui, &locale.tr(message_id!("settings-section-mesh")));
     if let Some(remember_brush) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-remember-brush")),
-        Some(locale.tr(message_id!(
-            "settings-remember-brush-hint"
-        ))),
+        Some(locale.tr(message_id!("settings-remember-brush-hint"))),
         settings.remember_sculpt_brush,
     ) {
         *action = Some(SettingsAction::SetRememberSculptBrush(remember_brush));
@@ -356,10 +334,7 @@ fn updates_section(
     action: &mut Option<SettingsAction>,
 ) {
     section_rule(ui);
-    section_label(
-        ui,
-        &locale.tr(message_id!("settings-section-updates")),
-    );
+    section_label(ui, &locale.tr(message_id!("settings-section-updates")));
     if let Some(check_on_start) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-check-auto")),
@@ -371,11 +346,7 @@ fn updates_section(
     update::update_row(ui, update_status, locale, action);
 }
 
-fn footer_actions(
-    ui: &mut egui::Ui,
-    locale: &LocaleManager,
-    action: &mut Option<SettingsAction>,
-) {
+fn footer_actions(ui: &mut egui::Ui, locale: &LocaleManager, action: &mut Option<SettingsAction>) {
     ui.add_space(2.0);
     ui.separator();
     ui.add_space(2.0);

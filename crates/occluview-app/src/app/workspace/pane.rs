@@ -2,18 +2,18 @@
 
 use eframe::egui::{self, pos2, vec2, Rect};
 
+use super::pane_geometry::pane_header_rect;
+use super::pointer::VisiblePane;
 use crate::app::workspace::commands::WorkspaceCommand;
 use crate::app::workspace::input::{GestureKind, PaneTarget};
 use crate::app::workspace::layout::{
-    DEFAULT_RATIO, EffectiveLayout, MAX_RATIO, MIN_RATIO, WorkspaceLayout,
+    EffectiveLayout, WorkspaceLayout, DEFAULT_RATIO, MAX_RATIO, MIN_RATIO,
 };
 use crate::app::OccluViewApp;
 use crate::i18n::message_id;
 use crate::ui::accessibility;
 use crate::ui::icons::{paint, AppIcon};
 use crate::ui::theme::ThemeTokens;
-use super::pane_geometry::pane_header_rect;
-use super::pointer::VisiblePane;
 
 impl OccluViewApp {
     /// Draw one pane header and queue its activate, close, and layout commands.
@@ -32,8 +32,7 @@ impl OccluViewApp {
         let tokens = ThemeTokens::from_ui(ui);
         let is_active = self.workspace.input.active().scene == pane.key;
         let is_split = matches!(layout, EffectiveLayout::SideBySide { .. });
-        ui.painter()
-            .rect_filled(rect, 0.0, tokens.toolbar_fill());
+        ui.painter().rect_filled(rect, 0.0, tokens.toolbar_fill());
         let separator_y = rect.bottom() - if is_active && is_split { 1.0 } else { 0.5 };
         ui.painter().line_segment(
             [
@@ -61,11 +60,8 @@ impl OccluViewApp {
                         egui::Sense::click(),
                     );
                     if !modal_open && title.hovered() {
-                        ui.painter().rect_filled(
-                            title_rect,
-                            4.0,
-                            tokens.row_hover_fill(),
-                        );
+                        ui.painter()
+                            .rect_filled(title_rect, 4.0, tokens.row_hover_fill());
                     }
                     let icon_rect = Rect::from_center_size(
                         pos2(title_rect.left() + 12.0, title_rect.center().y),
@@ -131,10 +127,7 @@ impl OccluViewApp {
                     }
 
                     if is_split {
-                        let label = self
-                            .ui
-                            .locale
-                            .tr(message_id!("workspace-fullscreen"));
+                        let label = self.ui.locale.tr(message_id!("workspace-fullscreen"));
                         let (_, response) =
                             ui.allocate_exact_size(vec2(28.0, 26.0), egui::Sense::click());
                         paint_pane_action(
@@ -164,10 +157,7 @@ impl OccluViewApp {
                                 )));
                         }
                     } else if self.workspace.scenes.len() > 1 {
-                        let label = self
-                            .ui
-                            .locale
-                            .tr(message_id!("workspace-two-views"));
+                        let label = self.ui.locale.tr(message_id!("workspace-two-views"));
                         let (_, response) =
                             ui.allocate_exact_size(vec2(28.0, 26.0), egui::Sense::click());
                         paint_pane_action(
@@ -216,10 +206,7 @@ impl OccluViewApp {
         let response = ui
             .interact(divider, id, egui::Sense::click_and_drag())
             .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-        let label = self
-            .ui
-            .locale
-            .tr(message_id!("workspace-divider"));
+        let label = self.ui.locale.tr(message_id!("workspace-divider"));
         let current_ratio = match self.workspace.layout {
             WorkspaceLayout::SideBySide { ratio, .. } => ratio,
             WorkspaceLayout::Single { .. } => return,
@@ -292,8 +279,7 @@ fn paint_pane_action(
     let rect = response.rect;
     let tokens = ThemeTokens::from_ui(ui);
     if enabled && (response.hovered() || response.has_focus()) {
-        ui.painter()
-            .rect_filled(rect, 3.0, tokens.row_hover_fill());
+        ui.painter().rect_filled(rect, 3.0, tokens.row_hover_fill());
         if response.has_focus() {
             ui.painter().rect_stroke(
                 rect,

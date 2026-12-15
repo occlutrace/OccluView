@@ -77,11 +77,7 @@ impl OccluViewApp {
             vec2(380.0, 180.0),
             &cancel,
             |ui| {
-                crate::ui::theme::dialog_header(
-                    ui,
-                    &title,
-                    crate::ui::icons::AppIcon::SplitView,
-                );
+                crate::ui::theme::dialog_header(ui, &title, crate::ui::icons::AppIcon::SplitView);
                 ui.add_space(4.0);
                 ui.label(&description);
                 ui.add_space(12.0);

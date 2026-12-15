@@ -50,7 +50,10 @@ impl SceneContext<'_> {
                 input.modifiers,
             );
             let has_press_event = pointer_events.iter().any(|event| {
-                matches!(event, SculptPointerEvent::PrimaryButton { pressed: true, .. })
+                matches!(
+                    event,
+                    SculptPointerEvent::PrimaryButton { pressed: true, .. }
+                )
             });
             // Synthetic input can move PointerState without a raw button event.
             if input.pointer.button_pressed(egui::PointerButton::Primary) && !has_press_event {
@@ -244,10 +247,7 @@ impl SceneContext<'_> {
         true
     }
 
-    fn dispatch_pointer_events(
-        &mut self,
-        input: SculptPointerInput<'_>,
-    ) -> SculptDispatchResult {
+    fn dispatch_pointer_events(&mut self, input: SculptPointerInput<'_>) -> SculptDispatchResult {
         // Undo this frame's button events to recover the state before them.
         let mut button_down = input.primary_down;
         for event in input.events.iter().rev() {
@@ -314,8 +314,7 @@ impl SceneContext<'_> {
             }
             return;
         };
-        let sample =
-            SculptRaySample::new(input.response.rect, point, input.kind, modifiers, false);
+        let sample = SculptRaySample::new(input.response.rect, point, input.kind, modifiers, false);
         self.update_pending_endpoint(input.ctx, sample, index);
     }
 

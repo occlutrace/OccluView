@@ -37,12 +37,8 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
             .render
             .camera
             .ok_or_else(|| anyhow::anyhow!("camera"))?;
-        let (point, _) = project_world_to_viewport(
-            &camera,
-            viewport,
-            glam::vec3(0.25, 0.25, 0.0),
-        )
-        .ok_or_else(|| anyhow::anyhow!("mesh projection"))?;
+        let (point, _) = project_world_to_viewport(&camera, viewport, glam::vec3(0.25, 0.25, 0.0))
+            .ok_or_else(|| anyhow::anyhow!("mesh projection"))?;
         frame(&mut app, &ctx, vec![key(egui::Key::Escape)]);
         frame(&mut app, &ctx, vec![]);
         app.active_context()
@@ -180,11 +176,7 @@ fn skipped_input_events(events: &[CapturedDiagnostic]) -> Vec<&CapturedDiagnosti
 struct DiagnosticFieldVisitor(BTreeMap<&'static str, String>);
 
 impl tracing::field::Visit for DiagnosticFieldVisitor {
-    fn record_debug(
-        &mut self,
-        field: &tracing::field::Field,
-        value: &dyn std::fmt::Debug,
-    ) {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
         let rendered = format!("{value:?}");
         let value = rendered
             .strip_prefix('"')

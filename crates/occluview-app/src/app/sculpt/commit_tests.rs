@@ -1,5 +1,8 @@
 //! Tests for the sculpt commit boundary.
-#![expect(clippy::expect_used, reason = "Test fixtures call expect on known values.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Test fixtures call expect on known values."
+)]
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

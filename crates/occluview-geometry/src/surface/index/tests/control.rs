@@ -2,12 +2,12 @@ use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec3};
 
+use super::support::{awkward_mesh, brute_nearest, plane, soup};
+use crate::surface::index::samples::radical_inverse;
 use crate::surface::{
     BuildOutcome, CancelFlag, GeometryControl, GeometryLimits, GeometryStop, QueryOutcome,
     SurfaceIndex, SurfaceQueryScratch,
 };
-use crate::surface::index::samples::radical_inverse;
-use super::support::{awkward_mesh, brute_nearest, plane, soup};
 
 #[test]
 fn controlled_queries_agree_on_ten_thousand_probes() {
@@ -131,11 +131,7 @@ fn temporal_facet_hints_preserve_exact_queries_across_population_passes() {
     }
     assert_eq!(control.counters().query_calls, 10_000);
     let cancel = CancelFlag::new();
-    let limited = GeometryControl::new(
-        cancel.clone(),
-        Duration::MAX,
-        GeometryLimits::default(),
-    );
+    let limited = GeometryControl::new(cancel.clone(), Duration::MAX, GeometryLimits::default());
     let mut scratch = SurfaceQueryScratch::new(&limited).unwrap();
     scratch.set_facet_hint(hints[0]);
     cancel.cancel();
@@ -273,11 +269,8 @@ fn deadline_and_work_caps_are_honest_in_dense_queries() {
     ));
     assert_eq!(control.counters().triangle_tests, 16_384);
     assert_eq!(control.counters().query_calls, 1);
-    let expired = GeometryControl::new(
-        CancelFlag::new(),
-        Duration::ZERO,
-        GeometryLimits::default(),
-    );
+    let expired =
+        GeometryControl::new(CancelFlag::new(), Duration::ZERO, GeometryLimits::default());
     assert!(matches!(
         index.nearest_controlled(DVec3::ZERO, 1., &expired),
         QueryOutcome::Interrupted {
@@ -360,11 +353,9 @@ fn cancel_every_stage_of_surface_index() {
         Duration::from_secs(10),
         GeometryLimits::default(),
     );
-    let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
-        soup(&positions, &indices),
-        DAffine3::IDENTITY,
-        &baseline,
-    ) else {
+    let BuildOutcome::Complete(index) =
+        SurfaceIndex::build_controlled(soup(&positions, &indices), DAffine3::IDENTITY, &baseline)
+    else {
         panic!("baseline index");
     };
     drop(index);

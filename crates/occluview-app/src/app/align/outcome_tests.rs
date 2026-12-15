@@ -103,10 +103,7 @@ fn a_point_fit_moves_the_scan_without_claiming_a_surface_fit() {
     assert!(!scene.tools.align.settings.show_deviation);
     assert!(!scene.alignment_measurement_ready());
     assert_eq!(layer_pose(&app, moving), correction.to_affine());
-    assert!(status_is(
-        &app,
-        message_id!("align-status-aligned")
-    ));
+    assert!(status_is(&app, message_id!("align-status-aligned")));
 }
 
 #[test]
@@ -172,8 +169,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
         assert!(scene.alignment_measurement_ready());
         assert!(scene.tools.align.settings.show_deviation);
         match change {
-            0 => scene
-                .apply_align_mask_command(MaskCommand::FitNowhere),
+            0 => scene.apply_align_mask_command(MaskCommand::FitNowhere),
             1 => {
                 scene.nudge_align_layer(moving, Affine3A::from_translation(Vec3::Y));
                 scene.forget_align_fit("manual pose changed");
@@ -202,10 +198,7 @@ fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
         scene.align_worker_mut().is_busy() || scene.align_worker_mut().has_pending_output(),
         "the measurement that paints the heatmap is submitted with the fit"
     );
-    for tab in [
-        AlignTab::Manually,
-        AlignTab::Automatically,
-    ] {
+    for tab in [AlignTab::Manually, AlignTab::Automatically] {
         scene.tools.align.tab = tab;
         scene.settle_align_tab_change();
         assert!(!scene.alignment_measurement_ready());
@@ -256,10 +249,7 @@ fn an_invalid_result_cannot_move_the_scan() {
     });
     assert!(scene.tools.align.pending_fit.is_none());
     assert_eq!(layer_pose(&app, moving), Affine3A::IDENTITY);
-    assert!(status_is(
-        &app,
-        message_id!("align-reject-toofew")
-    ));
+    assert!(status_is(&app, message_id!("align-reject-toofew")));
 }
 
 /// A correction whose quaternion is not unit length must be refused before it moves the scan.
@@ -275,10 +265,7 @@ fn a_scaled_correction_quaternion_cannot_move_the_scan() {
     assert_eq!(scene.document.edit_mode.undo_len(), 0);
     assert!(scene.tools.align.fitted.is_none());
     assert_eq!(layer_pose(&app, moving), Affine3A::IDENTITY);
-    assert!(status_is(
-        &app,
-        message_id!("align-reject-nonfinite")
-    ));
+    assert!(status_is(&app, message_id!("align-reject-nonfinite")));
 }
 
 /// A correction that leaves the pose where it is must not add a history step.
@@ -313,10 +300,7 @@ fn resetting_the_align_state_discards_a_queued_completion() {
     let worker = scene.align_worker_mut();
     worker.publish_for_tests(
         stale_generation,
-        AlignOutcome::Candidates(candidate_result(Rigid::new(
-            DQuat::IDENTITY,
-            DVec3::X,
-        ))),
+        AlignOutcome::Candidates(candidate_result(Rigid::new(DQuat::IDENTITY, DVec3::X))),
     );
 
     scene.reset_align_state_for_scene_clear();

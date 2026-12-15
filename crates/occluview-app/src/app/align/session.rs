@@ -16,24 +16,16 @@ impl SceneContext<'_> {
     pub(in crate::app) fn cancel_align_session(&mut self, ctx: &egui::Context) {
         let Some(restored) = self.restore_session_poses() else {
             self.abandon_align_jobs();
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("repair-edit-busy")),
-            );
+            self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("repair-edit-busy")));
             ctx.request_repaint();
             return;
         };
         self.discard_align_drag();
         self.disarm_align_tool(ctx);
         self.scene_ui.status_message = Some(if restored {
-            self.ui
-                .locale
-                .tr(message_id!("align-session-canceled"))
+            self.ui.locale.tr(message_id!("align-session-canceled"))
         } else {
-            self.ui
-                .locale
-                .tr(message_id!("align-session-closed"))
+            self.ui.locale.tr(message_id!("align-session-closed"))
         });
     }
 
@@ -51,14 +43,8 @@ impl SceneContext<'_> {
                 .ui
                 .locale
                 .tr(message_id!("align-session-closed-running")),
-            (false, true) => self
-                .ui
-                .locale
-                .tr(message_id!("align-session-kept")),
-            (false, false) => self
-                .ui
-                .locale
-                .tr(message_id!("align-session-closed")),
+            (false, true) => self.ui.locale.tr(message_id!("align-session-kept")),
+            (false, false) => self.ui.locale.tr(message_id!("align-session-closed")),
         });
     }
 

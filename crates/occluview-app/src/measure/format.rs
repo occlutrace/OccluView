@@ -20,11 +20,7 @@ pub(crate) fn format_mm(mm: f64, number_format: NumberFormat) -> String {
 }
 
 /// A length in the operator's chosen unit; non-finite reads `n/a`.
-pub(crate) fn format_length(
-    mm: f64,
-    unit: UnitDisplay,
-    number_format: NumberFormat,
-) -> String {
+pub(crate) fn format_length(mm: f64, unit: UnitDisplay, number_format: NumberFormat) -> String {
     match unit {
         UnitDisplay::Millimeters => format_mm(mm, number_format),
         UnitDisplay::Inches => {

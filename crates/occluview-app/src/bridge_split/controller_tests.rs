@@ -47,7 +47,10 @@ fn submits_share_snapshot_until_direct_restart_replaces_it() {
     assert!(poll_controller_until(&mut controller, Some(target)));
 
     assert!(
-        controller.session_mut().update_pose(sample_pose(9.0)).is_some(),
+        controller
+            .session_mut()
+            .update_pose(sample_pose(9.0))
+            .is_some(),
         "a planted session must accept a new pose"
     );
     assert!(submit_scene_entry(&mut controller, &entry));

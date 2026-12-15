@@ -30,8 +30,7 @@ fn camera() -> Camera {
 
 #[test]
 fn dragged_line_end_uses_the_configured_line_angle() {
-    let viewport =
-        egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
+    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
     for (setting, modifiers, expected_end, tolerance) in [
         (
             RulerLineAngle::Perpendicular,
@@ -140,8 +139,7 @@ fn pointer_over_the_contact_bar_is_not_bare_viewport() {
     let layer_id = model.meshes()[0].id();
     app.workspace.scenes[0].document.scene = Some(Arc::new(model));
     let ctx = egui::Context::default();
-    let viewport =
-        egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
+    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
     let mut scene = app.active_context().expect("scene");
     scene.tools.contacts.open(ContactPair {
         subject: layer_id,

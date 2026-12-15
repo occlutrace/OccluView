@@ -22,10 +22,10 @@ fn memory_estimate_accounts_for_facets_on_the_same_line() {
             .triangle_count(),
         1
     );
-    let multiline_geometry = estimate_peak_bytes(SINGLE_FACET.as_bytes()).expect("estimate")
-        - SINGLE_FACET.len() as u64;
-    let single_line_geometry = estimate_peak_bytes(single_line.as_bytes()).expect("estimate")
-        - single_line.len() as u64;
+    let multiline_geometry =
+        estimate_peak_bytes(SINGLE_FACET.as_bytes()).expect("estimate") - SINGLE_FACET.len() as u64;
+    let single_line_geometry =
+        estimate_peak_bytes(single_line.as_bytes()).expect("estimate") - single_line.len() as u64;
     assert_eq!(single_line_geometry, multiline_geometry);
 }
 

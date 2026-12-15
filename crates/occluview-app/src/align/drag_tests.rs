@@ -86,8 +86,7 @@ fn an_axis_constrained_drag_keeps_pace_with_the_cursor() {
             "the cursor went {delta:?} and the scan moved {moved:?}"
         );
     }
-    let front =
-        constrain_translation(Vec3::new(1.0, 0.0, 3.0), DragConstraint::ZOnly, -Vec3::Y);
+    let front = constrain_translation(Vec3::new(1.0, 0.0, 3.0), DragConstraint::ZOnly, -Vec3::Y);
     assert_eq!(front, Vec3::new(0.0, 0.0, 3.0));
 }
 
@@ -366,7 +365,11 @@ fn a_broken_or_overflowing_constraint_moves_nothing() {
         Vec3::ZERO
     );
     assert_eq!(
-        constrain_translation(Vec3::new(0.0, 0.0, f32::MAX), DragConstraint::XyPlane, tilted),
+        constrain_translation(
+            Vec3::new(0.0, 0.0, f32::MAX),
+            DragConstraint::XyPlane,
+            tilted
+        ),
         Vec3::ZERO
     );
 }

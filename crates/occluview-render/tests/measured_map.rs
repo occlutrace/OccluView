@@ -8,8 +8,8 @@ use occluview_core::Mesh;
 use occluview_render::{GpuMeshUniform, Offscreen, SceneDrawEntry};
 
 use common::{
-    camera_looking_at_origin, colored_dome_mesh, dark_thumbnail_spec, dome_mesh,
-    identity_uniform, test_render_deadline,
+    camera_looking_at_origin, colored_dome_mesh, dark_thumbnail_spec, dome_mesh, identity_uniform,
+    test_render_deadline,
 };
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {

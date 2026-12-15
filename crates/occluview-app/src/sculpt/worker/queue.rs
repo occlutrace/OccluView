@@ -124,9 +124,7 @@ impl SculptCommandQueue {
                 matches!(command, SculptCommand::RayStep { stroke_id: queued_id, .. } if *queued_id == stroke_id)
             })
             .count();
-        if queued >= MAX_RAY_STEPS_PER_STROKE
-            || state.commands.len() >= MAX_QUEUED_COMMANDS - 1
-        {
+        if queued >= MAX_RAY_STEPS_PER_STROKE || state.commands.len() >= MAX_QUEUED_COMMANDS - 1 {
             return false;
         }
         state.commands.push_back(SculptCommand::RayStep {
@@ -205,7 +203,10 @@ impl SculptCommandQueue {
     }
 
     #[cfg(test)]
-    #[expect(clippy::too_many_arguments, reason = "Test-only push takes every dab parameter.")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Test-only push takes every dab parameter."
+    )]
     pub(super) fn push_apply(
         &self,
         stroke: BrushStroke,

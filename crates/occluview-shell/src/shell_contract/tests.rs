@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use roxmltree::{Document, Node};
 
 use super::{
-    APP_EXE_NAME, DEDICATED_FILE_ICON_EXTENSIONS, OFFERED_ONLY_EXTENSIONS,
-    PREVIEW_HANDLER_CATEGORY, SUPPORTED_EXTENSIONS, THUMBNAIL_PROVIDER_CATEGORY, owns_extension,
+    owns_extension, APP_EXE_NAME, DEDICATED_FILE_ICON_EXTENSIONS, OFFERED_ONLY_EXTENSIONS,
+    PREVIEW_HANDLER_CATEGORY, SUPPORTED_EXTENSIONS, THUMBNAIL_PROVIDER_CATEGORY,
 };
 
 fn repo_file(path: &str) -> String {
@@ -193,9 +193,8 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
     }
     for (category, expected) in shell_ex_entries {
         let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
-        let system = format!(
-            "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
-        );
+        let system =
+            format!("Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}");
         assert_eq!(registry_key(wix, &direct).is_some(), owned);
         assert_eq!(registry_key(wix, &system).is_some(), owned);
         assert_eq!(
@@ -505,8 +504,8 @@ fn shell_smoke_scripts_match_installer_registration_values() {
     let product_name = wix_variable(&wix, "ProductName").expect("ProductName is defined");
     let shell_clsid = wix_variable(&wix, "ShellClsid").expect("ShellClsid is defined");
     let preview_clsid = wix_variable(&wix, "PreviewClsid").expect("PreviewClsid is defined");
-    let thumbnail_category =
-        wix_variable(&wix, "ThumbnailProviderCategory").expect("ThumbnailProviderCategory is defined");
+    let thumbnail_category = wix_variable(&wix, "ThumbnailProviderCategory")
+        .expect("ThumbnailProviderCategory is defined");
     let preview_category =
         wix_variable(&wix, "PreviewHandlerCategory").expect("PreviewHandlerCategory is defined");
     let prevhost_app_id = wix_variable(&wix, "PrevhostAppId").expect("PrevhostAppId is defined");
@@ -528,8 +527,7 @@ fn shell_smoke_scripts_match_installer_registration_values() {
 
     let preview = repo_file("install/test-preview-handler.ps1");
     assert!(
-        preview
-            .contains(&format!("[string]$PreviewClsid = \"{preview_clsid}\"")),
+        preview.contains(&format!("[string]$PreviewClsid = \"{preview_clsid}\"")),
         "test-preview-handler.ps1 must use the installer PreviewClsid"
     );
 

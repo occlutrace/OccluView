@@ -165,7 +165,10 @@ mod tests {
         }))
         .expect("node with matrix and TRS");
         let transform = node_transform(&node).expect("matrix");
-        assert_eq!(transform.transform_point3(Vec3::ZERO), Vec3::new(10.0, 0.0, 0.0));
+        assert_eq!(
+            transform.transform_point3(Vec3::ZERO),
+            Vec3::new(10.0, 0.0, 0.0)
+        );
     }
 
     #[test]
@@ -196,8 +199,8 @@ mod tests {
 
     #[test]
     fn a_node_reference_out_of_range_is_rejected() {
-        let doc: schema::Document = serde_json::from_value(serde_json::json!({}))
-            .expect("empty document");
+        let doc: schema::Document =
+            serde_json::from_value(serde_json::json!({})).expect("empty document");
         let mut builder = MeshBuilder::new();
         let mut walk = SceneWalk::new(&doc, &[], &mut builder);
         let error = walk

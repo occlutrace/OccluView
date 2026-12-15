@@ -14,10 +14,7 @@ use crate::{GpuCamera, Offscreen, RenderDeadline, ThumbnailSpec};
 #[test]
 fn gpu_error_latch_records_and_drains_once() {
     let latch: GpuErrorLatch = Arc::new(Mutex::new(None));
-    assert!(
-        drain_gpu_error(&latch).is_none(),
-        "fresh latch is empty"
-    );
+    assert!(drain_gpu_error(&latch).is_none(), "fresh latch is empty");
 
     record_gpu_error(&latch, "validation error: bad draw".to_string());
     assert_eq!(
@@ -41,10 +38,7 @@ fn gpu_fault_stays_fail_closed_after_its_message_is_drained() {
         faulted.load(Ordering::Acquire),
         "draining the message must not make a failed device look healthy"
     );
-    assert_eq!(
-        drain_gpu_error(&latch).as_deref(),
-        Some("device lost")
-    );
+    assert_eq!(drain_gpu_error(&latch).as_deref(), Some("device lost"));
     assert!(
         faulted.load(Ordering::Acquire),
         "the paint callback needs a persistent stop signal after UI polling"

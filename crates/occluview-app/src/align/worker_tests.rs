@@ -1,6 +1,12 @@
 //! Tests for the background align worker; a `#[path]` child of `worker.rs`.
-#![expect(clippy::expect_used, reason = "Fixtures and assertions call expect on fixed inputs.")]
-#![expect(clippy::cast_precision_loss, reason = "Fixture grid indices stay far below 2^24.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Fixtures and assertions call expect on fixed inputs."
+)]
+#![expect(
+    clippy::cast_precision_loss,
+    reason = "Fixture grid indices stay far below 2^24."
+)]
 
 use std::sync::Arc;
 
@@ -8,7 +14,7 @@ use eframe::egui;
 
 use occluview_align::{
     deviation, deviation_colors, deviation_stats, ramp_color, suggested_scale_mm, CancelFlag,
-    Confidence, DeviationSettings, Orientation, Rigid, RampMode, RampSettings, Soup, SurfaceIndex,
+    Confidence, DeviationSettings, Orientation, RampMode, RampSettings, Rigid, Soup, SurfaceIndex,
 };
 use occluview_geometry::surface::GeometryStop;
 
@@ -206,10 +212,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         let (_, legend) = (0..LEGEND_STEPS)
             .map(|step| {
                 let at = legend_value_mm(step, LEGEND_STEPS, ramp.mode, ramp.scale_mm);
-                (
-                    (at - f64::from(*value)).abs(),
-                    ramp_color(at, &ramp),
-                )
+                ((at - f64::from(*value)).abs(), ramp_color(at, &ramp))
             })
             .min_by(|left, right| {
                 left.0
@@ -604,7 +607,9 @@ fn a_poisoned_completion_lock_ends_the_poll() {
     let worker = super::AlignWorker::spawn();
     let completions = Arc::clone(&worker.completions);
     let _ = std::thread::spawn(move || {
-        let _guard = completions.lock().expect("completion lock before poisoning");
+        let _guard = completions
+            .lock()
+            .expect("completion lock before poisoning");
         panic!("poison the align worker completions");
     })
     .join();
@@ -688,7 +693,10 @@ fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> 
     positions
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "Indices are bounded by the fixture grid.")]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Indices are bounded by the fixture grid."
+)]
 fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     let mut indices = Vec::new();
     for ring in 0..along - 1 {
@@ -736,8 +744,8 @@ fn a_weakly_observable_surface_still_produces_its_map() {
             assert!(seen.is_some_and(|seen| seen.has_blind_direction()));
             assert!(stats.summary.is_some());
         }
-        _ => panic!(
-            "a measurable surface must still be measured, however blind one of its modes is"
-        ),
+        _ => {
+            panic!("a measurable surface must still be measured, however blind one of its modes is")
+        }
     }
 }

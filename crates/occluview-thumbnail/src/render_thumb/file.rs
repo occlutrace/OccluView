@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use occluview_formats::dispatch::{OpenedFileBytes, read_opened_file_bytes_with_limit};
+use occluview_formats::dispatch::{read_opened_file_bytes_with_limit, OpenedFileBytes};
 use occluview_formats::{FormatError, FormatKind};
 use occluview_render::{RenderDeadline, ThumbnailSpec};
 
@@ -13,19 +13,17 @@ use super::loading::{
     load_thumbnail_mesh_from_file, load_thumbnail_mesh_from_opened_file,
     thumbnail_format_kind_from_file_bytes,
 };
-use super::outcome::{
-    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
-};
+use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
 use super::preflight::{
-    FileThumbnailPreflightError, path_has_supported_thumbnail_extension,
-    prepare_file_thumbnail_render,
+    path_has_supported_thumbnail_extension, prepare_file_thumbnail_render,
+    FileThumbnailPreflightError,
 };
 use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
-    ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
-    ThumbnailJobProgress, ThumbnailRenderRequest, ThumbnailRequestKey, cache,
-    render_coalesced_thumbnail_by, rendering, thumbnail_background_key, thumbnail_file_cache,
-    thumbnail_file_content_cache, thumbnail_file_content_key, run_thumbnail_job_by_deadline,
+    cache, render_coalesced_thumbnail_by, rendering, run_thumbnail_job_by_deadline,
+    thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
+    thumbnail_file_content_key, ThumbnailAttempt, ThumbnailFileCacheKey, ThumbnailFileContentKey,
+    ThumbnailFileMetadata, ThumbnailJobProgress, ThumbnailRenderRequest, ThumbnailRequestKey,
+    DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES,
 };
 
 fn non_regular_file_error() -> ThumbnailError {
@@ -142,7 +140,9 @@ fn read_thumbnail_file_source(
         Ok(source) => source,
         Err(FormatError::TooLarge { bytes, .. }) => {
             let byte_len = usize::try_from(bytes).unwrap_or(usize::MAX);
-            return Err(ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, byte_len)));
+            return Err(ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(
+                spec, byte_len,
+            )));
         }
         Err(error) => {
             tracing::warn!(?error, extension = ?path.extension(), "thumbnail file read failed");
@@ -237,10 +237,18 @@ fn render_file_thumbnail_worker(
             path: Some(plan.cache_key),
             content: Some(content_key),
         },
-        None => FileThumbnailCacheKeys { path: None, content: None },
+        None => FileThumbnailCacheKeys {
+            path: None,
+            content: None,
+        },
     };
     let attempt = render_or_join_file_thumbnail(
-        ThumbnailFileSource { path, source, kind, metadata: plan.metadata },
+        ThumbnailFileSource {
+            path,
+            source,
+            kind,
+            metadata: plan.metadata,
+        },
         cache_keys,
         spec,
         request,
@@ -259,7 +267,10 @@ fn render_or_join_file_thumbnail(
     let Some(content_key) = cache_keys.content.clone() else {
         return render_file_thumbnail_mesh_job(
             file,
-            FileThumbnailCacheKeys { path: None, content: None },
+            FileThumbnailCacheKeys {
+                path: None,
+                content: None,
+            },
             spec,
             request,
             Some(progress),
@@ -306,12 +317,9 @@ fn file_content_cache_lookup(
 }
 
 fn file_path_cache_lookup(key: &ThumbnailFileCacheKey, spec: ThumbnailSpec) -> Option<Vec<u8>> {
-    thumbnail_file_cache()
-        .lock()
-        .ok()
-        .and_then(|mut cache| {
-            cache.get_with_background(key, spec.size_px, thumbnail_background_key(spec.background))
-        })
+    thumbnail_file_cache().lock().ok().and_then(|mut cache| {
+        cache.get_with_background(key, spec.size_px, thumbnail_background_key(spec.background))
+    })
 }
 
 pub(super) struct FileThumbnailCacheKeys {
@@ -338,7 +346,12 @@ pub(super) fn render_file_thumbnail_job(
         }
     };
     render_file_thumbnail_mesh_job(
-        ThumbnailFileSource { path, source, kind, metadata },
+        ThumbnailFileSource {
+            path,
+            source,
+            kind,
+            metadata,
+        },
         cache_keys,
         spec,
         request,
@@ -360,7 +373,12 @@ fn render_file_thumbnail_mesh_job(
     request: ThumbnailRenderRequest,
     progress: Option<std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>>,
 ) -> ThumbnailAttempt {
-    let ThumbnailFileSource { path, source, kind, metadata } = file;
+    let ThumbnailFileSource {
+        path,
+        source,
+        kind,
+        metadata,
+    } = file;
     let may_warm_cache = cache_keys.path.is_some() || cache_keys.content.is_some();
     if !may_warm_cache && Instant::now() >= request.response_deadline() {
         return ThumbnailAttempt::TransientFailure;

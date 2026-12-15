@@ -56,24 +56,26 @@ pub(crate) fn texture_bind_group(
     sampler: &wgpu::Sampler,
     field_view: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
-    renderer.device().create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
-        layout: renderer.texture_bind_group_layout(),
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(field_view),
-            },
-        ],
-    })
+    renderer
+        .device()
+        .create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout: renderer.texture_bind_group_layout(),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(field_view),
+                },
+            ],
+        })
 }
 
 /// Linear magnification and minification, nearest mipmap, clamp-to-edge on all axes.
@@ -310,10 +312,7 @@ mod tests {
             2,
             2,
             vec![
-                0, 0, 0, 255,
-                100, 100, 100, 255,
-                200, 200, 200, 255,
-                255, 255, 255, 255,
+                0, 0, 0, 255, 100, 100, 100, 255, 200, 200, 200, 255, 255, 255, 255, 255,
             ],
         );
         let fitted = super::fit_to_device(&texture, 1).expect("2 px is over a 1 px limit");
@@ -327,12 +326,8 @@ mod tests {
             3,
             2,
             vec![
-                0, 0, 0, 255,
-                0, 0, 0, 255,
-                200, 200, 200, 255,
-                0, 0, 0, 255,
-                0, 0, 0, 255,
-                200, 200, 200, 255,
+                0, 0, 0, 255, 0, 0, 0, 255, 200, 200, 200, 255, 0, 0, 0, 255, 0, 0, 0, 255, 200,
+                200, 200, 255,
             ],
         );
         let fitted = super::fit_to_device(&texture, 2).expect("3 px is over a 2 px limit");

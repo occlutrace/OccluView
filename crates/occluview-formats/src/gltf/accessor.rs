@@ -23,7 +23,10 @@ pub(super) fn read_f32_vec3(
         )));
     }
     if acc.element_type != "VEC3" {
-        return Err(malformed(&format!("VEC3 required, got type {}", acc.element_type)));
+        return Err(malformed(&format!(
+            "VEC3 required, got type {}",
+            acc.element_type
+        )));
     }
     let bytes = read_accessor_elements(doc, acc, 12, bin_chunk)?;
     let mut out = Vec::with_capacity(acc.count);
@@ -51,9 +54,7 @@ pub(super) fn read_texcoord(
         )));
     }
     if matches!(acc.component_type, 5121 | 5123) && acc.normalized != Some(true) {
-        return Err(malformed(
-            "integer TEXCOORD_0 must set normalized to true",
-        ));
+        return Err(malformed("integer TEXCOORD_0 must set normalized to true"));
     }
     match acc.component_type {
         5126 => {
@@ -214,7 +215,9 @@ fn read_accessor_elements(
     bytes_per_elem: usize,
     bin_chunk: &[u8],
 ) -> Result<Vec<u8>, FormatError> {
-    let view_idx = acc.buffer_view.ok_or_else(|| malformed("accessor has no bufferView"))?;
+    let view_idx = acc
+        .buffer_view
+        .ok_or_else(|| malformed("accessor has no bufferView"))?;
     let view = doc
         .buffer_views
         .get(view_idx)
@@ -531,8 +534,8 @@ mod tests {
                 "buffers":[{"byteLength":12}]}"#,
         )
         .expect("document");
-        let error = read_indices(&doc, 0, &[0; 12])
-            .expect_err("a VEC3 index accessor must be refused");
+        let error =
+            read_indices(&doc, 0, &[0; 12]).expect_err("a VEC3 index accessor must be refused");
         assert!(error.to_string().contains("SCALAR"), "{error}");
     }
 
@@ -544,8 +547,8 @@ mod tests {
                 "buffers":[{"byteLength":12}]}"#,
         )
         .expect("document");
-        let error = read_indices(&doc, 0, &[0; 12])
-            .expect_err("FLOAT index accessors are invalid glTF");
+        let error =
+            read_indices(&doc, 0, &[0; 12]).expect_err("FLOAT index accessors are invalid glTF");
         assert!(error.to_string().contains("not supported"), "{error}");
     }
 
@@ -568,7 +571,14 @@ mod tests {
         let error = read_f32_vec3(&doc, 0, &[0; 24])
             .expect_err("the BIN chunk is shorter than the buffer view");
         assert!(
-            matches!(error, FormatError::Truncated { expected: 36, got: 24, .. }),
+            matches!(
+                error,
+                FormatError::Truncated {
+                    expected: 36,
+                    got: 24,
+                    ..
+                }
+            ),
             "{error}"
         );
     }
@@ -578,17 +588,19 @@ mod tests {
         let doc = accessor_document();
         let mut bin = [0_u8; 36];
         bin[12..16].copy_from_slice(&f32::NAN.to_le_bytes());
-        let error = read_f32_vec3(&doc, 0, &bin)
-            .expect_err("a NaN position component must be refused");
+        let error =
+            read_f32_vec3(&doc, 0, &bin).expect_err("a NaN position component must be refused");
         assert!(error.to_string().contains("not finite"), "{error}");
     }
 
     #[test]
     fn out_of_range_accessor_index_is_malformed() {
         let doc = accessor_document();
-        let error = read_f32_vec3(&doc, 1, &[0; 36])
-            .expect_err("accessor index 1 does not exist");
-        assert!(error.to_string().contains("accessor out of range"), "{error}");
+        let error = read_f32_vec3(&doc, 1, &[0; 36]).expect_err("accessor index 1 does not exist");
+        assert!(
+            error.to_string().contains("accessor out of range"),
+            "{error}"
+        );
     }
 
     #[test]

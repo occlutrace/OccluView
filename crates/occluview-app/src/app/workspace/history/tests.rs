@@ -3,8 +3,8 @@
 use std::mem::size_of;
 use std::path::PathBuf;
 
-use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_core::test_support::simple_triangle_mesh;
+use occluview_core::{Mesh, Scene, SceneMesh};
 
 use super::{
     AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryPayload,
@@ -514,9 +514,7 @@ fn full_history_admits_new_edit_and_expires_old_steps_only_after_success() {
 #[test]
 fn scene_snapshots_count_shared_mesh_allocations_once() {
     let scope = scene_key(10, 1);
-    let layer = SceneMesh::new(
-        simple_triangle_mesh(None).expect("valid mesh"),
-    );
+    let layer = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
     let mut history = WorkspaceHistory::new(usize::MAX, usize::MAX);
     let kind = HistoryStepKind::LayerEdit {
         layer_id: layer.id(),
@@ -540,10 +538,7 @@ fn scene_snapshots_count_shared_mesh_allocations_once() {
         )
         .expect("admitted");
     assert!(history.commit_pending_edit(b));
-    assert_eq!(
-        history.used_bytes() - bytes,
-        size_of::<SceneMesh>()
-    );
+    assert_eq!(history.used_bytes() - bytes, size_of::<SceneMesh>());
 }
 
 #[test]
@@ -558,11 +553,7 @@ fn auto_created_destination_redo_rekeys_to_a_fresh_scene_epoch() {
         Ok(())
     );
     assert_eq!(
-        history.validate_destination_rekey(
-            transfer,
-            removed_destination,
-            recreated_destination
-        ),
+        history.validate_destination_rekey(transfer, removed_destination, recreated_destination),
         Ok(())
     );
     assert_eq!(
@@ -609,9 +600,7 @@ fn closing_a_participant_discards_transfer_prefix_but_keeps_later_neighbor_work(
 #[test]
 fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
     let scope = scene_key(11, 1);
-    let layer = SceneMesh::new(
-        simple_triangle_mesh(None).expect("valid mesh"),
-    );
+    let layer = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
     let mut baseline = Scene::new();
     baseline.add(layer.clone());
 

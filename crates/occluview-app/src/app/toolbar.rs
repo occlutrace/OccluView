@@ -10,13 +10,16 @@ use super::information_dialog::InformationDialog;
 use super::settings::popup::{settings_popup_id, show_settings_toolbar_toggle};
 use super::state_tool::ViewportTool;
 use super::{SceneContext, OPEN_DIALOG_EXTENSIONS};
-use crate::ui::toolbar_toggle::{toolbar_toggle, toolbar_toggle_width, ToolbarToggle};
 use crate::measure::tool::{self, MeasureMode};
 use crate::ui::icons::AppIcon;
 use crate::ui::theme;
+use crate::ui::toolbar_toggle::{toolbar_toggle, toolbar_toggle_width, ToolbarToggle};
 
 #[derive(Default)]
-#[expect(clippy::struct_excessive_bools, reason = "One flag per toolbar control; dispatch order is fixed.")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "One flag per toolbar control; dispatch order is fixed."
+)]
 struct ToolbarActions {
     toggle_cut_view: bool,
     toggle_measure: Option<MeasureMode>,
@@ -77,7 +80,10 @@ impl SceneContext<'_> {
     }
 
     /// Draw the top toolbar and dispatch its actions after layout.
-    #[expect(clippy::too_many_lines, reason = "One toolbar row: each control appears once, in reading order.")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One toolbar row: each control appears once, in reading order."
+    )]
     pub(super) fn show_toolbar(&mut self, root_ui: &mut egui::Ui) {
         let ctx = root_ui.ctx().clone();
         if self.ui.close_guard_open
@@ -135,7 +141,10 @@ impl SceneContext<'_> {
             .frame(
                 egui::Frame::default()
                     .fill(theme::ThemeTokens::from_ui(root_ui).toolbar_fill())
-                    .stroke(egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_ui(root_ui).hairline()))
+                    .stroke(egui::Stroke::new(
+                        1.0_f32,
+                        theme::ThemeTokens::from_ui(root_ui).hairline(),
+                    ))
                     .inner_margin(egui::Margin::symmetric(8, 0)),
             )
             .show(root_ui, |ui| {

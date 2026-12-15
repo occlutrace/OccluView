@@ -79,8 +79,7 @@ fn reports_every_payload_it_cannot_write() {
     let mut bytes = Vec::new();
     let mut report = MeshWriteReport::new(MeshWriteFormat::StlBinary, &mesh);
 
-    write_mesh(&mut bytes, &mesh, MeshWriteOptions::default(), &mut report)
-        .expect("write stl");
+    write_mesh(&mut bytes, &mesh, MeshWriteOptions::default(), &mut report).expect("write stl");
 
     assert_eq!(
         report.warnings,
@@ -108,8 +107,7 @@ fn a_degenerate_triangle_writes_a_finite_facet_normal() {
     let mut bytes = Vec::new();
     let mut report = MeshWriteReport::new(MeshWriteFormat::StlBinary, &mesh);
 
-    write_mesh(&mut bytes, &mesh, MeshWriteOptions::default(), &mut report)
-        .expect("write stl");
+    write_mesh(&mut bytes, &mesh, MeshWriteOptions::default(), &mut report).expect("write stl");
 
     let normal: Vec<f32> = bytes[84..96]
         .as_chunks::<4>()
@@ -123,8 +121,8 @@ fn a_degenerate_triangle_writes_a_finite_facet_normal() {
 
 #[test]
 fn writes_expected_binary_length_for_one_triangle() {
-    let mesh = occluview_core::test_support::simple_triangle_mesh(Some("sample"))
-        .expect("sample mesh");
+    let mesh =
+        occluview_core::test_support::simple_triangle_mesh(Some("sample")).expect("sample mesh");
     let mut bytes = Vec::new();
     let report = crate::write::write_mesh(
         &mut bytes,
@@ -213,8 +211,8 @@ fn a_non_finite_triangle_writes_a_finite_facet_normal() {
 
 #[test]
 fn an_out_of_range_index_error_names_the_stl_format() {
-    let mesh = occluview_core::test_support::simple_triangle_mesh(Some("sample"))
-        .expect("sample mesh");
+    let mesh =
+        occluview_core::test_support::simple_triangle_mesh(Some("sample")).expect("sample mesh");
     let error = mesh_vertex_position(&mesh, 3).expect_err("index 3 is outside the mesh");
     assert!(
         error.to_string().starts_with("malformed STL at offset 0:"),

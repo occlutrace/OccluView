@@ -96,10 +96,7 @@ pub(in crate::app) fn selection_batch_status(
     }
     locale.tr_plural(
         message_id!("batchedit-status"),
-        &[(
-            "label",
-            &batch_action_label(action, locale),
-        )],
+        &[("label", &batch_action_label(action, locale))],
         &[("n", outcome.changed_layers.len() + outcome.removed_layers)],
     )
 }

@@ -61,23 +61,20 @@ pub(super) fn show(
         let button_width = 62.0;
         let text_width =
             (ui.available_width() - button_width - ui.spacing().item_spacing.x).max(0.0);
-        ui.allocate_ui(
-            egui::vec2(text_width, crate::ui::chip::CHIP_HEIGHT),
-            |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(roles.sentence(locale))
-                            .size(11.5)
-                            .color(if roles.implied {
-                                theme::ThemeTokens::from_ui(ui).text_muted()
-                            } else {
-                                theme::ThemeTokens::from_ui(ui).text()
-                            }),
-                    )
-                    .on_hover_text(roles.hint(locale));
-                });
-            },
-        );
+        ui.allocate_ui(egui::vec2(text_width, crate::ui::chip::CHIP_HEIGHT), |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(roles.sentence(locale))
+                        .size(11.5)
+                        .color(if roles.implied {
+                            theme::ThemeTokens::from_ui(ui).text_muted()
+                        } else {
+                            theme::ThemeTokens::from_ui(ui).text()
+                        }),
+                )
+                .on_hover_text(roles.hint(locale));
+            });
+        });
         swap = crate::ui::chip::chip(
             ui,
             button_width,

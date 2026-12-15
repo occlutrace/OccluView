@@ -160,8 +160,7 @@ fn non_finite_or_degenerate_ray_inputs_are_refused() {
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
     assert!(viewport_ray(&camera, viewport, egui::pos2(f32::NAN, 200.0)).is_none());
     assert!(viewport_ray(&camera, viewport, egui::pos2(200.0, f32::INFINITY)).is_none());
-    let bad_viewport =
-        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::NAN, 400.0));
+    let bad_viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::NAN, 400.0));
     assert!(viewport_ray(&camera, bad_viewport, viewport.center()).is_none());
     let bad_height = Camera {
         orthographic_height: f32::NAN,
@@ -296,8 +295,7 @@ fn world_projection_maps_target_center_to_viewport_center() {
 #[test]
 fn non_finite_viewport_is_not_projected() {
     let camera = ortho_camera();
-    let viewport =
-        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::INFINITY, 400.0));
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::INFINITY, 400.0));
 
     assert!(project_world_to_viewport(&camera, viewport, Vec3::ZERO).is_none());
 }
@@ -329,5 +327,8 @@ fn scene_point_pick_falls_back_to_the_bounding_box_off_the_surface() {
     let Some(point) = picked else {
         panic!("the bounding-box entry is returned off the surface");
     };
-    assert!((point - Vec3::new(-8.0, 9.0, 0.0)).length() < 1e-3, "point={point}");
+    assert!(
+        (point - Vec3::new(-8.0, 9.0, 0.0)).length() < 1e-3,
+        "point={point}"
+    );
 }

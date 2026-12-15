@@ -22,8 +22,8 @@ mod payload;
 mod tests;
 mod transfer;
 
-use self::journal::{EditCheckpoint, HistoryEntry, PendingEntry, SceneTimeline};
 pub(crate) use self::budget::MemoryContribution;
+use self::journal::{EditCheckpoint, HistoryEntry, PendingEntry, SceneTimeline};
 pub(crate) use self::payload::HistoryPayload;
 
 /// Default byte target for the shared journal.
@@ -51,7 +51,9 @@ pub(crate) enum HistoryDirection {
 /// What a history step restores: one layer, the whole scene, or a transfer between scenes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HistoryStepKind {
-    LayerEdit { layer_id: SceneMeshId },
+    LayerEdit {
+        layer_id: SceneMeshId,
+    },
     SceneEdit {
         /// Layer whose edit opened the session; the snapshot covers the whole scene.
         layer_id: SceneMeshId,

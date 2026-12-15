@@ -7,10 +7,9 @@ use occluview_geometry::closest_param_on_segment_2d;
 use crate::ui::theme;
 
 use super::{
-    accent_dot, anchor_dot, angle_arc, angle_label_anchor, clip_segment, extension, label_chip,
-    label_chip_beside, label_center_beside, normalized_direction, right_angle_mark, segment,
-    thickness_ray,
-    ANGLE_ARC_RADIUS_PX, ANGLE_LABEL_GAP_PX, LABEL_SIDE_GAP_PX,
+    accent_dot, anchor_dot, angle_arc, angle_label_anchor, clip_segment, extension,
+    label_center_beside, label_chip, label_chip_beside, normalized_direction, right_angle_mark,
+    segment, thickness_ray, ANGLE_ARC_RADIUS_PX, ANGLE_LABEL_GAP_PX, LABEL_SIDE_GAP_PX,
 };
 
 #[test]

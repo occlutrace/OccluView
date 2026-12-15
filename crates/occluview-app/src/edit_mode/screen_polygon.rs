@@ -32,9 +32,7 @@ pub(super) fn triangle_intersects_polygon(
     if polygon.is_empty() {
         return false;
     }
-    if polygon_contains(a, polygon)
-        || polygon_contains(b, polygon)
-        || polygon_contains(c, polygon)
+    if polygon_contains(a, polygon) || polygon_contains(b, polygon) || polygon_contains(c, polygon)
     {
         return true;
     }

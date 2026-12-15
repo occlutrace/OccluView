@@ -8,19 +8,14 @@ use glam::DVec3;
 use occluview_geometry::{stamp_weight, TipStamp, KNIFE_AXIS_MIN_LENGTH};
 
 use super::{
-    unit_tube_geometry, sculpt_surface_light_intensity, sculpt_tool_length,
-    tool_vertex_layout, SculptBrushUniform, SculptFeedbackStyle, SculptToolShape,
-    SculptToolUniform, SculptToolVertex, SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
+    sculpt_surface_light_intensity, sculpt_tool_length, tool_vertex_layout, unit_tube_geometry,
+    SculptBrushUniform, SculptFeedbackStyle, SculptToolShape, SculptToolUniform, SculptToolVertex,
+    SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
 };
 
 /// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
 #[must_use]
-fn sculpt_footprint_field(
-    tip: TipStamp,
-    offset: [f32; 3],
-    radius: f32,
-    axis: [f32; 3],
-) -> f32 {
+fn sculpt_footprint_field(tip: TipStamp, offset: [f32; 3], radius: f32, axis: [f32; 3]) -> f32 {
     if !radius.is_finite() || radius <= 0.0 {
         return 0.0;
     }
@@ -69,12 +64,7 @@ fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {
 #[test]
 fn ball_footprint_fades_from_the_centre_to_the_rim() {
     let field = |radius_share: f32| {
-        sculpt_footprint_field(
-            TipStamp::Ball,
-            [radius_share, 0.0, 0.0],
-            1.0,
-            [0.0; 3],
-        )
+        sculpt_footprint_field(TipStamp::Ball, [radius_share, 0.0, 0.0], 1.0, [0.0; 3])
     };
     assert_eq!(field(0.0), 1.0);
     assert!(field(0.4) > field(0.7));
@@ -142,12 +132,7 @@ fn knife_footprint_is_longer_along_its_axis_than_across() {
 #[test]
 fn cylinder_footprint_is_a_plateau_with_a_soft_rim() {
     let field = |radius_share: f32| {
-        sculpt_footprint_field(
-            TipStamp::Cylinder,
-            [radius_share, 0.0, 0.0],
-            1.0,
-            [0.0; 3],
-        )
+        sculpt_footprint_field(TipStamp::Cylinder, [radius_share, 0.0, 0.0], 1.0, [0.0; 3])
     };
     assert_eq!(field(0.0), 1.0);
     assert_eq!(field(SCULPT_CYLINDER_PLATEAU * 0.5), 1.0);

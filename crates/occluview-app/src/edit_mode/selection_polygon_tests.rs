@@ -13,8 +13,7 @@ use super::{FaceSelectionState, ScreenPolygonSelectionRequest};
 fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() {
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(
-        two_triangle_mesh(Some("invalid outline"))
-            .unwrap_or_else(|| panic!("valid fixture mesh")),
+        two_triangle_mesh(Some("invalid outline")).unwrap_or_else(|| panic!("valid fixture mesh")),
     ));
     let Some(mut selection) = FaceSelectionState::empty_for_layer(scene.meshes()[0].id(), 2) else {
         panic!("nonempty fixture selection");
@@ -49,8 +48,7 @@ fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() 
 fn screen_polygon_selection_rejects_outlines_that_are_short_or_degenerate() {
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(
-        two_triangle_mesh(Some("invalid outline"))
-            .unwrap_or_else(|| panic!("valid fixture mesh")),
+        two_triangle_mesh(Some("invalid outline")).unwrap_or_else(|| panic!("valid fixture mesh")),
     ));
     let Some(mut selection) = FaceSelectionState::empty_for_layer(scene.meshes()[0].id(), 2) else {
         panic!("nonempty fixture selection");

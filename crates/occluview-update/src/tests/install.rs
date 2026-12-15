@@ -96,10 +96,8 @@ fn verify_installer_with_rejects_a_matching_payload_signed_by_an_untrusted_key()
         }),
     };
 
-    let installer = std::env::temp_dir().join(format!(
-        "occluview-update-untrusted-{}",
-        std::process::id()
-    ));
+    let installer =
+        std::env::temp_dir().join(format!("occluview-update-untrusted-{}", std::process::id()));
     std::fs::write(&installer, payload).expect("write the test installer");
 
     let result = verify_installer_with(&update, &[trusted_pubkey.as_str()], &installer);
@@ -118,10 +116,8 @@ fn verify_installer_without_platform_artifact_is_refused_before_opening_the_file
         notes: None,
         artifact: None,
     };
-    let missing = std::env::temp_dir().join(format!(
-        "occluview-update-missing-{}",
-        std::process::id()
-    ));
+    let missing =
+        std::env::temp_dir().join(format!("occluview-update-missing-{}", std::process::id()));
     let _ = std::fs::remove_file(&missing);
 
     let result = verify_installer_with(&update, &[], &missing);

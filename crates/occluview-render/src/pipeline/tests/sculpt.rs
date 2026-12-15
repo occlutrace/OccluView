@@ -10,18 +10,16 @@ use crate::{
 };
 
 use super::readback::{
-    count_different_rgb_pixels, render_profile_target, SculptProfileTarget,
-    SCULPT_PROFILE_HEIGHT, SCULPT_PROFILE_WIDTH,
+    count_different_rgb_pixels, render_profile_target, SculptProfileTarget, SCULPT_PROFILE_HEIGHT,
+    SCULPT_PROFILE_WIDTH,
 };
 
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_actions_render_distinct_body_profiles() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
-    let renderer = pollster::block_on(Renderer::new_headless(
-        wgpu::TextureFormat::Rgba8Unorm,
-    ))
-    .expect("a headless renderer");
+    let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
+        .expect("a headless renderer");
     let add = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 0.0]);
     let remove = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [1.0, 0.0]);
     let iron = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 1.0]);
@@ -49,9 +47,18 @@ fn sculpt_tool_shapes_render_distinct_body_profiles() {
     let cone = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 0.0]);
     let cylinder = render_sculpt_tool_profile(&renderer, SculptToolShape::Cylinder, [0.0, 0.0]);
     let knife = render_sculpt_tool_profile(&renderer, SculptToolShape::Knife, [0.0, 0.0]);
-    assert!(count_different_rgb_pixels(&cone, &cylinder) > 16, "Cone and Cylinder bodies match");
-    assert!(count_different_rgb_pixels(&cone, &knife) > 16, "Cone and Knife bodies match");
-    assert!(count_different_rgb_pixels(&cylinder, &knife) > 16, "Cylinder and Knife bodies match");
+    assert!(
+        count_different_rgb_pixels(&cone, &cylinder) > 16,
+        "Cone and Cylinder bodies match"
+    );
+    assert!(
+        count_different_rgb_pixels(&cone, &knife) > 16,
+        "Cone and Knife bodies match"
+    );
+    assert!(
+        count_different_rgb_pixels(&cylinder, &knife) > 16,
+        "Cylinder and Knife bodies match"
+    );
 }
 
 fn render_sculpt_tool_profile(
@@ -99,10 +106,8 @@ fn render_sculpt_tool_profile(
 #[allow(clippy::expect_used)]
 fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
-    let renderer = pollster::block_on(Renderer::new_headless(
-        wgpu::TextureFormat::Rgba8Unorm,
-    ))
-    .expect("a headless renderer");
+    let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
+        .expect("a headless renderer");
     let center =
         (SCULPT_PROFILE_HEIGHT / 2 * SCULPT_PROFILE_WIDTH + SCULPT_PROFILE_WIDTH / 2) as usize;
     for light_ground in [false, true] {
@@ -153,22 +158,10 @@ fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
 #[allow(clippy::expect_used)]
 fn sculpt_feedback_styles_render_distinct_rims() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
-    let renderer = pollster::block_on(Renderer::new_headless(
-        wgpu::TextureFormat::Rgba8Unorm,
-    ))
-    .expect("a headless renderer");
-    let solid = render_sculpt_feedback_ground(
-        &renderer,
-        false,
-        true,
-        SculptFeedbackStyle::Solid,
-    );
-    let dashed = render_sculpt_feedback_ground(
-        &renderer,
-        false,
-        true,
-        SculptFeedbackStyle::Dashed,
-    );
+    let renderer = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
+        .expect("a headless renderer");
+    let solid = render_sculpt_feedback_ground(&renderer, false, true, SculptFeedbackStyle::Solid);
+    let dashed = render_sculpt_feedback_ground(&renderer, false, true, SculptFeedbackStyle::Dashed);
     assert!(
         count_different_rgb_pixels(&solid, &dashed) > 16,
         "Solid and Dashed rims match"

@@ -322,7 +322,7 @@ impl SurfaceIndex {
                     if occupied {
                         if let Some(entry) = flat_index(
                             blocks,
-                            [x / COARSE_BLOCK, y / COARSE_BLOCK, z / COARSE_BLOCK]
+                            [x / COARSE_BLOCK, y / COARSE_BLOCK, z / COARSE_BLOCK],
                         )
                         .and_then(|flat| gaps.get_mut(flat))
                         {

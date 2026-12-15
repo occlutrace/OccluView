@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use occluview_render::ThumbnailSpec;
 
-use crate::placeholder::{PlaceholderKind, placeholder_thumbnail, placeholder_thumbnail_kind};
+use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind, PlaceholderKind};
 
 use super::fixtures::write_mixed_folder_fixture;
 use super::*;

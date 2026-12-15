@@ -89,10 +89,7 @@ mod tests {
 
         assert!(dir.is_finite());
         assert!((dir.length() - 1.0).abs() < 1e-5, "dir={dir}");
-        let turned = Camera {
-            yaw: 1.1,
-            ..camera
-        };
+        let turned = Camera { yaw: 1.1, ..camera };
         let turned_dir = camera_studio_light_dir(&turned);
         assert!(turned_dir.is_finite());
         assert!((turned_dir.length() - 1.0).abs() < 1e-5, "dir={turned_dir}");

@@ -48,7 +48,9 @@ pub(super) fn menu_item_state(
         painter.rect_filled(
             rect,
             RADIUS_CELL,
-            theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12),
+            theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.12),
         );
     }
     let icon_center = egui::pos2(rect.left() + PAD_L + GUTTER * 0.5, rect.center().y);

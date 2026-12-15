@@ -124,10 +124,7 @@ fn about_header(
         ui.label(
             egui::RichText::new(locale.text_with(
                 message_id!("about-version"),
-                Some(&args(&[(
-                    "version",
-                    env!("CARGO_PKG_VERSION"),
-                )])),
+                Some(&args(&[("version", env!("CARGO_PKG_VERSION"))])),
             ))
             .size(11.0)
             .color(theme::ThemeTokens::from_ui(ui).text_muted()),
@@ -176,7 +173,9 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
         ui.painter().rect_filled(
             rect,
             theme::RADIUS_CONTROL,
-            theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08),
+            theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.08),
         );
     }
     if response.has_focus() {
@@ -198,7 +197,12 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
         egui::pos2(content_left + icon_side * 0.5, rect.center().y),
         egui::Vec2::splat(icon_side),
     );
-    paint(ui.painter(), icon_rect, icon, theme::ThemeTokens::from_ui(ui).text_weak());
+    paint(
+        ui.painter(),
+        icon_rect,
+        icon,
+        theme::ThemeTokens::from_ui(ui).text_weak(),
+    );
     ui.painter().galley(
         egui::pos2(
             icon_rect.right() + 7.0,

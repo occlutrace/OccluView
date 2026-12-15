@@ -228,8 +228,8 @@ impl TopologyBuilder {
 mod tests {
     use glam::{DVec3, Vec3};
 
-    use crate::ClosestTriangleFeature;
     use crate::surface::GeometryControl;
+    use crate::ClosestTriangleFeature;
 
     use super::TopologyBuilder;
 
@@ -261,17 +261,22 @@ mod tests {
     fn opposite_winding_across_a_shared_edge_is_coherent() {
         let control = unlimited();
         let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
-        let corners = [
-            DVec3::ZERO,
-            DVec3::X,
-            DVec3::X + DVec3::Y,
-            DVec3::Y,
-        ];
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::X + DVec3::Y, DVec3::Y];
         builder
-            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .add_kept(
+                [0, 1, 2],
+                &[corners[0], corners[1], corners[2]],
+                DVec3::Z,
+                &control,
+            )
             .unwrap();
         builder
-            .add_kept([0, 2, 3], &[corners[0], corners[2], corners[3]], DVec3::Z, &control)
+            .add_kept(
+                [0, 2, 3],
+                &[corners[0], corners[2], corners[3]],
+                DVec3::Z,
+                &control,
+            )
             .unwrap();
         let topology = builder.finish(&control).unwrap();
         assert!(topology.orientation_coherent);
@@ -285,17 +290,22 @@ mod tests {
     fn same_winding_across_a_shared_edge_is_incoherent() {
         let control = unlimited();
         let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
-        let corners = [
-            DVec3::ZERO,
-            DVec3::X,
-            DVec3::X + DVec3::Y,
-            DVec3::Y,
-        ];
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::X + DVec3::Y, DVec3::Y];
         builder
-            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .add_kept(
+                [0, 1, 2],
+                &[corners[0], corners[1], corners[2]],
+                DVec3::Z,
+                &control,
+            )
             .unwrap();
         builder
-            .add_kept([2, 0, 3], &[corners[2], corners[0], corners[3]], DVec3::Z, &control)
+            .add_kept(
+                [2, 0, 3],
+                &[corners[2], corners[0], corners[3]],
+                DVec3::Z,
+                &control,
+            )
             .unwrap();
         assert!(!builder.finish(&control).unwrap().orientation_coherent);
     }
@@ -304,14 +314,14 @@ mod tests {
     fn connector_use_clears_the_shared_border_and_breaks_coherence() {
         let control = unlimited();
         let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
-        let corners = [
-            DVec3::ZERO,
-            DVec3::X,
-            DVec3::X + DVec3::Y,
-            DVec3::Y,
-        ];
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::X + DVec3::Y, DVec3::Y];
         builder
-            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .add_kept(
+                [0, 1, 2],
+                &[corners[0], corners[1], corners[2]],
+                DVec3::Z,
+                &control,
+            )
             .unwrap();
         builder.add_connector([0, 1, 3], &control).unwrap();
         let topology = builder.finish(&control).unwrap();
@@ -328,7 +338,9 @@ mod tests {
         let control = unlimited();
         let mut builder = TopologyBuilder::with_capacity(3, 1, &control).unwrap();
         let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
-        builder.add_kept([0, 1, 2], &corners, DVec3::Z, &control).unwrap();
+        builder
+            .add_kept([0, 1, 2], &corners, DVec3::Z, &control)
+            .unwrap();
         let topology = builder.finish(&control).unwrap();
         let face = DVec3::Z;
 
@@ -336,10 +348,16 @@ mod tests {
         assert_eq!(normal, face);
         assert!(!border);
 
-        for feature in [ClosestTriangleFeature::Edge(1), ClosestTriangleFeature::Corner(0)] {
+        for feature in [
+            ClosestTriangleFeature::Edge(1),
+            ClosestTriangleFeature::Corner(0),
+        ] {
             let (normal, border) = topology.feature_normal(0, feature, face);
             assert!((normal - DVec3::Z).length() < 1e-6);
-            assert!(border, "{feature:?} of an isolated triangle is on the border");
+            assert!(
+                border,
+                "{feature:?} of an isolated triangle is on the border"
+            );
         }
     }
 
@@ -349,10 +367,20 @@ mod tests {
         let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
         let corners = [DVec3::ZERO, DVec3::X, DVec3::Y, -DVec3::Y];
         builder
-            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .add_kept(
+                [0, 1, 2],
+                &[corners[0], corners[1], corners[2]],
+                DVec3::Z,
+                &control,
+            )
             .unwrap();
         builder
-            .add_kept([0, 1, 3], &[corners[0], corners[1], corners[3]], -DVec3::Z, &control)
+            .add_kept(
+                [0, 1, 3],
+                &[corners[0], corners[1], corners[3]],
+                -DVec3::Z,
+                &control,
+            )
             .unwrap();
         let topology = builder.finish(&control).unwrap();
         let face = DVec3::X;
@@ -399,12 +427,20 @@ mod tests {
         let control = unlimited();
         let mut builder = TopologyBuilder::with_capacity(3, 1, &control).unwrap();
         let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
-        builder.add_kept([0, 1, 2], &corners, DVec3::Z, &control).unwrap();
+        builder
+            .add_kept([0, 1, 2], &corners, DVec3::Z, &control)
+            .unwrap();
         let topology = builder.finish(&control).unwrap();
         let face = DVec3::Z;
         for (wrapped, plain) in [
-            (ClosestTriangleFeature::Edge(3), ClosestTriangleFeature::Edge(0)),
-            (ClosestTriangleFeature::Corner(4), ClosestTriangleFeature::Corner(1)),
+            (
+                ClosestTriangleFeature::Edge(3),
+                ClosestTriangleFeature::Edge(0),
+            ),
+            (
+                ClosestTriangleFeature::Corner(4),
+                ClosestTriangleFeature::Corner(1),
+            ),
         ] {
             assert_eq!(
                 topology.feature_normal(0, wrapped, face),
@@ -418,7 +454,9 @@ mod tests {
         let control = unlimited();
         let mut builder = TopologyBuilder::with_capacity(5, 1, &control).unwrap();
         let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
-        builder.add_kept([0, 1, 2], &corners, DVec3::Z, &control).unwrap();
+        builder
+            .add_kept([0, 1, 2], &corners, DVec3::Z, &control)
+            .unwrap();
         for _ in 0..3 {
             builder.add_connector([2, 3, 4], &control).unwrap();
         }

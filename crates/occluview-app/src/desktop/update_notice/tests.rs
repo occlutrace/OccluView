@@ -46,7 +46,10 @@ fn poll_turns_disconnected_check_worker_into_failure() {
 
     notice.poll(&egui::Context::default());
 
-    assert!(matches!(notice.check_status(), UpdateCheckStatus::Failed(_)));
+    assert!(matches!(
+        notice.check_status(),
+        UpdateCheckStatus::Failed(_)
+    ));
     assert!(notice.check_rx.is_none());
 }
 
@@ -118,7 +121,9 @@ fn a_disconnected_download_worker_becomes_a_failure() {
 #[test]
 fn poll_surfaces_a_queued_download_failure_and_clears_the_receiver() {
     let (sender, receiver) = mpsc::channel();
-    assert!(sender.send(DownloadEvent::Failed("download failed".to_string())).is_ok());
+    assert!(sender
+        .send(DownloadEvent::Failed("download failed".to_string()))
+        .is_ok());
     let mut notice = UpdateNotice::idle();
     notice.phase = Phase::Failed("previous".to_string());
     notice.download_rx = Some(receiver);

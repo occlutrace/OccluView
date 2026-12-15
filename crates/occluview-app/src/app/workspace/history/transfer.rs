@@ -2,7 +2,7 @@
 
 use super::journal::{EntryOwner, HistoryEntry, PendingReservation};
 use super::{
-    HistoryCommandId, HistoryDirection, HistoryRecordError, HistoryStepKind, HistoryNavigateError,
+    HistoryCommandId, HistoryDirection, HistoryNavigateError, HistoryRecordError, HistoryStepKind,
     SceneKey, TransferRecord, WorkspaceHistory,
 };
 

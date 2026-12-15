@@ -2,7 +2,10 @@
 //! and which edits revoke a landed fit.
 //!
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
-#![expect(clippy::expect_used, reason = "Fixtures and assertions expect live scenes and test lookups.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Fixtures and assertions expect live scenes and test lookups."
+)]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,24 +30,16 @@ fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: Sce
         (Vec3::new(0.1, 0.2, 0.0), Vec3::new(5.1, 0.2, 0.0)),
         (Vec3::new(0.2, 0.8, 0.0), Vec3::new(5.2, 0.8, 0.0)),
     ] {
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(AlignPoint {
-                layer: moving_id,
-                local: moving,
-                normal: Vec3::Z,
-            });
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(AlignPoint {
-                layer: fixed_id,
-                local: fixed,
-                normal: Vec3::Z,
-            });
+        app.workspace.scenes[0].tools.align.tool.click(AlignPoint {
+            layer: moving_id,
+            local: moving,
+            normal: Vec3::Z,
+        });
+        app.workspace.scenes[0].tools.align.tool.click(AlignPoint {
+            layer: fixed_id,
+            local: fixed,
+            normal: Vec3::Z,
+        });
     }
 }
 
@@ -274,10 +269,7 @@ fn a_geometry_change_forgets_the_whole_fit() {
         .active_context()
         .expect("live test scene")
         .align_overlay_is_up());
-    let reason = app
-        .ui
-        .locale
-        .tr(message_id!("align-status-scan-changed"));
+    let reason = app.ui.locale.tr(message_id!("align-status-scan-changed"));
     assert_eq!(
         app.workspace.scenes[0].tools.align.status.as_deref(),
         Some(
@@ -477,10 +469,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     // Wait until the completion is queued.
     assert!(wait_until_idle(&app), "the measurement never ran");
 
-    let reason = app
-        .ui
-        .locale
-        .tr(message_id!("align-status-scan-changed"));
+    let reason = app.ui.locale.tr(message_id!("align-status-scan-changed"));
     app.active_context()
         .expect("live test scene")
         .invalidate_deviation_map(&reason);
@@ -553,12 +542,7 @@ fn measurement_requires_a_landed_refined_match() {
         .run_align_measure();
     assert_eq!(
         app.workspace.scenes[0].tools.align.status.as_deref(),
-        Some(
-            app.ui
-                .locale
-                .tr(message_id!("align-job-measure"))
-                .as_str()
-        ),
+        Some(app.ui.locale.tr(message_id!("align-job-measure")).as_str()),
         "the same call does submit once the refined match has landed"
     );
 }
@@ -579,10 +563,7 @@ fn a_click_that_turns_the_pair_around_invalidates_the_fit() {
         AlignOverlay::Map
     );
 
-    let status = app
-        .ui
-        .locale
-        .tr(message_id!("align-status-turned"));
+    let status = app.ui.locale.tr(message_id!("align-status-turned"));
     app.active_context()
         .expect("live test scene")
         .adopt_swapped_roles(status);
@@ -614,10 +595,7 @@ fn optimizer_setting_changes_drop_the_refined_authority() {
         "the map is up"
     );
 
-    let reason = app
-        .ui
-        .locale
-        .tr(message_id!("align-status-scan-changed"));
+    let reason = app.ui.locale.tr(message_id!("align-status-scan-changed"));
     app.active_context()
         .expect("live test scene")
         .forget_align_fit(&reason);
@@ -688,12 +666,7 @@ fn returning_to_automatic_does_not_measure_implicitly() {
     assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
     assert_ne!(
         app.workspace.scenes[0].tools.align.status.as_deref(),
-        Some(
-            app.ui
-                .locale
-                .tr(message_id!("align-job-measure"))
-                .as_str()
-        ),
+        Some(app.ui.locale.tr(message_id!("align-job-measure")).as_str()),
         "returning to the tab must not submit a measurement"
     );
     assert!(

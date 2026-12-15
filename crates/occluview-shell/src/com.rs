@@ -24,7 +24,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
-use windows::core::{Error, HSTRING, IUnknown, Interface, GUID, HRESULT};
+use windows::core::{Error, IUnknown, Interface, GUID, HRESULT, HSTRING};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };

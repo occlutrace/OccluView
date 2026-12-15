@@ -43,8 +43,10 @@ fn fitted_render_extent_px(width_px: f32, height_px: f32) -> [u16; 2] {
     reason = "the rounded value is clamped to 256..=2560 before the cast"
 )]
 fn clamped_render_dimension_px(px: f32) -> u16 {
-    px.round()
-        .clamp(f32::from(MIN_RENDER_EXTENT_PX), f32::from(MAX_RENDER_EXTENT_PX)) as u16
+    px.round().clamp(
+        f32::from(MIN_RENDER_EXTENT_PX),
+        f32::from(MAX_RENDER_EXTENT_PX),
+    ) as u16
 }
 
 /// True when either axis moved by at least the threshold.

@@ -3,8 +3,8 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
 
-use crate::viewer::OrthoProjector;
 use super::screen_polygon::{triangle_intersects_polygon, ScreenPoint};
+use crate::viewer::OrthoProjector;
 
 /// Lasso or marquee region request in screen coordinates.
 #[derive(Clone, Debug)]
@@ -42,7 +42,7 @@ impl FaceSelectionState {
             && hit.layer_id == self.layer_id
             && is_selectable(entry)
             && entry.mesh.triangle_count() == self.selected_faces.len())
-            .then_some(entry)
+        .then_some(entry)
     }
 
     /// Click-select one face; `unmark` clears the face instead of setting it.

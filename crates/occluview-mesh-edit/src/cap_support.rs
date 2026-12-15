@@ -217,7 +217,11 @@ mod tests {
         };
         let started = std::time::Instant::now();
         let adjacency = build_vertex_adjacency(&mesh);
-        assert_eq!(adjacency[0].len(), rim_len, "the hub keeps every distinct neighbor");
+        assert_eq!(
+            adjacency[0].len(),
+            rim_len,
+            "the hub keeps every distinct neighbor"
+        );
         assert!(
             started.elapsed() < std::time::Duration::from_secs(2),
             "high-valence adjacency must build in time linear in the edge count"

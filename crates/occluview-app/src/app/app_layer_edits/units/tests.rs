@@ -46,8 +46,7 @@ fn explicit_units_preserve_placement_and_restore_through_history() {
     };
     let target = BridgeSplitTarget::capture(&layer);
     scene.add(layer);
-    let split = apply_preview_to_scene(&scene, target, &preview)
-        .expect("valid split preview");
+    let split = apply_preview_to_scene(&scene, target, &preview).expect("valid split preview");
     let sibling_id = split.part_b_layer_id;
     scene = split.scene;
     scene.add(ambiguous_layer());
@@ -175,9 +174,7 @@ fn import_bounds_survive_other_layers_and_extracted_geometry() {
     );
     assert!(mixed.bbox().size().max_element() > 10.0);
     assert_eq!(
-        recommend_glb_scale(
-            mixed.meshes()[0].import_bbox().size().max_element()
-        ),
+        recommend_glb_scale(mixed.meshes()[0].import_bbox().size().max_element()),
         GlbScaleRecommendation::MetersToMillimeters
     );
     let extracted = clone_layer_with_mesh(&layer, Mesh::empty());
@@ -232,7 +229,10 @@ fn unit_confirmation_is_refused_while_an_edit_session_is_open() {
     scene.add(ambiguous_layer());
     let layer = scene.meshes()[0].clone();
     let mut context = app.active_context().expect("scene");
-    assert!(context.document.edit_mode.begin_face_selection(&layer, &scene));
+    assert!(context
+        .document
+        .edit_mode
+        .begin_face_selection(&layer, &scene));
     let request = LayerContextRequest {
         index: 0,
         layer_id: layer.id(),
@@ -252,6 +252,10 @@ fn unit_confirmation_is_refused_while_an_edit_session_is_open() {
     let locale = LocaleManager::for_tests();
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
-        Some(locale.tr(crate::i18n::message_id!("repair-edit-busy")).as_str())
+        Some(
+            locale
+                .tr(crate::i18n::message_id!("repair-edit-busy"))
+                .as_str()
+        )
     );
 }

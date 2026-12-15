@@ -125,8 +125,8 @@ fn temporary_log(label: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 #[test]
 fn append_accepts_a_line_that_exactly_fills_the_cap() {
     let (root, log) = temporary_log("cap_fill");
-    let line_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
-        .expect("diagnostic log ceiling fits in usize");
+    let line_len =
+        usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES).expect("diagnostic log ceiling fits in usize");
     let line = format!("{}\n", "y".repeat(line_len - 1));
 
     append_diagnostic_line(&log, &line).expect("line at the cap is appended");
@@ -141,8 +141,8 @@ fn append_accepts_a_line_that_exactly_fills_the_cap() {
 #[test]
 fn append_drops_a_line_larger_than_the_cap_without_creating_the_log() {
     let (root, log) = temporary_log("cap_overflow");
-    let line_len = usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES)
-        .expect("diagnostic log ceiling fits in usize");
+    let line_len =
+        usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES).expect("diagnostic log ceiling fits in usize");
     let line = "z".repeat(line_len + 1);
 
     append_diagnostic_line(&log, &line).expect("oversized line is dropped");
@@ -190,10 +190,7 @@ fn append_rejects_a_line_when_the_file_is_already_at_the_cap() {
 
     append_diagnostic_line(&log, "x").expect("full log is a no-op");
 
-    assert_eq!(
-        std::fs::read(&log).expect("read full diagnostic log"),
-        seed
-    );
+    assert_eq!(std::fs::read(&log).expect("read full diagnostic log"), seed);
     let _ = std::fs::remove_dir_all(root);
 }
 

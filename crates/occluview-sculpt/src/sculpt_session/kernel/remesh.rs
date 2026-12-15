@@ -7,8 +7,8 @@ mod collapse;
 mod flip;
 mod local_surface;
 mod spacing;
-pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 pub(super) use local_surface::LocalSurface;
+pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 
 /// Directed edges bounding `raw`, sorted; `None` when an edge has more than two faces or repeats a direction.
 fn directed_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {

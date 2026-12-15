@@ -16,9 +16,7 @@ use crate::viewer::{project_world_to_viewport, viewport_ray};
 pub(super) const DISC_WHEEL_PX_PER_NOTCH: f32 = 50.0;
 
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
-pub(super) fn contour_tint(
-    scene: &Scene,
-) -> impl Fn(SceneMeshId) -> egui::Color32 + '_ {
+pub(super) fn contour_tint(scene: &Scene) -> impl Fn(SceneMeshId) -> egui::Color32 + '_ {
     move |id| {
         let tint = scene
             .meshes()
@@ -32,10 +30,7 @@ pub(super) fn contour_tint(
 /// World-space normal at `triangle_index`: the transformed sum of the three
 /// vertex normals, normalized, `+Y` when that sum is zero-length or
 /// non-finite. `None` when the index or a vertex is out of range.
-pub(super) fn triangle_world_normal(
-    entry: &SceneMesh,
-    triangle_index: usize,
-) -> Option<Vec3> {
+pub(super) fn triangle_world_normal(entry: &SceneMesh, triangle_index: usize) -> Option<Vec3> {
     let base = triangle_index.checked_mul(3)?;
     let end = base.checked_add(3)?;
     let tri = entry.mesh.indices().get(base..end)?;

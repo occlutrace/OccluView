@@ -74,16 +74,16 @@ impl MeshShading {
 }
 
 pub use dispatch::{
-    LoadedMesh, dispatch_by_extension, read_file, read_file_loaded, read_files,
-    read_files_with_memory_budget,
+    dispatch_by_extension, read_file, read_file_loaded, read_files, read_files_with_memory_budget,
+    LoadedMesh,
 };
 pub use error::FormatError;
 pub use glb_writer::write_textured_glb;
 pub use memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
-pub use probe::{FormatKind, probe};
+pub use probe::{probe, FormatKind};
 pub use write::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
     resolve_overwrite_destination, write_mesh, write_mesh_overwrite, write_mesh_to_new_file,
+    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
 };
 
 /// Return `value`, or [`FormatError::Malformed`] if not finite.
@@ -110,11 +110,18 @@ mod tests {
     #[test]
     fn v1_open_extensions_match_product_contract() {
         for extension in V1_OPEN_EXTENSIONS {
-            assert!(crate::probe::by_extension(extension).is_some(), "{extension}");
+            assert!(
+                crate::probe::by_extension(extension).is_some(),
+                "{extension}"
+            );
         }
         let mut unique = V1_OPEN_EXTENSIONS.to_vec();
         unique.sort_unstable();
         unique.dedup();
-        assert_eq!(unique.len(), V1_OPEN_EXTENSIONS.len(), "duplicate extension");
+        assert_eq!(
+            unique.len(),
+            V1_OPEN_EXTENSIONS.len(),
+            "duplicate extension"
+        );
     }
 }

@@ -222,8 +222,10 @@ fn measure_field(
 }
 
 fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
-    let upper_entry = load_layer(&upper).unwrap_or_else(|| panic!("{id}: upper scan failed to load"));
-    let lower_entry = load_layer(&lower).unwrap_or_else(|| panic!("{id}: lower scan failed to load"));
+    let upper_entry =
+        load_layer(&upper).unwrap_or_else(|| panic!("{id}: upper scan failed to load"));
+    let lower_entry =
+        load_layer(&lower).unwrap_or_else(|| panic!("{id}: lower scan failed to load"));
     let (subject_positions, subject_indices) = layer_soup(&upper_entry.mesh);
     let (antagonist_positions, antagonist_indices) = layer_soup(&lower_entry.mesh);
     assert!(
@@ -335,8 +337,10 @@ fn a_pair_that_cannot_meet_paints_nothing() {
         .into_iter()
         .next()
         .expect("fixture validation guarantees a contact pair");
-    let upper_entry = load_layer(&upper).unwrap_or_else(|| panic!("{id}: upper scan failed to load"));
-    let lower_entry = load_layer(&lower).unwrap_or_else(|| panic!("{id}: lower scan failed to load"));
+    let upper_entry =
+        load_layer(&upper).unwrap_or_else(|| panic!("{id}: upper scan failed to load"));
+    let lower_entry =
+        load_layer(&lower).unwrap_or_else(|| panic!("{id}: lower scan failed to load"));
     let (subject_positions, subject_indices) = layer_soup(&upper_entry.mesh);
     let (mut antagonist_positions, antagonist_indices) = layer_soup(&lower_entry.mesh);
     // Shift past the diagonal plus 5 mm, so nothing is in the search radius.

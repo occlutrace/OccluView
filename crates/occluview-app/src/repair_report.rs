@@ -317,91 +317,90 @@ impl RepairReportDialog {
         let mut close_clicked = false;
 
         let close_label = locale.tr(crate::i18n::message_id!("help-close"));
-        let modal_response = show_repair_modal(ctx, &close_label, |ui| {
-            ui.set_width(REPAIR_MODAL_CONTENT_WIDTH.min(ui.available_width()));
+        let modal_response =
+            show_repair_modal(ctx, &close_label, |ui| {
+                ui.set_width(REPAIR_MODAL_CONTENT_WIDTH.min(ui.available_width()));
 
-            ui.horizontal(|ui| {
-                gutter_icon(ui, LineIcon::Fixed);
-                ui.vertical(|ui| {
-                    ui.label(
-                        egui::RichText::new(locale.tr(crate::i18n::message_id!("repair-title")))
+                ui.horizontal(|ui| {
+                    gutter_icon(ui, LineIcon::Fixed);
+                    ui.vertical(|ui| {
+                        ui.label(
+                            egui::RichText::new(
+                                locale.tr(crate::i18n::message_id!("repair-title")),
+                            )
                             .size(18.0)
                             .strong()
                             .color(theme::ThemeTokens::from_context(ctx).text()),
-                    );
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(&layer_label)
-                                .size(11.0)
-                                .color(theme::ThemeTokens::from_context(ctx).text_weak()),
+                        );
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(&layer_label)
+                                    .size(11.0)
+                                    .color(theme::ThemeTokens::from_context(ctx).text_weak()),
+                            )
+                            .truncate(),
                         )
-                        .truncate(),
-                    )
-                    .on_hover_text(&layer_label);
+                        .on_hover_text(&layer_label);
+                    });
+                });
+
+                ui.add_space(8.0);
+                ui.separator();
+                ui.add_space(6.0);
+
+                // A bare ScrollArea can inherit the modal's unconstrained height while sizing.
+                let body_width = ui.available_width();
+                ui.allocate_ui_with_layout(
+                    egui::vec2(body_width, body_height),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt("repair-report-body")
+                            .max_height(body_height)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                if changed {
+                                    for line in &lines {
+                                        line_row(ui, line.icon, &line.text);
+                                    }
+                                } else {
+                                    ui.horizontal(|ui| {
+                                        gutter_icon(ui, LineIcon::Fixed);
+                                        ui.label(
+                                            egui::RichText::new(locale.tr(
+                                                crate::i18n::message_id!("repair-clean-headline"),
+                                            ))
+                                            .color(theme::ThemeTokens::from_context(ctx).text()),
+                                        );
+                                    });
+                                }
+
+                                if open_rims.is_some() || skipped.is_some() {
+                                    ui.add_space(6.0);
+                                    for info in
+                                        [open_rims.as_ref(), skipped.as_ref()].into_iter().flatten()
+                                    {
+                                        ui.label(egui::RichText::new(info).size(11.0).color(
+                                            theme::ThemeTokens::from_context(ctx).text_weak(),
+                                        ));
+                                    }
+                                }
+                            });
+                    },
+                );
+
+                ui.add_space(8.0);
+                ui.separator();
+                ui.add_space(6.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .button(locale.tr(crate::i18n::message_id!("help-close")))
+                        .clicked()
+                    {
+                        close_clicked = true;
+                    }
                 });
             });
-
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(6.0);
-
-            // A bare ScrollArea can inherit the modal's unconstrained height while sizing.
-            let body_width = ui.available_width();
-            ui.allocate_ui_with_layout(
-                egui::vec2(body_width, body_height),
-                egui::Layout::top_down(egui::Align::Min),
-                |ui| {
-                    egui::ScrollArea::vertical()
-                        .id_salt("repair-report-body")
-                        .max_height(body_height)
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            if changed {
-                                for line in &lines {
-                                    line_row(ui, line.icon, &line.text);
-                                }
-                            } else {
-                                ui.horizontal(|ui| {
-                                    gutter_icon(ui, LineIcon::Fixed);
-                                    ui.label(
-                                        egui::RichText::new(
-                                            locale.tr(crate::i18n::message_id!(
-                                                "repair-clean-headline"
-                                            )),
-                                        )
-                                        .color(theme::ThemeTokens::from_context(ctx).text()),
-                                    );
-                                });
-                            }
-
-                            if open_rims.is_some() || skipped.is_some() {
-                                ui.add_space(6.0);
-                                for info in
-                                    [open_rims.as_ref(), skipped.as_ref()].into_iter().flatten()
-                                {
-                                    ui.label(
-                                        egui::RichText::new(info)
-                                            .size(11.0)
-                                            .color(theme::ThemeTokens::from_context(ctx).text_weak()),
-                                    );
-                                }
-                            }
-                        });
-                },
-            );
-
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(6.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .button(locale.tr(crate::i18n::message_id!("help-close")))
-                    .clicked()
-                {
-                    close_clicked = true;
-                }
-            });
-        });
 
         if close_clicked || modal_response.should_close() {
             self.close();
@@ -421,13 +420,28 @@ fn gutter_icon(ui: &mut egui::Ui, icon: LineIcon) {
     let painter = ui.painter();
     match icon {
         LineIcon::Removed => {
-            crate::ui::icons::paint(painter, rect, AppIcon::Delete, theme::ThemeTokens::from_ui(ui).text_weak());
+            crate::ui::icons::paint(
+                painter,
+                rect,
+                AppIcon::Delete,
+                theme::ThemeTokens::from_ui(ui).text_weak(),
+            );
         }
         LineIcon::Closed => {
-            crate::ui::icons::paint(painter, rect, AppIcon::CloseHoles, theme::ThemeTokens::from_ui(ui).text_weak());
+            crate::ui::icons::paint(
+                painter,
+                rect,
+                AppIcon::CloseHoles,
+                theme::ThemeTokens::from_ui(ui).text_weak(),
+            );
         }
         LineIcon::Fixed => {
-            crate::ui::icons::paint(painter, rect, AppIcon::Check, theme::ThemeTokens::from_ui(ui).accent());
+            crate::ui::icons::paint(
+                painter,
+                rect,
+                AppIcon::Check,
+                theme::ThemeTokens::from_ui(ui).accent(),
+            );
         }
     }
 }

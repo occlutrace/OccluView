@@ -1,14 +1,12 @@
+use super::history::{WorkspaceHistoryHandle, DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT};
+use super::id::{PaneId, SceneKey};
+use super::input::PaneTarget;
 use crate::app::state_document::DocumentState;
 use crate::app::state_render::RenderState;
 use crate::app::state_tool::ToolState;
 use crate::app::state_ui::SceneUiState;
 use crate::edit_mode::EditModeController;
 use crate::live_viewport::SharedLiveViewport;
-use super::history::{
-    WorkspaceHistoryHandle, DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT,
-};
-use super::id::{PaneId, SceneKey};
-use super::input::PaneTarget;
 
 /// One open scene with its document, render, tool, and presentation state.
 pub(in crate::app) struct SceneSession {

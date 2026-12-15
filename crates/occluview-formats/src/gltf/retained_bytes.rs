@@ -313,9 +313,7 @@ fn field_schema(object: ObjectKind, field: Field) -> Schema {
         (ObjectKind::Primitive, Field::Targets) => Schema::Sequence(SequenceKind::Value),
         (ObjectKind::Primitive, Field::Attributes) => Schema::Object(ObjectKind::Attributes),
         (ObjectKind::Accessor, Field::Sparse) => Schema::Value,
-        (ObjectKind::Accessor, Field::Type) | (ObjectKind::Asset, Field::Version) => {
-            Schema::String
-        }
+        (ObjectKind::Accessor, Field::Type) | (ObjectKind::Asset, Field::Version) => Schema::String,
         (ObjectKind::Asset, Field::Generator) => Schema::String,
         (ObjectKind::Buffer, Field::Uri) | (ObjectKind::Image, Field::Uri) => Schema::String,
         (ObjectKind::Image, Field::MimeType) => Schema::String,

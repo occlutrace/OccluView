@@ -44,7 +44,10 @@ fn transfer_undo_keeps_previously_committed_scene_history() {
         .finish_edit_session();
 
     let destination = move_to_new_scene(&mut app, source, layer_id);
-    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
+    assert_eq!(
+        top_step_kind(&app, source, HistoryDirection::Undo),
+        HistoryStepKind::Transfer
+    );
 
     app.navigate_workspace_history(destination, HistoryDirection::Undo)
         .unwrap();
@@ -165,7 +168,12 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 
     app.navigate_workspace_history(destination, HistoryDirection::Redo)
         .unwrap();
-    let destination_scene = scene(&app, destination).document.scene.as_ref().unwrap().clone();
+    let destination_scene = scene(&app, destination)
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .clone();
     assert!(destination_scene
         .meshes()
         .iter()
@@ -177,7 +185,10 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one transfer, edit, undo and redo sequence")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one transfer, edit, undo and redo sequence"
+)]
 fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     let (mut app, source, layer_id, original_mesh) = app_with_layer();
     let destination = move_to_new_scene(&mut app, source, layer_id);
@@ -288,7 +299,10 @@ fn edit_checkpoint_in_either_participant_blocks_linked_undo() {
         .navigate_workspace_history(source, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
+    assert_eq!(
+        top_step_kind(&app, source, HistoryDirection::Undo),
+        HistoryStepKind::Transfer
+    );
     assert!(app
         .workspace
         .history
@@ -312,7 +326,10 @@ fn edit_checkpoint_in_source_scene_blocks_linked_undo_from_destination() {
         .navigate_workspace_history(destination, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
+    assert_eq!(
+        top_step_kind(&app, source, HistoryDirection::Undo),
+        HistoryStepKind::Transfer
+    );
     assert!(app
         .workspace
         .history
@@ -339,7 +356,10 @@ fn pending_load_in_either_participant_blocks_linked_undo() {
         .navigate_workspace_history(source, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
+    assert_eq!(
+        top_step_kind(&app, source, HistoryDirection::Undo),
+        HistoryStepKind::Transfer
+    );
 }
 
 #[test]
@@ -360,7 +380,10 @@ fn source_pending_load_blocks_linked_undo() {
         .navigate_workspace_history(source, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
+    assert_eq!(
+        top_step_kind(&app, source, HistoryDirection::Undo),
+        HistoryStepKind::Transfer
+    );
 }
 
 #[test]
@@ -468,5 +491,8 @@ fn undo_commits_while_pointer_button_is_fenced() {
     app.navigate_workspace_history(destination, HistoryDirection::Undo)
         .unwrap();
     assert_eq!(app.workspace.scenes.len(), 1);
-    assert!(app.workspace.scenes[0].render.invalidation.live_scene_stale());
+    assert!(app.workspace.scenes[0]
+        .render
+        .invalidation
+        .live_scene_stale());
 }

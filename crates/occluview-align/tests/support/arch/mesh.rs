@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use glam::DVec3;
 
-use crate::support::mesh::SyntheticMesh;
 use super::surface::{band, palate, ArchSpec};
+use crate::support::mesh::SyntheticMesh;
 
 pub fn dental_arch(spec: &ArchSpec) -> SyntheticMesh {
     let [nt, nv] = spec.grid;

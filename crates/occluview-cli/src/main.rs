@@ -13,7 +13,7 @@ mod png_output;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 
 fn main() {
     install_tracing();

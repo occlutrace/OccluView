@@ -24,7 +24,11 @@ pub(super) fn slab(z: f32, x: f32) -> Mesh {
 }
 
 pub(super) fn request(request_id: u64, keys: ContactJobKeys, pair: ContactPair) -> ContactRequest {
-    ContactRequest { request_id, keys, pair }
+    ContactRequest {
+        request_id,
+        keys,
+        pair,
+    }
 }
 
 pub(super) fn field(layer: SceneMeshId, value: f32) -> ContactLayerField {

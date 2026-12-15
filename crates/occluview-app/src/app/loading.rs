@@ -8,13 +8,13 @@ use anyhow::Result;
 use eframe::egui;
 use occluview_core::Scene;
 
+use super::load_errors::{redact_paths_from_failure, LoadAction};
 use super::workspace::loading::DecoderPoll;
 use super::{
-    AppErrorAction, AppErrorDialog, FOREGROUND_PULSE_DURATION, LoadQueueCameraReset,
-    PendingReplaceOpen, SceneContext, SceneLoadMode, combine_loaded_scene, load_error_dialog,
-    load_failure_summary, load_status_message,
+    combine_loaded_scene, load_error_dialog, load_failure_summary, load_status_message,
+    AppErrorAction, AppErrorDialog, LoadQueueCameraReset, PendingReplaceOpen, SceneContext,
+    SceneLoadMode, FOREGROUND_PULSE_DURATION,
 };
-use super::load_errors::{LoadAction, redact_paths_from_failure};
 use crate::desktop::single_instance;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
 
@@ -256,12 +256,12 @@ impl SceneContext<'_> {
         let Some(meta) = self.loader.parked_meta_for(self.scene_key) else {
             return false;
         };
-        let append_parked_blocked =
-            meta.mode == SceneLoadMode::Append && self.append_is_blocked();
+        let append_parked_blocked = meta.mode == SceneLoadMode::Append && self.append_is_blocked();
         let replace_needs_guard = meta.mode == SceneLoadMode::Replace
-            && self
-                .document
-                .replace_request_requires_guard(meta.content_revision_at_request, meta.dirty_at_request);
+            && self.document.replace_request_requires_guard(
+                meta.content_revision_at_request,
+                meta.dirty_at_request,
+            );
         if self.ui.pending_replace_open.as_ref().is_some_and(|open| {
             open.scene_key == self.scene_key && open.requested_at > meta.requested_at
         }) {
@@ -291,8 +291,7 @@ impl SceneContext<'_> {
     }
 
     fn must_park_decoded(&self, mode: SceneLoadMode) -> bool {
-        self.ui.modal_dialog_open()
-            || (mode == SceneLoadMode::Append && self.append_is_blocked())
+        self.ui.modal_dialog_open() || (mode == SceneLoadMode::Append && self.append_is_blocked())
     }
 
     fn park_load(&mut self, decoded: DecodedSceneLoad) {
@@ -400,10 +399,11 @@ impl SceneContext<'_> {
             } else {
                 crate::i18n::message_id!("load-open-failed-start")
             }));
-            self.ui.app_error = Some(self.loader_error_dialog(
-                append,
-                format!("Loader thread start failed\n\n{error:#}"),
-            ));
+            self.ui.app_error =
+                Some(self.loader_error_dialog(
+                    append,
+                    format!("Loader thread start failed\n\n{error:#}"),
+                ));
             tracing::error!(?error, source, "scene loader thread spawn failed");
             return;
         }
@@ -622,7 +622,11 @@ impl SceneContext<'_> {
 
     fn report_scene_load_failure(&mut self, pending: &PendingSceneLoad, error: anyhow::Error) {
         let append = pending.mode == SceneLoadMode::Append;
-        let action = if append { LoadAction::Add } else { LoadAction::Open };
+        let action = if append {
+            LoadAction::Add
+        } else {
+            LoadAction::Open
+        };
         if !append {
             self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
         } else if self.document.load_queue_camera_reset == LoadQueueCameraReset::WhenQueueDrains
@@ -814,15 +818,13 @@ mod tests {
         let imported_scene = 160;
 
         let retained_when_load_started = limit - 128;
-        assert!(
-            workspace_memory_error(
-                retained_when_load_started,
-                replaced_scene,
-                imported_scene,
-                SceneLoadMode::Replace,
-            )
-            .is_none()
-        );
+        assert!(workspace_memory_error(
+            retained_when_load_started,
+            replaced_scene,
+            imported_scene,
+            SceneLoadMode::Replace,
+        )
+        .is_none());
         assert!(matches!(
             workspace_memory_error(
                 limit - 128,

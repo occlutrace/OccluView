@@ -3,8 +3,8 @@ use tempfile::NamedTempFile;
 use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{Mesh, Vertex};
 
-use crate::write::write_mesh;
 use super::*;
+use crate::write::write_mesh;
 
 #[test]
 fn overwrite_semantics_truncate_existing_file() {

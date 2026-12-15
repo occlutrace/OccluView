@@ -66,10 +66,11 @@ impl RenderState {
                 return viewport.granted_texture_dimension();
             }
         }
-        self.offscreen.as_ref().map_or(
-            MAX_RENDER_TEXTURE_DIMENSION,
-            |offscreen| offscreen.renderer().granted_texture_dimension(),
-        )
+        self.offscreen
+            .as_ref()
+            .map_or(MAX_RENDER_TEXTURE_DIMENSION, |offscreen| {
+                offscreen.renderer().granted_texture_dimension()
+            })
     }
 
     pub(super) fn new(live_viewport: Option<SharedLiveViewport>) -> Self {

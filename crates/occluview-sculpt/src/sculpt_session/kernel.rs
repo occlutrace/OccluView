@@ -13,14 +13,14 @@ mod path;
 mod relax;
 mod remesh;
 mod smooth;
-mod topology_journal;
-mod topology_rows;
 #[cfg(test)]
 mod tests;
+mod topology_journal;
+mod topology_rows;
 
-pub use topology_journal::{TopoJournal, TopoSlice};
-pub(super) use topology_journal::MaterialEdit;
 pub(super) use remesh::input_spacing_mm;
+pub(super) use topology_journal::MaterialEdit;
+pub use topology_journal::{TopoJournal, TopoSlice};
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 

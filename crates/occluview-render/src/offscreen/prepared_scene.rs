@@ -100,17 +100,12 @@ impl PreparedScene {
         {
             return false;
         }
-        if self
-            .entries
-            .iter()
-            .zip(updates)
-            .any(|(entry, update)| {
-                entry.kind == MeshKind::TriangleMesh
-                    && entry.mesh.live_index_count > 0
-                    && update.wireframe
-                    && !entry.mesh.has_wireframe_indices()
-            })
-        {
+        if self.entries.iter().zip(updates).any(|(entry, update)| {
+            entry.kind == MeshKind::TriangleMesh
+                && entry.mesh.live_index_count > 0
+                && update.wireframe
+                && !entry.mesh.has_wireframe_indices()
+        }) {
             return false;
         }
         let device = renderer.device();
@@ -154,8 +149,7 @@ fn sync_entry_contact(
     if wanted == bound {
         return;
     }
-    entry.contact = update
-        .contact
-        .as_ref()
-        .map(|source| EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref()));
+    entry.contact = update.contact.as_ref().map(|source| {
+        EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref())
+    });
 }

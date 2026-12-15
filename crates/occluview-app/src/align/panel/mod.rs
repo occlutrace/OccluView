@@ -8,8 +8,8 @@ mod settings;
 use eframe::egui;
 
 use crate::align::drag::DragConstraint;
-use crate::align::tool::AlignTool;
 use crate::align::settings::AlignSettings;
+use crate::align::tool::AlignTool;
 use crate::ui::chip::{chip, compact_icon_chip, CHIP_HEIGHT, CHIP_ROUNDING};
 use crate::ui::icons::AppIcon;
 use crate::ui::theme;
@@ -345,7 +345,11 @@ fn prompt(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleManag
             &[("count", placed)],
         )
     };
-    ui.label(egui::RichText::new(text).size(12.0).color(theme::ThemeTokens::from_ui(ui).text()));
+    ui.label(
+        egui::RichText::new(text)
+            .size(12.0)
+            .color(theme::ThemeTokens::from_ui(ui).text()),
+    );
     ui.add_space(2.0);
 }
 
@@ -490,19 +494,33 @@ fn commit(
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-        if tall_button(ui, width, &locale.tr(crate::i18n::message_id!("align-commit-cancel")), false)
-            .on_hover_text(if moved {
-                cancel_hint_moved.as_str()
-            } else {
-                cancel_hint_clean.as_str()
-            })
-            .clicked()
+        if tall_button(
+            ui,
+            width,
+            &locale.tr(crate::i18n::message_id!("align-commit-cancel")),
+            false,
+        )
+        .on_hover_text(if moved {
+            cancel_hint_moved.as_str()
+        } else {
+            cancel_hint_clean.as_str()
+        })
+        .clicked()
         {
             action = Some(AlignPanelAction::Cancel);
         }
-        if tall_button(ui, width, &locale.tr(crate::i18n::message_id!("align-commit-done")), true)
-            .on_hover_text(locale.tr(crate::i18n::message_id!("align-commit-done-hint")).as_str())
-            .clicked()
+        if tall_button(
+            ui,
+            width,
+            &locale.tr(crate::i18n::message_id!("align-commit-done")),
+            true,
+        )
+        .on_hover_text(
+            locale
+                .tr(crate::i18n::message_id!("align-commit-done-hint"))
+                .as_str(),
+        )
+        .clicked()
         {
             action = Some(AlignPanelAction::Done);
         }

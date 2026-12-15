@@ -18,11 +18,7 @@ fn isolated_scheduler() -> Arc<BridgeSplitScheduler> {
     Arc::new(BridgeSplitScheduler::default())
 }
 
-fn test_input(
-    session_id: u64,
-    generation: u64,
-    entry: &SceneMesh,
-) -> BridgeSplitJobInput {
+fn test_input(session_id: u64, generation: u64, entry: &SceneMesh) -> BridgeSplitJobInput {
     BridgeSplitJobInput {
         mesh: Arc::clone(&entry.mesh),
         transform: Affine3A::IDENTITY,
@@ -59,21 +55,13 @@ fn controlled_worker(
             }
         }
         let _counter = ActiveCounter(Arc::clone(&active));
-        let _ = started.send((
-            input.guard.session_id,
-            input.guard.generation,
-            now_active,
-        ));
+        let _ = started.send((input.guard.session_id, input.guard.generation, now_active));
         if let Ok(receiver) = release.lock() {
             let _ = receiver.recv();
         }
         Err(BridgeSplitToolError::WorkerStopped)
     };
-    BridgeSplitWorker::with_parts(
-        Arc::new(compute),
-        Arc::new(|_mesh| Ok(())),
-        scheduler,
-    )
+    BridgeSplitWorker::with_parts(Arc::new(compute), Arc::new(|_mesh| Ok(())), scheduler)
 }
 
 #[test]
@@ -167,7 +155,10 @@ fn process_admission_caps_jobs_and_keeps_only_latest_pending_per_worker() {
     assert_eq!(queue_len, 2);
     assert!(queue_len <= live_workers);
     assert_eq!(queued_guard, Some(3));
-    assert!(early_start.is_none(), "a third worker started before a slot opened");
+    assert!(
+        early_start.is_none(),
+        "a third worker started before a slot opened"
+    );
     assert_eq!(
         waiting_started.map(|(session, generation, _)| (session, generation)),
         Some((3, 3)),
@@ -220,9 +211,8 @@ fn canceled_compute_keeps_its_slot_while_replacement_uses_the_second() {
         Ok((10, 1))
     );
     assert_eq!(
-        replacement_started.map(|(session, generation, running)| {
-            (session, generation, running)
-        }),
+        replacement_started
+            .map(|(session, generation, running)| { (session, generation, running) }),
         Ok((11, 1, 2))
     );
     assert_eq!(active_slots, 2);
@@ -292,10 +282,7 @@ fn dropping_worker_releases_pending_input_but_keeps_active_slot_until_return() {
         maximum.clone(),
     );
     let _ = replacement.submit(test_input(34, 1, &replacement_entry));
-    let replacement_waited = matches!(
-        started_rx.try_recv(),
-        Err(mpsc::TryRecvError::Empty)
-    );
+    let replacement_waited = matches!(started_rx.try_recv(), Err(mpsc::TryRecvError::Empty));
 
     let _ = release_second_tx.send(());
     let replacement_started = started_rx.recv_timeout(timeout);
@@ -320,9 +307,8 @@ fn dropping_worker_releases_pending_input_but_keeps_active_slot_until_return() {
     assert_eq!(active_mesh_count_after_drop, 2);
     assert!(replacement_waited);
     assert_eq!(
-        replacement_started.map(|(session, generation, running)| {
-            (session, generation, running)
-        }),
+        replacement_started
+            .map(|(session, generation, running)| { (session, generation, running) }),
         Ok((34, 1, 2))
     );
     assert!(maximum.load(Ordering::SeqCst) <= MAX_ACTIVE_BRIDGE_JOBS);
@@ -466,10 +452,7 @@ fn stale_warm_failure_is_fenced_and_current_failure_reaches_the_session() {
     let current_woke = wake_rx.recv_timeout(timeout).is_ok();
     let current_poll_changed = controller.poll(Some(target));
     controller.warm_source(Arc::clone(&wake));
-    let no_retry_started = matches!(
-        warm_started_rx.try_recv(),
-        Err(mpsc::TryRecvError::Empty)
-    );
+    let no_retry_started = matches!(warm_started_rx.try_recv(), Err(mpsc::TryRecvError::Empty));
     let current_failure_visible = matches!(
         controller.session().failure(),
         Some(BridgeSplitToolError::WorkerStopped)

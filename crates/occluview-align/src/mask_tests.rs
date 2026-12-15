@@ -2,7 +2,7 @@
 
 use glam::{DQuat, DVec3};
 
-use super::{apply_brush, invert, set_all, MaskEdit, VERTICES_PER_CHUNK, EXCLUDED, INCLUDED};
+use super::{apply_brush, invert, set_all, MaskEdit, EXCLUDED, INCLUDED, VERTICES_PER_CHUNK};
 use crate::Rigid;
 
 /// A dab that discards its touched indices when only the mask matters.
@@ -183,7 +183,12 @@ fn a_non_finite_or_negative_radius_is_ignored() {
     let mut mask = vec![INCLUDED; 10];
     for radius in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN, -1.0] {
         assert_eq!(
-            dab_into(&mut mask, &positions, Rigid::IDENTITY, &dab(5.0, radius, false)),
+            dab_into(
+                &mut mask,
+                &positions,
+                Rigid::IDENTITY,
+                &dab(5.0, radius, false)
+            ),
             0,
             "radius {radius} must be refused"
         );
@@ -255,7 +260,10 @@ fn the_reported_indices_come_out_in_vertex_order() {
         &dab(10_000.0, 9_000.0, false),
         &mut touched,
     );
-    assert!(touched.len() > VERTICES_PER_CHUNK, "the dab must span several chunks");
+    assert!(
+        touched.len() > VERTICES_PER_CHUNK,
+        "the dab must span several chunks"
+    );
     assert!(
         touched.windows(2).all(|pair| pair[0] < pair[1]),
         "the indices came back out of order"
@@ -266,7 +274,12 @@ fn the_reported_indices_come_out_in_vertex_order() {
 fn vertices_exactly_at_the_brush_radius_are_included() {
     let positions = line(10);
     let mut mask = vec![INCLUDED; 10];
-    let changed = dab_into(&mut mask, &positions, Rigid::IDENTITY, &dab(5.0, 2.0, false));
+    let changed = dab_into(
+        &mut mask,
+        &positions,
+        Rigid::IDENTITY,
+        &dab(5.0, 2.0, false),
+    );
     assert_eq!(changed, 5);
     assert_eq!(mask[2], INCLUDED);
     assert_eq!(mask[3], EXCLUDED);

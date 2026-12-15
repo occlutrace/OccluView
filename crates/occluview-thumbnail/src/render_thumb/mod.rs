@@ -5,13 +5,13 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use crate::ThumbnailError;
 
 use cache::{
-    ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey,
     thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
-    thumbnail_file_content_key, thumbnail_stream_cache,
+    thumbnail_file_content_key, thumbnail_stream_cache, ThumbnailFileCacheKey,
+    ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey,
 };
 use concurrency::{
-    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
     render_coalesced_thumbnail_by, run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
+    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
 };
 use loading::load_thumbnail_mesh_from_bytes;
 
@@ -41,12 +41,12 @@ pub use file::{
     try_render_thumbnail_file_with_request,
 };
 pub use outcome::ThumbnailAttempt;
-pub use request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest, prewarm_thumbnail_renderer};
+pub use request::{prewarm_thumbnail_renderer, ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT};
 pub use stream::{
-    ThumbnailJobReservation, render_thumbnail_or_placeholder,
-    render_thumbnail_or_placeholder_with_timeout, reserve_thumbnail_stream_job_for_request,
-    try_render_thumbnail_shared, try_render_thumbnail_shared_with_request,
-    try_render_thumbnail_shared_with_reservation,
+    render_thumbnail_or_placeholder, render_thumbnail_or_placeholder_with_timeout,
+    reserve_thumbnail_stream_job_for_request, try_render_thumbnail_shared,
+    try_render_thumbnail_shared_with_request, try_render_thumbnail_shared_with_reservation,
+    ThumbnailJobReservation,
 };
 
 pub use limits::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};

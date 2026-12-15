@@ -220,7 +220,10 @@ fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatEr
             .filter(|value| value.is_finite())
             .map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u8)
     } else {
-        token.parse::<i64>().ok().map(|value| value.clamp(0, 255) as u8)
+        token
+            .parse::<i64>()
+            .ok()
+            .map(|value| value.clamp(0, 255) as u8)
     };
     channel.ok_or_else(|| FormatError::Malformed {
         format: "PLY",
@@ -332,11 +335,13 @@ fn read_scalar_u8(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<u
             reason: format!("bad color field {value:?}"),
         });
     }
-    Ok(if matches!(field.ty, ScalarType::Float | ScalarType::Double) {
-        (value.clamp(0.0, 1.0) * 255.0).round() as u8
-    } else {
-        value.round().clamp(0.0, 255.0) as u8
-    })
+    Ok(
+        if matches!(field.ty, ScalarType::Float | ScalarType::Double) {
+            (value.clamp(0.0, 1.0) * 255.0).round() as u8
+        } else {
+            value.round().clamp(0.0, 255.0) as u8
+        },
+    )
 }
 
 fn scalar_bytes(row: &[u8], field: PlyScalarField) -> Result<&[u8], FormatError> {

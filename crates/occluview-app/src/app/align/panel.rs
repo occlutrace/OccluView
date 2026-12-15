@@ -15,10 +15,7 @@ fn heatmap_is_authorized(tab: AlignTab, fit_ready: bool) -> bool {
     tab == AlignTab::Automatically && fit_ready
 }
 
-fn action_for_tab(
-    action: Option<AlignPanelAction>,
-    tab_changed: bool,
-) -> Option<AlignPanelAction> {
+fn action_for_tab(action: Option<AlignPanelAction>, tab_changed: bool) -> Option<AlignPanelAction> {
     (!tab_changed).then_some(action).flatten()
 }
 
@@ -28,7 +25,10 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 
 impl SceneContext<'_> {
     // Capture, render, apply: another order submits stale settings.
-    #[expect(clippy::too_many_lines, reason = "One frame captures, renders, and applies the panel and brush actions in order.")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One frame captures, renders, and applies the panel and brush actions in order."
+    )]
     pub(in crate::app) fn show_align_panel(
         &mut self,
         ctx: &egui::Context,
@@ -73,10 +73,7 @@ impl SceneContext<'_> {
                 settings: &mut settings,
                 status: self.tools.align.status.as_deref(),
                 fit_unsure: self.tools.align.fitted.as_ref().is_some_and(|fitted| {
-                    matches!(
-                        fitted.confidence,
-                        Confidence::Ambiguous | Confidence::Weak
-                    )
+                    matches!(fitted.confidence, Confidence::Ambiguous | Confidence::Weak)
                 }),
                 fit_ready: heatmap_is_authorized(
                     self.tools.align.tab,
@@ -120,11 +117,8 @@ impl SceneContext<'_> {
 
         if drop_pending {
             self.tools.align.tool.back();
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-half-dropped")),
-            );
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-status-half-dropped")));
         }
         self.tools.align.settings = settings;
         self.tools.align.constraint = constraint;
@@ -191,17 +185,9 @@ impl SceneContext<'_> {
         if !self.tools.align.tool.swap_roles() {
             return;
         }
-        self.adopt_swapped_roles(
-            self.ui
-                .locale
-                .tr(message_id!("align-status-turned")),
-        );
+        self.adopt_swapped_roles(self.ui.locale.tr(message_id!("align-status-turned")));
         let named = self.align_roles().map_or_else(
-            || {
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-turned"))
-            },
+            || self.ui.locale.tr(message_id!("align-status-turned")),
             |roles| {
                 self.ui.locale.tr_with(
                     message_id!("align-roles-swapped"),
@@ -226,17 +212,8 @@ impl SceneContext<'_> {
         self.tools.align.tool.clear();
         self.clear_align_mask();
         self.tools.align.brush.reset_target();
-        self.forget_align_fit(
-            &self
-                .ui
-                .locale
-                .tr(message_id!("align-status-cleared")),
-        );
-        self.tools.align.status = Some(
-            self.ui
-                .locale
-                .tr(message_id!("align-status-click-moving")),
-        );
+        self.forget_align_fit(&self.ui.locale.tr(message_id!("align-status-cleared")));
+        self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-click-moving")));
     }
 }
 

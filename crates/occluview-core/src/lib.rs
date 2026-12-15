@@ -34,9 +34,7 @@ pub use camera::{
     CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM,
 };
 pub use error::CoreError;
-pub use mesh::{
-    LiveRayPick, Mesh, MeshBuilder, MeshKind, MeshTexture, PrincipalFrame, Vertex,
-};
+pub use mesh::{LiveRayPick, Mesh, MeshBuilder, MeshKind, MeshTexture, PrincipalFrame, Vertex};
 pub use scene::{
     OverlayKind, Scene, SceneMesh, SceneMeshId, ScenePickHit, DEFAULT_UNTEXTURED_MESH_TINT,
 };

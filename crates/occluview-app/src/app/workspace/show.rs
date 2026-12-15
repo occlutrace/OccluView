@@ -2,13 +2,13 @@
 
 use eframe::egui::{self, pos2, Rect};
 
-use crate::app::OccluViewApp;
-use crate::i18n::message_id;
 use super::drop::dropped_paths;
 use super::id::SceneKey;
 use super::layout::{EffectiveLayout, LayoutConstraints, PaneRect};
 use super::pane_geometry::{divider_rect, pane_header_rect, pane_is_visible};
 use super::pointer::{VisiblePane, WorkspaceInputFrame};
+use crate::app::OccluViewApp;
+use crate::i18n::message_id;
 
 const DIVIDER_WIDTH: f32 = 8.0;
 const MIN_PANE_WIDTH: f32 = 320.0;
@@ -46,10 +46,7 @@ impl OccluViewApp {
         if self.ui.modal_dialog_open() {
             if !dropped_paths(&ctx).is_empty() {
                 let key = self.workspace.input.active().scene;
-                let message = self
-                    .ui
-                    .locale
-                    .tr(message_id!("workspace-close-dialog"));
+                let message = self.ui.locale.tr(message_id!("workspace-close-dialog"));
                 self.workspace_status(key, message);
             }
         } else {

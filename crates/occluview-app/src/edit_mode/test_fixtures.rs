@@ -106,8 +106,7 @@ fn circular_lasso(point_count: u32, radius: f32) -> Vec<egui::Pos2> {
     let point_count_f = f32::from(u16::try_from(point_count).unwrap_or(1)).max(1.0);
     (0..point_count)
         .map(|i| {
-            let theta =
-                TAU * (f32::from(u16::try_from(i).unwrap_or(0)) / point_count_f);
+            let theta = TAU * (f32::from(u16::try_from(i).unwrap_or(0)) / point_count_f);
             egui::pos2(
                 center.x + radius * theta.cos(),
                 center.y + radius * theta.sin(),

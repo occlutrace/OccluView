@@ -5,8 +5,8 @@
 use crate::align::brush::AlignBrush;
 use crate::align::drag::DragConstraint;
 use crate::align::panel::{AlignPanelView, AlignTab};
-use crate::align::tool::{AlignPoint, AlignTool};
 use crate::align::settings::AlignSettings;
+use crate::align::tool::{AlignPoint, AlignTool};
 use crate::mesh_editor::overlay::{EditorTab, MeshEditorPanelState};
 use crate::sculpt::tool::SculptToolKind;
 use eframe::egui;

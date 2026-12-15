@@ -67,8 +67,14 @@ fn surface_cap_keeps_valid_loops_when_another_loop_is_unusable() {
 
     assert_eq!(loop_count, 1);
     assert_eq!(capped.indices.len(), 6);
-    assert!(capped.vertices.iter().any(|vertex| vertex.position == [0.0, 0.0, 0.0]));
-    assert!(capped.vertices.iter().any(|vertex| vertex.position == [2.0, 2.0, 0.0]));
+    assert!(capped
+        .vertices
+        .iter()
+        .any(|vertex| vertex.position == [0.0, 0.0, 0.0]));
+    assert!(capped
+        .vertices
+        .iter()
+        .any(|vertex| vertex.position == [2.0, 2.0, 0.0]));
 }
 
 #[test]
@@ -120,7 +126,8 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
         vertex.color = ALIAS_COLOR;
         mesh.vertices.push(vertex);
     }
-    mesh.indices.extend_from_slice(&[alias, alias + 1, alias + 2]);
+    mesh.indices
+        .extend_from_slice(&[alias, alias + 1, alias + 2]);
 
     let lineage = |vertex| VertexLineage {
         key: LineageKey::SourceCorner { vertex, fan: 0 },
@@ -140,13 +147,9 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
         cut_edge_lineages,
     };
     let source_faces = mesh.triangle_count();
-    let (result, capped) = cap_surface_part_best_effort_with_provenance(
-        mesh,
-        &cut_edges,
-        &provenance,
-        DVec3::Z,
-    )
-        .expect("the independent valid region remains usable");
+    let (result, capped) =
+        cap_surface_part_best_effort_with_provenance(mesh, &cut_edges, &provenance, DVec3::Z)
+            .expect("the independent valid region remains usable");
     assert_eq!(
         capped, 1,
         "an invalid inner contour cannot disappear into an outer lid"
@@ -154,9 +157,10 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
     assert_eq!(result.triangle_count(), source_faces + 2);
     let new_cap_faces = &result.indices.as_chunks::<3>().0[source_faces..];
     assert_eq!(new_cap_faces.len(), 2);
-    assert!(new_cap_faces.iter().flatten().all(|&index| {
-        result.vertices[index as usize].position[0] >= 8.0
-    }));
+    assert!(new_cap_faces
+        .iter()
+        .flatten()
+        .all(|&index| { result.vertices[index as usize].position[0] >= 8.0 }));
     let alias_after_index = result
         .vertices
         .iter()
@@ -191,14 +195,7 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
         for edge in 0..4 {
             let first = base + edge;
             let second = base + (edge + 1) % 4;
-            indices.extend_from_slice(&[
-                first,
-                second,
-                second + 4,
-                first,
-                second + 4,
-                first + 4,
-            ]);
+            indices.extend_from_slice(&[first, second, second + 4, first, second + 4, first + 4]);
             cut_edges.push([first, second]);
         }
     }
@@ -232,29 +229,21 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
     // A tangent face repeats an inner-rim segment at distinct payload vertices;
     // the conflicting endpoint lineage marks that source edge ambiguous.
     assert!(matches!(
-        cap_open_part_with_provenance(
-            mesh.clone(),
-            &cut_edges,
-            &provenance,
-            DVec3::Z,
-        ),
+        cap_open_part_with_provenance(mesh.clone(), &cut_edges, &provenance, DVec3::Z,),
         Err(BridgeSplitError::DamagedCutRim { .. })
     ));
     // Best-effort mode leaves the ambiguous component uncapped. Only the distant region is capped.
-    let (result, capped) = cap_surface_part_best_effort_with_provenance(
-        mesh,
-        &cut_edges,
-        &provenance,
-        DVec3::Z,
-    )
-    .expect("the distant independent region remains cap-able");
+    let (result, capped) =
+        cap_surface_part_best_effort_with_provenance(mesh, &cut_edges, &provenance, DVec3::Z)
+            .expect("the distant independent region remains cap-able");
 
     assert_eq!(capped, 1);
     assert_eq!(result.triangle_count(), source_faces + 2);
     let new_cap_faces = &result.indices.as_chunks::<3>().0[source_faces..];
-    assert!(new_cap_faces.iter().flatten().all(|&index| {
-        result.vertices[index as usize].position[0] >= 8.0
-    }));
+    assert!(new_cap_faces
+        .iter()
+        .flatten()
+        .all(|&index| { result.vertices[index as usize].position[0] >= 8.0 }));
 
     let tangent_face = result
         .indices
@@ -278,9 +267,9 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
             .0
             .iter()
             .filter(|face| {
-                !face.iter().all(|&index| {
-                    result.vertices[index as usize].color == TANGENT_COLOR
-                })
+                !face
+                    .iter()
+                    .all(|&index| result.vertices[index as usize].color == TANGENT_COLOR)
             })
             .flat_map(|face| face.iter().copied())
             .find(|&index| result.vertices[index as usize].position == position)

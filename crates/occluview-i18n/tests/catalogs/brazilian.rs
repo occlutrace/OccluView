@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, plural_args};
+use occluview_i18n::{args, plural_args, Catalog};
 
 use super::strip_bidi_isolation;
 
@@ -23,7 +23,10 @@ fn brazilian_contact_copy_names_depth_not_force() {
     let flatten = catalog
         .text("contact-flatten-hint")
         .expect("message is present");
-    assert!(flatten.contains("distribuição da profundidade"), "{flatten}");
+    assert!(
+        flatten.contains("distribuição da profundidade"),
+        "{flatten}"
+    );
     assert!(!flatten.contains("força"), "{flatten}");
 }
 
@@ -82,7 +85,10 @@ fn brazilian_names_articulating_paper() {
 fn brazilian_sculpt_kernel_pool_keeps_kernel() {
     let text = Catalog::build("pt-BR")
         .expect("pt-BR catalog builds")
-        .format("sculpt-failure-kernel-pool", Some(&args(&[("detail", "D")])))
+        .format(
+            "sculpt-failure-kernel-pool",
+            Some(&args(&[("detail", "D")])),
+        )
         .expect("message is present");
     assert!(text.contains("kernels de escultura"), "{text}");
     assert!(!text.contains("núcleos"), "{text}");
@@ -142,7 +148,10 @@ fn brazilian_exclusion_brush_hint_names_the_size() {
         .expect("pt-BR catalog builds")
         .text("help-hint-align-measure-change-align-exclusion-brush-size")
         .expect("message is present");
-    assert!(text.contains("Mudar o tamanho do pincel de exclusão"), "{text}");
+    assert!(
+        text.contains("Mudar o tamanho do pincel de exclusão"),
+        "{text}"
+    );
 }
 
 #[test]

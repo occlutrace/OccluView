@@ -57,10 +57,7 @@ fn bulk_selection_commands_preserve_marks_while_an_edit_is_busy() {
         );
         assert!(controller.is_busy());
 
-        assert_eq!(
-            controller.finish_edit_noop(token),
-            BusyFinish::Applied
-        );
+        assert_eq!(controller.finish_edit_noop(token), BusyFinish::Applied);
         assert!(command(&mut controller, &scene));
     }
 }
@@ -576,8 +573,8 @@ fn object_click_on_a_different_layer_is_a_noop() {
 
 #[test]
 fn object_mode_resets_when_the_session_ends() {
-    let mesh = two_object_soup_mesh("reset")
-        .expect("required test setup or expected result was missing");
+    let mesh =
+        two_object_soup_mesh("reset").expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     let layer_index = scene.add(SceneMesh::new(mesh));
     let layer = scene.meshes()[layer_index].clone();

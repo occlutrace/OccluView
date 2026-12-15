@@ -9,7 +9,9 @@ use glam::{Affine3A, DAffine3, DMat3, DVec3, Vec3};
 use std::sync::Arc;
 use thiserror::Error;
 
-use crate::core_adapter::{mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_named_preserving_texture};
+use crate::core_adapter::{
+    mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_named_preserving_texture,
+};
 use occluview_core::{CoreError, Mesh};
 
 #[cfg(feature = "robust-csg")]
@@ -44,15 +46,11 @@ pub struct PreparedBridgeSplitSource {
 pub enum CoreBridgeSplitError {
     /// Layer-to-world transform rejected before splitting.
     #[error("invalid layer transform: {reason}")]
-    InvalidTransform {
-        reason: String,
-    },
+    InvalidTransform { reason: String },
 
     /// Coordinate or normal could not be converted without loss.
     #[error("bridge split transform conversion failed: {reason}")]
-    Conversion {
-        reason: String,
-    },
+    Conversion { reason: String },
 
     #[error(transparent)]
     Kernel(#[from] BridgeSplitError),
@@ -61,9 +59,7 @@ pub enum CoreBridgeSplitError {
     Core(#[from] CoreError),
 
     #[error("bridge split robust CSG fallback failed: {reason}")]
-    RobustCsg {
-        reason: String,
-    },
+    RobustCsg { reason: String },
 }
 
 /// Prepare and cache placement-independent Bridge Split work; a source that normalizes to neither form returns unchanged.

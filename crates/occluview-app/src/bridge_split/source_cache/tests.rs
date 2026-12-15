@@ -6,10 +6,15 @@ use occluview_core::{Mesh, Vertex};
 use super::{prepare_bridge_split_source, BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY};
 
 fn lock(cache: &Mutex<BridgeSplitSourceCache>) -> MutexGuard<'_, BridgeSplitSourceCache> {
-    cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-#[expect(clippy::expect_used, reason = "preparation of the fixed fixture must succeed")]
+#[expect(
+    clippy::expect_used,
+    reason = "preparation of the fixed fixture must succeed"
+)]
 #[test]
 fn source_cache_reuses_each_prepared_source_across_source_switches() {
     let source = Arc::new(mesh_with_redundant_degenerate_face("A"));
@@ -19,12 +24,9 @@ fn source_cache_reuses_each_prepared_source_across_source_switches() {
     let first =
         BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
             .expect("prepared source");
-    let other = BridgeSplitSourceCache::get_or_prepare(
-        &cache,
-        &alternate,
-        prepare_bridge_split_source,
-    )
-    .expect("alternate source");
+    let other =
+        BridgeSplitSourceCache::get_or_prepare(&cache, &alternate, prepare_bridge_split_source)
+            .expect("alternate source");
     let second =
         BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
             .expect("cached source");
@@ -33,7 +35,10 @@ fn source_cache_reuses_each_prepared_source_across_source_switches() {
     assert!(Arc::ptr_eq(&first, &second));
 }
 
-#[expect(clippy::expect_used, reason = "preparation of the fixed fixture must succeed")]
+#[expect(
+    clippy::expect_used,
+    reason = "preparation of the fixed fixture must succeed"
+)]
 #[test]
 fn source_cache_remembers_open_surface_preparation() {
     let source = Arc::new(open_triangle("surface"));
@@ -67,7 +72,9 @@ fn source_cache_evicts_the_least_recently_used_source_at_capacity() {
     assert_eq!(cache.entries.len(), SOURCE_CACHE_CAPACITY);
     assert_eq!(cache.recency.len(), SOURCE_CACHE_CAPACITY);
     assert!(!cache.entries.contains_key(&sources[0].geometry_id()));
-    assert!(cache.entries.contains_key(&sources[SOURCE_CACHE_CAPACITY].geometry_id()));
+    assert!(cache
+        .entries
+        .contains_key(&sources[SOURCE_CACHE_CAPACITY].geometry_id()));
 }
 
 #[test]

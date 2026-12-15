@@ -2,8 +2,8 @@
 
 use crate::adjacency::vertex_index;
 use crate::{
-    MeshEditBuffers, MeshEditError, MeshEditReport, MeshEditResult, MeshEditWarning, MeshTopology,
-    copy_surviving_vertices, recompute_all_normals, remap_triangle_indices,
+    copy_surviving_vertices, recompute_all_normals, remap_triangle_indices, MeshEditBuffers,
+    MeshEditError, MeshEditReport, MeshEditResult, MeshEditWarning, MeshTopology,
 };
 
 use super::{FillInputCounts, FillLoopStats, FillRun};
@@ -58,8 +58,7 @@ pub(super) fn finalize_fill_result(
         .map_or(0, |kept| kept.iter().filter(|&&kept| !kept).count());
     let (mut vertices, indices) = if compact_vertices {
         let used_indices = surviving_vertex_indices(&surface.indices, surface.vertices.len())?;
-        let (copied_vertices, remap) =
-            copy_surviving_vertices(&surface.vertices, &used_indices)?;
+        let (copied_vertices, remap) = copy_surviving_vertices(&surface.vertices, &used_indices)?;
         let remapped_indices = remap_triangle_indices(&surface.indices, &remap)?;
         (copied_vertices, remapped_indices)
     } else {
@@ -104,12 +103,14 @@ pub(super) fn surviving_vertex_indices(
     let mut surviving = Vec::new();
     for (position, &raw_index) in indices.iter().enumerate() {
         let index = vertex_index(raw_index, position)?;
-        let seen = seen.get_mut(index).ok_or_else(|| MeshEditError::MalformedMesh {
-            reason: format!(
-                "index {raw_index} at position {position} is out of range for vertex_count \
+        let seen = seen
+            .get_mut(index)
+            .ok_or_else(|| MeshEditError::MalformedMesh {
+                reason: format!(
+                    "index {raw_index} at position {position} is out of range for vertex_count \
                  {vertex_count}"
-            ),
-        })?;
+                ),
+            })?;
         if !*seen {
             *seen = true;
             surviving.push(index);

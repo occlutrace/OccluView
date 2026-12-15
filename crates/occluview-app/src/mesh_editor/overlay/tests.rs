@@ -1,5 +1,8 @@
 #![expect(clippy::float_cmp, reason = "tests compare live brush values")]
-#![expect(clippy::expect_used, reason = "test helpers unwrap rendered tree and layout queries")]
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers unwrap rendered tree and layout queries"
+)]
 
 use eframe::egui;
 use glam::DVec2;
@@ -9,8 +12,8 @@ use crate::i18n::LocaleManager;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::ui::app_chrome::status_overlay_rect;
 
-use super::sections::{close_holes, selection, selection_commands, tab_strip};
 use super::sculpt_section::sculpt;
+use super::sections::{close_holes, selection, selection_commands, tab_strip};
 use super::session::{commit_bar, status_line};
 use super::settings::{
     close_holes_limit_mm, scoped_id, sculpt_radius_share, sculpt_strength, sculpt_tip,
@@ -102,10 +105,7 @@ fn control_bounds(
     egui::Rect::from_min_max(egui::pos2(min.x, min.y), egui::pos2(max.x, max.y))
 }
 
-fn click_panel_control(
-    state: &MeshEditorPanelState,
-    label: &str,
-) -> Option<MeshEditorAction> {
+fn click_panel_control(state: &MeshEditorPanelState, label: &str) -> Option<MeshEditorAction> {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     click_live_control(&ctx, state, label, egui::accesskit::Role::Button)
@@ -432,8 +432,7 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
             output.drop_without_applying_deltas();
             let point = egui::pos2(bounds.right() - 10.0, bounds.center().y);
             let size_before = sculpt_radius_share(&ctx, SceneKey::INITIAL);
-            let force_before =
-                sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove);
+            let force_before = sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove);
             for pressed in [true, false] {
                 let (output, action) =
                     panel_frame(&ctx, &state, primary_pointer_event(point, pressed));
@@ -445,8 +444,7 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
                 !pending && label == "size"
             );
             assert_eq!(
-                sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove)
-                    != force_before,
+                sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove) != force_before,
                 !pending && label == "force"
             );
         }

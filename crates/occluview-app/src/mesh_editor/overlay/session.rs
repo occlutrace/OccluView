@@ -10,11 +10,7 @@ use crate::ui::theme;
 use super::controls::{text_button, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
 
-pub(super) fn status_line(
-    ui: &mut egui::Ui,
-    state: &MeshEditorPanelState,
-    locale: &LocaleManager,
-) {
+pub(super) fn status_line(ui: &mut egui::Ui, state: &MeshEditorPanelState, locale: &LocaleManager) {
     let tokens = theme::ThemeTokens::from_ui(ui);
     ui.add_space(3.0);
     if state.busy || state.sculpt_pending {

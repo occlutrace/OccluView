@@ -1,10 +1,6 @@
 //! Tests for the viewport measurement overlay.
 
-#![allow(
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::panic
-)]
+#![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
 
 use eframe::egui;
 use glam::Vec3;
@@ -93,16 +89,25 @@ fn ruler_anchor_hit_test_prefers_the_nearest_end_inside_the_grab_radius() {
     tool.place_ruler_point(b);
     let pa = screen(a);
     let pb = screen(b);
-    assert!((pb - pa).length() > 1.0, "the ends must be separately visible");
+    assert!(
+        (pb - pa).length() > 1.0,
+        "the ends must be separately visible"
+    );
     let near_a = pa + (pb - pa) * 0.25;
     assert_eq!(
         ruler_anchor_at(&camera, rect(), &tool, near_a),
-        Some(RulerAnchorRef { ruler_index: 0, endpoint: RulerEndpoint::A })
+        Some(RulerAnchorRef {
+            ruler_index: 0,
+            endpoint: RulerEndpoint::A
+        })
     );
     let near_b = pb + (pa - pb) * 0.25;
     assert_eq!(
         ruler_anchor_at(&camera, rect(), &tool, near_b),
-        Some(RulerAnchorRef { ruler_index: 0, endpoint: RulerEndpoint::B })
+        Some(RulerAnchorRef {
+            ruler_index: 0,
+            endpoint: RulerEndpoint::B
+        })
     );
 }
 

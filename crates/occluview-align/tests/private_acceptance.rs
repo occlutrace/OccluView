@@ -37,16 +37,13 @@ use receipt::{corpus_digest, receipt_document, sha256, write_progress, SourceRec
 #[ignore = "requires an explicitly supplied private manifest and corpus"]
 fn private_acceptance_manifest() {
     let manifest_path = PathBuf::from(
-        env::var_os("OCCLUVIEW_PRIVATE_MANIFEST")
-            .expect("OCCLUVIEW_PRIVATE_MANIFEST is required"),
+        env::var_os("OCCLUVIEW_PRIVATE_MANIFEST").expect("OCCLUVIEW_PRIVATE_MANIFEST is required"),
     );
     let corpus_path = PathBuf::from(
-        env::var_os("OCCLUVIEW_PRIVATE_CORPUS")
-            .expect("OCCLUVIEW_PRIVATE_CORPUS is required"),
+        env::var_os("OCCLUVIEW_PRIVATE_CORPUS").expect("OCCLUVIEW_PRIVATE_CORPUS is required"),
     );
     let result_path = PathBuf::from(
-        env::var_os("OCCLUVIEW_PRIVATE_RESULT")
-            .expect("OCCLUVIEW_PRIVATE_RESULT is required"),
+        env::var_os("OCCLUVIEW_PRIVATE_RESULT").expect("OCCLUVIEW_PRIVATE_RESULT is required"),
     );
     let manifest_path = manifest_path
         .canonicalize()
@@ -69,12 +66,20 @@ fn private_acceptance_manifest() {
         results.push(case_result);
         source_records.extend(records);
         write_progress(&result_path, &manifest_sha, &results);
-        assert!(passed, "private acceptance case {} did not meet its manifest contract", case.id);
+        assert!(
+            passed,
+            "private acceptance case {} did not meet its manifest contract",
+            case.id
+        );
     }
 
-    let manifest_after = fs::read(&manifest_path)
-        .expect("private manifest changed during acceptance");
-    assert_eq!(sha256(&manifest_after), manifest_sha, "private manifest changed during acceptance");
+    let manifest_after =
+        fs::read(&manifest_path).expect("private manifest changed during acceptance");
+    assert_eq!(
+        sha256(&manifest_after),
+        manifest_sha,
+        "private manifest changed during acceptance"
+    );
     verify_corpus_unchanged(&manifest, &corpus_root, &source_records);
 
     let corpus_sha = corpus_digest(&manifest_sha, &source_records);
@@ -93,11 +98,19 @@ fn changing_asset_bytes_changes_content_identity_at_same_name_and_size() {
     assert_eq!(before.len(), after.len());
     let left = corpus_digest(
         &[7; 32],
-        &[("case_0123456789ab".into(), "arch/scan.stl".into(), sha256(before))],
+        &[(
+            "case_0123456789ab".into(),
+            "arch/scan.stl".into(),
+            sha256(before),
+        )],
     );
     let right = corpus_digest(
         &[7; 32],
-        &[("case_0123456789ab".into(), "arch/scan.stl".into(), sha256(after))],
+        &[(
+            "case_0123456789ab".into(),
+            "arch/scan.stl".into(),
+            sha256(after),
+        )],
     );
     assert_ne!(left, right);
 }
@@ -244,9 +257,8 @@ fn a_valid_manifest_passes_validation() {
 
 #[test]
 fn manifest_deserialization_rejects_unknown_fields() {
-    let error = serde_json::from_str::<Manifest>(
-        r#"{"schema_version":1,"cases":[],"unexpected":true}"#,
-    );
+    let error =
+        serde_json::from_str::<Manifest>(r#"{"schema_version":1,"cases":[],"unexpected":true}"#);
     assert!(error.is_err());
 }
 
@@ -414,7 +426,8 @@ fn manifest_validation_rejects_a_negative_p95_bound() {
 fn manifest_validation_rejects_a_negative_rotation_tolerance() {
     let mut case = valid_pose_case("case_0123456789ab");
     if let Expectation::Pose {
-        transform_tolerance, ..
+        transform_tolerance,
+        ..
     } = &mut case.expectation
     {
         transform_tolerance.rotation_deg = -1.0;
@@ -427,7 +440,8 @@ fn manifest_validation_rejects_a_negative_rotation_tolerance() {
 fn manifest_validation_rejects_a_negative_translation_tolerance() {
     let mut case = valid_pose_case("case_0123456789ab");
     if let Expectation::Pose {
-        transform_tolerance, ..
+        transform_tolerance,
+        ..
     } = &mut case.expectation
     {
         transform_tolerance.translation_mm = -1.0;
@@ -543,8 +557,7 @@ fn a_symlinked_private_asset_fails_closed() {
     let root = TempDir::new();
     let target = root.0.join("scan.stl");
     fs::write(&target, b"solid private\n").expect("fixture asset writes");
-    std::os::unix::fs::symlink(&target, root.0.join("link.stl"))
-        .expect("fixture symlink creates");
+    std::os::unix::fs::symlink(&target, root.0.join("link.stl")).expect("fixture symlink creates");
     let asset = AssetSpec {
         file: "link.stl".into(),
         scale_to_mm: 1.0,

@@ -6,8 +6,8 @@ use std::time::Instant;
 #[cfg(test)]
 use std::time::Duration;
 
-use super::lock_recover;
 use super::super::{ThumbnailAttempt, ThumbnailRequestKey};
+use super::lock_recover;
 
 struct InflightThumbnail {
     state: Mutex<InflightThumbnailState>,
@@ -24,9 +24,8 @@ enum InflightThumbnailLease {
     Follower(Arc<InflightThumbnail>),
 }
 
-static THUMBNAIL_INFLIGHT: OnceLock<
-    Mutex<HashMap<ThumbnailRequestKey, Arc<InflightThumbnail>>>,
-> = OnceLock::new();
+static THUMBNAIL_INFLIGHT: OnceLock<Mutex<HashMap<ThumbnailRequestKey, Arc<InflightThumbnail>>>> =
+    OnceLock::new();
 
 fn thumbnail_inflight() -> &'static Mutex<HashMap<ThumbnailRequestKey, Arc<InflightThumbnail>>> {
     THUMBNAIL_INFLIGHT.get_or_init(|| Mutex::new(HashMap::new()))

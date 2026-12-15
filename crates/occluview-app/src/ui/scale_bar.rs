@@ -32,11 +32,7 @@ impl ScaleBar {
 
     /// Format the bar length in `unit`, using `number_format` for digits and separators.
     #[must_use]
-    pub(crate) fn label(
-        self,
-        unit: UnitDisplay,
-        number_format: NumberFormat,
-    ) -> String {
+    pub(crate) fn label(self, unit: UnitDisplay, number_format: NumberFormat) -> String {
         match unit {
             UnitDisplay::Millimeters => {
                 let length = f64::from(self.length_mm);
@@ -110,17 +106,11 @@ mod tests {
         assert_eq!(bar.length_mm, 20.0);
         assert!((bar.width_px - 128.0).abs() < 0.01);
         assert_eq!(
-            bar.label(
-                UnitDisplay::Millimeters,
-                NumberFormat::for_tag("en"),
-            ),
+            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"),),
             "20 mm"
         );
         assert_eq!(
-            bar.label(
-                UnitDisplay::Inches,
-                NumberFormat::for_tag("en"),
-            ),
+            bar.label(UnitDisplay::Inches, NumberFormat::for_tag("en"),),
             "0.79 in"
         );
     }
@@ -141,10 +131,7 @@ mod tests {
         assert_eq!(bar.length_mm, 1.0);
         assert!((bar.width_px - 128.0).abs() < 0.01);
         assert_eq!(
-            bar.label(
-                UnitDisplay::Millimeters,
-                NumberFormat::for_tag("en"),
-            ),
+            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"),),
             "1 mm"
         );
     }
@@ -155,17 +142,11 @@ mod tests {
         assert_eq!(bar.length_mm, 0.1);
         for (tag, mm, inches) in [("en", "0.1 mm", "0.004 in"), ("de", "0,1 mm", "0,004 in")] {
             assert_eq!(
-                bar.label(
-                    UnitDisplay::Millimeters,
-                    NumberFormat::for_tag(tag)
-                ),
+                bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag(tag)),
                 mm
             );
             assert_eq!(
-                bar.label(
-                    UnitDisplay::Inches,
-                    NumberFormat::for_tag(tag)
-                ),
+                bar.label(UnitDisplay::Inches, NumberFormat::for_tag(tag)),
                 inches
             );
         }
@@ -178,10 +159,7 @@ mod tests {
         assert_eq!(bar.length_mm, 100.0);
         assert!((bar.width_px - 102.4).abs() < 0.01);
         assert_eq!(
-            bar.label(
-                UnitDisplay::Millimeters,
-                NumberFormat::for_tag("en"),
-            ),
+            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"),),
             "100 mm"
         );
     }

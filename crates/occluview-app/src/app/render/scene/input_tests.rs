@@ -132,12 +132,9 @@ fn decoded_open_routes_restore_active_input_and_panel_buttons() -> anyhow::Resul
             .render
             .camera
             .ok_or_else(|| anyhow::anyhow!("{source}: loaded camera"))?;
-        let (on_model, _) = project_world_to_viewport(
-            &camera,
-            viewport,
-            glam::vec3(0.25, 0.25, 0.0),
-        )
-        .ok_or_else(|| anyhow::anyhow!("{source}: projected mesh point"))?;
+        let (on_model, _) =
+            project_world_to_viewport(&camera, viewport, glam::vec3(0.25, 0.25, 0.0))
+                .ok_or_else(|| anyhow::anyhow!("{source}: projected mesh point"))?;
         frame(&mut app, &ctx, vec![key(egui::Key::Escape)]);
         frame(&mut app, &ctx, vec![]);
         let output = secondary_menu(&mut app, &ctx, on_model);
@@ -158,10 +155,7 @@ fn window_focus_and_information_dialog_release_the_edit_panel() -> anyhow::Resul
     let mut scene = app
         .active_context()
         .ok_or_else(|| anyhow::anyhow!("initial scene"))?;
-    scene.set_scene(
-        named_scene("surface", 0.0),
-        true,
-    );
+    scene.set_scene(named_scene("surface", 0.0), true);
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
     frame(&mut app, &ctx, vec![]);
     assert!(has_control(&frame(&mut app, &ctx, vec![]), "All"));
@@ -192,10 +186,7 @@ fn scene_creation_switching_and_close_keep_the_active_input_target() -> anyhow::
     let first_name = app.workspace.scenes[0].name.clone();
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("initial scene"))?
-        .set_scene(
-            named_scene("first", 0.0),
-            true,
-        );
+        .set_scene(named_scene("first", 0.0), true);
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
     click_control(&mut app, &ctx, "All")?;
     app.active_context()
@@ -207,10 +198,7 @@ fn scene_creation_switching_and_close_keep_the_active_input_target() -> anyhow::
     assert_eq!(app.workspace.scenes.len(), 2);
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("new active scene"))?
-        .set_scene(
-            named_scene("second", 0.0),
-            true,
-        );
+        .set_scene(named_scene("second", 0.0), true);
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
     click_control(&mut app, &ctx, "All")?;
     frame(&mut app, &ctx, vec![key(egui::Key::F6)]);
@@ -267,8 +255,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             frame(&mut app, &ctx, vec![]);
             arm_previous_tool(&mut app, &ctx, previous, &model)?;
             // A retained Sculpt tab must not determine the new session's owner.
-            app.workspace.scenes[0].tools.editor_tab =
-                EditorTab::Sculpt;
+            app.workspace.scenes[0].tools.editor_tab = EditorTab::Sculpt;
             match route {
                 "toolbar" => click_control(&mut app, &ctx, "Edit")?,
                 "key" => {
@@ -301,22 +288,16 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
                 scene.tools.bridge_split.session().mode(),
                 BridgeSplitMode::Off
             );
-            assert_eq!(
-                scene.tools.editor_tab,
-                EditorTab::EditMesh
-            );
+            assert_eq!(scene.tools.editor_tab, EditorTab::EditMesh);
             rest_editor_control(&mut app, &ctx, "Lasso")?;
             click_control(&mut app, &ctx, "Lasso")?;
             let camera = app.workspace.scenes[0]
                 .render
                 .camera
                 .ok_or_else(|| anyhow::anyhow!("camera"))?;
-            let (point, _) = project_world_to_viewport(
-                &camera,
-                viewport,
-                glam::vec3(0.25, 0.25, 0.0),
-            )
-            .ok_or_else(|| anyhow::anyhow!("mesh projection"))?;
+            let (point, _) =
+                project_world_to_viewport(&camera, viewport, glam::vec3(0.25, 0.25, 0.0))
+                    .ok_or_else(|| anyhow::anyhow!("mesh projection"))?;
             frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
             for pressed in [true, false] {
                 frame(
@@ -350,10 +331,7 @@ fn arm_previous_tool(
     match tool {
         "align" => scene.arm_align_tool(ctx),
         "cut" => scene.tools.cut_view.enable(),
-        "measure" => scene
-            .tools
-            .measure
-            .arm(MeasureMode::Ruler),
+        "measure" => scene.tools.measure.arm(MeasureMode::Ruler),
         _ => scene.begin_bridge_split_from_layer(model, model.meshes()[0].id()),
     }
     Ok(())
@@ -432,17 +410,13 @@ fn entering_a_viewport_tool_finishes_edit_selection_except_cut_view() -> anyhow:
 }
 
 #[test]
-fn editing_keeps_alignment_poses_without_restoring_its_display_on_cancel() -> anyhow::Result<()>
-{
+fn editing_keeps_alignment_poses_without_restoring_its_display_on_cancel() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let mut app = input_app(&ctx);
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("active scene"))?
-        .set_scene(
-            named_scene("surface", 0.0),
-            true,
-        );
+        .set_scene(named_scene("surface", 0.0), true);
     {
         let mut scene = app
             .active_context()
@@ -455,11 +429,7 @@ fn editing_keeps_alignment_poses_without_restoring_its_display_on_cancel() -> an
             .ok_or_else(|| anyhow::anyhow!("mesh"))?
             .meshes()[0]
             .id();
-        assert!(scene.attach_overlay_colors(
-            layer,
-            vec![[255, 0, 0, 255]; 3],
-            AlignOverlay::Map
-        ));
+        assert!(scene.attach_overlay_colors(layer, vec![[255, 0, 0, 255]; 3], AlignOverlay::Map));
         scene
             .document
             .live_scene_mut()
@@ -493,17 +463,13 @@ fn decision_dialogs_block_layer_controls_until_dismissed() -> anyhow::Result<()>
         let mut app = input_app(&ctx);
         app.active_context()
             .ok_or_else(|| anyhow::anyhow!("initial scene"))?
-            .set_scene(
-                named_scene("surface", 0.0),
-                true,
-            );
+            .set_scene(named_scene("surface", 0.0), true);
         frame(&mut app, &ctx, vec![]);
         frame(&mut app, &ctx, vec![]);
         let scene_key = app.workspace.scenes[0].key;
         match dialog {
             "close" => {
-                app.workspace.close_request =
-                    Some(CloseRequest::Scene(scene_key));
+                app.workspace.close_request = Some(CloseRequest::Scene(scene_key));
                 app.ui.close_guard_open = true;
             }
             "replace" => {

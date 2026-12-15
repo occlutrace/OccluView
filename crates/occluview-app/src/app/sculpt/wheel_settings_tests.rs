@@ -1,4 +1,7 @@
-#![expect(clippy::float_cmp, reason = "Wheel tests compare exact catalog strength and radius values.")]
+#![expect(
+    clippy::float_cmp,
+    reason = "Wheel tests compare exact catalog strength and radius values."
+)]
 
 use eframe::egui;
 
@@ -47,18 +50,8 @@ fn line_wheel_input(modifiers: egui::Modifiers, delta: egui::Vec2) -> egui::RawI
 #[test]
 fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     let ctx = egui::Context::default();
-    overlay::set_sculpt_radius_mm(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptTip::Ball,
-        0.75,
-    );
-    overlay::set_sculpt_strength(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball, 0.75);
+    overlay::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.35);
     let ctrl_shift = egui::Modifiers {
         ctrl: true,
         command: false,
@@ -77,20 +70,12 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     .drop_without_applying_deltas();
     assert!(changed);
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.45,
         "Ctrl+wheel multiplies by 1.3 and snaps to the 0.05 catalog step"
     );
     assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Ball
-        ),
+        overlay::sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball),
         0.75,
         "Ctrl wins when Ctrl and Shift are both held"
     );
@@ -109,19 +94,11 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     .drop_without_applying_deltas();
     assert!(changed);
     assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Ball
-        ),
+        overlay::sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball),
         0.9
     );
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.45
     );
 
@@ -152,12 +129,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
         ctrl: true,
         ..Default::default()
     };
-    overlay::set_sculpt_strength(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.35);
 
     let mut consumed = false;
     ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, 20.0)), |ui| {
@@ -170,11 +142,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     .drop_without_applying_deltas();
     assert!(consumed, "the modified wheel remains owned below one notch");
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.35
     );
 
@@ -188,11 +156,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     .drop_without_applying_deltas();
     assert!(consumed);
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.45,
         "40 px of continuous precision scrolling is one donor notch"
     );
@@ -228,11 +192,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     .drop_without_applying_deltas();
     assert!(consumed);
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.8,
         "each line-unit event is one notch, including multiple events in one frame"
     );
@@ -246,12 +206,7 @@ fn a_paused_gesture_drops_partial_wheel_travel() {
         ctrl: true,
         ..Default::default()
     };
-    overlay::set_sculpt_strength(
-        &ctx,
-        scene_key,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, scene_key, SculptToolKind::AddRemove, 0.35);
     let run_frame = |time: f64| {
         let mut input = wheel_input(ctrl, egui::vec2(0.0, 20.0));
         input.time = Some(time);
@@ -286,12 +241,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
         ctrl: true,
         ..Default::default()
     };
-    overlay::set_sculpt_strength(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.35);
 
     let mut pass_ownership = Vec::new();
     let output = ctx.run_ui(line_wheel_input(ctrl, egui::vec2(0.0, 1.0)), |ui| {
@@ -308,11 +258,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     assert_eq!(output.platform_output.num_completed_passes, 2);
     assert_eq!(pass_ownership, [true, true]);
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.45,
         "one line event applies one detent even when egui repeats the UI pass"
     );
@@ -340,11 +286,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     assert_eq!(output.platform_output.num_completed_passes, 2);
     assert_eq!(point_ownership, [true, true]);
     assert_eq!(
-        overlay::sculpt_strength(
-            &point_ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&point_ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.35,
         "20 points count once in the frame, not twice toward the 40 point notch"
     );
@@ -360,11 +302,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
         })
         .drop_without_applying_deltas();
     assert_eq!(
-        overlay::sculpt_strength(
-            &point_ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&point_ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.45,
         "20 points from a later frame combine with the retained 20 point remainder"
     );
@@ -377,12 +315,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
         ctrl: true,
         ..Default::default()
     };
-    overlay::set_sculpt_strength(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.35);
 
     let mut pass_ownership = Vec::new();
     let output = ctx.run_ui(line_wheel_input(ctrl, egui::vec2(0.0, 1.0)), |ui| {
@@ -406,11 +339,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     assert_eq!(output.platform_output.num_completed_passes, 2);
     assert_eq!(pass_ownership, [true, true]);
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.35,
         "a wheel event consumed while Finish is busy does not apply if idle on replay"
     );
@@ -425,11 +354,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     })
     .drop_without_applying_deltas();
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.45,
         "the next frame remains available for one real detent"
     );
@@ -439,12 +364,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
 fn unmodified_wheel_is_not_claimed_and_horizontal_travel_accumulates() {
     let ctx = egui::Context::default();
     let scene_key = SceneKey::INITIAL;
-    overlay::set_sculpt_strength(
-        &ctx,
-        scene_key,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, scene_key, SculptToolKind::AddRemove, 0.35);
 
     let mut claimed = true;
     ctx.run_ui(
@@ -494,12 +414,7 @@ fn a_non_finite_wheel_delta_does_not_step_the_brush() {
         ctrl: true,
         ..Default::default()
     };
-    overlay::set_sculpt_strength(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.35);
     for delta in [f32::NAN, f32::NEG_INFINITY, f32::INFINITY] {
         let mut claimed = false;
         ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, delta)), |ui| {
@@ -526,12 +441,7 @@ fn a_zero_delta_modified_wheel_is_claimed_without_stepping_the_brush() {
         ctrl: true,
         ..Default::default()
     };
-    overlay::set_sculpt_strength(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.35);
     let mut claimed = false;
     ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, 0.0)), |ui| {
         claimed = super::wheel::apply_sculpt_wheel_settings(
@@ -541,7 +451,10 @@ fn a_zero_delta_modified_wheel_is_claimed_without_stepping_the_brush() {
         );
     })
     .drop_without_applying_deltas();
-    assert!(claimed, "a zero-delta modified wheel still claims the frame");
+    assert!(
+        claimed,
+        "a zero-delta modified wheel still claims the frame"
+    );
     assert_eq!(
         overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.35,
@@ -552,12 +465,7 @@ fn a_zero_delta_modified_wheel_is_claimed_without_stepping_the_brush() {
 #[test]
 fn negative_wheel_notches_step_strength_and_radius_down() {
     let ctx = egui::Context::default();
-    overlay::set_sculpt_strength(
-        &ctx,
-        SceneKey::INITIAL,
-        SculptToolKind::AddRemove,
-        0.35,
-    );
+    overlay::set_sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove, 0.35);
     overlay::set_sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball, 0.75);
     let ctrl = egui::Modifiers {
         ctrl: true,

@@ -66,7 +66,10 @@ pub(super) fn refine_cap(
         vertices: rim.to_vec(),
         parents: Vec::new(),
     };
-    #[expect(clippy::manual_midpoint, reason = "preserve established last-bit cap geometry")]
+    #[expect(
+        clippy::manual_midpoint,
+        reason = "preserve established last-bit cap geometry"
+    )]
     let scale = (0..rim_len)
         .map(|index| {
             let prev = (index + rim_len - 1) % rim_len;
@@ -184,7 +187,10 @@ impl CapPatch {
                 continue;
             };
             let (u, v) = key;
-            #[expect(clippy::manual_midpoint, reason = "preserve established last-bit cap geometry")]
+            #[expect(
+                clippy::manual_midpoint,
+                reason = "preserve established last-bit cap geometry"
+            )]
             let target = (self.scale[u] + self.scale[v]) * 0.5;
             if self.length(u, v) <= BISECT_LENGTH_FACTOR * target {
                 continue;
@@ -230,7 +236,10 @@ impl CapPatch {
         if !factor.is_finite() {
             return;
         }
-        #[expect(clippy::cast_possible_truncation, reason = "factor is finite and capped at f32::MAX")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "factor is finite and capped at f32::MAX"
+        )]
         let factor = factor.min(f64::from(f32::MAX)) as f32;
         for s in &mut self.scale {
             *s *= factor;

@@ -66,10 +66,8 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
 
 #[test]
 fn an_installer_larger_than_the_artifact_limit_is_refused_before_reading() {
-    let path = std::env::temp_dir().join(format!(
-        "occluview-artifact-cap-{}.bin",
-        std::process::id()
-    ));
+    let path =
+        std::env::temp_dir().join(format!("occluview-artifact-cap-{}.bin", std::process::id()));
     std::fs::write(&path, [1u8, 2, 3, 4]).expect("write an oversized artifact");
     assert!(matches!(
         read_artifact(&path, 3),
@@ -138,10 +136,7 @@ fn download_verifies_hash_and_signature_end_to_end() {
 fn a_download_replaces_an_existing_artifact_of_the_same_name() {
     let (keypair, pubkey) = test_keypair();
     let payload = b"replacement installer bytes".to_vec();
-    let dir = std::env::temp_dir().join(format!(
-        "occluview-update-replace-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("occluview-update-replace-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     crate::download::prepare_download_dir(&dir).expect("create the download directory");
     let previous = dir.join("OccluView-9.9.9.msi");
@@ -159,7 +154,10 @@ fn a_download_replaces_an_existing_artifact_of_the_same_name() {
 
     let installer = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {})
         .expect("download over the stale artifact");
-    assert_eq!(std::fs::read(&installer).expect("read the artifact"), payload);
+    assert_eq!(
+        std::fs::read(&installer).expect("read the artifact"),
+        payload
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -335,10 +333,7 @@ fn a_symlinked_download_directory_is_refused() {
 #[cfg(unix)]
 #[test]
 fn a_regular_file_at_the_download_directory_path_is_refused() {
-    let path = std::env::temp_dir().join(format!(
-        "occluview-update-file-{}",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("occluview-update-file-{}", std::process::id()));
     let _ = std::fs::remove_file(&path);
     std::fs::write(&path, b"not a directory").expect("write a regular file");
 

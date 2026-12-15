@@ -6,8 +6,8 @@ use glam::Vec3;
 
 use super::holes_region::MarkedFaces;
 use super::holes_walk::{
-    split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, DirectedEdgeOwners,
-    BoundaryWalk,
+    split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, BoundaryWalk,
+    DirectedEdgeOwners,
 };
 use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
@@ -53,8 +53,7 @@ pub(super) fn collect_boundary_loops(
         ) {
             BoundaryWalk::Rim(boundary_loop) => boundary_loop,
             BoundaryWalk::Open { path, stopped_at } => {
-                let at_edge =
-                    marked.is_some_and(|marked| flagged(&marked.edge, stopped_at));
+                let at_edge = marked.is_some_and(|marked| flagged(&marked.edge, stopped_at));
                 // Partial chains reaching an existing rim share its slot and count once.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
@@ -66,8 +65,7 @@ pub(super) fn collect_boundary_loops(
                 };
                 if let Some(rim_slot) = rim_slot {
                     let touched = marked.is_some_and(|marked| {
-                        path.iter()
-                            .any(|&vertex| flagged(&marked.marked, vertex))
+                        path.iter().any(|&vertex| flagged(&marked.marked, vertex))
                     });
                     if touched && !std::mem::replace(&mut rim_counted[rim_slot], true) {
                         stats.skipped_partial += 1;

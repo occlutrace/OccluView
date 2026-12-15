@@ -70,10 +70,7 @@ mod tests {
 
         let mut textured = entry.clone();
         textured.show_vertex_colors = true;
-        let textured = textured.with_overlay(
-            OverlayKind::Measured,
-            Some(Arc::clone(&colors)),
-        );
+        let textured = textured.with_overlay(OverlayKind::Measured, Some(Arc::clone(&colors)));
         let textured_mapped = scene_mesh_uniform(&textured);
         assert_eq!(
             textured_mapped.show_texture, 0,

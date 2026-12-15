@@ -27,9 +27,8 @@ const NATIVE_PATH_CODEC_UNIX_BYTES: u8 = 1;
 const NATIVE_PATH_CODEC_WINDOWS_UTF16LE: u8 = 2;
 
 /// Reserved, path-free capability probe. Older readers reject version zero.
-pub(super) const CAPABILITY_PROBE: [u8; REQUEST_HEADER_BYTES] = [
-    b'O', b'C', b'V', b'Q', 0, 0, 0, 0, 0, 0, 0, 0,
-];
+pub(super) const CAPABILITY_PROBE: [u8; REQUEST_HEADER_BYTES] =
+    [b'O', b'C', b'V', b'Q', 0, 0, 0, 0, 0, 0, 0, 0];
 
 /// Reply to a path-free capability probe; the probe is never queued.
 pub(super) const CAPABILITY_ACK: &[u8; 8] = b"OCVA\x01\x00\x01\x00";
@@ -383,11 +382,7 @@ fn parse_token(bytes: &[u8], cursor: &mut usize) -> Result<String> {
 fn parse_legacy_request(bytes: &[u8]) -> Result<OpenRequest> {
     let text = std::str::from_utf8(bytes).context("legacy single-instance request is not utf-8")?;
     let mut paths = Vec::new();
-    for line in text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-    {
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         if paths.len() >= MAX_REQUEST_PATHS {
             bail!("legacy single-instance request exceeds the path limit");
         }

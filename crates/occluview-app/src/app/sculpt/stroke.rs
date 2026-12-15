@@ -210,4 +210,3 @@ fn localize_visible_ray(
             far_mm,
         })
 }
-

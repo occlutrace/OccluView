@@ -1,8 +1,8 @@
 //! PLY reader: ASCII and binary (little- and big-endian), including header textures and face `texcoord` lists.
 
 mod ascii;
-mod binary;
 mod base64;
+mod binary;
 pub mod header;
 mod plan;
 
@@ -120,19 +120,21 @@ pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
         return false;
     };
     parsed.elements.iter().any(|element| {
-        element.name == "vertex" && element.properties.iter().any(|property| {
-            matches!(
-                property,
-                header::Property::Scalar { name, .. }
-                    if plan::uv_axis(name).is_some()
-            )
-        }) || element.name == "face"
+        element.name == "vertex"
             && element.properties.iter().any(|property| {
                 matches!(
                     property,
-                    header::Property::List { name, .. } if name == "texcoord"
+                    header::Property::Scalar { name, .. }
+                        if plan::uv_axis(name).is_some()
                 )
             })
+            || element.name == "face"
+                && element.properties.iter().any(|property| {
+                    matches!(
+                        property,
+                        header::Property::List { name, .. } if name == "texcoord"
+                    )
+                })
     })
 }
 

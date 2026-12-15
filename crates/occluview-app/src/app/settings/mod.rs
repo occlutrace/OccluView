@@ -1,5 +1,5 @@
 //! Settings popup, action dispatch, and settings dialogs.
 
-mod actions;
 mod about;
+mod actions;
 pub(super) mod popup;

@@ -9,8 +9,8 @@ mod manifest;
 mod signature_verification;
 mod support;
 
-use crate::signature::verify_signature;
 use self::support::{sign, test_keypair};
+use crate::signature::verify_signature;
 
 #[test]
 fn every_shipped_key_is_usable_and_the_release_key_is_among_them() {

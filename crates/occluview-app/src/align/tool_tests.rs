@@ -1,5 +1,8 @@
 //! Tests for the Align Scans click model.
-#![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Test fixtures assert their own preconditions."
+)]
 
 use glam::{DVec3, Vec3};
 
@@ -13,7 +16,9 @@ use super::{AlignPoint, AlignTool, ClickOutcome, MIN_PAIRS_TO_ALIGN};
 fn ids() -> [SceneMeshId; 3] {
     let mut scene = Scene::new();
     for _ in 0..3 {
-        scene.add(SceneMesh::new(simple_triangle_mesh(None).expect("triangle mesh")));
+        scene.add(SceneMesh::new(
+            simple_triangle_mesh(None).expect("triangle mesh"),
+        ));
     }
     let meshes = scene.meshes();
     [meshes[0].id(), meshes[1].id(), meshes[2].id()]

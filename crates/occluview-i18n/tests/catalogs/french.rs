@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, embedded_source};
+use occluview_i18n::{args, embedded_source, Catalog};
 
 use super::assert_no_ascii_apostrophes;
 
@@ -137,7 +137,10 @@ fn french_hole_hint_is_a_complete_sentence() {
         .expect("fr catalog builds")
         .text("meshedit-cell-close-holes-hint")
         .expect("message is present");
-    assert!(text.contains("Les bords du scan restent ouverts."), "{text}");
+    assert!(
+        text.contains("Les bords du scan restent ouverts."),
+        "{text}"
+    );
     assert!(!text.contains("Bords du scan ouverts."), "{text}");
 }
 
@@ -166,7 +169,10 @@ fn french_contact_details_hint_has_the_article() {
         .expect("fr catalog builds")
         .text("contact-details-hint")
         .expect("message is present");
-    assert!(text.contains("la règle d’une couleur par contact"), "{text}");
+    assert!(
+        text.contains("la règle d’une couleur par contact"),
+        "{text}"
+    );
     assert!(!text.contains("la règle une couleur"), "{text}");
 }
 
@@ -176,7 +182,10 @@ fn french_unsaved_hint_does_not_say_cancel_cancels() {
         .expect("fr catalog builds")
         .text("meshedit-status-unsaved-hint")
         .expect("message is present");
-    assert!(text.contains("Annuler abandonne les modifications"), "{text}");
+    assert!(
+        text.contains("Annuler abandonne les modifications"),
+        "{text}"
+    );
     assert!(!text.contains("Annuler annule"), "{text}");
 }
 

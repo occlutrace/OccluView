@@ -40,7 +40,13 @@ pub(super) fn read_shaded(
     for element in &parsed.elements {
         match element.name.as_str() {
             "vertex" => {
-                read_vertices(&mut tokens, element, &mut builder, parsed.flip_uv_v, data_len)?;
+                read_vertices(
+                    &mut tokens,
+                    element,
+                    &mut builder,
+                    parsed.flip_uv_v,
+                    data_len,
+                )?;
             }
             "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs, data_len)?,
             other => skip_element(&mut tokens, element, other, data_len)?,
@@ -162,7 +168,11 @@ where
                 ),
             });
         }
-        if element.properties.iter().any(|p| matches!(p, Property::List { .. })) {
+        if element
+            .properties
+            .iter()
+            .any(|p| matches!(p, Property::List { .. }))
+        {
             return Err(FormatError::Malformed {
                 format: "PLY (ascii)",
                 offset: 0,
@@ -183,7 +193,10 @@ where
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
-            let Property::List { count_ty, elem_ty, .. } = prop else {
+            let Property::List {
+                count_ty, elem_ty, ..
+            } = prop
+            else {
                 if tokens.next().is_none() {
                     return Err(truncated(data_len));
                 }

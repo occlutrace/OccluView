@@ -102,9 +102,7 @@ impl ReadScan {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
         let normal_matrix = authored_normal_matrix(mesh.world_from_local.matrix3);
-        for (corners, normal) in
-            world_triangles(mesh, layout.origin, &mut omitted, normal_matrix)
-        {
+        for (corners, normal) in world_triangles(mesh, layout.origin, &mut omitted, normal_matrix) {
             gather.add_triangle_with_normal(corners, normal);
         }
         let area = gather.area();
@@ -182,7 +180,11 @@ mod tests {
         let indices = [0, 1, 2];
         for scale in [DVec3::new(-1., 1., 1.), DVec3::new(1., 1., 0.)] {
             let mesh = MeshInput {
-                soup: Soup { positions: &positions, indices: &indices, mask: None },
+                soup: Soup {
+                    positions: &positions,
+                    indices: &indices,
+                    mask: None,
+                },
                 world_from_local: DAffine3::from_scale(scale),
                 revision: 0,
             };
@@ -192,7 +194,9 @@ mod tests {
             assert!(!side.fine.points.is_empty());
             for cloud in [&side.fine, &side.coarse] {
                 for point in &cloud.points {
-                    let hit = exact.nearest(point.anchor, 1.).expect("sample lies on triangle");
+                    let hit = exact
+                        .nearest(point.anchor, 1.)
+                        .expect("sample lies on triangle");
                     assert!(point.normal.dot(hit.normal) > 1. - 1e-12);
                     assert!(point.normal.dot(DVec3::Z) > 1. - 1e-12);
                 }
@@ -203,8 +207,7 @@ mod tests {
     #[test]
     fn a_scan_is_read_in_the_work_frame_without_its_excluded_part() {
         let positions = [
-            0., 0., 0., 1., 0., 0., 0., 1., 0.,
-            5., 5., 5., 6., 5., 5., 5., 6., 5.,
+            0., 0., 0., 1., 0., 0., 0., 1., 0., 5., 5., 5., 6., 5., 5., 5., 6., 5.,
         ];
         let indices = [0, 1, 2, 3, 4, 5, 0, 1, 99];
         let mask = [0, 0, 0, 1, 0, 0];
@@ -261,11 +264,7 @@ mod tests {
             DVec3::new(0., 0.5, 0.),
         ]);
         let cloud = gather.finish();
-        assert_eq!(
-            probes(&cloud, 0).len(),
-            1,
-            "a zero budget keeps one probe"
-        );
+        assert_eq!(probes(&cloud, 0).len(), 1, "a zero budget keeps one probe");
     }
 
     #[test]

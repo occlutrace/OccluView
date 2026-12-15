@@ -30,5 +30,7 @@ fn a_guess_admits_to_being_one() {
         guessed.contains("guess"),
         "the operator has to be told this is not their choice yet, got {guessed}"
     );
-    assert!(roles(true).hint(&test_locale()).contains("first click decides"));
+    assert!(roles(true)
+        .hint(&test_locale())
+        .contains("first click decides"));
 }

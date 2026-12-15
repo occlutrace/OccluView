@@ -118,10 +118,7 @@ fn begin_face_selection_captures_baseline_scene_once_per_session() {
     };
     let mut changed_scene = scene.clone();
     changed_scene.meshes_mut()[layer_index].mesh = Arc::new(replacement);
-    assert!(controller.begin_face_selection(
-        &changed_scene.meshes()[layer_index],
-        &changed_scene
-    ));
+    assert!(controller.begin_face_selection(&changed_scene.meshes()[layer_index], &changed_scene));
     let Some(restored) = controller.cancel_edit_session() else {
         panic!("required test setup or expected result was missing");
     };
@@ -147,10 +144,7 @@ fn cancel_baseline_is_retained_even_above_the_history_target() {
         .cancel_edit_session()
         .expect("Cancel retains the baseline");
     assert_eq!(restored.meshes()[0].id(), layer.id());
-    assert!(Arc::ptr_eq(
-        &restored.meshes()[0].mesh,
-        &layer.mesh
-    ));
+    assert!(Arc::ptr_eq(&restored.meshes()[0].mesh, &layer.mesh));
     assert_eq!(controller.history.borrow().used_bytes(), 0);
 }
 
@@ -387,10 +381,7 @@ fn noop_finish_discards_snapshot_and_keeps_marks() {
     let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::CloseHoles) else {
         panic!("required test setup or expected result was missing");
     };
-    assert_eq!(
-        controller.finish_edit_noop(token),
-        BusyFinish::Applied
-    );
+    assert_eq!(controller.finish_edit_noop(token), BusyFinish::Applied);
     controller.sync_to_scene(&scene);
 
     assert_eq!(controller.undo_len(), 0);
@@ -409,10 +400,7 @@ fn noop_finish_clears_busy_state() {
         panic!("required test setup or expected result was missing");
     };
     assert!(controller.is_busy());
-    assert_eq!(
-        controller.finish_edit_noop(token),
-        BusyFinish::Applied
-    );
+    assert_eq!(controller.finish_edit_noop(token), BusyFinish::Applied);
     assert!(!controller.is_busy());
 }
 
@@ -523,10 +511,7 @@ fn oversized_snapshot_keeps_undo_redo_and_noop_does_not_displace_it() {
     let token = controller
         .begin_layer_edit(&layer, EditModeCommand::CloseHoles)
         .expect("edit starts");
-    assert_eq!(
-        controller.finish_edit_noop(token),
-        BusyFinish::Applied
-    );
+    assert_eq!(controller.finish_edit_noop(token), BusyFinish::Applied);
     assert_eq!(controller.undo_layer_id(), Some(layer.id()));
     let restored = controller
         .undo_last_layer_edit(&layer)
@@ -635,18 +620,9 @@ fn sync_to_scene_preserves_baseline_when_active_layer_disappears() {
 #[test]
 fn baseline_failure_leaves_no_half_open_session() {
     let history = WorkspaceHistory::shared(4, 1_000_000);
-    let mut first = EditModeController::new_for_scene(
-        history.clone(),
-        SceneKey::INITIAL,
-        4,
-        1_000_000,
-    );
-    let mut second = EditModeController::new_for_scene(
-        history,
-        SceneKey::INITIAL,
-        4,
-        1_000_000,
-    );
+    let mut first =
+        EditModeController::new_for_scene(history.clone(), SceneKey::INITIAL, 4, 1_000_000);
+    let mut second = EditModeController::new_for_scene(history, SceneKey::INITIAL, 4, 1_000_000);
     let mut scene = Scene::new();
     let index = scene.add(SceneMesh::new(
         simple_triangle_mesh(Some("shared")).expect("valid triangle mesh"),
@@ -686,9 +662,8 @@ fn cancel_after_history_scope_close_leaves_no_open_session() {
 
 #[test]
 fn completion_after_cancel_is_not_busy_and_leaves_no_history() {
-    let layer = SceneMesh::new(
-        simple_triangle_mesh(Some("canceled")).expect("valid triangle mesh"),
-    );
+    let layer =
+        SceneMesh::new(simple_triangle_mesh(Some("canceled")).expect("valid triangle mesh"));
     let mut scene = Scene::new();
     scene.add(layer.clone());
     let mut controller = EditModeController::new(4, 1_000_000);

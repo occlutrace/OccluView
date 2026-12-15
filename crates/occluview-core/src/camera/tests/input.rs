@@ -98,9 +98,7 @@ fn orbit_delta_rejects_invalid_input_and_near_zero_motion() {
     let viewport = Vec2::new(400.0, 200.0);
 
     assert!(orbit_delta_from_pointer_motion(Vec2::new(f32::NAN, 0.0), viewport).is_none());
-    assert!(
-        orbit_delta_from_pointer_motion(Vec2::new(1.0, 0.0), Vec2::new(0.0, 200.0)).is_none()
-    );
+    assert!(orbit_delta_from_pointer_motion(Vec2::new(1.0, 0.0), Vec2::new(0.0, 200.0)).is_none());
     assert!(orbit_delta_from_pointer_motion(Vec2::new(1.0e-6, 0.0), viewport).is_none());
 }
 

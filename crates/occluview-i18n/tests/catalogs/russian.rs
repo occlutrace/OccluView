@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, embedded_source, plural_args};
+use occluview_i18n::{args, embedded_source, plural_args, Catalog};
 
 use super::strip_bidi_isolation;
 
@@ -34,11 +34,17 @@ fn russian_bridge_copy_uses_setka_for_mesh() {
     let no_result = catalog
         .text("bridge-err-no-result")
         .expect("message is present");
-    assert!(no_result.contains("Исходная сетка сохранена"), "{no_result}");
+    assert!(
+        no_result.contains("Исходная сетка сохранена"),
+        "{no_result}"
+    );
     let needs_mesh = catalog
         .text("bridge-needs-mesh")
         .expect("message is present");
-    assert!(needs_mesh.contains("видимая треугольная сетка"), "{needs_mesh}");
+    assert!(
+        needs_mesh.contains("видимая треугольная сетка"),
+        "{needs_mesh}"
+    );
     let changed = catalog
         .text("bridge-canceled-changed")
         .expect("message is present");
@@ -170,7 +176,10 @@ fn russian_renamed_file_count_agrees_with_verb() {
     let renamed = catalog
         .format(
             "export-layers-saved-renamed",
-            Some(&plural_args(&[("dir", "D")], &[("written", 1), ("renamed", 2)])),
+            Some(&plural_args(
+                &[("dir", "D")],
+                &[("written", 1), ("renamed", 2)],
+            )),
         )
         .expect("renders");
     assert!(renamed.contains("файла переименованы"), "{renamed}");
@@ -222,7 +231,10 @@ fn russian_lasso_hint_names_the_start_point() {
 fn russian_bridge_disc_limit_is_a_complete_sentence() {
     let text = Catalog::build("ru")
         .expect("ru builds")
-        .format("bridge-err-limit", Some(&args(&[("need", "2"), ("max", "1")])))
+        .format(
+            "bridge-err-limit",
+            Some(&args(&[("need", "2"), ("max", "1")])),
+        )
         .expect("renders");
     assert!(text.contains("что выше безопасного лимита"), "{text}");
     let text = strip_bidi_isolation(text);

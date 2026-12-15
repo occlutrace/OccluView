@@ -160,8 +160,8 @@ mod tests {
     fn image_view_cannot_read_past_its_declared_buffer() {
         let (mut doc, png) = image_document();
         doc.buffers[0].byte_length = 1;
-        let error = resolve_material_texture(&doc, 0, &png)
-            .expect_err("the view must fit its buffer");
+        let error =
+            resolve_material_texture(&doc, 0, &png).expect_err("the view must fit its buffer");
         assert!(
             format!("{error}").contains("extends past its declared buffer"),
             "{error}"
@@ -201,10 +201,7 @@ mod tests {
         doc.materials = vec![serde_json::json!(42)];
         let error = resolve_material_texture(&doc, 0, &png)
             .expect_err("a material record must be a JSON object");
-        assert!(
-            matches!(&error, FormatError::Malformed { .. }),
-            "{error}"
-        );
+        assert!(matches!(&error, FormatError::Malformed { .. }), "{error}");
         assert!(
             format!("{error}").contains("material must be a JSON object"),
             "{error}"
@@ -227,7 +224,11 @@ mod tests {
         let error = resolve_material_texture(&doc, 0, short)
             .expect_err("a BIN chunk shorter than the declared view is truncated");
         match &error {
-            FormatError::Truncated { format, expected, got } => {
+            FormatError::Truncated {
+                format,
+                expected,
+                got,
+            } => {
                 assert_eq!(*format, "glTF");
                 assert_eq!(*expected, png.len());
                 assert_eq!(*got, png.len() - 1);
@@ -239,8 +240,8 @@ mod tests {
     #[test]
     fn material_reference_out_of_range_is_refused() {
         let (doc, png) = image_document();
-        let error = resolve_material_texture(&doc, 1, &png)
-            .expect_err("material index 1 does not exist");
+        let error =
+            resolve_material_texture(&doc, 1, &png).expect_err("material index 1 does not exist");
         assert!(
             format!("{error}").contains("material out of range"),
             "{error}"
@@ -253,23 +254,28 @@ mod tests {
         doc.textures.clear();
         let error = resolve_material_texture(&doc, 0, &png)
             .expect_err("base color texture index 0 has no texture");
-        assert!(format!("{error}").contains("texture out of range"), "{error}");
+        assert!(
+            format!("{error}").contains("texture out of range"),
+            "{error}"
+        );
 
         let (mut doc, png) = image_document();
         doc.textures[0].source = None;
-        let error = resolve_material_texture(&doc, 0, &png)
-            .expect_err("texture has no source image");
-        assert!(format!("{error}").contains("texture has no source"), "{error}");
+        let error =
+            resolve_material_texture(&doc, 0, &png).expect_err("texture has no source image");
+        assert!(
+            format!("{error}").contains("texture has no source"),
+            "{error}"
+        );
 
         let (mut doc, png) = image_document();
         doc.textures[0].source = Some(1);
-        let error = resolve_material_texture(&doc, 0, &png)
-            .expect_err("image index 1 does not exist");
+        let error =
+            resolve_material_texture(&doc, 0, &png).expect_err("image index 1 does not exist");
         assert!(format!("{error}").contains("image out of range"), "{error}");
 
         let (mut doc, png) = image_document();
-        doc.materials =
-            vec![serde_json::json!({"pbrMetallicRoughness":{"baseColorTexture":{}}})];
+        doc.materials = vec![serde_json::json!({"pbrMetallicRoughness":{"baseColorTexture":{}}})];
         let error = resolve_material_texture(&doc, 0, &png)
             .expect_err("baseColorTexture without index is malformed");
         assert!(

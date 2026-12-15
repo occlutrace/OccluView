@@ -1,5 +1,5 @@
-use super::fixtures::*;
 use super::super::*;
+use super::fixtures::*;
 
 #[test]
 fn flip_uses_group_ids_then_journals_raw_vertices() {
@@ -248,9 +248,7 @@ fn large_layer_commit_is_bit_identical_across_worker_counts() {
 
 #[test]
 fn same_cycle_collapse_skips_split_faces() {
-    let verts = vec![
-        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.1, 0.0, 0.5, -0.1, 0.0,
-    ];
+    let verts = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.1, 0.0, 0.5, -0.1, 0.0];
     let tris = vec![0, 1, 2, 1, 0, 3];
     let mut session = SculptSession::new(verts, tris).expect("valid mesh fixture");
     session.start_stroke();
@@ -263,4 +261,3 @@ fn same_cycle_collapse_skips_split_faces() {
         "the split cycle must not collapse faces appended by split"
     );
 }
-

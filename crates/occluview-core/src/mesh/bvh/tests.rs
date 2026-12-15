@@ -35,6 +35,10 @@ fn refit_moves_internal_node_bounds_with_the_vertices() {
         )
         .expect("the refit tree must find the moved stack");
     assert_eq!(hit.triangle_index, 39);
-    assert!((hit.point.x - 100.25).abs() < 1e-4, "hit at {:?}", hit.point);
+    assert!(
+        (hit.point.x - 100.25).abs() < 1e-4,
+        "hit at {:?}",
+        hit.point
+    );
     assert!((hit.point.z - 3.9).abs() < 1e-4, "hit at {:?}", hit.point);
 }

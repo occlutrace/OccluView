@@ -46,11 +46,7 @@ impl SceneContext<'_> {
     }
 
     /// Switch the editor tab; leaving Sculpt aborts the stroke and disarms, entering Sculpt arms the last tool.
-    pub(in crate::app) fn switch_editor_tab(
-        &mut self,
-        tab: EditorTab,
-        ctx: &egui::Context,
-    ) {
+    pub(in crate::app) fn switch_editor_tab(&mut self, tab: EditorTab, ctx: &egui::Context) {
         if self.tools.editor_tab == tab {
             return;
         }

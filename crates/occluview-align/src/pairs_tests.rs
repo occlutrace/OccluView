@@ -2,7 +2,7 @@
 
 use glam::{DMat3, DQuat, DVec3};
 
-use crate::pairs::{FitBounds, FitRejection, MAX_PAIRS, PairFit, fit_pairs};
+use crate::pairs::{fit_pairs, FitBounds, FitRejection, PairFit, MAX_PAIRS};
 use crate::Rigid;
 
 fn pose() -> Rigid {
@@ -464,10 +464,7 @@ fn one_usable_normal_is_enough_for_two_pairs() {
     let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
     let moving_normals = vec![DVec3::Z, DVec3::X];
     let fixed = posed(&moving);
-    let fixed_normals = vec![
-        pose().apply_normal(DVec3::Z),
-        pose().apply_normal(DVec3::X),
-    ];
+    let fixed_normals = vec![pose().apply_normal(DVec3::Z), pose().apply_normal(DVec3::X)];
     let fit = fit(
         &moving,
         &fixed,
@@ -476,7 +473,10 @@ fn one_usable_normal_is_enough_for_two_pairs() {
     )
     .unwrap();
     let error = (fit.rigid.apply(moving[0]) - pose().apply(moving[0])).length();
-    assert!(error < 1e-6, "one usable normal still defines the frame: {error}");
+    assert!(
+        error < 1e-6,
+        "one usable normal still defines the frame: {error}"
+    );
 }
 
 #[test]

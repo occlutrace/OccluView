@@ -85,13 +85,7 @@ fn cancel_keeps_the_session_retryable_when_another_edit_is_busy() {
     assert!(scene.align_worker_mut().generation() > generation);
     assert_eq!(
         scene.scene_ui.status_message.as_deref(),
-        Some(
-            scene
-                .ui
-                .locale
-                .tr(message_id!("repair-edit-busy"))
-                .as_str()
-        )
+        Some(scene.ui.locale.tr(message_id!("repair-edit-busy")).as_str())
     );
     scene
         .document
@@ -134,8 +128,8 @@ fn cancel_puts_back_a_scan_added_during_the_session() {
     let mut moved = scene_snapshot(&app);
     for entry in moved.meshes_mut() {
         if entry.id() == added {
-            entry.transform = Affine3A::from_translation(Vec3::new(3.0, -2.0, 1.0))
-                * entry.transform;
+            entry.transform =
+                Affine3A::from_translation(Vec3::new(3.0, -2.0, 1.0)) * entry.transform;
         }
     }
     app.active_context()
@@ -168,14 +162,28 @@ fn done_keeps_the_moved_pose_as_one_undo_step() {
     scene.finish_align_session(&ctx);
 
     assert!(!scene.tools.align.tool.is_armed());
-    assert_eq!(scene.document.edit_mode.undo_len(), 1, "Done records the open drag once");
+    assert_eq!(
+        scene.document.edit_mode.undo_len(),
+        1,
+        "Done records the open drag once"
+    );
     assert_eq!(
         scene.scene_ui.status_message.as_deref(),
-        Some(scene.ui.locale.tr(message_id!("align-session-kept")).as_str()),
+        Some(
+            scene
+                .ui
+                .locale
+                .tr(message_id!("align-session-kept"))
+                .as_str()
+        ),
         "a moved session closes with the kept-poses message"
     );
     drop(scene);
-    assert_eq!(layer_pose(&app, moving), moved, "Done leaves the moved scan where it is");
+    assert_eq!(
+        layer_pose(&app, moving),
+        moved,
+        "Done leaves the moved scan where it is"
+    );
 }
 
 #[test]
@@ -189,10 +197,20 @@ fn cancel_without_movement_closes_the_session_without_history() {
     scene.cancel_align_session(&ctx);
 
     assert!(!scene.tools.align.tool.is_armed());
-    assert_eq!(scene.document.edit_mode.undo_len(), 0, "an unchanged session records no history");
+    assert_eq!(
+        scene.document.edit_mode.undo_len(),
+        0,
+        "an unchanged session records no history"
+    );
     assert_eq!(
         scene.scene_ui.status_message.as_deref(),
-        Some(scene.ui.locale.tr(message_id!("align-session-closed")).as_str()),
+        Some(
+            scene
+                .ui
+                .locale
+                .tr(message_id!("align-session-closed"))
+                .as_str()
+        ),
         "Cancel on an unchanged session reports a plain close"
     );
 }
@@ -208,10 +226,20 @@ fn done_without_movement_closes_the_session_without_history() {
     scene.finish_align_session(&ctx);
 
     assert!(!scene.tools.align.tool.is_armed());
-    assert_eq!(scene.document.edit_mode.undo_len(), 0, "an unchanged session records no history");
+    assert_eq!(
+        scene.document.edit_mode.undo_len(),
+        0,
+        "an unchanged session records no history"
+    );
     assert_eq!(
         scene.scene_ui.status_message.as_deref(),
-        Some(scene.ui.locale.tr(message_id!("align-session-closed")).as_str()),
+        Some(
+            scene
+                .ui
+                .locale
+                .tr(message_id!("align-session-closed"))
+                .as_str()
+        ),
         "Done on an unchanged session reports a plain close"
     );
 }

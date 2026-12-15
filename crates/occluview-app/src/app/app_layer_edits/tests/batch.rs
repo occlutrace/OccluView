@@ -139,10 +139,7 @@ fn visible_selection_batch_has_one_undo_for_all_layers() {
 
     let restored = edit_mode.undo_last_scene_edit(&scene, before.meshes()[0].id());
     assert!(
-        matches!(
-            restored,
-            StructuralHistoryStep::Restored(_)
-        ),
+        matches!(restored, StructuralHistoryStep::Restored(_)),
         "one scene undo should restore the complete batch"
     );
     let StructuralHistoryStep::Restored(restored) = restored else {

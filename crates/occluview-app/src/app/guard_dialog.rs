@@ -126,7 +126,8 @@ mod tests {
         })
         .drop_without_applying_deltas();
 
-        let Some(rect) = ctx.memory(|memory| memory.area_rect(egui::Id::new("guard-size-contract")))
+        let Some(rect) =
+            ctx.memory(|memory| memory.area_rect(egui::Id::new("guard-size-contract")))
         else {
             return Err(anyhow::anyhow!("the production guard should render"));
         };

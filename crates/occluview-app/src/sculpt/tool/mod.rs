@@ -12,9 +12,9 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
-use crate::sculpt::kernel::{BrushRayStep, BrushSession};
 #[cfg(test)]
 use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::{BrushRayStep, BrushSession};
 use crate::sculpt::worker::SculptWorker;
 
 mod catalog;

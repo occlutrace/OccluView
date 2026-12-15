@@ -2,9 +2,7 @@
 
 use std::collections::VecDeque;
 
-use super::{
-    position_f64, edge_faces, triangle_area_f64, Components, EdgeIncidence, RepairReport,
-};
+use super::{edge_faces, position_f64, triangle_area_f64, Components, EdgeIncidence, RepairReport};
 use crate::MeshEditBuffers;
 
 pub(super) fn run(

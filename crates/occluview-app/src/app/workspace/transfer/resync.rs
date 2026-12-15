@@ -1,7 +1,7 @@
-use occluview_core::SceneMeshId;
 use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
 use crate::i18n::message_id;
+use occluview_core::SceneMeshId;
 
 impl OccluViewApp {
     /// Resets render caches in both scenes, updates contacts, align, sculpt, and cut view,
@@ -38,10 +38,7 @@ impl OccluViewApp {
                     scene.tools.align.tool.forget_layer(*id);
                 }
                 if align_role_is_moved {
-                    let reason = scene
-                        .ui
-                        .locale
-                        .tr(message_id!("align-status-scan-changed"));
+                    let reason = scene.ui.locale.tr(message_id!("align-status-scan-changed"));
                     scene.forget_align_fit(&reason);
                     scene.tools.align.markings.clear();
                     scene.tools.align.brush.reset_target();

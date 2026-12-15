@@ -1,8 +1,5 @@
 use super::super::admission::{
-    decoded_element_bytes,
-    DecodedChannel,
-    estimate_peak_bytes,
-    estimate_peak_bytes_with_limit,
+    decoded_element_bytes, estimate_peak_bytes, estimate_peak_bytes_with_limit, DecodedChannel,
 };
 use super::super::{glb, read_admitted};
 
@@ -47,7 +44,13 @@ fn node_records_are_admitted_before_typed_document_deserialization() {
     let error = estimate_peak_bytes_with_limit(&glb, 0, TEST_BUDGET)
         .expect_err("typed node storage must exceed the injected budget");
     assert!(
-        matches!(error, FormatError::MemoryBudgetExceeded { limit: TEST_BUDGET, .. }),
+        matches!(
+            error,
+            FormatError::MemoryBudgetExceeded {
+                limit: TEST_BUDGET,
+                ..
+            }
+        ),
         "expected typed metadata admission to refuse the document: {error}"
     );
 }

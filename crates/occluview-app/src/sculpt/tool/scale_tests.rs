@@ -1,4 +1,7 @@
-#![expect(clippy::float_cmp, reason = "Scale tests assert exact identity and fallback values.")]
+#![expect(
+    clippy::float_cmp,
+    reason = "Scale tests assert exact identity and fallback values."
+)]
 use glam::{Affine3A, Mat3A, Quat, Vec3, Vec3A};
 
 use super::*;
@@ -26,11 +29,7 @@ fn sculpt_accepts_only_a_positive_orthogonal_uniform_scale() {
 
 #[test]
 fn a_sheared_transform_is_rejected_even_with_equal_axis_lengths() {
-    let sheared = Mat3A::from_cols(
-        Vec3A::X,
-        Vec3A::new(0.5, 0.866_025_4, 0.0),
-        Vec3A::Z,
-    );
+    let sheared = Mat3A::from_cols(Vec3A::X, Vec3A::new(0.5, 0.866_025_4, 0.0), Vec3A::Z);
     let transform = Affine3A {
         matrix3: sheared,
         translation: Vec3A::ZERO,
@@ -53,8 +52,7 @@ fn sculpt_accepts_small_positive_uniform_scales() {
 fn non_finite_scales_are_rejected() {
     assert!(uniform_scale_factor(&Affine3A::from_scale(Vec3::splat(f32::NAN))).is_none());
     assert!(
-        uniform_scale_factor(&Affine3A::from_scale(Vec3::new(f32::INFINITY, 1.0, 1.0)))
-            .is_none()
+        uniform_scale_factor(&Affine3A::from_scale(Vec3::new(f32::INFINITY, 1.0, 1.0))).is_none()
     );
 }
 

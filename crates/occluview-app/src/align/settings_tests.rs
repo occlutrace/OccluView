@@ -1,23 +1,20 @@
 use occluview_align::{Orientation, RampMode};
 
 use super::{
-    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM,
-    WORKING_SCALE_MIN_MM,
+    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM,
 };
 
 #[test]
 fn the_window_opens_with_a_fixed_hundred_micrometre_range() {
     let settings = AlignSettings::default();
     assert_eq!(
-        settings.scale_mm,
-        DISPLAY_MAX_MM,
+        settings.scale_mm, DISPLAY_MAX_MM,
         "the display maximum must open at the tightest standard range, got {}",
         settings.scale_mm
     );
     assert_eq!(settings.min_display_mm, 0.0);
     assert_eq!(
-        settings.tolerance_mm,
-        DEFAULT_TOLERANCE_MM,
+        settings.tolerance_mm, DEFAULT_TOLERANCE_MM,
         "the nominal band must open at the one that goes with it, got {}",
         settings.tolerance_mm
     );

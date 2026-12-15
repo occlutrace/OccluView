@@ -277,9 +277,7 @@ fn decode_native_v2(limit: usize, payload: &str) -> Option<RecentFiles> {
     let envelope: NativeRecentFilesV2 = serde_json::from_str(payload).ok()?;
     match envelope {
         #[cfg(unix)]
-        NativeRecentFilesV2::UnixBytes { version, entries }
-            if version == NATIVE_V2_VERSION =>
-        {
+        NativeRecentFilesV2::UnixBytes { version, entries } if version == NATIVE_V2_VERSION => {
             decode_native_groups(limit, entries, |units| {
                 use std::os::unix::ffi::OsStringExt;
                 Some(PathBuf::from(OsString::from_vec(units.to_vec())))
@@ -295,9 +293,7 @@ fn decode_native_v2(limit: usize, payload: &str) -> Option<RecentFiles> {
             })
         }
         #[cfg(not(any(unix, windows)))]
-        NativeRecentFilesV2::OtherEncoded { version, entries }
-            if version == NATIVE_V2_VERSION =>
-        {
+        NativeRecentFilesV2::OtherEncoded { version, entries } if version == NATIVE_V2_VERSION => {
             decode_native_groups(limit, entries, |units| {
                 Some(PathBuf::from(std::str::from_utf8(units).ok()?))
             })

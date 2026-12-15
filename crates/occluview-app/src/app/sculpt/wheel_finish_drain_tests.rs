@@ -54,11 +54,7 @@ fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
         "modified wheel remains owned while the released stroke drains"
     );
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         SculptToolKind::AddRemove.default_strength(),
         "pending Finish must not change captured brush parameters"
     );
@@ -75,11 +71,7 @@ fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
 
     assert!(sculpt_strength_wheel_frame(&mut app, &ctx, 50.0));
     assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.45,
         "the next idle notch changes the selected catalog strength"
     );

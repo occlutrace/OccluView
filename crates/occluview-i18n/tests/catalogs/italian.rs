@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, embedded_source};
+use occluview_i18n::{args, embedded_source, Catalog};
 
 use super::assert_no_ascii_apostrophes;
 use super::mentions_word;
@@ -7,16 +7,38 @@ use super::mentions_word;
 fn italian_interactive_copy_uses_one_second_person_register() {
     let catalog = Catalog::build("it").expect("it catalog builds");
     for (id, phrase) in [
-        ("help-hint-align-measure-end-a-ruler-on-a-ruler-line", "termina il righello"),
-        ("help-hint-align-measure-switch-between-any-angle-and-90", "Passa da angolo libero"),
-        ("contact-status-needs-second-hint", "Apri la scansione antagonista"),
-        ("contact-status-no-overlap-hint", "Verifica che siano in occlusione"),
+        (
+            "help-hint-align-measure-end-a-ruler-on-a-ruler-line",
+            "termina il righello",
+        ),
+        (
+            "help-hint-align-measure-switch-between-any-angle-and-90",
+            "Passa da angolo libero",
+        ),
+        (
+            "contact-status-needs-second-hint",
+            "Apri la scansione antagonista",
+        ),
+        (
+            "contact-status-no-overlap-hint",
+            "Verifica che siano in occlusione",
+        ),
         ("load-units-unclear", "verifica con una misura nota"),
-        ("load-superseded-parked-open", "rispondi prima al suo avviso"),
+        (
+            "load-superseded-parked-open",
+            "rispondi prima al suo avviso",
+        ),
     ] {
         let text = catalog.text(id).expect("message is present");
         assert!(text.contains(phrase), "{id}: {text}");
-        for wrong in ["terminare", "Passare", "Aprite", "Verificate", "verifichi", "risponda"] {
+        for wrong in [
+            "terminare",
+            "Passare",
+            "Aprite",
+            "Verificate",
+            "verifichi",
+            "risponda",
+        ] {
             assert!(!text.contains(wrong), "{id}: {text}");
         }
     }
@@ -62,7 +84,10 @@ fn italian_contact_copy_names_depth_not_force() {
     let flatten = catalog
         .text("contact-flatten-hint")
         .expect("message is present");
-    assert!(flatten.contains("distribuzione della profondità"), "{flatten}");
+    assert!(
+        flatten.contains("distribuzione della profondità"),
+        "{flatten}"
+    );
     assert!(!flatten.contains("forza"), "{flatten}");
 }
 
@@ -72,7 +97,10 @@ fn italian_gpu_retry_uses_second_person() {
         .expect("it catalog builds")
         .text("gpu-retry-status")
         .expect("message is present");
-    assert!(text.contains("salva il lavoro e riavvia OccluView"), "{text}");
+    assert!(
+        text.contains("salva il lavoro e riavvia OccluView"),
+        "{text}"
+    );
     assert!(!text.contains("salvare"), "{text}");
     assert!(!text.contains("riavviare"), "{text}");
 }
@@ -83,7 +111,10 @@ fn italian_contact_details_hint_links_the_rule() {
         .expect("it catalog builds")
         .text("contact-details-hint")
         .expect("message is present");
-    assert!(text.contains("la regola di un colore per contatto"), "{text}");
+    assert!(
+        text.contains("la regola di un colore per contatto"),
+        "{text}"
+    );
     assert!(!text.contains("la regola un colore"), "{text}");
 }
 

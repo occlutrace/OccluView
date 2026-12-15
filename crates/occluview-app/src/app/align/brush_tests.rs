@@ -1,4 +1,7 @@
-#![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions and scene lookups.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Test fixtures assert their own preconditions and scene lookups."
+)]
 
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
@@ -165,9 +168,7 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
     );
     scene.align_worker_mut().publish_for_tests(
         generation,
-        AlignOutcome::Candidates(candidate_result(
-            Rigid::new(DQuat::IDENTITY, DVec3::X),
-        )),
+        AlignOutcome::Candidates(candidate_result(Rigid::new(DQuat::IDENTITY, DVec3::X))),
     );
     scene.drain_align_worker(&ctx);
     assert_eq!(
@@ -320,7 +321,10 @@ fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "One stroke checks the map drop, fit revocation, marking survival and worker state.")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One stroke checks the map drop, fit revocation, marking survival and worker state."
+)]
 fn a_stroke_drops_the_map_instead_of_recomputing_it() {
     use crate::align::markings::{AlignSide, MarkedMesh};
     use occluview_align::MaskEdit;
@@ -435,8 +439,7 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
 
 #[test]
 fn a_mask_command_clears_rejected_pairs() {
-    let (mut app, _moving_id, _fixed_id) =
-        app_with_a_landed_fit("align-mask-clears-rejected");
+    let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-mask-clears-rejected");
     app.workspace.scenes[0].tools.align.rejected = vec![0];
     app.active_context()
         .expect("live test scene")

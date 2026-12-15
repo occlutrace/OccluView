@@ -5,9 +5,9 @@
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, SceneMeshId, Vertex};
 
-use crate::contact::test_fixtures::{scene_of, slab};
-use crate::contact::state::ContactPair;
 use super::*;
+use crate::contact::state::ContactPair;
+use crate::contact::test_fixtures::{scene_of, slab};
 
 #[test]
 fn the_antagonist_is_the_only_other_surface_when_there_is_one() {

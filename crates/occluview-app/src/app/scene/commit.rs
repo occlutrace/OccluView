@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use eframe::egui;
 use occluview_core::{Scene, SceneMeshId};
 
-use crate::app::{SceneContext, state_document::DocumentState};
+use crate::app::{state_document::DocumentState, SceneContext};
 
 /// Map each layer of `new_scene` to its source file by layer ID, then lineage root.
 pub(in crate::app) fn reconcile_scene_paths(
@@ -53,8 +53,7 @@ impl DocumentState {
         for (entry, path) in old_scene.meshes().iter().zip(&self.current_paths) {
             let leaves = !draft.meshes().iter().any(|kept| kept.id() == entry.id());
             if leaves && !path.as_os_str().is_empty() {
-                self.departed_layer_paths
-                    .insert(entry.id(), path.clone());
+                self.departed_layer_paths.insert(entry.id(), path.clone());
             }
         }
         let mut paths = reconcile_scene_paths(old_scene, &self.current_paths, draft);

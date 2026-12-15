@@ -84,12 +84,7 @@ fn cap_open_part_from_loops_best_effort(
         .iter()
         .map(|ring| !ring.cap_eligible || ring.bounds_only)
         .collect();
-    let plan = triangulate_regions_best_effort(
-        &mesh,
-        &rings,
-        &rejected_geometry,
-        expected_normal,
-    )?;
+    let plan = triangulate_regions_best_effort(&mesh, &rings, &rejected_geometry, expected_normal)?;
     apply_cap_plan(mesh, &loops, plan, provenance)
 }
 
@@ -143,8 +138,7 @@ fn apply_cut_rim_aliases(
         });
     }
 
-    let mut representative_by_lineage_position =
-        BTreeMap::<([u32; 3], LineageKey), u32>::new();
+    let mut representative_by_lineage_position = BTreeMap::<([u32; 3], LineageKey), u32>::new();
     for &loop_index in accepted_loop_indices {
         let ring = loops
             .get(loop_index)
@@ -163,17 +157,16 @@ fn apply_cut_rim_aliases(
             let Some(lineage) = lineage else {
                 continue;
             };
-            let vertex = mesh
-                .vertices
-                .get(vertex_index)
-                .ok_or_else(|| MeshEditError::MalformedMesh {
-                    reason: "cut rim vertex is out of range while matching lineage".to_string(),
-                })?;
-            let representative = u32::try_from(vertex_index).map_err(|_| {
-                MeshEditError::MalformedMesh {
+            let vertex =
+                mesh.vertices
+                    .get(vertex_index)
+                    .ok_or_else(|| MeshEditError::MalformedMesh {
+                        reason: "cut rim vertex is out of range while matching lineage".to_string(),
+                    })?;
+            let representative =
+                u32::try_from(vertex_index).map_err(|_| MeshEditError::MalformedMesh {
                     reason: "cut rim representative exceeds u32::MAX".to_string(),
-                }
-            })?;
+                })?;
             representative_by_lineage_position
                 .entry((canonical_position_key(vertex.position), *lineage))
                 .or_insert(representative);
@@ -185,12 +178,12 @@ fn apply_cut_rim_aliases(
         if lineage.ambiguous {
             continue;
         }
-        let vertex = mesh
-            .vertices
-            .get(*index as usize)
-            .ok_or_else(|| MeshEditError::MalformedMesh {
-                reason: "cut rim alias references an out-of-range index".to_string(),
-            })?;
+        let vertex =
+            mesh.vertices
+                .get(*index as usize)
+                .ok_or_else(|| MeshEditError::MalformedMesh {
+                    reason: "cut rim alias references an out-of-range index".to_string(),
+                })?;
         if let Some(&representative) = representative_by_lineage_position
             .get(&(canonical_position_key(vertex.position), lineage.key))
         {

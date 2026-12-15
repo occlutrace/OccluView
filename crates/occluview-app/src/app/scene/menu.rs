@@ -27,7 +27,10 @@ impl SceneContext<'_> {
             .meshes()
             .iter()
             .any(|entry| entry.transform != Affine3A::IDENTITY);
-        SceneMenuState { has_layers, any_moved }
+        SceneMenuState {
+            has_layers,
+            any_moved,
+        }
     }
 
     /// Run one empty-viewport context menu action.
@@ -61,11 +64,8 @@ impl SceneContext<'_> {
             .iter()
             .all(|entry| entry.transform == Affine3A::IDENTITY)
         {
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("scene-already-origin")),
-            );
+            self.scene_ui.status_message =
+                Some(self.ui.locale.tr(message_id!("scene-already-origin")));
             return;
         }
 
@@ -92,11 +92,8 @@ impl SceneContext<'_> {
         for layer in moved {
             self.document.mark_mesh_edits_unsaved(layer);
         }
-        self.scene_ui.status_message = Some(
-            self.ui
-                .locale
-                .tr(message_id!("scene-positions-reset")),
-        );
+        self.scene_ui.status_message =
+            Some(self.ui.locale.tr(message_id!("scene-positions-reset")));
         ctx.request_repaint();
     }
 }

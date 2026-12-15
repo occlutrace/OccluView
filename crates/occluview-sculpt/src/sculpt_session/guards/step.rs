@@ -107,13 +107,7 @@ impl SculptSession {
         self.step_budget[group as usize] as f64 * MAX_STEP_SHARE_OF_ALTITUDE * dabs.max(1.0)
     }
 
-    fn clamp_step_scaled(
-        &self,
-        group: u32,
-        here: DVec3,
-        proposed: DVec3,
-        dabs: f64,
-    ) -> DVec3 {
+    fn clamp_step_scaled(&self, group: u32, here: DVec3, proposed: DVec3, dabs: f64) -> DVec3 {
         let step = proposed - here;
         let budget = self.step_limit_mm(group, dabs);
         if !budget.is_finite() || budget <= 0.0 {

@@ -1,10 +1,10 @@
+use super::pointer::{restore_divider_ratio, workspace_owns_escape};
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::input::{
     ActivationResult, GestureKind, GestureOwner, InputArbiter, PaneTarget, PointerButtons,
     PressResult, ReleaseResult,
 };
 use crate::app::workspace::layout::WorkspaceLayout;
-use super::pointer::{restore_divider_ratio, workspace_owns_escape};
 
 fn captured_owner(kind: GestureKind) -> GestureOwner {
     let target = PaneTarget {
@@ -93,8 +93,7 @@ fn deferred_activation_reconciles_the_single_visible_pane_after_release() {
     };
     let mut input = InputArbiter::new(first);
     let mut layout = WorkspaceLayout::single(first.pane);
-    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::CameraPan)
-    else {
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::CameraPan) else {
         panic!("the active scene should own the camera gesture");
     };
 
@@ -138,10 +137,10 @@ fn restore_divider_ratio_returns_false_when_owner_is_not_divider_or_ratio_alread
 
 #[test]
 fn shift_f6_cycles_focus_to_the_previous_scene() {
-    use eframe::egui;
     use super::pointer::WorkspaceInputFrame;
     use super::state::SceneSession;
     use crate::app::OccluViewApp;
+    use eframe::egui;
 
     let ctx = egui::Context::default();
     let mut app = OccluViewApp::new_for_tests(ctx.clone());

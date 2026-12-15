@@ -231,8 +231,8 @@ mod tests {
     use eframe::egui::{pos2, vec2, Rect};
 
     use super::{
-        EffectiveLayout, LayoutConstraints, LayoutError, SingleViewReason, WorkspaceLayout,
-        edge_drop_band,
+        edge_drop_band, EffectiveLayout, LayoutConstraints, LayoutError, SingleViewReason,
+        WorkspaceLayout,
     };
     use crate::app::workspace::commands::SplitSide;
     use crate::app::workspace::id::PaneId;
@@ -403,7 +403,10 @@ mod tests {
             panic!("zero width after sanitation still yields the requested split");
         };
         for rect in [left.rect, divider, right.rect] {
-            assert!(rect.left().is_finite() && rect.right().is_finite(), "{rect:?}");
+            assert!(
+                rect.left().is_finite() && rect.right().is_finite(),
+                "{rect:?}"
+            );
             assert!(rect.width() >= 0.0 && rect.height() >= 0.0, "{rect:?}");
         }
         assert_eq!(left.rect.left(), 0.0, "a NaN origin becomes zero");

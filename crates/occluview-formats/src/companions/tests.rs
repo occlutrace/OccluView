@@ -58,10 +58,7 @@ fn obj_file_refuses_unrepresented_used_material_properties() {
 
 #[test]
 fn an_empty_usemtl_clears_the_face_material() {
-    assert_eq!(
-        used_face_material(b"usemtl first\nusemtl\nf 1 2 3\n"),
-        None
-    );
+    assert_eq!(used_face_material(b"usemtl first\nusemtl\nf 1 2 3\n"), None);
 }
 
 #[test]
@@ -74,12 +71,10 @@ fn unnamed_obj_faces_keep_legacy_companions_after_an_unused_material_switch() {
         b"v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\nusemtl unused\n",
     )
     .expect("OBJ");
-    assert!(
-        crate::read_file(&path)
-            .expect("unnamed faces")
-            .texture()
-            .is_some()
-    );
+    assert!(crate::read_file(&path)
+        .expect("unnamed faces")
+        .texture()
+        .is_some());
 }
 
 #[test]
@@ -312,10 +307,9 @@ fn a_seamed_ply_is_split_only_when_its_picture_is_beside_it() {
     assert_eq!(bare.vertices()[0].color, [10, 20, 30, 255], "colour stays");
 
     std::fs::write(directory.join("atlas.png"), textured_png()).expect("the image");
-    let textured =
-        crate::read::read_file_loaded_shaded(&path, crate::MeshShading::Reconstructed)
-            .expect("a scan with its picture opens")
-            .mesh;
+    let textured = crate::read::read_file_loaded_shaded(&path, crate::MeshShading::Reconstructed)
+        .expect("a scan with its picture opens")
+        .mesh;
     assert_eq!(textured.vertices().len(), 5, "the seam copied one vertex");
     assert_eq!(textured.triangle_count(), 2);
     assert!(textured.texture().is_some());
@@ -405,8 +399,7 @@ fn a_mesh_without_coordinates_is_not_given_an_image() {
 fn the_first_library_with_an_image_wins() {
     let directory = temp_dir_for("several");
     std::fs::write(directory.join("atlas.png"), textured_png()).expect("the image");
-    std::fs::write(directory.join("first.mtl"), "newmtl a\nKd 1 1 1\n")
-        .expect("the first library");
+    std::fs::write(directory.join("first.mtl"), "newmtl a\nKd 1 1 1\n").expect("the first library");
     std::fs::write(
         directory.join("second.mtl"),
         "newmtl b\nmap_Kd missing.png\nnewmtl c\nmap_Kd atlas.png\n",
@@ -435,8 +428,11 @@ fn a_non_utf8_material_library_does_not_hide_a_later_image() {
         b"newmtl used\nmap_Kd atlas.png\n\xff\n",
     )
     .expect("bad MTL");
-    std::fs::write(directory.path().join("good.mtl"), "newmtl used\nmap_Kd atlas.png\n")
-        .expect("good MTL");
+    std::fs::write(
+        directory.path().join("good.mtl"),
+        "newmtl used\nmap_Kd atlas.png\n",
+    )
+    .expect("good MTL");
     assert!(
         material_image(
             directory.path(),
@@ -510,8 +506,11 @@ fn a_material_library_is_read_for_the_image_and_nothing_else() {
 fn material_library_lookups_stop_after_the_cap() {
     let directory = tempfile::tempdir().expect("directory");
     std::fs::write(directory.path().join("atlas.png"), textured_png()).expect("image");
-    std::fs::write(directory.path().join("cap.mtl"), "newmtl used\nmap_Kd atlas.png\n")
-        .expect("MTL");
+    std::fs::write(
+        directory.path().join("cap.mtl"),
+        "newmtl used\nmap_Kd atlas.png\n",
+    )
+    .expect("MTL");
     let mut within_cap = String::new();
     for index in 0..MAX_MATERIAL_LIBRARIES - 1 {
         within_cap.push_str(&format!("mtllib missing{index}.mtl\n"));
@@ -585,7 +584,9 @@ fn a_material_library_symlinked_outside_the_mesh_folder_is_ignored() {
     std::os::unix::fs::symlink(&secret, mesh.join("scan.mtl")).expect("link");
     let obj = b"mtllib scan.mtl\nusemtl scan\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
     assert!(
-        material_image(&mesh, obj).expect("material lookup").is_none(),
+        material_image(&mesh, obj)
+            .expect("material lookup")
+            .is_none(),
         "a library symlinked outside the mesh folder must not be read"
     );
 }

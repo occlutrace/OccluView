@@ -3,8 +3,8 @@ use std::path::Path;
 use glam::Vec3;
 use occluview_core::Mesh;
 use occluview_formats::dispatch::{
-    FileBytes, LoadedMesh, OpenedFileBytes, dispatch_by_kind_loaded,
-    dispatch_file_bytes_loaded_shaded_with_companions, read_opened_file_bytes_with_limit,
+    dispatch_by_kind_loaded, dispatch_file_bytes_loaded_shaded_with_companions,
+    read_opened_file_bytes_with_limit, FileBytes, LoadedMesh, OpenedFileBytes,
 };
 use occluview_formats::{FormatError, FormatKind, MeshShading};
 
@@ -14,7 +14,7 @@ use crate::thumbnail_format::infer_thumbnail_format;
 use crate::ThumbnailError;
 
 use super::limits::{file_too_large_error, input_too_large_error};
-use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, cache};
+use super::{cache, MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
 
 const THUMBNAIL_SHADING: MeshShading = MeshShading::AsWritten;
 
@@ -51,7 +51,9 @@ pub(super) fn load_thumbnail_mesh_from_file(
     metadata: cache::ThumbnailFileMetadata,
 ) -> Result<Mesh, ThumbnailError> {
     if metadata.byte_len > MAX_THUMBNAIL_FILE_BYTES as u64 {
-        return Err(file_too_large_error(usize::try_from(metadata.byte_len).unwrap_or(usize::MAX)));
+        return Err(file_too_large_error(
+            usize::try_from(metadata.byte_len).unwrap_or(usize::MAX),
+        ));
     }
     let source = read_opened_file_bytes_with_limit(path, MAX_THUMBNAIL_FILE_BYTES as u64)?;
     let file_bytes = source.file_bytes();

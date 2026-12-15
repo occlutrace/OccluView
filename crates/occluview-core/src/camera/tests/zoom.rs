@@ -226,11 +226,8 @@ fn zoom_at_screen_point_reports_no_change_at_the_zoom_limit() {
     };
     let target_before = camera.target;
 
-    let changed = camera.zoom_at_screen_point(
-        0.5,
-        Vec2::new(620.0, 180.0),
-        Vec2::new(800.0, 600.0),
-    );
+    let changed =
+        camera.zoom_at_screen_point(0.5, Vec2::new(620.0, 180.0), Vec2::new(800.0, 600.0));
 
     assert!(!changed);
     assert_eq!(camera.target, target_before);

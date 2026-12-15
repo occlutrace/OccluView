@@ -21,17 +21,17 @@ mod registry;
 #[cfg(test)]
 mod test_support;
 
+use windows::core::{HRESULT, HSTRING};
 use windows::Win32::Foundation::{E_FAIL, S_OK};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
-use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
-use windows::core::{HRESULT, HSTRING};
+use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 
 use associations::{
-    LEGACY_OCCLUVIEW_PROGID, register_extension, register_extension_fallback, register_open_with,
+    register_extension, register_extension_fallback, register_open_with,
     register_preview_extension, register_progid, register_system_extension,
     register_system_preview_extension, unregister_extension, unregister_extension_fallback,
     unregister_open_with, unregister_preview_extension, unregister_progid,
-    unregister_system_extension, unregister_system_preview_extension,
+    unregister_system_extension, unregister_system_preview_extension, LEGACY_OCCLUVIEW_PROGID,
 };
 use clsid::{
     register_approved_shell_extension, register_clsid, register_preview_handler_clsid,
@@ -41,8 +41,8 @@ use clsid::{
 use paths::app_exe_path;
 use registry::delete_tree;
 
-use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID, own_unpinned_dll_module};
-use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
+use crate::com::{own_unpinned_dll_module, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
+use crate::{owns_extension, APP_EXE_NAME, SUPPORTED_EXTENSIONS};
 
 /// Register the shell DLL; returns `E_FAIL` if any write fails.
 #[no_mangle]

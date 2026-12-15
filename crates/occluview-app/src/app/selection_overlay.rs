@@ -59,10 +59,7 @@ pub(super) fn selection_overlay_for_scene(
 
 /// Build one overlay from `(layer, selection)` pairs, dropping hidden layers
 /// and selections whose triangle count does not match the mesh.
-fn overlay_scene_for_selections<I>(
-    scene: &Scene,
-    selections: I,
-) -> Option<SelectionOverlayScene>
+fn overlay_scene_for_selections<I>(scene: &Scene, selections: I) -> Option<SelectionOverlayScene>
 where
     I: IntoIterator<Item = (SceneMeshId, FaceSelection)>,
 {
@@ -133,7 +130,10 @@ fn selection_overlay_vertex(vertex: Vertex) -> Vertex {
 
 #[cfg(test)]
 mod tests {
-    #![expect(clippy::float_cmp, reason = "fixture positions and model matrices are exact values")]
+    #![expect(
+        clippy::float_cmp,
+        reason = "fixture positions and model matrices are exact values"
+    )]
 
     use super::*;
     use glam::{Affine3A, Vec3};
@@ -254,10 +254,8 @@ mod tests {
         let scene = two_triangle_scene();
         let layer_id = scene.meshes()[0].id();
 
-        let overlay = overlay_scene_for_selections(
-            &scene,
-            [(layer_id, FaceSelection::new(vec![true]))],
-        );
+        let overlay =
+            overlay_scene_for_selections(&scene, [(layer_id, FaceSelection::new(vec![true]))]);
 
         assert!(overlay.is_none());
     }

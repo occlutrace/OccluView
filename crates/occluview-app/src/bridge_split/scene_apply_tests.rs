@@ -2,9 +2,9 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh, UnitInterpretation, Vertex};
 use occluview_mesh_edit::{BridgeSplitReport, CoreBridgeSplitResult};
 
-use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController, StructuralHistoryStep};
 use super::scene_apply::{BridgeSplitSceneApplyError, BridgeSplitSceneResult};
 use super::{apply_preview_to_scene, BridgeSplitTarget};
+use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController, StructuralHistoryStep};
 
 fn mesh(name: &str, z: f32) -> Option<Mesh> {
     Mesh::new(
@@ -77,7 +77,10 @@ fn scene_apply_replaces_source_and_inserts_presentation_matched_part_b() {
     for part in [part_a, part_b] {
         assert_eq!(part.import_units(), source.import_units());
         assert_eq!(part.import_bbox(), source.import_bbox());
-        assert_eq!(part.export_source_layer_id(), source.export_source_layer_id());
+        assert_eq!(
+            part.export_source_layer_id(),
+            source.export_source_layer_id()
+        );
         assert_eq!(part.transform, source.transform);
         assert!(part
             .tint
@@ -309,12 +312,10 @@ fn scene_apply_drops_a_target_layer_overlay_that_indexes_old_vertices() {
         panic!("missing preview fixture");
     };
     let mut scene = Scene::new();
-    let index = scene.add(
-        SceneMesh::new(bridge).with_overlay(
-            OverlayKind::Paint,
-            Some(std::sync::Arc::new(vec![[1u8, 2, 3, 255]; 3])),
-        ),
-    );
+    let index = scene.add(SceneMesh::new(bridge).with_overlay(
+        OverlayKind::Paint,
+        Some(std::sync::Arc::new(vec![[1u8, 2, 3, 255]; 3])),
+    ));
     let target = BridgeSplitTarget::capture(&scene.meshes()[index]);
 
     let Ok(applied) = apply_preview_to_scene(&scene, target, &result) else {

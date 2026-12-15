@@ -325,8 +325,16 @@ fn a_maximum_declared_length_reports_overcap_with_the_clamped_length() {
         },
     );
 
-    assert_eq!(result, StreamRead::OverCap { byte_len: usize::MAX });
-    assert!(!called, "an oversize declaration should fail before any read");
+    assert_eq!(
+        result,
+        StreamRead::OverCap {
+            byte_len: usize::MAX
+        }
+    );
+    assert!(
+        !called,
+        "an oversize declaration should fail before any read"
+    );
 }
 
 #[test]

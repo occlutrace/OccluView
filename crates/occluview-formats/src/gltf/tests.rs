@@ -4,9 +4,9 @@ mod admission;
 mod fixtures;
 
 use fixtures::{
-    assert_vec3_close, assert_whitelist_rejection, chain_glb, edited_triangle_glb, one_triangle_glb,
-    solid_raster, textured_quad_glb, textured_triangle_glb, transformed_triangle_glb,
-    two_primitive_glb_with_index,
+    assert_vec3_close, assert_whitelist_rejection, chain_glb, edited_triangle_glb,
+    one_triangle_glb, solid_raster, textured_quad_glb, textured_triangle_glb,
+    transformed_triangle_glb, two_primitive_glb_with_index,
 };
 
 #[test]
@@ -244,7 +244,13 @@ fn reads_minimal_triangle() {
 fn rejects_non_glb() {
     let error = read(b"not gltf").expect_err("bytes without the glTF magic are refused");
     assert!(
-        matches!(error, FormatError::BadSignature { format: "glTF", offset: 0 }),
+        matches!(
+            error,
+            FormatError::BadSignature {
+                format: "glTF",
+                offset: 0
+            }
+        ),
         "{error}"
     );
 }
@@ -254,7 +260,10 @@ fn rejects_unsupported_primitive_mode() {
     let bytes = edited_triangle_glb(|doc| {
         let primitive = &mut doc["meshes"][0]["primitives"][0];
         primitive["mode"] = serde_json::json!(6);
-        primitive.as_object_mut().expect("primitive").remove("indices");
+        primitive
+            .as_object_mut()
+            .expect("primitive")
+            .remove("indices");
     });
     let err = read(&bytes).unwrap_err();
     assert!(matches!(err, FormatError::Malformed { .. }));
@@ -269,7 +278,10 @@ fn explicit_triangles_mode_is_accepted() {
     let bytes = edited_triangle_glb(|doc| {
         let primitive = &mut doc["meshes"][0]["primitives"][0];
         primitive["mode"] = serde_json::json!(4);
-        primitive.as_object_mut().expect("primitive").remove("indices");
+        primitive
+            .as_object_mut()
+            .expect("primitive")
+            .remove("indices");
     });
     let mesh = read(&bytes).expect("mode 4 is triangles");
     assert_eq!(mesh.triangle_count(), 1);
@@ -614,4 +626,3 @@ fn a_scene_index_out_of_range_is_refused() {
     let error = read(&bytes).expect_err("scene index 1 does not exist");
     assert!(format!("{error}").contains("scene out of range"), "{error}");
 }
-

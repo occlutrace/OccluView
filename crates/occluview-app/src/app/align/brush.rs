@@ -2,24 +2,21 @@
 
 use glam::DVec3;
 
-use occluview_align::{EXCLUDED, MaskEdit, Rigid};
+use occluview_align::{MaskEdit, Rigid, EXCLUDED};
 use occluview_core::{SceneMesh, SceneMeshId, Vertex};
 
+use super::{layer_of, mask_identity};
 use crate::align::brush::AlignBrush;
 use crate::align::drag::mm_per_pixel;
 use crate::align::markings::{
-    AlignSide, AutomaticKeep, MARKED_OUT_COLOR, MarkedMesh, MaskCommand, MaskCommandOutcome,
+    AlignSide, AutomaticKeep, MarkedMesh, MaskCommand, MaskCommandOutcome, MARKED_OUT_COLOR,
 };
 use crate::align::state::AlignOverlay;
 use crate::app::SceneContext;
 use crate::i18n::message_id;
 use crate::viewer::pick_layer_hit;
-use super::{layer_of, mask_identity};
 
-fn resize_align_brush_from_wheel(
-    brush: &mut AlignBrush,
-    ctx: &egui::Context,
-) -> bool {
+fn resize_align_brush_from_wheel(brush: &mut AlignBrush, ctx: &egui::Context) -> bool {
     // Shifted wheels arrive as horizontal scroll on some platforms.
     let raw = crate::app::wheel_input::raw_wheel_delta(ctx);
     let scroll = if raw.y.abs() >= raw.x.abs() {
@@ -103,8 +100,7 @@ impl SceneContext<'_> {
                 .filter_map(|side| self.side_layer(*side).map(|layer| (*side, layer)))
                 .collect();
             if named.is_empty() {
-                self.tools.align.status =
-                    Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
+                self.tools.align.status = Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
                 return true;
             }
             for (side, layer_id) in named {
@@ -205,10 +201,7 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, viewport_rect, pointer) {
             return;
         }
-        let mm_per_pixel = mm_per_pixel(
-            camera.orthographic_height,
-            viewport_rect.height(),
-        );
+        let mm_per_pixel = mm_per_pixel(camera.orthographic_height, viewport_rect.height());
         let radius_px = self.tools.align.brush.radius_mm() / mm_per_pixel;
         if !radius_px.is_finite() || radius_px < 2.0 {
             return;
@@ -260,10 +253,7 @@ impl SceneContext<'_> {
                 .iter()
                 .any(|(_, outcome)| outcome.marked == 0 && outcome.vertex_count > 0);
         if emptied {
-            let reason = self
-                .ui
-                .locale
-                .tr(message_id!("align-mask-automatic-empty"));
+            let reason = self.ui.locale.tr(message_id!("align-mask-automatic-empty"));
             self.tools.align.status = Some(reason.clone());
             self.forget_align_fit(&reason);
             return;
@@ -283,14 +273,8 @@ impl SceneContext<'_> {
         };
         let name = self.align_roles().map_or_else(
             || match side {
-                AlignSide::Moving => self
-                    .ui
-                    .locale
-                    .tr(message_id!("align-brush-moving")),
-                AlignSide::Fixed => self
-                    .ui
-                    .locale
-                    .tr(message_id!("align-brush-fixed")),
+                AlignSide::Moving => self.ui.locale.tr(message_id!("align-brush-moving")),
+                AlignSide::Fixed => self.ui.locale.tr(message_id!("align-brush-fixed")),
             },
             |roles| roles.side_name(*side),
         );
@@ -377,8 +361,7 @@ impl SceneContext<'_> {
             }
         }
         if !reached {
-            self.tools.align.status =
-                Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
         }
     }
 
@@ -387,7 +370,12 @@ impl SceneContext<'_> {
             .scene
             .as_ref()
             .and_then(|scene| layer_of(scene, layer))
-            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)))
+            .is_some_and(|entry| {
+                self.tools
+                    .align
+                    .markings
+                    .has_marks(side, mask_identity(entry))
+            })
     }
 
     fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
@@ -424,7 +412,11 @@ impl SceneContext<'_> {
     ) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.clone()?;
         let entry = layer_of(&scene, layer)?;
-        let mask = self.tools.align.markings.mask_for(side, mask_identity(entry))?;
+        let mask = self
+            .tools
+            .align
+            .markings
+            .mask_for(side, mask_identity(entry))?;
         let vertices = entry.mesh.vertices();
         Some(
             touched
@@ -439,7 +431,11 @@ impl SceneContext<'_> {
         let entry = layer_of(scene, layer)?;
         let vertices = entry.mesh.vertices();
         let count = vertices.len();
-        let mask = self.tools.align.markings.mask_for(side, mask_identity(entry));
+        let mask = self
+            .tools
+            .align
+            .markings
+            .mask_for(side, mask_identity(entry));
         let mask = mask.as_ref().map(|mask| mask.as_slice());
         Some(
             (0..count)
@@ -449,11 +445,7 @@ impl SceneContext<'_> {
     }
 }
 
-fn region_color(
-    vertices: &[Vertex],
-    mask: Option<&[u8]>,
-    vertex: usize,
-) -> [u8; 4] {
+fn region_color(vertices: &[Vertex], mask: Option<&[u8]>, vertex: usize) -> [u8; 4] {
     if mask.and_then(|mask| mask.get(vertex).copied()) == Some(EXCLUDED) {
         return MARKED_OUT_COLOR;
     }

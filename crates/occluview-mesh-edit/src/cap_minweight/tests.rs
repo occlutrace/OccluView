@@ -78,8 +78,8 @@ fn the_cover_goes_round_a_triangle_the_surface_already_has() {
     wanted.sort_unstable();
 
     let taken = TakenTriangles::from([wanted]);
-    let round = min_weight_triangulation_hierarchical(&SPIKED_RIM, &[], &taken)
-        .expect("a cover exists");
+    let round =
+        min_weight_triangulation_hierarchical(&SPIKED_RIM, &[], &taken).expect("a cover exists");
     assert_eq!(round.len(), SPIKED_RIM.len() - 2);
     assert!(
         !contains_triangle(&round, wanted),
@@ -136,9 +136,9 @@ fn hierarchical_membrane_is_deterministic() {
             Vec3::new(10.0 * a.cos(), 10.0 * a.sin(), (a * 6.0).sin())
         })
         .collect();
-    let a = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
-        .expect("cap a");
-    let b = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
-        .expect("cap b");
+    let a =
+        min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap a");
+    let b =
+        min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap b");
     assert_eq!(a, b, "the membrane triangulation must be deterministic");
 }

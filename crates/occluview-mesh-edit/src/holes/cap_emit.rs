@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use glam::Vec3;
 
-use crate::cap_fair::{Continuity, RimSupport, shape_cap};
+use crate::cap_fair::{shape_cap, Continuity, RimSupport};
 use crate::cap_guard::{
     candidate_pierces, cap_duplicates_surface, piercing_cap_triangles, CapCandidate,
 };
@@ -37,10 +37,7 @@ pub(super) struct Caps {
     pub(super) vertices: Vec<EditVertex>,
 }
 
-fn push_cap_index(
-    new_indices: &mut Vec<u32>,
-    global: usize,
-) -> Result<(), MeshEditError> {
+fn push_cap_index(new_indices: &mut Vec<u32>, global: usize) -> Result<(), MeshEditError> {
     new_indices.push(
         u32::try_from(global).map_err(|_| MeshEditError::MalformedMesh {
             reason: "boundary loop vertex index exceeds u32::MAX".to_string(),
@@ -262,7 +259,13 @@ fn settle_cap(
         }
 
         let relaxed: Vec<usize> = (0..interior.len()).filter(|&at| gave_way[at]).collect();
-        relax_positions(&rim.positions, &neighbours, rim_len, &relaxed, &mut interior);
+        relax_positions(
+            &rim.positions,
+            &neighbours,
+            rim_len,
+            &relaxed,
+            &mut interior,
+        );
     }
     None
 }

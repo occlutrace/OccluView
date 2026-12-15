@@ -47,8 +47,8 @@ fn empty_surface_rays_return_no_hit_without_overflow() {
 fn spilled_broad_triangle_obeys_near_far_and_clip_constraints() {
     let mut session = SculptSession::new(
         vec![
-            0.0, 0.0, 0.0, 20_000.0, 0.0, 0.0, 0.0, 20_000.0, 0.0,
-            0.0, 0.0, 100.0, 1.0, 0.0, 100.0, 0.0, 1.0, 100.0,
+            0.0, 0.0, 0.0, 20_000.0, 0.0, 0.0, 0.0, 20_000.0, 0.0, 0.0, 0.0, 100.0, 1.0, 0.0,
+            100.0, 0.0, 1.0, 100.0,
         ],
         vec![0, 1, 2, 3, 4, 5],
     )
@@ -102,8 +102,8 @@ fn spilled_broad_triangle_obeys_near_far_and_clip_constraints() {
 fn dda_cutover_exactly_checks_unvisited_regular_faces() {
     let mut session = SculptSession::new(
         vec![
-            0.0, -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0,
-            1_000.0, -1.0, -1.0, 1_000.0, 1.0, -1.0, 1_000.0, 0.0, 1.0,
+            0.0, -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 1_000.0, -1.0, -1.0, 1_000.0, 1.0,
+            -1.0, 1_000.0, 0.0, 1.0,
         ],
         vec![0, 1, 2, 3, 4, 5],
     )
@@ -121,8 +121,8 @@ fn dda_cutover_exactly_checks_unvisited_regular_faces() {
 fn opposite_normal_coincident_faces_choose_the_lower_triangle_id() {
     let mut session = SculptSession::new(
         vec![
-            -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 0.0,
-            -1.0, -1.0, 0.0, 0.0, 1.0, 0.0, 1.0, -1.0, 0.0,
+            -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 0.0, -1.0, -1.0, 0.0, 0.0, 1.0, 0.0, 1.0,
+            -1.0, 0.0,
         ],
         vec![0, 1, 2, 3, 4, 5],
     )
@@ -135,7 +135,10 @@ fn opposite_normal_coincident_faces_choose_the_lower_triangle_id() {
         .expect("the coincident faces are hit");
 
     assert_eq!(session.hit_triangle, Some(0));
-    assert!(normal.z > 0.9, "lower-id face normal should win: {normal:?}");
+    assert!(
+        normal.z > 0.9,
+        "lower-id face normal should win: {normal:?}"
+    );
 }
 
 #[test]
@@ -151,7 +154,9 @@ fn raycast_visible_rejects_invalid_constraints() {
         far: 1.0,
         clip_planes: &[],
     };
-    assert!(session.raycast_visible(origin, direction, inverted).is_none());
+    assert!(session
+        .raycast_visible(origin, direction, inverted)
+        .is_none());
     assert_eq!(
         session.hit_triangle, None,
         "an invalid interval must clear the recorded face"
@@ -297,5 +302,8 @@ fn a_back_facing_face_is_hit_with_its_winding_normal() {
         .raycast(DVec3::new(0.2, 0.2, 1.0), -DVec3::Z)
         .expect("a back-facing triangle is visible to raycast");
     assert!((hit - DVec3::new(0.2, 0.2, 0.0)).length() < 1e-9);
-    assert!(normal.z < -0.99, "the winding normal must face -Z: {normal:?}");
+    assert!(
+        normal.z < -0.99,
+        "the winding normal must face -Z: {normal:?}"
+    );
 }

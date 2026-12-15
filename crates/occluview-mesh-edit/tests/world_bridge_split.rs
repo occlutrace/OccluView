@@ -165,7 +165,11 @@ fn world_adapter_keeps_multiple_closed_components_in_one_logical_part() {
         Ok(1)
     );
     assert!(result.part_b.has_vertex_colors());
-    assert!(result.part_b.vertices().iter().any(|vertex| vertex.color == [180, 160, 120, 255]));
+    assert!(result
+        .part_b
+        .vertices()
+        .iter()
+        .any(|vertex| vertex.color == [180, 160, 120, 255]));
 }
 
 #[test]
@@ -421,15 +425,12 @@ fn prepared_source_is_reusable_for_a_second_placement() {
         request(Vec3::ZERO, Vec3::X),
     )
     .expect("first placement");
-    let transform = Affine3A::from_rotation_translation(
-        Quat::from_rotation_z(0.4),
-        Vec3::new(3.0, -2.0, 1.0),
-    );
+    let transform =
+        Affine3A::from_rotation_translation(Quat::from_rotation_z(0.4), Vec3::new(3.0, -2.0, 1.0));
     let center = transform.transform_point3(Vec3::ZERO);
     let normal = transform.transform_vector3(Vec3::X).normalize();
-    let second =
-        bridge_split_prepared_mesh_in_world(&prepared, transform, request(center, normal))
-            .expect("second placement");
+    let second = bridge_split_prepared_mesh_in_world(&prepared, transform, request(center, normal))
+        .expect("second placement");
 
     assert!(first.report.parts_closed);
     assert!(second.report.parts_closed);

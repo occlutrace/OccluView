@@ -160,7 +160,8 @@ impl SculptSession {
             }
         }
         self.compute_normal_face_data();
-        self.normal_face_slots.resize(self.tris.len() / 3, NO_FACE_SLOT);
+        self.normal_face_slots
+            .resize(self.tris.len() / 3, NO_FACE_SLOT);
         for (slot, &triangle) in self.normal_triangles.iter().enumerate() {
             self.normal_face_slots[triangle as usize] = slot as u32;
         }

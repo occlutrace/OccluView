@@ -13,22 +13,22 @@ use crate::texture::white_base;
 
 mod adapter;
 mod deadline;
-mod readback;
 mod prepared_scene;
+mod readback;
 mod scene_render;
 mod scene_types;
 mod single_mesh;
 mod targets;
 
-pub use adapter::{AdapterPolicy, AdapterResult};
 pub(crate) use adapter::adapter_result_for_device_type;
+pub use adapter::{AdapterPolicy, AdapterResult};
 pub use deadline::RenderDeadline;
 pub use prepared_scene::PreparedScene;
 pub use scene_types::{
-    ClippedMeshRequest, ContactPaintSource, CutMeshRequest,
-    PreparedSceneClipRequest, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate,
-    PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry,
-    SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
+    ClippedMeshRequest, ContactPaintSource, CutMeshRequest, PreparedSceneClipRequest,
+    PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportClipRequest,
+    PreparedViewportRequest, SceneDrawEntry, SculptSurfaceFeedbackRequest, ThumbnailSpec,
+    ViewportSpec,
 };
 
 /// Render-to-texture context with cached bind groups.

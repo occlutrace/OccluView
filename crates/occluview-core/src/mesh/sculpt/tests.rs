@@ -84,7 +84,9 @@ fn sculpted_geometry_rejects_malformed_indices() {
     assert!(mesh
         .with_sculpted_geometry(vertices.clone(), vec![0, 1])
         .is_none());
-    assert!(mesh.with_sculpted_geometry(vertices, vec![0, 1, 3]).is_none());
+    assert!(mesh
+        .with_sculpted_geometry(vertices, vec![0, 1, 3])
+        .is_none());
 }
 
 #[test]

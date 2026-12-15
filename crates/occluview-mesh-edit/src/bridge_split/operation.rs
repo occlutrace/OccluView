@@ -1,12 +1,10 @@
 use glam::DVec3;
 
-use super::cap::{
-    cap_open_part_with_provenance, cap_surface_part_best_effort_with_provenance,
-};
+use super::cap::{cap_open_part_with_provenance, cap_surface_part_best_effort_with_provenance};
 use super::clip::{clip_bridge_open, clip_bridge_surface_open};
 use super::lineage::ClipProvenance;
 use super::validate::{
-    validate_separation, validate_output, validate_vertex_attributes,
+    validate_output, validate_separation, validate_vertex_attributes,
     validate_vertex_positions_and_uvs,
 };
 use super::{BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};
@@ -23,20 +21,18 @@ pub fn split_bridge(
     let prepared = clone_with_rebuilt_normals(mesh)?;
     let open = clip_bridge_open(&prepared, request)?;
     let normal = request.normal.as_dvec3().normalize();
-    let (positive_mesh, positive_loop_count) =
-        cap_open_part_with_provenance(
-            open.part_a,
-            &open.part_a_cut_edges,
-            &open.part_a_provenance,
-            -normal,
-        )?;
-    let (negative_mesh, negative_loop_count) =
-        cap_open_part_with_provenance(
-            open.part_b,
-            &open.part_b_cut_edges,
-            &open.part_b_provenance,
-            normal,
-        )?;
+    let (positive_mesh, positive_loop_count) = cap_open_part_with_provenance(
+        open.part_a,
+        &open.part_a_cut_edges,
+        &open.part_a_provenance,
+        -normal,
+    )?;
+    let (negative_mesh, negative_loop_count) = cap_open_part_with_provenance(
+        open.part_b,
+        &open.part_b_cut_edges,
+        &open.part_b_provenance,
+        normal,
+    )?;
 
     validate_output("Part A", &positive_mesh)?;
     validate_output("Part B", &negative_mesh)?;
@@ -95,9 +91,7 @@ pub fn split_bridge_surface(
     })
 }
 
-fn clone_with_rebuilt_normals(
-    mesh: &MeshEditBuffers,
-) -> Result<MeshEditBuffers, BridgeSplitError> {
+fn clone_with_rebuilt_normals(mesh: &MeshEditBuffers) -> Result<MeshEditBuffers, BridgeSplitError> {
     validate_vertex_positions_and_uvs(mesh)?;
     let mut prepared = mesh.clone();
     recompute_all_normals(&mut prepared.vertices, &prepared.indices)?;

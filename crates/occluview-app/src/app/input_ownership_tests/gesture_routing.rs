@@ -447,11 +447,7 @@ fn modified_wheel_does_not_change_brush_settings_during_a_stroke() {
         SculptToolKind::AddRemove.default_strength()
     );
     assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            workspace::id::SceneKey::INITIAL,
-            SculptTip::Ball
-        ),
+        overlay::sculpt_radius_mm(&ctx, workspace::id::SceneKey::INITIAL, SculptTip::Ball),
         SculptTip::Ball.default_radius_mm()
     );
 }

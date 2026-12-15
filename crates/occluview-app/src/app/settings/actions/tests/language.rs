@@ -22,8 +22,7 @@ fn language_selector_opens_inside_settings_and_keeps_parent_open() -> anyhow::Re
     let initial = run_tall_toolbar_frame(&ctx, Vec::new())?;
     let _ = click_tall_screen(&ctx, initial.settings_trigger.center())?;
     let visible = run_tall_toolbar_frame(&ctx, Vec::new())?;
-    let selector =
-        text_center_containing(&visible.output, &["Language", "System language"])?;
+    let selector = text_center_containing(&visible.output, &["Language", "System language"])?;
 
     let _opened = click_tall_screen(&ctx, selector)?;
     assert!(egui::Popup::is_id_open(&ctx, settings_popup_id()));
@@ -48,16 +47,17 @@ fn system_language_item_reapplies_even_when_already_selected() -> anyhow::Result
     let initial = run_tall_toolbar_frame(&ctx, Vec::new())?;
     let _ = click_tall_screen(&ctx, initial.settings_trigger.center())?;
     let visible = run_tall_toolbar_frame(&ctx, Vec::new())?;
-    let selector =
-        text_center_containing(&visible.output, &["Language", "System language"])?;
+    let selector = text_center_containing(&visible.output, &["Language", "System language"])?;
 
     let _ = click_tall_screen(&ctx, selector)?;
     let expanded = run_tall_toolbar_frame(&ctx, Vec::new())?;
-    let system =
-        text_center_containing(&expanded.output, &["System language", "English"])?;
+    let system = text_center_containing(&expanded.output, &["System language", "English"])?;
     let selected = click_tall_screen(&ctx, system)?;
 
-    assert_eq!(selected.settings_action, Some(SettingsAction::UseSystemLanguage));
+    assert_eq!(
+        selected.settings_action,
+        Some(SettingsAction::UseSystemLanguage)
+    );
     assert!(egui::Popup::is_id_open(&ctx, settings_popup_id()));
     Ok(())
 }
@@ -73,8 +73,7 @@ fn language_selector_keeps_its_open_state_across_a_catalog_switch() -> anyhow::R
     let initial = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &english)?;
     let _ = click_tall_screen_with_locale(&ctx, &english, initial.settings_trigger.center())?;
     let visible = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &english)?;
-    let selector =
-        text_center_containing(&visible.output, &["Language", "System language"])?;
+    let selector = text_center_containing(&visible.output, &["Language", "System language"])?;
     let _ = click_tall_screen_with_locale(&ctx, &english, selector)?;
 
     let localized = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &russian)?;
@@ -96,8 +95,7 @@ fn system_language_fallback_is_visible_for_an_unavailable_system_catalog() -> an
     let initial = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
     let _ = click_tall_screen_with_locale(&ctx, &manager, initial.settings_trigger.center())?;
     let visible = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
-    let selector =
-        text_center_containing(&visible.output, &["Language", "System language"])?;
+    let selector = text_center_containing(&visible.output, &["Language", "System language"])?;
     let _ = click_tall_screen_with_locale(&ctx, &manager, selector)?;
     let expanded = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
 

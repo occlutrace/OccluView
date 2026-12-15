@@ -3,8 +3,8 @@ use std::str;
 use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{Mesh, MeshTexture, Vertex};
 
-use crate::write::{MeshWriteFormat, MeshWriteWarning};
 use super::*;
+use crate::write::{MeshWriteFormat, MeshWriteWarning};
 
 fn sample_triangle_mesh() -> Mesh {
     let mut mesh = Mesh::new(
@@ -154,8 +154,8 @@ fn obj_round_trip_preserves_small_positions_normals_and_uvs() {
                 MeshWriteOptions::default(),
             )
             .expect("write OBJ");
-            let restored = crate::obj::read_shaded(&bytes, crate::MeshShading::AsWritten)
-                .expect("read OBJ");
+            let restored =
+                crate::obj::read_shaded(&bytes, crate::MeshShading::AsWritten).expect("read OBJ");
             assert_eq!(restored.kind(), mesh.kind());
             assert_eq!(restored.indices(), mesh.indices());
             for (actual, expected) in restored.vertices().iter().zip(mesh.vertices()) {
@@ -254,7 +254,10 @@ fn obj_omits_normals_and_coordinates_when_the_options_exclude_them() {
     let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
         .expect("write obj");
     let text = str::from_utf8(&bytes).expect("obj text");
-    assert!(text.contains("f 1 2 3"), "faces reference positions only:\n{text}");
+    assert!(
+        text.contains("f 1 2 3"),
+        "faces reference positions only:\n{text}"
+    );
     assert!(!text.contains("vn "), "no normals are written:\n{text}");
     assert!(!text.contains("vt "), "no coordinates are written:\n{text}");
     assert!(
@@ -306,9 +309,15 @@ fn obj_reports_vertex_alpha_it_cannot_write() {
     )
     .expect("write obj");
 
-    assert_eq!(written.warnings, vec![MeshWriteWarning::VertexAlphaNotWritten]);
+    assert_eq!(
+        written.warnings,
+        vec![MeshWriteWarning::VertexAlphaNotWritten]
+    );
     let text = str::from_utf8(&bytes).expect("obj text");
-    assert!(text.contains("v 0 0 0 10 20 30\n"), "only RGB is written:\n{text}");
+    assert!(
+        text.contains("v 0 0 0 10 20 30\n"),
+        "only RGB is written:\n{text}"
+    );
 }
 
 #[test]
@@ -324,10 +333,19 @@ fn obj_omits_vertex_colors_when_the_options_exclude_them() {
     let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
         .expect("write obj");
 
-    assert_eq!(written.warnings, vec![MeshWriteWarning::VertexColorsNotWritten]);
+    assert_eq!(
+        written.warnings,
+        vec![MeshWriteWarning::VertexColorsNotWritten]
+    );
     let text = str::from_utf8(&bytes).expect("obj text");
-    assert!(text.contains("v 0 0 0\n"), "vertices carry positions only:\n{text}");
-    assert!(!text.contains("210 180 120"), "the excluded colors are not written:\n{text}");
+    assert!(
+        text.contains("v 0 0 0\n"),
+        "vertices carry positions only:\n{text}"
+    );
+    assert!(
+        !text.contains("210 180 120"),
+        "the excluded colors are not written:\n{text}"
+    );
 }
 
 #[test]
@@ -342,10 +360,22 @@ fn obj_with_the_texture_option_off_keeps_stored_colors_and_coordinates() {
     let written = crate::write::write_mesh(&mut bytes, &mesh, MeshWriteFormat::Obj, options)
         .expect("write obj");
 
-    assert_eq!(written.warnings, vec![MeshWriteWarning::TextureImageNotWritten]);
+    assert_eq!(
+        written.warnings,
+        vec![MeshWriteWarning::TextureImageNotWritten]
+    );
     let text = str::from_utf8(&bytes).expect("obj text");
-    assert!(text.contains("v 0 0 0 210 180 120"), "the stored color is kept:\n{text}");
-    assert!(!text.contains("255 255 255"), "the atlas is not baked:\n{text}");
+    assert!(
+        text.contains("v 0 0 0 210 180 120"),
+        "the stored color is kept:\n{text}"
+    );
+    assert!(
+        !text.contains("255 255 255"),
+        "the atlas is not baked:\n{text}"
+    );
     assert!(text.contains("vt 0 1"), "coordinates are written:\n{text}");
-    assert!(text.contains("f 1/1/1 2/2/2 3/3/3"), "faces reference both:\n{text}");
+    assert!(
+        text.contains("f 1/1/1 2/2/2 3/3/3"),
+        "faces reference both:\n{text}"
+    );
 }

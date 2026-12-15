@@ -72,8 +72,7 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
     let before = scene.meshes()[0].mesh.triangle_count();
 
-    let no_selection =
-        apply_layer_mesh_edit(&mut scene, request, None);
+    let no_selection = apply_layer_mesh_edit(&mut scene, request, None);
     assert!(no_selection.is_ok());
     let Ok((no_selection_apply, no_selection_report)) = no_selection else {
         panic!("required test setup or expected result was missing");
@@ -86,11 +85,7 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), before);
 
     let selection = bottom_rim_selection();
-    let selected = apply_layer_mesh_edit(
-        &mut scene,
-        request,
-        Some(&selection),
-    );
+    let selected = apply_layer_mesh_edit(&mut scene, request, Some(&selection));
     assert!(selected.is_ok());
     let Ok((selected_apply, selected_report)) = selected else {
         panic!("required test setup or expected result was missing");
@@ -136,7 +131,9 @@ fn mesh_editor_close_holes_requires_face_selection() {
         LayerContextAction::CloseHoles,
     );
     assert!(result.is_ok(), "mesh-editor close holes failed: {result:?}");
-    let Ok(apply) = result else { panic!("close holes must return an outcome"); };
+    let Ok(apply) = result else {
+        panic!("close holes must return an outcome");
+    };
 
     assert!(
         !apply.apply.scene_changed,
@@ -185,7 +182,9 @@ fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
         LayerContextAction::CloseHoles,
     );
     assert!(result.is_ok(), "mesh-editor close holes failed: {result:?}");
-    let Ok(apply) = result else { panic!("close holes must return an outcome"); };
+    let Ok(apply) = result else {
+        panic!("close holes must return an outcome");
+    };
 
     assert!(apply.apply.scene_changed);
     assert!(scene.meshes()[0].mesh.triangle_count() > visible_before);
@@ -223,11 +222,7 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
         scene.add(SceneMesh::new(mesh));
         let request = request(&scene, 0, LayerContextAction::CloseHoles);
         let selection = FaceSelection::new(vec![true; 5]);
-        let close_result = close_holes_in_mesh(
-            &scene.meshes()[0].mesh,
-            &selection,
-            None,
-        )?;
+        let close_result = close_holes_in_mesh(&scene.meshes()[0].mesh, &selection, None)?;
         assert_eq!(close_result.report.filled_holes, 0);
         assert_eq!(close_result.report.removed_triangles, 1);
         assert!(close_result.report.skipped_damaged_rims > 0);
@@ -252,11 +247,7 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
             };
             assert_eq!(restored.meshes()[0].mesh.triangle_count(), 5);
         } else {
-            let (apply, _) = apply_layer_mesh_edit(
-                &mut scene,
-                request,
-                Some(&selection),
-            )?;
+            let (apply, _) = apply_layer_mesh_edit(&mut scene, request, Some(&selection))?;
             assert!(
                 apply.scene_changed,
                 "healing cannot be discarded because no hole closed"
@@ -310,7 +301,10 @@ fn mesh_editor_close_holes_applies_the_rim_perimeter_limit() {
         LayerContextAction::CloseHoles,
         Some(1.0),
     );
-    assert!(result.is_ok(), "close holes with a limit failed: {result:?}");
+    assert!(
+        result.is_ok(),
+        "close holes with a limit failed: {result:?}"
+    );
     let Ok(outcome) = result else {
         panic!("close holes with a limit must return an outcome");
     };

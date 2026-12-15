@@ -516,7 +516,8 @@ impl SculptSession {
             ray_dir,
             interpolated_constraints,
             cancel,
-        )? else {
+        )?
+        else {
             return Ok(None);
         };
         ensure_not_cancelled(cancel, CancelCheckpoint::PathRaycast)?;
@@ -553,7 +554,8 @@ impl SculptSession {
             return Ok(false);
         }
         let amount = f64::midpoint(from.0, to.0);
-        let Some((hit, normal, triangle)) = self.path_ray_hit(previous, ray, amount, cancel)? else {
+        let Some((hit, normal, triangle)) = self.path_ray_hit(previous, ray, amount, cancel)?
+        else {
             return Ok(false);
         };
         if !self.join_path(

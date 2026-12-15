@@ -105,11 +105,9 @@ impl BridgeSplitController {
             changed |= self.session.apply_job_output(live_target, output);
         }
         if let Some(failure) = self.worker.poll_warm_failure() {
-            changed |= self.session.apply_warm_failure(
-                live_target,
-                failure.guard,
-                failure.error,
-            );
+            changed |= self
+                .session
+                .apply_warm_failure(live_target, failure.guard, failure.error);
         }
         changed
     }

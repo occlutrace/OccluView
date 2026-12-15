@@ -3,10 +3,10 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use super::{take_file_argument, FileArgument};
 use crate::commands::close_holes::{cmd_close_holes, parse_limit_mm};
 use crate::commands::convert::cmd_convert;
 use crate::commands::thumbnail::{cmd_thumbnail, validate_thumbnail_size};
-use super::{FileArgument, take_file_argument};
 
 #[test]
 fn a_flag_where_the_file_belongs_is_refused_instead_of_opened() {
@@ -43,8 +43,7 @@ fn an_ordinary_path_is_still_taken_verbatim() {
 #[test]
 fn a_missing_file_is_reported_against_the_subcommand_that_wanted_it() {
     let mut args = std::iter::empty();
-    let error =
-        take_file_argument(&mut args, "close-holes").expect_err("close-holes needs a file");
+    let error = take_file_argument(&mut args, "close-holes").expect_err("close-holes needs a file");
     assert!(error.to_string().contains("close-holes"));
 }
 

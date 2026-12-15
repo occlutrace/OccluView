@@ -4,7 +4,7 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use windows::core::{Error, Interface, Ref, BOOL, GUID, PCWSTR, IUnknown};
+use windows::core::{Error, IUnknown, Interface, Ref, BOOL, GUID, PCWSTR};
 use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, HWND, RECT};
 use windows::Win32::System::Com::{IClassFactory_Impl, IStream};
 use windows::Win32::System::Ole::{IObjectWithSite_Impl, IOleWindow_Impl};
@@ -17,7 +17,7 @@ use windows::Win32::UI::Shell::PropertiesSystem::{
 use windows::Win32::UI::Shell::{
     IInitializeWithItem_Impl, IPreviewHandler, IPreviewHandler_Impl, IShellItem,
 };
-use windows::Win32::UI::WindowsAndMessaging::{MSG, SetParent};
+use windows::Win32::UI::WindowsAndMessaging::{SetParent, MSG};
 
 use super::{PreviewHandler, PreviewHandler_Impl};
 use crate::com::{com_entry, e_fail, e_notimpl, e_pointer, lock_server, s_false};
@@ -199,11 +199,7 @@ impl IInitializeWithStream_Impl for PreviewHandler_Impl {
                 if !still_current {
                     return Err(e_fail());
                 }
-                let retired = self
-                    .this
-                    .source
-                    .borrow_mut()
-                    .initialize_stream(stream);
+                let retired = self.this.source.borrow_mut().initialize_stream(stream);
                 self.this.preview_scene.borrow_mut().take();
                 self.this.oversize_stream_len.set(None);
                 self.this.reset_drag();

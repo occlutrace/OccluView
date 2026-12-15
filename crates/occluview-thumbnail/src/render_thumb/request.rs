@@ -41,8 +41,12 @@ impl ThumbnailRenderRequest {
     ) -> Self {
         let cache_warm_timeout = response_timeout.max(MIN_CACHE_WARM_TIMEOUT);
         Self {
-            response_deadline: started_at.checked_add(response_timeout).unwrap_or(started_at),
-            cache_warm_deadline: started_at.checked_add(cache_warm_timeout).unwrap_or(started_at),
+            response_deadline: started_at
+                .checked_add(response_timeout)
+                .unwrap_or(started_at),
+            cache_warm_deadline: started_at
+                .checked_add(cache_warm_timeout)
+                .unwrap_or(started_at),
             response_timeout,
             adapter_policy,
         }

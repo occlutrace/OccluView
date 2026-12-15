@@ -275,10 +275,7 @@ fn map_read_pixels(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .expect(messages[0]);
-    map_rx
-        .recv()
-        .expect(messages[1])
-        .expect(messages[2]);
+    map_rx.recv().expect(messages[1]).expect(messages[2]);
     let mapped = slice.get_mapped_range().expect(messages[3]);
     let pixels = bytemuck::cast_slice(&mapped).to_vec();
     drop(mapped);

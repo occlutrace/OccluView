@@ -230,11 +230,18 @@ where
 }
 
 fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
-    painter.rect_filled(panel_rect, 8.0, theme::ThemeTokens::from_painter(painter).panel_fill());
+    painter.rect_filled(
+        panel_rect,
+        8.0,
+        theme::ThemeTokens::from_painter(painter).panel_fill(),
+    );
     painter.rect_stroke(
         panel_rect,
         8.0,
-        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_painter(painter).panel_stroke()),
+        egui::Stroke::new(
+            1.0_f32,
+            theme::ThemeTokens::from_painter(painter).panel_stroke(),
+        ),
         egui::StrokeKind::Middle,
     );
     let header_baseline = panel_rect.top() + PANEL_PAD_PX + PANEL_HEADER_PX;
@@ -243,7 +250,10 @@ fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
             egui::pos2(panel_rect.left() + 6.0, header_baseline),
             egui::pos2(panel_rect.right() - 6.0, header_baseline),
         ],
-        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_painter(painter).hairline()),
+        egui::Stroke::new(
+            1.0_f32,
+            theme::ThemeTokens::from_painter(painter).hairline(),
+        ),
     );
 }
 

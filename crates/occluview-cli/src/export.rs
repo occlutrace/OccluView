@@ -1,13 +1,13 @@
 use std::path::Path;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{bail, Context, Result};
 
 use occluview_formats::dispatch::read_file;
 use occluview_formats::write::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
+    write_mesh_overwrite, MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
 };
 use occluview_mesh_edit::{
-    CLOSE_HOLES_EDGE_CEILING, MeshEditOptions, MeshEditReport, fill_holes_in_mesh,
+    fill_holes_in_mesh, MeshEditOptions, MeshEditReport, CLOSE_HOLES_EDGE_CEILING,
 };
 
 /// Load `input`, close holes, and write `output`; `limit_mm` caps the rim perimeter.

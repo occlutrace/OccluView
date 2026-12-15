@@ -6,11 +6,14 @@ mod trim;
 
 use glam::Vec3;
 
+use self::cap_emit::{triangulate_loop, Caps, LoopFillContext};
+use self::report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
+use self::trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 use super::cap_support::{build_vertex_adjacency, VertexTriangleIncidence};
 use super::holes_cleanup::RimHealOutcome;
 use super::holes_gate::{
-    border_perimeter_threshold, collect_boundary_loops, ensure_weldable_soup,
-    rim_exceeds_size_cap, rim_hold, MarkedCorners, RimHold,
+    border_perimeter_threshold, collect_boundary_loops, ensure_weldable_soup, rim_exceeds_size_cap,
+    rim_hold, MarkedCorners, RimHold,
 };
 use super::holes_region::{hole_leftovers, MarkedFaces, MarkedRegion};
 use super::holes_walk::{build_boundary_maps, DirectedEdgeOwners};
@@ -20,9 +23,6 @@ use super::{
     validate_selection_against_triangle_count, EditVertex, FaceSelection, MeshEditBuffers,
     MeshEditError, MeshEditOptions, MeshEditResult,
 };
-use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
-use self::report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
-use self::trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 
 /// Edge-limit floor for selection fills and largest rim the hierarchical min-weight cap accepts.
 pub const CLOSE_HOLES_EDGE_CEILING: usize = 20_000;

@@ -50,10 +50,9 @@ impl SceneContext<'_> {
                 if self.render.invalidation.live_overlay_stale() {
                     if selection_overlay_visible {
                         let overlay = selection_overlay_for_scene(scene, &self.document.edit_mode);
-                        let sources = overlay.as_ref().map_or_else(
-                            Vec::new,
-                            SelectionOverlayScene::prepared_sources,
-                        );
+                        let sources = overlay
+                            .as_ref()
+                            .map_or_else(Vec::new, SelectionOverlayScene::prepared_sources);
                         viewport.sync_selection_overlay(&sources);
                     } else {
                         viewport.sync_selection_overlay(&[]);

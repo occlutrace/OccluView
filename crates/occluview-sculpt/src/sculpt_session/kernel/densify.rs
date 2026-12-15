@@ -1,7 +1,7 @@
 //! Densify: the split stage of the isotropic cycle.
 
-use super::*;
 use super::topology_journal::{TopoAddedVert, TopoRewire};
+use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 #[derive(Clone, Copy)]
@@ -35,11 +35,7 @@ fn position_key(p: DVec3) -> (u32, u32, u32) {
 
 impl SculptSession {
     /// Incident faces of edge (a, b); empty when stale.
-    fn edge_split_plan(
-        &self,
-        a_group: u32,
-        b_group: u32,
-    ) -> Vec<EdgeSplitFace> {
+    fn edge_split_plan(&self, a_group: u32, b_group: u32) -> Vec<EdgeSplitFace> {
         let mut plan = Vec::new();
         for tri in self.topology.edge_triangles(a_group, b_group).to_vec() {
             let offset = tri as usize * 3;

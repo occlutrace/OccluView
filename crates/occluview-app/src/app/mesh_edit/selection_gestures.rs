@@ -257,11 +257,8 @@ impl SceneContext<'_> {
                     && (enter || double_clicked)
                     && point_count < lasso_capture::MIN_LASSO_POINTS
                 {
-                    self.scene_ui.status_message = Some(
-                        self.ui
-                            .locale
-                            .tr(message_id!("lasso-needs-points")),
-                    );
+                    self.scene_ui.status_message =
+                        Some(self.ui.locale.tr(message_id!("lasso-needs-points")));
                 }
                 if outline_active {
                     ctx.request_repaint();

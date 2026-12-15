@@ -78,9 +78,21 @@ fn chip_with_accessibility(
     };
     let painter = ui.painter();
     if enabled && active {
-        painter.rect_filled(rect, CHIP_ROUNDING, theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
+        painter.rect_filled(
+            rect,
+            CHIP_ROUNDING,
+            theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.16),
+        );
     } else if enabled && response.hovered() {
-        painter.rect_filled(rect, CHIP_ROUNDING, theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08));
+        painter.rect_filled(
+            rect,
+            CHIP_ROUNDING,
+            theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.08),
+        );
     }
     if response.has_focus() {
         painter.rect_stroke(

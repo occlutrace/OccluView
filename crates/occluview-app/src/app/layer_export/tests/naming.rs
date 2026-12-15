@@ -166,8 +166,7 @@ fn a_name_that_differs_only_in_case_still_counts_as_taken() {
 
 #[test]
 fn a_file_already_in_the_directory_is_not_overwritten() {
-    let directory =
-        std::env::temp_dir().join(format!("occluview-export-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("occluview-export-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create the test directory");
     std::fs::write(directory.join("upper.stl"), b"previous export")
         .expect("write the previous export");

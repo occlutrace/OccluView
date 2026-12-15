@@ -206,17 +206,23 @@ fn point_instance_layout_matches_the_cpu_vertex() {
     assert_eq!(layout.step_mode, wgpu::VertexStepMode::Instance);
 
     let expected = [
-        (offset_of!(Vertex, position), 0, wgpu::VertexFormat::Float32x3),
+        (
+            offset_of!(Vertex, position),
+            0,
+            wgpu::VertexFormat::Float32x3,
+        ),
         (offset_of!(Vertex, normal), 1, wgpu::VertexFormat::Float32x3),
         (offset_of!(Vertex, color), 2, wgpu::VertexFormat::Uint8x4),
         (offset_of!(Vertex, uv), 3, wgpu::VertexFormat::Float32x2),
     ];
     assert_eq!(layout.attributes.len(), expected.len());
-    for (attribute, (offset, shader_location, format)) in
-        layout.attributes.iter().zip(expected)
-    {
+    for (attribute, (offset, shader_location, format)) in layout.attributes.iter().zip(expected) {
         assert_eq!(
-            (attribute.offset, attribute.shader_location, attribute.format),
+            (
+                attribute.offset,
+                attribute.shader_location,
+                attribute.format
+            ),
             (offset as u64, shader_location, format)
         );
     }
@@ -245,12 +251,20 @@ fn zero_point_splat_viewport_is_clamped_to_one() {
 
     renderer.set_point_splat_viewport(0, 0);
     assert_eq!(
-        f32::from_bits(renderer.point_splat_viewport_width_bits.load(Ordering::Relaxed)),
+        f32::from_bits(
+            renderer
+                .point_splat_viewport_width_bits
+                .load(Ordering::Relaxed)
+        ),
         1.0,
         "zero width clamps to one pixel"
     );
     assert_eq!(
-        f32::from_bits(renderer.point_splat_viewport_height_bits.load(Ordering::Relaxed)),
+        f32::from_bits(
+            renderer
+                .point_splat_viewport_height_bits
+                .load(Ordering::Relaxed)
+        ),
         1.0,
         "zero height clamps to one pixel"
     );

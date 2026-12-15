@@ -195,8 +195,7 @@ fn the_measurement_is_bit_identical_across_runs_and_thread_counts() {
 /// Per-call probe baseline: build the index, then call `nearest` once per vertex.
 #[allow(clippy::cast_possible_truncation)]
 fn per_call_probe(subject: &support::Mesh, antagonist: &support::Mesh) -> Vec<f32> {
-    let index =
-        occluview_geometry::surface::SurfaceIndex::build(antagonist.soup()).expect("index");
+    let index = occluview_geometry::surface::SurfaceIndex::build(antagonist.soup()).expect("index");
     let penetration_eps = f64::from(0.001_f32);
     subject
         .positions
@@ -209,19 +208,21 @@ fn per_call_probe(subject: &support::Mesh, antagonist: &support::Mesh) -> Vec<f3
                 f64::from(position[1]),
                 f64::from(position[2]),
             );
-            index.nearest(point, SEARCH_RADIUS_MM).map_or(NO_CONTACT_MM, |hit| {
-                let delta = point - hit.point;
-                let signed = delta.dot(hit.normal);
-                if signed < -penetration_eps {
-                    return signed as f32;
-                }
-                let gap = delta.length();
-                if gap <= SEARCH_RADIUS_MM {
-                    gap as f32
-                } else {
-                    NO_CONTACT_MM
-                }
-            })
+            index
+                .nearest(point, SEARCH_RADIUS_MM)
+                .map_or(NO_CONTACT_MM, |hit| {
+                    let delta = point - hit.point;
+                    let signed = delta.dot(hit.normal);
+                    if signed < -penetration_eps {
+                        return signed as f32;
+                    }
+                    let gap = delta.length();
+                    if gap <= SEARCH_RADIUS_MM {
+                        gap as f32
+                    } else {
+                        NO_CONTACT_MM
+                    }
+                })
         })
         .collect()
 }
@@ -361,7 +362,10 @@ fn the_search_radius_setting_gates_gaps_and_widens_the_reach() {
         },
     );
     assert!(
-        narrow.subject_signed_mm.iter().all(|value| *value == NO_CONTACT_MM),
+        narrow
+            .subject_signed_mm
+            .iter()
+            .all(|value| *value == NO_CONTACT_MM),
         "a 0.05 mm gate must not report a 0.1 mm gap"
     );
 
@@ -384,7 +388,10 @@ fn the_search_radius_setting_gates_gaps_and_widens_the_reach() {
     let far = plate(5.0, 5.0, 10, 10, -1.0, false);
     let default = field(&subject, &far);
     assert!(
-        default.subject_signed_mm.iter().all(|value| *value == NO_CONTACT_MM),
+        default
+            .subject_signed_mm
+            .iter()
+            .all(|value| *value == NO_CONTACT_MM),
         "one millimetre is out of the default reach"
     );
     let wide = field_with(
@@ -396,8 +403,7 @@ fn the_search_radius_setting_gates_gaps_and_widens_the_reach() {
         },
     );
     assert!(
-        wide
-            .subject_signed_mm
+        wide.subject_signed_mm
             .iter()
             .all(|value| (f64::from(*value) - 1.0).abs() < 1e-4),
         "a larger setting widens the search reach"

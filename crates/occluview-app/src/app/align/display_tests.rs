@@ -1,4 +1,8 @@
-#![expect(clippy::expect_used, clippy::float_cmp, reason = "Fixtures expect live scenes and compare f32 display opacity exactly.")]
+#![expect(
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "Fixtures expect live scenes and compare f32 display opacity exactly."
+)]
 
 use std::sync::Arc;
 
@@ -211,7 +215,11 @@ fn the_upload_buffer_is_repainted_not_rebuilt() {
         .repaint(&mesh, &[[1, 2, 3, 255]; 3])
         .expect("the array matches the mesh");
     let first_at = first.as_ptr();
-    assert!(app.workspace.scenes[0].tools.align.painted.has_slot_for(&mesh, 3));
+    assert!(app.workspace.scenes[0]
+        .tools
+        .align
+        .painted
+        .has_slot_for(&mesh, 3));
 
     let second = app.workspace.scenes[0]
         .tools
@@ -248,7 +256,11 @@ fn the_upload_buffer_is_repainted_not_rebuilt() {
         .expect("live test scene")
         .clear_align_overlay();
     assert!(
-        !app.workspace.scenes[0].tools.align.painted.has_slot_for(&mesh, 3),
+        !app.workspace.scenes[0]
+            .tools
+            .align
+            .painted
+            .has_slot_for(&mesh, 3),
         "dropping the overlay must drop the scratch buffer with it"
     );
 }
@@ -370,8 +382,13 @@ fn a_sparse_overlay_write_edits_the_retained_colors_in_place() {
         .expect("the retained colors");
     let before = Arc::as_ptr(&slot.1);
 
-    let shared =
-        write_overlay_colors(&mut scene.document, moving, &mut slot.1, &[1], &[[9, 9, 9, 255]]);
+    let shared = write_overlay_colors(
+        &mut scene.document,
+        moving,
+        &mut slot.1,
+        &[1],
+        &[[9, 9, 9, 255]],
+    );
     assert_eq!(
         Arc::as_ptr(&shared),
         before,

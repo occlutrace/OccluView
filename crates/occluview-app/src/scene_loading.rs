@@ -138,7 +138,12 @@ mod tests {
                 requested_at: Instant::now(),
             });
         }
-        assert!(coordinator.active_load_for_test().expect("active load").superseded);
+        assert!(
+            coordinator
+                .active_load_for_test()
+                .expect("active load")
+                .superseded
+        );
         assert_eq!(coordinator.queued_len(), 2);
         assert_eq!(
             coordinator

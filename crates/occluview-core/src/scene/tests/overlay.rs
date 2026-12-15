@@ -57,7 +57,11 @@ fn replacing_the_geometry_drops_a_stale_deviation_overlay() {
         .with_overlay(OverlayKind::Measured, Some(colors));
 
     let rebuilt = entry.with_mesh(simple_triangle_mesh(None).expect("valid mesh"));
-    assert_eq!(rebuilt.id(), entry.id(), "the replacement keeps the layer id");
+    assert_eq!(
+        rebuilt.id(),
+        entry.id(),
+        "the replacement keeps the layer id"
+    );
 
     assert!(
         rebuilt.overlay_colors().is_none(),

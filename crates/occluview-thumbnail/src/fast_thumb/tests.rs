@@ -206,11 +206,8 @@ fn binary_stl_fast_path_defers_an_empty_zero_triangle_file() {
 
 #[test]
 fn binary_stl_fast_path_rejects_a_partial_trailing_record() {
-    let mut bytes = binary_stl_from_triangles(&[(
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-    )]);
+    let mut bytes =
+        binary_stl_from_triangles(&[([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])]);
     bytes.pop();
 
     assert!(matches!(
@@ -222,11 +219,8 @@ fn binary_stl_fast_path_rejects_a_partial_trailing_record() {
 
 #[test]
 fn binary_stl_fast_path_rejects_bytes_after_the_declared_triangle_count() {
-    let mut bytes = binary_stl_from_triangles(&[(
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-    )]);
+    let mut bytes =
+        binary_stl_from_triangles(&[([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])]);
     let declared_end = bytes.len();
     bytes.push(0);
     assert!(matches!(
@@ -446,11 +440,7 @@ fn ply_binary_point_cloud_fast_path_skips_non_finite_positions() {
     let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 3\n\
 property float x\nproperty float y\nproperty float z\nend_header\n"
         .to_vec();
-    for position in [
-        [f32::NAN, 0.0, 0.0],
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-    ] {
+    for position in [[f32::NAN, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]] {
         for component in position {
             bytes.extend_from_slice(&component.to_le_bytes());
         }

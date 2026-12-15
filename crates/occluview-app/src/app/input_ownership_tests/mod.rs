@@ -219,12 +219,7 @@ fn show_occluding_panel(ctx: &egui::Context) {
 fn sculpt_reentry_after_an_overlay_leaves_the_hidden_surface_untouched() {
     let (mut app, base) = flat_sculpt_fixture();
     let ctx = egui::Context::default();
-    overlay::set_sculpt_radius_mm(
-        &ctx,
-        workspace::id::SceneKey::INITIAL,
-        SculptTip::Ball,
-        0.5,
-    );
+    overlay::set_sculpt_radius_mm(&ctx, workspace::id::SceneKey::INITIAL, SculptTip::Ball, 0.5);
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
     let left = egui::pos2(700.0, 500.0);
     let hidden = egui::pos2(800.0, 500.0);
@@ -718,11 +713,7 @@ fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
     );
     assert_eq!(
         app.workspace.scenes[0].presentation.status_message,
-        Some(
-            app.ui
-                .locale
-                .tr(message_id!("sculpt-preparing"))
-        ),
+        Some(app.ui.locale.tr(message_id!("sculpt-preparing"))),
         "the operator is told the brush is still preparing rather than getting a dead press"
     );
 }

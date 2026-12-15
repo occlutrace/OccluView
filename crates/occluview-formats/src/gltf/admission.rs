@@ -94,11 +94,9 @@ fn primitive_stream_bytes(doc: &schema::Document, primitive: &schema::Primitive)
             .and_then(|index| doc.accessors.get(index))
             .map_or(total, |accessor| {
                 let count = u64::try_from(accessor.count).unwrap_or(u64::MAX);
-                let decoded = u64::try_from(decoded_element_bytes(channel))
-                    .unwrap_or(u64::MAX);
+                let decoded = u64::try_from(decoded_element_bytes(channel)).unwrap_or(u64::MAX);
                 let packed =
-                    u64::try_from(packed_element_bytes(channel, accessor))
-                        .unwrap_or(u64::MAX);
+                    u64::try_from(packed_element_bytes(channel, accessor)).unwrap_or(u64::MAX);
                 total
                     .saturating_add(count.saturating_mul(decoded))
                     .saturating_add(count.saturating_mul(packed))
@@ -140,26 +138,23 @@ pub(super) fn estimate_peak_bytes_with_limit(
     check_estimate_with_limit(reserved_bytes.saturating_add(base_estimate), budget_limit)?;
 
     // Walk the JSON before deserializing so metadata must fit before typed allocation.
-    let available_metadata_bytes = budget_limit.saturating_sub(
-        reserved_bytes.saturating_add(base_estimate),
-    );
-    let metadata_bytes = match retained_bytes::estimate_heap_bytes(
-        json_chunk,
-        available_metadata_bytes,
-    ) {
-        Ok(bytes) => bytes,
-        Err(retained_bytes::MetadataAdmissionError::BudgetExceeded(metadata_bytes)) => {
-            return Err(FormatError::MemoryBudgetExceeded {
-                estimated_bytes: reserved_bytes
-                    .saturating_add(base_estimate)
-                    .saturating_add(metadata_bytes),
-                limit: budget_limit,
-            });
-        }
-        Err(retained_bytes::MetadataAdmissionError::Json(error)) => {
-            return Err(malformed(&format!("invalid JSON: {error}")));
-        }
-    };
+    let available_metadata_bytes =
+        budget_limit.saturating_sub(reserved_bytes.saturating_add(base_estimate));
+    let metadata_bytes =
+        match retained_bytes::estimate_heap_bytes(json_chunk, available_metadata_bytes) {
+            Ok(bytes) => bytes,
+            Err(retained_bytes::MetadataAdmissionError::BudgetExceeded(metadata_bytes)) => {
+                return Err(FormatError::MemoryBudgetExceeded {
+                    estimated_bytes: reserved_bytes
+                        .saturating_add(base_estimate)
+                        .saturating_add(metadata_bytes),
+                    limit: budget_limit,
+                });
+            }
+            Err(retained_bytes::MetadataAdmissionError::Json(error)) => {
+                return Err(malformed(&format!("invalid JSON: {error}")));
+            }
+        };
 
     let doc: schema::Document = serde_json::from_slice(json_chunk)
         .map_err(|error| malformed(&format!("invalid JSON: {error}")))?;
@@ -208,7 +203,10 @@ mod tests {
         let glb = super::glb::build_glb(b"{}", &[]);
         let error = estimate_peak_bytes_with_limit(&glb, 1023, 1024)
             .expect_err("reserved bytes must count toward the limit");
-        assert!(matches!(error, FormatError::MemoryBudgetExceeded { limit: 1024, .. }));
+        assert!(matches!(
+            error,
+            FormatError::MemoryBudgetExceeded { limit: 1024, .. }
+        ));
     }
 
     #[test]
@@ -241,8 +239,8 @@ mod tests {
 
     #[test]
     fn packed_element_widths_match_the_supported_accessor_layouts() {
-        let accessor = |element_type: &str, component_type: u32, normalized: Option<bool>| {
-            schema::Accessor {
+        let accessor =
+            |element_type: &str, component_type: u32, normalized: Option<bool>| schema::Accessor {
                 sparse: None,
                 buffer_view: None,
                 byte_offset: None,
@@ -250,8 +248,7 @@ mod tests {
                 element_type: element_type.to_string(),
                 component_type,
                 normalized,
-            }
-        };
+            };
         let width = |channel: DecodedChannel,
                      element_type: &str,
                      component_type: u32,
@@ -270,7 +267,10 @@ mod tests {
         assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5126, None), 8);
         assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5121, Some(true)), 2);
         assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, Some(true)), 4);
-        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5121, Some(false)), 0);
+        assert_eq!(
+            width(DecodedChannel::TexCoord, "VEC2", 5121, Some(false)),
+            0
+        );
         assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, None), 0);
         assert_eq!(width(DecodedChannel::TexCoord, "VEC3", 5126, None), 0);
         assert_eq!(width(DecodedChannel::Index, "SCALAR", 5125, None), 4);

@@ -5,8 +5,8 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Vec2, Vec3};
 
 use super::cap_delaunay::{
-    apex_of, circumcircle_verdict, replace_edge_apex, double_signed_area, normalized_quad,
-    quad_from_positions, CircleVerdict,
+    apex_of, circumcircle_verdict, double_signed_area, normalized_quad, quad_from_positions,
+    replace_edge_apex, CircleVerdict,
 };
 use super::cap_support::TakenTriangles;
 

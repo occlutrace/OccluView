@@ -5,12 +5,12 @@ use std::sync::{Arc, Condvar, Mutex, RwLock, TryLockError};
 use occluview_core::{Mesh, Vertex};
 use occluview_render::SculptTopologyDelta;
 
+#[cfg(test)]
+use super::SculptWorkerInput;
 use super::{
     record_failure, SculptCompletion, SculptFailure, SculptUpdate, MAX_DYNAMIC_PICK_TRIANGLES,
     MAX_PENDING_COMPLETIONS, MAX_PENDING_TOUCHED_VERTICES,
 };
-#[cfg(test)]
-use super::SculptWorkerInput;
 
 pub(super) struct SculptPickState {
     pub(super) mesh: Arc<Mesh>,

@@ -55,9 +55,7 @@ impl SculptSession {
             Some(cancel) => self
                 .session
                 .apply_dab_cancellable(stroke, mode, tip, axis, dose, cancel)?,
-            None => self
-                .session
-                .apply_dab(stroke, mode, tip, axis, dose),
+            None => self.session.apply_dab(stroke, mode, tip, axis, dose),
         };
         Some(self.publish_outcome(outcome))
     }

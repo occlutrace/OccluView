@@ -244,9 +244,7 @@ fn curved_strip(segments: usize) -> (Vec<Vertex>, Vec<u32>) {
     for index in 0..=segments {
         let angle = step * index as f32;
         for y in [0.0, 1.0] {
-            vertices.push(
-                Vertex::at(Vec3::new(angle.cos(), y, angle.sin())).with_normal(Vec3::Z),
-            );
+            vertices.push(Vertex::at(Vec3::new(angle.cos(), y, angle.sin())).with_normal(Vec3::Z));
         }
     }
     let mut indices = Vec::with_capacity(segments * 6);
@@ -261,7 +259,10 @@ fn curved_strip(segments: usize) -> (Vec<Vertex>, Vec<u32>) {
 #[test]
 fn a_flat_facet_field_on_a_curved_mesh_is_replaced_by_the_smoothed_normals() {
     let (mut vertices, indices) = curved_strip(60);
-    assert!(vertices.len() > 100, "the flat-facet gate needs a large mesh");
+    assert!(
+        vertices.len() > 100,
+        "the flat-facet gate needs a large mesh"
+    );
 
     repair_vertex_normals(&mut vertices, &indices);
 

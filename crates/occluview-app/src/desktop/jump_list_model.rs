@@ -161,10 +161,7 @@ C:\cases\lower scan.ply"
 
         let items = recent.jump_list_items(1);
 
-        assert_eq!(
-            items[0].arguments,
-            utf16(r#""C:\cases\Müller 🦷.stl""#)
-        );
+        assert_eq!(items[0].arguments, utf16(r#""C:\cases\Müller 🦷.stl""#));
     }
 
     #[test]

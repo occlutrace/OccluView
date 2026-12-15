@@ -325,7 +325,11 @@ impl ContactState {
         antagonist_field: ContactLayerField,
         stats: ContactStats,
     ) -> bool {
-        if self.held || self.matching_request(request.request_id, request.keys).is_none() {
+        if self.held
+            || self
+                .matching_request(request.request_id, request.keys)
+                .is_none()
+        {
             return false;
         }
         self.fields.clear();

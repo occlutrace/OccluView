@@ -123,8 +123,8 @@ impl Rigid {
 
 #[cfg(test)]
 mod tests {
-    use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
     use super::Rigid;
+    use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 
     fn sample() -> Rigid {
         Rigid::new(

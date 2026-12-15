@@ -51,14 +51,10 @@ pub struct SeparatorDisc {
 pub enum RobustCsgError {
     /// A supplied mesh or separator value, or a derived mesh structure, is unusable.
     #[error("invalid robust CSG input: {reason}")]
-    InvalidInput {
-        reason: String,
-    },
+    InvalidInput { reason: String },
     /// The native kernel failed or returned malformed geometry.
     #[error("robust CSG kernel failed: {reason}")]
-    Kernel {
-        reason: String,
-    },
+    Kernel { reason: String },
     /// The cut did not produce the required physical components.
     #[error("robust CSG did not yield the required physical components: {components}")]
     UnexpectedComponents {
@@ -83,9 +79,7 @@ pub enum RobustCsgError {
     },
     /// The placement transform has non-finite entries, an ill-conditioned linear part, or maps to non-finite positions.
     #[error("invalid robust CSG placement transform: {reason}")]
-    InvalidTransform {
-        reason: String,
-    },
+    InvalidTransform { reason: String },
 }
 
 fn invalid_input(reason: &str) -> RobustCsgError {
@@ -170,7 +164,10 @@ mod error_contract {
                 "operator message names an internal crate: {message:?}"
             );
         }
-        let messages = variants.iter().map(ToString::to_string).collect::<BTreeSet<_>>();
+        let messages = variants
+            .iter()
+            .map(ToString::to_string)
+            .collect::<BTreeSet<_>>();
         assert_eq!(
             messages.len(),
             variants.len(),

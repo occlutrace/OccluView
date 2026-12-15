@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, plural_args};
+use occluview_i18n::{args, plural_args, Catalog};
 
 use super::assert_off_state_is_translated;
 use super::mentions_word;
@@ -132,13 +132,19 @@ fn repair_toast_names_the_degenerate_face() {
     let spanish = Catalog::build("es").expect("es catalog builds");
     let one = strip_bidi_isolation(
         spanish
-            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 1)])))
+            .format(
+                "repair-toast-slivers",
+                Some(&plural_args(&[], &[("count", 1)])),
+            )
             .expect("message is present"),
     );
     assert!(one.contains("eliminada 1 cara degenerada"), "{one}");
     let other = strip_bidi_isolation(
         spanish
-            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 3)])))
+            .format(
+                "repair-toast-slivers",
+                Some(&plural_args(&[], &[("count", 3)])),
+            )
             .expect("message is present"),
     );
     assert!(other.contains("eliminadas 3 caras degeneradas"), "{other}");
@@ -146,13 +152,19 @@ fn repair_toast_names_the_degenerate_face() {
     let french = Catalog::build("fr").expect("fr catalog builds");
     let one = strip_bidi_isolation(
         french
-            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 1)])))
+            .format(
+                "repair-toast-slivers",
+                Some(&plural_args(&[], &[("count", 1)])),
+            )
             .expect("message is present"),
     );
     assert!(one.contains("supprimée 1 face dégénérée"), "{one}");
     let other = strip_bidi_isolation(
         french
-            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 3)])))
+            .format(
+                "repair-toast-slivers",
+                Some(&plural_args(&[], &[("count", 3)])),
+            )
             .expect("message is present"),
     );
     assert!(other.contains("supprimées 3 faces dégénérées"), "{other}");
@@ -171,7 +183,10 @@ fn locked_status_names_the_snapshot_limit() {
         let text = spanish
             .format(id, Some(&status))
             .expect("message is present");
-        assert!(text.contains("instantánea demasiado grande"), "{id}: {text}");
+        assert!(
+            text.contains("instantánea demasiado grande"),
+            "{id}: {text}"
+        );
         let text = french
             .format(id, Some(&status))
             .expect("message is present");

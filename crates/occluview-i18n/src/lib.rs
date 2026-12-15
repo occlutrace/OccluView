@@ -206,17 +206,17 @@ impl LocalizedCatalog {
             tags::FALLBACK_TAG
         };
         let active = build_or_fallback(active_tag);
-        let english = (active_tag != tags::FALLBACK_TAG)
-            .then(|| build_or_fallback(tags::FALLBACK_TAG));
+        let english =
+            (active_tag != tags::FALLBACK_TAG).then(|| build_or_fallback(tags::FALLBACK_TAG));
         Self { active, english }
     }
 
     /// Format a localized message, using English when the active catalog lacks it.
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
-        self.active.text(id).or_else(|| {
-            self.english.as_ref().and_then(|english| english.text(id))
-        })
+        self.active
+            .text(id)
+            .or_else(|| self.english.as_ref().and_then(|english| english.text(id)))
     }
 }
 

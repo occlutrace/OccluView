@@ -105,10 +105,8 @@ fn transformed_two_wall_probe_does_not_stop_at_its_entry_triangle() {
             );
             let origin = entry.transform.transform_point3(Vec3::new(0.0, 0.2, 0.1));
             let direction = entry.transform.transform_vector3(-Vec3::X).normalize();
-            let (distance, _) =
-                nearest_exit(&entry, 0, origin, direction).unwrap_or_else(|| {
-                    panic!("lost the farther wall at shift {shift}, angle {angle}")
-                });
+            let (distance, _) = nearest_exit(&entry, 0, origin, direction)
+                .unwrap_or_else(|| panic!("lost the farther wall at shift {shift}, angle {angle}"));
             assert!(
                 (distance - 2.0).abs() < 0.05,
                 "shift {shift}, angle {angle}, distance {distance}"
@@ -190,7 +188,10 @@ fn scaled_shell_probe_reads_world_wall_thickness() {
     let probe = probe_wall_thickness(&entry, 0, Vec3::new(10.0, 0.0, 0.0)).expect("probe");
     match probe.reading {
         ThicknessReading::Wall { exit, thickness_mm } => {
-            assert!((thickness_mm - 4.0).abs() < 1.0e-3, "thickness {thickness_mm}");
+            assert!(
+                (thickness_mm - 4.0).abs() < 1.0e-3,
+                "thickness {thickness_mm}"
+            );
             assert!((exit.x - 6.0).abs() < 1.0e-3, "exit {exit}");
         }
         ThicknessReading::Open => panic!("scaled shell must report a wall"),

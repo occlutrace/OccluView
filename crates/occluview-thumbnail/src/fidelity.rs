@@ -1,6 +1,6 @@
 //! Parse-size cutoffs for the thumbnail and preview paths, keyed by [`FormatKind`].
 
-use occluview_formats::{FormatKind, probe};
+use occluview_formats::{probe, FormatKind};
 
 /// Preview STL cutoff in bytes.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;

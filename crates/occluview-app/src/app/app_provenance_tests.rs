@@ -30,7 +30,10 @@ fn layer_ids(app: &OccluViewApp) -> Vec<SceneMeshId> {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "One fixture drives split, undo, redo and the export defaults.")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One fixture drives split, undo, redo and the export defaults."
+)]
 fn split_then_undo_redo_keeps_source_paths_and_export_defaults() {
     let mut app = test_app("provenance-history");
     let cases = std::env::temp_dir().join(format!("occluview-provenance-{}", std::process::id()));

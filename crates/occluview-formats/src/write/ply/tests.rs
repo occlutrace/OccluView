@@ -1,17 +1,15 @@
 use occluview_core::{Mesh, MeshTexture, Vertex};
 
-use crate::write::{MeshWriteWarning, write_mesh_to_new_file};
 use super::*;
+use crate::write::{write_mesh_to_new_file, MeshWriteWarning};
 
 fn sample_point_cloud() -> Mesh {
     let mut mesh = Mesh::point_cloud(
         Some("cloud".to_string()),
-        vec![
-            Vertex::at(glam::Vec3::new(1.0, 2.0, 3.0))
-                .with_normal(glam::Vec3::new(4.0, 5.0, 6.0))
-                .with_color([11, 22, 33, 44])
-                .with_uv([0.25, 0.75]),
-        ],
+        vec![Vertex::at(glam::Vec3::new(1.0, 2.0, 3.0))
+            .with_normal(glam::Vec3::new(4.0, 5.0, 6.0))
+            .with_color([11, 22, 33, 44])
+            .with_uv([0.25, 0.75])],
     );
     mesh.set_texture(MeshTexture::new(1, 1, vec![9, 8, 7, 6]));
     mesh
@@ -33,10 +31,7 @@ fn textured_triangle() -> Mesh {
         2,
         2,
         vec![
-            255, 0, 0, 255,
-            0, 255, 0, 255,
-            0, 0, 255, 255,
-            255, 255, 0, 255,
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255,
         ],
     ));
     mesh
@@ -75,7 +70,9 @@ fn a_scan_texture_is_baked_into_per_vertex_colour() {
     );
     let header = header_text(&bytes);
     assert!(
-        header.contains("property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n"),
+        header.contains(
+            "property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n"
+        ),
         "the colour is per vertex, the way a scanner writes it:\n{header}"
     );
     assert!(
@@ -108,8 +105,7 @@ fn replacing_real_vertex_colours_with_the_atlas_is_reported() {
     vertices[0].color = [10, 20, 30, 255];
     vertices[1].color = [40, 50, 60, 255];
     vertices[2].color = [70, 80, 90, 255];
-    mesh =
-        Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
+    mesh = Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
     mesh.set_texture(MeshTexture::new(
         2,
         2,
@@ -149,8 +145,7 @@ fn vertex_colours_alone_are_written_without_a_warning() {
     mesh.clear_texture();
     let mut vertices = mesh.vertices().to_vec();
     vertices[0].color = [10, 20, 30, 255];
-    mesh =
-        Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
+    mesh = Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
     assert!(mesh.has_vertex_colors() && mesh.texture().is_none());
 
     let mut bytes = Vec::new();
@@ -245,17 +240,13 @@ fn preserves_vertex_color_bytes_and_reports_loss_warnings() {
     assert_eq!(written.format, MeshWriteFormat::PlyBinaryLittleEndian);
     assert_eq!(written.vertices, 1);
     assert_eq!(written.triangles, 0);
-    assert!(
-        written
-            .warnings
-            .contains(&MeshWriteWarning::TextureImageNotWritten)
-    );
+    assert!(written
+        .warnings
+        .contains(&MeshWriteWarning::TextureImageNotWritten));
     assert!(!written.warnings.contains(&MeshWriteWarning::UvsNotWritten));
-    assert!(
-        !written
-            .warnings
-            .contains(&MeshWriteWarning::VertexColorsNotWritten)
-    );
+    assert!(!written
+        .warnings
+        .contains(&MeshWriteWarning::VertexColorsNotWritten));
 
     // Three position floats and three normal floats precede the first color byte.
     let color_offset = header_terminator_offset(&bytes) + b"end_header\n".len() + 24;

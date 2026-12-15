@@ -304,14 +304,13 @@ pub(in crate::bridge_split) fn build_closed_cut_loops(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
 ) -> Result<Vec<Vec<usize>>, BridgeSplitError> {
-    build_closed_cut_loops_internal(mesh, cut_edges, None)
-        .map(|loops| {
-            loops
-                .into_iter()
-                .filter(|component| !component.bounds_only)
-                .map(|ring| ring.vertices)
-                .collect()
-        })
+    build_closed_cut_loops_internal(mesh, cut_edges, None).map(|loops| {
+        loops
+            .into_iter()
+            .filter(|component| !component.bounds_only)
+            .map(|ring| ring.vertices)
+            .collect()
+    })
 }
 
 pub(in crate::bridge_split) fn build_closed_cut_loops_with_provenance(
@@ -363,11 +362,7 @@ fn build_closed_cut_loops_internal(
         let ambiguous_edge = component_edges
             .iter()
             .any(|edge| ambiguous_edges.contains(edge));
-        let vertices = walk_closed_component(
-            &component_vertices,
-            &adjacency,
-            &representative,
-        )?;
+        let vertices = walk_closed_component(&component_vertices, &adjacency, &representative)?;
         if ambiguous_edge {
             loops.push(rejected_cut_loop(vertices));
             continue;

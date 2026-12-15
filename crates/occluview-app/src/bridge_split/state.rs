@@ -1,6 +1,8 @@
 use glam::{Affine3A, Vec3};
 use occluview_core::{SceneMesh, SceneMeshId};
-use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult};
+use occluview_mesh_edit::{
+    BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult,
+};
 
 use super::job::BridgeSplitJobOutput;
 
@@ -77,12 +79,20 @@ pub(super) struct BridgeSplitWarmGuard {
 pub(crate) enum BridgeSplitToolError {
     /// The job body panicked, a worker lock was poisoned, or the target's warm-up failed.
     WorkerStopped,
-    InvalidTransform { reason: String },
-    Conversion { reason: String },
+    InvalidTransform {
+        reason: String,
+    },
+    Conversion {
+        reason: String,
+    },
     Kernel(BridgeSplitError),
     /// Mesh construction or validation failed; `reason` holds the message.
-    Core { reason: String },
-    RobustCsg { reason: String },
+    Core {
+        reason: String,
+    },
+    RobustCsg {
+        reason: String,
+    },
 }
 
 impl From<CoreBridgeSplitError> for BridgeSplitToolError {

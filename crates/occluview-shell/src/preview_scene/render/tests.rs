@@ -1,10 +1,10 @@
 use glam::Vec2;
 
-use crate::ShellError;
 use crate::preview_scene::test_support::{
-    binary_stl_marker_above_blob, binary_stl_preview_smoke_mesh, binary_stl_triangle, loaded_stl,
-    lit_centroid_row_in_half,
+    binary_stl_marker_above_blob, binary_stl_preview_smoke_mesh, binary_stl_triangle,
+    lit_centroid_row_in_half, loaded_stl,
 };
+use crate::ShellError;
 
 use super::*;
 
@@ -101,9 +101,8 @@ fn preview_scene_uses_black_background() {
 
 #[test]
 fn wireframe_toggle_reports_change_and_alters_pixels() {
-    let mut state =
-        PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh())
-            .expect("preview state should load an asymmetric STL");
+    let mut state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh())
+        .expect("preview state should load an asymmetric STL");
 
     assert!(!state.is_wireframe(), "preview should start shaded");
     let shaded = state.render_rgba([320, 180]).expect("shaded frame");

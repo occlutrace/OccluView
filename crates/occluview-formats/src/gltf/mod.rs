@@ -9,9 +9,9 @@ mod schema;
 mod accessor;
 mod admission;
 mod error;
-mod retained_bytes;
 mod primitive;
 mod reader;
+mod retained_bytes;
 mod scene;
 #[cfg(test)]
 mod tests;

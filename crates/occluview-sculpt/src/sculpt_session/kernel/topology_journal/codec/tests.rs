@@ -181,11 +181,18 @@ fn encoded_journal_round_trips_every_record_kind() {
     let floats = journal.encode_f32();
     assert_eq!(journal.encoded_size_words(), words.len() + floats.len());
     let decoded = TopoJournal::decode(&words, &floats).expect("encoded journal must decode");
-    assert_eq!((decoded.base_verts, decoded.base_tris, decoded.base_groups), (3, 2, 3));
+    assert_eq!(
+        (decoded.base_verts, decoded.base_tris, decoded.base_groups),
+        (3, 2, 3)
+    );
     assert_eq!((decoded.base_live_tris, decoded.live_tris), (2, 2));
     assert_eq!((decoded.base_revision, decoded.next_revision), (7, 9));
     assert_eq!(
-        (decoded.rewired[0].tri, decoded.rewired[0].before, decoded.rewired[0].after),
+        (
+            decoded.rewired[0].tri,
+            decoded.rewired[0].before,
+            decoded.rewired[0].after
+        ),
         (0, [0, 1, 2], [0, 3, 2])
     );
     assert_eq!(decoded.added_tris, vec![[0, 3, 2]]);
@@ -194,13 +201,25 @@ fn encoded_journal_round_trips_every_record_kind() {
     assert_eq!((added.vertex, added.group, added.component), (3, 3, 1));
     assert_eq!(
         (added.pos, added.nrm, added.ref_nrm, added.reference),
-        ([0.5, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.5, 0.0, 0.0])
+        (
+            [0.5, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0],
+            [0.5, 0.0, 0.0]
+        )
     );
     assert_eq!((added.budget, added.area), (0.25, 0.5));
-    assert_eq!((decoded.collapsed[0].removed, decoded.collapsed[0].last), (0, 2));
+    assert_eq!(
+        (decoded.collapsed[0].removed, decoded.collapsed[0].last),
+        (0, 2)
+    );
     assert_eq!((decoded.retired, decoded.events), (vec![1], journal.events));
     assert_eq!(
-        (decoded.material[0].vertex, decoded.material[0].before, decoded.material[0].after),
+        (
+            decoded.material[0].vertex,
+            decoded.material[0].before,
+            decoded.material[0].after
+        ),
         (1, [0.0, 0.0, 0.0], [0.1, 0.2, 0.3])
     );
 }

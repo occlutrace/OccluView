@@ -1,5 +1,10 @@
 //! White-box tests for the sculpt command queue and worker.
-#![expect(clippy::expect_used, clippy::float_cmp, clippy::panic, reason = "Worker fixtures call expect on known values, compare exact dose times and panic when a delta never arrives.")]
+#![expect(
+    clippy::expect_used,
+    clippy::float_cmp,
+    clippy::panic,
+    reason = "Worker fixtures call expect on known values, compare exact dose times and panic when a delta never arrives."
+)]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, RwLock};
@@ -13,10 +18,10 @@ use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::{PreparedSceneTopology, SculptFaceUpdate, SculptTopologyDelta};
 
+use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
 use crate::sculpt::kernel::BrushSession;
 use crate::sculpt::tool::mean_uniform_scale;
-use super::*;
 
 fn session_for(mesh: &Mesh) -> SculptSession {
     let entry = SceneMesh::new(mesh.clone());
@@ -185,10 +190,9 @@ fn live_picker_follows_a_triangle_that_left_the_original_bvh_bounds() {
 #[test]
 fn touched_escalation_leaves_a_warm_pick_tree() {
     let worker = test_worker();
-    worker.state.record_touched(
-        Vec::new(),
-        (0..=MAX_DYNAMIC_PICK_TRIANGLES).collect(),
-    );
+    worker
+        .state
+        .record_touched(Vec::new(), (0..=MAX_DYNAMIC_PICK_TRIANGLES).collect());
     let hit = worker
         .pick_local_surface(Vec3::new(0.25, 0.25, 10.0), -Vec3::Z, |_| true)
         .expect("live publication available");
@@ -196,7 +200,13 @@ fn touched_escalation_leaves_a_warm_pick_tree() {
         hit.is_some(),
         "the rebuilt pick tree must answer rays for the rest of the stroke"
     );
-    assert!(worker.state.pick.read().expect("pick state").mesh.bvh_is_ready());
+    assert!(worker
+        .state
+        .pick
+        .read()
+        .expect("pick state")
+        .mesh
+        .bvh_is_ready());
 }
 
 fn wait_for_topology_delta(worker: &SculptWorker) -> SculptTopologyDelta {
@@ -660,7 +670,10 @@ fn a_rejected_face_update_leaves_pick_indices_unchanged() {
         dirty_triangles: Vec::new(),
     });
     assert_eq!(worker.take_error(), Some(SculptFailure::InvalidVertexIndex));
-    assert_eq!(worker.live_geometry().expect("geometry stays valid"), before);
+    assert_eq!(
+        worker.live_geometry().expect("geometry stays valid"),
+        before
+    );
 }
 
 #[test]
@@ -683,7 +696,10 @@ fn a_face_update_past_live_indices_is_rejected_before_publication() {
         worker.take_error(),
         Some(SculptFailure::ShadowShapeMismatch)
     );
-    assert_eq!(worker.live_geometry().expect("geometry stays valid"), before);
+    assert_eq!(
+        worker.live_geometry().expect("geometry stays valid"),
+        before
+    );
     assert!(!worker.has_pending_topology_delta());
 }
 
@@ -733,7 +749,10 @@ fn a_poisoned_pick_lock_leaves_geometry_revision_even() {
     assert!(poison.join().is_err());
     assert!(worker.finish_stroke());
     assert!(worker.wait_until_idle(Duration::from_secs(2)));
-    assert_eq!(worker.take_error(), Some(SculptFailure::WorkerStatePoisoned));
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
     assert!(worker
         .state
         .geometry_revision

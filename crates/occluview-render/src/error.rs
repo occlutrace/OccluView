@@ -48,7 +48,10 @@ mod tests {
 
     #[test]
     fn a_zero_requested_wait_does_not_claim_an_elapsed_duration() {
-        let message = RenderError::ReadbackTimeout { timeout: Duration::ZERO }.to_string();
+        let message = RenderError::ReadbackTimeout {
+            timeout: Duration::ZERO,
+        }
+        .to_string();
         assert!(!message.contains("after 0"), "{message}");
     }
 }

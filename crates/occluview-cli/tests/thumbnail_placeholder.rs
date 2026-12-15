@@ -6,9 +6,7 @@ use std::process::Command;
 
 use occluview_core::test_support::binary_stl;
 use occluview_render::ThumbnailSpec;
-use occluview_thumbnail::{
-    PlaceholderKind, placeholder_thumbnail, placeholder_thumbnail_kind,
-};
+use occluview_thumbnail::{placeholder_thumbnail, placeholder_thumbnail_kind, PlaceholderKind};
 
 fn corrupt_stl_bytes() -> Vec<u8> {
     let mut bytes = vec![0u8; 84];
@@ -103,9 +101,7 @@ fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
 fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
     let directory = tempfile::tempdir().expect("temporary directory");
 
-    let bytes = binary_stl(&[[
-        0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
-    ]]);
+    let bytes = binary_stl(&[[0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]]);
     let mesh_path = directory.path().join("triangle.stl");
     std::fs::write(&mesh_path, &bytes).expect("write fixture");
 
@@ -162,9 +158,7 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
     let unreadable_path = directory.path().join("coincident.stl");
     std::fs::write(
         &unreadable_path,
-        binary_stl(&[[
-            0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0,
-        ]]),
+        binary_stl(&[[0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0]]),
     )
     .expect("write the unreadable fixture");
     let unreadable_png = directory.path().join("refused.png");

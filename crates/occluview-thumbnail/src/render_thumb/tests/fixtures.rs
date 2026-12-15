@@ -216,24 +216,12 @@ pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     let mut count = 0u32;
     for i in 0..64u32 {
         let point = [i as f32 * 0.1, 0.0, i as f32 * 0.2];
-        append_binary_stl_facet(
-            &mut out,
-            [0.0, 0.0, 1.0],
-            point,
-            point,
-            point,
-        );
+        append_binary_stl_facet(&mut out, [0.0, 0.0, 1.0], point, point, point);
         count += 1;
     }
     for _ in 0..8 {
         let nan = [f32::NAN, f32::NAN, f32::NAN];
-        append_binary_stl_facet(
-            &mut out,
-            [0.0, 0.0, 1.0],
-            nan,
-            nan,
-            nan,
-        );
+        append_binary_stl_facet(&mut out, [0.0, 0.0, 1.0], nan, nan, nan);
         count += 1;
     }
     out[80..84].copy_from_slice(&count.to_le_bytes());
@@ -504,8 +492,11 @@ fn concurrent_fixture_writes_use_distinct_paths() {
 /// Write `mesh.obj`, `material.mtl` and `image.png` under `root`; returns the OBJ path.
 pub(super) fn write_obj_bundle(root: &Path, obj: &[u8], image_bytes: &[u8]) -> PathBuf {
     fs::create_dir_all(root).expect("create OBJ fixture directory");
-    fs::write(root.join("material.mtl"), b"newmtl Dental\nmap_Kd image.png\n")
-        .expect("write OBJ material");
+    fs::write(
+        root.join("material.mtl"),
+        b"newmtl Dental\nmap_Kd image.png\n",
+    )
+    .expect("write OBJ material");
     fs::write(root.join("image.png"), image_bytes).expect("write OBJ image");
     let path = root.join("mesh.obj");
     fs::write(&path, obj).expect("write OBJ primary");

@@ -201,17 +201,24 @@ mod tests {
         assert_eq!(layout.array_stride, size_of::<Vertex>() as u64);
 
         let expected = [
-            (offset_of!(Vertex, position), 0, wgpu::VertexFormat::Float32x3),
+            (
+                offset_of!(Vertex, position),
+                0,
+                wgpu::VertexFormat::Float32x3,
+            ),
             (offset_of!(Vertex, normal), 1, wgpu::VertexFormat::Float32x3),
             (offset_of!(Vertex, color), 2, wgpu::VertexFormat::Uint8x4),
             (offset_of!(Vertex, uv), 3, wgpu::VertexFormat::Float32x2),
         ];
         assert_eq!(layout.attributes.len(), expected.len());
-        for (attribute, (offset, shader_location, format)) in
-            layout.attributes.iter().zip(expected)
+        for (attribute, (offset, shader_location, format)) in layout.attributes.iter().zip(expected)
         {
             assert_eq!(
-                (attribute.offset, attribute.shader_location, attribute.format),
+                (
+                    attribute.offset,
+                    attribute.shader_location,
+                    attribute.format
+                ),
                 (offset as u64, shader_location, format)
             );
         }

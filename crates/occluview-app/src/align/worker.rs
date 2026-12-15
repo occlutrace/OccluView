@@ -17,8 +17,8 @@ use occluview_align::{
 #[cfg(test)]
 use occluview_geometry::surface::BuildOutcome;
 
-use super::settings::AlignSettings;
 use self::job::{run_job, WorkerCache};
+use super::settings::AlignSettings;
 
 #[cfg(test)]
 use self::job::{surface_index, surface_outcome};

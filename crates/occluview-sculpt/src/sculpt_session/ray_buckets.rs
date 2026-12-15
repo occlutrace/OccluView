@@ -235,9 +235,9 @@ impl TriBuckets {
         candidate: Option<CellSpan>,
         spilled: &mut Vec<u32>,
     ) -> Option<CellSpan> {
-        let Some((span, references)) = candidate.and_then(|span| {
-            span_cell_count(span).map(|references| (span, references))
-        }) else {
+        let Some((span, references)) =
+            candidate.and_then(|span| span_cell_count(span).map(|references| (span, references)))
+        else {
             spilled.push(triangle);
             return None;
         };
@@ -269,18 +269,18 @@ impl TriBuckets {
         let mut references = 0;
         for &(triangle, _) in &updates {
             if let Some(span) = self.triangle_cells[triangle as usize].take() {
-                references += span_cell_count(span)
-                    .expect("a regular ray span has a checked cell count");
+                references +=
+                    span_cell_count(span).expect("a regular ray span has a checked cell count");
                 affected_cells.extend(cells_in_span(span));
             }
         }
         affected_cells.sort_unstable();
         affected_cells.dedup();
 
-        let (removed_references, _cell_passes) = self.remove_triangles_from_cells(
-            &affected_cells,
-            |triangle| touched.binary_search(&triangle).is_ok(),
-        );
+        let (removed_references, _cell_passes) = self
+            .remove_triangles_from_cells(&affected_cells, |triangle| {
+                touched.binary_search(&triangle).is_ok()
+            });
         debug_assert_eq!(removed_references, references);
         debug_assert!(self.bucket_references >= references);
         self.bucket_references -= references;
@@ -338,8 +338,8 @@ impl TriBuckets {
         let mut references = 0;
         for index in from..self.triangle_cells.len() {
             if let Some(span) = self.triangle_cells[index].take() {
-                references += span_cell_count(span)
-                    .expect("a regular ray span has a checked cell count");
+                references +=
+                    span_cell_count(span).expect("a regular ray span has a checked cell count");
                 affected_cells.extend(cells_in_span(span));
             }
         }
@@ -354,7 +354,8 @@ impl TriBuckets {
         {
             self.last_batch_cell_passes = _cell_passes;
         }
-        self.spilled_triangles.retain(|&triangle| triangle < from_id);
+        self.spilled_triangles
+            .retain(|&triangle| triangle < from_id);
         self.triangle_cells.truncate(from);
         self.refresh_occupied_bounds();
     }
@@ -425,7 +426,10 @@ mod tests {
         assert_eq!(grid.spilled_triangles, vec![0]);
         assert!(grid.cell_triangles.is_empty());
         assert_eq!(
-            span_cell_count(((i32::MIN, i32::MIN, i32::MIN), (i32::MAX, i32::MAX, i32::MAX))),
+            span_cell_count((
+                (i32::MIN, i32::MIN, i32::MIN),
+                (i32::MAX, i32::MAX, i32::MAX)
+            )),
             None
         );
     }
@@ -514,7 +518,10 @@ mod tests {
         let base_references = grid.bucket_references;
 
         grid.insert_triangles(&verts, &tris, 1, 2);
-        assert_eq!(grid.triangle_cells, vec![Some(((0, 0, 0), (1, 1, 0))), None]);
+        assert_eq!(
+            grid.triangle_cells,
+            vec![Some(((0, 0, 0), (1, 1, 0))), None]
+        );
         assert_eq!(grid.spilled_triangles, vec![1]);
         assert_eq!(grid.bucket_references, base_references);
 
@@ -522,7 +529,10 @@ mod tests {
         assert_eq!(grid.triangle_cells.len(), 1);
         assert!(grid.spilled_triangles.is_empty());
         assert_eq!(grid.bucket_references, base_references);
-        assert!(grid.cell_triangles.values().all(|triangles| triangles == &[0]));
+        assert!(grid
+            .cell_triangles
+            .values()
+            .all(|triangles| triangles == &[0]));
     }
 
     #[test]

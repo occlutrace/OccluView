@@ -30,9 +30,18 @@ fn a_reading_uses_the_catalog_decimal_separator() {
 #[test]
 fn format_length_reads_inches_with_three_decimals_and_non_finite_as_na() {
     let english = NumberFormat::for_tag("en");
-    assert_eq!(format_length(25.4, UnitDisplay::Inches, english), "1.000 in");
-    assert_eq!(format_length(25.4, UnitDisplay::Millimeters, english), "25.40 mm");
-    assert_eq!(format_length(12.7, UnitDisplay::Inches, english), "0.500 in");
+    assert_eq!(
+        format_length(25.4, UnitDisplay::Inches, english),
+        "1.000 in"
+    );
+    assert_eq!(
+        format_length(25.4, UnitDisplay::Millimeters, english),
+        "25.40 mm"
+    );
+    assert_eq!(
+        format_length(12.7, UnitDisplay::Inches, english),
+        "0.500 in"
+    );
     assert_eq!(format_length(f64::NAN, UnitDisplay::Inches, english), "n/a");
     assert_eq!(
         format_length(f64::INFINITY, UnitDisplay::Inches, english),

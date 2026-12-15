@@ -3,8 +3,8 @@ use std::fs;
 use windows::core::HSTRING;
 
 use crate::registration::paths::utf16_to_string;
-use crate::THUMBNAIL_PROVIDER_CATEGORY;
 use crate::registration::test_support::unique_temp_dir;
+use crate::THUMBNAIL_PROVIDER_CATEGORY;
 
 use super::{
     format_file_type_name, format_icon_value, format_legacy_progid, format_open_command,
@@ -39,9 +39,7 @@ fn open_command_keeps_a_path_that_is_not_valid_utf16() {
     let command = format_open_command(&path);
     assert_eq!(
         &command[..],
-        &[
-            0x0022, 0x0043, 0x003A, 0x005C, 0xD800, 0x0022, 0x0020, 0x0022, 0x0025, 0x0031, 0x0022
-        ][..]
+        &[0x0022, 0x0043, 0x003A, 0x005C, 0xD800, 0x0022, 0x0020, 0x0022, 0x0025, 0x0031, 0x0022][..]
     );
 }
 

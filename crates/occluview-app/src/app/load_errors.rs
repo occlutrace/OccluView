@@ -72,7 +72,10 @@ pub(super) fn load_error_dialog(
         title,
         summary,
         // Support payload stays verbatim for `AppErrorDialog.details`.
-        details: format!("{} failed\n\nFiles:\n{files}\n\nError:\n{error:#}", action.label()),
+        details: format!(
+            "{} failed\n\nFiles:\n{files}\n\nError:\n{error:#}",
+            action.label()
+        ),
         action: AppErrorAction::None,
     }
 }

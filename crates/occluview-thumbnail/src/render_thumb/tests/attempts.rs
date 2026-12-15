@@ -286,10 +286,15 @@ fn blocked_stream_preflight_stays_bounded_and_a_late_cache_hit_is_fenced() {
         );
     });
 
-    entered_rx.recv_timeout(Duration::from_secs(5)).expect("worker entered preflight");
+    entered_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("worker entered preflight");
     assert_eq!(gate.active_jobs(), 1, "preflight retains its worker permit");
     release_tx.send(()).expect("release preflight");
-    match progress_rx.recv_timeout(Duration::from_secs(5)).expect("worker completion") {
+    match progress_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("worker completion")
+    {
         ThumbnailJobProgress::Finished(attempt) => {
             assert_eq!(attempt, ThumbnailAttempt::TransientFailure)
         }
@@ -397,7 +402,9 @@ fn timed_out_and_failed_worker_outcomes_are_transient() {
 
 #[test]
 fn a_render_error_is_transient_not_a_placeholder_verdict() {
-    let result = Err(ThumbnailError::Render(occluview_render::RenderError::NoAdapter));
+    let result = Err(ThumbnailError::Render(
+        occluview_render::RenderError::NoAdapter,
+    ));
 
     let attempt = thumbnail_attempt_for_job_result(result, spec_64(), "file");
 

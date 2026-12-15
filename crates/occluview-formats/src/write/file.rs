@@ -7,8 +7,7 @@ use occluview_core::Mesh;
 use crate::error::FormatError;
 
 use super::publish::{
-    create_export_temp, publish_new_export_file, replace_export_file,
-    resolve_overwrite_destination,
+    create_export_temp, publish_new_export_file, replace_export_file, resolve_overwrite_destination,
 };
 use super::{
     ensure_format_can_represent, write_mesh_unchecked, MeshWriteFormat, MeshWriteOptions,

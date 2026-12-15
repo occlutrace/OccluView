@@ -75,9 +75,9 @@ mod holes_tests;
 pub use attributes::{copy_surviving_vertices, remap_triangle_indices};
 
 pub use bridge_split::{
-    BridgeSplitReport, BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult, split_bridge,
-    split_bridge_surface, validate_bridge_split, validate_bridge_split_part,
-    validate_bridge_split_request,
+    split_bridge, split_bridge_surface, validate_bridge_split, validate_bridge_split_part,
+    validate_bridge_split_request, BridgeSplitReport, BridgeSplitRequest, BridgeSplitResult,
+    SurfaceSplitResult,
 };
 
 pub use component_pick::component_at_triangle;
@@ -85,28 +85,28 @@ pub use component_pick::component_at_triangle;
 pub use components::selected_connected_components;
 
 pub use core_adapter::{
-    CoreMeshEditResult, CoreMeshRepairResult, SculptSessionBuffers, component_at_triangle_in_mesh,
-    crop_mesh_to_selected_faces, delete_selected_faces_in_mesh, fill_holes_in_mesh,
-    fill_selected_holes_in_mesh, invert_mesh_orientation, mesh_edit_buffers_from_mesh,
-    mesh_from_edit_buffers_like, mesh_from_sculpt_session_like, repair_mesh_in_mesh,
-    selected_connected_components_in_mesh,
+    component_at_triangle_in_mesh, crop_mesh_to_selected_faces, delete_selected_faces_in_mesh,
+    fill_holes_in_mesh, fill_selected_holes_in_mesh, invert_mesh_orientation,
+    mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_like, mesh_from_sculpt_session_like,
+    repair_mesh_in_mesh, selected_connected_components_in_mesh, CoreMeshEditResult,
+    CoreMeshRepairResult, SculptSessionBuffers,
 };
 
 pub use delete_crop::{crop_to_selected_faces, delete_selected_faces};
 
 pub use error::{BridgeSplitError, MeshEditError};
 
-pub use holes::{CLOSE_HOLES_EDGE_CEILING, fill_holes, fill_selected_holes};
+pub use holes::{fill_holes, fill_selected_holes, CLOSE_HOLES_EDGE_CEILING};
 
 pub use normals::recompute_all_normals;
 
 pub use orientation::invert_orientation;
 
-pub use repair::{RepairOptions, RepairReport, RepairResult, repair_mesh};
+pub use repair::{repair_mesh, RepairOptions, RepairReport, RepairResult};
 
 pub use scene::{LayerSection, SceneSection, SectionCache};
 
-pub use section::{SectionError, SectionPlane, SectionPolyline, SectionResult, plane_section};
+pub use section::{plane_section, SectionError, SectionPlane, SectionPolyline, SectionResult};
 
 pub use types::{
     EditVertex, FaceSelection, GeneratedVertexPolicy, MeshEditAttributePolicy, MeshEditBuffers,
@@ -119,7 +119,7 @@ pub use validate::{
 };
 
 pub use world_bridge_split::{
-    CoreBridgeSplitError, CoreBridgeSplitResult, PreparedBridgeSplitSource,
     bridge_split_mesh_in_world, bridge_split_prepared_mesh_in_world, normalize_bridge_split_input,
-    prepare_bridge_split_source,
+    prepare_bridge_split_source, CoreBridgeSplitError, CoreBridgeSplitResult,
+    PreparedBridgeSplitSource,
 };

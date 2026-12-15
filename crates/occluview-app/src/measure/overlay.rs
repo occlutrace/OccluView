@@ -11,8 +11,8 @@ use crate::app_settings::{RulerLineAngle, UnitDisplay};
 use crate::i18n::catalog::NumberFormat;
 use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::draw::{self, LABEL_LIFT_PX};
-use crate::measure::ruler::{self, LinePlacement, RulerSegment};
 use crate::measure::format::{format_angle, format_length};
+use crate::measure::ruler::{self, LinePlacement, RulerSegment};
 use crate::measure::tool::{
     MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe, ThicknessReading,
 };
@@ -38,7 +38,10 @@ pub(crate) const fn ruler_line_angle_key(angle: RulerLineAngle) -> MessageId {
 }
 
 /// Paint every live measurement overlay.
-#[expect(clippy::too_many_arguments, reason = "a painter, a camera, a viewport rect, the tool, its unit, the hover pointer, its line angle and the locale")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a painter, a camera, a viewport rect, the tool, its unit, the hover pointer, its line angle and the locale"
+)]
 pub(crate) fn paint_measurements(
     painter: &egui::Painter,
     camera: &Camera,
@@ -151,8 +154,7 @@ pub(crate) fn line_placement(
         RulerLineAngle::Perpendicular => Some(LinePlacement::Perpendicular),
         RulerLineAngle::Free => {
             let (origin, direction) = viewport_ray(camera, viewport_rect, pointer)?;
-            ruler::line_place_under_ray(base.a, base.b, origin, direction)
-                .map(LinePlacement::At)
+            ruler::line_place_under_ray(base.a, base.b, origin, direction).map(LinePlacement::At)
         }
     }
 }

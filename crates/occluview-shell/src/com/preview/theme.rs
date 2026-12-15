@@ -105,7 +105,10 @@ mod tests {
             preview_theme_from_apps_use_light_theme(Some(true)),
             PreviewTheme::Light
         );
-        assert_eq!(preview_theme_from_apps_use_light_theme(None), PreviewTheme::Light);
+        assert_eq!(
+            preview_theme_from_apps_use_light_theme(None),
+            PreviewTheme::Light
+        );
         assert_eq!(
             preview_theme_from_apps_use_light_theme(Some(false)),
             PreviewTheme::Dark

@@ -178,7 +178,9 @@ fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
 }
 
 fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Handle to one worker mailbox with at most one pending preview.
@@ -232,7 +234,9 @@ impl BridgeSplitWorker {
         let id = loop {
             scheduler_state.next_worker_id = scheduler_state.next_worker_id.wrapping_add(1);
             if scheduler_state.next_worker_id != 0
-                && !scheduler_state.workers.contains_key(&scheduler_state.next_worker_id)
+                && !scheduler_state
+                    .workers
+                    .contains_key(&scheduler_state.next_worker_id)
             {
                 break scheduler_state.next_worker_id;
             }
@@ -331,10 +335,7 @@ impl BridgeSplitWorker {
             let preview = PendingPreview { token, input };
             state.pending = match state.pending.take() {
                 Some(PendingWork::Warm {
-                    guard,
-                    token,
-                    mesh,
-                    ..
+                    guard, token, mesh, ..
                 }) if same_session_target(&preview.input.guard, guard) => Some(PendingWork::Warm {
                     guard,
                     token,
@@ -417,20 +418,11 @@ impl Drop for BridgeSplitWorker {
 }
 
 impl BridgeSplitScheduler {
-    fn finish(
-        self: &Arc<Self>,
-        worker_id: u64,
-        active: ActiveWork,
-        completion: WorkCompletion,
-    ) {
+    fn finish(self: &Arc<Self>, worker_id: u64, active: ActiveWork, completion: WorkCompletion) {
         let mut scheduler = lock_recover(&self.state);
         scheduler.active = scheduler.active.saturating_sub(1);
         let mut wakes = Vec::new();
-        if let Some(mailbox) = scheduler
-            .workers
-            .get(&worker_id)
-            .and_then(Weak::upgrade)
-        {
+        if let Some(mailbox) = scheduler.workers.get(&worker_id).and_then(Weak::upgrade) {
             let warm_failed = {
                 let mut state = lock_recover(&mailbox.state);
                 complete_mailbox_work(&mut state, active, completion, &mut wakes)
@@ -483,9 +475,9 @@ fn warm_failed_for(state: &WorkerMailboxState, preview: &BridgeSplitGuard) -> bo
 }
 
 fn warm_is_active(state: &WorkerMailboxState, token: &Arc<()>) -> bool {
-    state.active.iter().any(|work| {
-        matches!(work, ActiveWork::Warm { token: active, .. } if Arc::ptr_eq(active, token))
-    })
+    state.active.iter().any(
+        |work| matches!(work, ActiveWork::Warm { token: active, .. } if Arc::ptr_eq(active, token)),
+    )
 }
 
 fn complete_mailbox_work(
@@ -494,7 +486,9 @@ fn complete_mailbox_work(
     completion: WorkCompletion,
     wakes: &mut Vec<Arc<dyn Fn() + Send + Sync>>,
 ) -> bool {
-    state.active.retain(|candidate| !same_active(candidate, &active));
+    state
+        .active
+        .retain(|candidate| !same_active(candidate, &active));
     match active {
         ActiveWork::Preview { token, guard } => {
             if token_is(&state.current_token, &token) {
@@ -604,11 +598,7 @@ fn take_ready_work(state: &mut WorkerMailboxState) -> Option<ScheduledWork> {
                 return None;
             }
             state.pending = after_warm.map(PendingWork::Preview);
-            Some(ScheduledWork::Warm {
-                guard,
-                token,
-                mesh,
-            })
+            Some(ScheduledWork::Warm { guard, token, mesh })
         }
         PendingWork::Preview(preview) => {
             if !preview_is_ready(state, &preview) {

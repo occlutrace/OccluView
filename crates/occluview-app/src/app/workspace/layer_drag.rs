@@ -329,10 +329,11 @@ impl OccluViewApp {
                 .map(|scene| scene.name.clone()),
             LayerDropTarget::NewScene { .. } | LayerDropTarget::SplitEdge { .. } => {
                 let number = self.workspace.ids.peek_scene_id()?.get().to_string();
-                Some(self.ui.locale.tr_with(
-                    message_id!("workspace-scene-name"),
-                    &[("number", &number)],
-                ))
+                Some(
+                    self.ui
+                        .locale
+                        .tr_with(message_id!("workspace-scene-name"), &[("number", &number)]),
+                )
             }
         }
     }
@@ -364,13 +365,13 @@ mod tests {
 
     use occluview_core::{Mesh, SceneMesh};
 
+    use super::drag_label_text;
+    use super::MAX_DRAG_LABEL_CHARS;
     use crate::app::app_test_support::test_app;
     use crate::app::workspace::commands::{LayerDragPayload, LayerDropTarget, SplitSide};
     use crate::app::workspace::id::SceneKey;
     use crate::app::workspace::layout::edge_drop_band;
     use crate::app::workspace::pointer::{VisiblePane, WorkspaceInputFrame};
-    use super::drag_label_text;
-    use super::MAX_DRAG_LABEL_CHARS;
 
     fn layer_payload(source: SceneKey) -> LayerDragPayload {
         LayerDragPayload {
@@ -381,10 +382,7 @@ mod tests {
         }
     }
 
-    fn input_frame<'a>(
-        panes: &'a [VisiblePane],
-        workspace_rect: Rect,
-    ) -> WorkspaceInputFrame<'a> {
+    fn input_frame<'a>(panes: &'a [VisiblePane], workspace_rect: Rect) -> WorkspaceInputFrame<'a> {
         WorkspaceInputFrame {
             central_layer: LayerId::new(Order::Background, egui::Id::new("layer-drag-test")),
             panes,

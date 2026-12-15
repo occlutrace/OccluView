@@ -6,21 +6,21 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use crate::placeholder::placeholder_thumbnail;
 use crate::ThumbnailError;
 
-use super::cache::{ThumbnailRequestKey, thumbnail_background_key, thumbnail_stream_cache};
+use super::cache::{thumbnail_background_key, thumbnail_stream_cache, ThumbnailRequestKey};
 use super::concurrency::{
-    self, ThumbnailJobPermit, ThumbnailJobProgress, render_coalesced_thumbnail_by,
-    run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
+    self, render_coalesced_thumbnail_by, run_thumbnail_job_by_deadline,
+    run_thumbnail_job_with_permit, ThumbnailJobPermit, ThumbnailJobProgress,
 };
 use super::fallback::placeholder_for_oversize_input;
 use super::loading::load_thumbnail_mesh_from_bytes_kind;
 use super::outcome::{
-    ThumbnailAttempt, thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
+    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome, ThumbnailAttempt,
 };
 use super::preflight::{
-    StreamThumbnailPreflightError, StreamThumbnailRenderPlan, prepare_stream_thumbnail_render,
+    prepare_stream_thumbnail_render, StreamThumbnailPreflightError, StreamThumbnailRenderPlan,
 };
 use super::rendering;
-use super::request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest};
+use super::request::{ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT};
 
 /// A reserved stream job lane; dropping it unused releases the lane.
 pub struct ThumbnailJobReservation {
@@ -45,12 +45,7 @@ pub fn render_thumbnail_or_placeholder(
     bytes: &[u8],
     spec: ThumbnailSpec,
 ) -> Vec<u8> {
-    render_thumbnail_or_placeholder_with_timeout(
-        extension,
-        bytes,
-        spec,
-        DEFAULT_THUMBNAIL_TIMEOUT,
-    )
+    render_thumbnail_or_placeholder_with_timeout(extension, bytes, spec, DEFAULT_THUMBNAIL_TIMEOUT)
 }
 
 /// Render stream bytes on a worker, waiting at most `timeout`, or a placeholder.
@@ -147,13 +142,11 @@ fn try_render_thumbnail_shared_impl(
         );
     };
     let outcome = match reservation {
-        Some(reserved) => {
-            run_thumbnail_job_with_permit(
-                reserved.permit,
-                reserved.request.response_deadline(),
-                work,
-            )
-        }
+        Some(reserved) => run_thumbnail_job_with_permit(
+            reserved.permit,
+            reserved.request.response_deadline(),
+            work,
+        ),
         None => run_thumbnail_job_by_deadline(request.response_deadline(), work),
     };
     thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")

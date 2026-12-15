@@ -6,10 +6,10 @@
 use occluview_contact::{ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
 use occluview_core::{SceneMesh, SceneMeshId};
 
+use super::*;
 use crate::contact::contact_job_keys;
 use crate::contact::test_fixtures::{field, request, scene_of, slab};
 use crate::contact::worker::ContactFailure;
-use super::*;
 
 #[test]
 fn choosing_another_antagonist_drops_the_measurement_it_replaces() {

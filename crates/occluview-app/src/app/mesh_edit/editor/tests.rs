@@ -14,9 +14,7 @@ use crate::mesh_editor::overlay;
 
 use super::*;
 
-fn scene_with_marked_faces(
-    ctx: &egui::Context,
-) -> (OccluViewApp, BTreeSet<SceneMeshId>) {
+fn scene_with_marked_faces(ctx: &egui::Context) -> (OccluViewApp, BTreeSet<SceneMeshId>) {
     let Ok(mesh) = Mesh::new(
         Some("scan".into()),
         vec![
@@ -211,9 +209,7 @@ fn whole_selection_refusal_is_visible_from_panel_and_menu() {
                 .meshes()
                 .iter()
                 .enumerate()
-                .map(|(index, entry)| {
-                    layer_label(&[], entry, index, &context.ui.locale)
-                })
+                .map(|(index, entry)| layer_label(&[], entry, index, &context.ui.locale))
                 .collect::<Vec<_>>();
             if from_menu {
                 let mut draft = original.as_ref().clone();
@@ -222,12 +218,8 @@ fn whole_selection_refusal_is_visible_from_panel_and_menu() {
                     layer_id: original.meshes()[0].id(),
                     action,
                 };
-                let apply = apply_layer_context_action_with_status(
-                    &mut context,
-                    &mut draft,
-                    &[],
-                    request,
-                );
+                let apply =
+                    apply_layer_context_action_with_status(&mut context, &mut draft, &[], request);
                 assert!(!apply.scene_changed);
             } else {
                 context.request_edit_session_action(action, &ctx);
@@ -289,15 +281,11 @@ fn delete_shortcut_does_not_remove_faces_from_the_sculpt_tab() {
         .drop_without_applying_deltas();
 
         assert_eq!(
-            context
-                .document
-                .scene
-                .as_ref()
-                .map(|scene| scene
-                    .meshes()
-                    .iter()
-                    .map(|entry| entry.mesh.triangle_count())
-                    .collect::<Vec<_>>()),
+            context.document.scene.as_ref().map(|scene| scene
+                .meshes()
+                .iter()
+                .map(|entry| entry.mesh.triangle_count())
+                .collect::<Vec<_>>()),
             Some(vec![expected_triangles, expected_triangles]),
             "{tab:?}"
         );
@@ -330,10 +318,7 @@ fn finish_session_keeps_the_edits_and_closes_the_session() {
         .all(|entry| entry.mesh.triangle_count() == 1));
     assert_eq!(context.document.unsaved_edit_layer_ids.len(), 2);
     assert_eq!(context.document.edit_mode.undo_len(), 1);
-    let expected = context
-        .ui
-        .locale
-        .tr(message_id!("session-applied"));
+    let expected = context.ui.locale.tr(message_id!("session-applied"));
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())
@@ -422,13 +407,7 @@ fn history_navigation_without_a_scene_change_requests_a_repaint_for_the_status()
     );
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
-        Some(
-            context
-                .ui
-                .locale
-                .tr(message_id!("undo-nothing"))
-                .as_str()
-        )
+        Some(context.ui.locale.tr(message_id!("undo-nothing")).as_str())
     );
 }
 
@@ -476,10 +455,7 @@ fn cancel_session_restores_the_scene_and_the_pre_session_metadata() {
             PathBuf::from("/case/lower.stl")
         ]
     );
-    let expected = context
-        .ui
-        .locale
-        .tr(message_id!("session-reverted"));
+    let expected = context.ui.locale.tr(message_id!("session-reverted"));
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())

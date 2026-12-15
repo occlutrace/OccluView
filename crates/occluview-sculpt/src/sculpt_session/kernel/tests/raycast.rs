@@ -1,5 +1,5 @@
-use super::fixtures::*;
 use super::super::*;
+use super::fixtures::*;
 
 #[test]
 fn dab_snapshot_survives_scratch_traversal_and_relocates_raycast() {
@@ -199,4 +199,3 @@ fn breaking_ray_continuity_keeps_the_current_stroke_open() {
     assert!(session.remesh_armed);
     assert!(!session.end_stroke().indices.is_empty());
 }
-

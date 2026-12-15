@@ -54,8 +54,7 @@ fn every_viewport_shape_survives_the_bounds() {
                 continue;
             }
             let points = egui::vec2(width, height);
-            let [got_width, got_height] =
-                desired_render_extent_px(points, 1.0).unwrap_or([0, 0]);
+            let [got_width, got_height] = desired_render_extent_px(points, 1.0).unwrap_or([0, 0]);
             assert!(
                 got_width > 0 && got_height > 0,
                 "{points:?} must have a render extent"
@@ -79,7 +78,10 @@ fn a_viewport_too_long_for_the_bounds_lands_on_them_rather_than_degenerating() {
     let [width, height] =
         desired_render_extent_px(egui::vec2(3840.0, 300.0), 1.0).unwrap_or([0, 0]);
 
-    assert_eq!([width, height], [MAX_RENDER_EXTENT_PX, MIN_RENDER_EXTENT_PX]);
+    assert_eq!(
+        [width, height],
+        [MAX_RENDER_EXTENT_PX, MIN_RENDER_EXTENT_PX]
+    );
     assert!(
         f64::from(3840.0_f32 / 300.0) > EXPRESSIBLE_ASPECT,
         "this fixture is only interesting while it is past what the bounds can express"
@@ -125,14 +127,8 @@ fn non_finite_or_non_positive_viewport_inputs_are_refused() {
         desired_render_extent_px(egui::vec2(100.0, f32::INFINITY), 1.0),
         None
     );
-    assert_eq!(
-        desired_render_extent_px(egui::vec2(0.0, 100.0), 1.0),
-        None
-    );
-    assert_eq!(
-        desired_render_extent_px(egui::vec2(100.0, -1.0), 1.0),
-        None
-    );
+    assert_eq!(desired_render_extent_px(egui::vec2(0.0, 100.0), 1.0), None);
+    assert_eq!(desired_render_extent_px(egui::vec2(100.0, -1.0), 1.0), None);
     assert_eq!(
         desired_render_extent_px(egui::vec2(100.0, 100.0), 0.0),
         None

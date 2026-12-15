@@ -260,16 +260,20 @@ fn wheel_delta_from_wparam(wparam: WPARAM) -> i16 {
 mod tests {
     use windows::core::{ComObject, Interface};
     use windows::Win32::UI::Shell::IPreviewHandler;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, WINDOW_EX_STYLE, WINDOW_STYLE,
-    };
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WINDOW_EX_STYLE, WINDOW_STYLE};
 
     use super::*;
 
     #[test]
     fn auto_repeat_key_messages_are_recognized() {
-        assert!(is_auto_repeat(LPARAM(1 << 30)), "bit 30 marks an auto-repeat");
-        assert!(!is_auto_repeat(LPARAM(0)), "the first key-down is not a repeat");
+        assert!(
+            is_auto_repeat(LPARAM(1 << 30)),
+            "bit 30 marks an auto-repeat"
+        );
+        assert!(
+            !is_auto_repeat(LPARAM(0)),
+            "the first key-down is not a repeat"
+        );
     }
 
     #[test]
@@ -278,17 +282,21 @@ mod tests {
         let y = u32::from(u16::from_ne_bytes((-1_i16).to_ne_bytes()));
         let packed = isize::try_from(x | (y << 16)).expect("packed coordinates fit an LPARAM");
         let point = point_from_lparam(LPARAM(packed));
-        assert_eq!((point.x, point.y), (-3, -1), "both coordinates keep their sign");
         assert_eq!(
-            wheel_delta_from_wparam(
-                WPARAM(usize::try_from(120_u32 << 16).expect("wheel delta fits")),
-            ),
+            (point.x, point.y),
+            (-3, -1),
+            "both coordinates keep their sign"
+        );
+        assert_eq!(
+            wheel_delta_from_wparam(WPARAM(
+                usize::try_from(120_u32 << 16).expect("wheel delta fits")
+            ),),
             120
         );
         assert_eq!(
-            wheel_delta_from_wparam(
-                WPARAM(usize::try_from(0xFF88_u32 << 16).expect("wheel delta fits")),
-            ),
+            wheel_delta_from_wparam(WPARAM(
+                usize::try_from(0xFF88_u32 << 16).expect("wheel delta fits")
+            ),),
             -120,
             "a negative wheel delta keeps its sign"
         );

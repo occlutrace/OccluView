@@ -4,9 +4,7 @@ use occluview_core::{Mesh, MeshKind};
 
 use crate::error::FormatError;
 
-use super::{
-    write_f32_le, MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
-};
+use super::{write_f32_le, MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning};
 
 pub(super) fn write_mesh<W: Write>(
     writer: &mut W,

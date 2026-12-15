@@ -245,7 +245,9 @@ fn triangle_vertices_as_usize(
 
 #[cfg(test)]
 mod tests {
-    use super::{first_valid_coincident_pair, split_loop_at_coincident_positions, DirectedEdgeOwners};
+    use super::{
+        first_valid_coincident_pair, split_loop_at_coincident_positions, DirectedEdgeOwners,
+    };
     use crate::{EditVertex, MeshEditBuffers};
 
     const RIM_VERTICES: usize = 20_000;

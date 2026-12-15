@@ -68,13 +68,8 @@ impl Renderer {
         let (gpu_error, gpu_faulted) = install_fault_handlers(&device);
 
         let layouts = create_pipeline_resources(&device);
-        let pipelines = create_pipelines(
-            &device,
-            &layouts,
-            target_format,
-            depth_format,
-            multisample,
-        );
+        let pipelines =
+            create_pipelines(&device, &layouts, target_format, depth_format, multisample);
         let PipelineResources {
             camera_layout,
             mesh_layout,

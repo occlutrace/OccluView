@@ -143,12 +143,8 @@ fn a_thirty_two_megabyte_obj_is_read_in_full_not_decimated() {
         LARGE_FIXTURE_RENDER_TIMEOUT,
     );
     assert_ne!(direct_pixels, placeholder_thumbnail(spec));
-    let full_mesh = dispatch_by_kind_shaded(
-        FormatKind::Obj,
-        &bytes,
-        MeshShading::AsWritten,
-    )
-    .expect("the canonical reader should load the OBJ fixture");
+    let full_mesh = dispatch_by_kind_shaded(FormatKind::Obj, &bytes, MeshShading::AsWritten)
+        .expect("the canonical reader should load the OBJ fixture");
     let full_pixels = rendering::render_mesh_thumbnail(
         full_mesh,
         spec,
@@ -205,9 +201,8 @@ fn stl_files_above_the_fidelity_cutoff_use_fast_surrogate_policy() {
     let path = fixtures::write_temp_fixture("stl", &bytes);
     let direct_pixels =
         render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
-    let fast_mesh =
-        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
-            .expect("fast STL surrogate should parse");
+    let fast_mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
+        .expect("fast STL surrogate should parse");
     let fast_pixels = rendering::render_mesh_thumbnail(
         fast_mesh,
         spec,
@@ -233,9 +228,8 @@ fn large_ply_streams_resurrect_fast_point_cloud_surrogate_and_render_non_black_p
         "the fixture must sit above the thumbnail fidelity cutoff"
     );
 
-    let fast_mesh =
-        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes)
-            .expect("large PLY should resurrect the fast decimated point-cloud surrogate");
+    let fast_mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes)
+        .expect("large PLY should resurrect the fast decimated point-cloud surrogate");
     assert!(
         fast_mesh.is_point_cloud(),
         "the PLY fast reader only ever produces a point cloud"
@@ -306,9 +300,8 @@ fn fast_path_dense_surface_thumbnail_has_no_see_through_holes() {
     };
     for min_bytes in [4 * 1024 * 1024, 12 * 1024 * 1024, 24 * 1024 * 1024] {
         let bytes = fixtures::dense_binary_stl_sphere(min_bytes);
-        let fast_mesh =
-            try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
-                .expect("dense STL sphere should parse through the fast path");
+        let fast_mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
+            .expect("dense STL sphere should parse through the fast path");
         assert!(!fast_mesh.is_point_cloud(), "a dense STL stays a surface");
         let pixels = rendering::render_mesh_thumbnail(
             fast_mesh,

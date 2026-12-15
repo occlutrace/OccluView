@@ -131,9 +131,7 @@ fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
 
     // Rotating both meshes keeps field and area but moves the patch to negative raw X.
     assert_eq!(refined.stats.minus_x_area_mm2, 0.0);
-    assert!(
-        (refined.stats.plus_x_area_mm2 - refined.stats.contact_area_mm2).abs() < 1e-9
-    );
+    assert!((refined.stats.plus_x_area_mm2 - refined.stats.contact_area_mm2).abs() < 1e-9);
     let rotated_subject = rotate_z_90(&refined_subject);
     let rotated_antagonist = rotate_z_90(&antagonist);
     let rotated = field(&rotated_subject, &rotated_antagonist);

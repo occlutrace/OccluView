@@ -14,7 +14,10 @@ use crate::app::OccluViewApp;
 use super::{app_with_layer, reserved_destination};
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one transfer and its undo and redo share a fixture")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one transfer and its undo and redo share a fixture"
+)]
 fn save_after_transfer_keeps_layer_state_through_undo_redo() {
     let (mut app, source, layer_id, mesh) = app_with_layer();
     let (reserved_key, pane) = reserved_destination(&mut app);

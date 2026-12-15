@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use glam::Vec3;
 
-use super::topology::canonical_position_key;
 use super::holes::CappedSurface;
+use super::topology::canonical_position_key;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
 /// Marked faces grow the region by this many mean edge lengths; the box adds [`EDGE_RINGS`] more.
@@ -112,7 +112,10 @@ impl MarkedRegion {
                 }
             }
         }
-        #[expect(clippy::cast_possible_truncation, reason = "mean marked edge length narrowed to f32")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "mean marked edge length narrowed to f32"
+        )]
         let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
         let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
         if !(margin.is_finite() && margin > 0.0) {

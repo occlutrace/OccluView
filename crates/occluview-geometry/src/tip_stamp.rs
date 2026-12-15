@@ -162,7 +162,11 @@ mod tests {
             0.25
         ));
         assert!(close(
-            knife_weight(DVec3::Y * radius * KNIFE_CROSS_RADIUS_SHARE * 0.5, axis, radius),
+            knife_weight(
+                DVec3::Y * radius * KNIFE_CROSS_RADIUS_SHARE * 0.5,
+                axis,
+                radius
+            ),
             0.25
         ));
         assert!(close(

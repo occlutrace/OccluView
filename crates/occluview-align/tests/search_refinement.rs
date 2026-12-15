@@ -1,7 +1,13 @@
 //! Synthetic multiscale registration gates; no patient fixtures.
 //! Elapsed time is printed for diagnosis, never asserted.
-#![expect(clippy::unwrap_used, reason = "A failed search or an empty candidate list fails the test.")]
-#![expect(clippy::print_stdout, reason = "Case diagnostics are read with --nocapture; elapsed time is never asserted.")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "A failed search or an empty candidate list fails the test."
+)]
+#![expect(
+    clippy::print_stdout,
+    reason = "Case diagnostics are read with --nocapture; elapsed time is never asserted."
+)]
 
 mod support;
 
@@ -222,7 +228,9 @@ fn crop_case(id: &str) {
         };
         let moving = operators::rigid_offset(&crop, truth);
         let observation = observe(&moving, &fixed, &accuracy, &unsigned());
-        passed += usize::from(observation.passes(&accuracy) && observation.probe_rms_mm <= case.probe_rms_mm);
+        passed += usize::from(
+            observation.passes(&accuracy) && observation.probe_rms_mm <= case.probe_rms_mm,
+        );
     }
     assert_eq!(passed, 2, "{id}: complete accuracy {passed}/2");
 }
@@ -338,7 +346,9 @@ fn smooth_crop_keeps_uncertain_pose() {
         .candidates
         .iter()
         .all(|c| matches!(c.confidence, Confidence::Weak | Confidence::Ambiguous)));
-    assert!(observation.result.completion == Completion::Complete && observation.probe_rms_mm <= 0.5);
+    assert!(
+        observation.result.completion == Completion::Complete && observation.probe_rms_mm <= 0.5
+    );
 }
 
 #[test]
@@ -666,11 +676,15 @@ fn mixed_winding_is_explained() {
         top1: false,
     };
     let observation = observe(&moving, &fixed, &accuracy, &unsigned());
-    assert!(observation.result.candidates.iter().any(|c| c
-        .reasons
-        .contains(&EvidenceReason::MissingNormals)));
-    assert!(observation.result.candidates.iter().all(|c| !c
-        .reasons
-        .contains(&EvidenceReason::PolicyConflict)));
+    assert!(observation
+        .result
+        .candidates
+        .iter()
+        .any(|c| c.reasons.contains(&EvidenceReason::MissingNormals)));
+    assert!(observation
+        .result
+        .candidates
+        .iter()
+        .all(|c| !c.reasons.contains(&EvidenceReason::PolicyConflict)));
     assert!(observation.passes(&accuracy));
 }

@@ -500,8 +500,7 @@ impl SceneContext<'_> {
             return;
         }
         let menu_id = self.viewport_menu_target_id();
-        let stored =
-            ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
+        let stored = ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
         if let Some(target) = &stored {
             let still_valid = self
                 .document
@@ -514,8 +513,7 @@ impl SceneContext<'_> {
             }
         }
 
-        let target =
-            ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
+        let target = ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
         let mut request = None;
         let mut scene_request = None;
         let menu_state = self.scene_menu_state();

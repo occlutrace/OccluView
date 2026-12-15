@@ -1,5 +1,5 @@
-use super::super::*;
 use super::super::remesh::LocalSurface;
+use super::super::*;
 
 #[test]
 fn local_surface_accepts_a_flat_retriangulation_but_not_a_cut_across_a_ridge() {

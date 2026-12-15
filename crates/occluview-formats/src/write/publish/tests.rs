@@ -51,7 +51,10 @@ fn an_uninspectable_destination_is_an_error_not_a_missing_file() {
     let path = std::path::PathBuf::from("x".repeat(300));
     let error = resolve_overwrite_destination(&path)
         .expect_err("a path the platform cannot inspect must not be treated as absent");
-    assert!(error.raw_os_error().is_some(), "the platform error must survive");
+    assert!(
+        error.raw_os_error().is_some(),
+        "the platform error must survive"
+    );
 }
 
 #[test]
@@ -73,9 +76,7 @@ fn overwrite_temp_files_are_unique_siblings_of_the_destination() {
 #[test]
 fn a_long_destination_file_name_still_gets_a_sibling_temporary() {
     let directory = tempfile::tempdir().expect("temp directory");
-    let destination = directory
-        .path()
-        .join(format!("{}.obj", "a".repeat(240)));
+    let destination = directory.path().join(format!("{}.obj", "a".repeat(240)));
     let (temporary, file) =
         create_export_temp(&destination, None).expect("a long destination name");
     drop(file);
@@ -90,11 +91,9 @@ fn a_staged_overwrite_takes_the_destination_mode() {
 
     let directory = tempfile::tempdir().expect("temp directory");
     let destination = directory.path().join("scan.obj");
-    let (temporary, file) = create_export_temp(
-        &destination,
-        Some(std::fs::Permissions::from_mode(0o604)),
-    )
-    .expect("temporary");
+    let (temporary, file) =
+        create_export_temp(&destination, Some(std::fs::Permissions::from_mode(0o604)))
+            .expect("temporary");
     drop(file);
 
     assert_eq!(
@@ -206,8 +205,8 @@ fn a_failed_copy_publish_removes_the_partial_destination() {
     std::fs::create_dir(&temporary).expect("directory source");
     let destination = directory.path().join("scan.obj");
 
-    let error = publish_by_exclusive_copy(&temporary, &destination)
-        .expect_err("copying a directory fails");
+    let error =
+        publish_by_exclusive_copy(&temporary, &destination).expect_err("copying a directory fails");
     assert_ne!(
         error.kind(),
         std::io::ErrorKind::AlreadyExists,

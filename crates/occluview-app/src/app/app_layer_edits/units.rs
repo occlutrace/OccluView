@@ -47,10 +47,7 @@ impl SceneContext<'_> {
         ) {
             return LayerContextApply::default();
         }
-        let status = self
-            .ui
-            .locale
-            .tr(message_id!("layer-units-confirmed"));
+        let status = self.ui.locale.tr(message_id!("layer-units-confirmed"));
         self.scene_ui.status_message = Some(with_undoable_note(
             &self.document.edit_mode,
             &self.ui.locale,

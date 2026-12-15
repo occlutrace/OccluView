@@ -102,9 +102,7 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
             .as_ref()
             .expect("scene");
         let entry = scene.meshes().iter().find(|e| e.id() == id).expect("layer");
-        let centre_world = entry
-            .transform
-            .transform_point3(entry.mesh.bbox().center());
+        let centre_world = entry.transform.transform_point3(entry.mesh.bbox().center());
         assert!(
             (first_step.transform_point3(centre_world) - centre_world).length() < 1e-3,
             "{constraint:?}: the scan must turn in place"
@@ -206,8 +204,7 @@ fn an_absurd_grab_still_produces_a_usable_step() {
 #[test]
 fn a_step_for_a_missing_layer_produces_nothing() {
     let (mut app, id, camera) = rig("missing-layer");
-    app.workspace.scenes[0].document.scene =
-        Some(Arc::new(Scene::new()));
+    app.workspace.scenes[0].document.scene = Some(Arc::new(Scene::new()));
     let drag = AlignDrag {
         layer: id,
         start: Affine3A::IDENTITY,

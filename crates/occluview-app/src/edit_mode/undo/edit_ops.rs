@@ -143,10 +143,10 @@ impl EditModeController {
         bytes: usize,
     ) {
         self.last_snapshot_stored = false;
-        self.pending_history_command = self
-            .history
-            .borrow_mut()
-            .push_pending_edit(self.history_scope, kind, snapshot, bytes);
+        self.pending_history_command =
+            self.history
+                .borrow_mut()
+                .push_pending_edit(self.history_scope, kind, snapshot, bytes);
         self.last_snapshot_stored = self.pending_history_command.is_some();
     }
 

@@ -1,7 +1,7 @@
 use glam::Vec3;
 
-use super::fixtures::*;
 use super::super::*;
+use super::fixtures::*;
 
 #[test]
 fn deposit_geometry_is_identical_from_normal_and_grazing_camera_angles() {
@@ -496,8 +496,14 @@ fn rejected_dab_clears_previous_footprint() {
         ..centered_dab(2.0, BrushMode::Deposit, 1.0)
     };
     assert!(session.dab(&invalid).is_empty());
-    assert!(session.region_points.is_empty(), "a rejected dab must clear the previous footprint");
-    assert!(session.dab_groups.is_empty(), "a rejected dab must clear the previous group list");
+    assert!(
+        session.region_points.is_empty(),
+        "a rejected dab must clear the previous footprint"
+    );
+    assert!(
+        session.dab_groups.is_empty(),
+        "a rejected dab must clear the previous group list"
+    );
 }
 
 #[test]

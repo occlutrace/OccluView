@@ -235,7 +235,10 @@ fn with_undoable_note(
 
 /// Outcome of one resolved layer edit consumed by commit_layer_edit.
 enum LayerEditResolution {
-    Applied { changed: bool, status: String },
+    Applied {
+        changed: bool,
+        status: String,
+    },
     Failed {
         error: CoreError,
         layer_label: String,

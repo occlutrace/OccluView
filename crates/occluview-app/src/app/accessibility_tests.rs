@@ -321,7 +321,11 @@ fn viewer_surfaces_publish_named_controls_with_roles_and_toggle_states() {
         assert_role(&controls, name, egui::accesskit::Role::Button);
     }
     assert_role(&controls, "max influence", egui::accesskit::Role::Slider);
-    assert_role(&controls, "max influence", egui::accesskit::Role::SpinButton);
+    assert_role(
+        &controls,
+        "max influence",
+        egui::accesskit::Role::SpinButton,
+    );
     assert_role(&controls, "UI scale", egui::accesskit::Role::Slider);
     assert_role(&controls, "Orbit speed", egui::accesskit::Role::Slider);
     assert_role(&controls, "Zoom speed", egui::accesskit::Role::Slider);
@@ -376,7 +380,11 @@ fn localized_toolbar_controls_fit_narrow_windows_without_overlapping() {
                 message_id!("toolbar-edit-label"),
                 message_id!("toolbar-settings-label"),
             ] {
-                assert_role(&named, &app.ui.locale.tr(key), egui::accesskit::Role::Button);
+                assert_role(
+                    &named,
+                    &app.ui.locale.tr(key),
+                    egui::accesskit::Role::Button,
+                );
             }
             let update = output
                 .platform_output
@@ -454,20 +462,35 @@ fn contact_strip_controls_publish_names_roles_and_selected_state() {
         .and_then(|scene| scene.meshes().first())
         .map(SceneMesh::id)
         .expect("the contact strip has a scene layer");
-    app.workspace.scenes[0]
-        .tools
-        .contacts
-        .open(ContactPair {
-            subject: layer_id,
-            antagonist: layer_id,
-        });
+    app.workspace.scenes[0].tools.contacts.open(ContactPair {
+        subject: layer_id,
+        antagonist: layer_id,
+    });
     let names = [
-        (ContactMode::Marks.label_key(), egui::accesskit::Role::Button),
-        (ContactMode::Approach.label_key(), egui::accesskit::Role::Button),
-        (message_id!("contact-load-label"), egui::accesskit::Role::Slider),
-        (message_id!("contact-load-label"), egui::accesskit::Role::SpinButton),
-        (message_id!("contact-details"), egui::accesskit::Role::Button),
-        (message_id!("contact-close-hint"), egui::accesskit::Role::Button),
+        (
+            ContactMode::Marks.label_key(),
+            egui::accesskit::Role::Button,
+        ),
+        (
+            ContactMode::Approach.label_key(),
+            egui::accesskit::Role::Button,
+        ),
+        (
+            message_id!("contact-load-label"),
+            egui::accesskit::Role::Slider,
+        ),
+        (
+            message_id!("contact-load-label"),
+            egui::accesskit::Role::SpinButton,
+        ),
+        (
+            message_id!("contact-details"),
+            egui::accesskit::Role::Button,
+        ),
+        (
+            message_id!("contact-close-hint"),
+            egui::accesskit::Role::Button,
+        ),
     ];
     let labels: Vec<_> = names
         .iter()
@@ -554,10 +577,18 @@ fn mesh_editor_and_sculpt_controls_publish_names_roles_and_selected_tabs() {
                     );
                 }
                 assert_role(&controls, "limit", egui::accesskit::Role::CheckBox);
-                assert_role(&controls, "Maximum perimeter", egui::accesskit::Role::SpinButton);
+                assert_role(
+                    &controls,
+                    "Maximum perimeter",
+                    egui::accesskit::Role::SpinButton,
+                );
             }
             EditorTab::Sculpt => {
-                assert_role(&controls, "Add / Remove  [1]", egui::accesskit::Role::Button);
+                assert_role(
+                    &controls,
+                    "Add / Remove  [1]",
+                    egui::accesskit::Role::Button,
+                );
                 assert_role(&controls, "Smooth  [2]", egui::accesskit::Role::Button);
                 assert_role(&controls, "size", egui::accesskit::Role::Slider);
                 assert_role(&controls, "force", egui::accesskit::Role::Slider);
@@ -640,14 +671,8 @@ fn information_and_error_dialog_controls_have_accessible_roles_and_names() {
     let ctx = context_with_accesskit();
     let mut app = OccluViewApp::new_for_tests(ctx.clone());
     app.ui.app_error = Some(AppErrorDialog {
-        title: app
-            .ui
-            .locale
-            .tr(message_id!("error-open-title")),
-        summary: app
-            .ui
-            .locale
-            .tr(message_id!("load-loader-failed-summary")),
+        title: app.ui.locale.tr(message_id!("error-open-title")),
+        summary: app.ui.locale.tr(message_id!("load-loader-failed-summary")),
         details: "GPU adapter unavailable".to_owned(),
         action: AppErrorAction::RetryGraphics,
     });
@@ -659,7 +684,11 @@ fn information_and_error_dialog_controls_have_accessible_roles_and_names() {
     });
     error.textures_delta.clear();
     let error_controls = controls(&error, "graphics error dialog");
-    assert_role(&error_controls, "Error details", egui::accesskit::Role::TextInput);
+    assert_role(
+        &error_controls,
+        "Error details",
+        egui::accesskit::Role::TextInput,
+    );
     assert_disabled(&error_controls, "Error details");
     for name in ["Close", "Copy Details", "Try again"] {
         assert_role(&error_controls, name, egui::accesskit::Role::Button);

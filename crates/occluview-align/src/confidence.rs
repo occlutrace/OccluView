@@ -133,14 +133,12 @@ pub(crate) fn classify_candidate(
     let Some(inlier) = finite_non_negative(evidence.inlier_ratio).filter(|v| *v <= 1.) else {
         return;
     };
-    let Some(orientation) =
-        finite_non_negative(evidence.orientation_fraction).filter(|v| *v <= 1.)
+    let Some(orientation) = finite_non_negative(evidence.orientation_fraction).filter(|v| *v <= 1.)
     else {
         push_reason(candidate, EvidenceReason::MissingNormals);
         return;
     };
-    let Some(reciprocal) =
-        finite_non_negative(evidence.reciprocal_fraction).filter(|v| *v <= 1.)
+    let Some(reciprocal) = finite_non_negative(evidence.reciprocal_fraction).filter(|v| *v <= 1.)
     else {
         return;
     };

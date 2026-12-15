@@ -5,13 +5,13 @@ use rayon::prelude::*;
 use occluview_core::{Scene, SceneMesh};
 
 use super::{
-    FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES,
-    read_file_bytes_with_limit,
+    read_file_bytes_with_limit, FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM,
+    MAX_IMPORT_BYTES,
 };
-use crate::dispatch::{LoadedMesh, dispatch_by_kind_loaded_admitted, probe_kind};
+use crate::dispatch::{dispatch_by_kind_loaded_admitted, probe_kind, LoadedMesh};
 use crate::error::FormatError;
 use crate::memory::{
-    SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_scene_estimate, estimate_file_peak_bytes,
+    check_scene_estimate, estimate_file_peak_bytes, SCENE_IMPORT_MEMORY_BUDGET_BYTES,
 };
 use crate::probe::FormatKind;
 
@@ -23,11 +23,7 @@ struct AdmittedInput {
     kind: FormatKind,
 }
 
-fn import_batches(
-    sizes: &[u64],
-    budget: u64,
-    parallelism: usize,
-) -> Vec<std::ops::Range<usize>> {
+fn import_batches(sizes: &[u64], budget: u64, parallelism: usize) -> Vec<std::ops::Range<usize>> {
     let parallelism = parallelism.max(1);
     let mut batches = Vec::new();
     let mut start = 0;

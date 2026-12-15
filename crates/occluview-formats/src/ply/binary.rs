@@ -64,9 +64,7 @@ impl<'a> Cursor<'a> {
 
     fn read_scalar(&mut self, ty: ScalarType) -> Result<ScalarValue, FormatError> {
         Ok(match ty {
-            ScalarType::Char => {
-                ScalarValue::Int(i64::from(i8::from_ne_bytes([self.take_byte()?])))
-            }
+            ScalarType::Char => ScalarValue::Int(i64::from(i8::from_ne_bytes([self.take_byte()?]))),
             ScalarType::Uchar => ScalarValue::Int(i64::from(self.take_byte()?)),
             ScalarType::Short => {
                 let a = self.take_array::<2>()?;
@@ -105,14 +103,11 @@ impl<'a> Cursor<'a> {
     }
 
     fn take_byte(&mut self) -> Result<u8, FormatError> {
-        Ok(*self
-            .take(1)?
-            .first()
-            .ok_or(FormatError::Malformed {
-                format: "PLY (binary)",
-                offset: self.pos,
-                reason: "expected 1 byte, got 0".to_string(),
-            })?)
+        Ok(*self.take(1)?.first().ok_or(FormatError::Malformed {
+            format: "PLY (binary)",
+            offset: self.pos,
+            reason: "expected 1 byte, got 0".to_string(),
+        })?)
     }
 
     fn take_array<const N: usize>(&mut self) -> Result<[u8; N], FormatError> {
@@ -344,7 +339,9 @@ fn read_faces(
                 Property::Scalar { ty, .. } => {
                     let _ = cursor.read_scalar(*ty)?;
                 }
-                Property::List { count_ty, elem_ty, .. } => {
+                Property::List {
+                    count_ty, elem_ty, ..
+                } => {
                     let poly_n = read_u32_field(cursor, *count_ty)?;
                     if i == indices_prop_idx {
                         for _ in 0..poly_n {

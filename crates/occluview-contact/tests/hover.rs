@@ -132,12 +132,7 @@ fn weights_that_do_not_sum_to_a_positive_value_report_nothing() {
 #[test]
 fn a_blend_that_overflows_reports_nothing() {
     assert_eq!(
-        interpolate_field_at_triangle(
-            &[f32::MAX, 0.0, 0.0],
-            &[0, 1, 2],
-            0,
-            [1e300, 1.0, 0.0]
-        ),
+        interpolate_field_at_triangle(&[f32::MAX, 0.0, 0.0], &[0, 1, 2], 0, [1e300, 1.0, 0.0]),
         None,
         "a non-finite blend must not reach a readout"
     );

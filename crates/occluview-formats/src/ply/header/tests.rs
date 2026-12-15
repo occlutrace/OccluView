@@ -187,7 +187,9 @@ fn the_embedded_keys_are_matched_case_insensitively() {
 fn a_header_without_an_end_header_line_reports_the_file_length() {
     let header = b"ply\nformat ascii 1.0\nelement vertex 0\n";
     let error = parse(header).expect_err("no end_header line");
-    assert!(matches!(error, FormatError::Truncated { expected, got, .. } if got == header.len() && expected == got + 1));
+    assert!(
+        matches!(error, FormatError::Truncated { expected, got, .. } if got == header.len() && expected == got + 1)
+    );
 }
 
 #[test]
@@ -210,7 +212,8 @@ fn bom_prefixed_header_parses() {
 
 #[test]
 fn an_empty_base64_comment_leaves_the_payload_absent() {
-    let header = "ply\nformat ascii 1.0\ncomment OccluViewTextureBase64\nelement vertex 0\nend_header\n";
+    let header =
+        "ply\nformat ascii 1.0\ncomment OccluViewTextureBase64\nelement vertex 0\nend_header\n";
     let parsed = parse(header.as_bytes()).expect("valid header");
     assert_eq!(parsed.texture.encoded, None);
     assert!(parsed.flip_uv_v);

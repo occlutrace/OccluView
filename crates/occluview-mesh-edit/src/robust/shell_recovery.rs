@@ -354,9 +354,9 @@ mod tests {
         let (positions, triangles) = canonicalize_mesh(&mesh).expect("canonical mesh");
 
         assert_eq!(positions.len(), 3);
-        assert!(positions
+        assert!(positions.iter().all(|position| position
             .iter()
-            .all(|position| position.iter().all(|coordinate| !coordinate.is_sign_negative())));
+            .all(|coordinate| !coordinate.is_sign_negative())));
         assert_eq!(triangles, vec![[0, 1, 2], [0, 2, 1]]);
     }
 }

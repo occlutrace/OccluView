@@ -210,4 +210,3 @@ pub(crate) fn count_lit_pixels(pixels: &[u8]) -> usize {
 pub(crate) fn pixel_luma(pixel: &[u8]) -> i32 {
     i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
 }
-

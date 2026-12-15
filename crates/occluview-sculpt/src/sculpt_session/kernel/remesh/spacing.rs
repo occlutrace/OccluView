@@ -18,11 +18,7 @@ pub(in crate::sculpt_session) fn input_spacing_mm(verts: &[f32], tris: &[u32]) -
             (p[0] - p[2]).length(),
         ];
         edges.sort_by(f64::total_cmp);
-        if double_area.is_finite()
-            && double_area > 0.0
-            && edges[1].is_finite()
-            && edges[1] > 0.0
-        {
+        if double_area.is_finite() && double_area > 0.0 && edges[1].is_finite() && edges[1] > 0.0 {
             samples.push((edges[1], double_area));
             area_sum += double_area;
         }

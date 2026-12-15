@@ -1,4 +1,6 @@
-use occluview_align::{DeviationSettings, NormalPolicy, Orientation, RampMode, RampSettings, SearchSettings};
+use occluview_align::{
+    DeviationSettings, NormalPolicy, Orientation, RampMode, RampSettings, SearchSettings,
+};
 
 /// Upper limit of the heatmap display range, in millimeters.
 pub(in crate::align) const DISPLAY_MAX_MM: f64 = 0.10;

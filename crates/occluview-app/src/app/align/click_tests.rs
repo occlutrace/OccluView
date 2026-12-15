@@ -2,7 +2,10 @@
 //!
 //! A clicked point and its normal stay in the layer's local frame; the fixed half
 //! reaches the fit in world coordinates, its normal as the inverse transpose.
-#![expect(clippy::expect_used, reason = "Test fixtures and headless egui frames assert their own preconditions.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Test fixtures and headless egui frames assert their own preconditions."
+)]
 
 use std::sync::Arc;
 
@@ -219,7 +222,9 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
                 clicked = Some((
                     consumed,
                     response.rect,
-                    response.interact_pointer_pos().expect("a click has a position"),
+                    response
+                        .interact_pointer_pos()
+                        .expect("a click has a position"),
                 ));
             }
         })

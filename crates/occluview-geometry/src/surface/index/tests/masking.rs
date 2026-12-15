@@ -1,7 +1,7 @@
 use glam::DVec3;
 
-use crate::surface::{Soup, SurfaceIndex};
 use super::support::plane;
+use crate::surface::{Soup, SurfaceIndex};
 
 /// Masked triangles stay out of the index, so a query does not hit excluded geometry.
 #[test]

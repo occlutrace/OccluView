@@ -74,8 +74,13 @@ fn serialized_round_trip_preserves_order_and_escaped_paths() {
     recent.push(r"C:\cases\lower%scan.stl");
     recent.push("with\nnewline.obj");
 
-    let serialized = recent.serialize().expect("legacy serialization is infallible");
-    assert_eq!(serialized, "with%0Anewline.obj\nC:\\cases\\lower%25scan.stl");
+    let serialized = recent
+        .serialize()
+        .expect("legacy serialization is infallible");
+    assert_eq!(
+        serialized,
+        "with%0Anewline.obj\nC:\\cases\\lower%25scan.stl"
+    );
 
     let restored = deserialize_supported(8, &serialized);
     assert_eq!(entry_paths(&restored), entry_paths(&recent));
@@ -90,7 +95,9 @@ fn serialized_round_trip_preserves_grouped_scene_entries() {
     ]);
     recent.push("single.obj");
 
-    let serialized = recent.serialize().expect("legacy serialization is infallible");
+    let serialized = recent
+        .serialize()
+        .expect("legacy serialization is infallible");
     assert!(serialized.contains('\t'));
 
     let restored = deserialize_supported(8, &serialized);
@@ -161,7 +168,12 @@ fn clear_removes_all_entries() {
     recent.clear();
 
     assert!(recent.is_empty());
-    assert_eq!(recent.serialize().expect("legacy serialization is infallible"), "");
+    assert_eq!(
+        recent
+            .serialize()
+            .expect("legacy serialization is infallible"),
+        ""
+    );
 }
 
 #[test]
@@ -169,13 +181,18 @@ fn ordinary_filename_resembling_the_v2_header_stays_legacy_v1() {
     let mut recent = RecentFiles::new(2);
     recent.push("occluview-recent-v2");
 
-    let serialized = recent.serialize().expect("legacy serialization is infallible");
+    let serialized = recent
+        .serialize()
+        .expect("legacy serialization is infallible");
     assert_eq!(serialized, "occluview-recent-v2");
     let restored = RecentFiles::deserialize_storage(2, &serialized);
     let RecentFilesDecode::Supported(restored) = restored else {
         panic!("legacy filename was mistaken for a native envelope");
     };
-    assert_eq!(entry_paths(&restored), vec![vec![PathBuf::from("occluview-recent-v2")]]);
+    assert_eq!(
+        entry_paths(&restored),
+        vec![vec![PathBuf::from("occluview-recent-v2")]]
+    );
 }
 
 #[test]
@@ -267,13 +284,14 @@ fn native_unix_bytes_round_trip_without_splitting_a_scene_group() {
     recent.push_paths(&[native_path.clone(), unicode_path.clone()]);
     recent.push("single.obj");
 
-    let serialized = recent.serialize().expect("native serialization should succeed");
+    let serialized = recent
+        .serialize()
+        .expect("native serialization should succeed");
     assert!(serialized.starts_with("\0occluview-recent-v2:"));
     assert!(serialized.contains("\"platform\":\"unix_bytes\""));
     assert!(serialized.contains("\"version\":2"));
     assert!(!serialized.contains('\n'));
-    let RecentFilesDecode::Supported(restored) =
-        RecentFiles::deserialize_storage(3, &serialized)
+    let RecentFilesDecode::Supported(restored) = RecentFiles::deserialize_storage(3, &serialized)
     else {
         panic!("native Unix path was not accepted by the v2 decoder");
     };
@@ -306,13 +324,14 @@ fn native_windows_utf16_round_trip_without_splitting_a_scene_group() {
     recent.push_paths(&[native_path.clone(), unicode_path.clone()]);
     recent.push("single.obj");
 
-    let serialized = recent.serialize().expect("native serialization should succeed");
+    let serialized = recent
+        .serialize()
+        .expect("native serialization should succeed");
     assert!(serialized.starts_with("\0occluview-recent-v2:"));
     assert!(serialized.contains("\"platform\":\"windows_utf16\""));
     assert!(serialized.contains("\"version\":2"));
     assert!(!serialized.contains('\n'));
-    let RecentFilesDecode::Supported(restored) =
-        RecentFiles::deserialize_storage(3, &serialized)
+    let RecentFilesDecode::Supported(restored) = RecentFiles::deserialize_storage(3, &serialized)
     else {
         panic!("native Windows path was not accepted by the v2 decoder");
     };
@@ -353,7 +372,9 @@ fn native_serialization_keeps_scene_pairs_whole_at_the_entry_limit() {
     recent.push_paths(&scene);
     recent.push_paths(&scene);
 
-    let serialized = recent.serialize().expect("native serialization should succeed");
+    let serialized = recent
+        .serialize()
+        .expect("native serialization should succeed");
     let restored = deserialize_supported(1, &serialized);
 
     assert_eq!(entry_paths(&restored), vec![scene]);
@@ -385,7 +406,9 @@ fn serialized_round_trip_preserves_carriage_return_in_path() {
     let mut recent = RecentFiles::new(2);
     recent.push("with\rcarriage.stl");
 
-    let serialized = recent.serialize().expect("legacy serialization is infallible");
+    let serialized = recent
+        .serialize()
+        .expect("legacy serialization is infallible");
     assert_eq!(serialized, "with%0Dcarriage.stl");
 
     let restored = deserialize_supported(2, &serialized);
@@ -418,7 +441,9 @@ fn serialized_round_trip_preserves_tab_in_path() {
     let mut recent = RecentFiles::new(2);
     recent.push("with\ttab.stl");
 
-    let serialized = recent.serialize().expect("legacy serialization is infallible");
+    let serialized = recent
+        .serialize()
+        .expect("legacy serialization is infallible");
     assert_eq!(serialized, "with%09tab.stl");
 
     let restored = deserialize_supported(2, &serialized);

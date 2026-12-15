@@ -483,7 +483,13 @@ fn a_flake_floating_in_the_hole_goes_with_the_cap() {
 fn teeth_the_mark_missed_go_with_the_cap() {
     let teeth: Vec<[u32; 3]> = (10..20)
         .step_by(2)
-        .map(|j| [sheet_vertex(10, j), sheet_vertex(11, j + 1), sheet_vertex(10, j + 1)])
+        .map(|j| {
+            [
+                sheet_vertex(10, j),
+                sheet_vertex(11, j + 1),
+                sheet_vertex(10, j + 1),
+            ]
+        })
         .collect();
     let (mesh, mark, _) = hole_with(&teeth, false);
     let mark: Vec<bool> = mesh

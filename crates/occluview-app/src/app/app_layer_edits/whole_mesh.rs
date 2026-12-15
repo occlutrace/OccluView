@@ -16,8 +16,7 @@ use crate::i18n::{message_id, LocaleManager};
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 
 use super::{
-    commit_layer_edit, refuse_busy_layer_edit, resolve_layer, structural_apply,
-    LayerEditResolution,
+    commit_layer_edit, refuse_busy_layer_edit, resolve_layer, structural_apply, LayerEditResolution,
 };
 
 /// Apply Close Holes or Invert Normals to one layer and record the edit result.
@@ -47,11 +46,8 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
     };
     // Close Holes needs a face selection here; Repair Mesh handles whole-mesh repair.
     if request.action == LayerContextAction::CloseHoles && selection.is_none() {
-        app.scene_ui.status_message = Some(
-            app.ui
-                .locale
-                .tr(message_id!("edit-select-faces-first")),
-        );
+        app.scene_ui.status_message =
+            Some(app.ui.locale.tr(message_id!("edit-select-faces-first")));
         return LayerContextApply::default();
     }
 
@@ -213,10 +209,7 @@ pub(super) fn close_holes_status(
 
     if !changed {
         return if segments.is_empty() {
-            locale.tr_with(
-                message_id!("holes-nothing"),
-                &[("layer", layer_label)],
-            )
+            locale.tr_with(message_id!("holes-nothing"), &[("layer", layer_label)])
         } else {
             locale.tr_with(
                 message_id!("holes-partial"),
@@ -224,11 +217,7 @@ pub(super) fn close_holes_status(
             )
         };
     }
-    let closed = locale.tr_plural(
-        message_id!("holes-closed"),
-        &[],
-        &[("filled", filled)],
-    );
+    let closed = locale.tr_plural(message_id!("holes-closed"), &[], &[("filled", filled)]);
     if segments.is_empty() {
         locale.tr_with(
             message_id!("holes-closed-detail"),
@@ -264,11 +253,7 @@ fn close_holes_segments(
         });
     let mut segments: Vec<String> = Vec::new();
     if healed > 0 {
-        segments.push(locale.tr_plural(
-            message_id!("holes-seg-healed"),
-            &[],
-            &[("n", healed)],
-        ));
+        segments.push(locale.tr_plural(message_id!("holes-seg-healed"), &[], &[("n", healed)]));
     }
     if border > 0 {
         segments.push(locale.tr(message_id!("holes-seg-border")));
@@ -281,33 +266,20 @@ fn close_holes_segments(
                     ("n", &oversize.to_string()),
                     (
                         "limit",
-                        &locale.number_format().decimal(
-                            f64::from(limit_mm),
-                            limit_decimals(limit_mm),
-                        ),
+                        &locale
+                            .number_format()
+                            .decimal(f64::from(limit_mm), limit_decimals(limit_mm)),
                     ),
                 ],
             ),
-            None => locale.tr_plural(
-                message_id!("holes-seg-oversize"),
-                &[],
-                &[("n", oversize)],
-            ),
+            None => locale.tr_plural(message_id!("holes-seg-oversize"), &[], &[("n", oversize)]),
         });
     }
     if damaged > 0 {
-        segments.push(locale.tr_plural(
-            message_id!("holes-seg-damaged"),
-            &[],
-            &[("n", damaged)],
-        ));
+        segments.push(locale.tr_plural(message_id!("holes-seg-damaged"), &[], &[("n", damaged)]));
     }
     if partial > 0 {
-        segments.push(locale.tr_plural(
-            message_id!("holes-seg-partial"),
-            &[],
-            &[("n", partial)],
-        ));
+        segments.push(locale.tr_plural(message_id!("holes-seg-partial"), &[], &[("n", partial)]));
     }
     (filled, segments)
 }
@@ -331,10 +303,7 @@ fn limit_decimals(limit_mm: f32) -> usize {
 }
 
 fn noop_status(layer_label: &str, locale: &LocaleManager) -> String {
-    locale.tr_with(
-        message_id!("edit-no-changes"),
-        &[("layer", layer_label)],
-    )
+    locale.tr_with(message_id!("edit-no-changes"), &[("layer", layer_label)])
 }
 
 /// Status line naming `action` and `layer_label` for an applied layer edit.
@@ -361,10 +330,7 @@ fn layer_edit_status(
 }
 
 /// Localized label for a selection batch action.
-pub(super) fn batch_action_label(
-    action: LayerContextAction,
-    locale: &LocaleManager,
-) -> String {
+pub(super) fn batch_action_label(action: LayerContextAction, locale: &LocaleManager) -> String {
     let key = match action {
         LayerContextAction::CloseHoles => message_id!("batch-close-holes"),
         LayerContextAction::DeleteSelectedFaces => message_id!("batch-delete"),

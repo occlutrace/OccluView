@@ -75,7 +75,7 @@ fn ensure_test_runtime_dir(_: &str) {}
 
 #[cfg(all(test, unix))]
 mod tests {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::{symlink, PermissionsExt};
     use std::path::PathBuf;
 
     use super::{acquire_render_test_guard, ensure_test_runtime_dir};
@@ -109,7 +109,10 @@ mod tests {
         std::fs::remove_dir_all(&victim).expect("remove victim dir");
 
         assert!(result.is_err(), "a symlinked runtime dir must be refused");
-        assert_eq!(mode, 0o750, "the symlink target permissions must not change");
+        assert_eq!(
+            mode, 0o750,
+            "the symlink target permissions must not change"
+        );
     }
 
     #[test]
@@ -128,7 +131,10 @@ mod tests {
             .join(format!("{unique}-wgpu-runtime"));
         let result = std::panic::catch_unwind(|| acquire_render_test_guard(&runtime_name));
 
-        assert!(result.is_err(), "a separator in runtime_name must be rejected");
+        assert!(
+            result.is_err(),
+            "a separator in runtime_name must be rejected"
+        );
         assert!(
             !escaped.exists(),
             "no runtime directory may be created for a runtime name with a separator"

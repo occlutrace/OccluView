@@ -55,10 +55,7 @@ impl<T> Default for Metric<T> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputCheck {
     Complete,
-    Partial {
-        checked: usize,
-        total: usize,
-    },
+    Partial { checked: usize, total: usize },
 }
 
 /// Where a candidate's motion came from (order defines family ids).

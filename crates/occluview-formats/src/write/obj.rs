@@ -48,9 +48,7 @@ pub(super) fn write_mesh<W: Write>(
             writeln!(
                 writer,
                 "v {} {} {}",
-                vertex.position[0],
-                vertex.position[1],
-                vertex.position[2],
+                vertex.position[0], vertex.position[1], vertex.position[2],
             )?;
         }
     }
@@ -71,9 +69,7 @@ pub(super) fn write_mesh<W: Write>(
             writeln!(
                 writer,
                 "vn {} {} {}",
-                vertex.normal[0],
-                vertex.normal[1],
-                vertex.normal[2],
+                vertex.normal[0], vertex.normal[1], vertex.normal[2],
             )?;
         }
     }

@@ -39,7 +39,11 @@ impl ClipPlane {
             let scaled = [normal[0] / scale, normal[1] / scale, normal[2] / scale];
             let scaled_len =
                 (scaled[0] * scaled[0] + scaled[1] * scaled[1] + scaled[2] * scaled[2]).sqrt();
-            [scaled[0] / scaled_len, scaled[1] / scaled_len, scaled[2] / scaled_len]
+            [
+                scaled[0] / scaled_len,
+                scaled[1] / scaled_len,
+                scaled[2] / scaled_len,
+            ]
         } else {
             [0.0, 0.0, 1.0]
         };
@@ -169,13 +173,19 @@ mod tests {
 
     #[test]
     fn clip_plane_normalizes_normals_whose_squared_length_overflows() {
-        assert_eq!(ClipPlane::new([f32::MAX, 0.0, 0.0], 0.0).normal, [1.0, 0.0, 0.0]);
+        assert_eq!(
+            ClipPlane::new([f32::MAX, 0.0, 0.0], 0.0).normal,
+            [1.0, 0.0, 0.0]
+        );
         let large = ClipPlane::new([f32::MAX, f32::MAX, f32::MAX], 0.0);
         let len = (large.normal[0] * large.normal[0]
             + large.normal[1] * large.normal[1]
             + large.normal[2] * large.normal[2])
-        .sqrt();
-        assert!((len - 1.0).abs() < 1e-5, "large normal normalized to {large:?}");
+            .sqrt();
+        assert!(
+            (len - 1.0).abs() < 1e-5,
+            "large normal normalized to {large:?}"
+        );
         let infinite = ClipPlane::new([f32::INFINITY, 0.0, 0.0], 0.0);
         assert_eq!(infinite.normal, [0.0, 0.0, 1.0]);
     }
@@ -294,7 +304,10 @@ mod tests {
         let (verts, _indices) = cap_quad(&plane, [0.0; 3], 1.0);
 
         for v in &verts {
-            assert!((v[2] - 5.0).abs() < 1e-5, "vert not on the z = 5 plane: {v:?}");
+            assert!(
+                (v[2] - 5.0).abs() < 1e-5,
+                "vert not on the z = 5 plane: {v:?}"
+            );
         }
     }
 
@@ -316,7 +329,10 @@ mod tests {
                 + (v[1] - center[1]).powi(2)
                 + (v[2] - center[2]).powi(2))
             .sqrt();
-            assert!((d - corner).abs() < 1e-5, "corner distance {d}, want {corner}");
+            assert!(
+                (d - corner).abs() < 1e-5,
+                "corner distance {d}, want {corner}"
+            );
         }
     }
 

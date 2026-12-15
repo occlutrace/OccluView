@@ -9,7 +9,7 @@ use super::solve;
 use super::starts;
 use super::starts::{apart, shortlist, Described, Start, Starts};
 use super::surface::{self, Layout, ReadScan};
-use super::{SeatedPose, SearchResult};
+use super::{SearchResult, SeatedPose};
 use crate::{
     AlignmentInput, CandidateEvidence, Completion, Metric, MissingReason, NormalPolicy,
     RefinementTermination, Rigid, SearchControl, SearchProfile, SearchSettings, SeedOrigin,
@@ -328,8 +328,10 @@ impl Search<'_> {
                 self.cloud_reach(),
             ),
         };
-        found.original_surface_exact =
-            [self.moving.indexed().is_some(), self.fixed.indexed().is_some()];
+        found.original_surface_exact = [
+            self.moving.indexed().is_some(),
+            self.fixed.indexed().is_some(),
+        ];
         found
     }
 

@@ -83,7 +83,9 @@ fn check_deb_reports_missing_readme() {
     }
     for size in [16, 22, 24, 32, 48, 64, 128, 256, 512] {
         write_file(
-            &package.join(format!("usr/share/icons/hicolor/{size}x{size}/apps/occluview.png")),
+            &package.join(format!(
+                "usr/share/icons/hicolor/{size}x{size}/apps/occluview.png"
+            )),
             "fixture\n",
         );
     }

@@ -161,8 +161,12 @@ pub(super) fn look_alike(
     if stop() {
         return Vec::new();
     }
-    let matches =
-        match_descriptions(&moving.descriptions, &fixed.descriptions, ASKED_PER_SIDE, MATCH_LIMIT);
+    let matches = match_descriptions(
+        &moving.descriptions,
+        &fixed.descriptions,
+        ASKED_PER_SIDE,
+        MATCH_LIMIT,
+    );
     let pairs: Vec<Pairing> = matches
         .iter()
         .map(|found| {

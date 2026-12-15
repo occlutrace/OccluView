@@ -301,9 +301,6 @@ fn non_finite_drag_targets_are_refused() {
         ruler_index: 1,
         endpoint: RulerEndpoint::B,
     }));
-    assert_eq!(
-        tool.update_line_end_drag(LinePlacement::At(f32::NAN)),
-        None
-    );
+    assert_eq!(tool.update_line_end_drag(LinePlacement::At(f32::NAN)), None);
     assert_eq!(tool.ruler_segment(1), Some(on_line));
 }

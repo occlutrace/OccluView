@@ -27,8 +27,7 @@ fn render_frame(app: &mut OccluViewApp, ctx: &egui::Context) -> Option<Vec<u8>> 
 #[test]
 fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
     let mut app = test_app("offscreen-failure-does-not-spin");
-    app.workspace.scenes[0].document.scene =
-        Some(named_scene("scan", 0.0).into());
+    app.workspace.scenes[0].document.scene = Some(named_scene("scan", 0.0).into());
     app.workspace.scenes[0].render.offscreen_failed = true;
     assert!(!app
         .active_context()
@@ -182,8 +181,7 @@ fn retrying_a_graphics_fault_clears_the_offscreen_latch() {
 #[test]
 fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
     let mut app = test_app("offscreen-retry-wait-no-latch");
-    app.workspace.scenes[0].document.scene =
-        Some(named_scene("scan", 0.0).into());
+    app.workspace.scenes[0].document.scene = Some(named_scene("scan", 0.0).into());
     app.active_context()
         .expect("live test scene")
         .note_offscreen_failure(&RenderError::ReadbackTimeout {
@@ -266,10 +264,12 @@ fn a_frame_deferred_by_the_retry_delay_keeps_its_redraw_pending() {
 #[test]
 fn a_latched_offscreen_path_reports_the_latch_not_a_readback_timeout() {
     let mut app = test_app("offscreen-latch-cause");
-    app.workspace.scenes[0].document.scene =
-        Some(named_scene("scan", 0.0).into());
+    app.workspace.scenes[0].document.scene = Some(named_scene("scan", 0.0).into());
     app.workspace.scenes[0].render.offscreen_failed = true;
-    assert!(app.workspace.scenes[0].render.offscreen_retry_after.is_none());
+    assert!(app.workspace.scenes[0]
+        .render
+        .offscreen_retry_after
+        .is_none());
 
     let error = app
         .active_context()
@@ -287,7 +287,10 @@ fn a_latched_offscreen_path_reports_the_latch_not_a_readback_timeout() {
         .expect("live test scene")
         .note_render_failure(&error);
     assert!(app.workspace.scenes[0].render.offscreen_failed);
-    assert!(app.workspace.scenes[0].render.offscreen_retry_after.is_none());
+    assert!(app.workspace.scenes[0]
+        .render
+        .offscreen_retry_after
+        .is_none());
 }
 
 #[test]
@@ -319,8 +322,7 @@ fn a_deferred_offscreen_request_does_not_extend_the_retry_deadline() {
 #[test]
 fn the_graphics_fault_dialog_offers_the_retry_action() {
     let mut app = test_app("graphics-fault-dialog-offers-retry");
-    app.workspace.scenes[0].document.scene =
-        Some(named_scene("scan", 0.0).into());
+    app.workspace.scenes[0].document.scene = Some(named_scene("scan", 0.0).into());
     app.workspace.scenes[0].render.offscreen_failed = true;
     assert!(!app
         .active_context()
@@ -472,8 +474,7 @@ fn a_second_viewport_frame_does_not_log_at_info() {
 
     let mut app = test_app("offscreen-repaint-does-not-log-info");
     let ctx = egui::Context::default();
-    app.workspace.scenes[0].document.scene =
-        Some(named_scene("scan", 0.0).into());
+    app.workspace.scenes[0].document.scene = Some(named_scene("scan", 0.0).into());
     app.workspace.scenes[0]
         .render
         .invalidation

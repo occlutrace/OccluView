@@ -44,14 +44,12 @@ fn an_unparseable_trusted_key_is_skipped_without_blocking_a_valid_one() {
     let message = b"manifest payload";
     let signature = sign(&keypair, message);
 
-    assert!(
-        verify_signature(
-            &["not a minisign key", pubkey.as_str()],
-            message,
-            signature.as_bytes()
-        )
-        .is_ok()
-    );
+    assert!(verify_signature(
+        &["not a minisign key", pubkey.as_str()],
+        message,
+        signature.as_bytes()
+    )
+    .is_ok());
     assert!(matches!(
         verify_signature(&["not a minisign key"], message, signature.as_bytes()),
         Err(UpdateError::BadSignature)

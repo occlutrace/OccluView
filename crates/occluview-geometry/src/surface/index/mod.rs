@@ -5,10 +5,10 @@ use std::ops::Range;
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::{closest_feature_on_triangle, ClosestTriangleFeature};
 use super::grid::{flat_index, COARSE_BLOCK};
 use super::topology::Topology;
 use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOutcome, Soup};
+use crate::{closest_feature_on_triangle, ClosestTriangleFeature};
 
 mod build;
 mod samples;
@@ -88,7 +88,9 @@ impl SurfaceQueryScratch {
 
     /// Hint recorded by the last query, if any.
     pub fn facet_hint(&self) -> Option<SurfaceQueryHint> {
-        self.hint.map(|facet| SurfaceQueryHint { facet_slot_and_corners: facet })
+        self.hint.map(|facet| SurfaceQueryHint {
+            facet_slot_and_corners: facet,
+        })
     }
 
     /// Prefer `hint` for the next query; `None` keeps the preceding hint.
@@ -304,11 +306,9 @@ impl SurfaceIndex {
             hint: scratch.hint,
         };
         let outcome = self.query(point, radius, &mut traversal);
-        let hit = traversal
-            .best
-            .map(|found: Candidate| {
-                self.surface_hit(found.slot, found.source, found.point, found.feature)
-            });
+        let hit = traversal.best.map(|found: Candidate| {
+            self.surface_hit(found.slot, found.source, found.point, found.feature)
+        });
         scratch.hint = traversal.best.and_then(|found| {
             self.corners
                 .get(found.slot)
@@ -345,7 +345,9 @@ impl SurfaceIndex {
         // The hint facet gives an upper bound when its stored corners match.
         if let Some((slot, corners)) = traversal.hint {
             if self.corners.get(slot) == Some(&corners) {
-                traversal.control.triangle_test(&mut traversal.triangle_tests)?;
+                traversal
+                    .control
+                    .triangle_test(&mut traversal.triangle_tests)?;
                 let (candidate, feature) =
                     closest_feature_on_triangle(point, corners[0], corners[1], corners[2]);
                 let distance = (candidate - point).length_squared();
@@ -381,7 +383,9 @@ impl SurfaceIndex {
 
         for ring in self.first_ring(query.home)..=query.rings() {
             traversal.control.charge_operations(1)?;
-            let ceiling = traversal.best.map_or(query.limit_sq, |found| found.distance_sq);
+            let ceiling = traversal
+                .best
+                .map_or(query.limit_sq, |found| found.distance_sq);
             if self.ring_floor(&query, ring) > ceiling + 32. * f64::EPSILON * ceiling.max(1.) {
                 break;
             }
@@ -510,7 +514,9 @@ impl SurfaceIndex {
         bucket: Range<u32>,
         traversal: &mut Traversal<'_>,
     ) -> Result<(), GeometryStop> {
-        let ceiling = traversal.best.map_or(query.limit_sq, |found| found.distance_sq);
+        let ceiling = traversal
+            .best
+            .map_or(query.limit_sq, |found| found.distance_sq);
         if self.cell_distance_squared(query.point, cell)
             > ceiling + 32. * f64::EPSILON * ceiling.max(1.)
         {
@@ -534,11 +540,15 @@ impl SurfaceIndex {
                     return Err(GeometryStop::Numerical);
                 };
                 let floor = box_distance_squared(query.point, low, high);
-                let ceiling = traversal.best.map_or(query.limit_sq, |found| found.distance_sq);
+                let ceiling = traversal
+                    .best
+                    .map_or(query.limit_sq, |found| found.distance_sq);
                 if floor > ceiling + 32. * f64::EPSILON * ceiling.max(1.) {
                     continue;
                 }
-                traversal.control.triangle_test(&mut traversal.triangle_tests)?;
+                traversal
+                    .control
+                    .triangle_test(&mut traversal.triangle_tests)?;
                 let (candidate, feature) =
                     closest_feature_on_triangle(query.point, corners[0], corners[1], corners[2]);
                 let distance = (candidate - query.point).length_squared();
@@ -589,7 +599,11 @@ impl SurfaceIndex {
     }
 
     fn first_ring(&self, home: [i64; 3]) -> i64 {
-        let block = [home[0] / COARSE_BLOCK, home[1] / COARSE_BLOCK, home[2] / COARSE_BLOCK];
+        let block = [
+            home[0] / COARSE_BLOCK,
+            home[1] / COARSE_BLOCK,
+            home[2] / COARSE_BLOCK,
+        ];
         let Some(gap) = flat_index(self.blocks, block).and_then(|flat| self.gaps.get(flat)) else {
             return 0;
         };

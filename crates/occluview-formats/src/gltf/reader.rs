@@ -78,10 +78,8 @@ mod tests {
             if let Some(version) = version {
                 json["asset"] = serde_json::json!({ "version": version });
             }
-            let doc: schema::Document =
-                serde_json::from_value(json).expect("document with scenes");
-            let error = read_doc(&doc, &[])
-                .expect_err("only glTF 2.0 asset.version is read");
+            let doc: schema::Document = serde_json::from_value(json).expect("document with scenes");
+            let error = read_doc(&doc, &[]).expect_err("only glTF 2.0 asset.version is read");
             assert!(error.to_string().contains("asset version"), "{error}");
         }
     }

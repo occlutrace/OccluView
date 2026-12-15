@@ -8,7 +8,10 @@ use super::icon_cell;
 
 pub(super) const ROW_H: f32 = 46.0;
 
-#[expect(clippy::too_many_arguments, reason = "the cell needs its glyph, accessible label, tooltip, width and two flags")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the cell needs its glyph, accessible label, tooltip, width and two flags"
+)]
 pub(super) fn tool_cell(
     ui: &mut egui::Ui,
     width: f32,
@@ -51,11 +54,7 @@ pub(super) fn text_button(
     ui.add_enabled(enabled, button)
 }
 
-pub(super) fn section_heading(
-    ui: &mut egui::Ui,
-    locale: &LocaleManager,
-    title_key: MessageId,
-) {
+pub(super) fn section_heading(ui: &mut egui::Ui, locale: &LocaleManager, title_key: MessageId) {
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let label_color = ui.visuals().weak_text_color();
@@ -76,13 +75,20 @@ pub(super) fn section_heading(
     ui.add_space(2.0);
 }
 
-#[expect(clippy::cast_precision_loss, reason = "row counts are 2 to 4, exactly representable in f32")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "row counts are 2 to 4, exactly representable in f32"
+)]
 fn cell_width(available: f32, count: usize, spacing: f32) -> f32 {
     let denominator = count.max(1) as f32;
     ((available - spacing * (denominator - 1.0)) / denominator).max(24.0)
 }
 
-pub(super) fn cell_row(ui: &mut egui::Ui, count: usize, add_contents: impl FnOnce(&mut egui::Ui, f32)) {
+pub(super) fn cell_row(
+    ui: &mut egui::Ui,
+    count: usize,
+    add_contents: impl FnOnce(&mut egui::Ui, f32),
+) {
     ui.horizontal(|ui| {
         let spacing = ui.spacing().item_spacing.x;
         let width = cell_width(ui.available_width(), count, spacing);

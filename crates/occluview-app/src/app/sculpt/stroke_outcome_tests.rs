@@ -8,8 +8,8 @@ use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
-use crate::app::OccluViewApp;
 use crate::app::app_test_support::test_app;
+use crate::app::OccluViewApp;
 use crate::sculpt::kernel::{BrushMode, BrushSession, BrushStroke};
 use crate::sculpt::tool::{SculptSession, StrokeState};
 use crate::sculpt::worker::{SculptFailure, SculptWorker};

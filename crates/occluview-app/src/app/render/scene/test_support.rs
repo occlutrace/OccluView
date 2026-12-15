@@ -2,9 +2,9 @@ use std::time::{Duration, Instant};
 
 use eframe::App;
 
-use crate::app::OccluViewApp;
 use crate::app::app_test_support::test_app;
 use crate::app::state_render::RenderedFrame;
+use crate::app::OccluViewApp;
 
 pub(super) fn input_app(ctx: &egui::Context) -> OccluViewApp {
     let mut app = test_app("scene-input");
@@ -49,8 +49,7 @@ pub(super) fn sized_frame(
     // instead of creating a GPU device.
     for scene in &mut app.workspace.scenes {
         if scene.document.scene.is_some() {
-            scene.render.offscreen_retry_after =
-                Some(Instant::now() + Duration::from_secs(600));
+            scene.render.offscreen_retry_after = Some(Instant::now() + Duration::from_secs(600));
             if scene.render.rendered.is_none() {
                 scene.render.rendered = Some(RenderedFrame {
                     texture: ctx.load_texture(

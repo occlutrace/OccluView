@@ -62,7 +62,9 @@ impl GestureOwner {
 enum GestureStart {
     PrimaryPress,
     /// Divider drag start; the ratio is stored as bits so `GestureOwner` keeps `Eq`.
-    DividerResize { initial_ratio_bits: u32 },
+    DividerResize {
+        initial_ratio_bits: u32,
+    },
     /// Camera orbit or pan begun on the hovered pane, which activates that pane.
     CameraGesture,
 }
@@ -175,11 +177,7 @@ impl InputArbiter {
     }
 
     /// A press on an inactive pane activates it and consumes the whole press/release.
-    pub(super) fn primary_pressed(
-        &mut self,
-        target: PaneTarget,
-        kind: GestureKind,
-    ) -> PressResult {
+    pub(super) fn primary_pressed(&mut self, target: PaneTarget, kind: GestureKind) -> PressResult {
         if let Err(result) = self.press_gate() {
             return result;
         }

@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 use occluview_core::Scene;
 
+use super::{DecoderPoll, LoadCoordinator};
 use crate::app::workspace::id::SceneKey;
 use crate::scene_loading::{PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
-use super::{DecoderPoll, LoadCoordinator};
 
 #[test]
 fn retired_decoder_keeps_the_global_slot_until_its_late_result_is_drained() {
@@ -255,7 +255,10 @@ fn superseded_decoder_result_frees_the_slot_and_is_reported() {
     });
 
     assert!(sender.send(Ok(Scene::new())).is_ok());
-    assert!(matches!(coordinator.poll_decoder(key), DecoderPoll::Superseded));
+    assert!(matches!(
+        coordinator.poll_decoder(key),
+        DecoderPoll::Superseded
+    ));
     assert!(!coordinator.is_busy(), "the slot is free again");
     assert!(coordinator.active_load_for_test().is_none());
     assert!(coordinator.decoded_load_for_test().is_none());
@@ -278,7 +281,10 @@ fn disconnected_decoder_releases_slot_with_loader_error() {
         dirty_at_request: false,
         requested_at: Instant::now(),
     });
-    assert!(matches!(coordinator.poll_decoder(key), DecoderPoll::Pending));
+    assert!(matches!(
+        coordinator.poll_decoder(key),
+        DecoderPoll::Pending
+    ));
     drop(sender);
     let DecoderPoll::Decoded(decoded) = coordinator.poll_decoder(key) else {
         panic!("a disconnected decoder should return a decoded error");

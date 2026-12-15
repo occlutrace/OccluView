@@ -3,12 +3,12 @@
 // Registry writes and `SHChangeNotify` are FFI; each unsafe block has its own SAFETY note.
 #![allow(unsafe_code)]
 
-use windows::core::{HSTRING, PCWSTR, h};
+use windows::core::{h, HSTRING, PCWSTR};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_SET_VALUE, REG_SZ, RegCloseKey,
-    RegOpenKeyExW, RegSetValueExW,
+    RegCloseKey, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE,
+    KEY_SET_VALUE, REG_SZ,
 };
-use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 
 /// Rewrite owned mesh type names under HKCU and HKLM and broadcast SHCNE_ASSOCCHANGED; absent or unwritable keys are skipped.
 pub(crate) fn notify_shell_associations_changed() {

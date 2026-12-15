@@ -223,13 +223,11 @@ fn near_plane_source_vertex_is_snapped_to_one_rim_identity() {
         })
         .count();
     assert_eq!(corner_vertices, 1);
-    assert!(
-        result
-            .part_a
-            .vertices
-            .iter()
-            .all(|vertex| vertex.position != [0.025_001, -1.0, -1.0])
-    );
+    assert!(result
+        .part_a
+        .vertices
+        .iter()
+        .all(|vertex| vertex.position != [0.025_001, -1.0, -1.0]));
 }
 
 #[test]

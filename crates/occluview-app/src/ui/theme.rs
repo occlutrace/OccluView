@@ -32,7 +32,11 @@ impl ThemeTokens {
     }
 
     fn pick(self, light: egui::Color32, dark: egui::Color32) -> egui::Color32 {
-        if self.dark { dark } else { light }
+        if self.dark {
+            dark
+        } else {
+            light
+        }
     }
 
     pub(crate) fn accent(self) -> egui::Color32 {
@@ -175,10 +179,7 @@ pub(crate) fn overlay_frame(theme: ThemeTokens) -> egui::Frame {
 /// Opaque frame for dialogs and tool windows; scene colors must not tint text.
 pub(super) fn window_frame(theme: ThemeTokens) -> egui::Frame {
     egui::Frame::NONE
-        .fill(theme.pick(
-            egui::Color32::WHITE,
-            egui::Color32::from_rgb(30, 33, 39),
-        ))
+        .fill(theme.pick(egui::Color32::WHITE, egui::Color32::from_rgb(30, 33, 39)))
         .stroke(egui::Stroke::new(1.0, theme.panel_stroke()))
         .shadow(panel_shadow())
         .corner_radius(RADIUS_PANEL)

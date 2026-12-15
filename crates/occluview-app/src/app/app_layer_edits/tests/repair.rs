@@ -231,12 +231,7 @@ fn repair_stale_index_resolves_without_touching_undo() {
         matches!(outcome, Ok(LayerRepairOutcome::Stale)),
         "a missing entry must resolve stale, never as an edit"
     );
-    let apply = apply_layer_repair_action_with_status(
-        &mut context,
-        &mut scene,
-        &[],
-        stale_request,
-    );
+    let apply = apply_layer_repair_action_with_status(&mut context, &mut scene, &[], stale_request);
     assert!(!apply.scene_changed);
     assert_eq!(context.document.edit_mode.undo_len(), 1);
     assert!(!context.document.has_unsaved_mesh_edits());
@@ -270,5 +265,8 @@ fn repair_layer_request_records_one_undo_marks_unsaved_and_sets_repaired_status(
     let Some(status) = context.scene_ui.status_message.as_deref() else {
         panic!("a repaired layer must set the status");
     };
-    assert!(status.starts_with("Repaired "), "unexpected status {status:?}");
+    assert!(
+        status.starts_with("Repaired "),
+        "unexpected status {status:?}"
+    );
 }

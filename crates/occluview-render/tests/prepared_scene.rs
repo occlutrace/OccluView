@@ -7,8 +7,8 @@ mod common;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::Mesh;
 use occluview_render::{
-    Offscreen, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate,
-    SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate, ViewportSpec,
+    Offscreen, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, SculptFaceUpdate,
+    SculptTopologyDelta, SculptVertexUpdate, ViewportSpec,
 };
 
 use common::{
@@ -53,10 +53,7 @@ fn rejected_topology_update_leaves_every_entry_unchanged() {
     let other = render_triangle_mesh().expect("valid triangle mesh");
     let cam = camera_at(2.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let mut prepared = offscreen.prepare_scene(&[
-        studio_source(&mesh),
-        studio_source(&mesh),
-    ]);
+    let mut prepared = offscreen.prepare_scene(&[studio_source(&mesh), studio_source(&mesh)]);
     let spec = ViewportSpec {
         size_px: [96, 64],
         background: [0.78, 0.80, 0.82, 1.0],
@@ -100,10 +97,7 @@ fn rejected_topology_update_leaves_every_entry_unchanged() {
     ))
     .expect("render after rejected update");
 
-    assert_eq!(
-        before, after,
-        "a rejected update must not write any entry"
-    );
+    assert_eq!(before, after, "a rejected update must not write any entry");
 }
 
 #[test]
@@ -111,10 +105,7 @@ fn prepared_scene_update_rejects_a_different_layer_count() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let mut prepared = offscreen.prepare_scene(&[
-        studio_source(&mesh),
-        studio_source(&mesh),
-    ]);
+    let mut prepared = offscreen.prepare_scene(&[studio_source(&mesh), studio_source(&mesh)]);
     let update = PreparedSceneUpdate {
         topology: PreparedSceneTopology::from_mesh(&mesh),
         uniform: identity_uniform([1.0, 0.0, 0.0, 1.0], 1.0),
@@ -320,17 +311,13 @@ fn sculpt_delta_validation_rejects_inconsistent_updates() {
         unsorted_faces,
         out_of_range_face,
     ] {
-        assert!(
-            prepared
-                .write_entry_sculpt_delta(renderer, &topology, &invalid)
-                .is_none()
-        );
+        assert!(prepared
+            .write_entry_sculpt_delta(renderer, &topology, &invalid)
+            .is_none());
     }
-    assert!(
-        prepared
-            .write_entry_sculpt_delta(renderer, &topology, &valid)
-            .is_some()
-    );
+    assert!(prepared
+        .write_entry_sculpt_delta(renderer, &topology, &valid)
+        .is_some());
 }
 
 #[test]
@@ -377,17 +364,13 @@ fn sculpt_delta_validation_rejects_invalid_vertex_updates_and_face_slots() {
         unsorted_vertices,
         out_of_range_face_slot,
     ] {
-        assert!(
-            prepared
-                .write_entry_sculpt_delta(renderer, &topology, &invalid)
-                .is_none()
-        );
+        assert!(prepared
+            .write_entry_sculpt_delta(renderer, &topology, &invalid)
+            .is_none());
     }
-    assert!(
-        prepared
-            .write_entry_sculpt_delta(renderer, &topology, &valid)
-            .is_some()
-    );
+    assert!(prepared
+        .write_entry_sculpt_delta(renderer, &topology, &valid)
+        .is_some());
 }
 
 #[test]

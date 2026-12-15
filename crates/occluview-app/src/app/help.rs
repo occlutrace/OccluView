@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::i18n::LocaleManager;
 use crate::mesh_editor::overlay::EditorTab;
-use crate::ui::interaction_hints::{ALL_SECTIONS, HintContext};
+use crate::ui::interaction_hints::{HintContext, ALL_SECTIONS};
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::theme;
 
@@ -25,13 +25,25 @@ const HELP_ROWS: &[(&str, HelpAction)] = &[
     ("MMB drag", HelpAction::Gesture("MMB drag")),
     ("Wheel / pinch", HelpAction::Gesture("Wheel")),
     ("MMB click", HelpAction::Gesture("MMB click")),
-    ("E / A / C", HelpAction::Message(crate::i18n::message_id!("help-basic-tools"))),
+    (
+        "E / A / C",
+        HelpAction::Message(crate::i18n::message_id!("help-basic-tools")),
+    ),
     ("Ctrl+Z", HelpAction::Gesture("Ctrl+Z")),
-    ("Ctrl+Y / Ctrl+Shift+Z", HelpAction::Gesture("Ctrl+Y / Ctrl+Shift+Z")),
+    (
+        "Ctrl+Y / Ctrl+Shift+Z",
+        HelpAction::Gesture("Ctrl+Y / Ctrl+Shift+Z"),
+    ),
     ("Delete", HelpAction::Gesture("Delete / Backspace")),
-    ("1 / 2", HelpAction::Message(crate::i18n::message_id!("help-basic-sculpt"))),
+    (
+        "1 / 2",
+        HelpAction::Message(crate::i18n::message_id!("help-basic-sculpt")),
+    ),
     ("F6 / Shift+F6", HelpAction::Gesture("F6 / Shift+F6")),
-    ("MMB: scene tab", HelpAction::Message(crate::i18n::message_id!("help-basic-close-scene"))),
+    (
+        "MMB: scene tab",
+        HelpAction::Message(crate::i18n::message_id!("help-basic-close-scene")),
+    ),
 ];
 
 impl SceneContext<'_> {

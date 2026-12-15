@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{anyhow, Context, Result};
 
 use crate::png_output::{implicit_path, normalize_path, write_atomically};
 use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};

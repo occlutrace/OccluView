@@ -67,6 +67,9 @@ fn create_private_runtime_dir_refuses_an_existing_directory_that_is_not_private(
         .mode()
         & 0o777;
     let _ = std::fs::remove_dir(&dir);
-    assert!(outcome.is_err(), "a non-private runtime dir must be refused");
+    assert!(
+        outcome.is_err(),
+        "a non-private runtime dir must be refused"
+    );
     assert_eq!(mode, 0o750, "the existing directory must keep its mode");
 }

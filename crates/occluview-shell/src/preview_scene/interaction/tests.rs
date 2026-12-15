@@ -5,8 +5,10 @@ use crate::preview_scene::test_support::{
 
 #[test]
 fn preview_scene_focus_hits_visible_surface() {
-    let mut state =
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
     state.camera.orbit_pivot = Vec3::new(999.0, 999.0, 999.0);
 
     let moved = state.focus_pointer(Vec2::new(160.0, 90.0), [320, 180]);
@@ -19,8 +21,10 @@ fn preview_scene_focus_hits_visible_surface() {
 
 #[test]
 fn preview_scene_interaction_methods_report_meaningful_changes() {
-    let mut state =
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
 
     assert!(state.orbit_drag_delta(Vec2::new(28.0, 22.0), [320, 180]));
     assert!(state.pan_drag(Vec2::new(18.0, -12.0), [320, 180]));
@@ -29,8 +33,10 @@ fn preview_scene_interaction_methods_report_meaningful_changes() {
 
 #[test]
 fn pan_drag_ignores_a_non_finite_delta() {
-    let mut state =
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
     let before = state.camera;
 
     assert!(
@@ -45,8 +51,10 @@ fn pan_drag_ignores_a_non_finite_delta() {
 
 #[test]
 fn preview_orbit_uses_same_relative_motion_as_main_viewer() {
-    let mut state =
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
 
     assert!(
         state.orbit_drag_delta(Vec2::new(900.0, 0.0), [320, 180]),
@@ -58,8 +66,10 @@ fn preview_orbit_uses_same_relative_motion_as_main_viewer() {
 #[test]
 fn preview_orbit_matches_main_viewer_direction_for_right_and_down_drags() {
     fn assert_matches_main_viewer(drag_delta_px: Vec2) {
-        let mut state =
-            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+        let mut state = loaded_stl(
+            &binary_stl_triangle(),
+            "preview state should load a simple STL",
+        );
 
         let before = state.camera;
         let viewport = [320, 180];
@@ -102,7 +112,10 @@ fn preview_input_adapter_matches_app_for_down_and_is_symmetric_left_right() {
     let viewport_vec = Vec2::new(f32::from(viewport[0]), f32::from(viewport[1]));
 
     let fresh_preview = || {
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL")
+        loaded_stl(
+            &binary_stl_triangle(),
+            "preview state should load a simple STL",
+        )
     };
 
     let mut state = fresh_preview();
@@ -181,8 +194,10 @@ fn fit_view_recenters_on_the_scene_after_panning_away() {
 
 #[test]
 fn ignored_interaction_input_leaves_the_camera_unchanged() {
-    let mut state =
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
     let before = state.camera;
 
     assert!(!state.orbit_drag_delta(Vec2::ZERO, [320, 180]));
@@ -194,16 +209,20 @@ fn ignored_interaction_input_leaves_the_camera_unchanged() {
 
 #[test]
 fn fit_view_reports_an_empty_scene() {
-    let mut state =
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
     state.scene = occluview_core::Scene::new();
     assert!(!state.fit_view());
 }
 
 #[test]
 fn fit_view_rejects_bounds_whose_framing_overflows() {
-    let mut state =
-        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
     let mesh = occluview_core::Mesh::new(
         None,
         vec![

@@ -126,7 +126,11 @@ impl Aabb {
     #[must_use]
     pub fn dimensions_mm(self) -> [Millimeters; 3] {
         let s = self.size();
-        [Millimeters::new(s.x), Millimeters::new(s.y), Millimeters::new(s.z)]
+        [
+            Millimeters::new(s.x),
+            Millimeters::new(s.y),
+            Millimeters::new(s.z),
+        ]
     }
 
     /// Radius of the tightest sphere around the box; non-finite for [`Aabb::EMPTY`].
@@ -237,8 +241,12 @@ mod tests {
 
         assert!(Aabb::EMPTY.ray_entry(Vec3::ZERO, Vec3::X).is_none());
         assert!(nan_box.ray_entry(Vec3::ZERO, Vec3::X).is_none());
-        assert!(box_.ray_entry(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::X).is_none());
-        assert!(box_.ray_entry(Vec3::ZERO, Vec3::new(0.0, f32::INFINITY, 0.0)).is_none());
+        assert!(box_
+            .ray_entry(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::X)
+            .is_none());
+        assert!(box_
+            .ray_entry(Vec3::ZERO, Vec3::new(0.0, f32::INFINITY, 0.0))
+            .is_none());
     }
 
     #[test]

@@ -63,13 +63,8 @@ impl SceneContext<'_> {
         if let Some(pointer) = hover {
             let over_anchor = self.tools.measure.mode() == Some(MeasureMode::Ruler)
                 && self.render.camera.is_some_and(|camera| {
-                    overlay::ruler_anchor_at(
-                        &camera,
-                        viewport_rect,
-                        &self.tools.measure,
-                        pointer,
-                    )
-                    .is_some()
+                    overlay::ruler_anchor_at(&camera, viewport_rect, &self.tools.measure, pointer)
+                        .is_some()
                 });
             ctx.set_cursor_icon(if over_anchor {
                 egui::CursorIcon::Grab
@@ -119,18 +114,17 @@ impl SceneContext<'_> {
             return false;
         }
         // A cut view reserves the Section panel area, probe-linked or not.
-        if self.tools.cut_view.is_active()
-            && section_panel_contains(viewport_rect, pos)
-        {
+        if self.tools.cut_view.is_active() && section_panel_contains(viewport_rect, pos) {
             return false;
         }
         if self.layers_panel_rect(ctx, viewport_rect).contains(pos) {
             return false;
         }
         if (self.tools.contacts.is_open()
-            && self.scene_contact_bar_rect(ctx, viewport_rect).contains(pos))
-            || occupied_contact_bar_rect(ctx, self.scene_key)
-                .is_some_and(|rect| rect.contains(pos))
+            && self
+                .scene_contact_bar_rect(ctx, viewport_rect)
+                .contains(pos))
+            || occupied_contact_bar_rect(ctx, self.scene_key).is_some_and(|rect| rect.contains(pos))
             || occupied_contact_details_rect(ctx, self.scene_key)
                 .is_some_and(|rect| rect.contains(pos))
         {
@@ -149,11 +143,7 @@ impl SceneContext<'_> {
         }
         let cleared_anything = self.tools.measure.clear_measurements();
         if cleared_anything {
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("measure-cleared")),
-            );
+            self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("measure-cleared")));
         }
         // Clearing the measurement also closes the cut view it drove.
         let probe_linked = self.close_probe_linked_cut_view();
@@ -188,12 +178,9 @@ impl SceneContext<'_> {
             && ctx.input(|input| input.pointer.button_pressed(egui::PointerButton::Primary))
         {
             if let Some(camera) = self.render.camera {
-                if let Some(anchor) = overlay::ruler_anchor_at(
-                    &camera,
-                    response.rect,
-                    &self.tools.measure,
-                    pointer,
-                ) {
+                if let Some(anchor) =
+                    overlay::ruler_anchor_at(&camera, response.rect, &self.tools.measure, pointer)
+                {
                     if self.tools.measure.begin_ruler_drag(anchor) {
                         ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
                         return true;
@@ -326,10 +313,10 @@ impl SceneContext<'_> {
                     &[("len", length.as_str()), ("angle", angle.as_str())],
                 )
             }
-            _ => self.ui.locale.tr_with(
-                message_id!("measure-distance"),
-                &[("len", length.as_str())],
-            ),
+            _ => self
+                .ui
+                .locale
+                .tr_with(message_id!("measure-distance"), &[("len", length.as_str())]),
         };
         self.scene_ui.status_message = Some(message);
     }
@@ -356,21 +343,15 @@ impl SceneContext<'_> {
                             .as_str(),
                         )],
                     ),
-                    ThicknessReading::Open => self
-                        .ui
-                        .locale
-                        .tr(message_id!("measure-open-wall")),
+                    ThicknessReading::Open => self.ui.locale.tr(message_id!("measure-open-wall")),
                 });
                 self.tools.measure.set_probe(probe);
                 // Wall readings also open the Cut View at this cross-section.
                 self.drive_probe_cut_view(scene, &probe);
             }
             None => {
-                self.scene_ui.status_message = Some(
-                    self.ui
-                        .locale
-                        .tr(message_id!("measure-cannot-probe")),
-                );
+                self.scene_ui.status_message =
+                    Some(self.ui.locale.tr(message_id!("measure-cannot-probe")));
             }
         }
     }

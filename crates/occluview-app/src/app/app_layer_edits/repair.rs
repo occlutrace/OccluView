@@ -143,10 +143,7 @@ pub(super) fn clean_mesh_status(
             &[("count", rims)],
         )
     } else {
-        locale.tr_with(
-            message_id!("repair-toast-clean"),
-            &[("layer", layer_label)],
-        )
+        locale.tr_with(message_id!("repair-toast-clean"), &[("layer", layer_label)])
     }
 }
 
@@ -154,10 +151,7 @@ pub(super) fn clean_mesh_status(
 /// debris components, so `removed_debris_triangles` has no separate phrase.
 fn repair_parts(report: &RepairReport, locale: &LocaleManager) -> Vec<String> {
     let entries: [(usize, MessageId); 10] = [
-        (
-            report.welded_vertices,
-            message_id!("repair-toast-welded"),
-        ),
+        (report.welded_vertices, message_id!("repair-toast-welded")),
         (
             report.removed_degenerate_triangles,
             message_id!("repair-toast-slivers"),
@@ -186,10 +180,7 @@ fn repair_parts(report: &RepairReport, locale: &LocaleManager) -> Vec<String> {
             report.removed_debris_components,
             message_id!("repair-toast-debris"),
         ),
-        (
-            report.filled_holes,
-            message_id!("repair-toast-pinholes"),
-        ),
+        (report.filled_holes, message_id!("repair-toast-pinholes")),
         (
             report.removed_unreferenced_vertices,
             message_id!("repair-toast-unused"),

@@ -129,7 +129,11 @@ pub(super) fn tilted_grid_session(half_cells: usize, spacing: f64, slope: f64) -
 }
 
 /// Closed slab with its top layer on the origin plane and vertical rim walls.
-pub(super) fn closed_slab_session(half_cells: usize, spacing: f64, thickness: f64) -> SculptSession {
+pub(super) fn closed_slab_session(
+    half_cells: usize,
+    spacing: f64,
+    thickness: f64,
+) -> SculptSession {
     let side = half_cells * 2 + 1;
     let mut verts = Vec::with_capacity(2 * side * side * 3);
     for layer in 0..2 {
@@ -348,7 +352,12 @@ pub(super) fn assert_rows(session: &SculptSession) {
 }
 
 /// Square, vertical-walled post sheet. Returns the session and the raw vertex ids of the rim and center.
-pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) -> (SculptSession, u32, u32) {
+pub(super) fn post_session(
+    half: isize,
+    post: isize,
+    spacing: f64,
+    height: f64,
+) -> (SculptSession, u32, u32) {
     fn vertex(
         ids: &mut HashMap<(isize, isize, bool), u32>,
         verts: &mut Vec<f32>,
@@ -462,4 +471,3 @@ pub(super) fn assert_flat_sheet_invariants(session: &SculptSession, target: f64)
         "long edge {max_edge} exceeded the remesh band"
     );
 }
-

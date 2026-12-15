@@ -4,8 +4,7 @@ use super::*;
 fn export_bakes_the_layer_transform_into_positions() -> Result<()> {
     let mut scene = exportable_scene()?;
     let original = scene.meshes()[0].mesh.vertices()[1].position;
-    scene.meshes_mut()[0].transform =
-        Affine3A::from_translation(Vec3::new(10.0, -3.0, 2.0));
+    scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::new(10.0, -3.0, 2.0));
 
     let posed = posed_mesh(&scene.meshes()[0]);
 
@@ -18,8 +17,7 @@ fn export_bakes_the_layer_transform_into_positions() -> Result<()> {
 #[test]
 fn export_bakes_rotation_into_normals() -> Result<()> {
     let mut scene = exportable_scene()?;
-    scene.meshes_mut()[0].transform =
-        Affine3A::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    scene.meshes_mut()[0].transform = Affine3A::from_rotation_x(std::f32::consts::FRAC_PI_2);
 
     let posed = posed_mesh(&scene.meshes()[0]);
 

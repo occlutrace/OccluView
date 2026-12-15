@@ -36,11 +36,7 @@ fn reserved_destination(app: &mut OccluViewApp) -> (SceneKey, PaneId) {
     )
 }
 
-fn move_to_new_scene(
-    app: &mut OccluViewApp,
-    source: SceneKey,
-    layer: SceneMeshId,
-) -> SceneKey {
+fn move_to_new_scene(app: &mut OccluViewApp, source: SceneKey, layer: SceneMeshId) -> SceneKey {
     let (destination, pane) = reserved_destination(app);
     app.transfer_layers(
         source,

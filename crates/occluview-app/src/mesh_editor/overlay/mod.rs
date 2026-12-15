@@ -8,11 +8,11 @@ use crate::sculpt::tool::SculptToolKind;
 use crate::ui::app_chrome::status_overlay_rect;
 use crate::ui::theme::{window, window_contents, ThemeTokens};
 
+use self::settings::scoped_id;
 pub(crate) use self::settings::{
     close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
 };
-use self::settings::scoped_id;
 
 mod controls;
 mod icon_cell;
@@ -52,7 +52,10 @@ pub(crate) enum MeshEditorAction {
 }
 
 /// Per-frame snapshot of the editor's controller state.
-#[expect(clippy::struct_excessive_bools, reason = "independent per-frame UI gates")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent per-frame UI gates"
+)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct MeshEditorPanelState {
     pub(crate) selected_face_count: usize,
@@ -145,7 +148,12 @@ fn window_body(
     match state.active_tab {
         EditorTab::EditMesh => {
             action = action.or(sections::selection(ui, &state, ops_enabled, locale));
-            action = action.or(sections::selection_commands(ui, &state, ops_enabled, locale));
+            action = action.or(sections::selection_commands(
+                ui,
+                &state,
+                ops_enabled,
+                locale,
+            ));
             action = action.or(sections::close_holes(
                 ui,
                 scene_key,
@@ -155,7 +163,13 @@ fn window_body(
             ));
         }
         EditorTab::Sculpt => {
-            action = action.or(sculpt_section::sculpt(ui, scene_key, &state, ops_enabled, locale));
+            action = action.or(sculpt_section::sculpt(
+                ui,
+                scene_key,
+                &state,
+                ops_enabled,
+                locale,
+            ));
         }
     }
     session::status_line(ui, &state, locale);

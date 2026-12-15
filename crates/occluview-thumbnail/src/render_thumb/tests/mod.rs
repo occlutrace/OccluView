@@ -9,7 +9,7 @@ use occluview_render::{AdapterPolicy, ThumbnailSpec};
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
 
 use super::concurrency::render_coalesced_thumbnail;
-use super::file::{FileThumbnailCacheKeys, render_file_thumbnail_job};
+use super::file::{render_file_thumbnail_job, FileThumbnailCacheKeys};
 use super::loading::{load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file};
 use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
 use super::preflight::prepare_stream_thumbnail_render;
@@ -23,8 +23,8 @@ mod attempts;
 mod burst_stress;
 mod cache_behavior;
 mod downsample;
-mod fixtures;
 mod fidelity;
+mod fixtures;
 mod framing;
 mod job_lanes;
 mod placeholder_ladder;

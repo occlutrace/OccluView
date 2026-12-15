@@ -5,8 +5,8 @@ use std::sync::Arc;
 use occluview_core::{OverlayKind, SceneMeshId};
 use occluview_render::PreparedSceneTopology;
 
-use super::super::SceneContext;
 use super::super::state_document::DocumentState;
+use super::super::SceneContext;
 use super::layer_of;
 
 use crate::align::state::AlignOverlay;

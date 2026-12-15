@@ -163,12 +163,24 @@ fn is_finite_nonnegative(value: f64) -> bool {
 }
 
 pub(super) fn validate_manifest(manifest: &Manifest) {
-    assert_eq!(manifest.schema_version, 1, "unsupported private manifest schema");
-    assert!(!manifest.cases.is_empty(), "private manifest contains no cases");
+    assert_eq!(
+        manifest.schema_version, 1,
+        "unsupported private manifest schema"
+    );
+    assert!(
+        !manifest.cases.is_empty(),
+        "private manifest contains no cases"
+    );
     let mut ids = HashSet::new();
     for case in &manifest.cases {
-        assert!(validate_id(&case.id), "case ID must be a random case_<12 hex> token");
-        assert!(ids.insert(&case.id), "private manifest contains a duplicate case ID");
+        assert!(
+            validate_id(&case.id),
+            "case ID must be a random case_<12 hex> token"
+        );
+        assert!(
+            ids.insert(&case.id),
+            "private manifest contains a duplicate case ID"
+        );
         for asset in [&case.moving, &case.fixed] {
             assert!(
                 valid_relative_file(&asset.file),
@@ -179,10 +191,19 @@ pub(super) fn validate_manifest(manifest: &Manifest) {
                 "asset scale_to_mm must be finite and positive"
             );
         }
-        assert!((1..=5).contains(&case.search.top_k), "search top_k must be between 1 and 5");
-        assert!(case.search.wall_limit_ms > 0, "search wall_limit_ms must be positive");
+        assert!(
+            (1..=5).contains(&case.search.top_k),
+            "search top_k must be between 1 and 5"
+        );
+        assert!(
+            case.search.wall_limit_ms > 0,
+            "search wall_limit_ms must be positive"
+        );
         validate_pose_expectation(&case.expectation);
-        if let Expectation::NotVerified { maximum_confidence, .. } = &case.expectation {
+        if let Expectation::NotVerified {
+            maximum_confidence, ..
+        } = &case.expectation
+        {
             assert!(
                 confidence_rank(required_confidence(*maximum_confidence))
                     < confidence_rank(Confidence::Verified),
@@ -237,9 +258,16 @@ fn validate_pose_expectation(expectation: &Expectation) {
         is_finite_nonnegative(*maximum_control_landmark_error_mm),
         "control landmark bound must be finite and nonnegative"
     );
-    assert!(control_landmarks.iter().all(|landmark| {
-        landmark.moving_mm.into_iter().chain(landmark.fixed_mm).all(f64::is_finite)
-    }), "control landmarks must be finite");
+    assert!(
+        control_landmarks.iter().all(|landmark| {
+            landmark
+                .moving_mm
+                .into_iter()
+                .chain(landmark.fixed_mm)
+                .all(f64::is_finite)
+        }),
+        "control landmarks must be finite"
+    );
     assert!(
         quality.minimum_overlap_smaller.is_finite()
             && (0.0..=1.0).contains(&quality.minimum_overlap_smaller),
@@ -275,12 +303,18 @@ pub(super) fn resolve_asset(root: &Path, asset: &AssetSpec) -> PathBuf {
         candidate.push(part);
         let metadata = fs::symlink_metadata(&candidate)
             .unwrap_or_else(|_| panic!("case asset is unavailable"));
-        assert!(!metadata.file_type().is_symlink(), "case asset path cannot include symlinks");
+        assert!(
+            !metadata.file_type().is_symlink(),
+            "case asset path cannot include symlinks"
+        );
     }
     let canonical = candidate
         .canonicalize()
         .unwrap_or_else(|_| panic!("case asset is unavailable"));
-    assert!(canonical.starts_with(root), "case asset resolves outside corpus root");
+    assert!(
+        canonical.starts_with(root),
+        "case asset resolves outside corpus root"
+    );
     assert!(canonical.is_file(), "case asset is not a file");
     canonical
 }

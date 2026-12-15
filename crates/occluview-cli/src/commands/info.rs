@@ -1,11 +1,11 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{anyhow, Context, Result};
 
 use occluview_core::{SourceUnit, UnitInterpretation};
-use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{read_file_loaded, read_files};
+use occluview_formats::FormatKind;
 
 use crate::print_usage;
 
@@ -59,7 +59,11 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
                 .unwrap_or_default(),
             mesh.vertices().len(),
             mesh.triangle_count(),
-            if mesh.is_point_cloud() { "cloud" } else { "mesh" },
+            if mesh.is_point_cloud() {
+                "cloud"
+            } else {
+                "mesh"
+            },
             entry.import_units(),
         );
     }

@@ -69,13 +69,11 @@ pub(super) fn build_source_lineage(
         if incident_faces.len() > 2 {
             for &(_, face) in incident_faces {
                 for corner in 0..3 {
-                    let lineage = corners[face * 3 + corner].ok_or_else(|| {
-                        MeshEditError::MalformedMesh {
+                    let lineage =
+                        corners[face * 3 + corner].ok_or_else(|| MeshEditError::MalformedMesh {
                             reason: "bridge split source corner lost its fan lineage".to_string(),
-                        }
-                    })?;
-                    if edge.0 == indices[face * 3 + corner]
-                        || edge.1 == indices[face * 3 + corner]
+                        })?;
+                    if edge.0 == indices[face * 3 + corner] || edge.1 == indices[face * 3 + corner]
                     {
                         ambiguous_corner_fans.insert(lineage.key);
                     }
@@ -190,11 +188,7 @@ fn edge_lineages(
                 (second, first)
             };
             let incident_faces = edge_faces(incidence, edge);
-            let fan = if incident_faces.len() == 2 {
-                0
-            } else {
-                face
-            };
+            let fan = if incident_faces.len() == 2 { 0 } else { face };
             edges[face * 3 + local_edge] = Some(VertexLineage {
                 key: LineageKey::SourceEdge { edge, fan },
                 ambiguous: ambiguous_edges.contains(&edge),

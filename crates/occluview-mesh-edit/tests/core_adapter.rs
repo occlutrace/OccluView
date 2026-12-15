@@ -1,7 +1,10 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits,
 //! component queries, repair, and sculpt commits.
 
-#![expect(clippy::expect_used, reason = "tests use expect for fixture setup and assertions")]
+#![expect(
+    clippy::expect_used,
+    reason = "tests use expect for fixture setup and assertions"
+)]
 
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
@@ -112,10 +115,7 @@ fn point_cloud_round_trip_stays_point_cloud() {
     );
 
     let buffers = mesh_edit_buffers_from_mesh(&mesh);
-    assert_eq!(
-        buffers.topology,
-        MeshTopology::PointCloud
-    );
+    assert_eq!(buffers.topology, MeshTopology::PointCloud);
     assert!(buffers.indices.is_empty());
 
     let rebuilt = mesh_from_edit_buffers_like(&mesh, buffers).expect("round trip");
@@ -128,7 +128,11 @@ fn point_cloud_round_trip_stays_point_cloud() {
 fn invalid_triangle_indices_are_rejected() {
     let source = Mesh::new(
         Some("tri".into()),
-        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+        ],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -143,7 +147,11 @@ fn invalid_triangle_indices_are_rejected() {
 fn triangle_buffers_with_a_partial_triangle_are_rejected() {
     let source = Mesh::new(
         Some("tri".into()),
-        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+        ],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -320,7 +328,10 @@ fn core_edit_keeps_texture_when_one_surviving_uv_is_non_zero() {
 
     let output = invert_mesh_orientation(&mesh, None).expect("invert through core");
 
-    let texture = output.mesh.texture().expect("one non-zero UV keeps the texture");
+    let texture = output
+        .mesh
+        .texture()
+        .expect("one non-zero UV keeps the texture");
     assert_eq!(texture.rgba, [7, 8, 9, 255]);
 }
 
@@ -459,7 +470,11 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
 fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     let source = Mesh::new(
         Some("sculpt-commit".into()),
-        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+        ],
         vec![0, 1, 2],
     )
     .expect("valid source");
@@ -489,7 +504,11 @@ fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
 fn sculpt_commit_rejects_out_of_range_session_indices() {
     let source = Mesh::new(
         Some("sculpt".into()),
-        vec![vertex_at(0.0, 0.0, 0.0), vertex_at(1.0, 0.0, 0.0), vertex_at(0.0, 1.0, 0.0)],
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+        ],
         vec![0, 1, 2],
     )
     .expect("valid");
@@ -580,8 +599,9 @@ fn core_component_wrappers_return_ascending_components_and_none_for_missing_tria
     let both = selected_connected_components_in_mesh(&mesh, &FaceSelection::new(vec![true, true]))
         .expect("components");
     assert_eq!(both, vec![vec![0], vec![1]]);
-    let first = selected_connected_components_in_mesh(&mesh, &FaceSelection::new(vec![true, false]))
-        .expect("one selected component");
+    let first =
+        selected_connected_components_in_mesh(&mesh, &FaceSelection::new(vec![true, false]))
+            .expect("one selected component");
     assert_eq!(first, vec![vec![0]]);
     assert_eq!(
         component_at_triangle_in_mesh(&mesh, 1).expect("component of triangle 1"),

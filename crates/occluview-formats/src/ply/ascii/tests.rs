@@ -215,7 +215,9 @@ fn ascii_row_truncation_reports_the_data_length() {
     let error = read_shaded(&parsed, crate::MeshShading::Reconstructed)
         .expect_err("declares two rows and provides one");
 
-    assert!(matches!(error, FormatError::Truncated { expected, got, .. } if got == parsed.data.len() && expected == got + 1));
+    assert!(
+        matches!(error, FormatError::Truncated { expected, got, .. } if got == parsed.data.len() && expected == got + 1)
+    );
 }
 
 #[test]
@@ -336,7 +338,9 @@ fn an_ascii_unknown_element_declaring_a_list_is_refused() {
     let error = crate::ply::read(ply).expect_err("an unknown list element cannot be skipped");
 
     assert!(
-        error.to_string().contains("cannot skip unknown list element"),
+        error
+            .to_string()
+            .contains("cannot skip unknown list element"),
         "unexpected refusal: {error}"
     );
 }

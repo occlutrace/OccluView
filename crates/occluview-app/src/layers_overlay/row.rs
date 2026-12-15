@@ -11,12 +11,12 @@ use crate::ui::icons::{self, AppIcon};
 use crate::ui::theme;
 
 use super::color::color32_from_tint;
-use super::layout::{
-    layer_name_width, LAYER_ROW_REMOVE_GAP_PX, LAYER_ROW_CONTROL_HEIGHT_PX, LAYER_ROW_EYE_WIDTH_PX,
-    LAYER_ROW_GAP_PX, LAYER_ROW_HEIGHT_PX, LAYER_ROW_REMOVE_WIDTH_PX, LAYER_ROW_SLIDER_WIDTH_PX,
-    LAYER_ROW_TINT_WIDTH_PX,
-};
 use super::layer_menu::{attach_layer_context_menu, LayerMenuTarget};
+use super::layout::{
+    layer_name_width, LAYER_ROW_CONTROL_HEIGHT_PX, LAYER_ROW_EYE_WIDTH_PX, LAYER_ROW_GAP_PX,
+    LAYER_ROW_HEIGHT_PX, LAYER_ROW_REMOVE_GAP_PX, LAYER_ROW_REMOVE_WIDTH_PX,
+    LAYER_ROW_SLIDER_WIDTH_PX, LAYER_ROW_TINT_WIDTH_PX,
+};
 use super::{LayerOverlaySceneAction, LayerSceneTabs};
 
 pub(super) struct LayerRowIds<'a> {
@@ -94,8 +94,11 @@ pub(super) fn show_layer_row(
     let row_rect = egui::Rect::from_min_size(ui.cursor().min, row_size);
     let hovered = ui.rect_contains_pointer(row_rect);
     if view.active {
-        ui.painter()
-            .rect_filled(row_rect, 5.0, theme::ThemeTokens::from_ui(ui).row_active_fill());
+        ui.painter().rect_filled(
+            row_rect,
+            5.0,
+            theme::ThemeTokens::from_ui(ui).row_active_fill(),
+        );
         ui.painter().rect_filled(
             egui::Rect::from_min_max(
                 row_rect.min,
@@ -105,8 +108,11 @@ pub(super) fn show_layer_row(
             theme::ThemeTokens::from_ui(ui).accent(),
         );
     } else if view.focused {
-        ui.painter()
-            .rect_filled(row_rect, 5.0, theme::ThemeTokens::from_ui(ui).row_hover_fill());
+        ui.painter().rect_filled(
+            row_rect,
+            5.0,
+            theme::ThemeTokens::from_ui(ui).row_hover_fill(),
+        );
         ui.painter().rect_stroke(
             row_rect.shrink(0.5),
             5.0,
@@ -114,8 +120,11 @@ pub(super) fn show_layer_row(
             egui::StrokeKind::Middle,
         );
     } else if hovered {
-        ui.painter()
-            .rect_filled(row_rect, 5.0, theme::ThemeTokens::from_ui(ui).row_hover_fill());
+        ui.painter().rect_filled(
+            row_rect,
+            5.0,
+            theme::ThemeTokens::from_ui(ui).row_hover_fill(),
+        );
     }
 
     let menu_target = |visible: bool| LayerMenuTarget {
@@ -134,18 +143,19 @@ pub(super) fn show_layer_row(
         can_read_contacts: state.can_read_contacts,
         unverified_units_extent: state.unverified_units_extent,
     };
-    let mut attach_menu = |response: egui::Response,
-                           visible: bool,
-                           context_request: &mut Option<LayerContextRequest>| {
-        attach_layer_context_menu(
-            response,
-            &menu_target(visible),
-            context_request,
-            scene_tabs,
-            scene_action,
-            locale,
-        );
-    };
+    let mut attach_menu =
+        |response: egui::Response,
+         visible: bool,
+         context_request: &mut Option<LayerContextRequest>| {
+            attach_layer_context_menu(
+                response,
+                &menu_target(visible),
+                context_request,
+                scene_tabs,
+                scene_action,
+                locale,
+            );
+        };
 
     // Catch-all under the controls: a right-click in the gaps opens the layer menu.
     let row_hit = ui.interact(
@@ -153,11 +163,7 @@ pub(super) fn show_layer_row(
         ui.id().with(("layer-row-background", view.layer_id)),
         egui::Sense::click(),
     );
-    let row_actions_label = format!(
-        "{}: {}",
-        locale.tr(message_id!("layers-title")),
-        view.label
-    );
+    let row_actions_label = format!("{}: {}", locale.tr(message_id!("layers-title")), view.label);
     accessibility::button(&row_hit, &row_actions_label, true, None);
 
     let mut focused_layer_id = None;
@@ -205,15 +211,19 @@ pub(super) fn show_layer_row(
 
             ui.add_space(LAYER_ROW_GAP_PX);
 
-            let warning_width = if state.unverified_units_extent.is_some() { 18.0 } else { 0.0 };
+            let warning_width = if state.unverified_units_extent.is_some() {
+                18.0
+            } else {
+                0.0
+            };
             if warning_width > 0.0 {
                 ui.add_sized(
                     [warning_width, LAYER_ROW_CONTROL_HEIGHT_PX],
                     egui::Label::new(
-                        egui::RichText::new("?")
-                            .color(theme::ThemeTokens::from_ui(ui).warning()),
+                        egui::RichText::new("?").color(theme::ThemeTokens::from_ui(ui).warning()),
                     ),
-                ).on_hover_text(locale.tr(message_id!("layer-units-unverified")));
+                )
+                .on_hover_text(locale.tr(message_id!("layer-units-unverified")));
             }
             let label_width = (layer_name_width(row_width) - warning_width).max(0.0);
             let label = egui::Label::new(
@@ -316,8 +326,8 @@ pub(super) fn show_layer_row(
                 view.label
             );
             accessibility::button(&remove_response, &remove_label, true, None);
-            let remove_response = remove_response
-                .on_hover_text(locale.tr(message_id!("layers-row-remove")));
+            let remove_response =
+                remove_response.on_hover_text(locale.tr(message_id!("layers-row-remove")));
             if remove_response.clicked() {
                 *context_request = Some(LayerContextRequest {
                     index: view.index,
@@ -358,7 +368,10 @@ fn tint_swatch(
     let mut changed = false;
     let swatch = egui::Button::new("")
         .fill(color32_from_tint(*tint))
-        .stroke(egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_ui(ui).panel_stroke()));
+        .stroke(egui::Stroke::new(
+            1.0_f32,
+            theme::ThemeTokens::from_ui(ui).panel_stroke(),
+        ));
     let response = ui
         .add_enabled_ui(enabled, |ui| {
             ui.add_sized(
@@ -367,11 +380,7 @@ fn tint_swatch(
             )
         })
         .inner;
-    let tint_label = format!(
-        "{}: {}",
-        locale.tr(message_id!("tint-choose")),
-        view.label
-    );
+    let tint_label = format!("{}: {}", locale.tr(message_id!("tint-choose")), view.label);
     accessibility::button(&response, &tint_label, enabled, None);
     let response = response.on_hover_text(locale.tr(message_id!("tint-choose")));
 

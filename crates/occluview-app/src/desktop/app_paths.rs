@@ -43,7 +43,8 @@ fn platform_state_base_dir() -> Option<PathBuf> {
 
 #[cfg(target_os = "macos")]
 fn macos_state_base_dir_from_home(home: Option<PathBuf>) -> Option<PathBuf> {
-    home.filter(|path| path.is_absolute()).map(|home| home.join("Library/Application Support"))
+    home.filter(|path| path.is_absolute())
+        .map(|home| home.join("Library/Application Support"))
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -61,7 +62,10 @@ fn unix_state_base_dir_from_env(
 ) -> Option<PathBuf> {
     xdg_state_home
         .filter(|path| path.is_absolute())
-        .or_else(|| home.filter(|path| path.is_absolute()).map(|home| home.join(".local/state")))
+        .or_else(|| {
+            home.filter(|path| path.is_absolute())
+                .map(|home| home.join(".local/state"))
+        })
 }
 
 #[cfg(test)]
@@ -129,7 +133,10 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_state_dir_ignores_empty_or_relative_home() {
-        assert_eq!(macos_state_base_dir_from_home(Some(PathBuf::from(""))), None);
+        assert_eq!(
+            macos_state_base_dir_from_home(Some(PathBuf::from(""))),
+            None
+        );
         assert_eq!(
             macos_state_base_dir_from_home(Some(PathBuf::from("relative"))),
             None
@@ -152,7 +159,10 @@ mod tests {
     #[test]
     fn windows_state_dir_falls_back_to_local_appdata() {
         assert_eq!(
-            windows_state_base_dir_from_env(None, Some(PathBuf::from(r"C:\Users\me\AppData\Local"))),
+            windows_state_base_dir_from_env(
+                None,
+                Some(PathBuf::from(r"C:\Users\me\AppData\Local"))
+            ),
             Some(PathBuf::from(r"C:\Users\me\AppData\Local"))
         );
         assert_eq!(windows_state_base_dir_from_env(None, None), None);

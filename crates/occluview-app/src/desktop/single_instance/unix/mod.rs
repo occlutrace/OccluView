@@ -11,8 +11,8 @@ use anyhow::{Context, Result};
 use eframe::egui;
 
 use super::protocol::{
-    is_capability_probe, is_native_request, parse_request, serialize_request,
-    CAPABILITY_ACK, CAPABILITY_PROBE, OPEN_REQUEST_ACK, MAX_REQUEST_BYTES,
+    is_capability_probe, is_native_request, parse_request, serialize_request, CAPABILITY_ACK,
+    CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK,
 };
 use super::{OpenRequest, SingleInstance};
 
@@ -120,9 +120,7 @@ fn probe_socket(path: &Path) -> bool {
     let Ok(mut stream) = connect_socket(path) else {
         return false;
     };
-    if stream.write_all(&CAPABILITY_PROBE).is_err()
-        || stream.shutdown(Shutdown::Write).is_err()
-    {
+    if stream.write_all(&CAPABILITY_PROBE).is_err() || stream.shutdown(Shutdown::Write).is_err() {
         return false;
     }
     let mut response = [0u8; CAPABILITY_ACK.len()];
@@ -152,8 +150,8 @@ fn lock_file_path() -> Option<PathBuf> {
 fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
     super::lock::ensure_lock_directory(&lock_path).context("creating single-instance directory")?;
 
-    let lock_file = super::lock::open_lock_file(&lock_path)
-        .context("opening single-instance lock file")?;
+    let lock_file =
+        super::lock::open_lock_file(&lock_path).context("opening single-instance lock file")?;
     let Some(mut lock_file) = super::lock::try_lock_file(lock_file)? else {
         return Ok(SingleInstance {
             lock_file: None,
@@ -164,8 +162,7 @@ fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
     lock_file
         .set_len(0)
         .context("clearing single-instance PID")?;
-    writeln!(lock_file, "{}", std::process::id())
-        .context("writing single-instance lock file")?;
+    writeln!(lock_file, "{}", std::process::id()).context("writing single-instance lock file")?;
     Ok(SingleInstance {
         lock_file: Some(lock_file),
         secondary: false,

@@ -60,9 +60,11 @@ impl SceneContext<'_> {
                     .position(|entry| entry.id() == layer_id)
             })
             .or_else(|| {
-                let mut sculptable = scene.meshes().iter().enumerate().filter(|(_, entry)| {
-                    is_sculptable(entry)
-                });
+                let mut sculptable = scene
+                    .meshes()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, entry)| is_sculptable(entry));
                 let first = sculptable.next().map(|(index, _)| index);
                 first.filter(|_| sculptable.next().is_none())
             });

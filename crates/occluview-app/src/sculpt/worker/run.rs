@@ -111,14 +111,11 @@ fn finish_stroke(
             return finish_geometry_and_stop(state, queue);
         };
         let mesh = if topology_dirty {
-            occluview_mesh_edit::mesh_from_sculpt_session_like(
-                &session.base_mesh,
-                &session.session,
-            )
-            .map(Arc::new)
-            .map_err(|error| SculptFailure::TopologyRebuild {
-                detail: error.to_string(),
-            })
+            occluview_mesh_edit::mesh_from_sculpt_session_like(&session.base_mesh, &session.session)
+                .map(Arc::new)
+                .map_err(|error| SculptFailure::TopologyRebuild {
+                    detail: error.to_string(),
+                })
         } else {
             session
                 .base_mesh

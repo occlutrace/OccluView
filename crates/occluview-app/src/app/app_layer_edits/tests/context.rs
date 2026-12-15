@@ -161,10 +161,7 @@ fn layer_context_mesh_edit_waits_for_pending_sculpt() {
     assert!(Arc::ptr_eq(&before, &scene.meshes()[0].mesh));
     assert_eq!(context.document.edit_mode.undo_len(), 0);
     assert!(!context.document.has_unsaved_mesh_edits());
-    let expected = context
-        .ui
-        .locale
-        .tr(message_id!("sculpt-finishing"));
+    let expected = context.ui.locale.tr(message_id!("sculpt-finishing"));
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())

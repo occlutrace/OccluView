@@ -6,10 +6,22 @@ fn a_full_stroke_backlog_refuses_the_new_dab_and_keeps_the_earlier_ones() {
     let queue = SculptCommandQueue::new();
     let stroke = dab();
     for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-        assert!(queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE));
+        assert!(queue.push_apply(
+            stroke,
+            BrushMode::Add,
+            SculptTip::Ball,
+            None,
+            DabDose::FULL_DOSE
+        ));
     }
     assert!(
-        !queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE),
+        !queue.push_apply(
+            stroke,
+            BrushMode::Add,
+            SculptTip::Ball,
+            None,
+            DabDose::FULL_DOSE
+        ),
         "a full stroke backlog refuses the new dab"
     );
     let state = queue.state.lock().expect("queue state");
@@ -144,7 +156,13 @@ fn a_path_break_refused_by_queue_pressure_can_be_retried_after_one_command_drain
     let queue = SculptCommandQueue::new();
     let stroke = dab();
     for _ in 0..31 {
-        assert!(queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE));
+        assert!(queue.push_apply(
+            stroke,
+            BrushMode::Add,
+            SculptTip::Ball,
+            None,
+            DabDose::FULL_DOSE
+        ));
         assert!(queue.push_finish());
     }
     assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
@@ -152,7 +170,10 @@ fn a_path_break_refused_by_queue_pressure_can_be_retried_after_one_command_drain
         !queue.push_break_path(),
         "the last slot stays reserved for Finish"
     );
-    assert!(queue.next_command().is_some(), "one older command has drained");
+    assert!(
+        queue.next_command().is_some(),
+        "one older command has drained"
+    );
     assert!(
         queue.push_break_path(),
         "the caller can retry the break in order"
@@ -206,7 +227,13 @@ fn full_queue_still_coalesces_a_compatible_latest_travel_sample() {
     let stroke = dab();
     for _ in 0..12 {
         for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-            assert!(queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE));
+            assert!(queue.push_apply(
+                stroke,
+                BrushMode::Add,
+                SculptTip::Ball,
+                None,
+                DabDose::FULL_DOSE
+            ));
         }
         assert!(queue.push_finish());
     }
@@ -254,7 +281,13 @@ fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
     let stroke = dab();
     for _ in 0..13 {
         for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-            let _ = queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE);
+            let _ = queue.push_apply(
+                stroke,
+                BrushMode::Add,
+                SculptTip::Ball,
+                None,
+                DabDose::FULL_DOSE,
+            );
         }
         assert!(
             queue.push_finish(),
@@ -283,7 +316,13 @@ fn the_command_queue_stays_bounded_under_sustained_strokes() {
     let stroke = dab();
     for _ in 0..32 {
         for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-            let _ = queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE);
+            let _ = queue.push_apply(
+                stroke,
+                BrushMode::Add,
+                SculptTip::Ball,
+                None,
+                DabDose::FULL_DOSE,
+            );
         }
         let admitted = queue.push_finish();
         let state = queue.state.lock().expect("queue state");

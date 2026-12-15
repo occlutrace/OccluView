@@ -371,8 +371,7 @@ fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
     failed: &Arc<AtomicBool>,
     mut after_dequeue: AfterDequeue,
     mut after_running: AfterRunning,
-)
-where
+) where
     AfterDequeue: FnMut(),
     AfterRunning: FnMut(),
 {

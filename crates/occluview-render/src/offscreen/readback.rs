@@ -253,12 +253,8 @@ mod tests {
         });
 
         assert!(matches!(
-            offscreen.read_back_extent(
-                &buffer,
-                256,
-                [1, 1],
-                RenderDeadline::after(Duration::ZERO),
-            ),
+            offscreen
+                .read_back_extent(&buffer, 256, [1, 1], RenderDeadline::after(Duration::ZERO),),
             Err(RenderError::ReadbackTimeout { .. })
         ));
 

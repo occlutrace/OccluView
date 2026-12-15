@@ -33,8 +33,7 @@ fn understated_face_counts_cannot_silently_discard_geometry() {
             for triangle in [[0_i32, 1, 2], [2, 1, 3]] {
                 if encoding == "ascii" {
                     bytes.extend_from_slice(
-                        format!("3 {} {} {}\n", triangle[0], triangle[1], triangle[2])
-                            .as_bytes(),
+                        format!("3 {} {} {}\n", triangle[0], triangle[1], triangle[2]).as_bytes(),
                     );
                 } else {
                     bytes.push(3);
@@ -425,7 +424,9 @@ fn an_embedded_texture_keeps_face_texcoord_lists() {
     );
     let mesh = crate::ply::read(header.as_bytes()).expect("a textured PLY with corner UVs");
     assert!(mesh.has_uvs());
-    assert!(mesh.texture().is_some(), "the embedded image attaches when corner UVs are kept");
+    assert!(
+        mesh.texture().is_some(),
+        "the embedded image attaches when corner UVs are kept"
+    );
     assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0]);
 }
-

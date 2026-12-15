@@ -2,9 +2,9 @@ use std::mem::size_of;
 
 use occluview_core::{MeshKind, Vertex};
 
-use crate::offscreen::{PreparedScene, PreparedSceneTopology};
 use super::PreparedSceneEntry;
 use crate::gpu::{SculptBufferUpdateStats, SculptGeometry, SculptTopologyDelta};
+use crate::offscreen::{PreparedScene, PreparedSceneTopology};
 use crate::pipeline::Renderer;
 
 /// Touched-vertex count above which an update writes the whole buffer.
@@ -12,11 +12,15 @@ const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
 
 impl PreparedScene {
     fn entry(&self, topology: &PreparedSceneTopology) -> Option<&PreparedSceneEntry> {
-        self.entries.iter().find(|entry| entry.topology == *topology)
+        self.entries
+            .iter()
+            .find(|entry| entry.topology == *topology)
     }
 
     fn entry_mut(&mut self, topology: &PreparedSceneTopology) -> Option<&mut PreparedSceneEntry> {
-        self.entries.iter_mut().find(|entry| entry.topology == *topology)
+        self.entries
+            .iter_mut()
+            .find(|entry| entry.topology == *topology)
     }
 
     /// Overwrite the first `topology` match's vertices; `false` on no match or a count mismatch.

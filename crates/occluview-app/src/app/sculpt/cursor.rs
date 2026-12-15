@@ -149,8 +149,7 @@ impl SceneContext<'_> {
         let radius_world = overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
         let strength_setting = overlay::sculpt_strength(ui.ctx(), self.scene_key, kind);
         let mode = kind.brush_mode(shift, command);
-        let color =
-            animate_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));
+        let color = animate_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));
         let strength = kind.dab_strength(strength_setting, shift);
         if mode == BrushMode::Remove && self.tools.sculpt.stroke.is_none() {
             if let Some(worker) = self.tools.sculpt.worker.as_ref().filter(|worker| {
@@ -333,11 +332,7 @@ fn animate_color(
     egui::Rgba::from_rgba_unmultiplied(red, green, blue, 1.0).into()
 }
 
-fn animate_action(
-    context: &egui::Context,
-    scene_key: SceneKey,
-    mode: BrushMode,
-) -> [f32; 2] {
+fn animate_action(context: &egui::Context, scene_key: SceneKey, mode: BrushMode) -> [f32; 2] {
     let target = sculpt_cursor_action(mode);
     [
         context.animate_value_with_time(

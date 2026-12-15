@@ -337,8 +337,11 @@ mod seeded_round_trips {
     fn seeded_meshes_round_trip_through_every_writer_and_reader() {
         for seed in 1..=48 {
             let source = seeded_mesh(seed);
-            for EncodedSample { extension, bytes, preserves_color_and_uv } in
-                encoded_samples(&source)
+            for EncodedSample {
+                extension,
+                bytes,
+                preserves_color_and_uv,
+            } in encoded_samples(&source)
             {
                 let restored = read(extension, &bytes).expect("read encoded mesh");
                 assert_eq!(
@@ -377,11 +380,18 @@ mod seeded_round_trips {
     fn every_encoded_sample_reads_identically_twice() {
         for seed in 1..=16 {
             let source = seeded_mesh(seed);
-            for EncodedSample { extension, bytes, .. } in encoded_samples(&source) {
+            for EncodedSample {
+                extension, bytes, ..
+            } in encoded_samples(&source)
+            {
                 let first = read(extension, &bytes).expect("first read");
                 let second = read(extension, &bytes).expect("second read");
                 assert_eq!(first.vertices().len(), second.vertices().len());
-                assert_eq!(first.indices(), second.indices(), "{extension}, seed {seed}");
+                assert_eq!(
+                    first.indices(),
+                    second.indices(),
+                    "{extension}, seed {seed}"
+                );
                 for (a, b) in first.vertices().iter().zip(second.vertices()) {
                     assert_eq!(a.position, b.position, "{extension}, seed {seed}");
                     assert_eq!(a.normal, b.normal, "{extension}, seed {seed}");
@@ -459,7 +469,10 @@ mod seeded_round_trips {
         for seed in 1..=8 {
             let source = seeded_mesh(seed);
             let mut rng = TestRng::new(seed);
-            for EncodedSample { extension, bytes, .. } in encoded_samples(&source) {
+            for EncodedSample {
+                extension, bytes, ..
+            } in encoded_samples(&source)
+            {
                 let mut mutations = Vec::new();
                 let mut cuts = vec![
                     0,
@@ -513,14 +526,12 @@ mod seeded_round_trips {
                             usize::try_from(*index).is_ok_and(|i| i < mesh.vertices().len())
                         }));
                         for vertex in mesh.vertices() {
-                            assert!(
-                                vertex
-                                    .position
-                                    .iter()
-                                    .chain(&vertex.normal)
-                                    .chain(&vertex.uv)
-                                    .all(|v| v.is_finite())
-                            );
+                            assert!(vertex
+                                .position
+                                .iter()
+                                .chain(&vertex.normal)
+                                .chain(&vertex.uv)
+                                .all(|v| v.is_finite()));
                         }
                         assert!(mesh.vertices().len() <= changed.len().saturating_mul(3));
                     }

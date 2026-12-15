@@ -1,8 +1,8 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::*;
 use super::crash::*;
 use super::notice::*;
+use super::*;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -218,10 +218,8 @@ fn startup_journal_paths_fall_back_without_duplicate_entries() {
 fn startup_journal_refuses_a_symlinked_log_path() {
     use std::os::unix::fs::symlink;
 
-    let directory = std::env::temp_dir().join(format!(
-        "occluview-journal-symlink-{}",
-        std::process::id()
-    ));
+    let directory =
+        std::env::temp_dir().join(format!("occluview-journal-symlink-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).expect("a unique temp directory is creatable");
     let canary = directory.join("canary");

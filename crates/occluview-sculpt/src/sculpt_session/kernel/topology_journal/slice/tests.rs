@@ -43,7 +43,10 @@ fn published_slice_decodes_as_a_journal_based_at_the_mark() {
     assert_eq!(decoded.rewired.len(), 1);
     assert_eq!(decoded.rewired[0].tri, 1);
     assert_eq!(decoded.events, vec![TopoEvent::Rewire(0)]);
-    assert_eq!((decoded.base_verts, decoded.base_tris, decoded.base_groups), (3, 2, 3));
+    assert_eq!(
+        (decoded.base_verts, decoded.base_tris, decoded.base_groups),
+        (3, 2, 3)
+    );
     assert_eq!((decoded.base_live_tris, decoded.live_tris), (2, 2));
     assert_eq!((decoded.base_revision, decoded.next_revision), (4, 5));
 }

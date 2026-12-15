@@ -79,9 +79,7 @@ fn every_point_coincident_returns_none() {
 
 #[test]
 fn non_finite_points_are_skipped_not_propagated() {
-    let mut points: Vec<Vec3> = (0..20)
-        .map(|i| Vec3::new(i as f32, 0.0, 0.0))
-        .collect();
+    let mut points: Vec<Vec3> = (0..20).map(|i| Vec3::new(i as f32, 0.0, 0.0)).collect();
     points.push(Vec3::new(f32::NAN, f32::INFINITY, 0.0));
     let axes = principal_frame(points.into_iter())
         .expect("finite points still resolve axes")
@@ -157,9 +155,7 @@ fn centroid_is_the_true_mean_of_the_points() {
 
 #[test]
 fn centroid_skips_non_finite_points_like_the_axes_do() {
-    let mut points: Vec<Vec3> = (0..20)
-        .map(|i| Vec3::new(i as f32, 0.0, 0.0))
-        .collect();
+    let mut points: Vec<Vec3> = (0..20).map(|i| Vec3::new(i as f32, 0.0, 0.0)).collect();
     points.push(Vec3::new(f32::NAN, f32::INFINITY, 0.0));
     let frame = principal_frame(points.into_iter()).expect("finite points still resolve");
     assert!(

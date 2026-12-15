@@ -154,9 +154,8 @@ fn viewport_right_click_layer_menu_toggles_the_picked_layer_wireframe() {
     let mut app = app_with_viewport(&ctx);
     let camera = app.workspace.scenes[0].render.camera.expect("camera");
     let canvas = egui::Rect::from_min_max(egui::pos2(0.0, 30.0), egui::pos2(1000.0, 800.0));
-    let (point, _) =
-        project_world_to_viewport(&camera, canvas, vec3(0.25, 0.25, 0.0))
-            .expect("surface projects");
+    let (point, _) = project_world_to_viewport(&camera, canvas, vec3(0.25, 0.25, 0.0))
+        .expect("surface projects");
     run_frame(&mut app, &ctx, vec![]);
     run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
     for pressed in [true, false] {
@@ -447,11 +446,7 @@ fn right_pane_tools_do_not_reserve_an_invisible_second_layers_panel() {
             scene.workspace_rect = Some(workspace);
             assert!(!scene.layers_panel_rect(&ctx, right).contains(pointer));
             assert!(scene.pointer_on_bare_viewport(&ctx, right, pointer));
-            assert!(
-                scene
-                    .viewport_pointer(&ctx, right, false)
-                    .over_viewport
-            );
+            assert!(scene.viewport_pointer(&ctx, right, false).over_viewport);
             assert!(scene.scene_contact_bar_rect(&ctx, right).top() < 60.0);
         },
     );

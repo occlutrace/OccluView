@@ -387,7 +387,10 @@ fn selected_face_mesh_edit_crops_to_selection_and_ignores_stale_layer() {
     );
     assert!(!stale.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 2);
-    assert_eq!(context.document.edit_mode.selected_layer_id(), Some(layer_id));
+    assert_eq!(
+        context.document.edit_mode.selected_layer_id(),
+        Some(layer_id)
+    );
 
     let request = request(&scene, 0, LayerContextAction::CropToSelectedFaces);
     let apply = apply_layer_context_action_with_status(&mut context, &mut scene, &[], request);
@@ -434,10 +437,7 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     assert_eq!(scene.meshes()[1].transform, before_transform);
     assert_same_color(scene.meshes()[0].tint, before_tint);
     // A coincident part in the source tint is invisible, so it steps the palette.
-    assert_same_color(
-        scene.meshes()[1].tint,
-        next_layer_tint(before_tint),
-    );
+    assert_same_color(scene.meshes()[1].tint, next_layer_tint(before_tint));
     assert_eq!(
         scene.meshes()[1].opacity.to_bits(),
         before_opacity.to_bits()
@@ -489,7 +489,11 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
 
     let appended = Mesh::new(
         Some("appended".into()),
-        vec![vertex(9.0, 0.0, 0.0), vertex(10.0, 0.0, 0.0), vertex(9.0, 1.0, 0.0)],
+        vec![
+            vertex(9.0, 0.0, 0.0),
+            vertex(10.0, 0.0, 0.0),
+            vertex(9.0, 1.0, 0.0),
+        ],
         vec![0, 1, 2],
     );
     assert!(appended.is_ok(), "appended mesh should build");
@@ -563,10 +567,7 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     // Spawned parts step the palette so the divide is visible on screen.
     let first_part_tint = next_layer_tint(before_tint);
     assert_same_color(scene.meshes()[1].tint, first_part_tint);
-    assert_same_color(
-        scene.meshes()[2].tint,
-        next_layer_tint(first_part_tint),
-    );
+    assert_same_color(scene.meshes()[2].tint, next_layer_tint(first_part_tint));
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
     edit_mode.sync_to_scene(&scene);
     assert_eq!(edit_mode.selected_layer_id(), None);
@@ -592,7 +593,11 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
 fn non_face_edit_action_errors_instead_of_aborting() {
     let Ok(mesh) = Mesh::new(
         Some("m".into()),
-        vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
+        vec![
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+        ],
         vec![0, 1, 2],
     ) else {
         panic!("required test setup or expected result was missing");

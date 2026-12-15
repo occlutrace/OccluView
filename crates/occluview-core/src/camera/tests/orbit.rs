@@ -222,10 +222,8 @@ fn orbit_by_ignores_non_finite_and_zero_deltas() {
         ..Camera::default()
     };
     camera.orientation = Some(
-        (Quat::from_rotation_y(0.3)
-            * Quat::from_rotation_x(-0.2)
-            * Quat::from_rotation_z(0.4))
-        .normalize(),
+        (Quat::from_rotation_y(0.3) * Quat::from_rotation_x(-0.2) * Quat::from_rotation_z(0.4))
+            .normalize(),
     );
     let orientation_before = camera.orientation;
     let target_before = camera.target;
@@ -251,11 +249,7 @@ fn orbit_by_ignores_a_non_finite_yaw_delta_and_applies_the_pitch_delta() {
     camera.orbit_by(f32::NAN, 0.25);
 
     assert_eq!(camera.yaw, 0.4);
-    assert!(
-        (camera.pitch - 0.45).abs() < 1e-6,
-        "pitch={}",
-        camera.pitch
-    );
+    assert!((camera.pitch - 0.45).abs() < 1e-6, "pitch={}", camera.pitch);
 }
 
 #[test]

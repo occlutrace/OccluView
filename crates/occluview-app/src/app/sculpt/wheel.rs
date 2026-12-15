@@ -38,17 +38,13 @@ pub(super) fn apply_sculpt_wheel_settings(
         // Ctrl or Command changes strength; Shift changes radius. Ctrl wins when both are held.
         if ctrl {
             let kind = kind.unwrap_or(SculptToolKind::AddRemove);
-            let next = kind.step_strength(
-                overlay::sculpt_strength(ctx, scene_key, kind),
-                direction,
-            );
+            let next =
+                kind.step_strength(overlay::sculpt_strength(ctx, scene_key, kind), direction);
             overlay::set_sculpt_strength(ctx, scene_key, kind, next);
         } else {
             let tip = overlay::sculpt_tip(ctx, scene_key);
-            let next = tip.step_radius_mm(
-                overlay::sculpt_radius_mm(ctx, scene_key, tip),
-                direction,
-            );
+            let next =
+                tip.step_radius_mm(overlay::sculpt_radius_mm(ctx, scene_key, tip), direction);
             overlay::set_sculpt_radius_mm(ctx, scene_key, tip, next);
         }
     }

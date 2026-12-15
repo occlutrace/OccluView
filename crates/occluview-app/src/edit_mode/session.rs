@@ -2,10 +2,10 @@
 
 use occluview_core::{Scene, SceneMesh};
 
-use super::undo::checkpoint_bytes;
 use super::face_selection::is_selectable;
 use super::gesture::SelectGesture;
 use super::state::{EditModeState, LayerKey};
+use super::undo::checkpoint_bytes;
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {
@@ -20,7 +20,9 @@ impl EditModeController {
         }
         let starting_session = self.edit_checkpoint.is_none();
         self.active_layer_id = Some(layer.id());
-        let _ = self.state.begin_clean(LayerKey::from_scene_mesh_id(layer.id()));
+        let _ = self
+            .state
+            .begin_clean(LayerKey::from_scene_mesh_id(layer.id()));
 
         if starting_session {
             let checkpoint = self.history.borrow_mut().begin_edit_checkpoint(

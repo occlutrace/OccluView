@@ -4,9 +4,9 @@ mod bar;
 mod details;
 mod hover;
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod tests;
 
 pub(in crate::app) use bar::occupied_contact_bar_rect;
 pub(in crate::app) use details::occupied_contact_details_rect;
@@ -59,9 +59,7 @@ impl SceneContext<'_> {
                     ));
                 }
             }
-            LayerContextAction::HideContacts
-                if self.tools.contacts.is_open() =>
-            {
+            LayerContextAction::HideContacts if self.tools.contacts.is_open() => {
                 let ctx = self.ui.repaint_ctx.clone();
                 self.close_contacts(&ctx);
                 self.scene_ui.status_message = Some(
@@ -257,9 +255,14 @@ impl SceneContext<'_> {
             self.tools.contacts.mark_unavailable(keys);
             return;
         };
-        self.tools
-            .contacts
-            .mark_submitted(ContactRequest { request_id, keys, pair }, status);
+        self.tools.contacts.mark_submitted(
+            ContactRequest {
+                request_id,
+                keys,
+                pair,
+            },
+            status,
+        );
     }
 
     fn completion_still_describes_the_scene(&self, request: &ContactRequest) -> bool {
@@ -397,10 +400,7 @@ impl SceneContext<'_> {
             .collect()
     }
 
-    pub(super) fn prepared_scene_updates(
-        &self,
-        scene: &Scene,
-    ) -> Vec<PreparedSceneUpdate> {
+    pub(super) fn prepared_scene_updates(&self, scene: &Scene) -> Vec<PreparedSceneUpdate> {
         scene
             .meshes()
             .iter()

@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, embedded_source, plural_args};
+use occluview_i18n::{args, embedded_source, plural_args, Catalog};
 
 pub(super) fn german_catalog() -> Catalog {
     Catalog::build("de").expect("de catalog builds")
@@ -83,11 +83,9 @@ fn german_names_the_best_fit_operation_matching() {
         let text = catalog.text(id).expect("message is present");
         assert!(text.contains("Matching"), "{id}: {text}");
     }
-    assert!(
-        !embedded_source("de")
-            .expect("de is embedded")
-            .contains("Abgleich")
-    );
+    assert!(!embedded_source("de")
+        .expect("de is embedded")
+        .contains("Abgleich"));
 }
 
 #[test]
@@ -112,9 +110,7 @@ fn german_refine_hint_describes_refining_the_current_pose() {
 #[test]
 fn german_refined_status_uses_the_best_fit_control_name() {
     assert_eq!(
-        german_catalog()
-            .text("align-status-refined")
-            .as_deref(),
+        german_catalog().text("align-status-refined").as_deref(),
         Some("Best-Fit-Matching bereit")
     );
 }
@@ -122,16 +118,12 @@ fn german_refined_status_uses_the_best_fit_control_name() {
 #[test]
 fn german_skipped_rim_reason_uses_the_topology_term() {
     assert_eq!(
-        german_catalog()
-            .text("repair-copy-skipped-rims")
-            .as_deref(),
+        german_catalog().text("repair-copy-skipped-rims").as_deref(),
         Some("Ränder übersprungen (nicht einfach)")
     );
-    assert!(
-        !embedded_source("de")
-            .expect("de catalog is embedded")
-            .contains("nicht simpel")
-    );
+    assert!(!embedded_source("de")
+        .expect("de catalog is embedded")
+        .contains("nicht simpel"));
 }
 
 #[test]

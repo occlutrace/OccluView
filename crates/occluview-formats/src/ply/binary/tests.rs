@@ -48,7 +48,10 @@ fn binary_list_counts_reject_negative_values() {
     // The face row is the last 13 bytes: one count byte plus three u32 indices.
     const FACE_ROW_BYTES: usize = 1 + 3 * 4;
     let face_count_at = bytes.len() - FACE_ROW_BYTES;
-    assert_eq!(bytes[face_count_at], 3, "the patched byte is the face count");
+    assert_eq!(
+        bytes[face_count_at], 3,
+        "the patched byte is the face count"
+    );
     bytes[face_count_at] = 255;
     assert!(read_le(&header::parse(&bytes).expect("header")).is_err());
 }

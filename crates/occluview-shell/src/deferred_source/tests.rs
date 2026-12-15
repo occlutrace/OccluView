@@ -19,10 +19,12 @@ fn initialize_stream_stages_lazy_source_without_path_metadata() {
 fn initialize_path_clears_pending_stream_and_sets_extension() {
     let mut source = DeferredSource::<u8>::default();
     assert!(source.initialize_stream(7_u8).is_none());
-    let retired =
-        source.initialize_path(PathBuf::from("scan/model.obj"), Some("obj".to_string()));
+    let retired = source.initialize_path(PathBuf::from("scan/model.obj"), Some("obj".to_string()));
 
-    assert!(retired.is_some(), "the old pending stream is returned, not dropped");
+    assert!(
+        retired.is_some(),
+        "the old pending stream is returned, not dropped"
+    );
     assert!(!source.has_pending_stream());
     assert_eq!(source.path(), Some(Path::new("scan/model.obj")));
     assert_eq!(source.extension(), Some("obj"));
@@ -123,8 +125,7 @@ fn path_and_stream_activations_do_not_share_identity() {
     let mut source = DeferredSource::<u8>::default();
     assert!(source.initialize_stream(5_u8).is_none());
     let stream_token = source.token();
-    let retired =
-        source.initialize_path(PathBuf::from("scan/model.obj"), Some("obj".to_string()));
+    let retired = source.initialize_path(PathBuf::from("scan/model.obj"), Some("obj".to_string()));
 
     assert!(retired.is_some());
     assert!(!source.is_current(stream_token));

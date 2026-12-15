@@ -12,9 +12,7 @@ use occluview_align::{
     PointPair, Rigid, SearchControl, SearchProfile, SearchSettings, SeedOrigin, Soup,
 };
 
-use support::{
-    alignment_input as input, arch, metrics, operators, TEST_SEARCH_SAFETY_ALLOWANCE,
-};
+use support::{alignment_input as input, arch, metrics, operators, TEST_SEARCH_SAFETY_ALLOWANCE};
 
 fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
     search_alignment(
@@ -231,10 +229,7 @@ fn seed_limit_returns_partial_without_scanning_extra_seeds() {
         mask: None,
     };
     let mut seeds = vec![Rigid::IDENTITY; 33];
-    seeds[0] = Rigid::new(
-        DQuat::from_rotation_y(0.5),
-        DVec3::new(1.25, -2.0, 3.0),
-    );
+    seeds[0] = Rigid::new(DQuat::from_rotation_y(0.5), DVec3::new(1.25, -2.0, 3.0));
     seeds[32].translation.x = f64::NAN;
     let mut request = input(empty, empty);
     request.seeds = &seeds;

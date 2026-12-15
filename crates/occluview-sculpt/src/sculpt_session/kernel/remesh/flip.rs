@@ -31,7 +31,10 @@ struct FlipPlan {
 
 impl SculptSession {
     /// Flip the shared diagonal of `(a, b)` when valence or shape improves and the link stays manifold.
-    #[expect(clippy::too_many_arguments, reason = "the edge, diagonal limit, tolerance and journal are separate inputs")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the edge, diagonal limit, tolerance and journal are separate inputs"
+    )]
     pub(in crate::sculpt_session::kernel) fn try_flip_edge(
         &mut self,
         a: u32,
@@ -47,7 +50,10 @@ impl SculptSession {
     }
 
     /// Whether the four links stay one fan, the new diagonal `(c, d)` is unused, and `new_faces` replace `t0` and `t1`.
-    #[expect(clippy::too_many_arguments, reason = "four corners, two face slots and the two replacement faces")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "four corners, two face slots and the two replacement faces"
+    )]
     fn flip_result_is_manifold(
         &self,
         a: u32,
@@ -105,15 +111,8 @@ impl SculptSession {
     ) -> Option<FlipPlan> {
         let edge = self.flip_edge(a, b, diagonal_limit_mm)?;
         let (groups0, groups1) = self.flip_candidate_faces(&edge)?;
-        if !self.flip_result_is_manifold(
-            a,
-            b,
-            edge.c,
-            edge.d,
-            edge.t0,
-            edge.t1,
-            [groups0, groups1],
-        ) {
+        if !self.flip_result_is_manifold(a, b, edge.c, edge.d, edge.t0, edge.t1, [groups0, groups1])
+        {
             return None;
         }
         let raw = |group: u32| self.topology.members(group)[0];
@@ -134,7 +133,11 @@ impl SculptSession {
             }
             after.push(slot, candidate);
         }
-        if !after.within((self.group_v(edge.a) + self.group_v(edge.b)) * 0.5, tolerance_mm, None) {
+        if !after.within(
+            (self.group_v(edge.a) + self.group_v(edge.b)) * 0.5,
+            tolerance_mm,
+            None,
+        ) {
             return None;
         }
         Some(FlipPlan {
@@ -215,7 +218,9 @@ impl SculptSession {
 
     /// Winding pair that improves valence or shape; `None` when neither passes.
     fn flip_candidate_faces(&self, edge: &FlipEdge) -> Option<([u32; 3], [u32; 3])> {
-        let FlipEdge { a, b, c, d, faces, .. } = *edge;
+        let FlipEdge {
+            a, b, c, d, faces, ..
+        } = *edge;
         let (pa, pb, pc, pd) = (
             self.group_v(a),
             self.group_v(b),
@@ -276,9 +281,7 @@ impl SculptSession {
                     .cross(self.group_v(tri[2]) - self.group_v(tri[0]))
                     .normalize_or_zero()
             };
-            if face_normal(groups0).dot(sheet) <= 1e-9
-                || face_normal(groups1).dot(sheet) <= 1e-9
-            {
+            if face_normal(groups0).dot(sheet) <= 1e-9 || face_normal(groups1).dot(sheet) <= 1e-9 {
                 continue;
             }
             let smallest = triangle_cross([
@@ -359,7 +362,10 @@ impl SculptSession {
     }
 
     /// Flip admissible footprint edges up to `max_candidates_per_dab` within the budget.
-    #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the footprint walk needs the region and every stage limit"
+    )]
     pub(in crate::sculpt_session::kernel) fn flip_footprint(
         &mut self,
         region: &[SurfacePoint],

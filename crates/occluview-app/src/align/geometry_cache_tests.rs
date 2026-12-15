@@ -138,9 +138,18 @@ fn a_patch_rewrites_only_the_vertices_it_lists() {
     painted.repaint(&mesh, &base).expect("a repaint");
     let patched = vec![[1u8, 2, 3, 255], [4, 5, 6, 255], [7, 8, 9, 255]];
     let vertices = painted.patch(&mesh, &patched, &[1]).expect("a patch");
-    assert_eq!(vertices[0].color, base[0], "an unlisted vertex was repainted");
-    assert_eq!(vertices[1].color, patched[1], "the listed vertex kept its old color");
-    assert_eq!(vertices[2].color, base[2], "an unlisted vertex was repainted");
+    assert_eq!(
+        vertices[0].color, base[0],
+        "an unlisted vertex was repainted"
+    );
+    assert_eq!(
+        vertices[1].color, patched[1],
+        "the listed vertex kept its old color"
+    );
+    assert_eq!(
+        vertices[2].color, base[2],
+        "an unlisted vertex was repainted"
+    );
 }
 
 #[test]
@@ -158,7 +167,9 @@ fn both_scans_keep_a_painted_buffer_at_once() {
         painted.has_slot_for(&moving, 3) && painted.has_slot_for(&fixed, 3),
         "the second scan displaced the first scan's painted buffer"
     );
-    let moving_vertices = painted.patch(&moving, &moving_colors, &[0]).expect("a patch");
+    let moving_vertices = painted
+        .patch(&moving, &moving_colors, &[0])
+        .expect("a patch");
     assert_eq!(
         moving_vertices[2].color, moving_colors[2],
         "the moving scan's buffer was overwritten"

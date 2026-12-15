@@ -83,8 +83,7 @@ fn vertex_colors_via_six_token_v() {
 
 #[test]
 fn vertex_colors_via_float_0_to_1() {
-    let m =
-        read_obj("v 0 0 0 1.0 0.0 0.0\nv 1 0 0 0.0 1.0 0.0\nv 0 1 0 0.0 0.0 1.0\nf 1 2 3\n");
+    let m = read_obj("v 0 0 0 1.0 0.0 0.0\nv 1 0 0 0.0 1.0 0.0\nv 0 1 0 0.0 0.0 1.0\nf 1 2 3\n");
     assert!(m.has_vertex_colors());
     assert_eq!(m.vertices()[0].color, [255, 0, 0, 255]);
     assert_eq!(m.vertices()[1].color, [0, 255, 0, 255]);
@@ -161,8 +160,7 @@ fn malformed_face_reports_the_byte_offset_of_its_line() {
 
 #[test]
 fn out_of_range_index_reports_the_face_corner_position() {
-    let error =
-        obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n").expect_err("out of range index");
+    let error = obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n").expect_err("out of range index");
     assert!(matches!(
         error,
         FormatError::Core(occluview_core::CoreError::IndexOutOfRange {
@@ -264,9 +262,7 @@ fn a_face_with_fewer_than_three_corners_is_malformed() {
 
 #[test]
 fn vertex_colors_clamp_and_round_out_of_range_channels() {
-    let m = read_obj(
-        "v 0 0 0 300 -5 128\nv 1 0 0 2.0 -1.0 0.5\nv 0 1 0 0 0 0\nf 1 2 3\n",
-    );
+    let m = read_obj("v 0 0 0 300 -5 128\nv 1 0 0 2.0 -1.0 0.5\nv 0 1 0 0 0 0\nf 1 2 3\n");
     assert_eq!(m.vertices()[0].color, [255, 0, 128, 255]);
     assert_eq!(m.vertices()[1].color, [255, 0, 128, 255]);
 }

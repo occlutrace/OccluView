@@ -10,9 +10,9 @@ use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::i18n::LocaleManager;
 
-mod popup;
-mod language;
 mod about;
+mod language;
+mod popup;
 mod screenshot;
 
 fn standard_screen() -> egui::Rect {
@@ -229,12 +229,7 @@ fn run_tall_toolbar_frame_with_locale(
 }
 
 fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
-    click_with_locale(
-        ctx,
-        &LocaleManager::for_tests(),
-        tall_screen(),
-        position,
-    )
+    click_with_locale(ctx, &LocaleManager::for_tests(), tall_screen(), position)
 }
 
 fn click_tall_screen_with_locale(

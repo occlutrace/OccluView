@@ -211,10 +211,8 @@ mod tests {
     fn split_borrows_the_json_chunk_from_the_input() {
         let glb = build_glb(b"{}", &[]);
         let (json, _) = split(&glb).expect("valid");
-        assert!(
-            (glb.as_ptr() as usize..glb.as_ptr() as usize + glb.len())
-                .contains(&(json.as_ptr() as usize))
-        );
+        assert!((glb.as_ptr() as usize..glb.as_ptr() as usize + glb.len())
+            .contains(&(json.as_ptr() as usize)));
     }
 
     #[test]
@@ -230,7 +228,10 @@ mod tests {
         bytes.extend_from_slice(&1u32.to_le_bytes());
         bytes.extend_from_slice(&12u32.to_le_bytes());
         let error = split(&bytes).expect_err("version 1 is unsupported");
-        assert!(matches!(error, FormatError::Malformed { offset: 4, .. }), "{error}");
+        assert!(
+            matches!(error, FormatError::Malformed { offset: 4, .. }),
+            "{error}"
+        );
         assert!(error.to_string().contains("version"), "{error}");
     }
 
@@ -241,10 +242,16 @@ mod tests {
 
     #[test]
     fn magic_matching_short_header_is_truncated() {
-        let error = split(b"glTF\x02\x00\x00\x00")
-            .expect_err("an 8-byte GLB header is truncated");
+        let error = split(b"glTF\x02\x00\x00\x00").expect_err("an 8-byte GLB header is truncated");
         assert!(
-            matches!(error, FormatError::Truncated { expected: 12, got: 8, .. }),
+            matches!(
+                error,
+                FormatError::Truncated {
+                    expected: 12,
+                    got: 8,
+                    ..
+                }
+            ),
             "{error}"
         );
     }
@@ -284,11 +291,19 @@ mod tests {
         bytes.extend_from_slice(MAGIC);
         bytes.extend_from_slice(&2_u32.to_le_bytes());
         bytes.extend_from_slice(&u32::try_from(total).expect("length").to_le_bytes());
-        bytes.extend_from_slice(&u32::try_from(json.len() + json_pad).expect("json length").to_le_bytes());
+        bytes.extend_from_slice(
+            &u32::try_from(json.len() + json_pad)
+                .expect("json length")
+                .to_le_bytes(),
+        );
         bytes.extend_from_slice(&JSON_CHUNK_TYPE.to_le_bytes());
         bytes.extend_from_slice(json);
         bytes.extend(std::iter::repeat_n(b' ', json_pad));
-        bytes.extend_from_slice(&u32::try_from(unknown.len()).expect("unknown length").to_le_bytes());
+        bytes.extend_from_slice(
+            &u32::try_from(unknown.len())
+                .expect("unknown length")
+                .to_le_bytes(),
+        );
         bytes.extend_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
         bytes.extend_from_slice(&unknown);
         bytes.extend_from_slice(&u32::try_from(bin.len()).expect("bin length").to_le_bytes());
@@ -326,7 +341,14 @@ mod tests {
         bytes[8..12].copy_from_slice(&100u32.to_le_bytes());
         let error = split(&bytes).expect_err("the header length exceeds the file");
         assert!(
-            matches!(error, FormatError::Truncated { expected: 100, got: 24, .. }),
+            matches!(
+                error,
+                FormatError::Truncated {
+                    expected: 100,
+                    got: 24,
+                    ..
+                }
+            ),
             "{error}"
         );
     }

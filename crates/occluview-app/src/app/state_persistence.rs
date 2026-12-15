@@ -133,21 +133,14 @@ impl PersistenceState {
     }
 
     /// Mirror sculpt settings into preferences while "remember brush settings" is on.
-    pub(super) fn sync_sculpt_preferences(
-        &mut self,
-        ctx: &egui::Context,
-        scene_key: SceneKey,
-    ) {
+    pub(super) fn sync_sculpt_preferences(&mut self, ctx: &egui::Context, scene_key: SceneKey) {
         if !self.settings.remember_sculpt_brush {
             self.sculpt_settings_last_change_at = None;
             return;
         }
         let radii = SculptTip::ALL.map(|tip| overlay::sculpt_radius_mm(ctx, scene_key, tip));
-        let strengths = [
-            SculptToolKind::AddRemove,
-            SculptToolKind::Smooth,
-        ]
-        .map(|kind| overlay::sculpt_strength(ctx, scene_key, kind));
+        let strengths = [SculptToolKind::AddRemove, SculptToolKind::Smooth]
+            .map(|kind| overlay::sculpt_strength(ctx, scene_key, kind));
         let tip = overlay::sculpt_tip(ctx, scene_key);
         let radius_share = overlay::sculpt_radius_share(ctx, scene_key);
         let tip_changed = self.settings.last_sculpt_tip != tip;
@@ -283,45 +276,22 @@ mod tests {
     fn sculpt_sync_persists_the_exact_shared_radius_and_active_tip() {
         let ctx = egui::Context::default();
         let share = 0.123_456_7_f32;
-        overlay::set_sculpt_tip(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Cylinder,
-        );
-        overlay::set_sculpt_radius_share(
-            &ctx,
-            SceneKey::INITIAL,
-            share,
-        );
+        overlay::set_sculpt_tip(&ctx, SceneKey::INITIAL, SculptTip::Cylinder);
+        overlay::set_sculpt_radius_share(&ctx, SceneKey::INITIAL, share);
         let mut persistence = PersistenceState::for_tests();
 
         persistence.sync_sculpt_preferences(&ctx, SceneKey::INITIAL);
 
-        assert_eq!(
-            persistence.settings.last_sculpt_tip,
-            SculptTip::Cylinder
-        );
+        assert_eq!(persistence.settings.last_sculpt_tip, SculptTip::Cylinder);
         assert_eq!(
             persistence.settings.sculpt_radius_share.map(f32::to_bits),
             Some(share.to_bits()),
             "saved share must not pass through another tip's millimetre step grid"
         );
         let expected_radii = [
-            overlay::sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Ball,
-            ),
-            overlay::sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Knife,
-            ),
-            overlay::sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Cylinder,
-            ),
+            overlay::sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball),
+            overlay::sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Knife),
+            overlay::sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Cylinder),
         ];
         assert_eq!(
             persistence.settings.sculpt_radii_mm.map(f32::to_bits),

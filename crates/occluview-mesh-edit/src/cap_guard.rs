@@ -269,7 +269,10 @@ mod tests {
         let taken = TakenTriangles::from([[0, 1, 2]]);
         assert!(cap_duplicates_surface(&[[2, 0, 1]], &taken));
         assert!(!cap_duplicates_surface(&[[0, 1, 3]], &taken));
-        assert!(!cap_duplicates_surface(&[[2, 0, 1]], &TakenTriangles::new()));
+        assert!(!cap_duplicates_surface(
+            &[[2, 0, 1]],
+            &TakenTriangles::new()
+        ));
     }
 
     #[test]

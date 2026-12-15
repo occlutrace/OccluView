@@ -316,18 +316,9 @@ mod tests {
             material: None,
         };
         let mut builder = MeshBuilder::new();
-        let error = emit_primitive(
-            &doc,
-            &primitive,
-            Mat4::IDENTITY,
-            &[0_u8; 48],
-            &mut builder,
-        )
-        .expect_err("four unindexed vertices cannot form triangles");
-        assert!(
-            error.to_string().contains("not divisible by 3"),
-            "{error}"
-        );
+        let error = emit_primitive(&doc, &primitive, Mat4::IDENTITY, &[0_u8; 48], &mut builder)
+            .expect_err("four unindexed vertices cannot form triangles");
+        assert!(error.to_string().contains("not divisible by 3"), "{error}");
     }
 
     #[test]

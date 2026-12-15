@@ -233,10 +233,7 @@ mod tests {
 
     #[test]
     fn ui_state_starts_without_dialogs_and_scene_ui_without_status() {
-        let ui = UiState::new(
-            egui::Context::default(),
-            LocaleManager::for_tests(),
-        );
+        let ui = UiState::new(egui::Context::default(), LocaleManager::for_tests());
         let scene_ui = SceneUiState::default();
 
         assert!(!ui.modal_dialog_open());

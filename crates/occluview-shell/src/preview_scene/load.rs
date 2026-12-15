@@ -4,24 +4,24 @@
 use std::path::Path;
 
 use occluview_core::{Camera, Mesh, Scene, SceneMesh};
-use occluview_formats::{FormatKind, MeshShading};
 use occluview_formats::dispatch::{
     dispatch_by_kind, read_file_bytes_with_limit, read_file_loaded_shaded_with_limit,
 };
+use occluview_formats::{FormatKind, MeshShading};
 use occluview_thumbnail::fast_thumb::{
     try_read_fast_thumbnail_mesh, try_read_fast_thumbnail_mesh_for_kind,
 };
 use occluview_thumbnail::fidelity::{
-    FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension,
+    full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension, FULL_FIDELITY_FILE_BYTES,
 };
 use occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES;
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
 
-use crate::ShellError;
 use crate::offscreen_factory::shared_shell_offscreen;
+use crate::ShellError;
 
-use super::PreviewSceneState;
 use super::render::prepared_scene_sources;
+use super::PreviewSceneState;
 
 /// Vertical field of view used to frame a new preview scene, in radians.
 const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
@@ -124,7 +124,10 @@ fn preview_prefers_full_fidelity_parse(path: &Path, byte_len: u64) -> bool {
     let limit = path
         .extension()
         .and_then(|extension| extension.to_str())
-        .map_or(FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes_for_extension);
+        .map_or(
+            FULL_FIDELITY_FILE_BYTES,
+            full_fidelity_file_bytes_for_extension,
+        );
 
     byte_len <= limit
 }
@@ -200,7 +203,11 @@ f 1 2 3
         );
         let state = state.expect("preview OBJ mesh should load");
         assert!(
-            state.scene.meshes().first().is_some_and(|entry| entry.mesh.triangle_count() > 0),
+            state
+                .scene
+                .meshes()
+                .first()
+                .is_some_and(|entry| entry.mesh.triangle_count() > 0),
             "fast surrogate should recover at least one triangle from the 800 KiB OBJ"
         );
     }
@@ -226,7 +233,11 @@ f 1 2 3
         );
         let state = state.expect("preview OBJ mesh should load");
         assert!(
-            state.scene.meshes().first().is_some_and(|entry| entry.mesh.triangle_count() > 0),
+            state
+                .scene
+                .meshes()
+                .first()
+                .is_some_and(|entry| entry.mesh.triangle_count() > 0),
             "fast surrogate should recover at least one triangle from the 800 KiB OBJ"
         );
     }
@@ -243,7 +254,10 @@ f 1 2 3
             Err(error) => error,
         };
         let message = error.to_string();
-        assert!(message.contains("preview metadata read failed"), "{message}");
+        assert!(
+            message.contains("preview metadata read failed"),
+            "{message}"
+        );
         assert!(!message.contains("occluview-missing-"), "{message}");
         assert!(!message.contains("scan.stl"), "{message}");
     }

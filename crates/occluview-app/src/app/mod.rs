@@ -16,7 +16,7 @@ use super::layers_overlay::{self, LayerOverlayChanges};
 use super::live_viewport;
 use super::mesh_editor::overlay;
 use super::scene_loading::{
-    LoadQueueCameraReset, SceneLoadMode, combine_loaded_scene, load_status_message,
+    combine_loaded_scene, load_status_message, LoadQueueCameraReset, SceneLoadMode,
 };
 use super::viewer::{
     desired_render_extent_px, home_camera_for_scene, orbit_delta_from_drag, pick_scene_hit,

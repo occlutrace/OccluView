@@ -5,9 +5,8 @@ use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::System::Com::IClassFactory;
 
 use super::{
-    DllGetClassObject, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID,
-    OCCLUVIEW_THUMBNAIL_CLSID, OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS, ThumbnailProvider,
-    com_entry, sibling_path,
+    com_entry, sibling_path, DllGetClassObject, ThumbnailProvider, OCCLUVIEW_PREVIEW_CLSID,
+    OCCLUVIEW_PREVIEW_GUID, OCCLUVIEW_THUMBNAIL_CLSID, OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS,
 };
 
 #[test]
@@ -69,5 +68,8 @@ fn thumbnail_server_lock_keeps_the_dll_loaded() {
 
 #[test]
 fn sibling_path_returns_none_without_a_directory_separator() {
-    assert_eq!(sibling_path(&HSTRING::from("occluview.exe"), "icon.ico"), None);
+    assert_eq!(
+        sibling_path(&HSTRING::from("occluview.exe"), "icon.ico"),
+        None
+    );
 }

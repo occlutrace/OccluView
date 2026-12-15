@@ -4,8 +4,8 @@ mod brush;
 mod display;
 mod drag;
 mod fit;
-mod pose_mutation;
 mod panel;
+mod pose_mutation;
 mod results;
 mod session;
 
@@ -132,14 +132,8 @@ impl SceneContext<'_> {
         self.align_worker_mut();
         self.apply_implied_pair();
         self.tools.align.status = Some(match self.tools.align.tool.moving_layer() {
-            Some(_) => self
-                .ui
-                .locale
-                .tr(message_id!("align-status-two-scans")),
-            None => self
-                .ui
-                .locale
-                .tr(message_id!("align-status-click-moving")),
+            Some(_) => self.ui.locale.tr(message_id!("align-status-two-scans")),
+            None => self.ui.locale.tr(message_id!("align-status-click-moving")),
         });
         ctx.request_repaint();
     }
@@ -202,11 +196,7 @@ impl SceneContext<'_> {
     }
 
     /// Route one primary click onto a surface; true when consumed.
-    fn handle_align_click(
-        &mut self,
-        response: &egui::Response,
-        ctx: &egui::Context,
-    ) -> bool {
+    fn handle_align_click(&mut self, response: &egui::Response, ctx: &egui::Context) -> bool {
         if !response.clicked_by(egui::PointerButton::Primary) {
             return false;
         }
@@ -226,11 +216,8 @@ impl SceneContext<'_> {
             return true;
         };
         if entry.mesh.is_point_cloud() {
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-no-surface")),
-            );
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-status-no-surface")));
             return true;
         }
 
@@ -250,41 +237,26 @@ impl SceneContext<'_> {
             self.tools.align.rejected.clear();
         }
         if self.tools.align.tool.take_role_swap() {
-            self.adopt_swapped_roles(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-turned")),
-            );
+            self.adopt_swapped_roles(self.ui.locale.tr(message_id!("align-status-turned")));
         }
         self.tools.align.status = Some(match outcome {
             ClickOutcome::Ignored => return true,
-            ClickOutcome::StartedPair => self
-                .ui
-                .locale
-                .tr(message_id!("align-status-now-other")),
+            ClickOutcome::StartedPair => self.ui.locale.tr(message_id!("align-status-now-other")),
             ClickOutcome::CompletedPair(index) => self.ui.locale.tr_with(
                 message_id!("align-pair-placed"),
                 &[("n", &(index + 1).to_string())],
             ),
-            ClickOutcome::MovedPending => self
-                .ui
-                .locale
-                .tr(message_id!("align-status-moved")),
-            ClickOutcome::RefusedThirdLayer => self
-                .ui
-                .locale
-                .tr(message_id!("align-status-wrong-scan")),
+            ClickOutcome::MovedPending => self.ui.locale.tr(message_id!("align-status-moved")),
+            ClickOutcome::RefusedThirdLayer => {
+                self.ui.locale.tr(message_id!("align-status-wrong-scan"))
+            }
         });
         ctx.request_repaint();
         true
     }
 
     /// Stationary right-click removes the last pending point or pair; true when consumed.
-    fn handle_align_undo_click(
-        &mut self,
-        response: &egui::Response,
-        ctx: &egui::Context,
-    ) -> bool {
+    fn handle_align_undo_click(&mut self, response: &egui::Response, ctx: &egui::Context) -> bool {
         let (pressed, down, motion) = ctx.input(|input| {
             (
                 input.pointer.button_pressed(egui::PointerButton::Secondary),
@@ -333,11 +305,7 @@ impl SceneContext<'_> {
 
     fn run_align_fit(&mut self) {
         if self.tools.align.tool.pairs().len() > occluview_align::MAX_PAIRS {
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-reject-toomany")),
-            );
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-reject-toomany")));
             return;
         }
         let pairs: Vec<WorldPair> = self.align_world_pairs();
@@ -412,11 +380,8 @@ impl SceneContext<'_> {
             self.tools.align.tool.moving_layer(),
             self.tools.align.tool.fixed_layer(),
         ) else {
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-place-first")),
-            );
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-status-place-first")));
             return;
         };
         let (Some(moving), Some(fixed)) = (layer_of(&scene, moving_id), layer_of(&scene, fixed_id))
@@ -425,25 +390,20 @@ impl SceneContext<'_> {
         };
         if !moving.visible || !fixed.visible {
             let hidden = if moving.visible { fixed_id } else { moving_id };
-            let name = self.layer_display_name(hidden).unwrap_or_else(|| {
+            let name = self
+                .layer_display_name(hidden)
+                .unwrap_or_else(|| self.ui.locale.tr(message_id!("align-status-one-scan")));
+            self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(message_id!("align-status-one-scan"))
-            });
-            self.tools.align.status = Some(self.ui.locale.tr_with(
-                message_id!("align-status-hidden"),
-                &[("name", &name)],
-            ));
+                    .tr_with(message_id!("align-status-hidden"), &[("name", &name)]),
+            );
             return;
         }
 
         let rigid_pose = Rigid::from_affine(&moving.transform);
         if kind == AlignJobKind::Measure && rigid_pose.is_none() {
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-status-scaled")),
-            );
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-scaled")));
             return;
         }
         let pose = rigid_pose.unwrap_or(Rigid::IDENTITY);
@@ -516,26 +476,14 @@ impl SceneContext<'_> {
             }
         }
         if stale {
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("align-markings-dropped")),
-            );
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-markings-dropped")));
             return;
         }
         self.tools.align.status = Some(match kind {
-            AlignJobKind::Align => self
-                .ui
-                .locale
-                .tr(message_id!("align-job-align")),
-            AlignJobKind::Refine => self
-                .ui
-                .locale
-                .tr(message_id!("align-job-refine")),
-            AlignJobKind::Measure => self
-                .ui
-                .locale
-                .tr(message_id!("align-job-measure")),
+            AlignJobKind::Align => self.ui.locale.tr(message_id!("align-job-align")),
+            AlignJobKind::Refine => self.ui.locale.tr(message_id!("align-job-refine")),
+            AlignJobKind::Measure => self.ui.locale.tr(message_id!("align-job-measure")),
         });
     }
 

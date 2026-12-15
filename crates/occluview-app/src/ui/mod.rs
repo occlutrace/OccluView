@@ -9,5 +9,5 @@ pub(crate) mod modal_surface;
 pub(crate) mod scale_bar;
 pub(crate) mod status_row;
 pub(crate) mod text_fit;
-pub(crate) mod toolbar_toggle;
 pub(crate) mod theme;
+pub(crate) mod toolbar_toggle;

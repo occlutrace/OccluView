@@ -381,8 +381,7 @@ mod tests {
     #[test]
     fn trailing_partial_index_triple_is_ignored() {
         let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
-        let normals =
-            accumulate_smooth_normals(3, &[0, 1, 2, 0, 1], |i| positions.get(i).copied());
+        let normals = accumulate_smooth_normals(3, &[0, 1, 2, 0, 1], |i| positions.get(i).copied());
         assert_eq!(normals, vec![Vec3::Z; 3]);
     }
 
@@ -474,8 +473,7 @@ mod tests {
         let a = DVec3::ZERO;
         let b = DVec3::new(1.0, 0.0, 0.0);
         let c = DVec3::new(2.0, 0.0, 0.0);
-        let (closest, feature) =
-            closest_feature_on_triangle(DVec3::new(0.0, 5.0, 0.0), a, b, c);
+        let (closest, feature) = closest_feature_on_triangle(DVec3::new(0.0, 5.0, 0.0), a, b, c);
         assert!(closest.is_finite());
         assert!(matches!(
             feature,

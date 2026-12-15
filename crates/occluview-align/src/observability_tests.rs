@@ -327,7 +327,14 @@ fn an_all_excluded_mesh_has_no_observability() {
         "the same plane without a mask is observable"
     );
     assert!(
-        observability(masked, &index, Rigid::IDENTITY, &settings(), &CancelFlag::new()).is_none(),
+        observability(
+            masked,
+            &index,
+            Rigid::IDENTITY,
+            &settings(),
+            &CancelFlag::new()
+        )
+        .is_none(),
         "excluded vertices must not contribute samples"
     );
 }
@@ -345,11 +352,9 @@ fn sensitivity_boundaries_are_inclusive_as_documented() {
         seen(NEGLIGIBLE_SENSITIVITY).hidden_displacement_mm(1.0),
         f64::INFINITY
     );
-    assert!(
-        seen(2.0 * NEGLIGIBLE_SENSITIVITY)
-            .hidden_displacement_mm(1.0)
-            .is_finite()
-    );
+    assert!(seen(2.0 * NEGLIGIBLE_SENSITIVITY)
+        .hidden_displacement_mm(1.0)
+        .is_finite());
     assert!(!seen(0.1).has_blind_direction());
     assert!(seen(0.099).has_blind_direction());
 }

@@ -19,12 +19,7 @@ impl SculptSession {
         }
     }
 
-    fn unsafe_triangles(
-        &self,
-        triangles: &[u32],
-        mode: BrushMode,
-        out: &mut Vec<u32>,
-    ) {
+    fn unsafe_triangles(&self, triangles: &[u32], mode: BrushMode, out: &mut Vec<u32>) {
         out.clear();
         #[cfg(feature = "parallel")]
         if triangles.len() >= PAR_FLOOR {

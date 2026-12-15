@@ -119,7 +119,9 @@ fn bounds_and_triangles_report_the_indexed_geometry_in_query_frame() {
     assert_eq!(triangles.len(), 32);
     assert_eq!(triangles[0].0, 0);
     assert_eq!(triangles[0].1[0], DVec3::new(1.0, 0.0, 0.0));
-    assert!(triangles.iter().all(|(_, _, normal)| normal.dot(DVec3::Z) > 0.99));
+    assert!(triangles
+        .iter()
+        .all(|(_, _, normal)| normal.dot(DVec3::Z) > 0.99));
 }
 
 #[test]
@@ -167,10 +169,8 @@ fn singular_build_frame_is_not_orientation_coherent() {
 fn duplicated_triangle_soup_vertices_still_form_connected_components() {
     // Adjacent STL facets share positions, not ids: weld before choosing components.
     let positions = vec![
-        0.0, 0.0, 0.0,
-        1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0,
-        1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 10.0, 0.0, 0.0,
-        11.0, 0.0, 0.0, 10.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0,
+        10.0, 0.0, 0.0, 11.0, 0.0, 0.0, 10.0, 1.0, 0.0,
     ];
     let indices: Vec<u32> = (0..9).collect();
     let index = SurfaceIndex::build(soup(&positions, &indices)).expect("usable soup");
@@ -185,16 +185,11 @@ fn duplicated_triangle_soup_vertices_still_form_connected_components() {
 #[test]
 fn signed_zero_duplicate_positions_weld_into_one_component() {
     let positions = vec![
-        0.0, 0.0, 0.0,
-        1.0, 0.0, 0.0,
-        0.0, 1.0, 0.0,
-        -0.0, -0.0, 0.0,
-        2.0, 0.0, 0.0,
-        0.0, 2.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -0.0, -0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 2.0, 0.0,
     ];
     let indices = vec![0, 1, 2, 3, 4, 5];
-    let index = SurfaceIndex::build(soup(&positions, &indices))
-        .expect("two positive-area triangles");
+    let index =
+        SurfaceIndex::build(soup(&positions, &indices)).expect("two positive-area triangles");
     assert_eq!(
         index.component_bounds().len(),
         1,
@@ -222,8 +217,8 @@ fn representative_surface_samples_are_bounded_and_keep_normals() {
 fn representative_samples_keep_their_triangle_component() {
     // Each sample must keep the component of the triangle it came from.
     let positions = vec![
-        100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0,
-        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+        100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0,
+        0.0,
     ];
     let indices = vec![0, 1, 2, 3, 4, 5];
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
@@ -339,7 +334,10 @@ fn feature_cloud_returns_empty_when_the_query_control_is_stopped() {
 
 #[test]
 fn feature_voxel_key_rejects_non_finite_and_out_of_range_coordinates() {
-    assert_eq!(crate::surface::feature_voxel_key(DVec3::ZERO), Some((0, 0, 0)));
+    assert_eq!(
+        crate::surface::feature_voxel_key(DVec3::ZERO),
+        Some((0, 0, 0))
+    );
     assert!(crate::surface::feature_voxel_key(DVec3::new(f64::NAN, 0.0, 0.0)).is_none());
     assert!(crate::surface::feature_voxel_key(DVec3::new(1.0e9, 0.0, 0.0)).is_none());
 }

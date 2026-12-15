@@ -161,15 +161,19 @@ impl LoadCoordinator {
         if !self.active_for(scene_key) {
             return DecoderPoll::Idle;
         }
-        let Some(received) = self.active.as_ref().map(|active| active.receiver.try_recv()) else {
+        let Some(received) = self
+            .active
+            .as_ref()
+            .map(|active| active.receiver.try_recv())
+        else {
             return DecoderPoll::Idle;
         };
         let result = match received {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return DecoderPoll::Pending,
-            Err(TryRecvError::Disconnected) => {
-                Err(anyhow::anyhow!("scene loader stopped before returning a result"))
-            }
+            Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!(
+                "scene loader stopped before returning a result"
+            )),
         };
         let Some(pending) = self.take_active_for(scene_key) else {
             return DecoderPoll::Idle;
@@ -245,9 +249,9 @@ impl LoadCoordinator {
     }
 
     pub(in crate::app) fn has_queued_append_for(&self, scene_key: SceneKey) -> bool {
-        self.queued.iter().any(|request| {
-            request.scene_key == scene_key && request.mode == SceneLoadMode::Append
-        })
+        self.queued
+            .iter()
+            .any(|request| request.scene_key == scene_key && request.mode == SceneLoadMode::Append)
     }
 
     pub(in crate::app) fn has_queued_for(&self, scene_key: SceneKey) -> bool {

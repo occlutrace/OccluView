@@ -2,8 +2,8 @@
 
 #![allow(clippy::expect_used)]
 
-use crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION;
 use super::*;
+use crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION;
 
 #[test]
 fn packed_contact_fields_respect_both_device_dimensions() {

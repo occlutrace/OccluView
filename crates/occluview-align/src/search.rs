@@ -476,7 +476,11 @@ mod tests {
             seeds: &seeds,
         };
         assert_eq!(
-            search_alignment(&input, &SearchSettings::default(), &SearchControl::default()),
+            search_alignment(
+                &input,
+                &SearchSettings::default(),
+                &SearchControl::default()
+            ),
             Err(crate::AlignmentInputError::NonFinite {
                 field: crate::InputField::SeedTranslation,
                 index: 3,

@@ -1,6 +1,6 @@
 //! Format inference for thumbnail and preview input; 3MF and JSON glTF rejected, OBJ text accepted.
 
-use occluview_formats::{FormatError, FormatKind, probe};
+use occluview_formats::{probe, FormatError, FormatKind};
 
 /// Format of `bytes`, from the optional extension and the content; [`FormatKind::Gltf`] means GLB.
 /// # Errors

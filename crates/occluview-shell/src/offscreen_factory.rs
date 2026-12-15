@@ -76,7 +76,10 @@ mod tests {
         let _guard = occluview_core::test_support::acquire_render_test_guard("shell");
         let first = shared_shell_offscreen().expect("first renderer");
         let reused = shared_shell_offscreen().expect("reused renderer");
-        assert!(Arc::ptr_eq(&first, &reused), "consecutive calls share one renderer");
+        assert!(
+            Arc::ptr_eq(&first, &reused),
+            "consecutive calls share one renderer"
+        );
 
         discard_shared_shell_offscreen(&first);
         let replacement = shared_shell_offscreen().expect("replacement renderer");

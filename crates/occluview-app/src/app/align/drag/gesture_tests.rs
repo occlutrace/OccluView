@@ -113,14 +113,8 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
         .view_direction()
         .cross(camera.view_up())
         .normalize_or_zero();
-    let world_per_pixel =
-        mm_per_pixel(camera.orthographic_height, viewport.height());
-    screen_delta_to_world(
-        motion,
-        right,
-        camera.view_up(),
-        world_per_pixel,
-    )
+    let world_per_pixel = mm_per_pixel(camera.orthographic_height, viewport.height());
+    screen_delta_to_world(motion, right, camera.view_up(), world_per_pixel)
 }
 
 #[test]
@@ -185,7 +179,11 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
         .scene
         .as_ref()
         .expect("scene");
-    let entry = scene.meshes().iter().find(|e| e.id() == layer).expect("layer");
+    let entry = scene
+        .meshes()
+        .iter()
+        .find(|e| e.id() == layer)
+        .expect("layer");
     let centre = entry.mesh.bbox().center();
 
     assert!(

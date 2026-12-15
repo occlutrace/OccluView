@@ -79,11 +79,7 @@ fn source_texture(source: &Mesh) -> Option<MeshTexture> {
 #[must_use]
 pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
     MeshEditBuffers {
-        vertices: mesh
-            .vertices()
-            .iter()
-            .map(EditVertex::from)
-            .collect(),
+        vertices: mesh.vertices().iter().map(EditVertex::from).collect(),
         indices: mesh.indices().to_vec(),
         topology: match mesh.kind() {
             MeshKind::TriangleMesh => MeshTopology::TriangleMesh,
@@ -161,19 +157,11 @@ fn rebuild_mesh_from_edit_buffers(
                     "point cloud edit buffers must not carry triangle indices".to_string(),
                 ));
             }
-            let vertices = buffers
-                .vertices
-                .iter()
-                .map(Vertex::from)
-                .collect();
+            let vertices = buffers.vertices.iter().map(Vertex::from).collect();
             Mesh::point_cloud(name, vertices)
         }
         MeshTopology::TriangleMesh => {
-            let vertices = buffers
-                .vertices
-                .iter()
-                .map(Vertex::from)
-                .collect();
+            let vertices = buffers.vertices.iter().map(Vertex::from).collect();
             if policy.preserves_sculpt_normals() {
                 Mesh::new_preserving_sculpt_normals(name, vertices, buffers.indices)?
             } else {

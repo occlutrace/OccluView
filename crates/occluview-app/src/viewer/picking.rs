@@ -195,10 +195,7 @@ pub(crate) fn viewport_ray(
     viewport_rect: egui::Rect,
     pointer: egui::Pos2,
 ) -> Option<(Vec3, Vec3)> {
-    if !viewport_rect.is_finite()
-        || !pointer.x.is_finite()
-        || !pointer.y.is_finite()
-    {
+    if !viewport_rect.is_finite() || !pointer.x.is_finite() || !pointer.y.is_finite() {
         return None;
     }
     let projector = OrthoProjector::new(camera, viewport_rect)?;

@@ -195,15 +195,16 @@ fn prepared_overlap_source_is_thread_safe_and_reused() {
     assert_eq!(first.part_b.indices(), second.part_b.indices());
 
     let concurrent = std::thread::scope(|scope| {
-        let left = scope.spawn(|| {
-            bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request)
-        });
-        let right = scope.spawn(|| {
-            bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request)
-        });
+        let left = scope
+            .spawn(|| bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request));
+        let right = scope
+            .spawn(|| bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request));
         [
             left.join().expect("left split thread").expect("left split"),
-            right.join().expect("right split thread").expect("right split"),
+            right
+                .join()
+                .expect("right split thread")
+                .expect("right split"),
         ]
     });
     for result in &concurrent {

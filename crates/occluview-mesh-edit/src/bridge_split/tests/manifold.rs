@@ -241,22 +241,21 @@ fn surface_split_caps_nested_connector_surfaces_as_a_planar_ring() {
 
     for part in [&result.part_a, &result.part_b] {
         assert_closed_manifold(part);
-        assert!(part.vertices.iter().all(|vertex| vertex.position[0].abs() >= 0.024_999));
+        assert!(part
+            .vertices
+            .iter()
+            .all(|vertex| vertex.position[0].abs() >= 0.024_999));
     }
-    assert!(
-        result
-            .part_a
-            .vertices
-            .iter()
-            .all(|vertex| vertex.position[0] >= 0.024_999)
-    );
-    assert!(
-        result
-            .part_b
-            .vertices
-            .iter()
-            .all(|vertex| vertex.position[0] <= -0.024_999)
-    );
+    assert!(result
+        .part_a
+        .vertices
+        .iter()
+        .all(|vertex| vertex.position[0] >= 0.024_999));
+    assert!(result
+        .part_b
+        .vertices
+        .iter()
+        .all(|vertex| vertex.position[0] <= -0.024_999));
     assert_eq!(result.report.part_a_cut_loops, 2);
     assert_eq!(result.report.part_b_cut_loops, 2);
 }
@@ -275,9 +274,12 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
     let far_region = translated_cube(Vec3::new(4.0, 0.0, 0.0));
     let far_offset = u32::try_from(source.vertices.len()).expect("small fixture");
     source.vertices.extend(far_region.vertices);
-    source
-        .indices
-        .extend(far_region.indices.into_iter().map(|index| index + far_offset));
+    source.indices.extend(
+        far_region
+            .indices
+            .into_iter()
+            .map(|index| index + far_offset),
+    );
 
     // Take an inner-rim segment from the clipper so the fixture follows the
     // emitted cut-line subdivision.
@@ -294,10 +296,8 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
                     && (point[2] - 0.025).abs() <= 1.0e-6
                     && point[0].abs() <= 0.5 + 1.0e-6
             };
-            (on_inner_rim(first)
-                && on_inner_rim(second)
-                && (first[0] - second[0]).abs() > 1.0e-6)
-            .then_some([first, second])
+            (on_inner_rim(first) && on_inner_rim(second) && (first[0] - second[0]).abs() > 1.0e-6)
+                .then_some([first, second])
         })
         .expect("the clipper emits a horizontal inner-rim segment at +kerf/2");
     let plane_z = (inner_segment[0][2] + inner_segment[1][2]) * 0.5;
@@ -340,16 +340,15 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
         .filter(|face| {
             face.iter().all(|&index| {
                 (result.part_a.vertices[index as usize].position[2] - plane_z).abs() <= 1.0e-6
-            }) && !face.iter().all(|&index| {
-                result.part_a.vertices[index as usize].color == TANGENT_COLOR
-            })
+            }) && !face
+                .iter()
+                .all(|&index| result.part_a.vertices[index as usize].color == TANGENT_COLOR)
         })
         .collect();
     assert!(!planar_non_tangent_faces.is_empty());
     assert!(planar_non_tangent_faces.iter().all(|face| {
-        face.iter().all(|index| {
-            result.part_a.vertices[*index as usize].position[0] >= 3.0
-        })
+        face.iter()
+            .all(|index| result.part_a.vertices[*index as usize].position[0] >= 3.0)
     }));
 }
 
@@ -358,11 +357,7 @@ fn surface_split_keeps_a_one_point_payload_touch_separate_from_the_cap() {
     const TANGENT_COLOR: [u8; 4] = [17, 93, 211, 255];
     let mut source = closed_cube();
     let tangent = u32::try_from(source.vertices.len()).expect("small fixture");
-    for position in [
-        [0.025, -1.0, -1.0],
-        [1.0, -0.8, -1.0],
-        [1.0, -1.0, -0.8],
-    ] {
+    for position in [[0.025, -1.0, -1.0], [1.0, -0.8, -1.0], [1.0, -1.0, -0.8]] {
         let mut vertex = EditVertex::at(position);
         vertex.color = TANGENT_COLOR;
         source.vertices.push(vertex);
@@ -393,13 +388,13 @@ fn surface_split_keeps_a_one_point_payload_touch_separate_from_the_cap() {
         .as_chunks::<3>()
         .0
         .iter()
-        .filter(|face| !face.iter().all(|&index| {
-            result.part_a.vertices[index as usize].color == TANGENT_COLOR
-        }))
-        .flat_map(|face| face.iter().copied())
-        .find(|&index| {
-            result.part_a.vertices[index as usize].position == [0.025, -1.0, -1.0]
+        .filter(|face| {
+            !face
+                .iter()
+                .all(|&index| result.part_a.vertices[index as usize].color == TANGENT_COLOR)
         })
+        .flat_map(|face| face.iter().copied())
+        .find(|&index| result.part_a.vertices[index as usize].position == [0.025, -1.0, -1.0])
         .expect("the shell still uses its own rim vertex");
 
     assert_ne!(tangent_corner, shell_corner);
@@ -410,11 +405,7 @@ fn surface_split_leaves_a_rim_coincident_tangent_edge_uncapped() {
     const TANGENT_COLOR: [u8; 4] = [19, 97, 213, 255];
     let mut source = closed_cube();
     let tangent = u32::try_from(source.vertices.len()).expect("small fixture");
-    for position in [
-        [0.025, -1.0, -1.0],
-        [0.025, -1.0, 0.025],
-        [1.0, -0.8, -0.4],
-    ] {
+    for position in [[0.025, -1.0, -1.0], [0.025, -1.0, 0.025], [1.0, -0.8, -0.4]] {
         let mut vertex = EditVertex::at(position);
         vertex.color = TANGENT_COLOR;
         source.vertices.push(vertex);

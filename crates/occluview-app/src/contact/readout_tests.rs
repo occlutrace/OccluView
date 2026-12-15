@@ -6,8 +6,8 @@ use glam::{Affine3A, Vec3};
 use occluview_contact::{ContactReadingKind, NO_CONTACT_MM};
 use occluview_core::{Mesh, SceneMesh, Vertex};
 
-use crate::contact::test_fixtures::{scene_of, slab};
 use super::*;
+use crate::contact::test_fixtures::{scene_of, slab};
 
 #[test]
 fn contact_readout_refuses_extreme_triangle_indices() {
@@ -42,11 +42,7 @@ fn the_readout_interpolates_across_the_triangle() {
 fn an_unmeasured_triangle_has_no_reading() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
     let entry = &scene.meshes()[0];
-    let field = vec![
-        NO_CONTACT_MM,
-        NO_CONTACT_MM,
-        NO_CONTACT_MM,
-    ];
+    let field = vec![NO_CONTACT_MM, NO_CONTACT_MM, NO_CONTACT_MM];
     let centroid = Vec3::new(1.0, 1.0, 0.0) / 3.0;
     assert!(field_value_at(&field, entry, 0, centroid).is_none());
 }

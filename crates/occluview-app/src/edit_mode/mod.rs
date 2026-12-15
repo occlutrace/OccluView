@@ -43,8 +43,8 @@ mod test_fixtures;
 use occluview_core::SceneMeshId;
 
 use crate::app::workspace::history::{
-    DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT, EditCheckpointId, HistoryCommandId,
-    HistoryDirection, HistoryStepInfo, WorkspaceHistory, WorkspaceHistoryHandle,
+    EditCheckpointId, HistoryCommandId, HistoryDirection, HistoryStepInfo, WorkspaceHistory,
+    WorkspaceHistoryHandle, DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT,
 };
 use crate::app::workspace::id::SceneKey;
 
@@ -53,9 +53,9 @@ use face_selection_set::FaceSelectionSet;
 pub(crate) use face_selection_set::VisibleFaceSelection;
 use gesture::SelectGesture;
 use state::EditModeState;
-pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 #[cfg(test)]
 pub(in crate::edit_mode) use state::LayerKey;
+pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
 
 /// Why begin_face_selection could not open an edit session.

@@ -80,12 +80,10 @@ impl SceneContext<'_> {
     }
 
     pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
-        self.tools.align.fitted =
-            self.current_fit_key()
-                .map(|key| FittedAlignment {
-                    key,
-                    confidence: Confidence::Weak,
-                });
+        self.tools.align.fitted = self.current_fit_key().map(|key| FittedAlignment {
+            key,
+            confidence: Confidence::Weak,
+        });
     }
 }
 

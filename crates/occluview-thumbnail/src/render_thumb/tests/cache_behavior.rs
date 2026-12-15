@@ -179,8 +179,7 @@ fn stream_thumbnail_cache_key_changes_when_kind_or_bytes_change() {
 
 #[test]
 fn large_streams_with_different_interior_bytes_have_distinct_cache_keys() {
-    let length =
-        usize::try_from(LARGE_CONTENT_FIXTURE_BYTES).expect("hash budget fits usize") + 1;
+    let length = usize::try_from(LARGE_CONTENT_FIXTURE_BYTES).expect("hash budget fits usize") + 1;
     let mut bytes = vec![0u8; length];
     let first = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, &bytes);
     bytes[length / 4] = 1;
@@ -276,9 +275,9 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
         let triangle_start = 84 + triangle * 50;
         for corner in 0..3 {
             let y = triangle_start + 12 + corner * 12 + 4;
-            let value = f32::from_le_bytes(
-                replacement[y..y + 4].try_into().expect("vertex coordinate"),
-            ) * 2.0;
+            let value =
+                f32::from_le_bytes(replacement[y..y + 4].try_into().expect("vertex coordinate"))
+                    * 2.0;
             replacement[y..y + 4].copy_from_slice(&value.to_le_bytes());
         }
     }
@@ -287,21 +286,15 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
 
     let source_path = fixtures::write_temp_fixture("owned-source.stl", &original);
     let replacement_path = fixtures::write_temp_fixture("owned-replacement.stl", &replacement);
-    let owned = read_opened_file_bytes_with_limit(
-        &source_path,
-        MAX_THUMBNAIL_FILE_BYTES as u64,
-    )
-    .expect("owned source bytes");
+    let owned = read_opened_file_bytes_with_limit(&source_path, MAX_THUMBNAIL_FILE_BYTES as u64)
+        .expect("owned source bytes");
     let source_key = thumbnail_file_content_key(&source_path, owned.file_bytes().as_slice());
     let replacement_key = thumbnail_file_content_key(&replacement_path, &replacement);
     assert_ne!(source_key, replacement_key);
 
-    let parsed_from_owned = load_thumbnail_mesh_from_opened_file(
-        &replacement_path,
-        &owned,
-        FormatKind::Stl,
-    )
-    .expect("parse the original owned bytes despite a changed path");
+    let parsed_from_owned =
+        load_thumbnail_mesh_from_opened_file(&replacement_path, &owned, FormatKind::Stl)
+            .expect("parse the original owned bytes despite a changed path");
     let expected_source = load_thumbnail_mesh_from_bytes_kind(FormatKind::Stl, &original)
         .expect("parse source fixture");
     let replacement_mesh = load_thumbnail_mesh_from_bytes_kind(FormatKind::Stl, &replacement)
@@ -382,10 +375,8 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         ply_content_key_before,
         thumbnail_file_content_key(&ply_a_path, ply_primary)
     );
-    let obj_kind = probe(Some("obj"), obj_primary)
-        .expect("probe actual OBJ kind");
-    let ply_kind = probe(Some("ply"), ply_primary)
-        .expect("probe actual PLY kind");
+    let obj_kind = probe(Some("obj"), obj_primary).expect("probe actual OBJ kind");
+    let ply_kind = probe(Some("ply"), ply_primary).expect("probe actual PLY kind");
     assert_eq!(obj_kind, FormatKind::Obj);
     assert_eq!(ply_kind, FormatKind::Ply);
     assert_eq!(

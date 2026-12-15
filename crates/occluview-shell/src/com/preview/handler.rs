@@ -5,19 +5,19 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use glam::Vec2;
-use windows::core::{implement, w, Error, HRESULT, IUnknown, Weak};
+use windows::core::{implement, w, Error, IUnknown, Weak, HRESULT};
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleDC, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
-    FillRect, HDC, HGDIOBJ, HBITMAP, PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
-    SRCCOPY, SelectObject,
+    FillRect, RedrawWindow, SelectObject, HBITMAP, HDC, HGDIOBJ, PAINTSTRUCT, RDW_INVALIDATE,
+    RDW_UPDATENOW, SRCCOPY,
 };
 use windows::Win32::System::Com::{IClassFactory, IStream};
 use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
 use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
 use windows::Win32::UI::Shell::{IInitializeWithItem, IPreviewHandler};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, GWLP_USERDATA, MoveWindow, SetWindowLongPtrW, WINDOW_EX_STYLE,
+    CreateWindowExW, DestroyWindow, MoveWindow, SetWindowLongPtrW, GWLP_USERDATA, WINDOW_EX_STYLE,
     WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
@@ -29,22 +29,20 @@ use occluview_thumbnail::render_thumb::{
 };
 use occluview_thumbnail::stream_read::StreamRead;
 
+use super::theme::preview_theme;
+use super::window::{ensure_preview_window_class, PREVIEW_WINDOW_CLASS_NAME};
 use crate::com::dib::pixels_to_hbitmap;
 use crate::com::module::own_pinned_dll_module;
-use crate::com::{
-    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, e_fail, path_extension, stream,
-};
+use crate::com::{e_fail, path_extension, stream, ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE};
 use crate::deferred_source::DeferredSource;
 use crate::preview_canvas::center_square_on_canvas;
 use crate::preview_scene::PreviewSceneState;
-use crate::ShellError;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
-    elapsed_ms_since, prepare_writer, record_event, record_shell_error, Adapter, Component, Outcome,
-    Stage,
+    elapsed_ms_since, prepare_writer, record_event, record_shell_error, Adapter, Component,
+    Outcome, Stage,
 };
-use super::theme::preview_theme;
-use super::window::{ensure_preview_window_class, PREVIEW_WINDOW_CLASS_NAME};
+use crate::ShellError;
 
 mod interfaces;
 
@@ -224,10 +222,7 @@ impl PreviewHandler {
                 Ok(()) => {
                     if let Some(state) = self.preview_scene.borrow().as_ref() {
                         let adapter = diagnostic_adapter(state.adapter_result());
-                        for stage in [
-                            Stage::SceneLoad,
-                            Stage::Adapter,
-                        ] {
+                        for stage in [Stage::SceneLoad, Stage::Adapter] {
                             record_event(
                                 Component::Preview,
                                 stage,
@@ -410,9 +405,7 @@ impl PreviewHandler {
         let hwnd = self.preview_hwnd.replace(HWND::default());
         if !hwnd.0.is_null() {
             // SAFETY: `hwnd` is our child window; clear `GWLP_USERDATA` so it cannot hold a dangling pointer.
-            unsafe {
-                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0)
-            };
+            unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) };
             // SAFETY: `hwnd` is a child window created by this object.
             let _ = unsafe { DestroyWindow(hwnd) };
         }
@@ -460,9 +453,7 @@ impl PreviewHandler {
                 return Ok(());
             };
             match self.drag_mode.get() {
-                PreviewDragMode::Orbit => {
-                    state.orbit_drag_delta(delta, size_px)
-                }
+                PreviewDragMode::Orbit => state.orbit_drag_delta(delta, size_px),
                 PreviewDragMode::Pan => state.pan_drag(delta, size_px),
                 PreviewDragMode::None => false,
             }
@@ -553,9 +544,7 @@ fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32
         return;
     }
     let [red, green, blue, _] = preview_theme().canvas_rgba();
-    let color = COLORREF(
-        u32::from(red) | (u32::from(green) << 8) | (u32::from(blue) << 16),
-    );
+    let color = COLORREF(u32::from(red) | (u32::from(green) << 8) | (u32::from(blue) << 16));
     // SAFETY: creates a brush owned by this function, deleted below.
     let brush = unsafe { CreateSolidBrush(color) };
     if brush.0.is_null() {

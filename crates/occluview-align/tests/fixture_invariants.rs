@@ -250,7 +250,10 @@ fn request_sha256_changes_with_each_input_field() {
     }];
     let mut with_normals = alignment_input(plane.soup(), plane.soup());
     with_normals.landmarks = &landmark_normals;
-    assert_ne!(request_sha256(&with_normals), request_sha256(&with_landmark));
+    assert_ne!(
+        request_sha256(&with_normals),
+        request_sha256(&with_landmark)
+    );
 
     let other_normals = [PointPair {
         normals_local: Some([DVec3::Y, DVec3::X]),

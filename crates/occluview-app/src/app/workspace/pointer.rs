@@ -2,13 +2,13 @@
 
 use eframe::egui::{self, Rect};
 
-use crate::app::overlay::EditorTab;
-use crate::app::OccluViewApp;
-use crate::layers_overlay::current_panel_rect;
 use super::id::{PaneId, SceneKey};
 use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressResult};
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
+use crate::app::overlay::EditorTab;
+use crate::app::OccluViewApp;
+use crate::layers_overlay::current_panel_rect;
 
 /// One visible pane: its scene key, pane id, title, and frame and canvas rectangles.
 #[derive(Clone)]
@@ -177,9 +177,7 @@ impl OccluViewApp {
             let backward =
                 ctx.input_mut(|input| input.consume_key(egui::Modifiers::SHIFT, egui::Key::F6));
             let forward = !backward
-                && ctx.input_mut(|input| {
-                    input.consume_key(egui::Modifiers::NONE, egui::Key::F6)
-                });
+                && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F6));
             if forward || backward {
                 self.queue_focus_cycle(backward);
             }
@@ -221,8 +219,7 @@ impl OccluViewApp {
             .scene
             .as_deref()
             .map_or(0, |scene| scene.meshes().len());
-        current_panel_rect(ctx, workspace_rect, scene_count)
-            .contains(pointer)
+        current_panel_rect(ctx, workspace_rect, scene_count).contains(pointer)
     }
 
     fn primary_gesture_kind(&mut self, key: SceneKey) -> GestureKind {

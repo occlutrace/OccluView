@@ -19,14 +19,14 @@ use crate::ui::theme;
 pub(crate) use color::color32_from_tint;
 use label::layer_hover_text;
 pub(crate) use label::layer_label;
-use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
+pub(crate) use layer_menu::{show_layer_context_menu, LayerMenuTarget};
 pub(crate) use layout::{
     layer_overlay_desired_height, layer_overlay_rect, LAYER_OVERLAY_BOTTOM_RESERVE_PX,
     LAYER_OVERLAY_TOP_OFFSET_PX,
 };
-pub(crate) use layer_menu::{show_layer_context_menu, LayerMenuTarget};
-use row::{show_layer_row, LayerRowIds, LayerRowView};
+use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
 pub(crate) use row::LayerRowChange;
+use row::{show_layer_row, LayerRowIds, LayerRowView};
 pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
@@ -330,11 +330,7 @@ fn show_scene_footer(
 }
 
 fn show_header(ui: &mut egui::Ui, layer_count: usize, locale: &LocaleManager) {
-    let count_text = locale.tr_plural(
-        message_id!("layers-count"),
-        &[],
-        &[("count", layer_count)],
-    );
+    let count_text = locale.tr_plural(message_id!("layers-count"), &[], &[("count", layer_count)]);
     ui.horizontal(|ui| {
         ui.label(
             egui::RichText::new(locale.tr(message_id!("layers-title")))

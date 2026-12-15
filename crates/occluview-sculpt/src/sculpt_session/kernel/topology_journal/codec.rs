@@ -289,7 +289,8 @@ impl TopoJournal {
         } else {
             Vec::new()
         };
-        if cursor != words.len() || floats.len() != n_added_verts * 15 + material_vertices.len() * 6 {
+        if cursor != words.len() || floats.len() != n_added_verts * 15 + material_vertices.len() * 6
+        {
             return None;
         }
         let mut next = [0u32; 5];

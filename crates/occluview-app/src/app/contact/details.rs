@@ -4,9 +4,9 @@ use eframe::egui;
 use occluview_contact::{format_contact_value_in, ContactStats};
 use occluview_core::SceneMeshId;
 
-use super::SceneContext;
 use super::contact_length_unit;
 use super::status_hint_key;
+use super::SceneContext;
 use crate::app::workspace::id::SceneKey;
 use crate::app_settings::UnitDisplay;
 use crate::contact::antagonist_candidates;
@@ -90,8 +90,7 @@ impl SceneContext<'_> {
                             )
                             .on_hover_text(locale.tr(status_hint_key(sentence)));
                         }
-                        let [red, green, blue, alpha] =
-                            self.tools.contacts.scale().color_at(0.0);
+                        let [red, green, blue, alpha] = self.tools.contacts.scale().color_at(0.0);
                         let (swatch, _) = ui.allocate_exact_size(
                             egui::vec2(ui.available_width(), 2.0),
                             egui::Sense::hover(),
@@ -103,10 +102,8 @@ impl SceneContext<'_> {
                         );
                         if ui
                             .add(
-                                egui::Button::new(
-                                    locale.tr(message_id!("contact-details-close")),
-                                )
-                                .frame(false),
+                                egui::Button::new(locale.tr(message_id!("contact-details-close")))
+                                    .frame(false),
                             )
                             .clicked()
                         {

@@ -1,5 +1,5 @@
-use super::fixtures::*;
 use super::super::*;
+use super::fixtures::*;
 
 #[test]
 fn smooth_keeps_an_irregular_planar_fan_in_place() {
@@ -136,7 +136,10 @@ fn smooth_reports_its_committed_proposals_in_the_live_trace() {
     session.live_kin.proposals = 0;
     let moved = session.dab(&centered_dab(2.5, BrushMode::Smooth, 1.0));
     assert!(!moved.is_empty(), "the spike accepts the Smooth dab");
-    assert!(session.live_kin.proposals > 0, "the trace reports this dab's proposals");
+    assert!(
+        session.live_kin.proposals > 0,
+        "the trace reports this dab's proposals"
+    );
     assert_eq!(session.live_kin.proposals as usize, session.proposals.len());
 }
 
@@ -239,7 +242,10 @@ fn smooth_holds_the_sheet_boundary_groups() {
         view: DVec3::new(0.0, 0.0, -1.0),
         mode: BrushMode::Smooth,
     });
-    assert!(!moved.is_empty(), "the sheet interior accepts the Smooth dab");
+    assert!(
+        !moved.is_empty(),
+        "the sheet interior accepts the Smooth dab"
+    );
     assert_ne!(session.verts, surface_before);
     assert_eq!(session.group_v(boundary_group), boundary_before);
 }

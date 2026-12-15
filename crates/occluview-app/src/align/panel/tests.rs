@@ -179,7 +179,9 @@ fn the_exclusion_brush_is_offered_on_the_automatic_tab_only() {
 fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     let mut scene = Scene::new();
     for _ in 0..2 {
-        scene.add(SceneMesh::new(simple_triangle_mesh(None).expect("triangle mesh")));
+        scene.add(SceneMesh::new(
+            simple_triangle_mesh(None).expect("triangle mesh"),
+        ));
     }
     let moving = scene.meshes()[0].id();
     let fixed = scene.meshes()[1].id();
@@ -256,11 +258,7 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     );
 }
 
-fn fit_frame(
-    ctx: &egui::Context,
-    tool: &AlignTool,
-    events: Vec<egui::Event>,
-) -> egui::FullOutput {
+fn fit_frame(ctx: &egui::Context, tool: &AlignTool, events: Vec<egui::Event>) -> egui::FullOutput {
     let mut output = ctx.run_ui(
         egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(

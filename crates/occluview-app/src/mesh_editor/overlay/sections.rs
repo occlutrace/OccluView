@@ -137,11 +137,7 @@ pub(super) fn selection(
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
-    section_heading(
-        ui,
-        locale,
-        message_id!("meshedit-section-selection"),
-    );
+    section_heading(ui, locale, message_id!("meshedit-section-selection"));
     // Object pick selects whole components, so depth modes gray out.
     let depth_enabled = enabled && !state.object_mode;
     cell_row(ui, 4, |ui, width| {
@@ -203,11 +199,7 @@ pub(super) fn selection(
     action.or(mark_row(ui, enabled, locale))
 }
 
-fn mark_row(
-    ui: &mut egui::Ui,
-    enabled: bool,
-    locale: &LocaleManager,
-) -> Option<MeshEditorAction> {
+fn mark_row(ui: &mut egui::Ui, enabled: bool, locale: &LocaleManager) -> Option<MeshEditorAction> {
     let mut action = None;
     cell_row(ui, 3, |ui, width| {
         if tool_cell(
@@ -262,11 +254,7 @@ pub(super) fn selection_commands(
 ) -> Option<MeshEditorAction> {
     let mut action = None;
     let selection_enabled = enabled && state.selected_face_count > 0;
-    section_heading(
-        ui,
-        locale,
-        message_id!("meshedit-section-edit-selection"),
-    );
+    section_heading(ui, locale, message_id!("meshedit-section-edit-selection"));
     cell_row(ui, 4, |ui, width| {
         if tool_cell(
             ui,
@@ -335,11 +323,7 @@ pub(super) fn close_holes(
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
-    section_heading(
-        ui,
-        locale,
-        message_id!("meshedit-section-close-holes"),
-    );
+    section_heading(ui, locale, message_id!("meshedit-section-close-holes"));
     ui.horizontal(|ui| {
         let spacing = ui.spacing().item_spacing.x;
         let cell_width = 92.0_f32.min((ui.available_width() - spacing).max(56.0));

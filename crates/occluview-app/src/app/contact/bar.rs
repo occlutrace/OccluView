@@ -3,9 +3,9 @@
 use eframe::egui;
 use occluview_contact::{ContactScale, LOAD_MAX_MM, LOAD_MIN_MM};
 
-use super::SceneContext;
 use super::details::DetailsContent;
 use super::status_hint_key;
+use super::SceneContext;
 use crate::app::workspace::id::SceneKey;
 use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
@@ -170,7 +170,9 @@ impl SceneContext<'_> {
         let mode_changed = request
             .mode
             .is_some_and(|mode| self.tools.contacts.set_mode(mode));
-        let load_changed = request.load_mm.is_some_and(|mm| self.tools.contacts.set_load_mm(mm));
+        let load_changed = request
+            .load_mm
+            .is_some_and(|mm| self.tools.contacts.set_load_mm(mm));
         if mode_changed || load_changed {
             self.mark_scene_materials_changed();
         }
@@ -318,11 +320,7 @@ fn paint_close_control(
     }
 }
 
-fn paint_retry_chip(
-    ui: &mut egui::Ui,
-    locale: &crate::i18n::LocaleManager,
-    enabled: bool,
-) -> bool {
+fn paint_retry_chip(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager, enabled: bool) -> bool {
     crate::ui::chip::chip(
         ui,
         78.0,

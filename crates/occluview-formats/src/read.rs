@@ -5,8 +5,8 @@ mod bytes;
 
 pub use batch::{read_files, read_files_with_memory_budget};
 pub use bytes::{
-    FileBytes, OpenedFileBytes, read_file_bytes, read_file_bytes_with_limit,
-    read_opened_file_bytes_with_limit,
+    read_file_bytes, read_file_bytes_with_limit, read_opened_file_bytes_with_limit, FileBytes,
+    OpenedFileBytes,
 };
 
 use std::path::Path;

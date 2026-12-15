@@ -599,8 +599,7 @@ fn leaving_sculpt_tab_aborts_the_live_stroke_and_disarms() {
         overlay::EditorTab::EditMesh
     );
     assert_eq!(
-        app.workspace.scenes[0].tools.sculpt.armed,
-        None,
+        app.workspace.scenes[0].tools.sculpt.armed, None,
         "leaving Sculpt disarms the brush"
     );
     assert!(

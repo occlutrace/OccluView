@@ -85,10 +85,8 @@ mod tests {
     fn a_diagonal_rotation_expands_the_box_to_hold_every_corner() {
         let unit = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
 
-        let rotated = transformed_bbox(
-            unit,
-            Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_4),
-        );
+        let rotated =
+            transformed_bbox(unit, Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_4));
 
         let reach = 2.0_f32.sqrt();
         let tolerance = 1e-6;

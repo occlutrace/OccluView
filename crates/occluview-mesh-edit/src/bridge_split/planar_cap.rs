@@ -73,7 +73,9 @@ fn triangulate_regions_with_policy(
         .try_normalize()
         .ok_or_else(|| cap_failed("separator normal is not normalizable"))?;
     if rejected_geometry_flags.is_some_and(|flags| flags.len() != loops.len()) {
-        return Err(cap_failed("rejected cut bounds flags do not match geometry count"));
+        return Err(cap_failed(
+            "rejected cut bounds flags do not match geometry count",
+        ));
     }
     let projection = project_loops(
         mesh,

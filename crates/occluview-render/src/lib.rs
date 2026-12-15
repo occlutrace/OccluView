@@ -28,9 +28,7 @@ pub use cut_camera::{
     slice_view_basis_with_up,
 };
 pub use error::RenderError;
-pub use gpu::{
-    SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
-};
+pub use gpu::{SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate};
 pub use mesh_uniform::{GpuMeshUniform, CONTACT_STOP_CAPACITY};
 pub use offscreen::{
     AdapterPolicy, AdapterResult, ClippedMeshRequest, ContactPaintSource, CutMeshRequest,

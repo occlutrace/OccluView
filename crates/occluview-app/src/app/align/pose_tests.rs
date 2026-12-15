@@ -1,4 +1,7 @@
-#![expect(clippy::expect_used, reason = "Test fixtures expect live scenes and layer lookups.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Test fixtures expect live scenes and layer lookups."
+)]
 
 use std::sync::Arc;
 
@@ -99,13 +102,7 @@ fn a_pose_is_refused_when_the_moving_layer_is_gone() {
         "a refused pose must not record history"
     );
     assert_eq!(
-        scene
-            .document
-            .scene
-            .as_ref()
-            .expect("scene")
-            .meshes()
-            .len(),
+        scene.document.scene.as_ref().expect("scene").meshes().len(),
         1,
         "the surviving scene is untouched"
     );

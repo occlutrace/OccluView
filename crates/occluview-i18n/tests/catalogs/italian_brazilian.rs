@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, plural_args};
+use occluview_i18n::{args, plural_args, Catalog};
 
 use super::assert_off_state_is_translated;
 use super::mentions_word;
@@ -47,14 +47,19 @@ fn italian_and_brazilian_catalogs_name_the_refine_control() {
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
             assert!(text.contains(control), "{tag} {id}: {text}");
         }
-        let text = catalog.text("align-status-refined").expect("message is present");
+        let text = catalog
+            .text("align-status-refined")
+            .expect("message is present");
         assert_eq!(text, refined, "{tag}");
     }
 }
 
 #[test]
 fn italian_and_brazilian_catalogs_name_the_sculpt_tool() {
-    for (tag, restart) in [("it", "riavvia Scultura"), ("pt-BR", "reinicie a Escultura")] {
+    for (tag, restart) in [
+        ("it", "riavvia Scultura"),
+        ("pt-BR", "reinicie a Escultura"),
+    ] {
         let text = Catalog::build(tag)
             .expect("catalog builds")
             .text("sculpt-failure-worker-state-poisoned")
@@ -151,10 +156,7 @@ fn italian_and_brazilian_contact_copy_names_depth_not_load() {
                 red,
             ),
         ] {
-            let text = catalog
-                .text(id)
-                .expect("message is present")
-                .to_lowercase();
+            let text = catalog.text(id).expect("message is present").to_lowercase();
             assert!(text.contains(expected), "{tag} {id}: {text}");
             for banned in ["carico", "carga", "load"] {
                 assert!(!text.contains(banned), "{tag} {id}: {text}");
@@ -186,9 +188,15 @@ fn italian_and_brazilian_name_the_wireframe_consistently() {
             "shell-preview-wireframe",
         ] {
             let text = catalog.text(id).expect("message is present");
-            assert!(text.to_lowercase().contains("wireframe"), "{tag} {id}: {text}");
+            assert!(
+                text.to_lowercase().contains("wireframe"),
+                "{tag} {id}: {text}"
+            );
             if id == "shell-preview-wireframe" {
-                assert!(!text.to_lowercase().contains("reticolo"), "{tag} {id}: {text}");
+                assert!(
+                    !text.to_lowercase().contains("reticolo"),
+                    "{tag} {id}: {text}"
+                );
                 assert!(
                     !text.to_lowercase().contains("estrutura de arame"),
                     "{tag} {id}: {text}"
@@ -222,11 +230,17 @@ fn italian_and_brazilian_repair_toast_names_the_degenerate_face() {
     ] {
         let catalog = Catalog::build(tag).expect("catalog builds");
         let one = catalog
-            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 1)])))
+            .format(
+                "repair-toast-slivers",
+                Some(&plural_args(&[], &[("count", 1)])),
+            )
             .expect("message is present");
         assert!(one.contains(one_expected), "{tag}: {one}");
         let other = catalog
-            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 3)])))
+            .format(
+                "repair-toast-slivers",
+                Some(&plural_args(&[], &[("count", 3)])),
+            )
             .expect("message is present");
         assert!(other.contains(other_expected), "{tag}: {other}");
     }
@@ -268,7 +282,10 @@ fn italian_and_brazilian_markings_dropped_names_the_painting() {
         .expect("it catalog builds")
         .text("align-markings-dropped")
         .expect("message is present");
-    assert!(italian.contains("da quando sono state dipinte"), "{italian}");
+    assert!(
+        italian.contains("da quando sono state dipinte"),
+        "{italian}"
+    );
     assert!(!italian.contains("cambiata dopo"), "{italian}");
     let brazilian = Catalog::build("pt-BR")
         .expect("pt-BR catalog builds")
@@ -414,10 +431,7 @@ fn brazilian_gpu_failure_reports_a_problem_while_drawing() {
         .expect("pt-BR catalog builds")
         .text("gpu-failed-summary")
         .expect("message is present");
-    assert!(
-        text.contains("reportou um problema ao desenhar"),
-        "{text}"
-    );
+    assert!(text.contains("reportou um problema ao desenhar"), "{text}");
     assert!(!text.contains("falhou ao desenhar"), "{text}");
 }
 
@@ -456,7 +470,10 @@ fn italian_export_copy_uses_esportazione() {
     assert!(title.contains("Esportazione livello fallita"), "{title}");
     assert!(!title.contains("Export livello"), "{title}");
     let summary = catalog
-        .format("mesh-export-failed-summary", Some(&args(&[("detail", "D")])))
+        .format(
+            "mesh-export-failed-summary",
+            Some(&args(&[("detail", "D")])),
+        )
         .expect("message is present");
     assert!(
         summary.contains("Esportazione livello fallita"),
@@ -546,7 +563,10 @@ fn italian_history_messages_use_cronologia() {
     let finishing = catalog
         .text("sculpt-finishing-history")
         .expect("message is present");
-    assert!(finishing.contains("modifica alla cronologia"), "{finishing}");
+    assert!(
+        finishing.contains("modifica alla cronologia"),
+        "{finishing}"
+    );
     assert!(!finishing.contains("storia"), "{finishing}");
     let stepped = catalog
         .text("align-status-stepped")
@@ -561,7 +581,10 @@ fn brazilian_history_messages_are_complete() {
     let finishing = catalog
         .text("sculpt-finishing-history")
         .expect("message is present");
-    assert!(finishing.contains("antes da alteração no histórico"), "{finishing}");
+    assert!(
+        finishing.contains("antes da alteração no histórico"),
+        "{finishing}"
+    );
     assert!(!finishing.contains("antes do histórico"), "{finishing}");
     let stepped = catalog
         .text("align-status-stepped")
@@ -581,9 +604,7 @@ fn brazilian_bridge_split_uses_ponte() {
         assert!(text.contains("Dividir ponte"), "{id}: {text}");
         assert!(!text.contains("bridge"), "{id}: {text}");
     }
-    let miss = catalog
-        .text("bridge-err-miss")
-        .expect("message is present");
+    let miss = catalog.text("bridge-err-miss").expect("message is present");
     assert!(miss.contains("a ponte"), "{miss}");
     assert!(!miss.contains("bridge"), "{miss}");
 }

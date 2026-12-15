@@ -40,7 +40,10 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     );
     painter.line_segment(
         [a, b],
-        egui::Stroke::new(SEGMENT_STROKE_PX, theme::ThemeTokens::from_painter(painter).accent()),
+        egui::Stroke::new(
+            SEGMENT_STROKE_PX,
+            theme::ThemeTokens::from_painter(painter).accent(),
+        ),
     );
 }
 
@@ -54,7 +57,10 @@ fn haloed_line(painter: &egui::Painter, points: &[egui::Pos2]) {
     ));
     painter.add(egui::Shape::line(
         points.to_vec(),
-        egui::Stroke::new(SEGMENT_STROKE_PX, theme::ThemeTokens::from_painter(painter).accent()),
+        egui::Stroke::new(
+            SEGMENT_STROKE_PX,
+            theme::ThemeTokens::from_painter(painter).accent(),
+        ),
     ));
 }
 
@@ -90,11 +96,18 @@ pub(crate) fn label_chip(
         ink,
     );
     let bg = egui::Rect::from_center_size(anchor, galley.size() + LABEL_PAD * 2.0);
-    painter.rect_filled(bg, 3.0, theme::ThemeTokens::from_painter(painter).panel_fill());
+    painter.rect_filled(
+        bg,
+        3.0,
+        theme::ThemeTokens::from_painter(painter).panel_fill(),
+    );
     painter.rect_stroke(
         bg,
         3.0,
-        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_painter(painter).hairline()),
+        egui::Stroke::new(
+            1.0_f32,
+            theme::ThemeTokens::from_painter(painter).hairline(),
+        ),
         egui::StrokeKind::Middle,
     );
     painter.text(
@@ -220,7 +233,9 @@ pub(super) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
         to,
         egui::Stroke::new(
             1.0_f32,
-            theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.7),
+            theme::ThemeTokens::from_painter(painter)
+                .accent()
+                .gamma_multiply(0.7),
         ),
         4.0,
     );

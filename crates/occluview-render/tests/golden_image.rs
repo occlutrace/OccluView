@@ -15,8 +15,10 @@ const TOLERANCE: u8 = 8; // per-channel diff allowed
 
 const TRANSPARENT_THUMBNAIL_BACKGROUND: [f64; 4] = [0.0, 0.0, 0.0, 0.0];
 
-const TRIANGLE_BASELINE: &str =
-    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/baselines/triangle.png");
+const TRIANGLE_BASELINE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/golden/baselines/triangle.png"
+);
 
 fn render_to_pixels() -> Vec<u8> {
     let _gpu = gpu_test_lock();

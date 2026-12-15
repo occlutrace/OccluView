@@ -16,8 +16,14 @@ fn english_orientation_labels_name_surface_orientation() {
     for (id, expected) in [
         ("align-orientation-title", "Surface orientation must match"),
         ("align-orientation-match", "Surface orientation must match"),
-        ("align-orientation-inverted", "Surface orientation must match when inverted"),
-        ("align-orientation-ignored", "Surface orientation is ignored"),
+        (
+            "align-orientation-inverted",
+            "Surface orientation must match when inverted",
+        ),
+        (
+            "align-orientation-ignored",
+            "Surface orientation is ignored",
+        ),
     ] {
         let text = catalog.text(id).expect("message is present");
         assert_eq!(text, expected, "{id}");

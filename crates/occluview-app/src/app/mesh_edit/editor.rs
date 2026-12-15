@@ -43,7 +43,8 @@ impl SceneContext<'_> {
             sculpt_pending: self.tools.sculpt.is_busy(),
             active_tab: self.tools.editor_tab,
         };
-        let Some(action) = overlay::show(ctx, self.scene_key, viewport_rect, state, &self.ui.locale)
+        let Some(action) =
+            overlay::show(ctx, self.scene_key, viewport_rect, state, &self.ui.locale)
         else {
             return;
         };
@@ -60,11 +61,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
     ) {
         if self.tools.sculpt.is_busy() {
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("sculpt-finishing")),
-            );
+            self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("sculpt-finishing")));
             ctx.request_repaint();
             return;
         }
@@ -77,19 +74,12 @@ impl SceneContext<'_> {
             .visible_selection_plan(&scene)
             .is_empty()
         {
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("edit-select-faces-first")),
-            );
+            self.scene_ui.status_message =
+                Some(self.ui.locale.tr(message_id!("edit-select-faces-first")));
             ctx.request_repaint();
             return;
         }
-        let ids_before = scene
-            .meshes()
-            .iter()
-            .map(SceneMesh::id)
-            .collect::<Vec<_>>();
+        let ids_before = scene.meshes().iter().map(SceneMesh::id).collect::<Vec<_>>();
         let mut draft = scene.as_ref().clone();
         let close_holes_limit_mm = (layer_action == LayerContextAction::CloseHoles)
             .then(|| overlay::close_holes_limit_mm(ctx, self.scene_key))
@@ -227,11 +217,8 @@ impl SceneContext<'_> {
                     .is_some_and(|scene| self.document.edit_mode.clear_visible_selections(scene))
                 {
                     self.render.invalidation.selection_changed();
-                    self.scene_ui.status_message = Some(
-                        self.ui
-                            .locale
-                            .tr(message_id!("sculpt-selection-cleared")),
-                    );
+                    self.scene_ui.status_message =
+                        Some(self.ui.locale.tr(message_id!("sculpt-selection-cleared")));
                     ctx.request_repaint();
                 }
                 None
@@ -257,13 +244,9 @@ impl SceneContext<'_> {
                     self.render.invalidation.overlay_tools_changed();
                     self.scene_ui.status_message =
                         Some(if self.document.edit_mode.through_mesh() {
-                            self.ui
-                                .locale
-                                .tr(message_id!("sculpt-through-on"))
+                            self.ui.locale.tr(message_id!("sculpt-through-on"))
                         } else {
-                            self.ui
-                                .locale
-                                .tr(message_id!("sculpt-through-off"))
+                            self.ui.locale.tr(message_id!("sculpt-through-off"))
                         });
                     ctx.request_repaint();
                 }
@@ -330,11 +313,7 @@ impl SceneContext<'_> {
         }
         if self.tools.sculpt.worker_has_pending_work() {
             self.tools.sculpt.finish_requested = true;
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("sculpt-finishing")),
-            );
+            self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("sculpt-finishing")));
             ctx.request_repaint();
             return;
         }
@@ -348,11 +327,7 @@ impl SceneContext<'_> {
         self.document.discard_edit_metadata();
         self.document.mesh_selection_drag = None;
         self.render.invalidation.selection_changed();
-        self.scene_ui.status_message = Some(
-            self.ui
-                .locale
-                .tr(message_id!("session-applied")),
-        );
+        self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("session-applied")));
         ctx.request_repaint();
     }
 
@@ -370,11 +345,7 @@ impl SceneContext<'_> {
         };
         self.commit_structural_scene(current_scene.as_deref(), baseline, ctx);
         self.document.restore_edit_metadata();
-        self.scene_ui.status_message = Some(
-            self.ui
-                .locale
-                .tr(message_id!("session-reverted")),
-        );
+        self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("session-reverted")));
     }
 
     /// Undo (`redo == false`) or redo the last mesh edit and commit the draft.
@@ -387,11 +358,8 @@ impl SceneContext<'_> {
         }
         if self.tools.sculpt.worker_has_pending_work() {
             self.tools.sculpt.pending_history = Some(redo);
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("sculpt-finishing-history")),
-            );
+            self.scene_ui.status_message =
+                Some(self.ui.locale.tr(message_id!("sculpt-finishing-history")));
             ctx.request_repaint();
             return;
         }
@@ -442,12 +410,7 @@ impl SceneContext<'_> {
         }
         self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);
         // Ctrl+Z can revert the pose an align overlay describes.
-        self.forget_align_fit(
-            &self
-                .ui
-                .locale
-                .tr(message_id!("align-status-stepped")),
-        );
+        self.forget_align_fit(&self.ui.locale.tr(message_id!("align-status-stepped")));
     }
 }
 

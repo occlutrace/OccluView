@@ -1,22 +1,22 @@
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
-use anyhow::{Context, Result, bail};
+use anyhow::{bail, Context, Result};
 use eframe::egui;
 use glam::{Affine3A, DAffine3, DMat3, DVec3};
 use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_formats::write::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
+    write_mesh_overwrite, MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 mod naming;
 
+use self::naming::default_layer_export_name;
 pub(in crate::app) use self::naming::{
     default_layer_export_stem, normalize_layer_export_path, unique_layer_export_paths,
 };
-use self::naming::default_layer_export_name;
 
 /// What Save should do with the edited layers.
 pub(in crate::app) enum PendingLayerExports {
@@ -426,10 +426,7 @@ pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
     }
 }
 
-fn source_format_that_carries(
-    source: MeshWriteFormat,
-    mesh: &Mesh,
-) -> MeshWriteFormat {
+fn source_format_that_carries(source: MeshWriteFormat, mesh: &Mesh) -> MeshWriteFormat {
     match source {
         MeshWriteFormat::Obj if mesh.texture().is_some() => MeshWriteFormat::PlyBinaryLittleEndian,
         _ => representable_export_format(source, mesh),

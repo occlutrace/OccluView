@@ -24,8 +24,7 @@ fn understated_off_face_counts_cannot_silently_discard_geometry() {
                 }
                 bytes
             } else {
-                format!("OFF\n3 {declared} 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n3 0 1 2\n")
-                    .into_bytes()
+                format!("OFF\n3 {declared} 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n3 0 1 2\n").into_bytes()
             };
             let mesh = read(&bytes);
             assert!(
@@ -136,9 +135,7 @@ fn reads_geomview_binary_off_with_header_comment_and_face_colors() {
     for count in [3_i32, 1, 0] {
         bytes.extend_from_slice(&count.to_be_bytes());
     }
-    for coordinate in [
-        0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
-    ] {
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
         bytes.extend_from_slice(&coordinate.to_be_bytes());
     }
     for value in [3_i32, 0, 1, 2, 3] {
@@ -351,7 +348,13 @@ fn truncated_ascii_off_reports_the_present_byte_count() {
 fn malformed_ascii_off_names_the_ascii_reader() {
     let error = read(b"OFF\nx 1 0\n").expect_err("bad counts line");
     assert!(
-        matches!(error, FormatError::Malformed { format: "OFF (ascii)", .. }),
+        matches!(
+            error,
+            FormatError::Malformed {
+                format: "OFF (ascii)",
+                ..
+            }
+        ),
         "{error:?}"
     );
 }

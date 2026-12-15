@@ -1,7 +1,7 @@
 //! Poisoned locks, renderer panics, stalled workers, arrival order, and lane capacity.
 
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::{Arc, mpsc};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use super::*;
@@ -187,18 +187,15 @@ mod bounded_worker_tests {
         let (read_started_tx, read_started_rx) = mpsc::channel();
         let (release_read_tx, release_read_rx) = mpsc::channel();
 
-        let outcome: ThumbnailJobOutcome<()> = run_thumbnail_job_with_permit(
-            permit,
-            Instant::now(),
-            move |_progress| {
+        let outcome: ThumbnailJobOutcome<()> =
+            run_thumbnail_job_with_permit(permit, Instant::now(), move |_progress| {
                 read_started_tx
                     .send(())
                     .expect("the caller is waiting for the read start");
                 release_read_rx
                     .recv()
                     .expect("the test releases the blocked read");
-            },
-        );
+            });
         assert!(matches!(outcome, ThumbnailJobOutcome::SetupTimedOut));
         read_started_rx
             .recv()
@@ -222,12 +219,12 @@ mod panic_recovery_tests {
 
     use occluview_formats::FormatKind;
 
-    use crate::render_thumb::ThumbnailAttempt;
     use crate::render_thumb::cache::{ThumbnailRequestKey, ThumbnailStreamCacheKey};
+    use crate::render_thumb::ThumbnailAttempt;
 
     use super::super::{
-        ThumbnailJobGate, ThumbnailJobOutcome, render_coalesced_thumbnail,
-        run_thumbnail_job_with_permit,
+        render_coalesced_thumbnail, run_thumbnail_job_with_permit, ThumbnailJobGate,
+        ThumbnailJobOutcome,
     };
 
     #[test]
@@ -274,7 +271,7 @@ mod renderer_pool_recovery_tests {
 
     use crate::ThumbnailError;
 
-    use super::{ThumbnailRendererPool, lock_recover};
+    use super::{lock_recover, ThumbnailRendererPool};
 
     fn refuses(
         _deadline: RenderDeadline,

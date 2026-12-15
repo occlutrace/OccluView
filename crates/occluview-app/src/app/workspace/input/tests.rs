@@ -50,8 +50,7 @@ fn captured_gesture_keeps_owner_and_defers_scene_switch_until_release() {
     let first = target(1, 1, 1);
     let second = target(2, 2, 2);
     let mut input = InputArbiter::new(first);
-    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::Lasso)
-    else {
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::Lasso) else {
         panic!("active pane should start the gesture");
     };
 
@@ -110,9 +109,7 @@ fn safe_camera_gesture_activates_and_starts_on_hovered_pane() {
 fn focus_loss_returns_owner_and_consumes_a_press_held_on_return() {
     let first = target(1, 1, 1);
     let mut input = InputArbiter::new(first);
-    let PressResult::Begin(owner) =
-        input.primary_pressed(first, GestureKind::SculptStroke)
-    else {
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::SculptStroke) else {
         panic!("the focused active pane should own the stroke");
     };
 
@@ -168,8 +165,7 @@ fn ui_capture_blocks_viewport_input_without_suppressing_the_control_press() {
     let first = target(1, 1, 1);
     let mut input = InputArbiter::new(first);
 
-    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::UiControl)
-    else {
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::UiControl) else {
         panic!("an active floating control should capture its press");
     };
     assert!(!owner.kind.allows_viewport_input());

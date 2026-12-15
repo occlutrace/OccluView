@@ -97,7 +97,10 @@ fn separate_preserves_vertex_attributes_on_components() {
         .map(|vertex| vertex.color)
         .collect();
     actual.sort_unstable();
-    assert_eq!(actual, expected, "component vertices keep the source colors");
+    assert_eq!(
+        actual, expected,
+        "component vertices keep the source colors"
+    );
 }
 
 /// `n` pairwise-disconnected triangles, so a full selection has `n` components.
@@ -353,7 +356,10 @@ fn separate_parts_get_distinct_tints_so_the_split_is_visible() {
     );
     for (index, part) in parts.iter().enumerate() {
         for other in parts.iter().skip(index + 1) {
-            assert_ne!(part.tint, other.tint, "spawned parts must have distinct tints");
+            assert_ne!(
+                part.tint, other.tint,
+                "spawned parts must have distinct tints"
+            );
         }
     }
 }
@@ -390,14 +396,15 @@ fn separate_keeps_the_source_texture_only_on_parts_with_uvs() {
             vertex
         })
         .collect();
-    let mut textured = Mesh::new(Some("grid".into()), vertices, mesh.indices().to_vec())
-        .expect("grid with uvs");
+    let mut textured =
+        Mesh::new(Some("grid".into()), vertices, mesh.indices().to_vec()).expect("grid with uvs");
     textured.set_texture(MeshTexture::new(1, 1, vec![10, 20, 30, 255]));
     let split = split_selection_into_meshes(&textured, &[vec![0]]).expect("split");
     assert!(split.components[0]
         .texture()
         .is_some_and(|texture| texture.rgba.as_slice() == [10, 20, 30, 255].as_slice()));
-    assert!(split.remainder
+    assert!(split
+        .remainder
         .texture()
         .is_some_and(|texture| texture.rgba.as_slice() == [10, 20, 30, 255].as_slice()));
 

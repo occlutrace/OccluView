@@ -6,8 +6,8 @@ use crate::error::FormatError;
 
 use super::vertex_color::baked_colors;
 use super::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, Rgba8, append_omission_warnings,
-    write_f32_le, write_i32_le,
+    append_omission_warnings, write_f32_le, write_i32_le, MeshWriteFormat, MeshWriteOptions,
+    MeshWriteReport, Rgba8,
 };
 
 pub(super) fn write_mesh<W: Write>(

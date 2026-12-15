@@ -20,7 +20,10 @@ fn non_divisible_sizes_and_upscale_return_source_pixels() {
     let odd = vec![9_u8; 3 * 3 * 4];
     assert_eq!(rendering::downsample_rgba_alpha_weighted(&odd, 3, 2), odd);
     let small = vec![7_u8; 2 * 2 * 4];
-    assert_eq!(rendering::downsample_rgba_alpha_weighted(&small, 2, 4), small);
+    assert_eq!(
+        rendering::downsample_rgba_alpha_weighted(&small, 2, 4),
+        small
+    );
 }
 
 #[test]

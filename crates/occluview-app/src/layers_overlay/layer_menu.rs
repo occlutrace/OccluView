@@ -126,22 +126,28 @@ fn show_unit_actions(
     request: &mut Option<LayerContextRequest>,
     locale: &LocaleManager,
 ) {
-    ui.label(egui::RichText::new(locale.tr(message_id!("layer-units-unverified")))
-        .color(theme::ThemeTokens::from_ui(ui).warning()));
+    ui.label(
+        egui::RichText::new(locale.tr(message_id!("layer-units-unverified")))
+            .color(theme::ThemeTokens::from_ui(ui).warning()),
+    );
     let suggestion = match recommend_glb_scale(extent) {
-        GlbScaleRecommendation::MetersToMillimeters =>
-            message_id!("load-units-suggest-meters"),
-        GlbScaleRecommendation::KeepAsMillimeters =>
-            message_id!("load-units-suggest-millimeters"),
-        GlbScaleRecommendation::Unclear =>
-            message_id!("load-units-unclear"),
+        GlbScaleRecommendation::MetersToMillimeters => message_id!("load-units-suggest-meters"),
+        GlbScaleRecommendation::KeepAsMillimeters => message_id!("load-units-suggest-millimeters"),
+        GlbScaleRecommendation::Unclear => message_id!("load-units-unclear"),
     };
     ui.label(locale.tr(suggestion));
     for (key, action) in [
-        (message_id!("layer-units-use-mm"), LayerContextAction::ConfirmMillimeters),
-        (message_id!("layer-units-use-meters"), LayerContextAction::ConfirmMeters),
+        (
+            message_id!("layer-units-use-mm"),
+            LayerContextAction::ConfirmMillimeters,
+        ),
+        (
+            message_id!("layer-units-use-meters"),
+            LayerContextAction::ConfirmMeters,
+        ),
     ] {
-        if ui.button(locale.tr(key))
+        if ui
+            .button(locale.tr(key))
             .on_hover_text(locale.tr(message_id!("layer-units-source-scope")))
             .clicked()
         {
@@ -174,10 +180,7 @@ fn show_material_actions(
         locale,
     );
     let (colors_key, colors_icon) = if target.show_vertex_colors {
-        (
-            message_id!("layer-menu-hide-colors"),
-            AppIcon::ScanColors,
-        )
+        (message_id!("layer-menu-hide-colors"), AppIcon::ScanColors)
     } else {
         (
             message_id!("layer-menu-show-colors"),
@@ -199,15 +202,9 @@ fn show_material_actions(
     );
     if target.has_texture {
         let (texture_key, texture_icon) = if target.show_texture {
-            (
-                message_id!("layer-menu-disable-texture"),
-                AppIcon::Texture,
-            )
+            (message_id!("layer-menu-disable-texture"), AppIcon::Texture)
         } else {
-            (
-                message_id!("layer-menu-show-texture"),
-                AppIcon::TextureOff,
-            )
+            (message_id!("layer-menu-show-texture"), AppIcon::TextureOff)
         };
         layer_menu_button(
             ui,
@@ -310,8 +307,7 @@ fn show_contact_actions(
         locale,
     );
     if !target.can_read_contacts {
-        response
-            .on_hover_text(locale.tr(message_id!("layer-menu-contacts-unavailable")));
+        response.on_hover_text(locale.tr(message_id!("layer-menu-contacts-unavailable")));
     }
 }
 
@@ -362,12 +358,7 @@ struct MenuButton {
 }
 
 impl MenuButton {
-    const fn new(
-        icon: AppIcon,
-        key: MessageId,
-        enabled: bool,
-        action: LayerContextAction,
-    ) -> Self {
+    const fn new(icon: AppIcon, key: MessageId, enabled: bool, action: LayerContextAction) -> Self {
         Self {
             icon,
             key,
@@ -407,4 +398,3 @@ fn layer_menu_button(
     }
     response
 }
-

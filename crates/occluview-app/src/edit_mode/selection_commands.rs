@@ -4,8 +4,8 @@ use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
 
 use super::face_selection::ScreenPolygonSelectionRequest;
-use super::VisibleFaceSelection;
 use super::EditModeController;
+use super::VisibleFaceSelection;
 
 impl EditModeController {
     /// Select the face under `hit`, or clear it when `unmark` is set; true when the hit names a selectable layer and in-range triangle, even if unchanged, false while busy.
@@ -47,10 +47,7 @@ impl EditModeController {
         self.active_layer_id
     }
 
-    pub(crate) fn selected_faces_for_layer(
-        &self,
-        layer_id: SceneMeshId,
-    ) -> Option<FaceSelection> {
+    pub(crate) fn selected_faces_for_layer(&self, layer_id: SceneMeshId) -> Option<FaceSelection> {
         self.selections.selection_for_layer(layer_id)
     }
 

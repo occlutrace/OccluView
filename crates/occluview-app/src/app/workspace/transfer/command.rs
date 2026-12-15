@@ -1,5 +1,6 @@
 //! The transfer command: preflight, record, and apply.
 
+use super::record::{transfer_payload_bytes, MoveDirection, TransferIntent};
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
 use crate::app::workspace::history::{AutoCreatedDestination, HistoryRecordError};
 use crate::app::workspace::id::SceneKey;
@@ -7,7 +8,6 @@ use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 use crate::i18n::{message_id, LocaleManager};
-use super::record::{transfer_payload_bytes, MoveDirection, TransferIntent};
 
 impl OccluViewApp {
     /// Moves layers into an existing scene or one created beside `source`.
@@ -31,10 +31,7 @@ impl OccluViewApp {
                     return Err("Choose another scene for the layer.".to_owned());
                 }
                 if !self.workspace.scenes.iter().any(|scene| scene.key == key) {
-                    return Err(self
-                        .ui
-                        .locale
-                        .tr(message_id!("workspace-stale-target")));
+                    return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
                 }
                 (key, None)
             }
@@ -44,10 +41,7 @@ impl OccluViewApp {
                 side,
             } => {
                 if self.workspace.scenes.len() >= 2 {
-                    return Err(self
-                        .ui
-                        .locale
-                        .tr(message_id!("workspace-two-scene-limit")));
+                    return Err(self.ui.locale.tr(message_id!("workspace-two-scene-limit")));
                 }
                 if self.workspace.scenes.iter().any(|scene| scene.pane == pane) {
                     return Err("That viewport is already in use.".to_owned());
@@ -97,10 +91,7 @@ impl OccluViewApp {
 
         if self.loader.has_work_for(destination_key) {
             self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-wait-load")));
+            return Err(self.ui.locale.tr(message_id!("workspace-wait-load")));
         }
 
         if !self
@@ -110,10 +101,7 @@ impl OccluViewApp {
             .any(|scene| scene.key == destination_key)
         {
             self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-stale-target")));
+            return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
         }
 
         if let Err(error) = self.ensure_transfer_ready(destination_key) {
@@ -213,16 +201,10 @@ impl OccluViewApp {
         active_before: SceneKey,
     ) -> Result<usize, String> {
         if self.ui.command_dialog_open() {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-close-dialog")));
+            return Err(self.ui.locale.tr(message_id!("workspace-close-dialog")));
         }
         if self.workspace.input.capture().is_some() {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-wait-gesture")));
+            return Err(self.ui.locale.tr(message_id!("workspace-wait-gesture")));
         }
 
         let source_index = self
@@ -230,16 +212,9 @@ impl OccluViewApp {
             .scenes
             .iter()
             .position(|scene| scene.key == source)
-            .ok_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(message_id!("workspace-stale-target"))
-            })?;
+            .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
         if self.loader.has_work_for(source) {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-wait-load")));
+            return Err(self.ui.locale.tr(message_id!("workspace-wait-load")));
         }
         self.ensure_transfer_ready(source)?;
         if !self
@@ -248,10 +223,7 @@ impl OccluViewApp {
             .iter()
             .any(|scene| scene.key == active_before)
         {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-stale-target")));
+            return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
         }
 
         Ok(source_index)
@@ -264,11 +236,7 @@ impl OccluViewApp {
             .scenes
             .iter()
             .find(|scene| scene.key == key)
-            .ok_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(message_id!("workspace-stale-target"))
-            })?;
+            .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
         if scene.document.edit_mode.has_active_session()
             || scene.document.edit_mode.is_busy()
             || self
@@ -277,10 +245,7 @@ impl OccluViewApp {
                 .borrow()
                 .has_active_edit_checkpoint(key)
         {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-wait-edit")));
+            return Err(self.ui.locale.tr(message_id!("workspace-wait-edit")));
         }
         if scene.document.unsaved_drag_pose
             || scene.tools.align.drag.is_some()
@@ -294,10 +259,7 @@ impl OccluViewApp {
             || scene.tools.sculpt.is_busy()
             || scene.tools.bridge_split_active()
         {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-wait-edit")));
+            return Err(self.ui.locale.tr(message_id!("workspace-wait-edit")));
         }
         Ok(())
     }
@@ -310,11 +272,7 @@ impl OccluViewApp {
             .iter()
             .find(|scene| scene.key == key)
             .map(SceneSession::target)
-            .ok_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(message_id!("workspace-stale-target"))
-            })?;
+            .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
         let _ = self.workspace.input.request_activation(target);
         Ok(())
     }
@@ -345,16 +303,10 @@ impl OccluViewApp {
 
 fn history_error_text(error: HistoryRecordError, locale: &LocaleManager) -> String {
     match error {
-        HistoryRecordError::EditSessionActive(_) => {
-            locale.tr(message_id!("workspace-wait-edit"))
-        }
-        HistoryRecordError::BudgetExceeded => {
-            locale.tr(message_id!("workspace-history-budget"))
-        }
+        HistoryRecordError::EditSessionActive(_) => locale.tr(message_id!("workspace-wait-edit")),
+        HistoryRecordError::BudgetExceeded => locale.tr(message_id!("workspace-history-budget")),
         HistoryRecordError::EmptyTransfer => "Choose at least one layer to move.".to_owned(),
         HistoryRecordError::SameSceneTransfer => "Choose another scene for the layer.".to_owned(),
-        HistoryRecordError::UnknownCommand(_) => {
-            locale.tr(message_id!("workspace-stale-target"))
-        }
+        HistoryRecordError::UnknownCommand(_) => locale.tr(message_id!("workspace-stale-target")),
     }
 }

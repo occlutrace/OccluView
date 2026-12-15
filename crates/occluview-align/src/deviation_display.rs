@@ -92,7 +92,13 @@ impl PositionSites {
         let sites = values.len();
         let pairs = Self::edge_pairs(moving, &vertex_site, cancel)?;
         let (offsets, edges) = Self::adjacency(&pairs, sites, cancel)?;
-        Some(Self { vertex_site, values, measured, offsets, edges })
+        Some(Self {
+            vertex_site,
+            values,
+            measured,
+            offsets,
+            edges,
+        })
     }
 
     fn welded_sites(
@@ -156,11 +162,7 @@ impl PositionSites {
         Some((site_of, values, live))
     }
 
-    fn edge_pairs(
-        moving: Soup<'_>,
-        site_of: &[u32],
-        cancel: &CancelFlag,
-    ) -> Option<Vec<u64>> {
+    fn edge_pairs(moving: Soup<'_>, site_of: &[u32], cancel: &CancelFlag) -> Option<Vec<u64>> {
         let mut pairs: Vec<u64> = moving
             .indices
             .as_chunks::<3>()

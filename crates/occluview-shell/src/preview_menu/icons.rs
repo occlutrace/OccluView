@@ -194,7 +194,11 @@ mod tests {
     fn a_zero_size_icon_rasterizes_a_single_pixel() {
         for icon in ALL_ICONS {
             let pixels = icon.rasterize(0);
-            assert_eq!(pixels.len(), 4, "icon {icon:?} at 0px should clamp to one pixel");
+            assert_eq!(
+                pixels.len(),
+                4,
+                "icon {icon:?} at 0px should clamp to one pixel"
+            );
         }
     }
 

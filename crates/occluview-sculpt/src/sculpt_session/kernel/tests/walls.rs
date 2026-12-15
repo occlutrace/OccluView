@@ -1,5 +1,5 @@
-use super::fixtures::*;
 use super::super::*;
+use super::fixtures::*;
 
 #[test]
 fn smooth_brings_a_post_wall_down_instead_of_leaving_a_well() {
@@ -167,4 +167,3 @@ fn erode_after_smooth_remesh_undo_and_redo_retains_wall_protection() {
         "first post-undo Remove crossed its wall"
     );
 }
-

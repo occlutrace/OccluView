@@ -5,7 +5,9 @@ use std::collections::HashSet;
 use glam::Vec3;
 
 use crate::tests::open_edge_count;
-use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology, fill_holes};
+use crate::{
+    fill_holes, EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology,
+};
 
 fn v(p: [f32; 3]) -> EditVertex {
     EditVertex::at(p)

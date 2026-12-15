@@ -172,9 +172,7 @@ fn giant_and_tiny_coordinates_stay_on_plane() {
 /// Compile-time check that every [`SectionError`] variant is covered by this test.
 fn check_exhaustive(error: SectionError) {
     match error {
-        SectionError::NonFinite
-        | SectionError::NonUnitNormal
-        | SectionError::DegenerateNormal => {}
+        SectionError::NonFinite | SectionError::NonUnitNormal | SectionError::DegenerateNormal => {}
     }
 }
 

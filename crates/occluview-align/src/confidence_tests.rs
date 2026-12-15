@@ -223,7 +223,10 @@ fn each_failed_clause_records_its_evidence_reason() {
     classify_candidate(
         &mut partial,
         Completion::Complete,
-        InputCheck::Partial { checked: 0, total: 1 },
+        InputCheck::Partial {
+            checked: 0,
+            total: 1,
+        },
         SearchProfile::Standard,
     );
     assert_eq!(partial.confidence, Confidence::Weak);
@@ -247,7 +250,9 @@ fn each_failed_clause_records_its_evidence_reason() {
         SearchProfile::Local,
     );
     assert_eq!(local.confidence, Confidence::Probable);
-    assert!(local.reasons.contains(&EvidenceReason::UniquenessNotEstablished));
+    assert!(local
+        .reasons
+        .contains(&EvidenceReason::UniquenessNotEstablished));
 }
 
 #[test]
@@ -325,8 +330,7 @@ fn exact_verification_cutoffs_still_verify() {
     candidate.evidence.rival_gap = Metric::Measured(0.15);
     candidate.evidence.holdout_ratio = Metric::Measured(1.25);
     candidate.evidence.jackknife_mm_deg = Metric::Measured([0.10, 0.25]);
-    candidate.evidence.info_eigenvalues =
-        Metric::Measured([0.002, 0.01, 0.05, 0.2, 0.3, 0.4]);
+    candidate.evidence.info_eigenvalues = Metric::Measured([0.002, 0.01, 0.05, 0.2, 0.3, 0.4]);
     classify(&mut candidate);
     assert_eq!(candidate.confidence, Confidence::Verified);
 }

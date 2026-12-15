@@ -111,8 +111,10 @@ fn a_generated_manifest_round_trips_through_the_client_parser() {
 #[cfg(unix)]
 #[test]
 fn write_latest_json_script_emits_the_published_platform_keys() {
-    let directory =
-        std::env::temp_dir().join(format!("occluview-write-latest-json-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!(
+        "occluview-write-latest-json-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).expect("create the script directory");
     let signature = "untrusted comment: signature\nRWS1\n";

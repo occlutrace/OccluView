@@ -64,10 +64,19 @@ pub(crate) enum CutCursor {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum DiscDrag {
     /// Center handle: translate the disc within the screen plane.
-    Translate { center0: Vec3, ray_origin0: Vec3 },
-    PushPull { center0: Vec3, ray_origin0: Vec3 },
+    Translate {
+        center0: Vec3,
+        ray_origin0: Vec3,
+    },
+    PushPull {
+        center0: Vec3,
+        ray_origin0: Vec3,
+    },
     /// Ctrl+drag: arcball-tilt the disc plane about its center.
-    Tilt { normal0: Vec3, pointer0: Pos2 },
+    Tilt {
+        normal0: Vec3,
+        pointer0: Pos2,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]

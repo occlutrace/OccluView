@@ -151,7 +151,9 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
     painter.rect_filled(
         chip,
         4.0,
-        theme::ThemeTokens::from_ui(ui).panel_fill().gamma_multiply(0.94),
+        theme::ThemeTokens::from_ui(ui)
+            .panel_fill()
+            .gamma_multiply(0.94),
     );
     painter.rect_stroke(
         chip,

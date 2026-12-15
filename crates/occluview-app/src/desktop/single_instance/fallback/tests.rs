@@ -48,7 +48,10 @@ fn local_startup_queue_publishes_native_paths_without_a_peer_probe() -> Result<(
         .map(|entry| entry.path())
         .collect::<Vec<_>>();
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].extension().and_then(|ext| ext.to_str()), Some("open"));
+    assert_eq!(
+        entries[0].extension().and_then(|ext| ext.to_str()),
+        Some("open")
+    );
     let queued = take_open_requests_in(&dir);
     assert_eq!(queued.len(), 1);
     assert_eq!(
@@ -251,10 +254,7 @@ fn disk_queue_tightens_a_preexisting_directory_to_owner_only() -> Result<()> {
 
     publish_new_open_request_in(&dir, b"payload")?;
 
-    assert_eq!(
-        std::fs::metadata(&dir)?.permissions().mode() & 0o777,
-        0o700
-    );
+    assert_eq!(std::fs::metadata(&dir)?.permissions().mode() & 0o777, 0o700);
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
@@ -342,7 +342,12 @@ fn cleanup_removes_stale_auxiliary_queue_files_and_keeps_open_requests() -> Resu
 
     cleanup_orphaned_native_files(&dir);
 
-    for name in ["stale.ack", "stale.probe", "stale.processing", "stale.partial"] {
+    for name in [
+        "stale.ack",
+        "stale.probe",
+        "stale.processing",
+        "stale.partial",
+    ] {
         assert!(
             !dir.join(name).exists(),
             "{name} is removed after the orphan age"

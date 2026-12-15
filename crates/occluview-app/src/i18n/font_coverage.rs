@@ -14,7 +14,9 @@ fn missing(font: &[u8], text: &str) -> String {
 
 #[test]
 fn default_proportional_font_covers_catalog_scripts() {
-    let cyrillic: String = ('\u{410}'..='\u{44f}').chain(['\u{401}', '\u{451}']).collect();
+    let cyrillic: String = ('\u{410}'..='\u{44f}')
+        .chain(['\u{401}', '\u{451}'])
+        .collect();
     assert_eq!(missing(UBUNTU_LIGHT, &cyrillic), String::new());
     assert_eq!(
         missing(UBUNTU_LIGHT, "äöüÄÖÜßàâçéèêëîïôûùÿñæœ",),

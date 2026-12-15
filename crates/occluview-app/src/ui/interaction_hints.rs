@@ -87,9 +87,7 @@ const NAVIGATION: &[HintRow] = &[
     },
     HintRow {
         gesture: "RMB click",
-        key: message_id!(
-            "help-hint-navigation-open-the-layer-or-scene-menu-when-stationary"
-        ),
+        key: message_id!("help-hint-navigation-open-the-layer-or-scene-menu-when-stationary"),
     },
 ];
 
@@ -190,9 +188,7 @@ const SCULPT: &[HintRow] = &[
     },
     HintRow {
         gesture: "Shift + LMB drag",
-        key: message_id!(
-            "help-hint-sculpt-remove-or-strengthen-the-active-brush-mode"
-        ),
+        key: message_id!("help-hint-sculpt-remove-or-strengthen-the-active-brush-mode"),
     },
     HintRow {
         gesture: "Ctrl/⌘+Shift + LMB drag",
@@ -211,9 +207,7 @@ const SCULPT: &[HintRow] = &[
 const ALIGN_AND_MEASURE: &[HintRow] = &[
     HintRow {
         gesture: "LMB click",
-        key: message_id!(
-            "help-hint-align-measure-place-an-alignment-point-or-measurement-point"
-        ),
+        key: message_id!("help-hint-align-measure-place-an-alignment-point-or-measurement-point"),
     },
     HintRow {
         gesture: "LMB click on a ruler line",
@@ -225,9 +219,7 @@ const ALIGN_AND_MEASURE: &[HintRow] = &[
     },
     HintRow {
         gesture: "Ctrl/Command + LMB drag",
-        key: message_id!(
-            "help-hint-align-measure-rotate-a-scan-in-align-s-manual-mode"
-        ),
+        key: message_id!("help-hint-align-measure-rotate-a-scan-in-align-s-manual-mode"),
     },
     HintRow {
         gesture: "Shift + LMB drag",
@@ -239,9 +231,7 @@ const ALIGN_AND_MEASURE: &[HintRow] = &[
     },
     HintRow {
         gesture: "RMB click",
-        key: message_id!(
-            "help-hint-align-measure-undo-the-last-alignment-point-when-stationary"
-        ),
+        key: message_id!("help-hint-align-measure-undo-the-last-alignment-point-when-stationary"),
     },
     HintRow {
         gesture: "RMB click in the ruler",
@@ -311,9 +301,7 @@ const LAYERS_AND_EXPLORER_PREVIEW: &[HintRow] = &[
 const CONTACTS: &[HintRow] = &[
     HintRow {
         gesture: "RMB on a layer",
-        key: message_id!(
-            "help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites"
-        ),
+        key: message_id!("help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites"),
     },
     HintRow {
         gesture: "Pointer over the map",
@@ -321,21 +309,15 @@ const CONTACTS: &[HintRow] = &[
     },
     HintRow {
         gesture: "Red at",
-        key: message_id!(
-            "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded"
-        ),
+        key: message_id!("help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded"),
     },
     HintRow {
         gesture: "Contacts / Approach",
-        key: message_id!(
-            "help-hint-contacts-switch-between-marks-only-and-the-whole-approach"
-        ),
+        key: message_id!("help-hint-contacts-switch-between-marks-only-and-the-whole-approach"),
     },
     HintRow {
         gesture: "Esc",
-        key: message_id!(
-            "help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans"
-        ),
+        key: message_id!("help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans"),
     },
 ];
 
@@ -375,10 +357,7 @@ pub(crate) const ALL_SECTIONS: &[HintSection] = &[
     },
 ];
 
-const fn contextual_line_key(
-    context: HintContext,
-    _scroll_behavior: ScrollBehavior,
-) -> MessageId {
+const fn contextual_line_key(context: HintContext, _scroll_behavior: ScrollBehavior) -> MessageId {
     match context {
         #[cfg(target_os = "macos")]
         HintContext::Navigation => macos_navigation_line_key(_scroll_behavior),
@@ -424,9 +403,8 @@ pub(crate) fn render_contextual_hint(
     locale: &LocaleManager,
 ) {
     let line = contextual_hint_line(hint, locale);
-    let response = ui.add(
-        egui::Label::new(egui::RichText::new(line.as_str()).color(ink).size(11.5)).truncate(),
-    );
+    let response = ui
+        .add(egui::Label::new(egui::RichText::new(line.as_str()).color(ink).size(11.5)).truncate());
     response.on_hover_text(line);
 }
 
@@ -456,7 +434,9 @@ mod tests {
             HintContext::Sculpt => {
                 "LMB sculpt · Shift changes mode · Shift+wheel size · Ctrl+wheel force"
             }
-            HintContext::Align => "LMB place · Ctrl/Command+drag rotate · Shift+drag erase · RMB undo",
+            HintContext::Align => {
+                "LMB place · Ctrl/Command+drag rotate · Shift+drag erase · RMB undo"
+            }
             HintContext::Cut => {
                 "LMB plant or move · Ctrl+wheel in Section resizes · F flips · Esc closes"
             }
@@ -535,7 +515,8 @@ mod tests {
             .expect("navigation hint line exists");
         assert_eq!(line.contains("Trackpad scroll pan"), macos);
         assert_eq!(
-            contextual_line_english(HintContext::Navigation, behavior).contains("Trackpad scroll pan"),
+            contextual_line_english(HintContext::Navigation, behavior)
+                .contains("Trackpad scroll pan"),
             macos
         );
     }

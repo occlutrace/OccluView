@@ -32,11 +32,7 @@ pub(crate) fn record_gpu_error(latch: &GpuErrorLatch, message: String) {
     }
 }
 
-pub(crate) fn record_gpu_fault(
-    latch: &GpuErrorLatch,
-    faulted: &AtomicBool,
-    message: String,
-) {
+pub(crate) fn record_gpu_fault(latch: &GpuErrorLatch, faulted: &AtomicBool, message: String) {
     faulted.store(true, Ordering::Release);
     record_gpu_error(latch, message);
 }
@@ -335,9 +331,7 @@ impl Renderer {
         rpass.set_bind_group(1, bindings.mesh_bg, &[]);
         rpass.set_bind_group(2, bindings.clip_bg, &[]);
         rpass.set_bind_group(3, self.sculpt_brush_bind_group(), &[]);
-        bindings
-            .mesh
-            .draw(rpass, MeshKind::TriangleMesh);
+        bindings.mesh.draw(rpass, MeshKind::TriangleMesh);
     }
 
     /// Draw the translucent Sculpt tool volume; depth-tested, never writes depth.

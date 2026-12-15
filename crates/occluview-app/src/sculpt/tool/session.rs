@@ -96,10 +96,9 @@ impl SculptSession {
             return DabOutcome::default();
         }
         let dirty_triangles = outcome.dirty_triangles;
-        if let Err(failure) = self.patch_shadow(
-            &outcome.touched_vertices,
-            outcome.topology_delta.as_ref(),
-        ) {
+        if let Err(failure) =
+            self.patch_shadow(&outcome.touched_vertices, outcome.topology_delta.as_ref())
+        {
             return DabOutcome {
                 failure: Some(failure),
                 ..DabOutcome::default()

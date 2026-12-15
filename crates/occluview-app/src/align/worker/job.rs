@@ -158,7 +158,10 @@ pub(super) fn surface_index<'a>(
     if cancel.is_cancelled() {
         return Err(AlignFailure::MeasurementUnavailable);
     }
-    if cached.as_ref().is_none_or(|(key, _)| *key != job.measure_key.fixed) {
+    if cached
+        .as_ref()
+        .is_none_or(|(key, _)| *key != job.measure_key.fixed)
+    {
         let built = surface_outcome(SurfaceIndex::build_controlled(
             fixed_soup(job),
             DAffine3::IDENTITY,

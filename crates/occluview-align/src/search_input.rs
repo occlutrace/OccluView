@@ -34,10 +34,7 @@ pub enum InputField {
 /// Why registration input was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AlignmentInputError {
-    NonFinite {
-        field: InputField,
-        index: usize,
-    },
+    NonFinite { field: InputField, index: usize },
 }
 
 /// How wide a search to run.

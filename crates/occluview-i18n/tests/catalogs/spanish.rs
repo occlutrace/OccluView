@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args};
+use occluview_i18n::{args, Catalog};
 
 #[test]
 fn spanish_navigation_hints_use_one_mouse_button_vocabulary() {
@@ -24,7 +24,10 @@ fn spanish_names_the_wireframe_consistently() {
         "shell-preview-wireframe",
     ] {
         let text = catalog.text(id).expect("message is present");
-        assert!(text.to_lowercase().contains("malla de alambre"), "{id}: {text}");
+        assert!(
+            text.to_lowercase().contains("malla de alambre"),
+            "{id}: {text}"
+        );
     }
 }
 
@@ -32,14 +35,26 @@ fn spanish_names_the_wireframe_consistently() {
 fn spanish_imperative_copy_uses_tu() {
     let catalog = Catalog::build("es").expect("es catalog builds");
     for (id, tu, usted) in [
-        ("cut-blocked-by-edit", "Termina la edición", "Termine la edición"),
-        ("sculpt-input-overflow", "Repite el trazo.", "Repita el trazo."),
+        (
+            "cut-blocked-by-edit",
+            "Termina la edición",
+            "Termine la edición",
+        ),
+        (
+            "sculpt-input-overflow",
+            "Repite el trazo.",
+            "Repita el trazo.",
+        ),
         (
             "gpu-retry-status",
             "guarda tu trabajo y reinicia OccluView",
             "guarde su trabajo y reinicie OccluView",
         ),
-        ("contact-antagonist-pick-hint", "Elige otra capa", "Elija otra capa"),
+        (
+            "contact-antagonist-pick-hint",
+            "Elige otra capa",
+            "Elija otra capa",
+        ),
         (
             "contact-status-needs-second-hint",
             "Abre el escaneo antagonista o muéstralo de nuevo y empieza la lectura",
@@ -61,16 +76,52 @@ fn spanish_imperative_copy_uses_tu() {
             "Compruebe que estén en oclusión",
         ),
         ("contact-status-failed-hint", "Lee de nuevo", "Lea de nuevo"),
-        ("help-hintline-contacts", "mueve «rojo en»", "mueva «rojo en»"),
-        ("layer-menu-contacts-unavailable", "muestra o abre antes", "muestre o abra antes"),
+        (
+            "help-hintline-contacts",
+            "mueve «rojo en»",
+            "mueva «rojo en»",
+        ),
+        (
+            "layer-menu-contacts-unavailable",
+            "muestra o abre antes",
+            "muestre o abra antes",
+        ),
         ("load-units-unclear", "compruébalo", "compruébelo"),
-        ("load-superseded-parked-open", "responde primero", "responda primero"),
-        ("workspace-wait-edit", "Primero termina o cancela", "Primero termine o cancele"),
-        ("workspace-wait-load", "Espera a que terminen", "Espere a que terminen"),
-        ("workspace-wait-gesture", "Primero termina el gesto", "Primero termine el gesto"),
-        ("workspace-history-order", "Primero deshaz los cambios", "Primero deshaga los cambios"),
-        ("workspace-close-dialog", "Primero cierra el diálogo", "Primero cierre el diálogo"),
-        ("measure-units-unverified", "revisa la capa marcada", "revise la capa marcada"),
+        (
+            "load-superseded-parked-open",
+            "responde primero",
+            "responda primero",
+        ),
+        (
+            "workspace-wait-edit",
+            "Primero termina o cancela",
+            "Primero termine o cancele",
+        ),
+        (
+            "workspace-wait-load",
+            "Espera a que terminen",
+            "Espere a que terminen",
+        ),
+        (
+            "workspace-wait-gesture",
+            "Primero termina el gesto",
+            "Primero termine el gesto",
+        ),
+        (
+            "workspace-history-order",
+            "Primero deshaz los cambios",
+            "Primero deshaga los cambios",
+        ),
+        (
+            "workspace-close-dialog",
+            "Primero cierra el diálogo",
+            "Primero cierre el diálogo",
+        ),
+        (
+            "measure-units-unverified",
+            "revisa la capa marcada",
+            "revise la capa marcada",
+        ),
         ("load-units-multiple", "Revisa el menú", "Revise el menú"),
     ] {
         let text = catalog.text(id).expect("message is present");

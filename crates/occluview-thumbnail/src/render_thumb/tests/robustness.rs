@@ -9,7 +9,7 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
-use crate::placeholder::{PlaceholderKind, placeholder_thumbnail, placeholder_thumbnail_kind};
+use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind, PlaceholderKind};
 use crate::ThumbnailError;
 
 use super::*;

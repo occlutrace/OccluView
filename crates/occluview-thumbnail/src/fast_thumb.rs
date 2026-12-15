@@ -18,7 +18,7 @@ mod stl;
 use std::path::Path;
 
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_formats::dispatch::{MAX_IMPORT_BYTES, read_file_bytes_with_limit};
+use occluview_formats::dispatch::{read_file_bytes_with_limit, MAX_IMPORT_BYTES};
 use occluview_formats::stl::ascii as stl_ascii;
 use occluview_formats::FormatKind;
 

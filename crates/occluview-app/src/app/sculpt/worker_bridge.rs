@@ -120,10 +120,7 @@ impl SceneContext<'_> {
         }
     }
 
-    fn flush_sculpt_topology(
-        &mut self,
-        delta: SculptTopologyDelta,
-    ) -> bool {
+    fn flush_sculpt_topology(&mut self, delta: SculptTopologyDelta) -> bool {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return false;
         };
@@ -167,11 +164,7 @@ impl SceneContext<'_> {
     }
 
     /// Report a terminal worker failure, disarm the brush and drop the session.
-    pub(super) fn fail_sculpt_session(
-        &mut self,
-        failure: &SculptFailure,
-        ctx: &egui::Context,
-    ) {
+    pub(super) fn fail_sculpt_session(&mut self, failure: &SculptFailure, ctx: &egui::Context) {
         let dialog = sculpt_failure_dialog(&self.ui.locale, failure);
         self.scene_ui.status_message = Some(dialog.summary.clone());
         self.ui.app_error = Some(dialog);
@@ -515,8 +508,7 @@ mod tests {
     #[test]
     fn failure_details_use_the_localized_title() {
         let locale = LocaleManager::for_tests();
-        let dialog =
-            super::sculpt_failure_dialog(&locale, &SculptFailure::WorkerStatePoisoned);
+        let dialog = super::sculpt_failure_dialog(&locale, &SculptFailure::WorkerStatePoisoned);
         assert!(
             dialog.details.starts_with(&dialog.title),
             "details must start with the localized title"

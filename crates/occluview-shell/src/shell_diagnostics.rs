@@ -191,9 +191,7 @@ impl Event {
 
 const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     match error {
-        ShellError::Render(RenderError::ReadbackTimeout { .. }) => {
-            ErrorClass::Deadline
-        }
+        ShellError::Render(RenderError::ReadbackTimeout { .. }) => ErrorClass::Deadline,
         ShellError::Render(_) => ErrorClass::Renderer,
         ShellError::Format(_) => ErrorClass::Format,
         ShellError::Platform(_) => ErrorClass::Windows,

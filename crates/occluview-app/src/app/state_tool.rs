@@ -45,20 +45,13 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
     ) -> bool {
         if self.document.edit_mode.is_busy() || self.tools.sculpt.is_busy() {
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("repair-edit-busy")),
-            );
+            self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("repair-edit-busy")));
             ctx.request_repaint();
             return false;
         }
         if next == ViewportTool::Cut && self.editing_blocks_cut_view() {
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(message_id!("cut-blocked-by-edit")),
-            );
+            self.scene_ui.status_message =
+                Some(self.ui.locale.tr(message_id!("cut-blocked-by-edit")));
             ctx.request_repaint();
             return false;
         }
@@ -77,10 +70,7 @@ impl SceneContext<'_> {
             }
         }
         if self.tools.bridge_split_active() {
-            let reason = self
-                .ui
-                .locale
-                .tr(message_id!("bridge-canceled"));
+            let reason = self.ui.locale.tr(message_id!("bridge-canceled"));
             self.cancel_bridge_split(&reason);
         }
         self.abort_sculpt_stroke();

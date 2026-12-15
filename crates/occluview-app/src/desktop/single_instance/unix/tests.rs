@@ -20,9 +20,8 @@ fn spawn_socket_handler(
 ) {
     let (sender, receiver) = mpsc::channel();
     let handler_context = context.clone();
-    let handler = thread::spawn(move || {
-        handle_socket_open_request(server, &sender, &handler_context)
-    });
+    let handler =
+        thread::spawn(move || handle_socket_open_request(server, &sender, &handler_context));
     (receiver, handler)
 }
 
@@ -38,13 +37,19 @@ fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
     assert!(client.read_exact(&mut response).is_ok());
     assert_eq!(&response, CAPABILITY_ACK);
     assert!(matches!(handler.join(), Ok(Ok(true))));
-    assert!(receiver.try_recv().is_err(), "a capability probe queues no paths");
+    assert!(
+        receiver.try_recv().is_err(),
+        "a capability probe queues no paths"
+    );
 }
 
 #[test]
 fn xdg_runtime_dir_ignores_empty_and_relative_values() {
     assert_eq!(xdg_runtime_dir_from(Some(PathBuf::from(""))), None);
-    assert_eq!(xdg_runtime_dir_from(Some(PathBuf::from("run/user/1000"))), None);
+    assert_eq!(
+        xdg_runtime_dir_from(Some(PathBuf::from("run/user/1000"))),
+        None
+    );
     assert_eq!(
         xdg_runtime_dir_from(Some(PathBuf::from("/run/user/1000"))),
         Some(PathBuf::from("/run/user/1000"))
@@ -70,11 +75,17 @@ fn native_socket_ack_follows_queue_delivery() {
     assert!(client.write_all(&payload).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
     let queued = receiver.recv_timeout(std::time::Duration::from_secs(1));
-    assert!(queued.is_ok(), "the request must enter the queue before its ack");
+    assert!(
+        queued.is_ok(),
+        "the request must enter the queue before its ack"
+    );
     let Ok(queued) = queued else {
         panic!("native request was not queued");
     };
-    assert_eq!(queued.paths[0].as_os_str().as_bytes(), native_path.as_os_str().as_bytes());
+    assert_eq!(
+        queued.paths[0].as_os_str().as_bytes(),
+        native_path.as_os_str().as_bytes()
+    );
     let mut response = [0u8; OPEN_REQUEST_ACK.len()];
     assert!(client.read_exact(&mut response).is_ok());
     assert_eq!(&response, OPEN_REQUEST_ACK);
@@ -103,7 +114,10 @@ fn queued_native_request_repaints_when_disconnected_peer_rejects_ack() {
     drop(client);
 
     let result = handler.join();
-    assert!(matches!(result, Ok(Err(_))), "the disconnected peer rejects the ACK");
+    assert!(
+        matches!(result, Ok(Err(_))),
+        "the disconnected peer rejects the ACK"
+    );
     let queued = receiver.try_recv();
     assert!(queued.is_ok(), "the accepted request stays queued");
     assert!(repaint_context.has_requested_repaint());
@@ -161,8 +175,7 @@ fn lock_file_contents_cannot_override_kernel_ownership() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_current_pid_without_kernel_ownership_does_not_block_startup() {
-    let path =
-        std::env::temp_dir().join(format!("occluview-current-pid-{}", std::process::id()));
+    let path = std::env::temp_dir().join(format!("occluview-current-pid-{}", std::process::id()));
     assert!(std::fs::write(&path, std::process::id().to_string()).is_ok());
     let instance = acquire_lock_file(path.clone());
     assert!(instance.is_ok());
@@ -263,8 +276,16 @@ fn listener_socket_and_directory_are_owner_only() {
     };
     let dir_mode = std::fs::metadata(&dir).map(|meta| meta.permissions().mode() & 0o777);
     let socket_mode = std::fs::metadata(&path).map(|meta| meta.permissions().mode() & 0o777);
-    assert_eq!(dir_mode.ok(), Some(0o700), "the runtime directory must be owner-only");
-    assert_eq!(socket_mode.ok(), Some(0o600), "the socket must be owner-only");
+    assert_eq!(
+        dir_mode.ok(),
+        Some(0o700),
+        "the runtime directory must be owner-only"
+    );
+    assert_eq!(
+        socket_mode.ok(),
+        Some(0o600),
+        "the socket must be owner-only"
+    );
     drop(_listener);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -278,15 +299,15 @@ fn socket_request_over_the_protocol_limit_is_rejected_without_queueing() {
     assert!(client.write_all(&vec![b'x'; MAX_REQUEST_BYTES + 1]).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
     assert!(matches!(handler.join(), Ok(Err(_))));
-    assert!(receiver.try_recv().is_err(), "an oversized request queues nothing");
+    assert!(
+        receiver.try_recv().is_err(),
+        "an oversized request queues nothing"
+    );
 }
 
 #[test]
 fn bind_listener_replaces_a_stale_socket_path() {
-    let dir = std::env::temp_dir().join(format!(
-        "occluview-stale-socket-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("occluview-stale-socket-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     assert!(std::fs::create_dir_all(&dir).is_ok());
     let path = dir.join(SOCKET_NAME);
@@ -363,6 +384,9 @@ fn legacy_socket_request_is_queued_without_an_ack() {
     );
     let mut response = Vec::new();
     assert!(client.read_to_end(&mut response).is_ok());
-    assert!(response.is_empty(), "a legacy request gets no acknowledgment");
+    assert!(
+        response.is_empty(),
+        "a legacy request gets no acknowledgment"
+    );
     assert!(matches!(handler.join(), Ok(Ok(true))));
 }

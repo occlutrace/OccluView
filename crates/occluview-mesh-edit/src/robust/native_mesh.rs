@@ -70,7 +70,9 @@ pub(super) fn manifold_from_closed_shell(
 pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {
-        return Err(kernel_error("native CSG returned malformed vertex properties"));
+        return Err(kernel_error(
+            "native CSG returned malformed vertex properties",
+        ));
     }
     let mut positions = Vec::with_capacity(properties.len() / property_count);
     for row in properties.chunks_exact(property_count) {

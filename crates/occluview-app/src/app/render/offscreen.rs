@@ -6,9 +6,9 @@ use glam::Vec3;
 
 use occluview_core::{Aabb, Scene};
 use occluview_render::{
-    ClipPlane, PreparedScene, PreparedSceneClipRequest, PreparedSceneTopology,
-    PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline, Renderer,
-    ThumbnailSpec, ViewportSpec, cut_view_camera_focused_with_up,
+    cut_view_camera_focused_with_up, ClipPlane, PreparedScene, PreparedSceneClipRequest,
+    PreparedSceneTopology, PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline,
+    Renderer, ThumbnailSpec, ViewportSpec,
 };
 
 use crate::app::align::layer_of;
@@ -169,7 +169,10 @@ impl SceneContext<'_> {
             .store_slice(ctx, color_image, slice_cam);
     }
 
-    #[expect(clippy::too_many_arguments, reason = "a section frame passes the scene, bounds, plane, focus, half extent and basis")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a section frame passes the scene, bounds, plane, focus, half extent and basis"
+    )]
     fn render_section_pixels(
         &mut self,
         scene: &Scene,
@@ -272,15 +275,13 @@ impl SceneContext<'_> {
     }
 
     /// Bridge-split clip plane while that tool is active (disabled without a frame), else Cut View's.
-    pub(in crate::app) fn active_viewport_clip_plane(
-        &self,
-        bbox: Aabb,
-    ) -> ClipPlane {
+    pub(in crate::app) fn active_viewport_clip_plane(&self, bbox: Aabb) -> ClipPlane {
         if self.tools.bridge_split_active() {
-            return self.tools.bridge_split_section.frame().map_or_else(
-                ClipPlane::disabled,
-                |frame| frame.clip_plane(),
-            );
+            return self
+                .tools
+                .bridge_split_section
+                .frame()
+                .map_or_else(ClipPlane::disabled, |frame| frame.clip_plane());
         }
         self.tools.cut_view.viewport_clip_plane(bbox)
     }

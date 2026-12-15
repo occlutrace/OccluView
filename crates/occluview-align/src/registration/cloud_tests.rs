@@ -149,7 +149,9 @@ fn surface_distance_accepts_hits_on_the_radius_and_beside_limits() {
     assert!(cloud
         .surface_distance(DVec3::new(0., 0., 0.5 + 1e-9), 0.5)
         .is_none());
-    assert!(cloud.surface_distance(DVec3::new(1.5, 0., 0.), 2.).is_some());
+    assert!(cloud
+        .surface_distance(DVec3::new(1.5, 0., 0.), 2.)
+        .is_some());
     assert!(cloud
         .surface_distance(DVec3::new(1.5 + 1e-9, 0., 0.), 2.)
         .is_none());
@@ -253,16 +255,8 @@ fn an_authored_normal_replaces_the_winding_normal() {
 #[test]
 fn a_zero_area_or_non_finite_triangle_adds_nothing() {
     let mut gather = CloudBuilder::new(1.);
-    gather.add_triangle([
-        DVec3::ZERO,
-        DVec3::X,
-        DVec3::new(2., 0., 0.),
-    ]);
-    gather.add_triangle([
-        DVec3::ZERO,
-        DVec3::new(f64::NAN, 0., 0.),
-        DVec3::Y,
-    ]);
+    gather.add_triangle([DVec3::ZERO, DVec3::X, DVec3::new(2., 0., 0.)]);
+    gather.add_triangle([DVec3::ZERO, DVec3::new(f64::NAN, 0., 0.), DVec3::Y]);
     assert_eq!(gather.area(), 0.);
     assert!(gather.finish().points.is_empty());
 }

@@ -37,7 +37,8 @@ mod spanish;
 mod spanish_french;
 
 fn mentions_word(text: &str, word: &str) -> bool {
-    text.split(|c: char| !c.is_alphabetic()).any(|token| token == word)
+    text.split(|c: char| !c.is_alphabetic())
+        .any(|token| token == word)
 }
 
 fn assert_off_state_is_translated(tag: &'static str, translated: &str) {
@@ -122,10 +123,7 @@ fn english_and_german_contact_copy_avoid_physical_load_terms() {
             "help-hintline-contacts",
             "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
         ] {
-            let text = catalog
-                .text(id)
-                .expect("message is present")
-                .to_lowercase();
+            let text = catalog.text(id).expect("message is present").to_lowercase();
             for banned in ["load", "heavy", "belast"] {
                 assert!(!text.contains(banned), "{tag} {id}: {text}");
             }

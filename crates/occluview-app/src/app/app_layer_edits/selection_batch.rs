@@ -297,9 +297,7 @@ fn commit_selection_plan(
     let Some(focus_layer_id) = focus_layer_id else {
         return SelectionBatchOutcome::refused(SelectionBatchRefusal::Busy);
     };
-    if let Err(refusal) =
-        commit_planned_edits(scene, edit_mode, focus_layer_id, command, planned)
-    {
+    if let Err(refusal) = commit_planned_edits(scene, edit_mode, focus_layer_id, command, planned) {
         return SelectionBatchOutcome::refused(refusal);
     }
     SelectionBatchOutcome {
@@ -403,8 +401,7 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
             scene.meshes_mut()[index].mesh = Arc::new(remainder);
             scene.insert(
                 index + 1,
-                clone_layer_with_mesh(&source, extracted)
-                    .with_tint(next_layer_tint(source.tint)),
+                clone_layer_with_mesh(&source, extracted).with_tint(next_layer_tint(source.tint)),
             );
         }
         PlannedEdit::Separate {
@@ -418,8 +415,7 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
                 part_tint = next_layer_tint(part_tint);
                 scene.insert(
                     index + 1 + offset,
-                    clone_layer_with_mesh(&source, mesh)
-                        .with_tint(part_tint),
+                    clone_layer_with_mesh(&source, mesh).with_tint(part_tint),
                 );
             }
         }

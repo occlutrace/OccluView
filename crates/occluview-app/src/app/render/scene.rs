@@ -40,7 +40,11 @@ impl SceneContext<'_> {
             let response = root_ui.allocate_rect(viewport_rect, sense);
             // The callback paints this rect in the render pass; its GPU state is scene-local.
             let live_px = response.rect.size() * ctx.pixels_per_point();
-            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "the rounded viewport pixel extent is clamped to at least one")]
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "the rounded viewport pixel extent is clamped to at least one"
+            )]
             let live_viewport_px = [
                 live_px.x.round().max(1.0) as u32,
                 live_px.y.round().max(1.0) as u32,
@@ -110,17 +114,16 @@ impl SceneContext<'_> {
                 &self.ui.locale,
             );
             if self.document.scene.as_ref().is_some_and(|scene| {
-                scene.meshes().iter().any(|layer| layer.visible
-                    && layer.import_units().confidence == UnitConfidence::Ambiguous)
+                scene.meshes().iter().any(|layer| {
+                    layer.visible && layer.import_units().confidence == UnitConfidence::Ambiguous
+                })
             }) {
                 ui.painter().text(
                     response.rect.left_bottom() + egui::vec2(16.0, -52.0),
                     egui::Align2::LEFT_BOTTOM,
                     self.ui.locale.tr(message_id!("measure-units-unverified")),
                     egui::FontId::proportional(11.0),
-                    viewport_ink(
-                        self.persistence.settings.viewport_background.is_dark(),
-                    ),
+                    viewport_ink(self.persistence.settings.viewport_background.is_dark()),
                 );
             }
             if !self.axis_gizmo_is_hidden() {

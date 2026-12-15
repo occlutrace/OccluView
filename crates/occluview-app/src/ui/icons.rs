@@ -389,7 +389,10 @@ mod tests {
         let first = texture(&ctx, AppIcon::Globe, 19.0, color);
         let allocated = ctx.tex_manager().read().num_allocated();
         let second = texture(&ctx, AppIcon::Globe, 19.0, color);
-        assert!(first.id() == second.id(), "cache miss created a second texture");
+        assert!(
+            first.id() == second.id(),
+            "cache miss created a second texture"
+        );
         assert_eq!(
             ctx.tex_manager().read().num_allocated(),
             allocated,

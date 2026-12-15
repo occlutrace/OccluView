@@ -280,8 +280,7 @@ mod tests {
         ];
         let mut components = DisjointSet::new(4);
 
-        pair_edge_fan((0, 1), &uses, &positions, &mut components)
-            .expect("unique radial pairing");
+        pair_edge_fan((0, 1), &uses, &positions, &mut components).expect("unique radial pairing");
 
         assert_eq!(components.root(0), components.root(2));
         assert_eq!(components.root(1), components.root(3));

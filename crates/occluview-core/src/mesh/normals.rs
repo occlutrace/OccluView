@@ -1,8 +1,8 @@
 use glam::Vec3;
 use rayon::prelude::*;
 
-use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 use occluview_geometry::coincident_position_key as position_key;
+use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 
 use super::Vertex;
 

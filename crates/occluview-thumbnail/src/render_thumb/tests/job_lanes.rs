@@ -12,7 +12,7 @@ use occluview_formats::{FormatError, FormatKind};
 use occluview_render::ThumbnailSpec;
 
 use crate::render_thumb::preflight::{
-    FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,
+    prepare_file_thumbnail_render, FileThumbnailPreflightError, StreamThumbnailPreflightError,
 };
 
 use super::*;
@@ -153,9 +153,8 @@ fn stream_thumbnail_format_preflight_runs_before_worker_startup() {
         Err(StreamThumbnailPreflightError::Format(_))
     ));
 
-    let plan =
-        prepare_stream_thumbnail_render(Some("obj"), fixtures::triangle_obj())
-            .expect("supported OBJ bytes should infer before worker startup");
+    let plan = prepare_stream_thumbnail_render(Some("obj"), fixtures::triangle_obj())
+        .expect("supported OBJ bytes should infer before worker startup");
     assert_eq!(plan.kind, FormatKind::Obj);
 }
 
@@ -241,7 +240,10 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
 #[test]
 fn a_finished_inflight_leader_releases_its_key_for_the_next_request() {
     let key = ThumbnailRequestKey::Stream {
-        cache_key: cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"),
+        cache_key: cache::ThumbnailStreamCacheKey::new(
+            FormatKind::Obj,
+            b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+        ),
         size_px: 97,
         background: [0; 4],
     };
@@ -340,10 +342,7 @@ fn opened_file_size_recheck_rejects_a_stale_under_cap_preflight() {
     drop(file);
 
     assert!(old_preflight.byte_len < MAX_THUMBNAIL_FILE_BYTES as u64);
-    match read_opened_file_bytes_with_limit(
-        &path,
-        MAX_THUMBNAIL_FILE_BYTES as u64,
-    ) {
+    match read_opened_file_bytes_with_limit(&path, MAX_THUMBNAIL_FILE_BYTES as u64) {
         Err(FormatError::TooLarge { bytes, limit }) => {
             assert_eq!(bytes, MAX_THUMBNAIL_FILE_BYTES as u64 + 1);
             assert_eq!(limit, MAX_THUMBNAIL_FILE_BYTES as u64);

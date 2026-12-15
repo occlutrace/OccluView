@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use glam::Vec3;
-use occluview_core::{Scene, SceneMesh, ScenePickHit};
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
+use occluview_core::{Scene, SceneMesh, ScenePickHit};
 
 use super::*;
 
@@ -164,11 +164,7 @@ fn sync_after_transfer_keeps_undo_history_for_a_removed_layer() {
 
     scene.remove(first_index);
     controller.sync_after_transfer(&scene);
-    assert_eq!(
-        controller.undo_len(),
-        1,
-        "a transfer owns the journal head"
-    );
+    assert_eq!(controller.undo_len(), 1, "a transfer owns the journal head");
     assert_eq!(controller.selected_layer_id(), None);
 
     controller.sync_to_scene(&scene);

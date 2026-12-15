@@ -1,12 +1,12 @@
 use glam::DVec3;
 
 use super::{closed_cube, request};
+use crate::bridge_split::cap::cap_open_part;
+use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::bridge_split::rims::{
     build_closed_cut_loops, build_closed_cut_loops_with_provenance, build_cut_loops,
     build_cut_loops_with_provenance,
 };
-use crate::bridge_split::cap::cap_open_part;
-use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{
     split_bridge, BridgeSplitError, EditVertex, MeshEditBuffers, MeshEditError, MeshTopology,
 };
@@ -124,9 +124,8 @@ fn collapsed_cut_edge_is_skipped_by_the_surface_walker() {
         indices: Vec::new(),
         topology: MeshTopology::TriangleMesh,
     };
-    let loops =
-        build_closed_cut_loops(&mesh, &[[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]])
-            .expect("the remaining cut cycle is recovered");
+    let loops = build_closed_cut_loops(&mesh, &[[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]])
+        .expect("the remaining cut cycle is recovered");
 
     assert_eq!(loops.len(), 1);
     let mut vertices = loops[0].clone();

@@ -220,7 +220,10 @@ pub(super) fn spawn_disk_fallback_listener(
                 delivered = true;
                 if let Some(native_delivery) = queued.native_delivery {
                     if let Err(error) = finish_native_delivery(&native_delivery) {
-                        tracing::warn!(?error, "single-instance native request acknowledgement failed");
+                        tracing::warn!(
+                            ?error,
+                            "single-instance native request acknowledgement failed"
+                        );
                     }
                 }
             }
@@ -369,15 +372,16 @@ fn cleanup_orphaned_native_files(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
-    let mut entries = entries.filter_map(std::result::Result::ok).collect::<Vec<_>>();
+    let mut entries = entries
+        .filter_map(std::result::Result::ok)
+        .collect::<Vec<_>>();
     entries.sort_by_key(|entry| entry.path());
     if entries.is_empty() {
         return;
     }
-    let start = NEXT_ORPHAN_SCAN_START.fetch_add(
-        MAX_ORPHAN_FILES_SCANNED_PER_POLL as u64,
-        Ordering::Relaxed,
-    ) as usize
+    let start = NEXT_ORPHAN_SCAN_START
+        .fetch_add(MAX_ORPHAN_FILES_SCANNED_PER_POLL as u64, Ordering::Relaxed)
+        as usize
         % entries.len();
     let scan_count = entries.len().min(MAX_ORPHAN_FILES_SCANNED_PER_POLL);
     let now = SystemTime::now();

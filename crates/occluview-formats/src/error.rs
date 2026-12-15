@@ -7,10 +7,7 @@ use thiserror::Error;
 pub enum FormatError {
     /// File does not begin with the bytes the format requires.
     #[error("not a {format} file: bad signature at offset {offset}")]
-    BadSignature {
-        format: &'static str,
-        offset: usize,
-    },
+    BadSignature { format: &'static str, offset: usize },
 
     /// File ends before the length its contents require.
     #[error("truncated {format} file: expected {expected} bytes, got {got}")]
@@ -30,32 +27,21 @@ pub enum FormatError {
 
     /// Archive entry path escapes the archive root.
     #[error("unsafe path in {format}: {path} attempts directory traversal")]
-    UnsafePath {
-        format: &'static str,
-        path: String,
-    },
+    UnsafePath { format: &'static str, path: String },
 
     /// File exceeds the byte limit this build reads.
     #[error("file is {bytes} bytes, larger than the {limit} byte limit this build reads")]
-    TooLarge {
-        bytes: u64,
-        limit: u64,
-    },
+    TooLarge { bytes: u64, limit: u64 },
 
     /// Estimated import memory exceeds the scene budget.
     #[error(
         "import needs an estimated {estimated_bytes} bytes, above the {limit} byte memory limit"
     )]
-    MemoryBudgetExceeded {
-        estimated_bytes: u64,
-        limit: u64,
-    },
+    MemoryBudgetExceeded { estimated_bytes: u64, limit: u64 },
 
     /// No reader matches the file extension.
     #[error("unsupported format (extension={extension:?})")]
-    Unsupported {
-        extension: String,
-    },
+    Unsupported { extension: String },
 
     /// Format was recognized but this build does not read it.
     #[error("{format} was recognized but not read: {reason}")]

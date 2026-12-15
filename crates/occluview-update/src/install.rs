@@ -97,9 +97,8 @@ pub(super) fn windows_installer_command(
     installer: &Path,
 ) -> Result<std::process::Command, UpdateError> {
     let system_root = std::env::var_os("SystemRoot").ok_or(UpdateError::Unsupported)?;
-    let mut command = std::process::Command::new(
-        Path::new(&system_root).join("System32").join("msiexec.exe"),
-    );
+    let mut command =
+        std::process::Command::new(Path::new(&system_root).join("System32").join("msiexec.exe"));
     command.arg("/i").arg(installer);
     Ok(command)
 }

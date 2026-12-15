@@ -156,7 +156,10 @@ pub(in crate::align) const LEGEND_STEPS: usize = 64;
 
 /// Value in millimetres at `step` of `steps` along the legend bar; `steps` below 2 are read as 2.
 pub(in crate::align) fn legend_value_mm(
-    step: usize, steps: usize, mode: RampMode, scale_mm: f64,
+    step: usize,
+    steps: usize,
+    mode: RampMode,
+    scale_mm: f64,
 ) -> f64 {
     #[expect(
         clippy::cast_precision_loss,
@@ -187,11 +190,7 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
 }
 
 /// Color of one legend step; a non-positive scale maps to the unbounded stops.
-fn legend_color_at(
-    step: usize,
-    steps: usize,
-    ramp: &RampSettings,
-) -> [u8; 4] {
+fn legend_color_at(step: usize, steps: usize, ramp: &RampSettings) -> [u8; 4] {
     if ramp.scale_mm <= 0.0 {
         let value = match ramp.mode {
             RampMode::Magnitude => {

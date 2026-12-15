@@ -142,46 +142,43 @@ fn probe(
     let mut values = vec![NO_CONTACT_MM; vertex_count];
     let reach = search_reach(search_radius_mm);
     let gap_gate = gap_gate(search_radius_mm);
-    values
-        .par_iter_mut()
-        .enumerate()
-        .for_each_init(
-            || {
-                let control = index
-                    .query_control()
-                    .cloned()
-                    .unwrap_or_else(GeometryControl::unlimited);
-                SurfaceQueryScratch::new(&control).ok()
-            },
-            |scratch, (vertex, slot)| {
-                if vertex % CANCEL_CHECK_STRIDE == 0 && cancel.is_cancelled() {
-                    return;
+    values.par_iter_mut().enumerate().for_each_init(
+        || {
+            let control = index
+                .query_control()
+                .cloned()
+                .unwrap_or_else(GeometryControl::unlimited);
+            SurfaceQueryScratch::new(&control).ok()
+        },
+        |scratch, (vertex, slot)| {
+            if vertex % CANCEL_CHECK_STRIDE == 0 && cancel.is_cancelled() {
+                return;
+            }
+            let offset = vertex * 3;
+            let (Some(x), Some(y), Some(z)) = (
+                positions.get(offset),
+                positions.get(offset + 1),
+                positions.get(offset + 2),
+            ) else {
+                return;
+            };
+            let point = DVec3::new(f64::from(*x), f64::from(*y), f64::from(*z));
+            if !point.is_finite() {
+                return;
+            }
+            let hit = if let Some(scratch) = scratch {
+                match index.nearest_with_scratch(point, reach, scratch) {
+                    QueryOutcome::Complete(hit) => hit,
+                    QueryOutcome::Interrupted { .. } => None,
                 }
-                let offset = vertex * 3;
-                let (Some(x), Some(y), Some(z)) = (
-                    positions.get(offset),
-                    positions.get(offset + 1),
-                    positions.get(offset + 2),
-                ) else {
-                    return;
-                };
-                let point = DVec3::new(f64::from(*x), f64::from(*y), f64::from(*z));
-                if !point.is_finite() {
-                    return;
-                }
-                let hit = if let Some(scratch) = scratch {
-                    match index.nearest_with_scratch(point, reach, scratch) {
-                        QueryOutcome::Complete(hit) => hit,
-                        QueryOutcome::Interrupted { .. } => None,
-                    }
-                } else {
-                    index.nearest(point, reach)
-                };
-                if let Some(hit) = hit {
-                    *slot = classify(point - hit.point, hit.normal, gap_gate);
-                }
-            },
-        );
+            } else {
+                index.nearest(point, reach)
+            };
+            if let Some(hit) = hit {
+                *slot = classify(point - hit.point, hit.normal, gap_gate);
+            }
+        },
+    );
     values
 }
 

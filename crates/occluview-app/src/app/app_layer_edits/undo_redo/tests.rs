@@ -6,8 +6,8 @@ use glam::Vec3;
 use occluview_core::test_support::two_triangle_mesh;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, UnitConfidence, UnitInterpretation, Vertex};
 
-use crate::app::OccluViewApp;
 use crate::app::app_layer_edits::apply_layer_context_action_with_status;
+use crate::app::OccluViewApp;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 
 use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
@@ -109,9 +109,7 @@ fn layer_edit_redo_installs_the_undone_mesh_and_marks_the_layer_unsaved() {
         layer_id,
         action: LayerContextAction::InvertNormals,
     };
-    let Ok((apply, _)) =
-        apply_layer_mesh_edit(&mut scene, request, None)
-    else {
+    let Ok((apply, _)) = apply_layer_mesh_edit(&mut scene, request, None) else {
         panic!("inverting normals succeeds");
     };
     assert!(apply.scene_changed);
@@ -246,11 +244,11 @@ fn apply_layer_undo_with_status_ignores_non_undo_requests() {
         panic!("active scene");
     };
     context.document.scene = Some(Arc::new(scene.clone()));
-    let Some(token) = context
-        .document
-        .edit_mode
-        .begin_scene_edit(&scene, layer_id, EditModeCommand::InvertNormals)
-    else {
+    let Some(token) = context.document.edit_mode.begin_scene_edit(
+        &scene,
+        layer_id,
+        EditModeCommand::InvertNormals,
+    ) else {
         panic!("the scene edit starts");
     };
     let _ = context
@@ -265,7 +263,10 @@ fn apply_layer_undo_with_status_ignores_non_undo_requests() {
 
     let apply = apply_layer_undo_with_status(&mut context, &mut scene, &[], request);
 
-    assert!(!apply.scene_changed, "a non-undo request must not rewrite the scene");
+    assert!(
+        !apply.scene_changed,
+        "a non-undo request must not rewrite the scene"
+    );
     assert_eq!(context.document.edit_mode.undo_layer_id(), Some(layer_id));
     assert!(context.scene_ui.status_message.is_none());
 }
@@ -283,11 +284,11 @@ fn undo_after_a_layer_is_added_reports_unavailable_status() {
         panic!("active scene");
     };
     context.document.scene = Some(Arc::new(scene.clone()));
-    let Some(token) = context
-        .document
-        .edit_mode
-        .begin_scene_edit(&scene, layer_id, EditModeCommand::InvertNormals)
-    else {
+    let Some(token) = context.document.edit_mode.begin_scene_edit(
+        &scene,
+        layer_id,
+        EditModeCommand::InvertNormals,
+    ) else {
         panic!("the scene edit starts");
     };
     let _ = context

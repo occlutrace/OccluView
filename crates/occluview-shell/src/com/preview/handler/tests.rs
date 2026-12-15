@@ -1,7 +1,7 @@
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::rc::Rc;
 
-use windows::core::{w, ComObject, GUID, HRESULT, IUnknown, Interface, PCWSTR, PWSTR, Ref};
+use windows::core::{w, ComObject, IUnknown, Interface, Ref, GUID, HRESULT, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, E_FAIL, E_POINTER};
 use windows::Win32::System::Com::{
     CoInitializeEx, CoTaskMemAlloc, CoUninitialize, IBindCtx, IClassFactory,
@@ -14,7 +14,7 @@ use windows::Win32::UI::Shell::{
     IPreviewHandler, IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
 };
 
-use crate::com::{ThumbnailProvider, e_notimpl};
+use crate::com::{e_notimpl, ThumbnailProvider};
 
 use super::*;
 
@@ -95,21 +95,11 @@ impl IShellItem_Impl for NullNameItem_Impl {
 struct OversizeStream;
 
 impl ISequentialStream_Impl for OversizeStream_Impl {
-    fn Read(
-        &self,
-        _pv: *mut std::ffi::c_void,
-        _cb: u32,
-        _pcbread: *mut u32,
-    ) -> HRESULT {
+    fn Read(&self, _pv: *mut std::ffi::c_void, _cb: u32, _pcbread: *mut u32) -> HRESULT {
         e_notimpl().code()
     }
 
-    fn Write(
-        &self,
-        _pv: *const std::ffi::c_void,
-        _cb: u32,
-        _pcbwritten: *mut u32,
-    ) -> HRESULT {
+    fn Write(&self, _pv: *const std::ffi::c_void, _cb: u32, _pcbwritten: *mut u32) -> HRESULT {
         e_notimpl().code()
     }
 }
@@ -272,8 +262,8 @@ fn item_initialization_preserves_unpaired_filename_code_units() {
     std::fs::write(&path, b"v 0 0 0\n").expect("filename with an unpaired surrogate");
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: the path is NUL-terminated and valid for this call.
-    let item: IShellItem = unsafe { SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None) }
-        .expect("shell item");
+    let item: IShellItem =
+        unsafe { SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None) }.expect("shell item");
     let preview_object = ComObject::new(PreviewHandler::new());
     let preview: IInitializeWithItem = preview_object.to_interface();
     let thumbnail: IInitializeWithItem = ThumbnailProvider::new().into();
@@ -367,22 +357,14 @@ fn get_site_without_a_site_nulls_the_out_pointer() {
     let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
     // SAFETY: the site interface stays live and each `out` slot is writable.
     let hr = unsafe {
-        (Interface::vtable(&site).GetSite)(
-            Interface::as_raw(&site),
-            &IUnknown::IID,
-            &mut out,
-        )
+        (Interface::vtable(&site).GetSite)(Interface::as_raw(&site), &IUnknown::IID, &mut out)
     };
     assert_eq!(hr, E_FAIL);
     assert!(out.is_null());
 
     let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
     let hr = unsafe {
-        (Interface::vtable(&site).GetSite)(
-            Interface::as_raw(&site),
-            std::ptr::null(),
-            &mut out,
-        )
+        (Interface::vtable(&site).GetSite)(Interface::as_raw(&site), std::ptr::null(), &mut out)
     };
     assert_eq!(hr, E_POINTER);
     assert!(out.is_null());
@@ -391,7 +373,9 @@ fn get_site_without_a_site_nulls_the_out_pointer() {
 #[test]
 fn set_window_keeps_the_previous_parent_when_reparenting_fails() {
     let handler = ComObject::new(PreviewHandler::new());
-    handler.preview_hwnd.set(windows::Win32::Foundation::HWND(2));
+    handler
+        .preview_hwnd
+        .set(windows::Win32::Foundation::HWND(2));
     let preview: IPreviewHandler = handler.to_interface();
     let result = unsafe {
         preview.SetWindow(
@@ -429,10 +413,7 @@ fn extreme_pane_rectangle_is_clamped_to_i32_window_dimensions() {
         right: i32::MAX,
         bottom: i32::MAX,
     };
-    assert_eq!(
-        handler.preview_size(),
-        (i32::MAX as u32, i32::MAX as u32)
-    );
+    assert_eq!(handler.preview_size(), (i32::MAX as u32, i32::MAX as u32));
 }
 
 #[test]

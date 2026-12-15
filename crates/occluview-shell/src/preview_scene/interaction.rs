@@ -44,8 +44,7 @@ impl PreviewSceneState {
         }
         let radius = (0.5 * bbox.size().length()).max(1.0);
         let half_fov = 0.5 * self.camera.fovy;
-        let orthographic_height =
-            (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
+        let orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
         let distance = if half_fov > 1e-5 {
             radius / half_fov.tan() / BBOX_FRAME_FILL
         } else {

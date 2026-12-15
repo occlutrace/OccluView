@@ -1,4 +1,7 @@
-#![expect(clippy::float_cmp, reason = "Tests compare exact binary values on purpose.")]
+#![expect(
+    clippy::float_cmp,
+    reason = "Tests compare exact binary values on purpose."
+)]
 
 use eframe::egui;
 use glam::{Affine3A, Quat, Vec3};
@@ -171,8 +174,25 @@ fn local_brush_ray_step_rejects_non_finite_or_degenerate_input() {
         })
     };
 
-    assert!(step(Camera { near: f32::NAN, ..camera }, 0.75, 0.35).is_none());
-    assert!(step(Camera { near: 5.0, far: 1.0, ..camera }, 0.75, 0.35).is_none());
+    assert!(step(
+        Camera {
+            near: f32::NAN,
+            ..camera
+        },
+        0.75,
+        0.35
+    )
+    .is_none());
+    assert!(step(
+        Camera {
+            near: 5.0,
+            far: 1.0,
+            ..camera
+        },
+        0.75,
+        0.35
+    )
+    .is_none());
     assert!(step(camera, 0.0, 0.35).is_none());
     assert!(step(camera, f32::NAN, 0.35).is_none());
     assert!(step(camera, f32::INFINITY, 0.35).is_none());

@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 #[cfg(feature = "diagnostic-logs")]
 use std::time::Instant;
-use windows::core::{implement, Interface, Ref, BOOL, GUID, IUnknown, PCWSTR};
+use windows::core::{implement, IUnknown, Interface, Ref, BOOL, GUID, PCWSTR};
 use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
 use windows::Win32::Graphics::Gdi::HBITMAP;
 use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl, IStream};
@@ -30,13 +30,13 @@ use occluview_thumbnail::stream_read::StreamRead;
 
 use super::dib::pixels_to_hbitmap;
 use super::{
-    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, com_entry, e_fail, e_pointer, path_extension, stream,
+    com_entry, e_fail, e_pointer, path_extension, stream, ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE,
 };
 use crate::deferred_source::{DeferredSource, SourceToken};
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
-    Adapter, Component, ErrorClass, Outcome, Stage, elapsed_ms_since, prepare_writer, record_event,
-    record_shell_failure,
+    elapsed_ms_since, prepare_writer, record_event, record_shell_failure, Adapter, Component,
+    ErrorClass, Outcome, Stage,
 };
 
 /// COM thumbnail provider for one shell request; not agile.

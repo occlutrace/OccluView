@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use glam::DVec3;
 
-use crate::surface::control::GeometryStop;
 use super::SurfaceIndex;
+use crate::surface::control::GeometryStop;
 
 /// Triangle centroid with unit normal and component index.
 #[derive(Clone, Copy, Debug)]

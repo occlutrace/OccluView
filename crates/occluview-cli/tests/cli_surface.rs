@@ -191,7 +191,10 @@ fn an_unknown_subcommand_fails_and_explains_itself_on_stderr() {
 #[test]
 fn a_flag_where_the_file_belongs_fails_instead_of_rendering() {
     let directory = tempfile::tempdir().expect("temporary directory");
-    let output = run(directory.path(), &["thumbnail", "-o", "out.png", "scan.stl"]);
+    let output = run(
+        directory.path(),
+        &["thumbnail", "-o", "out.png", "scan.stl"],
+    );
 
     assert_eq!(output.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -265,7 +268,14 @@ fn close_holes_writes_the_repaired_mesh_and_prints_the_aligned_report() {
 
     let output = run(
         directory.path(),
-        &["close-holes", "tetra.obj", "-o", "repaired.stl", "--limit-mm", "5"],
+        &[
+            "close-holes",
+            "tetra.obj",
+            "-o",
+            "repaired.stl",
+            "--limit-mm",
+            "5",
+        ],
     );
 
     assert!(
@@ -286,7 +296,10 @@ fn close_holes_report_values_start_in_one_column() {
     std::fs::write(directory.path().join("tetra.obj"), tetrahedron_obj())
         .expect("write OBJ fixture");
 
-    let output = run(directory.path(), &["close-holes", "tetra.obj", "-o", "repaired.stl"]);
+    let output = run(
+        directory.path(),
+        &["close-holes", "tetra.obj", "-o", "repaired.stl"],
+    );
 
     assert!(
         output.status.success(),
@@ -327,8 +340,7 @@ fn info_reports_an_empty_mesh_without_infinite_bounds() {
 #[test]
 fn info_labels_glb_boxes_as_source_units() {
     let directory = tempfile::tempdir().expect("temporary directory");
-    std::fs::write(directory.path().join("unit.glb"), unit_triangle_glb())
-        .expect("GLB fixture");
+    std::fs::write(directory.path().join("unit.glb"), unit_triangle_glb()).expect("GLB fixture");
 
     let output = run(directory.path(), &["info", "unit.glb"]);
     assert!(

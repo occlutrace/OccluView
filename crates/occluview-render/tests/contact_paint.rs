@@ -11,8 +11,9 @@ use glam::Vec3;
 use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{
-    ContactFieldTexels, ContactPaintSource, FIELD_FAR_SENTINEL_MM, GpuCamera, GpuMeshUniform, Offscreen,
-    PreparedScene, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, ViewportSpec,
+    ContactFieldTexels, ContactPaintSource, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene,
+    PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, ViewportSpec,
+    FIELD_FAR_SENTINEL_MM,
 };
 
 use common::{test_render_deadline, DARK_TEST_BACKGROUND, SIZE};
@@ -337,7 +338,10 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
                 uniform: contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
                 visible: true,
                 wireframe: false,
-                contact: Some(ContactPaintSource::new(packed_field(&[FIELD_FAR_SENTINEL_MM; 4]), 2)),
+                contact: Some(ContactPaintSource::new(
+                    packed_field(&[FIELD_FAR_SENTINEL_MM; 4]),
+                    2
+                )),
             }],
         ),
         "a new field revision reconciles onto the same topology"

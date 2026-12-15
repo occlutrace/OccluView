@@ -6,7 +6,7 @@ use glam::DVec3;
 
 use occluview_align::{MaskEdit, Rigid, EXCLUDED, INCLUDED};
 
-use super::{AlignSide, AutomaticKeep, MaskCommand, MarkedMesh, MaskIdentity, Markings};
+use super::{AlignSide, AutomaticKeep, MarkedMesh, Markings, MaskCommand, MaskIdentity};
 
 const SUBJECT: u64 = 7;
 
@@ -99,29 +99,33 @@ fn fit_everywhere_leaves_nothing_marked_and_fit_nowhere_leaves_everything() {
     let handle = mesh(&positions);
     let mut markings = Markings::default();
 
-    let nowhere = markings.apply_command(
-        AlignSide::Moving,
-        MaskCommand::FitNowhere,
-        &handle,
-        &AutomaticKeep {
-            centres: &[],
-            radius_mm: 0.0,
-        },
-    ).expect("fit nowhere returns an outcome");
+    let nowhere = markings
+        .apply_command(
+            AlignSide::Moving,
+            MaskCommand::FitNowhere,
+            &handle,
+            &AutomaticKeep {
+                centres: &[],
+                radius_mm: 0.0,
+            },
+        )
+        .expect("fit nowhere returns an outcome");
     let all = markings
         .mask_for(AlignSide::Moving, handle.identity())
         .expect("fit nowhere makes a mask");
     assert!(all.iter().all(|slot| *slot == EXCLUDED));
 
-    let everywhere = markings.apply_command(
-        AlignSide::Moving,
-        MaskCommand::FitEverywhere,
-        &handle,
-        &AutomaticKeep {
-            centres: &[],
-            radius_mm: 0.0,
-        },
-    ).expect("fit everywhere returns an outcome");
+    let everywhere = markings
+        .apply_command(
+            AlignSide::Moving,
+            MaskCommand::FitEverywhere,
+            &handle,
+            &AutomaticKeep {
+                centres: &[],
+                radius_mm: 0.0,
+            },
+        )
+        .expect("fit everywhere returns an outcome");
     let none = markings
         .mask_for(AlignSide::Moving, handle.identity())
         .expect("fit everywhere keeps the mask, emptied");
@@ -163,15 +167,17 @@ fn mark_automatic_keeps_the_discs_and_marks_out_the_rest() {
     let handle = mesh(&positions);
     let mut markings = Markings::default();
 
-    let outcome = markings.apply_command(
-        AlignSide::Moving,
-        MaskCommand::MarkAutomatic,
-        &handle,
-        &AutomaticKeep {
-            centres: &[DVec3::ZERO],
-            radius_mm: 3.0,
-        },
-    ).expect("mark automatic returns an outcome");
+    let outcome = markings
+        .apply_command(
+            AlignSide::Moving,
+            MaskCommand::MarkAutomatic,
+            &handle,
+            &AutomaticKeep {
+                centres: &[DVec3::ZERO],
+                radius_mm: 3.0,
+            },
+        )
+        .expect("mark automatic returns an outcome");
 
     assert!(
         !marked(&markings, AlignSide::Moving, 24 * 24, 12 * 24 + 12),
@@ -375,7 +381,9 @@ fn clearing_drops_the_markings_on_both_scans_together() {
     assert!(markings
         .mask_for(AlignSide::Moving, handle.identity())
         .is_none());
-    assert!(markings.mask_for(AlignSide::Fixed, handle.identity()).is_none());
+    assert!(markings
+        .mask_for(AlignSide::Fixed, handle.identity())
+        .is_none());
     assert!(!markings.has_any_mask());
 }
 
@@ -549,7 +557,9 @@ fn a_missed_dab_on_a_clean_side_leaves_no_mask() {
     );
     assert_eq!(changed, 0);
     assert!(
-        markings.mask_for(AlignSide::Moving, handle.identity()).is_none(),
+        markings
+            .mask_for(AlignSide::Moving, handle.identity())
+            .is_none(),
         "a dab that touched no vertex installed a mask"
     );
     assert!(!markings.has_any_mask());
@@ -577,7 +587,9 @@ fn a_whole_mesh_command_on_an_empty_mesh_is_refused() {
         outcome.is_none(),
         "a whole-mesh command on a mesh with no vertices returned an outcome"
     );
-    assert!(markings.mask_for(AlignSide::Moving, handle.identity()).is_none());
+    assert!(markings
+        .mask_for(AlignSide::Moving, handle.identity())
+        .is_none());
     assert_eq!(markings.revision(), before);
 }
 

@@ -243,7 +243,9 @@ fn restoring_an_update_under_a_busy_publication_boundary_falls_back_to_full_sync
         full_sync: false,
     });
     drop(held);
-    let update = worker.take_update().expect("the fallback update must drain");
+    let update = worker
+        .take_update()
+        .expect("the fallback update must drain");
     assert!(update.full_sync);
 }
 

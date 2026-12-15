@@ -9,8 +9,8 @@ use windows::Win32::System::Registry::{
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppDataLow, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
 
 use super::{
-    Adapter, Component, ErrorClass, Event, EventInput, Outcome, ProcessContext, Stage,
-    append_diagnostic_line, diagnostic_switch_enabled, error_class_for_shell_error,
+    append_diagnostic_line, diagnostic_switch_enabled, error_class_for_shell_error, Adapter,
+    Component, ErrorClass, Event, EventInput, Outcome, ProcessContext, Stage,
 };
 use crate::ShellError;
 

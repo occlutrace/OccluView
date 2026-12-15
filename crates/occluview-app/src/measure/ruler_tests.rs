@@ -1,4 +1,7 @@
-#![expect(clippy::float_cmp, reason = "ruler fixtures assert exact lengths and line parameters")]
+#![expect(
+    clippy::float_cmp,
+    reason = "ruler fixtures assert exact lengths and line parameters"
+)]
 use glam::Vec3;
 
 use super::{foot_on_line, line_place_under_ray, resolve_rulers, Ruler, RulerEnd, RulerSegment};

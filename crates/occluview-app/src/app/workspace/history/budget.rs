@@ -91,10 +91,13 @@ impl MemoryLedger {
     fn add_memory(&mut self, id: Option<HistoryCommandId>, memory: MemoryContribution) {
         self.used_bytes = self.used_bytes.saturating_add(memory.exclusive_bytes);
         for (allocation, bytes) in &memory.shared_allocations {
-            let usage = self.allocations.entry(*allocation).or_insert(AllocationUse {
-                bytes: *bytes,
-                references: 0,
-            });
+            let usage = self
+                .allocations
+                .entry(*allocation)
+                .or_insert(AllocationUse {
+                    bytes: *bytes,
+                    references: 0,
+                });
             debug_assert_eq!(usage.bytes, *bytes);
             if usage.references == 0 {
                 self.used_bytes = self.used_bytes.saturating_add(usage.bytes);
@@ -127,8 +130,7 @@ impl MemoryLedger {
 
 fn mesh_allocation(layer: &SceneMesh) -> (SharedAllocation, usize) {
     let mesh_bytes = usize::try_from(layer.mesh.estimated_memory_bytes()).unwrap_or(usize::MAX);
-    let arc_inner_bytes = size_of::<Mesh>()
-        .saturating_add(size_of::<usize>().saturating_mul(2));
+    let arc_inner_bytes = size_of::<Mesh>().saturating_add(size_of::<usize>().saturating_mul(2));
     (
         SharedAllocation::Mesh(Arc::as_ptr(&layer.mesh) as usize),
         mesh_bytes.saturating_add(arc_inner_bytes),
@@ -159,7 +161,10 @@ fn scene_allocations(scene: &Scene, memory: &mut MemoryContribution) {
 impl MemoryContribution {
     /// Contribution holding only exclusive bytes and no shared allocations.
     pub(super) fn from_exclusive(bytes: usize) -> Self {
-        Self { exclusive_bytes: bytes, ..Self::default() }
+        Self {
+            exclusive_bytes: bytes,
+            ..Self::default()
+        }
     }
 
     /// Estimate for one layer snapshot: its `SceneMesh` value plus shared mesh and overlay allocations.
@@ -224,8 +229,7 @@ impl WorkspaceHistory {
             .saturating_add(self.pending.len())
             .saturating_add(add_count);
         let mut memory = MemoryLedger::for_history(self, true);
-        if count <= self.max_count
-            && memory.used_bytes.saturating_add(add_bytes) <= self.max_bytes
+        if count <= self.max_count && memory.used_bytes.saturating_add(add_bytes) <= self.max_bytes
         {
             return Some((Vec::new(), memory.used_bytes));
         }
@@ -241,9 +245,7 @@ impl WorkspaceHistory {
                 return Some((ordered_plan(planned), memory.used_bytes));
             }
             let Some(candidate) = candidates.find(|id| {
-                Some(*id) != exclude
-                    && !planned.contains(id)
-                    && self.entries.contains_key(id)
+                Some(*id) != exclude && !planned.contains(id) && self.entries.contains_key(id)
             }) else {
                 // A step over the soft target must never block an edit.
                 return Some((ordered_plan(planned), memory.used_bytes));
@@ -276,9 +278,7 @@ impl WorkspaceHistory {
     }
 
     /// Timelines for eviction planning, with pre-session redo branches re-inserted.
-    pub(super) fn eviction_timelines(
-        &self,
-    ) -> HashMap<Option<SceneKey>, SceneTimeline> {
+    pub(super) fn eviction_timelines(&self) -> HashMap<Option<SceneKey>, SceneTimeline> {
         let mut timelines = self.timelines.clone();
         for checkpoint in self
             .checkpoints

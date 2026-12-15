@@ -4,8 +4,8 @@ use glam::Vec3;
 
 use occluview_core::Camera;
 
-use crate::sculpt::tool::SculptToolKind;
 use super::test_support::{app_with_a_live_stroke, pump_sculpt_worker_until_idle};
+use crate::sculpt::tool::SculptToolKind;
 
 #[test]
 fn a_pointer_click_creates_one_undo_unit_across_discard_passes() {

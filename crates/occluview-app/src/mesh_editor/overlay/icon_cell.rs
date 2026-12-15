@@ -6,7 +6,10 @@ use crate::ui::accessibility::button;
 use crate::ui::icons::{paint, AppIcon};
 use crate::ui::theme::{self, RADIUS_CELL};
 
-#[expect(clippy::too_many_arguments, reason = "the cell needs its glyph, accessible label, tooltip, size and two flags")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the cell needs its glyph, accessible label, tooltip, size and two flags"
+)]
 pub(super) fn icon_button(
     ui: &mut Ui,
     size: Vec2,

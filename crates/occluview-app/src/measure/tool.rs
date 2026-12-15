@@ -4,9 +4,7 @@
 
 use glam::Vec3;
 
-use crate::measure::ruler::{
-    self, LinePlacement, Ruler, RulerEnd, RulerSegment,
-};
+use crate::measure::ruler::{self, LinePlacement, Ruler, RulerEnd, RulerSegment};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MeasureMode {
@@ -31,7 +29,10 @@ pub(crate) struct RulerAnchorRef {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum ThicknessReading {
     /// The inward ray crossed the opposite wall: the normal chord.
-    Wall { exit: Vec3, thickness_mm: f32 },
+    Wall {
+        exit: Vec3,
+        thickness_mm: f32,
+    },
     Open,
 }
 
@@ -123,12 +124,7 @@ impl MeasureTool {
         line_end(base, placement)?;
         let segments = self.ruler_segments();
         let base_segment = segments.get(base)?;
-        Some(ruler::onto_line(
-            from,
-            base_segment,
-            base,
-            placement,
-        ))
+        Some(ruler::onto_line(from, base_segment, base, placement))
     }
 
     /// Every completed ruler resolved to world endpoints, index-aligned with the stored rulers.

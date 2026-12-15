@@ -10,21 +10,21 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 #[cfg(test)]
 pub(super) use inflight::render_coalesced_thumbnail;
+pub(super) use inflight::render_coalesced_thumbnail_by;
 #[cfg(test)]
 pub(super) use inflight::render_coalesced_thumbnail_with_follower_notice;
-pub(super) use inflight::render_coalesced_thumbnail_by;
 #[cfg(test)]
 use job::run_thumbnail_job_within;
 pub(super) use job::{
-    ThumbnailJobOutcome, ThumbnailJobProgress, run_thumbnail_job_with_permit,
-    run_thumbnail_job_by_deadline,
+    run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit, ThumbnailJobOutcome,
+    ThumbnailJobProgress,
 };
-pub(super) use job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 #[cfg(test)]
 use job_gate::default_thumbnail_job_capacity;
+pub(super) use job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 pub(super) use renderer_pool::ThumbnailRendererPool;
 #[cfg(test)]
-use renderer_pool::{ThumbnailRendererLease, default_thumbnail_renderer_pool_size};
+use renderer_pool::{default_thumbnail_renderer_pool_size, ThumbnailRendererLease};
 
 /// Lock a thumbnail mutex, recovering a poisoned guard.
 fn lock_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

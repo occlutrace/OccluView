@@ -387,7 +387,11 @@ fn a_generation_bump_discards_in_flight_work() {
     }
     assert!(!worker.is_busy(), "the cancelled job must finish");
     assert!(
-        worker.completions.lock().expect("completion queue").is_empty(),
+        worker
+            .completions
+            .lock()
+            .expect("completion queue")
+            .is_empty(),
         "a bumped job must not publish a completion"
     );
     let _ = worker.submit(make_job(&worker, 2, -0.1));
@@ -422,38 +426,36 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     let (release_submit_tx, release_submit_rx) = mpsc::channel();
     let pause_after_dequeue = Arc::new(AtomicBool::new(true));
     let pause_after_registration = Arc::new(AtomicBool::new(true));
-    let worker = ContactWorker::spawn_with(
-        move |queue, completions, running, busy, failed| {
-            let pause_after_dequeue = Arc::clone(&pause_after_dequeue);
-            let pause_after_registration = Arc::clone(&pause_after_registration);
-            thread::Builder::new()
-                .name("occluview-contacts-handoff-test".into())
-                .spawn(move || {
-                    run_guarded(&failed, || {
-                        run_worker_with_hooks(
-                            &queue,
-                            &completions,
-                            &running,
-                            &busy,
-                            &failed,
-                            move || {
-                                if pause_after_dequeue.swap(false, Ordering::AcqRel) {
-                                    let _ = dequeued_tx.send(());
-                                    let _ = release_dequeue_rx.recv();
-                                }
-                            },
-                            move || {
-                                if pause_after_registration.swap(false, Ordering::AcqRel) {
-                                    let _ = registered_tx.send(());
-                                    let _ = release_execution_rx.recv();
-                                }
-                            },
-                        );
-                    });
-                    signal_waiters(&queue);
-                })
-        },
-    );
+    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
+        let pause_after_dequeue = Arc::clone(&pause_after_dequeue);
+        let pause_after_registration = Arc::clone(&pause_after_registration);
+        thread::Builder::new()
+            .name("occluview-contacts-handoff-test".into())
+            .spawn(move || {
+                run_guarded(&failed, || {
+                    run_worker_with_hooks(
+                        &queue,
+                        &completions,
+                        &running,
+                        &busy,
+                        &failed,
+                        move || {
+                            if pause_after_dequeue.swap(false, Ordering::AcqRel) {
+                                let _ = dequeued_tx.send(());
+                                let _ = release_dequeue_rx.recv();
+                            }
+                        },
+                        move || {
+                            if pause_after_registration.swap(false, Ordering::AcqRel) {
+                                let _ = registered_tx.send(());
+                                let _ = release_execution_rx.recv();
+                            }
+                        },
+                    );
+                });
+                signal_waiters(&queue);
+            })
+    });
 
     let first_request = worker.submit(make_job(&worker, 0, -0.1));
     let dequeue_seen = dequeued_rx.recv_timeout(Duration::from_secs(5));
@@ -490,7 +492,10 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
         (at_queue_lock, registered, second_request)
     });
 
-    assert!(dequeue_seen.is_ok(), "the worker must reach the handoff gate");
+    assert!(
+        dequeue_seen.is_ok(),
+        "the worker must reach the handoff gate"
+    );
     assert!(
         queue_held_at_handoff,
         "dequeue and token publication must exclude concurrent queue mutation"
@@ -507,7 +512,10 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
         second_request.expect("queued"),
         "a superseding submission must receive a fresh request identity"
     );
-    assert!(cancelled, "the submitter must cancel the registered active job");
+    assert!(
+        cancelled,
+        "the submitter must cancel the registered active job"
+    );
 }
 
 #[test]
@@ -520,7 +528,10 @@ fn the_worker_reports_itself_busy() {
         Ok(()),
         "the job must reach its execution gate"
     );
-    assert!(worker.is_busy(), "a registered running job makes the worker busy");
+    assert!(
+        worker.is_busy(),
+        "a registered running job makes the worker busy"
+    );
     assert!(release_tx.send(()).is_ok());
     let _ = wait_for_completion(&worker, Duration::from_secs(20));
 }

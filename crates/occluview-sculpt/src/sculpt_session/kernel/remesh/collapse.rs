@@ -53,7 +53,10 @@ struct CollapseEdge {
 
 impl SculptSession {
     /// Collapse a short welded edge; a boundary survivor stays pinned.
-    #[expect(clippy::too_many_arguments, reason = "the edge, stage limits and journal are separate inputs")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the edge, stage limits and journal are separate inputs"
+    )]
     fn try_collapse_edge(
         &mut self,
         a: u32,
@@ -71,7 +74,10 @@ impl SculptSession {
         self.commit_collapse_edge(plan, journal)
     }
 
-    #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the footprint walk needs the region and every stage limit"
+    )]
     pub(in crate::sculpt_session::kernel) fn collapse_footprint(
         &mut self,
         region: &[SurfacePoint],
@@ -93,7 +99,10 @@ impl SculptSession {
     }
 
     /// Decide whether `(a, b)` may be collapsed and describe how. Reads only.
-    #[expect(clippy::too_many_arguments, reason = "the edge, stage limits and append limit are separate inputs")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the edge, stage limits and append limit are separate inputs"
+    )]
     fn plan_collapse_edge(
         &self,
         a: u32,
@@ -151,9 +160,8 @@ impl SculptSession {
         let survivor_raw = self.topology.members(survivor)[0];
         let retired_raw = self.topology.members(retired)[0];
         let survivor_pinned = self.group_is_boundary(survivor);
-        let survivor_material = (!survivor_pinned).then(|| {
-            (self.reference_group_v(a) + self.reference_group_v(b)) * 0.5
-        });
+        let survivor_material = (!survivor_pinned)
+            .then(|| (self.reference_group_v(a) + self.reference_group_v(b)) * 0.5);
         let survivor_target = if survivor_pinned {
             self.group_v(survivor)
         } else {
@@ -289,7 +297,13 @@ impl SculptSession {
                 return None;
             }
         }
-        Some(CollapseEdge { t0, t1, c, d, sheet })
+        Some(CollapseEdge {
+            t0,
+            t1,
+            c,
+            d,
+            sheet,
+        })
     }
 
     /// Rewire surviving faces that contain the retired corner and reject folded, sliver or duplicate results; reads only.

@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use occluview_core::Mesh;
-use occluview_mesh_edit::{CoreBridgeSplitError, PreparedBridgeSplitSource};
 #[cfg(test)]
 use occluview_mesh_edit::prepare_bridge_split_source;
+use occluview_mesh_edit::{CoreBridgeSplitError, PreparedBridgeSplitSource};
 
 use super::state::BridgeSplitToolError;
 

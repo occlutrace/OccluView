@@ -73,12 +73,7 @@ fn decodes_a_large_valid_triangle_soup_within_the_memory_budget() {
 
 #[test]
 fn reads_a_single_triangle() {
-    let tri = [
-        0.0, 0.0, 1.0,
-        0.0, 0.0, 0.0,
-        1.0, 0.0, 0.0,
-        0.0, 1.0, 0.0,
-    ];
+    let tri = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let header = header_with_text("binary stl unit triangle");
     let bytes = build_binary_stl(&header, &[tri]);
     let mesh = read(&bytes).expect("valid STL");
@@ -245,7 +240,20 @@ fn trailing_bytes_after_the_declared_count_are_malformed() {
 
 #[test]
 fn a_non_finite_normal_is_refused() {
-    let tri = [f32::NAN, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let tri = [
+        f32::NAN,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+    ];
     let bytes = build_binary_stl(&header_with_text("bad normal"), &[tri]);
     let error = read(&bytes).expect_err("a non-finite normal must be refused");
     assert!(matches!(error, FormatError::Malformed { .. }));
@@ -257,6 +265,7 @@ fn a_binary_stl_header_starting_with_solid_still_reads_as_binary() {
     header[..6].copy_from_slice(b"solid ");
     let tri = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let bytes = build_binary_stl(&header, &[tri]);
-    let mesh = crate::stl::read(&bytes).expect("a solid-looking binary header still reads as binary");
+    let mesh =
+        crate::stl::read(&bytes).expect("a solid-looking binary header still reads as binary");
     assert_eq!(mesh.triangle_count(), 1);
 }

@@ -218,7 +218,8 @@ impl WallProbe {
         let index = (x as usize * self.dimensions.1 as usize + y as usize)
             * self.dimensions.2 as usize
             + z as usize;
-        &self.cell_triangles[self.cell_offsets[index] as usize..self.cell_offsets[index + 1] as usize]
+        &self.cell_triangles
+            [self.cell_offsets[index] as usize..self.cell_offsets[index + 1] as usize]
     }
 
     fn cone_ray(&self, inward: DVec3, u: DVec3, w: DVec3, ray: usize) -> (DVec3, f64) {
@@ -247,7 +248,11 @@ impl WallProbe {
         let axis = |position: f64, direction: f64, index: i32| -> (i32, f64, f64) {
             if direction > 0.0 {
                 let boundary = (index + 1) as f64 * self.cell_size;
-                (1, (boundary - position) / direction, self.cell_size / direction)
+                (
+                    1,
+                    (boundary - position) / direction,
+                    self.cell_size / direction,
+                )
             } else if direction < 0.0 {
                 let boundary = index as f64 * self.cell_size;
                 (
@@ -386,8 +391,8 @@ mod tests {
     #[test]
     fn broad_wall_faces_stay_out_of_the_grid_and_still_measure() {
         let verts = vec![
-            -10.0, -10.0, 0.0, 10.0, -10.0, 0.0, 0.0, 10.0, 0.0,
-            -10.0, -10.0, -1.0, 0.0, 10.0, -1.0, 10.0, -10.0, -1.0,
+            -10.0, -10.0, 0.0, 10.0, -10.0, 0.0, 0.0, 10.0, 0.0, -10.0, -10.0, -1.0, 0.0, 10.0,
+            -1.0, 10.0, -10.0, -1.0,
         ];
         let probe = WallProbe::new(verts, vec![0, 1, 2, 3, 4, 5], 10.0, 8, 30.0);
         assert!(probe.cell_triangles.len() <= 4_096);

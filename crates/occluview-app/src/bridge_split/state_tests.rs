@@ -5,9 +5,7 @@ use super::state::{
     clamp_bridge_split_kerf_mm, next_nonzero_session_id, BridgeSplitGuard,
     DEFAULT_BRIDGE_SPLIT_KERF_MM,
 };
-use super::test_fixtures::{
-    sample_entry, sample_pose, sample_result, sample_scene, sample_target,
-};
+use super::test_fixtures::{sample_entry, sample_pose, sample_result, sample_scene, sample_target};
 use super::{
     BridgeSplitMode, BridgeSplitSession, BridgeSplitTarget, BridgeSplitToolError,
     MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
@@ -278,9 +276,7 @@ fn unchanged_pose_and_kerf_do_not_start_a_new_generation() {
 
     assert!(!session.set_follow_pose(Some(sample_pose(9.0))));
     assert!(session.update_pose(sample_pose(8.0)).is_none());
-    assert!(session
-        .set_kerf_mm(DEFAULT_BRIDGE_SPLIT_KERF_MM)
-        .is_none());
+    assert!(session.set_kerf_mm(DEFAULT_BRIDGE_SPLIT_KERF_MM).is_none());
     assert_eq!(session.generation(), 1);
     assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
 }
@@ -294,11 +290,7 @@ fn warm_failure_blocks_pose_and_kerf_until_restart() {
     let Some(guard) = session.warm_guard() else {
         panic!("a started session must have a warm guard");
     };
-    assert!(session.apply_warm_failure(
-        Some(target),
-        guard,
-        BridgeSplitToolError::WorkerStopped,
-    ));
+    assert!(session.apply_warm_failure(Some(target), guard, BridgeSplitToolError::WorkerStopped,));
     assert_eq!(session.mode(), BridgeSplitMode::Failed);
 
     assert!(session.update_pose(sample_pose(9.0)).is_none());
@@ -325,11 +317,7 @@ fn warm_failure_latches_the_kerf_against_change() {
     let Some(guard) = session.warm_guard() else {
         panic!("a started session must have a warm guard");
     };
-    assert!(session.apply_warm_failure(
-        Some(target),
-        guard,
-        BridgeSplitToolError::WorkerStopped,
-    ));
+    assert!(session.apply_warm_failure(Some(target), guard, BridgeSplitToolError::WorkerStopped,));
     assert!(session.set_kerf_mm(0.5).is_none());
     assert_eq!(
         session.kerf_mm().to_bits(),

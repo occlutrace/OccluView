@@ -64,8 +64,7 @@ fn uv_sphere_with(
 
 /// A warm off-white UV sphere, so the ghost's desaturation is visible.
 fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
-    uv_sphere_with(radius, stacks, slices, [214, 202, 188, 255], false)
-        .expect("valid sphere mesh")
+    uv_sphere_with(radius, stacks, slices, [214, 202, 188, 255], false).expect("valid sphere mesh")
 }
 
 /// A UV sphere with white vertex color, so only the texture colors it.
@@ -175,7 +174,11 @@ fn ghost_cut_view_fades_removed_side() {
     let mesh = uv_sphere(1.0, 48, 64);
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let scene = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
+    let scene = prepared(
+        &offscreen,
+        &mesh,
+        identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0),
+    );
 
     // Vertical cut keeps x >= 0 opaque and ghosts x < 0.
     let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
@@ -248,7 +251,11 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
     let mesh = uv_sphere(1.0, 32, 48);
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let scene = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
+    let scene = prepared(
+        &offscreen,
+        &mesh,
+        identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0),
+    );
     let spec = ViewportSpec {
         size_px: [SIZE, SIZE],
         background: DARK_BG,
@@ -275,7 +282,11 @@ fn ghost_setting_off_hides_the_removed_side() {
     let mesh = uv_sphere(1.0, 32, 48);
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let scene = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
+    let scene = prepared(
+        &offscreen,
+        &mesh,
+        identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0),
+    );
     let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
     let spec = ViewportSpec {
         size_px: [SIZE, SIZE],
@@ -319,8 +330,16 @@ fn clipped_prepared_viewport_draws_selection_overlay() {
     let mesh = uv_sphere(1.0, 16, 24);
     let cam = camera(4.0);
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let base = prepared(&offscreen, &mesh, identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0));
-    let overlay = prepared(&offscreen, &mesh, identity_uniform([1.0, 0.0, 0.0, 1.0], 0.5));
+    let base = prepared(
+        &offscreen,
+        &mesh,
+        identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0),
+    );
+    let overlay = prepared(
+        &offscreen,
+        &mesh,
+        identity_uniform([1.0, 0.0, 0.0, 1.0], 0.5),
+    );
     let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
     let spec = ViewportSpec {
         size_px: [SIZE, SIZE],

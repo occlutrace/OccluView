@@ -71,9 +71,7 @@ impl FaceSelectionSet {
         let Some(selection) = self.selection_for_hit(scene, hit) else {
             return false;
         };
-        selection
-            .select_component_hit(scene, hit, unmark)
-            .is_some()
+        selection.select_component_hit(scene, hit, unmark).is_some()
     }
 
     /// Apply the outline to every selectable layer; true when at least one mark changed.

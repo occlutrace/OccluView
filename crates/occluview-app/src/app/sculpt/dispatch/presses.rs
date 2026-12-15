@@ -37,8 +37,7 @@ impl SceneContext<'_> {
             }
             return;
         };
-        let sample =
-            SculptRaySample::new(response.rect, point, frame.kind, frame.modifiers, false);
+        let sample = SculptRaySample::new(response.rect, point, frame.kind, frame.modifiers, false);
         self.update_pending_endpoint(ctx, sample, index);
         if !frame.down {
             if let Some(pending) = self.tools.sculpt.pending_presses.get_mut(index) {
@@ -208,11 +207,7 @@ impl SceneContext<'_> {
     }
 }
 
-fn record_press_endpoint(
-    pending: &mut PendingSculptPress,
-    point: egui::Pos2,
-    step: BrushRayStep,
-) {
+fn record_press_endpoint(pending: &mut PendingSculptPress, point: egui::Pos2, step: BrushRayStep) {
     pending.latest_pointer = [point.x, point.y];
     pending.latest_step = step;
     pending.moved = true;

@@ -1,30 +1,29 @@
 use occluview_core::Camera;
 
 use crate::app::app_test_support::{delivered_load, named_scene};
-use crate::app::OccluViewApp;
 use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
 use crate::app::workspace::layout::WorkspaceLayout;
+use crate::app::OccluViewApp;
 use crate::scene_loading::SceneLoadMode;
 use crate::viewer::project_world_to_viewport;
 
 use super::test_support::{frame, input_app, key, secondary_button, sized_frame};
 
 #[test]
-fn loads_scene_switches_resize_and_layout_changes_keep_the_camera_in_its_pane(
-) -> anyhow::Result<()> {
+fn loads_scene_switches_resize_and_layout_changes_keep_the_camera_in_its_pane() -> anyhow::Result<()>
+{
     let ctx = egui::Context::default();
     let mut app = input_app(&ctx);
     app.persistence.settings.frame_scene_on_open = false;
     let size = egui::vec2(1000.0, 800.0);
     for offset in [0.0, 10.0] {
         let model = named_scene("surface", offset);
-        app.loader
-            .install_active(delivered_load(
-                &app,
-                model,
-                SceneLoadMode::Append,
-                "surface.stl",
-            ));
+        app.loader.install_active(delivered_load(
+            &app,
+            model,
+            SceneLoadMode::Append,
+            "surface.stl",
+        ));
         frame(&mut app, &ctx, vec![]);
         let camera = app.workspace.scenes[0]
             .render
@@ -41,10 +40,7 @@ fn loads_scene_switches_resize_and_layout_changes_keep_the_camera_in_its_pane(
     frame(&mut app, &ctx, vec![]);
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("second scene"))?
-        .set_scene(
-            named_scene("peer", 20.0),
-            false,
-        );
+        .set_scene(named_scene("peer", 20.0), false);
     frame(&mut app, &ctx, vec![]);
     assert_eq!(
         app.workspace.scenes[1]
@@ -108,9 +104,8 @@ fn assert_camera_in_pane(
         .render
         .camera
         .ok_or_else(|| anyhow::anyhow!("camera"))?;
-    let (center, _) =
-        project_world_to_viewport(&camera, viewport, camera.target)
-            .ok_or_else(|| anyhow::anyhow!("target projection"))?;
+    let (center, _) = project_world_to_viewport(&camera, viewport, camera.target)
+        .ok_or_else(|| anyhow::anyhow!("target projection"))?;
     assert!(center.distance(viewport.center()) < 0.01);
     assert!((scene.render.viewport_aspect - viewport.aspect_ratio()).abs() < 1e-6);
     sized_frame(app, ctx, vec![key(egui::Key::Escape)], true, size);
@@ -138,8 +133,7 @@ fn loading_without_auto_framing_initializes_only_a_missing_camera() {
         }
         let previous = app.workspace.scenes[0].render.camera;
         let model = named_scene("surface", 0.0);
-        let pending =
-            delivered_load(&app, model, mode, "input-test.stl");
+        let pending = delivered_load(&app, model, mode, "input-test.stl");
         app.loader.install_active(pending);
         frame(&mut app, &ctx, vec![]);
         let camera = app.workspace.scenes[0].render.camera;
@@ -158,8 +152,7 @@ fn loading_without_auto_framing_initializes_only_a_missing_camera() {
             assert_eq!(camera.map(|camera| camera.target), Some(previous.target));
             assert!(
                 camera.is_some_and(|camera| {
-                    (camera.orthographic_height - previous.orthographic_height).abs()
-                        < f32::EPSILON
+                    (camera.orthographic_height - previous.orthographic_height).abs() < f32::EPSILON
                 }),
                 "{mode:?}: preserve the existing view when auto framing is off"
             );

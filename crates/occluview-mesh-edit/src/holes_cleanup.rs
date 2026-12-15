@@ -87,10 +87,7 @@ pub(crate) fn heal_boundary_rims(
     })
 }
 
-fn directed_edges(
-    mesh: &MeshEditBuffers,
-    alive: &[bool],
-) -> HashSet<(u32, u32)> {
+fn directed_edges(mesh: &MeshEditBuffers, alive: &[bool]) -> HashSet<(u32, u32)> {
     let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
     for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
         if !alive[triangle] {
@@ -248,7 +245,10 @@ fn weld_boundary_vertices(
     (remap, welded)
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "grid cell indices saturate to the i64 range")]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "grid cell indices saturate to the i64 range"
+)]
 fn grid_cell(p: Vec3, tol: f32) -> [i64; 3] {
     [
         (p.x / tol).floor() as i64,

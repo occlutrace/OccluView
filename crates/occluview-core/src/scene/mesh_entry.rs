@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
 
-use crate::Aabb;
 use crate::mesh::Mesh;
 use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
+use crate::Aabb;
 
 use super::id::{next_scene_mesh_id, SceneMeshId};
 use super::material::default_mesh_tint;
@@ -127,8 +127,7 @@ impl SceneMesh {
         if !previous.is_finite() || previous <= 0.0 {
             return false;
         }
-        let transform = self.transform
-            * Affine3A::from_scale(Vec3::splat(scale_to_mm / previous));
+        let transform = self.transform * Affine3A::from_scale(Vec3::splat(scale_to_mm / previous));
         if !transform.is_finite() {
             return false;
         }

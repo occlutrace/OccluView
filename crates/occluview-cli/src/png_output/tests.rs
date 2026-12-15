@@ -26,12 +26,10 @@ fn thumbnail_overwrite_publishes_a_complete_png_without_a_temp_sibling() {
     let decoded = image::open(&destination).expect("decode published thumbnail");
     assert_eq!(decoded.width(), 3);
     assert_eq!(decoded.height(), 2);
-    assert!(
-        std::fs::read_dir(directory.path())
-            .expect("read directory")
-            .filter_map(Result::ok)
-            .all(|entry| !entry.file_name().to_string_lossy().contains(".occluview-"))
-    );
+    assert!(std::fs::read_dir(directory.path())
+        .expect("read directory")
+        .filter_map(Result::ok)
+        .all(|entry| !entry.file_name().to_string_lossy().contains(".occluview-")));
 }
 
 #[test]
@@ -59,10 +57,8 @@ fn implicit_thumbnail_naming_never_returns_an_occupied_destination() {
 #[test]
 fn implicit_thumbnail_publication_preserves_a_file_created_during_rendering() {
     let directory = tempfile::tempdir().expect("temp directory");
-    let destination = implicit_path(&directory.path().join("scan.obj"))
-        .expect("implicit name");
-    std::fs::write(&destination, b"companion created during rendering")
-        .expect("concurrent image");
+    let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
+    std::fs::write(&destination, b"companion created during rendering").expect("concurrent image");
     let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
     let result = write_atomically(&destination, &image, false);
     assert!(
@@ -124,8 +120,7 @@ fn implicit_thumbnail_naming_steps_aside_an_existing_png() {
 #[test]
 fn implicit_thumbnail_naming_uses_the_indexed_suffix_when_earlier_alternatives_are_occupied() {
     let directory = tempfile::tempdir().expect("temp directory");
-    std::fs::write(directory.path().join("scan.png"), b"occupied image")
-        .expect("seed scan image");
+    std::fs::write(directory.path().join("scan.png"), b"occupied image").expect("seed scan image");
     std::fs::write(directory.path().join("scan-thumb.png"), b"occupied thumb")
         .expect("seed thumb image");
     let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
@@ -144,12 +139,10 @@ fn overwrite_thumbnail_publication_follows_a_symlink_target() {
     symlink(&target, &link).expect("symlink");
     let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([9, 8, 7, 255]));
     write_atomically(&link, &image, true).expect("publish through symlink");
-    assert!(
-        std::fs::symlink_metadata(&link)
-            .expect("inspect link")
-            .file_type()
-            .is_symlink()
-    );
+    assert!(std::fs::symlink_metadata(&link)
+        .expect("inspect link")
+        .file_type()
+        .is_symlink());
     assert_eq!(image::open(&target).expect("decode target").width(), 2);
 }
 
@@ -169,11 +162,8 @@ fn overwrite_thumbnail_publication_keeps_the_destination_permissions() {
         .mode()
         & 0o777;
     let original_mode = if default_mode == 0o600 { 0o640 } else { 0o600 };
-    std::fs::set_permissions(
-        &destination,
-        std::fs::Permissions::from_mode(original_mode),
-    )
-    .expect("set destination mode");
+    std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(original_mode))
+        .expect("set destination mode");
     let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
 
     write_atomically(&destination, &image, true).expect("publish thumbnail");

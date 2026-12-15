@@ -5,7 +5,7 @@ use glam::Vec3;
 use crate::error::CoreError;
 use crate::mesh::Vertex;
 
-use super::{BYTES_PER_INDEX, BYTES_PER_VERTEX, MeshBuilder};
+use super::{MeshBuilder, BYTES_PER_INDEX, BYTES_PER_VERTEX};
 
 #[test]
 fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {
@@ -87,10 +87,7 @@ fn an_over_budget_vertex_returns_the_last_stored_index() {
         "the dropped vertex repeats the last stored index"
     );
     assert!(
-        matches!(
-            builder.build(),
-            Err(CoreError::MeshOutgrewItsSource { .. })
-        ),
+        matches!(builder.build(), Err(CoreError::MeshOutgrewItsSource { .. })),
         "a dropped vertex must fail finalization"
     );
 }
@@ -237,12 +234,10 @@ fn out_of_range_indices_do_not_declare_a_uv_channel() {
     }
     builder.push_triangle(0, 0, 3);
     builder.set_corner_uvs(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]);
-    assert!(
-        !builder
-            .build()
-            .expect("point clouds skip index validation")
-            .has_uvs()
-    );
+    assert!(!builder
+        .build()
+        .expect("point clouds skip index validation")
+        .has_uvs());
 }
 
 #[test]
@@ -254,10 +249,7 @@ fn a_declared_uv_channel_counts_even_when_every_coordinate_is_zero() {
     let mut cornered = corner_mesh();
     cornered.set_corner_uvs(&[[0.0, 0.0]; 6]);
     let mesh = cornered.build().expect("valid mesh");
-    assert!(mesh
-        .vertices()
-        .iter()
-        .all(|vertex| vertex.uv == [0.0, 0.0]));
+    assert!(mesh.vertices().iter().all(|vertex| vertex.uv == [0.0, 0.0]));
     assert!(mesh.has_uvs());
 }
 

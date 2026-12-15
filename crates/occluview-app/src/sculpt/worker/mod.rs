@@ -56,7 +56,10 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
     }
 }
 
-#[expect(clippy::float_cmp, reason = "Brush samples are compared for exact field equality.")]
+#[expect(
+    clippy::float_cmp,
+    reason = "Brush samples are compared for exact field equality."
+)]
 fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
         && a.tip == b.tip
@@ -77,7 +80,10 @@ fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a_origin.distance_squared(b_origin) <= 1e-6 && a_direction.dot(b_direction) >= 1.0 - 1e-6
 }
 
-pub(in crate::sculpt) fn ray_samples_coalesce(previous: &BrushRayStep, next: &BrushRayStep) -> bool {
+pub(in crate::sculpt) fn ray_samples_coalesce(
+    previous: &BrushRayStep,
+    next: &BrushRayStep,
+) -> bool {
     let both_travel = !previous.hold && !next.hold;
     let same_held_ray = previous.hold && next.hold && same_ray(previous, next);
     same_brush_and_clip(previous, next) && (both_travel || same_held_ray)

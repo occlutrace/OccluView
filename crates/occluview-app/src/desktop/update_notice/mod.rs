@@ -198,12 +198,7 @@ impl UpdateNotice {
     }
 
     /// Draw the current notice state without consuming worker events.
-    pub(crate) fn show(
-        &mut self,
-        ctx: &egui::Context,
-        locale: &LocaleManager,
-        can_install: bool,
-    ) {
+    pub(crate) fn show(&mut self, ctx: &egui::Context, locale: &LocaleManager, can_install: bool) {
         match &self.phase {
             Phase::Idle | Phase::Dismissed => {}
             _ => self.draw_window(ctx, locale, can_install),
@@ -241,12 +236,7 @@ impl UpdateNotice {
         }
     }
 
-    fn draw_window(
-        &mut self,
-        ctx: &egui::Context,
-        locale: &LocaleManager,
-        can_install: bool,
-    ) {
+    fn draw_window(&mut self, ctx: &egui::Context, locale: &LocaleManager, can_install: bool) {
         let mut next_phase: Option<Phase> = None;
         let mut start_download: Option<AvailableUpdate> = None;
         let mut open = true;
@@ -266,9 +256,7 @@ impl UpdateNotice {
         window.show(ctx, |ui| {
             ui.set_width(392.0_f32.min((ctx.content_rect().width() - 56.0).max(0.0)));
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-            theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self
-                .phase
-            {
+            theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self.phase {
                 Phase::Available(update) => {
                     draw_available(ui, locale, update, &mut start_download, &mut next_phase);
                 }
@@ -438,10 +426,7 @@ fn draw_available(
         if ui
             .add_sized(
                 egui::vec2(ui.available_width(), 34.0),
-                theme::primary_button(
-                    theme::ThemeTokens::from_context(ui.ctx()),
-                    &label,
-                ),
+                theme::primary_button(theme::ThemeTokens::from_context(ui.ctx()), &label),
             )
             .clicked()
         {
@@ -454,10 +439,7 @@ fn draw_available(
         );
     }
     ui.horizontal_wrapped(|ui| {
-        if ui
-            .button(locale.tr(message_id!("update-later")))
-            .clicked()
-        {
+        if ui.button(locale.tr(message_id!("update-later"))).clicked() {
             *next_phase = Some(Phase::Dismissed);
         }
         if ui
@@ -535,10 +517,7 @@ fn draw_ready(
         if ui
             .add_enabled(
                 can_install,
-                theme::primary_button(
-                    theme::ThemeTokens::from_context(ctx),
-                    &install_label,
-                )
+                theme::primary_button(theme::ThemeTokens::from_context(ctx), &install_label)
                     .min_size(egui::vec2(ui.available_width(), 34.0)),
             )
             .clicked()
@@ -550,10 +529,7 @@ fn draw_ready(
                 Err(error) => *next_phase = Some(Phase::Failed(error.to_string())),
             }
         }
-        if ui
-            .button(locale.tr(message_id!("update-later")))
-            .clicked()
-        {
+        if ui.button(locale.tr(message_id!("update-later"))).clicked() {
             *next_phase = Some(Phase::Dismissed);
         }
     });
@@ -565,9 +541,7 @@ fn draw_failed(
     message: &str,
     next_phase: &mut Option<Phase>,
 ) {
-    ui.label(
-        egui::RichText::new(locale.tr(message_id!("update-failed-title"))).strong(),
-    );
+    ui.label(egui::RichText::new(locale.tr(message_id!("update-failed-title"))).strong());
     ui.label(
         egui::RichText::new(message)
             .color(theme::ThemeTokens::from_ui(ui).text_weak())

@@ -1,4 +1,7 @@
-#![expect(clippy::expect_used, reason = "Tests expect live scenes and scene lookups.")]
+#![expect(
+    clippy::expect_used,
+    reason = "Tests expect live scenes and scene lookups."
+)]
 
 use std::sync::Arc;
 
@@ -19,10 +22,7 @@ fn typed_failures_resolve_to_their_catalog_keys() {
             AlignFailure::FixedSurfaceMissing,
             "align-fail-no-surface-fixed",
         ),
-        (
-            AlignFailure::MeasurementUnavailable,
-            "align-fail-recolor",
-        ),
+        (AlignFailure::MeasurementUnavailable, "align-fail-recolor"),
         (
             AlignFailure::MeasurementUnobservable,
             "align-fail-unobservable",
@@ -81,10 +81,7 @@ fn typed_failures_resolve_to_their_catalog_keys() {
             },
             "align-reject-apart",
         ),
-        (
-            FitRejection::NonFinite,
-            "align-reject-nonfinite",
-        ),
+        (FitRejection::NonFinite, "align-reject-nonfinite"),
         (
             FitRejection::Inconsistent { error_mm: 1.5 },
             "align-reject-inconsistent",

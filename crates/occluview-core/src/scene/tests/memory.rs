@@ -31,7 +31,9 @@ fn scene_memory_estimate_includes_each_layers_mesh_texture_and_overlay() {
     );
     let mut plain_scene = Scene::new();
     plain_scene.add(SceneMesh::new(textured_tri()));
-    plain_scene.add(SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh")));
+    plain_scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
     assert_eq!(
         scene.estimated_memory_bytes() - plain_scene.estimated_memory_bytes(),
         12,

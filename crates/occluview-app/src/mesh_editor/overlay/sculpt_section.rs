@@ -23,11 +23,7 @@ pub(super) fn sculpt(
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
-    section_heading(
-        ui,
-        locale,
-        message_id!("meshedit-section-sculpt"),
-    );
+    section_heading(ui, locale, message_id!("meshedit-section-sculpt"));
     cell_row(ui, 2, |ui, width| {
         if tool_cell(
             ui,
@@ -61,19 +57,10 @@ pub(super) fn sculpt(
     action
 }
 
-fn sculpt_tip_row(
-    ui: &mut egui::Ui,
-    scene_key: SceneKey,
-    enabled: bool,
-    locale: &LocaleManager,
-) {
+fn sculpt_tip_row(ui: &mut egui::Ui, scene_key: SceneKey, enabled: bool, locale: &LocaleManager) {
     let ctx = ui.ctx().clone();
     let selected = super::sculpt_tip(&ctx, scene_key);
-    section_heading(
-        ui,
-        locale,
-        message_id!("meshedit-section-sculpt-tip"),
-    );
+    section_heading(ui, locale, message_id!("meshedit-section-sculpt-tip"));
     cell_row(ui, SculptTip::ALL.len(), |ui, width| {
         for tip in SculptTip::ALL {
             if tool_cell(

@@ -73,13 +73,15 @@ mod tests {
 
     #[test]
     fn empty_placeholder_path_falls_back_to_mesh_name_and_non_empty_hover() {
-        let named = SceneMesh::new(
-            Mesh::new(Some("Part B".into()), vec![], vec![]).expect("named mesh"),
-        );
+        let named =
+            SceneMesh::new(Mesh::new(Some("Part B".into()), vec![], vec![]).expect("named mesh"));
         let placeholder = vec![PathBuf::new()];
 
         assert_eq!(layer_label(&placeholder, &named, 0, &english()), "Part B");
-        assert_eq!(layer_hover_text(&placeholder, &named, 0, &english()), "Part B");
+        assert_eq!(
+            layer_hover_text(&placeholder, &named, 0, &english()),
+            "Part B"
+        );
     }
 
     #[test]
