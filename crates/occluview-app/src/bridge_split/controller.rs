@@ -43,7 +43,6 @@ impl BridgeSplitController {
         &mut self.worker
     }
 
-    /// Start a session on `entry` and capture its source snapshot.
     pub(crate) fn start(&mut self, entry: &SceneMesh) {
         let target = BridgeSplitTarget::capture(entry);
         self.worker.cancel();
@@ -55,7 +54,6 @@ impl BridgeSplitController {
         self.session.start(target);
     }
 
-    /// Warm the captured source mesh when the session has a warm guard.
     pub(crate) fn warm_source(&self, wake: Arc<dyn Fn() + Send + Sync>) {
         if let (Some(source), Some(guard)) = (self.source.as_ref(), self.session.warm_guard()) {
             self.worker
@@ -63,7 +61,6 @@ impl BridgeSplitController {
         }
     }
 
-    /// Submit the session's current request when `entry` still matches the captured snapshot.
     pub(crate) fn submit_current_request(&mut self, entry: &SceneMesh) -> bool {
         let live_target = BridgeSplitTarget::capture(entry);
         let Some(session_target) = self.session.target() else {
@@ -102,7 +99,6 @@ impl BridgeSplitController {
         }
     }
 
-    /// Apply finished previews and warm-up failures to the session; returns whether it changed.
     pub(crate) fn poll(&mut self, live_target: Option<BridgeSplitTarget>) -> bool {
         let mut changed = false;
         for output in self.worker.poll() {
@@ -118,7 +114,6 @@ impl BridgeSplitController {
         changed
     }
 
-    /// Drop the source snapshot and queued work; a running job's result is discarded.
     pub(crate) fn cancel(&mut self) {
         self.source = None;
         self.session.cancel();

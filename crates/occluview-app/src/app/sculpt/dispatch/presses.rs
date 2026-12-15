@@ -15,7 +15,6 @@ use super::super::input::{
 };
 
 impl SceneContext<'_> {
-    /// Track the newest unreleased press endpoint; mark it released when the pointer is up.
     pub(super) fn update_pending_pointer(
         &mut self,
         ctx: &egui::Context,
@@ -48,7 +47,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Follow the pointer on queued press `index`; the press ray itself stays fixed.
     pub(super) fn update_pending_endpoint(
         &mut self,
         ctx: &egui::Context,
@@ -63,7 +61,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Pop the oldest queued press and try to start it; `true` when one was queued.
     pub(super) fn process_next_pending_press(&mut self, ctx: &egui::Context) -> bool {
         let Some(pending) = self.tools.sculpt.pending_presses.pop_front() else {
             return false;
@@ -181,7 +178,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Index of the newest queued press that has not been released.
     pub(super) fn latest_unreleased_press(&self) -> Option<usize> {
         self.tools
             .sculpt
@@ -190,7 +186,6 @@ impl SceneContext<'_> {
             .rposition(|pending| !pending.released)
     }
 
-    /// Endpoint sample for pending press `index`, only after the pointer moved.
     fn pending_press_step(
         &self,
         ctx: &egui::Context,
@@ -213,7 +208,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Record the newest endpoint of a queued press; the press sample itself stays fixed.
 fn record_press_endpoint(
     pending: &mut PendingSculptPress,
     point: egui::Pos2,

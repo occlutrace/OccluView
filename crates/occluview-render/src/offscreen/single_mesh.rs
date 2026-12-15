@@ -153,7 +153,7 @@ impl Offscreen {
     ) -> Result<Vec<u8>, RenderError> {
         let bbox = mesh.bbox();
         let camera = cut_view_camera(&cut.plane, bbox);
-        // Twice the half diagonal covers the cross-section for any plane through the bounds.
+        // Twice the half diagonal covers any plane through the bounds.
         let half_extent = bbox.half_diagonal() * 2.0;
         self.render_with_cut_with_deadline(CutMeshRequest {
             mesh,
@@ -166,8 +166,7 @@ impl Offscreen {
         .await
     }
 
-    /// Render `mesh` with the cut plane applied; the cross-section is capped unless
-    /// `cut.show_hollow` is set.
+    /// Render `mesh` with the cut plane applied; the cross-section is capped unless `cut.show_hollow` is set.
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(

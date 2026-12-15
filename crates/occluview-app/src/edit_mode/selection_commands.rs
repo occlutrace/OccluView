@@ -8,9 +8,7 @@ use super::VisibleFaceSelection;
 use super::EditModeController;
 
 impl EditModeController {
-    /// Select the face under `hit`, or clear it when `unmark` is set. Returns true when the
-    /// hit names a selectable layer and an in-range triangle, even when the mark was already
-    /// in that state; false while an edit is busy.
+    /// Select the face under `hit`, or clear it when `unmark` is set; true when the hit names a selectable layer and in-range triangle, even if unchanged, false while busy.
     pub(crate) fn select_face_hit_with_mode(
         &mut self,
         scene: &Scene,
@@ -27,9 +25,7 @@ impl EditModeController {
         applied
     }
 
-    /// Select the connected component under `hit`, or clear it when `unmark` is set.
-    /// Returns true when the hit resolved to a layer and a component, even when the marks
-    /// did not change; false while an edit is busy.
+    /// Select the connected component under `hit`, or clear it when `unmark` is set; true when the hit resolves to a layer and component, even if unchanged, false while busy.
     pub(crate) fn select_component_hit(
         &mut self,
         scene: &Scene,
@@ -46,13 +42,11 @@ impl EditModeController {
         applied
     }
 
-    /// Layer most recently entered for editing or clicked; lasso and the All, Invert and
-    /// Clear commands leave it unchanged; finish, cancel, clear, or a dropped layer returns `None`.
+    /// Layer most recently entered for editing or clicked; `None` after finish, cancel, clear, or a dropped layer.
     pub(crate) fn selected_layer_id(&self) -> Option<SceneMeshId> {
         self.active_layer_id
     }
 
-    /// Marks cached for `layer_id`, or `None` when no entry is cached.
     pub(crate) fn selected_faces_for_layer(
         &self,
         layer_id: SceneMeshId,
@@ -84,12 +78,10 @@ impl EditModeController {
         self.selections.invert_visible(scene)
     }
 
-    /// Marked faces on visible selectable layers.
     pub(crate) fn visible_selected_face_count(&self, scene: &Scene) -> usize {
         self.selections.visible_selected_face_count(scene)
     }
 
-    /// Visible selectable layers with at least one mark.
     pub(crate) fn visible_selected_layer_count(&self, scene: &Scene) -> usize {
         self.selections.visible_selected_layer_count(scene)
     }
@@ -99,8 +91,7 @@ impl EditModeController {
         self.selections.visible_selection_plan(scene)
     }
 
-    /// Apply one lasso or marquee outline to every visible, selectable mesh layer.
-    /// Returns whether any face changed; false while an edit is busy.
+    /// Apply one lasso or marquee outline to every visible selectable layer; true when any face changed, false while busy.
     pub(crate) fn select_faces_in_screen_polygon(
         &mut self,
         scene: &Scene,

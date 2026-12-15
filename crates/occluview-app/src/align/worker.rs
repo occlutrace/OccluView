@@ -1,7 +1,4 @@
-//! Background execution for Align Scans.
-//!
-//! One worker thread. A submission replaces the queued job and cancels the running
-//! one; results from an older generation or superseded request are discarded.
+//! Background execution for Align Scans: one worker thread; a submission replaces the queued job and cancels the running one.
 
 mod job;
 
@@ -26,8 +23,7 @@ use self::job::{run_job, WorkerCache};
 #[cfg(test)]
 use self::job::{surface_index, surface_outcome};
 
-/// One correspondence: the moving point and normal in the layer's local frame,
-/// the fixed point and normal in world.
+/// One correspondence: moving point and normal in the layer's local frame, fixed in world.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct WorldPair {
     pub(crate) moving: DVec3,
@@ -36,34 +32,24 @@ pub(crate) struct WorldPair {
     pub(crate) fixed_normal: DVec3,
 }
 
-/// Inputs a measurement depends on; equal keys may reuse a cached map.
-/// The job's settings must agree with `influence_radius_bits` and `orientation`.
+/// Inputs a measurement depends on; the job's settings must agree with `influence_radius_bits` and `orientation`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MeasureKey {
-    /// Moving mesh geometry id and pose key.
     pub(crate) moving: (u64, u64),
-    /// Identity of the fixed surface.
     pub(crate) fixed: SurfaceKey,
-    /// Markings revision that shaped the moving-side mask.
     pub(crate) mask: u64,
     /// The influence radius, in raw bits so the key compares exactly.
     pub(crate) influence_radius_bits: u64,
-    /// Sign convention of the measured deviation.
     pub(crate) orientation: Orientation,
 }
 
-/// Identity of the fixed surface: mesh geometry id, pose key, and markings revision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SurfaceKey {
-    /// Mesh geometry id.
     pub(crate) geometry: u64,
-    /// Hash of the world pose.
     pub(crate) pose: u64,
-    /// Markings revision that shaped the fixed mask.
     pub(crate) markings: u64,
 }
 
-/// What a job computes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AlignJobKind {
     Align,
@@ -71,8 +57,7 @@ pub(crate) enum AlignJobKind {
     Measure,
 }
 
-/// One unit of work for the worker thread; moving geometry is in the layer's local
-/// frame, fixed geometry in world, and `pose` is the placement a deviation measures from.
+/// One unit of work; moving geometry is local, fixed geometry is world, and `pose` is the placement a deviation measures from.
 pub(crate) struct AlignJob {
     pub(crate) generation: u64,
     /// Assigned by [`AlignWorker::submit`]; a caller's value is ignored.
@@ -99,11 +84,8 @@ pub(crate) enum AlignFailure {
     Fit(FitRejection),
     FixedSurfaceMissing,
     MovingSurfaceMissing,
-    /// No map to show: the surface build was partial, the job was canceled, or no
-    /// cached map was available.
+    /// No map to show: partial build, canceled job, or no cached map.
     MeasurementUnavailable,
-    /// The map does not expose enough rigid motion to confirm the match.
-    MeasurementUnobservable,
 }
 
 pub(crate) enum AlignOutcome {
@@ -116,11 +98,11 @@ pub(crate) enum AlignOutcome {
     Candidates(AlignmentSearchResult),
     InvalidInput(AlignmentInputError),
     Measured {
-        /// One sRGB RGBA color per moving vertex, in submitted position order.
+        /// sRGB RGBA per moving vertex, in submitted position order.
         colors: Vec<[u8; 4]>,
         stats: DeviationStats,
         seen: Option<Observability>,
-        /// Display scale the colors were painted at, in millimeters.
+        /// Display scale the colors were painted at, in mm.
         scale_mm: f64,
     },
     Failed {
@@ -140,8 +122,7 @@ struct QueueState {
 }
 
 struct JobQueue {
-    /// Queued jobs and the shutdown flag. Lock order: this mutex, then the worker's
-    /// running-job slot; both are released before completions.
+    /// Queued jobs and shutdown flag. Lock order: this mutex, then the worker's running-job slot.
     state: Mutex<QueueState>,
     wake: Condvar,
 }
@@ -155,7 +136,6 @@ struct WorkerThread {
     repaint_ctx: Option<egui::Context>,
 }
 
-/// Handle to the Align worker thread: at most one queued job and one running job.
 pub(crate) struct AlignWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<AlignCompletion>>>,
@@ -241,7 +221,6 @@ impl AlignWorker {
         }
     }
 
-    /// Publish a completion as if the worker thread had produced it. Test-only.
     #[cfg(test)]
     pub(crate) fn publish_for_tests(&self, generation: u64, outcome: AlignOutcome) {
         let request_id = self.request_sequence.load(Ordering::SeqCst);
@@ -273,13 +252,11 @@ impl AlignWorker {
         }
     }
 
-    /// Whether the worker stopped on a terminal error; a failed worker accepts no job.
     pub(crate) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
 
-    /// Move to a new generation, canceling the running job and dropping the queue and
-    /// completions, so every result still in flight is discarded. Returns the new generation.
+    /// Advance the generation, cancel the running job, and drop queued jobs and completions; returns the new generation.
     pub(crate) fn bump_generation(&self) -> u64 {
         let Ok(mut state) = self.queue.state.lock() else {
             let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
@@ -313,12 +290,10 @@ impl AlignWorker {
         }
     }
 
-    /// Current generation; a completion from another generation is discarded.
     pub(crate) fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
 
-    /// Whether anything is queued or running; a failed worker reports false.
     pub(crate) fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -331,8 +306,7 @@ impl AlignWorker {
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Whether an undrained completion is waiting. A poisoned lock marks the worker
-    /// failed and reports none, so the caller stops polling.
+    /// Whether an undrained completion is waiting; a poisoned lock marks the worker failed and returns false.
     pub(crate) fn has_pending_output(&self) -> bool {
         if let Ok(completions) = self.completions.lock() {
             !completions.is_empty()
@@ -342,12 +316,10 @@ impl AlignWorker {
         }
     }
 
-    /// Queue the newest job and cancel older queued or running requests.
     pub(crate) fn submit(&self, mut job: AlignJob) -> bool {
         if self.has_failed() {
             return false;
         }
-        // Hold queue then running, the order the worker uses, so a popped job's token is visible.
         let Ok(mut state) = self.queue.state.lock() else {
             mark_failed(&self.failed, "queue lock poisoned", None);
             return false;
@@ -368,7 +340,6 @@ impl AlignWorker {
         true
     }
 
-    /// Take the completions of the newest request in the current generation; older ones are dropped.
     pub(crate) fn drain(&self) -> Vec<AlignCompletion> {
         let current = self.generation();
         let newest_request = self.request_sequence.load(Ordering::SeqCst);
@@ -471,7 +442,6 @@ fn run_worker(worker: &WorkerThread) {
     }
 }
 
-/// Record a terminal worker failure once and log the detail.
 fn mark_failed(failed: &AtomicBool, reason: &'static str, detail: Option<String>) {
     if !failed.swap(true, Ordering::AcqRel) {
         if let Some(detail) = detail {

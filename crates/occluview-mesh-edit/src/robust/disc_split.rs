@@ -11,7 +11,6 @@ use super::{
 
 const MIN_CYLINDER_SEGMENTS: i32 = 96;
 const MAX_CYLINDER_SEGMENTS: i32 = 512;
-/// Chord-sag target in millimeters; the `MAX_CYLINDER_SEGMENTS` clamp exceeds it above about 265 mm radius.
 const CUTTER_CHORD_TOLERANCE_MM: f64 = 0.005;
 
 struct PhysicalComponent {
@@ -20,10 +19,7 @@ struct PhysicalComponent {
     cut_loops: usize,
 }
 
-/// Split a prepared solid at one placement without rebuilding its shell union.
-///
-/// `transform` is a column-major 4x3 local-to-world matrix (negative determinant mirrors); part A is the positive side of `disc.normal`, part B the negative side.
-/// Components of a source the disc does not cut go to the side of their projection midpoint on `disc.normal`; a zero midpoint goes to part A.
+/// Split a prepared solid at one placement; `transform` is a column-major 4x3 local-to-world matrix.
 /// # Errors
 /// `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`, `KerfSpanningComponent` or `Kernel`.
 pub fn split_prepared_with_separator_disc(
@@ -134,8 +130,7 @@ pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, Robust
     part_from_manifold(manifold)
 }
 
-/// Verify that a closed world-space mesh does not enter the separator body.
-/// The tested cylinder is shrunk by `tolerance_mm` at each cap and radially.
+/// Verify a closed world-space mesh avoids the separator body shrunk by `tolerance_mm`.
 /// # Errors
 /// Malformed input, a rejected tolerance, a kernel failure, or [`RobustCsgError::SeparatorClearanceLost`].
 pub fn validate_separator_clearance(
@@ -175,7 +170,6 @@ enum LogicalSide {
     Negative,
 }
 
-/// Classify a cut component by its capped sides; with no cap loops it must lie on one side of the kerf half-width within `separator_extent_tolerance`.
 fn classify_cut_component(
     part: &RobustMeshPart,
     disc: SeparatorDisc,
@@ -208,7 +202,6 @@ fn classify_cut_component(
     }
 }
 
-/// Place an untouched component on the side of its projection midpoint; a zero midpoint goes to `Positive`.
 fn classify_untouched_component(part: &RobustMeshPart, disc: SeparatorDisc) -> LogicalSide {
     let (minimum, maximum) = projection_extent(part, disc);
     if minimum + maximum >= 0.0 {
@@ -260,7 +253,6 @@ fn cap_boundary_loop_count(
     Ok(count_boundary_loops(part, &cap_triangles))
 }
 
-/// Triangle indices whose three vertices lie on the cap plane at `side * kerf_mm / 2` and inside the disc radius, both tested with `separator_extent_tolerance`.
 fn cap_triangle_indices(
     part: &RobustMeshPart,
     disc: SeparatorDisc,
@@ -299,7 +291,6 @@ fn cap_triangle_indices(
     Ok(cap_triangles)
 }
 
-/// Number of boundary-edge components among `triangles`; a cap without boundary edges counts as one.
 fn count_boundary_loops(part: &RobustMeshPart, triangles: &[usize]) -> usize {
     let mut edge_counts: BTreeMap<(u64, u64), usize> = BTreeMap::new();
     for triangle_index in triangles {
@@ -344,7 +335,6 @@ fn count_boundary_loops(part: &RobustMeshPart, triangles: &[usize]) -> usize {
     loops
 }
 
-/// Projection range of `part` on the disc normal, in millimeters relative to `disc.center`.
 fn projection_extent(part: &RobustMeshPart, disc: SeparatorDisc) -> (f64, f64) {
     let center = DVec3::from_array(disc.center);
     let normal = DVec3::from_array(disc.normal).normalize();
@@ -364,7 +354,6 @@ fn component_ordering_key(part: &RobustMeshPart) -> [f64; 6] {
     ]
 }
 
-/// Order components by bounding-box minimum, then maximum, then triangle count; exact ties keep kernel order.
 fn physical_ordering(left: &PhysicalComponent, right: &PhysicalComponent) -> std::cmp::Ordering {
     left.ordering_key
         .iter()
@@ -393,7 +382,6 @@ fn validate_disc(disc: SeparatorDisc) -> Result<(), RobustCsgError> {
     Ok(())
 }
 
-/// Cylinder of height `kerf_mm` and radius `radius_mm`, centered on `disc.center` with its axis along `disc.normal`.
 fn separator_cutter(disc: SeparatorDisc) -> Manifold {
     let normal = DVec3::from_array(disc.normal).normalize();
     let seed = if normal.x.abs() < 0.9 {
@@ -436,7 +424,6 @@ fn cylinder_segments(radius_mm: f64) -> i32 {
     segments.clamp(MIN_CYLINDER_SEGMENTS, MAX_CYLINDER_SEGMENTS)
 }
 
-/// Cap-plane and projection tolerance in millimeters.
 fn separator_extent_tolerance(disc: SeparatorDisc) -> f64 {
     let center = DVec3::from_array(disc.center);
     1.0e-8

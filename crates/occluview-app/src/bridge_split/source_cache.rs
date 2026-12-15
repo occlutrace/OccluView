@@ -8,10 +8,8 @@ use occluview_mesh_edit::prepare_bridge_split_source;
 
 use super::state::BridgeSplitToolError;
 
-/// Prepared sources kept per worker, keyed by geometry id.
 const SOURCE_CACHE_CAPACITY: usize = 8;
 
-/// Prepared sources for one worker, keyed by geometry id with least-recently-used eviction.
 #[derive(Default)]
 pub(super) struct BridgeSplitSourceCache {
     entries: BTreeMap<u64, Arc<PreparedBridgeSplitSource>>,
@@ -19,16 +17,13 @@ pub(super) struct BridgeSplitSourceCache {
 }
 
 impl BridgeSplitSourceCache {
-    /// Prepared source for `source`, keyed by geometry id. The cache lock is
-    /// released while `prepare` runs, so a concurrent miss can prepare the same
-    /// source twice; the first stored entry is kept.
+    /// Prepared source for `source`; a concurrent miss may prepare twice and keeps the first stored entry.
     pub(super) fn get_or_prepare(
         cache: &Mutex<Self>,
         source: &Arc<Mesh>,
         prepare: impl FnOnce(Arc<Mesh>) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError>,
     ) -> Result<Arc<PreparedBridgeSplitSource>, BridgeSplitToolError> {
-        // Keyed by geometry id rather than topology id: sculpting moves vertices
-        // without changing the topology, so a cached source must not be reused.
+        // Key by geometry id: sculpting moves vertices without changing topology.
         let geometry_id = source.geometry_id();
         {
             let mut cache = cache

@@ -36,7 +36,6 @@ pub fn plane_section(
     )
 }
 
-/// Intersect with `normal · p = offset` in `f64`; `normal` must be unit length.
 pub(crate) fn plane_section_f64(
     positions: &[[f32; 3]],
     indices: &[u32],

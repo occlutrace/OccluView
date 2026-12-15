@@ -7,7 +7,6 @@ use super::MeshEditBuffers;
 
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
-/// Whole-mesh vertex-to-triangle incidence: for each vertex, its triangle slots, ascending.
 pub(super) struct VertexTriangleIncidence {
     offsets: Vec<usize>,
     data: Vec<usize>,
@@ -57,7 +56,6 @@ impl VertexTriangleIncidence {
 
 const GUARD_RING_DEPTH: usize = 2;
 
-/// Vertex neighbors per slot from complete triangles; bad endpoints and duplicates are skipped.
 pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); mesh.vertices.len()];
     for triangle in mesh.indices.as_chunks::<3>().0 {
@@ -80,7 +78,6 @@ pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> 
     adjacency
 }
 
-/// Vertices in `boundary_loop` plus every vertex within `GUARD_RING_DEPTH` adjacency rings.
 pub(super) fn rim_neighbourhood(
     boundary_loop: &[usize],
     adjacency: &[Vec<usize>],
@@ -135,7 +132,6 @@ pub(super) fn rim_outside_support(
         .collect()
 }
 
-/// Sorted rim-local triples of all surface triangles whose three corners lie on `boundary_loop`.
 pub(super) fn rim_taken_triangles(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

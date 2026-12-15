@@ -11,7 +11,6 @@ use std::time::Instant;
 
 pub(super) type SharedLiveViewport = Arc<Mutex<LiveViewport>>;
 
-/// One frame's display-only Sculpt cursor, identifying its target by topology.
 #[derive(Clone, Copy)]
 pub(super) struct SculptCursor {
     pub(super) target_index: usize,
@@ -25,7 +24,6 @@ pub(super) struct LiveViewport {
     camera_bind_group: wgpu::BindGroup,
     clip_buffer: wgpu::Buffer,
     clip_bind_group: wgpu::BindGroup,
-    /// Whether a cross-section is placed; drives the extra ghost pass.
     clip_enabled: bool,
     show_ghost: bool,
     prepared_scene: Option<PreparedScene>,
@@ -51,7 +49,6 @@ impl LiveViewport {
         Ok(Self::from_renderer(renderer))
     }
 
-    /// Create a clean peer viewport on the shared device, queue and pipelines.
     pub(super) fn new_peer(&self) -> Result<SharedLiveViewport, RenderError> {
         Ok(Self::from_renderer(self.renderer.new_peer()?))
     }
@@ -86,8 +83,7 @@ impl LiveViewport {
         self.show_ghost = show_ghost;
     }
 
-    /// `splat_viewport_px` is the painted viewport in physical pixels, not the
-    /// clamped extent.
+    /// `splat_viewport_px` is the painted viewport in physical pixels.
     pub(super) fn update_view(
         &mut self,
         camera: &GpuCamera,
@@ -95,7 +91,6 @@ impl LiveViewport {
         clip_plane: ClipPlane,
     ) {
         if self.renderer.is_gpu_faulted() {
-            // Nothing is drawn while faulted; the clip buffer keeps its last contents.
             return;
         }
         self.renderer
@@ -107,8 +102,7 @@ impl LiveViewport {
             .write_buffer(&self.clip_buffer, 0, bytemuck::bytes_of(&clip_plane));
     }
 
-    /// Reconcile the GPU scene with `sources`; returns whether vertex buffers were
-    /// re-uploaded.
+    /// Reconcile the GPU scene with `sources`; returns whether vertex buffers were re-uploaded.
     pub(super) fn sync_scene(
         &mut self,
         sources: &[PreparedSceneSource<'_>],
@@ -138,7 +132,6 @@ impl LiveViewport {
         rebuild
     }
 
-    /// Push only the `touched` sculpted vertices into the matching prepared entry.
     pub(super) fn write_scene_vertices_sparse(
         &self,
         topology: &PreparedSceneTopology,
@@ -206,7 +199,6 @@ impl LiveViewport {
             (!sources.is_empty()).then(|| PreparedScene::prepare(&self.renderer, sources));
     }
 
-    /// Replace the display-only Sculpt cursor; clearing writes hidden values.
     pub(super) fn set_sculpt_cursor(&mut self, cursor: Option<SculptCursor>) {
         if self.renderer.is_gpu_faulted() {
             self.sculpt_cursor = None;
@@ -227,7 +219,6 @@ impl LiveViewport {
         self.renderer.set_sculpt_tool(&SculptToolUniform::hidden());
     }
 
-    /// Take the most recent uncaptured wgpu error, if any.
     pub(super) fn take_gpu_error(&self) -> Option<String> {
         self.renderer.take_gpu_error()
     }
@@ -246,7 +237,6 @@ impl LiveViewport {
             &self.fallback_texture.bind_group,
             &self.clip_bind_group,
         );
-        // Cut view: draw the cut-away side as a translucent ghost.
         if self.clip_enabled && self.show_ghost {
             scene.draw_ghost_side(
                 &self.renderer,

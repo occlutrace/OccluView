@@ -11,21 +11,13 @@ pub const CONTACT_STOP_CAPACITY: usize = 16;
 pub struct GpuMeshUniform {
     /// Model matrix in column-major order.
     pub model: [f32; 16],
-    /// RGBA multiplier applied to the shaded surface.
     pub tint: [f32; 4],
-    /// Layer opacity in `0.0..=1.0`.
     pub opacity: f32,
-    /// 1 when a texture is bound; 0 otherwise.
     pub has_texture: u32,
-    /// 1 = paint back-facing fragments red for orientation review.
     pub show_orientation: u32,
-    /// 0 = ignore vertex colors and the attached texture, shading with the neutral material.
     pub show_vertex_colors: u32,
-    /// 0 = do not sample the attached texture.
     pub show_texture: u32,
-    /// 1 = shade with a measured deviation color map.
     pub measured_map: u32,
-    /// 1 = paint the occlusal contact field from `contact_stops`.
     pub contact_map: u32,
     /// Texels per field-texture row; >= 1 when `contact_map != 0`.
     pub contact_field_width: f32,
@@ -35,9 +27,7 @@ pub struct GpuMeshUniform {
     pub contact_stops: [[f32; 4]; CONTACT_STOP_CAPACITY],
     /// Stops in use, in `1..=CONTACT_STOP_CAPACITY`.
     pub contact_stop_count: u32,
-    /// 1 = overlay colors are paint, not a measurement.
     pub overlay_paint: u32,
-    /// Padding rounding the struct size to a 16-byte multiple for the uniform layout.
     pub contact_padding: [u32; 2],
 }
 
@@ -46,10 +36,10 @@ impl GpuMeshUniform {
     #[must_use]
     pub const fn identity() -> Self {
         const IDENTITY: [f32; 16] = [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0, //
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
         ];
         Self {
             model: IDENTITY,
@@ -61,7 +51,6 @@ impl GpuMeshUniform {
             show_texture: 1,
             measured_map: 0,
             contact_map: 0,
-            // Inert values keep the shader arithmetic defined if no table is bound.
             contact_field_width: 1.0,
             contact_gap: [0.0; 4],
             contact_stops: [[0.0; 4]; CONTACT_STOP_CAPACITY],
@@ -71,9 +60,7 @@ impl GpuMeshUniform {
         }
     }
 
-    /// Enable contact painting from `stops`; returns the stops stored, at most
-    /// [`CONTACT_STOP_CAPACITY`]. An empty table or zero `field_width` clears the paint.
-    /// `field_width` counts texels per field row; `paint_far_mm` and `far_fade_mm` are in mm.
+    /// Enable contact painting from `stops`; returns the stops stored, at most `CONTACT_STOP_CAPACITY`.
     pub fn set_contact_paint(
         &mut self,
         field_width: u32,
@@ -93,7 +80,6 @@ impl GpuMeshUniform {
                 [0.0; 4]
             };
         }
-        // The shader reads this as `u32(max(width, 1.0))`.
         self.contact_field_width = field_width as f32;
         self.contact_gap = [
             finite_or_zero(paint_far_mm),

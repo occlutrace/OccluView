@@ -1,6 +1,4 @@
-//! Mesh editing for `occluview-core` meshes: pure geometry edits and the core
-//! adapter. Face edits recompute normals; hole filling closes boundary loops;
-//! bridge splits cut closed manifolds; plane sections produce contours.
+//! Mesh editing for `occluview-core` meshes: pure geometry edits and the core adapter.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]

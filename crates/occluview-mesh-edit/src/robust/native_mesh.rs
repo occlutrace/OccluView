@@ -3,7 +3,6 @@ use manifold_csg::Manifold;
 
 use super::{invalid_input, kernel_error, RobustCsgError, RobustMesh, RobustMeshPart};
 
-/// Reject empty position or index lists, index lists not divisible by three, non-finite positions, and indices at or beyond the vertex count.
 pub(super) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     if mesh.positions.is_empty() || mesh.indices.is_empty() || !mesh.indices.len().is_multiple_of(3)
     {
@@ -31,7 +30,6 @@ fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
         .collect()
 }
 
-/// Build a kernel manifold from an indexed mesh; validates the mesh first.
 pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCsgError> {
     validate_indexed_triangles(mesh)?;
     Manifold::from_mesh_f64(&flatten_positions(&mesh.positions), 3, &mesh.indices)
@@ -69,7 +67,6 @@ pub(super) fn manifold_from_closed_shell(
     Ok(manifold)
 }
 
-/// Convert kernel output to positions and indices, refusing malformed property rows or non-finite vertices.
 pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {

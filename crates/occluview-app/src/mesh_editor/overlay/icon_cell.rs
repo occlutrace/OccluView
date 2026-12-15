@@ -6,9 +6,6 @@ use crate::ui::accessibility::button;
 use crate::ui::icons::{paint, AppIcon};
 use crate::ui::ui_theme::{self, RADIUS_CELL};
 
-/// Draw one icon-over-caption cell and return its response.
-///
-/// A disabled cell ignores clicks but keeps its tooltip.
 #[expect(clippy::too_many_arguments, reason = "the cell needs its glyph, accessible label, tooltip, size and two flags")]
 pub(super) fn icon_button(
     ui: &mut Ui,
@@ -54,7 +51,6 @@ pub(super) fn icon_button(
         );
     }
 
-    // Bottom strip holds the caption; the glyph takes the rest.
     let caption_h = 22.0_f32;
     let icon_side = (rect.width().min(rect.height() - caption_h) - 8.0).clamp(14.0, 24.0);
     let icon_center = Pos2::new(rect.center().x, rect.top() + 4.0 + icon_side * 0.5);

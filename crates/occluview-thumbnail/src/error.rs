@@ -1,5 +1,3 @@
-//! Errors produced by the platform-neutral thumbnail pipeline.
-
 use thiserror::Error;
 
 /// Failures from loading the source mesh or rendering its thumbnail.

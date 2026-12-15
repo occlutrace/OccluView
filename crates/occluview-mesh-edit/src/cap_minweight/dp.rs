@@ -5,12 +5,9 @@ use glam::{Vec3, Vec4};
 use super::MIN_WEIGHT_MAX_RIM;
 use crate::cap_support::TakenTriangles;
 
-/// What a cover of part of a rim weighs (Liepa 2003).
 #[derive(Copy, Clone)]
 struct CoverWeight {
-    /// Cosine of the sharpest fold: 1 straight on, -1 folded back.
     straightness: f32,
-    /// Cover area in mm²; infinite for a cover that does not exist.
     area: f64,
 }
 
@@ -20,16 +17,13 @@ impl CoverWeight {
         area: f64::INFINITY,
     };
 
-    /// Whether this cover folds less than `other`, or folds the same and has smaller area.
     fn beats(self, other: Self) -> bool {
-        // Equal straightness means both covers share their sharpest fold.
         #[expect(clippy::float_cmp)]
         let alike = self.straightness == other.straightness;
         self.straightness > other.straightness || (alike && self.area < other.area)
     }
 }
 
-/// Triangle normal with a zero behind it, or `Vec4::W` where there is no triangle.
 fn fold_frame(normal: Vec3) -> Vec4 {
     if normal == Vec3::ZERO {
         Vec4::W
@@ -38,7 +32,6 @@ fn fold_frame(normal: Vec3) -> Vec4 {
     }
 }
 
-/// Best cover per rim part, `W[i][j]` at `i * n + j`.
 #[derive(Clone)]
 struct CoverTable {
     straightness: Vec<f32>,
@@ -47,7 +40,6 @@ struct CoverTable {
 }
 
 impl CoverTable {
-    /// Every part covered by nothing: the state of a single edge.
     fn edges(cells: usize) -> Self {
         Self {
             straightness: vec![1.0; cells],
@@ -63,9 +55,7 @@ impl CoverTable {
     }
 }
 
-/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`; triangles
-/// are `[i, j, k]` with `i < k < j`. `rim_index` maps points to caller indices; `edges[i]`
-/// is the support across edge `i -> i + 1`. `None` outside `3..=MIN_WEIGHT_MAX_RIM` or degenerate.
+/// Minimum-weight triangulation of rim `points` avoiding `taken`, as `[i, j, k]` with `i < k < j`. Returns `None` outside `3..=MIN_WEIGHT_MAX_RIM`.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],
@@ -77,7 +67,6 @@ pub(super) fn min_weight_triangulation(
         return None;
     }
     let edge = |from: usize| -> Vec4 { edges.get(from).map_or(Vec4::W, |&edge| fold_frame(edge)) };
-    // Only a triangle on three taken points needs looking up.
     let in_taken: Vec<bool> = {
         let corners: HashSet<usize> = taken.iter().flatten().copied().collect();
         rim_index
@@ -86,7 +75,6 @@ pub(super) fn min_weight_triangulation(
             .collect()
     };
 
-    // Kept by row and by column so the inner loop reads both operands in step.
     let mut by_row = CoverTable::edges(n * n);
     for i in 0..(n - 1) {
         by_row.across[i * n + i + 1] = edge(i);
@@ -104,7 +92,6 @@ pub(super) fn min_weight_triangulation(
             let on_taken = in_taken[i] && in_taken[j];
             let (row, column) = (i * n, j * n);
             let mut best = CoverWeight::IMPOSSIBLE;
-            // The winner's doubled area vector in emitted winding `[i, j, k]`.
             let mut best_doubled = Vec3::ZERO;
             let mut best_k = 0;
             for k in (i + 1)..j {
@@ -149,7 +136,6 @@ pub(super) fn min_weight_triangulation(
             split[row + j] = best_k;
         }
     }
-    // A complete cover must have positive area.
     let whole = by_row.area[n - 1];
     if !whole.is_finite() || whole <= 0.0 {
         return None;
@@ -163,7 +149,6 @@ pub(super) fn min_weight_triangulation(
             continue;
         }
         let k = split[i * n + j];
-        // Watertight winding: `[i, j, k]` contains the reversed rim edges.
         triangles.push([i, j, k]);
         stack.push((i, k));
         stack.push((k, j));

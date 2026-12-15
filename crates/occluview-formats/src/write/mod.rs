@@ -1,8 +1,4 @@
-//! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Vertex positions are written as stored, in mesh units, with no unit conversion. PLY
-//! and OBJ bake an attached atlas into per-vertex color when allowed; STL writes positions
-//! and facet normals only. Preflight rejects meshes a writer cannot represent. Writers warn
-//! about dropped vertex colors, vertex alpha, texture coordinates and image data.
+//! Mesh export writers for binary STL, binary little-endian PLY, and OBJ; preflight rejects unrepresentable meshes.
 
 mod file;
 mod obj;
@@ -20,7 +16,7 @@ use occluview_core::{Mesh, MeshKind};
 
 use crate::error::FormatError;
 
-/// Export container and encoding selected by the caller.
+/// Export container and encoding.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteFormat {
     /// Binary STL; triangle meshes only.
@@ -42,7 +38,7 @@ impl MeshWriteFormat {
 }
 
 /// Optional payloads to include in the export; every flag defaults to true.
-// Each flag is an independent payload choice, not a state machine.
+// Each flag is an independent payload choice.
 #[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
@@ -52,7 +48,7 @@ pub struct MeshWriteOptions {
     pub include_vertex_colors: bool,
     /// Write texture coordinates.
     pub include_uvs: bool,
-    /// Allow sampling the attached texture into per-vertex colors; no writer here writes the image.
+    /// Sample the attached texture into per-vertex colors; no writer writes the image.
     pub include_texture: bool,
 }
 
@@ -67,10 +63,10 @@ impl Default for MeshWriteOptions {
     }
 }
 
-/// Non-fatal export warnings emitted by the writer.
+/// Non-fatal export warnings.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteWarning {
-    /// Vertex colors were present but not written: excluded by options, dropped by the format, or replaced by the baked atlas.
+    /// Vertex colors were present but not written.
     VertexColorsNotWritten,
     /// Texture coordinates were present but not written.
     UvsNotWritten,
@@ -85,7 +81,7 @@ pub enum MeshWriteWarning {
 pub struct MeshWriteReport {
     /// Format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices in the source mesh; the binary STL file holds three positions per triangle.
+    /// Number of vertices in the source mesh.
     pub vertices: usize,
     /// Number of triangles written; zero for point clouds.
     pub triangles: usize,
@@ -132,10 +128,9 @@ fn append_omission_warnings(
     }
 }
 
-/// Write a mesh to any `Write` sink.
-/// Representability is checked before the first byte; a later failure can leave a partial export in `writer`.
+/// Write a mesh to any `Write` sink; representability is checked before the first byte.
 /// # Errors
-/// Returns [`FormatError::Malformed`] when the mesh cannot be represented in `format`, and [`FormatError::Io`] when the sink fails.
+/// Returns [`FormatError::Malformed`] when the mesh cannot be represented, and [`FormatError::Io`] when the sink fails.
 pub fn write_mesh<W: Write>(
     writer: &mut W,
     mesh: &Mesh,
@@ -163,7 +158,6 @@ fn write_mesh_unchecked<W: Write>(
     Ok(report)
 }
 
-/// Reject a mesh the requested format cannot represent before writing starts.
 fn ensure_format_can_represent(
     mesh: &Mesh,
     format: MeshWriteFormat,
@@ -184,7 +178,6 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex position"));
     }
-    // STL writes only recomputed facet normals and no UVs, so a non-finite normal or UV cannot invalidate it.
     if format != MeshWriteFormat::StlBinary
         && options.include_normals
         && mesh

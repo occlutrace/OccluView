@@ -1,11 +1,9 @@
-/// Union-find over element indices with path compression and union by rank.
 pub(super) struct DisjointSet {
     parent: Vec<usize>,
     rank: Vec<u8>,
 }
 
 impl DisjointSet {
-    /// Create `length` singleton elements.
     pub(super) fn new(length: usize) -> Self {
         Self {
             parent: (0..length).collect(),
@@ -13,7 +11,6 @@ impl DisjointSet {
         }
     }
 
-    /// Return the representative of `value` and compress the path to it; panics if `value >= length`.
     pub(super) fn root(&mut self, value: usize) -> usize {
         let mut root = value;
         while self.parent[root] != root {

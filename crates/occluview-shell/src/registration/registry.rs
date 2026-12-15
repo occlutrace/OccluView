@@ -9,7 +9,6 @@ use windows::Win32::System::Registry::{
 pub(super) struct RegistryKey(HKEY);
 
 impl RegistryKey {
-    /// Raw handle valid until this guard is dropped.
     pub(super) const fn raw(&self) -> HKEY {
         self.0
     }
@@ -73,7 +72,6 @@ pub(super) fn set_string(
     value: &HSTRING,
 ) -> windows::core::Result<()> {
     let name_pcwstr = value_name_pcwstr(name);
-    // Include the trailing NUL wide char in the byte length.
     let units: &[u16] = value;
     let byte_len = (units.len() + 1) * 2;
     // SAFETY: `value`'s buffer is valid for byte_len bytes; the trailing NUL is in HSTRING's allocation.
@@ -147,7 +145,6 @@ fn delete_value_if_matches_at(
     }
 }
 
-/// Delete the default value when `matches` selects it; a missing key is success.
 pub(super) fn delete_default_value_if(
     subkey: &HSTRING,
     matches: impl FnOnce(&HSTRING) -> bool,
@@ -171,7 +168,6 @@ fn delete_default_value_if_at(
     }
 }
 
-/// Delete one value; a value that is already gone is success.
 fn delete_value_from_key(hkey: HKEY, name: Option<&HSTRING>) -> windows::core::Result<()> {
     let name_pcwstr = value_name_pcwstr(name);
     // SAFETY: `hkey` is open and `name_pcwstr` is null or a live HSTRING pointer.

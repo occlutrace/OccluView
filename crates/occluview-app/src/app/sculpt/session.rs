@@ -12,8 +12,7 @@ use super::super::SceneContext;
 use super::wheel::{self, apply_sculpt_wheel_settings};
 
 impl SceneContext<'_> {
-    /// Ensures a worker session, starting preparation if needed; `true` when one is ready.
-    /// A stale index, wrong layer, unsculptable mesh or non-uniform scale also returns `false`.
+    /// Ensures a worker session, starting preparation if needed; `false` for a stale index, wrong layer, unsculptable mesh or non-uniform scale.
     pub(super) fn ensure_sculpt_session_for_layer(
         &mut self,
         scene: &Arc<Scene>,
@@ -90,8 +89,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Installs a finished preparation when it still matches the open scene and session,
-    /// otherwise drops pending presses. A failure goes to the status line.
+    /// Installs a finished preparation matching the open scene and session, else drops pending presses; failures go to the status line.
     pub(in crate::app) fn poll_sculpt_preparation(&mut self, ctx: &egui::Context) {
         let Some(result) = self.tools.sculpt.poll_preparation() else {
             return;
@@ -126,7 +124,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Whether the unsaved sculpt stroke marker is set.
     pub(in crate::app) fn sculpt_has_live_work(&self) -> bool {
         self.document.unsaved_sculpt_stroke
     }
@@ -141,15 +138,13 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drops the worker and the stroke marker, then invalidates sculpt topology.
     pub(super) fn invalidate_sculpt_session_silent(&mut self) {
         self.document.unsaved_sculpt_stroke = false;
         self.tools.sculpt.invalidate_session();
         self.render.invalidation.sculpt_topology_changed();
     }
 
-    /// Ctrl + wheel changes strength, Shift + wheel the radius; Ctrl wins when both are held.
-    /// Returns whether the gesture is consumed, including while a finishing stroke owns the wheel.
+    /// Ctrl + wheel changes strength, Shift + wheel the radius (Ctrl wins); returns whether the gesture is consumed.
     pub(in crate::app) fn adjust_sculpt_brush_from_wheel(
         &mut self,
         ctx: &egui::Context,

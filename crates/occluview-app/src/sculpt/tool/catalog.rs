@@ -9,15 +9,12 @@ const STRENGTH_DETENT_RATIO: f64 = 1.3;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptToolKind {
-    /// Add material; Shift removes, and Ctrl+Shift (Command+Shift on macOS) relaxes.
     #[default]
     AddRemove,
-    /// Smooth the surface; Shift boosts the selected strength.
     Smooth,
 }
 
 impl SculptToolKind {
-    /// Requested dab strength range, in the kernel's intensity units.
     pub(crate) const fn strength_range(self) -> (f32, f32) {
         match self {
             Self::AddRemove => (0.05, 1.0),
@@ -39,7 +36,6 @@ impl SculptToolKind {
         }
     }
 
-    /// Step strength by the wheel ratio, snapped to the slider step.
     pub(crate) fn step_strength(self, current: f32, direction: f32) -> f32 {
         let (min, max) = self.strength_range();
         snap_detent_by_ratio(
@@ -55,7 +51,6 @@ impl SculptToolKind {
         )
     }
 
-    /// Resolve a dab's mode from the active tool and held modifiers.
     pub(crate) fn brush_mode(self, shift: bool, command: bool) -> BrushMode {
         match self {
             Self::AddRemove if shift && command => BrushMode::Relax,
@@ -65,7 +60,7 @@ impl SculptToolKind {
         }
     }
 
-    /// Kernel strength for one dab, clamped to the valid range; Shift boosts Smooth strength.
+    /// Kernel strength for one dab, clamped to 0..=1; Shift boosts Smooth strength.
     pub(crate) fn dab_strength(self, intensity01: f32, shift: bool) -> f32 {
         let strength = intensity01.clamp(0.0, 1.0);
         match self {
@@ -83,8 +78,7 @@ struct DetentCatalog {
     step: f32,
 }
 
-/// Step one wheel notch inward or outward and snap to the catalog step. The result
-/// stays within `min..=max`.
+/// Step one wheel notch inward or outward and snap to the catalog step, within `min..=max`.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "The value is clamped to the catalog's f32 bounds before conversion."
@@ -131,20 +125,15 @@ fn snap_detent_by_ratio(value: f32, catalog: DetentCatalog, direction: f32, rati
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptTip {
-    /// Spherical falloff; the default tip.
     #[default]
     Ball,
-    /// Narrow, travel-aligned blade with a blended transverse shoulder.
     Knife,
-    /// Flat plateau with a soft rim, for leveling one face.
     Cylinder,
 }
 
 impl SculptTip {
-    /// Every tip, in the order the Sculpt panel offers them.
     pub(crate) const ALL: [Self; 3] = [Self::Ball, Self::Knife, Self::Cylinder];
 
-    /// Selectable falloff radius range in millimeters.
     pub(crate) const fn radius_range_mm(self) -> (f32, f32) {
         match self {
             Self::Ball => (0.25, 4.0),
@@ -153,7 +142,6 @@ impl SculptTip {
         }
     }
 
-    /// Radius the slider starts at, in millimeters.
     pub(crate) const fn default_radius_mm(self) -> f32 {
         match self {
             Self::Ball => 0.75,
@@ -180,7 +168,7 @@ impl SculptTip {
         )
     }
 
-    /// Tip value decoded by `occluview_sculpt::TipStamp::from_u32`; must match the geometry tip ids.
+    /// Tip id expected by `occluview_sculpt::TipStamp::from_u32`.
     pub(in crate::sculpt) fn kernel_stamp(self) -> u32 {
         match self {
             Self::Ball => 0,

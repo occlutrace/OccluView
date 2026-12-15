@@ -35,11 +35,9 @@ fn non_regular_file_error() -> ThumbnailError {
     )))
 }
 
-/// Load a regular local file through the shared reader and render a thumbnail.
-/// The filename supplies the extension hint.
+/// Load a regular local file and render a thumbnail, taking the extension from the path.
 /// # Errors
-/// [`ThumbnailError::Format`] for bad input, [`ThumbnailError::Render`] for GPU failure.
-/// A path that is not a regular file is an `InvalidInput` I/O error.
+/// Returns `Format` for bad input, `Render` for GPU failure, or `Io(InvalidInput)` for a non-regular file.
 pub fn render_thumbnail_file(path: &Path, spec: ThumbnailSpec) -> Result<Vec<u8>, ThumbnailError> {
     let (metadata, is_regular_file) = cache::thumbnail_file_metadata_and_regular(path)?;
     if !is_regular_file {
@@ -65,8 +63,7 @@ pub fn render_thumbnail_file_or_placeholder_with_timeout(
     try_render_thumbnail_file(path, spec, timeout).into_pixels_or_placeholder(spec)
 }
 
-/// Render a local file with a bounded wait, reporting transient failures instead of
-/// placeholder pixels.
+/// Render a local file with a bounded wait, reporting transient failures instead of placeholder pixels.
 #[must_use]
 pub fn try_render_thumbnail_file(
     path: &Path,
@@ -278,9 +275,7 @@ fn render_or_join_file_thumbnail(
     })
 }
 
-/// Whether the primary bytes alone identify the render, so the path and content
-/// caches and in-flight joins may share its pixels. OBJ and PLY also load a
-/// material or atlas beside the file, so those files skip the pixel caches.
+/// Whether the primary bytes alone identify the render; OBJ and PLY load sidecar materials and skip the pixel caches.
 pub(super) fn file_thumbnail_can_share_primary_bytes(kind: FormatKind) -> bool {
     !matches!(kind, FormatKind::Obj | FormatKind::Ply)
 }

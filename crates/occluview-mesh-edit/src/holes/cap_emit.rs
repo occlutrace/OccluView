@@ -22,9 +22,7 @@ use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 /// Rims at least this long try shaped caps first; shorter rims try only a plain cap.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar shaped base and try the 3D membrane first: the
-/// planar base measures in the projection onto the rim plane, which folds for a rim spanning
-/// a large curved region.
+/// Rims longer than this skip the planar shaped base and try the 3D membrane first.
 const MAX_PLANAR_LOOP: usize = 4096;
 
 const RELAX_RINGS: usize = 2;
@@ -65,8 +63,7 @@ struct Rim<'a> {
     taken: TakenTriangles,
 }
 
-/// Triangulate and emit one boundary loop in ring order; appends only complete caps to `caps`
-/// and returns false when every candidate is refused.
+/// Triangulate and emit one boundary loop in ring order; appends only complete caps and is `false` when every candidate is refused.
 pub(super) fn triangulate_loop(
     context: &LoopFillContext<'_>,
     boundary_loop: &[usize],
@@ -270,8 +267,6 @@ fn settle_cap(
     None
 }
 
-/// Pull the relaxed vertices toward the average of their neighbors; stops when no vertex
-/// moves more than the tolerance or the sweep budget runs out.
 fn relax_positions(
     rim_positions: &[Vec3],
     neighbours: &[Vec<usize>],

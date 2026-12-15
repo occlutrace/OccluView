@@ -1,4 +1,4 @@
-//! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records; refuses trailing or partial data and tolerates an overstated count.
+//! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records; rejects trailing or partial data and tolerates an overstated count.
 
 use glam::Vec3;
 use rayon::prelude::*;
@@ -13,8 +13,7 @@ const COUNT_SIZE: usize = 4;
 const TRIANGLE_SIZE: usize = 50;
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
-/// Read a binary STL from `bytes`; the binary layout must already be selected, and no BOM is stripped.
-///
+/// Read a binary STL from `bytes`; the layout is already selected and no BOM is stripped.
 /// # Errors
 /// Returns `Err` on truncated or trailing data, a non-finite coordinate, budget overflow, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -22,7 +21,6 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
 }
 
 /// Read a binary STL using the requested normal shading policy.
-///
 /// # Errors
 /// Returns `Err` for the same reasons as [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {

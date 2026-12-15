@@ -56,8 +56,6 @@ pub(super) enum ProfileSpec {
     Local,
 }
 
-/// Manifest region policy subset. This target exposes no ROI mask, so
-/// `reference_roi` is rejected at deserialization instead of running without one.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum RegionSpec {
@@ -164,7 +162,6 @@ fn is_finite_nonnegative(value: f64) -> bool {
     value.is_finite() && value >= 0.0
 }
 
-/// Panic unless the schema, case IDs, asset paths, settings and expectation bounds are valid.
 pub(super) fn validate_manifest(manifest: &Manifest) {
     assert_eq!(manifest.schema_version, 1, "unsupported private manifest schema");
     assert!(!manifest.cases.is_empty(), "private manifest contains no cases");
@@ -195,7 +192,6 @@ pub(super) fn validate_manifest(manifest: &Manifest) {
     }
 }
 
-/// Panic unless the pose expectation fields and bounds are valid.
 fn validate_pose_expectation(expectation: &Expectation) {
     let Expectation::Pose {
         truth,
@@ -259,7 +255,6 @@ fn validate_pose_expectation(expectation: &Expectation) {
     );
 }
 
-/// True when `file` is a non-empty relative path of normal components without `:` or a backslash.
 pub(super) fn valid_relative_file(file: &str) -> bool {
     !file.is_empty()
         && !file.contains('\\')
@@ -270,9 +265,7 @@ pub(super) fn valid_relative_file(file: &str) -> bool {
             .all(|component| matches!(component, Component::Normal(_)))
 }
 
-/// Canonical path of an asset below canonical `root`; panics on traversal, a
-/// symlink component, a missing file, or a path that is not a
-/// regular file.
+/// Canonical path of an asset below canonical `root`; panics on traversal, a symlink component, a missing file, or a non-file.
 pub(super) fn resolve_asset(root: &Path, asset: &AssetSpec) -> PathBuf {
     let mut candidate = root.to_path_buf();
     for component in Path::new(&asset.file).components() {

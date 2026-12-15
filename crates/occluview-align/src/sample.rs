@@ -1,16 +1,13 @@
-//! Shared scan-input helpers: finite vertex lookup, evenly spaced vertex
-//! sampling, bounding box and diagonal, and a cancellation-only geometry control.
+//! Shared scan-input helpers: vertex lookup, sampling, bounds, and cancellation control.
 
 use glam::DVec3;
 
 use occluview_geometry::surface::{CancelFlag, GeometryControl, Soup};
 
-/// Geometry control bounded only by the shared `cancel` flag.
 pub(crate) fn surface_query_control(cancel: &CancelFlag) -> GeometryControl {
     GeometryControl::cancellable(cancel.clone())
 }
 
-/// Finite xyz triple at `vertex`; `None` on out-of-range, overflowing, or non-finite input.
 pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     let start = vertex.checked_mul(3)?;
     let xyz = positions.get(start..start.checked_add(3)?)?;
@@ -18,7 +15,6 @@ pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     point.is_finite().then_some(point)
 }
 
-/// Up to `budget` usable vertex indices, evenly spaced; empty when `budget` is zero or none usable.
 #[must_use]
 pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     let count = soup.vertex_count();
@@ -48,8 +44,7 @@ pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     out
 }
 
-/// Bounding-box center and diagonal (mm) in the soup's frame over included
-/// finite vertices; `None` when no vertex qualifies.
+/// Bounding-box center and diagonal (mm) over included finite vertices; `None` if none qualify.
 #[must_use]
 pub fn bounds_of(soup: Soup<'_>) -> Option<(DVec3, f64)> {
     let mut min = DVec3::splat(f64::INFINITY);

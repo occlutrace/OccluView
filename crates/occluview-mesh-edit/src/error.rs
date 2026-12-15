@@ -38,8 +38,7 @@ pub enum BridgeSplitError {
     #[error(transparent)]
     Mesh(#[from] MeshEditError),
 
-    /// The disc center, normal, kerf, or radius settings are non-finite, non-positive,
-    /// degenerate, or out of range.
+    /// The disc center, normal, kerf, or radius settings are non-finite or out of range.
     #[error("invalid bridge split request: {reason}")]
     InvalidRequest {
         /// Detail naming the rejected request field.

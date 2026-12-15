@@ -1,9 +1,4 @@
 //! Recovery of closed cut rims from the clipper's cut edges.
-//!
-//! `build_cut_loops_with_provenance` needs one incoming and one outgoing segment
-//! at every cut position. `build_closed_cut_loops_with_provenance` walks an undirected
-//! graph: a non-simple component becomes bounds-only; a simple cycle with an
-//! ambiguous edge or an ambiguous or unresolved vertex lineage becomes an uncapped ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -30,9 +25,7 @@ struct CutGraph {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CutPolicy {
-    /// Fail on a collapsed segment.
     Strict,
-    /// Skip a collapsed segment instead of failing.
     Lenient,
 }
 
@@ -86,14 +79,11 @@ impl LineageScan {
     }
 }
 
-/// Read `cut_edges` against `mesh` once for both walkers.
 struct CutScan {
     representative: BTreeMap<PositionKey, usize>,
     directed: BTreeSet<CutEdge>,
     lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
-    /// Positions whose cut-edge endpoint has an ambiguous lineage.
     ambiguous_positions: BTreeSet<PositionKey>,
-    /// Cut edges with an ambiguous or conflicting endpoint lineage.
     ambiguous_edges: BTreeSet<CutEdge>,
     has_lineage: bool,
 }
@@ -127,8 +117,6 @@ impl CutLoop {
     }
 }
 
-/// Index every cut edge by canonical position key. Fails on an empty list, an
-/// out-of-range vertex, a lineage count mismatch, or a collapsed segment under `Strict`.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -216,8 +204,6 @@ pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
     build_cut_loops_internal(mesh, cut_edges, Some(provenance))
 }
 
-/// Recover every directed cut rim as one closed cycle, walked in position-key order. Fails on a
-/// collapsed, opposing, branching or open rim, a lineage error, or a ring under three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -442,9 +428,6 @@ fn build_surface_cut_graph(
     })
 }
 
-/// Resolve each ring position to one source-lineage vertex. Without provenance
-/// the ring keeps its vertices and `cap_eligible` is true. With `strict`, an
-/// unresolved lineage is `DamagedCutRim`; otherwise `cap_eligible` is false.
 fn finish_lineage_loop(
     mesh: &MeshEditBuffers,
     vertices: Vec<usize>,

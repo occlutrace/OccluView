@@ -3,13 +3,10 @@
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Crease threshold: absolute normal offset beyond this fraction of an edge length marks a crease.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
-/// Per-stroke travel cap, as a multiple of the smoothing scale, scaled by stamp weight.
 const SMOOTH_STROKE_TRAVEL_SHARE: f64 = 2.0;
 
-/// Presents live session groups as fairing vertices; a vertex id is a group id.
 struct GroupSurface<'a> {
     session: &'a SculptSession,
 }
@@ -37,7 +34,6 @@ impl crate::FairingSurface for GroupSurface<'_> {
 }
 
 impl SculptSession {
-    /// Smooth the footprint by weighted implicit fairing; travel is capped per stroke.
     pub(super) fn dab_smooth(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| {
@@ -92,7 +88,6 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Painted groups with compounded share; live one-ring neighbors join with zero share.
     fn build_smooth_selection(&mut self, weighted: &[(u32, f64)], rate: f64) -> Vec<(u32, f64)> {
         let mut selection: Vec<(u32, f64)> = Vec::with_capacity(weighted.len() * 3);
         let generation = self.next_selection_stamp();
@@ -122,8 +117,6 @@ impl SculptSession {
         selection
     }
 
-    /// Keep only the normal component unless the group is a crease or has no usable
-    /// normal; cap the step at the remaining travel and skip steps that would not move.
     fn plan_smooth_targets(
         &mut self,
         targets: &[(u32, DVec3)],
@@ -168,7 +161,6 @@ impl SculptSession {
         proposals
     }
 
-    /// Whether any neighbor's absolute normal offset exceeds the crease ratio times its length.
     fn is_crease(&self, group: u32, here: DVec3, normal: DVec3) -> bool {
         self.topology.neighbors(group).iter().any(|&neighbor| {
             let offset = self.group_v(neighbor) - here;

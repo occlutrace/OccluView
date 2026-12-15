@@ -2,7 +2,7 @@ use glam::{DVec2, DVec3};
 
 use crate::EditVertex;
 
-/// Vertex payload key for normal, color and UV; normal and UV compare by bit pattern, not value.
+/// Vertex key for normal, color and UV; normal and UV compare by bit pattern.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(super) struct VertexAttributeKey {
     normal: [u32; 3],
@@ -20,8 +20,7 @@ impl From<EditVertex> for VertexAttributeKey {
     }
 }
 
-/// Blend normal, color and UV at `t` clamped to 0..1, keeping `position`; the blended normal is
-/// zero when its squared length is at most `f64::EPSILON`, else normalized; color rounds to `u8`.
+/// Blend normal, color and UV at `t` clamped to 0..1; a zero-length normal stays zero and color rounds to `u8`.
 pub(super) fn interpolate_vertex(
     first: EditVertex,
     second: EditVertex,

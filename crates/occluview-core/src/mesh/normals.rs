@@ -2,7 +2,6 @@ use glam::Vec3;
 use rayon::prelude::*;
 
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
-// Shared with `occluview-mesh-edit` so one key decides which vertices share a normal.
 use occluview_geometry::coincident_position_key as position_key;
 
 use super::Vertex;
@@ -12,7 +11,6 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
-/// Give normals to a mesh that has no usable normal.
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -23,7 +21,6 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-/// Fill absent normals. When every vertex has a usable normal and there are more than 100 vertices, replace the authored field if more than a quarter of normals disagree with the smoothed normal (dot below 0.85). Normals at positions with the same coincident-position key are merged when their dot product reaches the duplicate-normal threshold.
 pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -95,7 +92,6 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
-/// Normalize every usable normal and average compatible directions among vertices sharing a position key, in place; crease directions stay separate and zero-length normals stay untouched.
 fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     if vertices.is_empty() {
         return;

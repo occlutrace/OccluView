@@ -1,5 +1,4 @@
-//! Persisted viewer preferences: schema, defaults, legacy migration, loading, and
-//! atomic save with write-retry. `Settings` is the whole `settings.json` document.
+//! Persisted viewer preferences: schema, defaults, legacy migration, loading, and atomic save.
 
 use anyhow::{Context as _, Result};
 use eframe::egui;
@@ -22,7 +21,6 @@ pub(crate) enum ViewportBackground {
 impl ViewportBackground {
     pub(crate) const OPTIONS: [Self; 3] = [Self::Gray, Self::White, Self::Dark];
 
-    /// Whether the clear color reads as dark; overlays pick ink by this.
     pub(crate) const fn is_dark(self) -> bool {
         matches!(self, Self::Dark)
     }
@@ -73,10 +71,8 @@ impl UnitDisplay {
     }
 }
 
-/// How a ruler ending on another ruler's line meets it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum RulerLineAngle {
-    /// The end follows the pointer and reads out the angle.
     #[default]
     Free,
     Perpendicular,
@@ -116,7 +112,6 @@ impl ScrollBehavior {
     pub(crate) const OPTIONS: [Self; 2] = [Self::Pan, Self::Zoom];
 }
 
-/// Recent scenes the Open menu keeps; not a preference.
 pub(crate) const RECENT_FILES_LIMIT: usize = 8;
 
 #[allow(clippy::struct_excessive_bools)]
@@ -128,34 +123,26 @@ pub(crate) struct Settings {
     pub(crate) update_check_on_start: bool,
     pub(crate) frame_scene_on_open: bool,
     pub(crate) double_click_resets_camera: bool,
-    /// Multiplier on the fixed orbit drag gain, clamped at use to 0.25..=4.
     pub(crate) orbit_sensitivity: f32,
-    /// Exponent on the scroll zoom factor, clamped at use to 0.25..=4.
     pub(crate) zoom_sensitivity: f32,
     pub(crate) scroll_behavior: ScrollBehavior,
     pub(crate) viewport_background: ViewportBackground,
     pub(crate) show_cut_ghost: bool,
     pub(crate) unit_display: UnitDisplay,
     pub(crate) ruler_line_angle: RulerLineAngle,
-    /// UI scale on the system pixel density, clamped at use to 0.85..=1.5.
     pub(crate) ui_scale: f32,
     pub(crate) theme: ThemePreference,
     pub(crate) remember_sculpt_brush: bool,
-    /// Last selected Sculpt brush and tip, restored on entering the Sculpt tab.
     #[serde(deserialize_with = "deserialize_last_sculpt_tool")]
     pub(crate) last_sculpt_tool: crate::sculpt::tool::SculptToolKind,
     #[serde(deserialize_with = "deserialize_last_sculpt_tip")]
     pub(crate) last_sculpt_tip: crate::sculpt::tool::SculptTip,
-    /// Compatibility snapshot of one normalized size mapped to each tip's radius.
     #[serde(default = "default_sculpt_radii_mm")]
     pub(crate) sculpt_radii_mm: [f32; 3],
-    /// Exact normalized brush size; the millimetre array is the migration fallback.
     #[serde(deserialize_with = "deserialize_sculpt_radius_share")]
     pub(crate) sculpt_radius_share: Option<f32>,
-    /// Add/Remove and Smooth strengths in kernel units.
     #[serde(default = "default_sculpt_strengths")]
     pub(crate) sculpt_strengths: [f32; 2],
-    /// Legacy 1..100 sliders, read once for migration and never written.
     #[serde(default, rename = "sculpt_size", skip_serializing)]
     legacy_sculpt_size: Option<f32>,
     #[serde(default, rename = "sculpt_intensity", skip_serializing)]
@@ -272,7 +259,6 @@ impl Settings {
                 if size == LEGACY_SCULPT_SIZE_DEFAULT {
                     self.sculpt_radii_mm = default_sculpt_radii_mm();
                 } else {
-                    // Legacy slider range to millimetres, clamped per tip.
                     let fraction = ((size - 1.0) / 99.0).clamp(0.0, 1.0);
                     let radius = 0.4 + fraction * (12.0 - 0.4);
                     self.sculpt_radii_mm = [
@@ -316,7 +302,6 @@ impl Settings {
                 Ok(settings) => settings,
                 Err(error) => {
                     tracing::warn!(%error, "settings.json is invalid; using defaults");
-                    // Keep the broken file for diagnosis.
                     let backup = path.with_extension("json.bak");
                     if let Err(backup_error) = std::fs::rename(&path, &backup) {
                         tracing::warn!(

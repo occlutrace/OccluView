@@ -1,8 +1,4 @@
-//! PLY reader: ASCII and binary (little- and big-endian).
-//!
-//! Header comments carry texture metadata; an embedded PNG or JPEG attaches when the mesh
-//! has UVs. Face `texcoord` lists are fanned per corner, split where retained corner UVs
-//! differ, and kept only when a companion image or embedded texture is present.
+//! PLY reader: ASCII and binary (little- and big-endian), including header textures and face `texcoord` lists.
 
 mod ascii;
 mod binary;
@@ -14,7 +10,6 @@ use occluview_core::{Mesh, MeshBuilder, MeshTexture};
 
 use crate::error::FormatError;
 
-/// Per-corner texture coordinates from a face's `texcoord` list.
 struct FaceTexCoords {
     flip_v: bool,
     keep_corners: bool,
@@ -30,7 +25,6 @@ impl FaceTexCoords {
         }
     }
 
-    /// Record one polygon's corners; fails unless each corner has two coordinates.
     fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {
@@ -83,8 +77,7 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading, false)
 }
 
-/// Read bytes whose memory the caller admitted; `atlas_beside` or an embedded
-/// texture keeps face `texcoord` lists.
+/// Read bytes whose memory the caller admitted; `atlas_beside` or an embedded texture keeps face `texcoord` lists.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -106,7 +99,6 @@ pub(crate) fn read_admitted(
     Ok(mesh)
 }
 
-/// Estimated retained bytes for the declared rows; zero when a vertex element has rows but no scalar property.
 pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let parsed = header::parse(bytes)?;
     let empty_vertex_rows = parsed.elements.iter().any(|element| {
@@ -123,7 +115,6 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
     Ok(declared_memory_bytes(&parsed))
 }
 
-/// Whether the header declares vertex UVs or a face `texcoord` list; `false` when it does not parse.
 pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
     let Ok(parsed) = header::parse(bytes) else {
         return false;
@@ -154,7 +145,6 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
             }
             "face" => {
                 let indices = size_of::<u32>().saturating_mul(3);
-                // A face with a texcoord list also pays for one duplicated vertex.
                 if element.properties.iter().any(|property| {
                     matches!(
                         property,
@@ -175,7 +165,6 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
     })
 }
 
-/// Maximum base64 text, including padding, a header may carry, from the companion-image cap.
 fn max_encoded_bytes() -> usize {
     let bytes = usize::try_from(crate::companions::MAX_COMPANION_IMAGE_BYTES).unwrap_or(0);
     bytes.div_ceil(3).saturating_mul(4)
@@ -191,7 +180,6 @@ fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
         return None;
     }
     let encoded = comments.encoded.as_deref()?;
-    // Bound the decode here as well as in the header parser.
     if encoded.len() > max_encoded_bytes() {
         return None;
     }

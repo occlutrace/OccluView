@@ -6,7 +6,6 @@ use occluview_formats::FormatKind;
 
 use super::metadata::ThumbnailFileMetadata;
 
-/// Coalescing identity for one render: content key, size and background bits.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) enum ThumbnailRequestKey {
     FileContent {
@@ -21,7 +20,6 @@ pub(in crate::render_thumb) enum ThumbnailRequestKey {
     },
 }
 
-/// Path plus size and modification time of one file version.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) path: PathBuf,
@@ -29,7 +27,7 @@ pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
-/// Content identity from the extension tag and bytes; the path is not part of it.
+/// Content identity. The path is not part of it.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     format_tag: u8,
@@ -37,7 +35,6 @@ pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     fingerprint: [u8; 32],
 }
 
-/// Stream identity: format tag, length, and a SHA-256 fingerprint.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailStreamCacheKey {
     kind_tag: u8,
@@ -55,7 +52,7 @@ impl ThumbnailFileCacheKey {
     }
 }
 
-/// Bit patterns of the four background channels; `-0.0` and `0.0` are different keys.
+/// Raw bit patterns. `-0.0` and `0.0` are distinct keys.
 pub(in crate::render_thumb) fn thumbnail_background_key(background: [f64; 4]) -> [u64; 4] {
     [
         background[0].to_bits(),

@@ -1,6 +1,6 @@
-//! Lazy triangle BVH for mesh-local ray picking, refit after a sculpt stroke.
+//! Lazy triangle BVH for mesh-local ray picking and refit.
 
-// Triangle ordinals are u32 by construction; a/b/c and u/v are the usual ray-math names.
+// Triangle ordinals fit u32; a/b/c and u/v follow ray-math notation.
 #![allow(clippy::cast_possible_truncation, clippy::many_single_char_names)]
 
 use glam::Vec3;
@@ -8,10 +8,8 @@ use rayon::prelude::*;
 
 use super::{LiveRayPick, Vertex};
 
-/// Largest triangle count in a leaf before the build splits it.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
-/// Traversal stack capacity; median splits over u32 triangle ordinals need at most 30 levels, so every pending sibling fits.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(super) struct BvhHit {
@@ -42,14 +40,12 @@ pub(super) struct TriangleBvh {
 }
 
 impl TriangleBvh {
-    /// Resident bytes of the node and order buffers.
     pub(super) fn estimated_memory_bytes(&self) -> u64 {
         let node_bytes = self.nodes.capacity().saturating_mul(size_of::<Node>());
         let order_bytes = self.order.capacity().saturating_mul(size_of::<u32>());
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
-    /// Bytes needed to build over `triangle_count` triangles: node and order capacities plus the temporary bounds array.
     pub(super) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
@@ -61,7 +57,7 @@ impl TriangleBvh {
             .saturating_add(u64::try_from(bounds_bytes).unwrap_or(u64::MAX))
     }
 
-    /// Build over `vertices` and `indices`; a trailing partial triangle is ignored, and the build panics if an index is at or beyond `vertices.len()`.
+    /// Builds over `vertices` and `indices`; a trailing partial triangle is ignored. Panics on an out-of-range index.
     pub(super) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
@@ -87,7 +83,7 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse. `indices` must be the list the tree was built over: triangles past its end are skipped and a leaf with no remaining triangle gets a zero box. Panics if a corner index in `indices` is at or beyond `vertices.len()`.
+    /// Recomputes node bounds; `indices` must match the build list. Panics on an out-of-range corner index.
     pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
@@ -121,7 +117,6 @@ impl TriangleBvh {
         }
     }
 
-    /// Nearest hit against `vertices` and `indices` accepted by `keep`; nodes whose entry distance exceeds the best accepted hit are skipped.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn pick<K>(
         &self,
@@ -209,7 +204,6 @@ impl TriangleBvh {
         best
     }
 
-    /// Nearest hit accepted by `keep`: triangle ordinals from the tree skip `ray.query.dirty_triangles` by binary search, dirty ordinals are tested directly, and every tested triangle reads positions from `ray.query.vertices` and corners from `ray.indices`.
     pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
@@ -340,7 +334,6 @@ fn vertex_position(vertices: &[Vertex], raw: u32) -> Vec3 {
     Vec3::from_array(vertices[raw as usize].position)
 }
 
-/// Reciprocal finite at zero; an infinite value would make the slab test NaN.
 fn finite_inverse(value: f32) -> f32 {
     const NEAR_ZERO_RECIPROCAL: f32 = 1.0e30;
     if value.abs() > f32::EPSILON {

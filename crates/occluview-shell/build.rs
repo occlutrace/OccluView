@@ -7,13 +7,11 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// VERSIONINFO and `rc.exe` helpers shared with the other two Windows build scripts.
 mod versioninfo {
     include!("../../build/windows_resource_helpers.rs");
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // A change to the shared helpers must rebuild this script.
     println!("cargo:rerun-if-changed=../../build/windows_resource_helpers.rs");
 
     let target_is_windows = env::var_os("CARGO_CFG_WINDOWS").is_some();
@@ -45,7 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn dll_resource_script() -> Result<String, Box<dyn std::error::Error>> {
     let version = env::var("CARGO_PKG_VERSION")?;
     let version_parts = versioninfo::version_tuple(&version);
-    // FILETYPE 0x2 is VFT_DLL. Everything else mirrors the exe resource.
+    // FILETYPE 0x2 is VFT_DLL.
     Ok(format!(
         r#"1 VERSIONINFO
  FILEVERSION {major},{minor},{patch},0

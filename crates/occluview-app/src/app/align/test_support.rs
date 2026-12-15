@@ -15,7 +15,6 @@ use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 use crate::app::SceneContext;
 
-/// A live scene with an armed tool and one implied moving/fixed pair.
 pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);
     let mut scene = named_scene("lower", 0.0);
@@ -31,8 +30,7 @@ pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMe
     (app, moving_id, fixed_id)
 }
 
-/// A live scene with an armed tool, one implied pair, a `Weak` fit claim, and the
-/// heatmap toggle on; no pose is applied and no measurement is running.
+/// A live scene with an armed tool, implied pair, `Weak` fit and heatmap on; no pose applied.
 pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let (mut app, moving_id, fixed_id) = app_with_a_pair(name);
     app.active_context()
@@ -45,8 +43,7 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
     (app, moving_id, fixed_id)
 }
 
-/// A search result whose first candidate carries `pose`; its confidence and
-/// evidence remain those of the empty-mesh search.
+/// A search result whose first candidate carries `pose`; confidence and evidence stay from the empty-mesh search.
 pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
     let soup = Soup {
         positions: &[],
@@ -75,7 +72,6 @@ pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchRes
 }
 
 impl SceneContext<'_> {
-    /// Publish `outcome` at the current generation for the current fit key and drain it.
     pub(in crate::app::align) fn land_fit_for_tests(&mut self, outcome: AlignOutcome) {
         self.tools.align.pending_fit = self.current_fit_key();
         let worker = self.align_worker_mut();
@@ -83,7 +79,6 @@ impl SceneContext<'_> {
         self.drain_align_worker(&egui::Context::default());
     }
 
-    /// Record a `Weak` fit claim for the current pair without applying a pose.
     pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
         self.tools.align.fitted =
             self.current_fit_key()
@@ -94,7 +89,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// The current transform of `layer` in the first test scene.
 pub(super) fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> Affine3A {
     app.workspace.scenes[0]
         .document
@@ -108,7 +102,6 @@ pub(super) fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> Affine3A {
         .transform
 }
 
-/// A deep copy of the first test scene.
 pub(super) fn scene_snapshot(app: &OccluViewApp) -> Scene {
     app.workspace.scenes[0]
         .document

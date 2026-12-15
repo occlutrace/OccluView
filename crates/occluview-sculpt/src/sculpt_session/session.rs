@@ -1,8 +1,4 @@
-//! Session construction, accessors, scratch helpers, normal rebuilds, the
-//! wall-thickness memo and dab safety checks.
-//!
-//! Stroke lifecycle and undo records live in `history.rs`; low-level stroke
-//! marking and dirty-batch helpers live here.
+//! Session construction, accessors, scratch helpers, normal rebuilds, and wall-thickness memoization.
 
 use glam::{DVec3, Vec3};
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
@@ -10,21 +6,16 @@ use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_gro
 use super::*;
 use crate::TopologyRevision;
 
-/// Fallback and maximum opposing-wall thickness reading, in millimeters.
 const WALL_PROBE_CAP_MM: f64 = 10.0;
 
-/// Cone rays sampled per probe point.
 const WALL_PROBE_RAYS: usize = 8;
 
-/// Maximum cone-ray tilt from the surface normal, in degrees.
 const WALL_PROBE_CONE_DEG: f64 = 30.0;
 
-/// Material-pose drift, in millimeters, up to which a memoized reading is reused.
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {
-    /// Open a session over a welded triangle mesh in millimeters.
-    /// Returns the [`crate::SculptInputError`] from [`SurfaceTopology::new`] for invalid buffers.
+    /// Open a session over a welded triangle mesh in millimeters; invalid buffers return [`crate::SculptInputError`].
     #[expect(
         clippy::too_many_lines,
         reason = "one constructor fills every session field in one place"
@@ -222,9 +213,7 @@ impl SculptSession {
         self.brush_tip = tip;
     }
 
-    /// Set the knife bearing for the next [`Self::dab`] call, mesh-local. An axis
-    /// that is absent, has a non-finite coordinate, or has length at most 1e-12
-    /// stores `None`.
+    /// Set the mesh-local knife bearing for the next [`Self::dab`]; zero-length or non-finite axes store `None`.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
@@ -234,7 +223,6 @@ impl SculptSession {
         self.preserve_skirt = on;
     }
 
-    /// Vertex position in millimeters.
     #[inline]
     pub(super) fn v(&self, i: u32) -> DVec3 {
         let k = i as usize * 3;
@@ -271,7 +259,6 @@ impl SculptSession {
         )
     }
 
-    /// Unit normal of one live face, or `None` if missing or degenerate.
     pub(super) fn triangle_normal(&self, triangle: u32) -> Option<DVec3> {
         let offset = triangle as usize * 3;
         let indices = self.tris.get(offset..offset + 3)?;
@@ -377,8 +364,7 @@ impl SculptSession {
         }
     }
 
-    /// Elapsed time since the previous dab, in milliseconds. The dose clamps to
-    /// `0..=1` of one full interval; non-finite input gives no dose.
+    /// Elapsed time since the previous dab, in milliseconds; the dose clamps to `0..=1`.
     pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
         self.dab_dose = if elapsed_ms.is_finite() {
             (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)
@@ -466,8 +452,7 @@ impl SculptSession {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
-    /// at most `budget` uncached groups; invalid arguments return 0. Returns the fresh count.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at most `budget` uncached groups.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -512,9 +497,6 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, in millimeters, at its material pose.
-    /// Drift up to `WALL_REPROBE_DRIFT_MM` is subtracted and floored at zero; a larger drift
-    /// re-probes every member, keeping the smallest reading or `WALL_PROBE_CAP_MM`.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
@@ -556,7 +538,6 @@ impl SculptSession {
         wall
     }
 
-    /// Pass the thinner parent's memo to a remesh child; unknown stays unknown.
     pub(super) fn inherit_wall_reading(&mut self, group: u32, a: u32, b: u32) {
         let (wa, wb) = (
             self.reference_wall_mm[a as usize],
@@ -601,10 +582,6 @@ impl SculptSession {
     }
 
     /// Whether any point in `dab`'s footprint has a nonzero weight.
-    ///
-    /// Prepares the dab like [`SculptSession::dab`]: it may reseed the cached
-    /// hit, snapshot the footprint and update sheet axes and diagnostics, but it
-    /// moves no vertex. An invalid dab returns `false`.
     pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
         if !self.prepare_dab(dab) {
             return false;

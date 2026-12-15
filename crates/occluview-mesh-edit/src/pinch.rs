@@ -5,8 +5,7 @@ use std::collections::{HashMap, HashSet};
 use crate::topology_analysis::vertex_fan_clusters;
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Append an exact copy of `vertex` and return its index.
-/// Panics if `vertex` is out of range for `mesh.vertices`.
+/// Append an exact copy of `vertex` and return its index; panics if `vertex` is out of range.
 pub(crate) fn push_duplicate_vertex(
     mesh: &mut MeshEditBuffers,
     vertex: u32,
@@ -49,7 +48,6 @@ pub(crate) fn split_vertex_fans(
     Ok(true)
 }
 
-/// Split boundary-junction vertices per incident fan; `frozen` names vertices to leave alone.
 pub(crate) fn split_boundary_pinch_vertices(
     mesh: &MeshEditBuffers,
     frozen: Option<&[bool]>,

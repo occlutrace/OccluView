@@ -11,13 +11,11 @@ use super::{DeviationMap, DeviationSettings, Orientation, Validity};
 use crate::sample::{surface_query_control, vertex_at};
 use crate::Rigid;
 
-/// Shortest usable hit normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// Minimum absolute cosine between offset and pseudonormal for a rim hit to count as over the rim; 0.966 is about 15 degrees.
+/// Minimum absolute cosine between offset and pseudonormal for a rim hit to count as over the rim.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Moving mesh, fixed index, pose and settings shared by one deviation pass.
 struct MeasurePass<'a> {
     moving: Soup<'a>,
     fixed: &'a SurfaceIndex,
@@ -26,12 +24,7 @@ struct MeasurePass<'a> {
 }
 
 /// Measure every moving vertex in the fixed surface's frame; `pose` maps moving vertices there.
-/// A vertex is [`Validity::Measured`] when a fixed triangle lies within the inclusive
-/// `settings.influence_radius_mm`, it is not excluded, and the boundary and finiteness rules pass;
-/// otherwise `signed_mm` keeps `0.0` and `validity` gives the cause. An interrupted query yields
-/// [`Validity::OutOfReach`]; a pass cancelled mid-run can still contain [`Validity::Measured`]
-/// vertices measured before the cancellation was observed. Callers that pass `cancel` discard
-/// the result once it fires.
+/// Invalid or out-of-range vertices keep `signed_mm` 0.0; cancellation yields `Validity::OutOfReach`.
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
@@ -108,8 +101,7 @@ fn measure_vertex(
     (signed as f32, Validity::Measured)
 }
 
-/// Nearest fixed hit for `point` within `radius_mm` (inclusive); rejects a short normal, an
-/// out-of-`f32` distance, and an unaligned rim hit. Interrupted returns [`Validity::OutOfReach`].
+/// Nearest fixed hit within `radius_mm` (inclusive), or the validity that rejected it; interruptions read as `OutOfReach`.
 pub(crate) fn measured_hit_with_scratch(
     fixed: &SurfaceIndex,
     point: DVec3,

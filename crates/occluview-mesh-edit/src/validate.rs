@@ -3,7 +3,7 @@ use super::{EditVertex, FaceSelection, MeshEditError, MeshEditOptions, MeshTopol
 
 /// Validate raw triangle mesh data.
 /// # Errors
-/// Returns [`MeshEditError::MalformedMesh`] when the index count is not a multiple of three or an index is out of range.
+/// [`MeshEditError::MalformedMesh`] when the index count is not a multiple of three or an index is out of range.
 pub fn validate_triangle_mesh_data(
     vertices: &[EditVertex],
     indices: &[u32],
@@ -29,9 +29,9 @@ pub fn validate_triangle_mesh_data(
     Ok(())
 }
 
-/// Reject point clouds, then validate the triangle data.
+/// Reject point clouds, then validate triangle data.
 /// # Errors
-/// Returns [`MeshEditError::UnsupportedPointCloud`] for a point cloud and [`MeshEditError::MalformedMesh`] for malformed triangle data.
+/// [`MeshEditError::UnsupportedPointCloud`] for a point cloud, [`MeshEditError::MalformedMesh`] for malformed triangle data.
 pub fn validate_face_edit_buffers(
     topology: MeshTopology,
     vertices: &[EditVertex],
@@ -45,7 +45,7 @@ pub fn validate_face_edit_buffers(
 
 /// Require one selection entry per triangle.
 /// # Errors
-/// Returns [`MeshEditError::InvalidSelectionLength`] when the selection length differs from `triangle_count`.
+/// [`MeshEditError::InvalidSelectionLength`] when the length differs from `triangle_count`.
 pub fn validate_selection_against_triangle_count(
     triangle_count: usize,
     selection: &FaceSelection,
@@ -55,14 +55,13 @@ pub fn validate_selection_against_triangle_count(
 
 /// Validate mesh edit options and return them unchanged.
 /// # Errors
-/// Returns [`MeshEditError::InvalidOptions`] for a zero boundary-loop limit or a non-positive or non-finite rim perimeter.
+/// [`MeshEditError::InvalidOptions`] for a zero boundary-loop limit or a non-positive or non-finite rim perimeter.
 pub fn validate_mesh_edit_options(
     options: MeshEditOptions,
 ) -> Result<MeshEditOptions, MeshEditError> {
     options.validate()
 }
 
-/// Reject a non-finite position, naming the first offending vertex index.
 pub(super) fn validate_finite_positions(vertices: &[EditVertex]) -> Result<(), MeshEditError> {
     if let Some((index, _)) = vertices
         .iter()

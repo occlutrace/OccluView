@@ -3,11 +3,9 @@
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Pass gain; the second pass negates it.
 const RELAX_LAMBDA: f64 = 0.5;
 
-/// One smoothing pass: signed `gain` along the group normal, the current point `here`,
-/// and the neighbor position lookup (`primary`, then `fallback`, then the live position).
+/// One smoothing pass: signed `gain`, current point and neighbor position lookup.
 struct RelaxStencil<'a> {
     gain: f64,
     here: DVec3,
@@ -16,7 +14,6 @@ struct RelaxStencil<'a> {
 }
 
 impl SculptSession {
-    /// Relax one dab over the weighted region.
     pub(super) fn dab_relax(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| self.weight(point, dab));
@@ -85,7 +82,6 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// One smoothing pass along `normal`.
     fn relax_pass(&self, group: u32, normal: DVec3, pass: RelaxStencil<'_>) -> Option<DVec3> {
         let mut mean = DVec3::ZERO;
         let mut count = 0usize;

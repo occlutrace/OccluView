@@ -1,5 +1,4 @@
 //! Cut View tool: placement, clipping, and section view.
-//! Owns the cut manipulator; the Section panel lives in [`crate::cut::section_view`].
 
 use crate::cut::cut_manipulator::{CutFrameInput, CutManipulator, CutUpdate, DiscPose};
 use crate::cut::probe_section::SliceProbe;
@@ -83,7 +82,6 @@ impl CutTool {
         self.probe_linked = false;
     }
 
-    /// Stop a handle drag interrupted by focus loss, keeping the planted pose.
     pub(crate) fn cancel_pointer_gesture(&mut self) -> bool {
         if !self.manipulator.cancel_pointer_gesture() {
             return false;
@@ -147,7 +145,6 @@ impl CutTool {
         self.section.slice_basis()
     }
 
-    /// Zoom the section and scale the disc with it, keeping the pointer anchored.
     pub(crate) fn zoom_slice_at_cursor(
         &mut self,
         viewport_rect: egui::Rect,
@@ -191,7 +188,6 @@ impl CutTool {
         Some(CutViewSpec {
             plane: ClipPlane::new(normal.to_array(), distance),
             cap_color: CAP_COLOR,
-            // Hollow cut: fragment discard only, no stencil cap.
             show_hollow: true,
         })
     }

@@ -1,5 +1,4 @@
-//! Painting for Align Scans: clicked pairs, the Ctrl-drag turn ball, and the deviation legend.
-//! Pair markers re-project from local coordinates, so a fit leaves them on their surface.
+//! Painting for Align Scans: clicked pairs (re-projected from local coordinates), the Ctrl-drag turn ball, and the deviation legend.
 
 use std::cmp::Ordering;
 
@@ -17,7 +16,6 @@ use crate::measure::draw;
 use crate::ui::ui_theme;
 use crate::viewer::project_world_to_viewport;
 
-/// Pair marker radius, in pixels.
 const MARKER_RADIUS_PX: f32 = 6.0;
 
 fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
@@ -28,7 +26,6 @@ fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
     }
 }
 
-/// One frame of pair painting: camera, viewport, and the pair state to draw.
 pub(crate) struct PairPaint<'a> {
     pub(crate) camera: &'a Camera,
     pub(crate) viewport_rect: egui::Rect,
@@ -100,7 +97,6 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
-/// Paint the turn ball circle and its center anchor dot.
 pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,
@@ -158,8 +154,7 @@ fn marker(
 
 pub(in crate::align) const LEGEND_STEPS: usize = 64;
 
-/// Value at `step` of `steps` along the legend bar, in millimeters. Magnitude runs
-/// from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`; `steps` below 2 are read as 2.
+/// Value in millimetres at `step` of `steps` along the legend bar; `steps` below 2 are read as 2.
 pub(in crate::align) fn legend_value_mm(
     step: usize, steps: usize, mode: RampMode, scale_mm: f64,
 ) -> f64 {
@@ -174,7 +169,6 @@ pub(in crate::align) fn legend_value_mm(
     }
 }
 
-/// Numbers under the legend ends, in millimeters.
 fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> (String, String) {
     match mode {
         RampMode::Magnitude if scale_mm <= 0.0 => (
@@ -285,7 +279,6 @@ pub(in crate::align) fn paint_legend(
     no_data_key(ui, locale);
 }
 
-/// Gray swatch and label for vertices without a measured deviation.
 fn no_data_key(ui: &mut egui::Ui, locale: &LocaleManager) {
     const SWATCH: f32 = 9.0;
 

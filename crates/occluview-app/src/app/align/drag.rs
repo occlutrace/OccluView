@@ -1,5 +1,4 @@
-//! Moving a scan by hand while Align Scans is armed. The parent routes clicks and
-//! jobs; this module owns one pointer gesture and its history entry.
+//! Moving a scan by hand while Align Scans is armed.
 
 use eframe::egui;
 use glam::{Affine3A, Vec3};
@@ -22,7 +21,6 @@ mod replay;
 #[cfg(test)]
 mod tests;
 
-/// One frame's viewport rectangle, pointer travel, and whether the step turns.
 #[derive(Clone, Copy)]
 struct DragFrame {
     viewport: egui::Rect,
@@ -30,7 +28,6 @@ struct DragFrame {
     turning: bool,
 }
 
-/// The raw pointer state captured once per frame, before event replay.
 struct AlignDragInput {
     events: Vec<egui::Event>,
     primary_down: bool,
@@ -39,7 +36,6 @@ struct AlignDragInput {
     modifiers: egui::Modifiers,
 }
 
-/// Replay bookkeeping for one frame: modifiers, last pointer, and ownership.
 struct DragReplayState {
     had_drag: bool,
     modifiers: egui::Modifiers,
@@ -80,8 +76,7 @@ impl SceneContext<'_> {
         self.document.unsaved_drag_pose = false;
     }
 
-    /// Begin, continue, or finish a hand drag; any layer under the press moves,
-    /// fixed scan included. Returns whether the gesture consumed viewport input.
+    /// Begin, continue, or finish a hand drag; returns whether it consumed viewport input.
     pub(super) fn handle_align_drag(
         &mut self,
         response: &egui::Response,
@@ -101,7 +96,6 @@ impl SceneContext<'_> {
         let had_drag = self.tools.align.drag.is_some();
         let mut replay = DragReplayState::new(had_drag, self.tools.align.drag_modifiers, &input);
 
-        // A complete gesture can arrive in one frame, before the final button state says it is up.
         self.replay_align_drag_events(
             response,
             ctx,
@@ -110,7 +104,6 @@ impl SceneContext<'_> {
         );
         self.apply_aggregate_drag_motion(response, ctx, &input, &mut replay);
 
-        // Some backends change button state without a release event; close the gesture anyway.
         if self.tools.align.drag.is_some() && !input.primary_down {
             self.finish_align_drag();
             replay.owned = true;
@@ -122,7 +115,6 @@ impl SceneContext<'_> {
         let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
             return false;
         };
-        // Prefer the moving scan where arches overlap, then fall back to the general scene pick.
         let hit = self
             .tools
             .align
@@ -138,7 +130,6 @@ impl SceneContext<'_> {
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
             return false;
         };
-        // Keep the pressed point in local space; a non-invertible pose falls back to the center.
         let inverse = entry.transform.inverse();
         let mapped = if inverse.is_finite() {
             inverse.transform_point3(hit.point)
@@ -208,7 +199,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// World-space step for one drag frame. `None` only when a Ctrl turn's scene or layer is gone.
     fn align_drag_step(
         &self,
         drag: AlignDrag,
@@ -243,7 +233,6 @@ impl SceneContext<'_> {
                 ),
             ));
         }
-        // A Ctrl-drag is a turn, so the translation constraint chips do not apply.
         let (grabbed, turn_frame) = self.align_turn_frame(drag, camera)?;
         let travel = screen_delta_to_world(
             motion,
@@ -317,7 +306,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Apply one drag step to the live scene without touching history; the gesture is one undo step.
+    /// Apply one drag step to the live scene without touching history.
     pub(in crate::app) fn nudge_align_layer(&mut self, layer: SceneMeshId, step: Affine3A) {
         let started_at = self.tools.align.drag.map(|drag| drag.start);
         let Some(live) = self.document.live_scene_mut() else {
@@ -333,15 +322,13 @@ impl SceneContext<'_> {
             pose = Some(entry.transform);
         }
         self.mark_scene_materials_changed();
-        // Track the open drag separately so returning to its start keeps an older committed edit.
         let Some(pose) = pose else {
             return;
         };
         self.document.unsaved_drag_pose = Some(pose) != started_at;
     }
 
-    /// Commit the open drag as one history step and update the status with the origin's motion.
-    /// Returns false with no drag or scene, a missing layer, an unchanged pose, or refused history.
+    /// Commit the open drag as one history step; false if nothing changed or history refused.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
         self.document.unsaved_drag_pose = false;
         self.tools.align.drag_last_pointer_pos = None;
@@ -367,7 +354,6 @@ impl SceneContext<'_> {
         {
             entry.transform = drag.start;
         }
-        // Mark unsaved first: a busy edit state can still refuse the history step.
         self.document.mark_mesh_edits_unsaved(drag.layer);
         let Some(token) = self.document.edit_mode.begin_scene_edit(
             &before,
@@ -394,7 +380,6 @@ impl SceneContext<'_> {
         let name = self
             .layer_display_name(drag.layer)
             .unwrap_or_else(|| self.ui.locale.tr(message_id!("align-status-one-scan")));
-        // Teardown first so its status cannot overwrite the movement result.
         self.forget_align_fit(&self.ui.locale.tr(message_id!("align-status-moved-hand")));
         self.tools.align.status = Some(self.ui.locale.tr_with(
             message_id!("align-drag-moved"),
@@ -406,7 +391,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Roll the in-progress drag back when focus leaves the window; earlier completed moves stay.
+    /// Roll the in-progress drag back when focus leaves the window.
     pub(in crate::app) fn rollback_align_drag(&mut self) {
         let drag = self.tools.align.drag.take();
         self.discard_align_drag();

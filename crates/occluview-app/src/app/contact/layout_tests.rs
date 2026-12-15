@@ -31,8 +31,6 @@ fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
 
 #[test]
 fn contact_bar_legend_drops_before_it_crowds_the_actions() {
-    // Narrow failed-state bar: the left chrome, depth slider and action group
-    // leave less than the legend's minimum width.
     let crowded = contact_bar_legend_width(682.0, 228.0, 220.0);
     assert!(
         crowded < LEGEND_MIN_WIDTH,

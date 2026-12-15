@@ -1,5 +1,3 @@
-//! Registration request fixture with identity frames for alignment tests.
-
 use std::time::Duration;
 
 use glam::DAffine3;

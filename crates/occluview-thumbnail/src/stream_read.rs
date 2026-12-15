@@ -1,5 +1,4 @@
-//! Bounded copies of shell-provided streams into memory. [`StreamRead::OverCap`] reports an
-//! over-cap declared length or read, and an in-flight read may finish after the deadline.
+//! Bounded copies of shell-provided streams into memory; an in-flight read may finish after the deadline.
 
 use std::time::Instant;
 

@@ -1,5 +1,4 @@
-//! The Align Scans panel frame: draw the windows, apply their settings and commands, and
-//! run the fit, measure, swap, history and Done actions.
+//! The Align Scans panel frame: draw the windows, apply their settings and commands, and run the panel actions.
 
 use eframe::egui;
 use occluview_align::Confidence;
@@ -28,7 +27,6 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// Draw the panel and the Brush tool window, then run what they asked for.
     // Capture, render, apply: another order submits stale settings.
     #[expect(clippy::too_many_lines, reason = "One frame captures, renders, and applies the panel and brush actions in order.")]
     pub(in crate::app) fn show_align_panel(
@@ -189,7 +187,6 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Turn the pair around and drop the fit that described the old direction.
     fn swap_align_roles(&mut self) {
         if !self.tools.align.tool.swap_roles() {
             return;
@@ -218,8 +215,7 @@ impl SceneContext<'_> {
         self.tools.align.status = Some(named);
     }
 
-    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and the old
-    /// fit is dropped.
+    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and the old fit is dropped.
     pub(super) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();

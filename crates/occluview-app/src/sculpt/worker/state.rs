@@ -12,7 +12,6 @@ use super::{
 #[cfg(test)]
 use super::SculptWorkerInput;
 
-/// Display geometry the worker refreshes for pick queries.
 pub(super) struct SculptPickState {
     pub(super) mesh: Arc<Mesh>,
     pub(super) shadow: Arc<RwLock<Vec<Vertex>>>,
@@ -20,7 +19,6 @@ pub(super) struct SculptPickState {
     pub(super) indices: Vec<u32>,
 }
 
-/// State shared between the frame thread and the worker thread.
 pub(super) struct WorkerState {
     pub(super) shadow: Arc<RwLock<Vec<Vertex>>>,
     pub(super) pick: Arc<RwLock<SculptPickState>>,
@@ -43,7 +41,7 @@ pub(super) struct WorkerState {
     pub(super) input_trace: Mutex<Vec<SculptWorkerInput>>,
 }
 
-/// Drained topology deltas, completions and the pending sparse or full-sync update, in that order.
+/// Drained topology deltas, completions and the pending update, in that order.
 pub(crate) type SculptOutputSnapshot = (
     VecDeque<SculptTopologyDelta>,
     VecDeque<SculptCompletion>,
@@ -77,7 +75,6 @@ impl WorkerState {
         }
     }
 
-    /// Validate and queue one local vertex and face patch for the next frame.
     pub(super) fn record_topology(&self, delta: SculptTopologyDelta) {
         let Ok(_publish) = self.publish_boundary.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -190,7 +187,6 @@ impl WorkerState {
         }
     }
 
-    /// Sort the dirty pick triangles and refit the dynamic pick mesh past the bound.
     fn refit_dirty_pick_mesh(&self, pick: &mut SculptPickState) -> Result<(), SculptFailure> {
         pick.dirty_triangles.sort_unstable();
         pick.dirty_triangles.dedup();
@@ -230,8 +226,7 @@ impl WorkerState {
         if self.stopping.load(Ordering::Acquire) {
             return false;
         }
-        // Release the completion lock before taking the publish boundary, or a
-        // backlog can deadlock.
+        // Release the completion lock before the publish boundary, or a backlog can deadlock.
         drop(completions);
         let Ok(_publish) = self.publish_boundary.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -261,7 +256,7 @@ impl WorkerState {
         }
     }
 
-    /// Re-queue a drained update the frame path could not apply; a busy publication or backlog lock marks the next drain as a full sync.
+    /// Re-queue an unapplied update; a busy lock marks the next drain as a full sync.
     pub(super) fn restore_update(&self, update: SculptUpdate) {
         let _publish = match self.publish_boundary.try_lock() {
             Ok(publish) => publish,
@@ -299,12 +294,10 @@ impl WorkerState {
         }
     }
 
-    /// Mark the next drain authoritative.
     pub(super) fn request_full_sync(&self) {
         self.full_sync.store(true, Ordering::Release);
     }
 
-    /// Non-blocking output lock; a poisoned lock latches `WorkerStatePoisoned`.
     fn try_lock_output<'a, T>(
         &self,
         slot: &'a Mutex<T>,
@@ -319,7 +312,7 @@ impl WorkerState {
         }
     }
 
-    /// Non-blocking drain of all output queues; `Err` when a lock is busy or poisoned (poison latches `WorkerStatePoisoned`).
+    /// Non-blocking drain of all output queues; `Err` when a lock is busy or poisoned.
     pub(super) fn take_ordered_outputs(&self) -> Result<SculptOutputSnapshot, ()> {
         let _publish = self.try_lock_output(&self.publish_boundary)?;
         let mut topology_deltas = self.try_lock_output(&self.topology_deltas)?;

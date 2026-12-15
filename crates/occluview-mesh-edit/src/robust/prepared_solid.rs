@@ -34,7 +34,6 @@ impl std::fmt::Debug for PreparedRobustSolid {
 }
 
 /// Build a reusable local-space solid from a closed mesh.
-///
 /// # Errors
 /// Returns `InvalidInput`, `AmbiguousShellWinding` or `Kernel`.
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
@@ -92,10 +91,8 @@ impl PreparedRobustSolid {
     }
 
     /// Split at a local-to-world column-major 4x3 transform; a negative determinant mirrors.
-    ///
     /// # Errors
-    /// Returns `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`,
-    /// `KerfSpanningComponent` or `Kernel`.
+    /// Returns `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`, `KerfSpanningComponent` or `Kernel`.
     pub fn split_with_separator_disc(
         &self,
         transform: &[f64; 12],
@@ -109,7 +106,6 @@ impl PreparedRobustSolid {
         transform: &[f64; 12],
     ) -> Result<Vec<Manifold>, RobustCsgError> {
         let determinant = checked_placement_determinant(transform)?;
-        // A negative determinant mirrors the mesh; rebuild from reversed-winding local meshes.
         let transformed = if determinant < 0.0 {
             self.inner
                 .local_meshes

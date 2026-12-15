@@ -1,13 +1,11 @@
 use super::*;
 
-/// Which way a journal is replayed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ReplayDirection {
     Inverse,
     Forward,
 }
 
-/// Scratch face overlay used to validate a journal; it does not touch session state.
 struct ReplayState<'a> {
     faces: &'a [u32],
     face_overrides: crate::hash::FxHashMap<u32, [u32; 3]>,
@@ -35,7 +33,6 @@ impl ReplayState<'_> {
         true
     }
 
-    /// Simulate one event forward for validation; `None` on any mismatch.
     fn forward(&mut self, journal: &TopoJournal, event: TopoEvent) -> Option<()> {
         match event {
             TopoEvent::AddedVert(index) => {
@@ -75,7 +72,6 @@ impl ReplayState<'_> {
         Some(())
     }
 
-    /// Simulate one event backward for validation; `None` on any mismatch.
     fn inverse(&mut self, journal: &TopoJournal, event: TopoEvent) -> Option<()> {
         match event {
             TopoEvent::AddedVert(index) => {
@@ -117,13 +113,11 @@ impl ReplayState<'_> {
 }
 
 impl SculptSession {
-    /// Check that `journal` replays cleanly in `redo`'s direction from the current session
-    /// state; `false` on any mismatch, without mutating the session.
+    /// Whether `journal` replays cleanly in `redo`'s direction from the current state; `false` on any mismatch, without mutating the session.
     pub(crate) fn topology_history_is_valid(&self, journal: &TopoJournal, redo: bool) -> bool {
         self.validate_topology_history(journal, redo).is_some()
     }
 
-    /// Return `Some(())` when `journal` is structurally valid for the session state and direction.
     fn validate_topology_history(&self, journal: &TopoJournal, redo: bool) -> Option<()> {
         let base_vertices = u32::try_from(journal.base_verts).ok()?;
         let base_faces = u32::try_from(journal.base_tris).ok()?;
@@ -180,8 +174,6 @@ impl SculptSession {
 }
 
 impl TopoJournal {
-    /// Whether events visit each record once in record order, added origins match added
-    /// faces, every corner and material vertex lies below `end_vertices`, and stored floats are finite.
     fn journal_records_are_well_formed(&self, end_vertices: u32) -> bool {
         let counts = [
             self.added_verts.len(),
@@ -235,7 +227,6 @@ impl TopoJournal {
             })
     }
 
-    /// Face ids the journal rewires or collapses; an id may appear twice.
     fn changed_faces(&self) -> Vec<u32> {
         let mut changed: Vec<u32> = self.rewired.iter().map(|item| item.tri).collect();
         changed.extend(self.collapsed.iter().flat_map(|slot| [slot.removed, slot.last]));
@@ -244,8 +235,7 @@ impl TopoJournal {
 }
 
 impl SculptSession {
-    /// Apply one journal record in one direction; false on any mismatch. Some arms
-    /// write before a later check fails, so callers validate the whole journal first.
+    /// Apply one journal record; callers validate the whole journal first because some arms write before failing.
     #[allow(
         clippy::too_many_lines,
         reason = "one arm per record and direction; splitting it hides the pairing"
@@ -258,7 +248,6 @@ impl SculptSession {
     ) -> bool {
         match (event, direction) {
             (TopoEvent::AddedVert(index), ReplayDirection::Inverse) => {
-                // The vertex arrays truncate once below; the record only needs to exist.
                 journal.added_verts.get(index as usize).is_some()
             }
             (TopoEvent::AddedVert(index), ReplayDirection::Forward) => {
@@ -438,7 +427,6 @@ impl SculptSession {
                 };
                 match direction {
                     ReplayDirection::Inverse => {
-                        // Grid entries persist through retirement; consumers gate on the bitmap.
                         if *retired {
                             *retired = false;
                             self.retired_groups = self.retired_groups.saturating_sub(1);
@@ -456,9 +444,6 @@ impl SculptSession {
         }
     }
 
-    /// Groups of every face the journal changes, plus retired groups, below `limit`;
-    /// corners past the live vertex array are skipped. Must run before appended vertices
-    /// are truncated.
     fn journal_corner_groups(&self, journal: &TopoJournal, limit: u32) -> Vec<u32> {
         let present = self.verts.len() / 3;
         let mut groups: Vec<u32> = Vec::new();
@@ -506,12 +491,9 @@ impl SculptSession {
         self.next_stamp();
     }
 
-    /// Undo one stroke's journal: restore rewired corners and collapsed slots, then
-    /// truncate the appended tail. The caller must have accepted the journal with
-    /// [`Self::topology_history_is_valid`]; a failure part way leaves earlier events applied.
+    /// Undo one stroke's journal; the caller must have accepted it with [`Self::topology_history_is_valid`].
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
-        // Dense live prefix: the vec length is the live count.
         if self.tris.len() / 3 != journal.live_tris as usize
             || self.topology.triangle_len() as usize != journal.live_tris as usize
             || self.face_origin.len() != journal.live_tris as usize
@@ -612,9 +594,7 @@ impl SculptSession {
         true
     }
 
-    /// Redo one stroke's journal in record order. The caller must have accepted it with
-    /// [`Self::topology_history_is_valid`]; an unaddressable corner can panic and a failure
-    /// part way leaves earlier events applied.
+    /// Redo one stroke's journal in record order; the caller must have accepted it with [`Self::topology_history_is_valid`].
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_forward(&mut self, journal: &TopoJournal) -> bool {
         if self.verts.len() / 3 != journal.base_verts
@@ -625,7 +605,6 @@ impl SculptSession {
         {
             return false;
         }
-        // Journal order matters: a collapse frees face ids that later appends reuse.
         for event in &journal.events {
             if !self.apply_event(journal, *event, ReplayDirection::Forward) {
                 return false;

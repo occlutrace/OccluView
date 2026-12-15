@@ -1,33 +1,30 @@
-//! Corner-weighted contact area, clusters, and deepest penetration; the X split uses the finite-vertex mean.
+//! Corner-weighted contact area, clusters, and penetration depth.
 
 use glam::DVec3;
 
 use crate::components::connected_components;
 use crate::narrow::to_u32;
 
-/// A finite corner value at or below this counts as touching, in millimeters.
 const TOUCH_MM: f32 = 0.02;
 
-/// Radius within which touching-triangle centroids join one contact cluster, in millimeters; clustering ignores mesh topology.
 const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
-/// What one contact reading counted.
+/// Contact statistics for one measurement.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactStats {
-    /// Approximate corner-weighted contact area on the subject, in square millimeters. Each triangle contributes its area times the share of its corners at or below the touch tolerance.
+    /// Corner-weighted contact area, in square millimeters.
     pub contact_area_mm2: f64,
     /// Clusters of touching-triangle centroids.
     pub contacts: u32,
-    /// Deepest normal-projected penetration, in millimeters; 0 when no vertex penetrates.
+    /// Deepest normal-projected penetration, in millimeters.
     pub deepest_mm: f64,
-    /// Touching area whose centroid X lies below the finite-vertex mean, in square millimeters.
+    /// Touching area below the mean vertex X, in square millimeters.
     pub minus_x_area_mm2: f64,
-    /// Touching area whose centroid X lies at or above the finite-vertex mean, in square millimeters.
+    /// Touching area at or above the mean vertex X, in square millimeters.
     pub plus_x_area_mm2: f64,
 }
 
-/// Contact statistics for the subject surface; `values` holds one signed millimeter entry per whole xyz triple in `positions`. A shape mismatch,
-/// fewer than three vertices, or fewer than one triangle returns the default; non-finite positions are excluded from the X mean and skip their triangles, as do missing or out-of-range corner indices.
+/// Contact statistics for the subject surface; invalid input returns the default.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],

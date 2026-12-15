@@ -1,8 +1,5 @@
 //! Mutable sculpt session over one welded triangle mesh.
-//!
-//! Owns live positions in millimeters (`f32` storage), normals, stroke undo and the
-//! topology journal. Brush counters are thread-local and shared by every session on
-//! the thread.
+//! Owns live positions in mm (`f32`), normals, stroke undo and the topology journal; brush counters are thread-local.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -26,10 +23,8 @@ pub use visible_ray::SculptRayConstraints;
 /// Brush time one full dab dose stands for, in milliseconds.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 
-/// Same dose expressed in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
-/// Smallest item count that takes a rayon-parallel path with the `parallel` feature.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
 
@@ -83,25 +78,18 @@ mod wall;
 /// Per-stroke dab counters; slots 4, 5 and 7 are reserved for wire compatibility.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DabDiagnostics {
-    /// Dabs rejected because no seed triangle was hit.
     pub seed_missing: u32,
-    /// Dabs rejected because the flood region held no points.
     pub region_empty: u32,
-    /// Steps held in place by a missing or non-positive budget.
     pub clamp_zero: u32,
-    /// Steps shortened to the altitude budget.
     pub clamp_truncated: u32,
     /// RESERVED. Always zero; kept so the wire order does not shift.
     pub gain_scaled_dabs: u32,
     /// RESERVED. `new` and `Default` set 1000.
     pub gain_min_permille: u32,
-    /// Steps that triggered rollback of unsafe corners.
     pub rollback_resets: u32,
     /// RESERVED. Never written; always zero.
     pub already_unsafe_dabs: u32,
-    /// Dabs that left every vertex in place.
     pub no_move_dabs: u32,
-    /// Region points summed over all dabs.
     pub region_points_total: u32,
 }
 
@@ -148,15 +136,10 @@ impl Default for DabDiagnostics {
 /// Brush modes. The discriminants are part of the wire contract.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BrushMode {
-    /// Raise the surface along the sheet axis.
     Deposit = 0,
-    /// Lower the surface along the sheet axis.
     Erode = 1,
-    /// Fair the region toward a smoother surface.
     Smooth = 2,
-    /// Level the footprint toward its centroid plane along the sheet axis.
     Flatten = 3,
-    /// Gently even small surface detail while preserving the broad form.
     Relax = 4,
 }
 
@@ -177,15 +160,10 @@ impl BrushMode {
 /// One brush dab and the parameters that shape it.
 #[derive(Clone, Copy)]
 pub struct Dab {
-    /// Brush center in mesh-local millimeters.
     pub center: DVec3,
-    /// Falloff radius in mesh-local millimeters.
     pub radius: f64,
-    /// Requested intensity from 0 to 1; each brush clamps it.
     pub strength: f64,
-    /// View direction in mesh-local space; sets the seed ray and facing.
     pub view: DVec3,
-    /// Deformation to apply.
     pub mode: BrushMode,
 }
 
@@ -239,16 +217,13 @@ impl Ord for RegionQueueEntry {
 
 /// Outcome of one pointer step along a stroke.
 pub struct StrokePathResult {
-    /// Endpoint position and surface normal in mesh-local millimeters; `None` on
-    /// a miss, a missing hit face or a break.
+    /// Endpoint position and surface normal in mesh-local mm; `None` on a miss or break.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal may have changed, sorted and deduplicated.
     pub moved: Vec<u32>,
     /// `true` for every result from the step entry points; a canceled call returns `None` instead.
     pub complete: bool,
-    /// Topology edits committed during this step.
     pub topo: TopoSlice,
-    /// Counters and measurements for this step.
     pub live: LiveTrace,
 }
 
@@ -281,9 +256,8 @@ fn stored_position(position: DVec3) -> DVec3 {
 
 /// Kernel state for sculpting one welded mesh, including undo and topology.
 pub struct SculptSession {
-    /// Live vertex positions, interleaved xyz in millimeters; direct writes bypass undo and grid.
+    /// Live vertex positions, interleaved xyz in mm; direct writes bypass undo and grid.
     pub verts: Vec<f32>,
-    /// Material coordinate each vertex stands for; safety is measured from it.
     reference_verts: Vec<f32>,
     opening_verts: Vec<f32>,
     opening_tris: Vec<u32>,
@@ -331,7 +305,6 @@ pub struct SculptSession {
     stroke_normal: Vec<[f32; 3]>,
     stroke_normal_mark: Vec<u32>,
     sheet_votes: Vec<(DVec3, DVec3, f64)>,
-    /// The path the current step sweeps; empty for a press or a hold.
     dab_path: Vec<PathSample>,
     dab_path_spacing: f64,
     path_scratch: Vec<u32>,
@@ -374,14 +347,11 @@ pub struct SculptSession {
     fairing_scratch: crate::FairingScratch,
     denoise_amount: Vec<f64>,
     denoise_pass: Vec<(u32, f64)>,
-    /// This stroke's topology journal; it is the undo record for the whole stroke.
     topo_journal: TopoJournal,
     dab_topo_mark: (usize, usize, usize, usize),
     /// Live face count; live faces occupy a dense prefix of `tris` and `topology.triangles`.
     live_tris: u32,
-    /// Accepted face slot each live raw triangle descends from; splits inherit it.
     face_origin: Vec<u32>,
-    /// Path-connected sheet identity per welded group; topology ops never cross components.
     sheet_component: Vec<u32>,
     group_retired: Vec<bool>,
     topo_revision: TopologyRevision,

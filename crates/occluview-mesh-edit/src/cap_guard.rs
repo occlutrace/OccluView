@@ -1,5 +1,4 @@
-//! Post-cap self-intersection guard: whether a candidate cap pierces itself or the
-//! surface near its rim, or reuses a surface triangle.
+//! Post-cap self-intersection guard: whether a candidate cap pierces itself or the nearby surface.
 
 use std::collections::HashSet;
 
@@ -8,10 +7,8 @@ use glam::{DVec3, Vec3};
 use super::cap_support::{TakenTriangles, VertexTriangleIncidence};
 use super::MeshEditBuffers;
 
-/// Margin on the normalized segment parameter and barycentrics that still counts as boundary.
 const PIERCE_EPSILON: f64 = 1e-9;
 
-/// One candidate cap in local indices: rim positions first, then generated vertices.
 pub(super) struct CapCandidate<'a> {
     pub(super) rim: &'a [usize],
     pub(super) rim_positions: &'a [Vec3],
@@ -132,7 +129,6 @@ struct GuardTriangle {
     positions: [Vec3; 3],
 }
 
-/// Whether any cap triangle pierces another or a surrounding one.
 fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     let mut pierces = false;
     piercing_pairs(cap, surround, |_, _| {
@@ -222,7 +218,6 @@ fn shares_vertex(t1: &GuardTriangle, t2: &GuardTriangle) -> bool {
     t1.ids.iter().any(|id| t2.ids.contains(id))
 }
 
-/// Any edge of one triangle passing strictly through the interior of the other.
 fn triangles_pierce(t1: &GuardTriangle, t2: &GuardTriangle) -> bool {
     let a = t1.positions.map(Vec3::as_dvec3);
     let b = t2.positions.map(Vec3::as_dvec3);
@@ -234,14 +229,13 @@ fn triangles_pierce(t1: &GuardTriangle, t2: &GuardTriangle) -> bool {
         || edge_pierces(b[2], b[0], &a)
 }
 
-/// Whether `seg_start..seg_end` crosses the strict interior of `tri`.
 fn edge_pierces(seg_start: DVec3, seg_end: DVec3, tri: &[DVec3; 3]) -> bool {
     let [a, b, c] = *tri;
     let normal = (b - a).cross(c - a);
     let direction = seg_end - seg_start;
     let denominator = normal.dot(direction);
     if denominator.abs() <= f64::EPSILON * normal.length() * direction.length() {
-        return false; // Parallel or degenerate.
+        return false;
     }
     let t = normal.dot(a - seg_start) / denominator;
     if !(PIERCE_EPSILON..=1.0 - PIERCE_EPSILON).contains(&t) {

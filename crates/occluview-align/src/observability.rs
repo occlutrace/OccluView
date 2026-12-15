@@ -1,8 +1,4 @@
 //! Sensitivity of a nearest-point deviation map to rigid displacement.
-//!
-//! For a twist about the centroid of the measured points, a mode's sensitivity is the
-//! fraction of its RMS displacement the normal component reports, to first order.
-//! `None` with fewer than `MIN_SAMPLES` measured hits, a singular motion metric, or a canceled run.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -13,19 +9,14 @@ use crate::deviation::{measured_hit_with_scratch, DeviationSettings};
 use crate::sample::{sample_vertices, surface_query_control, vertex_at};
 use crate::Rigid;
 
-/// Most moving vertices sampled for one estimate.
 const SAMPLE_BUDGET: usize = 40_000;
 
-/// Fewest measured samples that yield a sensitivity.
 const MIN_SAMPLES: usize = 32;
 
-/// Cholesky pivot at or below this value counts as singular.
 const MIN_PIVOT: f64 = 1e-12;
 
-/// Worst-mode sensitivity at or below which the hidden displacement is infinite.
 const NEGLIGIBLE_SENSITIVITY: f64 = 1e-5;
 
-/// Fixed Jacobi sweep count, so the result does not depend on a convergence test.
 const SIX_BY_SIX_SWEEPS: usize = 32;
 
 type Matrix6 = [[f64; 6]; 6];
@@ -37,11 +28,8 @@ pub struct Observability {
     pub sensitivity: [f64; 6],
     /// Rotation of the least visible mode, in radians about [`Self::pivot`]; with [`Self::blind_translation`] it moves the samples by 1 mm RMS, sign arbitrary.
     pub blind_rotation: DVec3,
-    /// Translation of the least visible mode, in millimeters, scaled with [`Self::blind_rotation`].
     pub blind_translation: DVec3,
-    /// Centroid of the sampled moving points with a measured deviation, in the fixed mesh's frame, in millimeters.
     pub pivot: DVec3,
-    /// Sampled vertices with a measured deviation.
     pub samples: u32,
 }
 
@@ -58,7 +46,7 @@ impl Observability {
         self.sensitivity[5]
     }
 
-    /// First-order upper bound on the true RMS displacement behind `reported_rms_mm`, in millimeters; infinite when the worst sensitivity is negligible or the input is negative or not finite.
+    /// First-order upper bound on the true RMS displacement behind `reported_rms_mm`, in millimeters.
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
@@ -75,9 +63,7 @@ impl Observability {
     }
 }
 
-/// Measure what the deviation map for this pair can and cannot see; `pose` places `moving`
-/// in the frame of `fixed`, sampling only unmasked finite vertices. Queries use `settings.influence_radius_mm`;
-/// `settings.orientation` is ignored. `None` when too few measured hits remain, the modes are not spanned, or `cancel` fires.
+/// Measure what the deviation map for this pair can and cannot see; `None` when sampling is insufficient or canceled.
 #[must_use]
 pub fn observability(
     moving: Soup<'_>,
@@ -254,7 +240,6 @@ fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     out
 }
 
-/// Diagonalize a symmetric matrix with fixed-count Jacobi rotations; returns the diagonal and the accumulated rotations.
 fn jacobi(matrix: &Matrix6) -> ([f64; 6], Matrix6) {
     let mut work = *matrix;
     let mut vectors = [[0.0f64; 6]; 6];

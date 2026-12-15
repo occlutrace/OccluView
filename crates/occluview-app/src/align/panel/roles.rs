@@ -7,12 +7,10 @@ use crate::ui::icons::AppIcon;
 use crate::ui::text::shorten_tail;
 use crate::ui::ui_theme;
 
-/// Scan names for the role row; `implied` marks a guess from scene order.
 #[derive(Clone)]
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
     pub(crate) fixed: String,
-    /// Guessed from scene order, not chosen.
     pub(crate) implied: bool,
 }
 
@@ -40,7 +38,6 @@ impl AlignRoles {
         )
     }
 
-    /// Shortened display name for the moving or fixed scan.
     pub(crate) fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),

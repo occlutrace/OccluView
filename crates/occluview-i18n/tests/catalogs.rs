@@ -4,12 +4,6 @@
 )]
 
 //! Copy checks for the embedded Fluent catalogs.
-//!
-//! These tests pin the wording that a key-parity check does not cover: terminology,
-//! grammatical agreement, second-person register, keyboard and mouse names,
-//! decimal separators, and typographic apostrophes. Change a message and its
-//! test together. `en.ftl` is canonical, and the app build script rejects a
-//! catalog whose keys differ from English.
 
 use occluview_i18n::Catalog;
 
@@ -60,7 +54,6 @@ fn assert_off_state_is_translated(tag: &'static str, translated: &str) {
     }
 }
 
-/// Remove the bidi isolation marks Fluent inserts around placeables.
 fn strip_bidi_isolation(text: String) -> String {
     text.replace(['\u{2068}', '\u{2069}'], "")
 }

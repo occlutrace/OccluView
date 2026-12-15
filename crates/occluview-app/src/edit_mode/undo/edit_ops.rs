@@ -21,7 +21,6 @@ impl EditModeController {
         self.begin_layer_edit_with_snapshot(layer, layer.mesh.clone(), command)
     }
 
-    /// Begin a layer edit from a prebuilt mesh snapshot. The mesh is shared, not copied.
     pub(crate) fn begin_layer_edit_with_snapshot(
         &mut self,
         layer: &SceneMesh,
@@ -40,7 +39,6 @@ impl EditModeController {
         Some(token)
     }
 
-    /// Start a busy whole-scene edit and stage the scene and layer-id guard; `None` while busy.
     pub(crate) fn begin_scene_edit(
         &mut self,
         scene: &Scene,
@@ -66,12 +64,10 @@ impl EditModeController {
         if finish != BusyFinish::Applied {
             return finish;
         }
-        // Commit the pre-op snapshot.
         self.commit_applied_edit();
         finish
     }
 
-    /// Finish a structural op that changed the scene, stamping the post-op id-set.
     pub(crate) fn finish_scene_edit_success(
         &mut self,
         token: EditSessionToken,
@@ -97,7 +93,6 @@ impl EditModeController {
         finish
     }
 
-    /// Discard the pending snapshot and record `token`'s error; ignore stale or idle tokens.
     pub(crate) fn finish_edit_error(
         &mut self,
         token: EditSessionToken,
@@ -111,7 +106,6 @@ impl EditModeController {
         finish
     }
 
-    /// Finish a busy op that changed nothing, discarding the pre-op snapshot.
     pub(crate) fn finish_edit_noop(&mut self, token: EditSessionToken) -> BusyFinish {
         let finish = self.state.finish_busy_success(token, false);
         if finish == BusyFinish::Applied {

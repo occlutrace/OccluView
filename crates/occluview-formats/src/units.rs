@@ -18,20 +18,15 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
     }
 }
 
-/// Advisory scale suggestion for an ambiguous glTF import.
+/// Advisory scale suggestion for an ambiguous glTF import; `MetersToMillimeters` suggests a 1000x scale.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
-    /// Extents read as meters; scaling by 1000 is suggested.
     MetersToMillimeters,
-    /// Extents already read as millimeters.
     KeepAsMillimeters,
-    /// Extents do not decide; the operator picks the factor.
     Unclear,
 }
 
-/// Suggest a glTF scale from the largest raw extent, in file units: a positive finite extent
-/// below 1.0 suggests meters, one above 10.0 suggests millimeters, and every other value,
-/// including positive infinity and NaN, returns [`GlbScaleRecommendation::Unclear`].
+/// Suggest a glTF scale from the largest raw extent in file units; `< 1.0` is meters, `> 10.0` millimeters, else [`GlbScaleRecommendation::Unclear`].
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {

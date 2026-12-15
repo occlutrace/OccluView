@@ -1,5 +1,4 @@
-//! Deterministic fallback thumbnails: a neutral, CPU-only studio cube on a
-//! transparent background. [`PlaceholderKind::Corrupt`] adds a "!" badge. No GPU, filesystem, fonts, or platform APIs.
+//! Deterministic CPU-only fallback thumbnails: a neutral studio cube on a transparent background; `Corrupt` adds a "!" badge. No GPU, filesystem, fonts, or platform APIs.
 
 // Bounded pixel-math casts and conventional short coordinate names.
 #![allow(
@@ -18,7 +17,7 @@ use occluview_render::ThumbnailSpec;
 pub enum PlaceholderKind {
     /// Neutral cube for inputs that were not rendered.
     Plain,
-    /// Cube plus a "!" badge for a recognized format that failed to decode.
+    /// Cube plus a "!" badge for a decode failure.
     Corrupt,
 }
 
@@ -32,10 +31,8 @@ const BADGE_DISC: [u8; 3] = [84, 90, 99];
 
 const BADGE_GLYPH: [u8; 3] = [228, 231, 235];
 
-/// Horizontal half-width of the isometric hexagon at unit radius.
 const SQRT3_OVER_2: f32 = 0.866_025_4;
 
-/// Samples per axis for coverage antialiasing.
 const SUPERSAMPLE: usize = 3;
 
 /// RGBA [`PlaceholderKind::Plain`] cube with an opaque body and transparent background.
@@ -44,8 +41,7 @@ pub fn placeholder_thumbnail(spec: ThumbnailSpec) -> Vec<u8> {
     placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)
 }
 
-/// RGBA placeholder of `kind`, rows top-to-bottom, `side * side * 4` long with `side =
-/// max(spec.size_px, 1)`; pure and deterministic.
+/// RGBA placeholder of `kind`, rows top-to-bottom, `side * side * 4` long with `side = max(spec.size_px, 1)`; pure and deterministic.
 #[must_use]
 pub fn placeholder_thumbnail_kind(spec: ThumbnailSpec, kind: PlaceholderKind) -> Vec<u8> {
     let size = usize::from(spec.size_px.max(1));
@@ -57,7 +53,6 @@ pub fn placeholder_thumbnail_kind(spec: ThumbnailSpec, kind: PlaceholderKind) ->
     pixels
 }
 
-/// One isometric cube face: convex screen-space quad and flat shade.
 struct CubeFace {
     quad: [[f32; 2]; 4],
     color: [u8; 3],
@@ -135,7 +130,6 @@ fn face_color_at(faces: &[CubeFace; 3], px: f32, py: f32) -> Option<[u8; 3]> {
         .map(|face| face.color)
 }
 
-/// Convex quad test: inside when every edge cross product shares a sign.
 fn point_in_quad(quad: &[[f32; 2]; 4], px: f32, py: f32) -> bool {
     let mut positive = false;
     let mut negative = false;
@@ -164,7 +158,6 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
     let sub_total = (ss * ss) as f32;
     let inv = 1.0 / ss as f32;
 
-    // Badge bounds plus 1 px slack for the antialiased rim.
     let lo_x = ((bcx - br - 1.0).floor().max(0.0)) as usize;
     let lo_y = ((bcy - br - 1.0).floor().max(0.0)) as usize;
     let hi_x = ((bcx + br + 1.0).ceil() as usize).min(size);
@@ -204,7 +197,6 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
     }
 }
 
-/// Whether badge-local `(dx, dy)` is inside the "!" glyph.
 fn glyph_covers(dx: f32, dy: f32, br: f32) -> bool {
     let stem = dx.abs() <= br * 0.15 && dy >= -br * 0.52 && dy <= br * 0.14;
     let dot_dy = dy - br * 0.40;
@@ -217,7 +209,6 @@ fn blend_channel(from: u8, to: u8, t: f32) -> u8 {
     (f32::from(from) * (1.0 - t) + f32::from(to) * t).round() as u8
 }
 
-/// Straight-alpha source-over composite at coverage `alpha`.
 fn blend_over(pixels: &mut [u8], idx: usize, src: [u8; 3], alpha: f32) {
     let alpha = alpha.clamp(0.0, 1.0);
     let dst_a = f32::from(pixels[idx + 3]) / 255.0;

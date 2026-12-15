@@ -1,5 +1,4 @@
-//! Cross-section clipping: `dot(p, normal) - distance < 0` is cut away;
-//! `enabled = 0` renders unclipped. The cap draws through a stencil pass first.
+//! Cross-section clipping: `dot(p, normal) - distance < 0` is cut away; `enabled = 0` renders unclipped.
 
 use bytemuck::{Pod, Zeroable};
 

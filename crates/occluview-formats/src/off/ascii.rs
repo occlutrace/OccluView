@@ -1,5 +1,4 @@
-//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces. Tokens carry
-//! no byte position, so `FormatError::Malformed` reports offset 0.
+//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces.
 
 use glam::Vec3;
 
@@ -8,7 +7,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use super::bounded_capacity;
 use crate::error::FormatError;
 
-/// Read admitted ASCII OFF bytes starting with `OFF`, with any BOM already stripped.
+/// Read ASCII OFF bytes; any BOM is already stripped.
 pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "OFF (ascii)",
@@ -77,7 +76,6 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             }
             continue;
         }
-        // The token stream has no byte position, so the whole input bounds the reservation.
         let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len()));
         for k in 0..n {
             let idx = lexer.next_u32()?;
@@ -106,7 +104,6 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     builder.build().map_err(FormatError::Core)
 }
 
-/// Whitespace-split token stream; skips comments and blank lines.
 struct Lexer<'a> {
     lines: std::str::Lines<'a>,
     tokens: std::str::SplitWhitespace<'a>,

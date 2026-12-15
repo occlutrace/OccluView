@@ -1,7 +1,5 @@
 //! Bounded command queue and background worker for interactive sculpting.
-//!
-//! The frame thread submits brush commands and drains topology deltas, sparse
-//! updates and completions; the kernel never runs on the frame thread.
+//! The frame thread submits commands and drains outputs; the kernel never runs on it.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -32,28 +30,20 @@ use state::{SculptOutputSnapshot, SculptPickState, WorkerState};
 #[cfg(test)]
 mod test_api;
 
-/// Bound on ray samples queued for one open stroke.
 const MAX_RAY_STEPS_PER_STROKE: usize = 4;
 
-/// Bound on queued commands; the last slot is reserved for Finish.
 const MAX_QUEUED_COMMANDS: usize = 64;
 
-/// Completions buffered between frames; the worker waits when full.
 const MAX_PENDING_COMPLETIONS: usize = 2;
 
-/// Vertex ids buffered between frames; overflow forces a full sync.
 const MAX_PENDING_TOUCHED_VERTICES: usize = 250_000;
 
-/// Dirty pick triangles above this bound trigger a refit of the dynamic pick mesh.
 const MAX_DYNAMIC_PICK_TRIANGLES: usize = 100_000;
 
-/// Why a live-surface read produced no answer; `Ok(None)` from the same call
-/// means no usable hit.
+/// Why a live-surface read produced no answer; `Ok(None)` means no usable hit.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SculptSurfaceQueryError {
-    /// A pick or shadow lock is busy; retry on the next frame.
     Busy,
-    /// A pick or shadow lock is poisoned; the read cannot recover.
     Unavailable,
 }
 
@@ -66,7 +56,6 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
     }
 }
 
-/// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
 #[expect(clippy::float_cmp, reason = "Brush samples are compared for exact field equality.")]
 fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
@@ -80,7 +69,6 @@ fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.clip_plane == b.clip_plane
 }
 
-/// Whether two rays match: origins within 1e-3 mm and normalized directions with a dot product of at least 1 - 1e-6; zero directions do not match.
 fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
@@ -89,7 +77,6 @@ fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a_origin.distance_squared(b_origin) <= 1e-6 && a_direction.dot(b_direction) >= 1.0 - 1e-6
 }
 
-/// Whether two samples coalesce: equal brush and clip settings and either both travel or both hold at one ray.
 pub(in crate::sculpt) fn ray_samples_coalesce(previous: &BrushRayStep, next: &BrushRayStep) -> bool {
     let both_travel = !previous.hold && !next.hold;
     let same_held_ray = previous.hold && next.hold && same_ray(previous, next);
@@ -100,13 +87,11 @@ enum SculptCommand {
     RayStep {
         stroke_id: u64,
         step: BrushRayStep,
-        /// First sample of the stroke; a queued later sample never replaces it.
         first: bool,
     },
     BreakPath {
         stroke_id: u64,
     },
-    /// Warm the wall cache around a local-millimeter center, within a local-millimeter radius, up to `budget` brush-grid groups.
     PrimeWallRegion {
         center: DVec3,
         radius_mm: f64,
@@ -137,15 +122,13 @@ pub(crate) enum SculptWorkerInput {
     Finish,
 }
 
-/// Wall-clock dose timing for dispatched dabs, in milliseconds.
 #[derive(Default)]
 struct DabDispatchClock {
     last_dispatch_started_at: Option<Instant>,
 }
 
 impl DabDispatchClock {
-    /// Milliseconds since the previous dispatch, capped at the full-dose window;
-    /// the first dispatch reports the full window.
+    /// Milliseconds since the previous dispatch, capped at the full-dose window; the first reports the full window.
     fn next_elapsed_ms(&mut self, now: Instant) -> f64 {
         let elapsed_ms = self
             .last_dispatch_started_at
@@ -157,7 +140,6 @@ impl DabDispatchClock {
     }
 }
 
-/// Why the worker produced nothing trustworthy; the UI formats user-facing text.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum SculptFailure {
     WorkerPanicked { message: String },
@@ -186,25 +168,20 @@ fn record_failure(error: &Mutex<Option<SculptFailure>>, failure: SculptFailure) 
 pub(crate) struct SculptCompletion {
     pub(crate) before: Arc<Mesh>,
     pub(crate) mesh: Arc<Mesh>,
-    /// Display revision after this stroke's commit; the uncommitted flag clears only while it is current.
+    /// Display revision after this stroke's commit; the uncommitted flag clears only while current.
     pub(crate) geometry_revision: u64,
 }
 
-/// Sparse live update accumulated by the worker between UI frames.
 pub(crate) struct SculptUpdate {
-    /// Vertex ids to re-upload; unsorted and not deduplicated.
     pub(crate) touched: Vec<usize>,
-    /// Re-read and upload the whole live geometry instead of `touched`.
     pub(crate) full_sync: bool,
 }
 
 /// Persistent worker for one prepared layer.
 pub(crate) struct SculptWorker {
     pub(crate) layer_id: SceneMeshId,
-    /// Identity of the committed geometry this worker is authoritative for.
     pub(crate) topology_id: u64,
-    /// Prepared topology of the committed mesh; the frame path uploads it with
-    /// live geometry and replaces it after a commit.
+    /// Prepared topology of the committed mesh; uploaded with live geometry and replaced after a commit.
     pub(crate) topology: PreparedSceneTopology,
     /// Layer transform inverse captured at prepare; a queued press must match it.
     pub(crate) world_to_local: Affine3A,
@@ -212,15 +189,12 @@ pub(crate) struct SculptWorker {
     pub(crate) local_per_world: f32,
     state: Arc<WorkerState>,
     queue: Arc<SculptCommandQueue>,
-    /// Avoid sending repeated hover-prime commands for the same local patch.
     last_wall_prime: Mutex<Option<(DVec3, f64)>>,
     worker_thread: Option<JoinHandle<()>>,
 }
 
 impl SculptWorker {
-    /// Start the kernel pool and worker thread for `session`; a pool or thread
-    /// spawn failure is latched for `take_error` and leaves the returned worker
-    /// without a thread.
+    /// Start the kernel pool and worker thread for `session`; a spawn failure is latched for `take_error`.
     pub(crate) fn spawn(session: SculptSession) -> Self {
         let layer_id = session.layer_id;
         let topology_id = session.topology_id;
@@ -323,9 +297,7 @@ impl SculptWorker {
         self.queue.push_break_path()
     }
 
-    /// Warm a bounded opposite-wall cache from the idle hover cursor; a repeat within
-    /// half the radius and ten percent of the radius returns `true` without queuing,
-    /// and invalid arguments, an open stroke, a busy worker or a full queue return `false`.
+    /// Warm a bounded opposite-wall cache; `false` on bad arguments, open stroke, busy worker or full queue, `true` on a nearby repeat without queuing.
     pub(crate) fn try_prime_wall_region(
         &self,
         center: DVec3,
@@ -354,23 +326,19 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue the commit of the open stroke; `true` when no stroke is open or the marker is queued.
     pub(crate) fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
 
-    /// Display shadow vertices shared with the brush session.
     pub(crate) fn shadow(&self) -> Arc<RwLock<Vec<Vertex>>> {
         Arc::clone(&self.state.shadow)
     }
 
-    /// Whether display geometry changed and no commit has cleared it.
     pub(crate) fn has_uncommitted_geometry(&self) -> bool {
         self.state.geometry_dirty.load(Ordering::Acquire)
     }
 
-    /// Clear the uncommitted flag when `geometry_revision` is still the newest;
-    /// a busy or poisoned publication lock leaves it set.
+    /// Clear the uncommitted flag when `geometry_revision` is still newest; a busy or poisoned lock leaves it set.
     pub(crate) fn mark_geometry_committed(&self, geometry_revision: u64) {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return;
@@ -381,8 +349,7 @@ impl SculptWorker {
         }
     }
 
-    /// Copy the latest display arrays; `None` while a worker mutation is in flight,
-    /// starts during the copy, or a lock is poisoned.
+    /// Copy the latest display arrays; `None` while a mutation or copy is in flight or a lock is poisoned.
     pub(crate) fn live_geometry(&self) -> Option<(Vec<Vertex>, Vec<u32>)> {
         let before = self.state.geometry_revision.load(Ordering::Acquire);
         if !before.is_multiple_of(2) {
@@ -398,8 +365,7 @@ impl SculptWorker {
         (before == after).then_some((vertices, indices))
     }
 
-    /// Read the hit triangle, point and normal; `Ok(None)` when no usable hit exists,
-    /// `Busy` while a worker mutation holds a lock, `Unavailable` when poisoned.
+    /// Read the hit triangle, point and normal; `Busy` while a lock is held, `Unavailable` when poisoned.
     pub(crate) fn pick_local_surface(
         &self,
         origin: Vec3,
@@ -456,8 +422,7 @@ impl SculptWorker {
         Ok(Some((triangle, point, normal)))
     }
 
-    /// Take the latched failure; `None` when none is latched or the error lock is
-    /// busy, so the caller retries on a later frame.
+    /// Take the latched failure; `None` when none is latched or the error lock is busy.
     pub(crate) fn take_error(&self) -> Option<SculptFailure> {
         match self.state.error.try_lock() {
             Ok(mut error) => error.take(),
@@ -466,23 +431,18 @@ impl SculptWorker {
         }
     }
 
-    /// Re-queue a drained update the frame path could not apply.
     pub(crate) fn restore_update(&self, update: SculptUpdate) {
         self.state.restore_update(update);
     }
 
-    /// Request a full live-geometry re-read on the next drain.
     pub(crate) fn request_full_sync(&self) {
         self.state.request_full_sync();
     }
 
-    /// Drain all output queues under one publication boundary.
     pub(crate) fn take_ordered_outputs(&self) -> Result<SculptOutputSnapshot, ()> {
         self.state.take_ordered_outputs()
     }
 
-    /// Whether no command or output is pending; a contended lock reports
-    /// non-quiescent so Done and undo wait for the next frame.
     pub(crate) fn is_quiescent(&self) -> bool {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return false;

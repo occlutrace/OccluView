@@ -1,4 +1,4 @@
-//! One scan as the search reads it: even clouds of eligible surface, plus triangles when memory allows.
+//! One scan as the search reads it: clouds of eligible surface, plus triangles when memory allows.
 
 use glam::{DAffine3, DMat3, DVec3};
 
@@ -12,7 +12,6 @@ use crate::MeshInput;
 /// World origin and cloud spacings for one search; lengths are in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Layout {
-    /// World-frame origin subtracted from every position, in millimeters.
     pub origin: DVec3,
     pub fine_mm: f64,
     pub coarse_mm: f64,
@@ -89,20 +88,16 @@ pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     (area, centre)
 }
 
-/// One scan read into work-frame clouds, with its triangle index when built.
 pub(super) struct ReadScan {
     pub fine: Cloud,
     pub coarse: Cloud,
-    /// Eligible triangle area added to the fine cloud, in square millimeters.
     pub area: f64,
-    /// Triangles skipped for naming a vertex outside the mesh.
     pub omitted: usize,
     exact: Option<SurfaceIndex>,
     admission: GeometryControl,
 }
 
 impl ReadScan {
-    /// Read `mesh` into work-frame clouds and index its triangles when `admission` allows; a partial or empty build leaves `exact` unset.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -140,14 +135,12 @@ impl ReadScan {
         })
     }
 
-    /// Winding and normal-frame coherence of the complete index, or `None` when no complete index was built.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }
 }
 
-/// One probe for every `stride`-th cloud point, carrying its anchor and `stride` times its area;
-/// a `most` budget of zero keeps one probe from a non-empty cloud.
+/// One probe for every `stride`-th cloud point, carrying its anchor and `stride` times its area.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -164,7 +157,6 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
-/// Cloud-point step that keeps the probe count at most `most`, treating zero as one.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }

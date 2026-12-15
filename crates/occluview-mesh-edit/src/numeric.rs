@@ -1,7 +1,6 @@
 use glam::Vec3;
 
-/// A count as `f32`; exact through 2^24 and at most one rounding through `u32::MAX`.
-/// Values above `u32::MAX` can differ from a direct `as f32` cast.
+/// A count as `f32`; exact through 2^24, at most one rounding through `u32::MAX`.
 pub(crate) fn count_as_f32(count: usize) -> f32 {
     count
         .to_le_bytes()
@@ -12,8 +11,7 @@ pub(crate) fn count_as_f32(count: usize) -> f32 {
         })
 }
 
-/// Right-handed orthonormal basis `(u, v)` with `u x v = normal` for a finite unit
-/// `normal`; a zero normal gives a NaN basis.
+/// Right-handed orthonormal basis `(u, v)` with `u x v = normal`; zero normal gives NaN.
 pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
     let axis = if normal.x.abs() > 0.9 {
         Vec3::Y
@@ -26,7 +24,6 @@ pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
 }
 
 /// Narrow a finite `f64` to `f32`; magnitudes above `f32::MAX` become infinity.
-/// Debug builds assert that `value` is finite.
 #[expect(clippy::cast_possible_truncation)]
 pub(crate) fn finite_f64_to_f32(value: f64) -> f32 {
     debug_assert!(value.is_finite());

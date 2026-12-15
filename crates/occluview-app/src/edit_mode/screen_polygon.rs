@@ -59,8 +59,7 @@ pub(super) fn triangle_intersects_polygon(
     false
 }
 
-/// Whether `point` lies inside triangle (a, b, c), edges inclusive; false when
-/// `orient(a, b, c)` is within one f64 epsilon of zero.
+/// Whether `point` lies inside triangle (a, b, c), edges inclusive; false for a degenerate triangle.
 #[inline]
 fn point_in_triangle(point: ScreenPoint, a: ScreenPoint, b: ScreenPoint, c: ScreenPoint) -> bool {
     if orient(a, b, c).abs() <= f64::EPSILON {
@@ -74,8 +73,7 @@ fn point_in_triangle(point: ScreenPoint, a: ScreenPoint, b: ScreenPoint, c: Scre
     !(has_negative && has_positive)
 }
 
-/// Whether the closed segments intersect; a collinear touch counts only when the
-/// relevant orientation is exactly zero.
+/// Whether the closed segments intersect; a collinear touch counts only at exactly zero orientation.
 #[inline]
 fn segments_intersect(p1: ScreenPoint, p2: ScreenPoint, p3: ScreenPoint, p4: ScreenPoint) -> bool {
     let d1 = orient(p3, p4, p1);
@@ -146,7 +144,6 @@ mod tests {
         assert!(point_in_polygon(egui::pos2(15.0, 20.0), &box_poly));
         assert!(!point_in_polygon(egui::pos2(5.0, 20.0), &box_poly));
         assert!(!point_in_polygon(egui::pos2(25.0, 20.0), &box_poly));
-        // Only strict interior and exterior are asserted.
         assert!(!point_in_polygon(egui::pos2(15.0, 40.0), &box_poly));
 
         let concave = vec![

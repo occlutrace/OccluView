@@ -6,7 +6,6 @@ use super::{AlignDragInput, DragReplayState};
 use crate::app::SceneContext;
 
 impl SceneContext<'_> {
-    /// Replay raw events in order, recording drag ownership and modifier changes in `replay`.
     pub(super) fn replay_align_drag_events(
         &mut self,
         response: &egui::Response,
@@ -98,7 +97,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Record the modifier state the raw event stream reported.
     fn record_modifiers(&mut self, replay: &mut DragReplayState, modifiers: egui::Modifiers) {
         replay.modifiers = modifiers;
         if self.tools.align.drag.is_some() {
@@ -106,7 +104,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply egui's aggregate pointer delta only when the raw stream omitted move events.
     pub(super) fn apply_aggregate_drag_motion(
         &mut self,
         response: &egui::Response,

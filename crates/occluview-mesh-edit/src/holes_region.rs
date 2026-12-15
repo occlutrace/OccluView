@@ -1,5 +1,4 @@
-//! The cut-out region around a face selection: marked faces, the surface a cap may
-//! read, and the map back into the scan.
+//! The cut-out region around a face selection, and the map back into the scan.
 
 use std::collections::HashMap;
 
@@ -9,12 +8,10 @@ use super::topology::canonical_position_key;
 use super::holes::CappedSurface;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
-/// Unmarked faces within this many mean marked edge lengths of the marked faces enter the
-/// region; the bounding box adds [`EDGE_RINGS`] more mean edge lengths of margin.
+/// Marked faces grow the region by this many mean edge lengths; the box adds [`EDGE_RINGS`] more.
 const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
-/// Face-ring depth at which a face counts as inside the reach; `from_edge` is 0 for a
-/// border-crossing face, smaller for nearer faces, and saturates at this value.
+/// Face-ring depth at which a face counts as inside the reach.
 const EDGE_RINGS: u8 = 3;
 
 /// Per-face flags of the region mesh: marked, and rings from the border.
@@ -32,7 +29,6 @@ impl MarkedFaces {
         self.marked.get(triangle) == Some(&true)
     }
 
-    /// Whether the face lies at least [`EDGE_RINGS`] rings inside the border.
     pub(super) fn is_inside(&self, triangle: usize) -> bool {
         self.from_edge
             .get(triangle)
@@ -89,8 +85,7 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut out every marked face plus the faces within a cap's reach. NaN corners do not
-    /// grow the box; a non-finite or zero mean edge leaves it unbounded.
+    /// Cut out marked faces plus faces within a cap's reach; NaN corners do not grow the box and a bad mean edge unbounds it.
     pub(super) fn from_selection(
         mesh: &MeshEditBuffers,
         selection: &FaceSelection,
@@ -178,8 +173,7 @@ impl MarkedRegion {
     }
 
     /// Put a capped region back into the scan; caps follow it and scan order is kept.
-    /// Referenced region vertices take the capped normals, at-edge faces are copied verbatim,
-    /// and a present `kept` mask is rebuilt with one flag per scan triangle.
+    /// Referenced vertices take the capped normals and a present `kept` mask is rebuilt.
     pub(super) fn splice(&self, mesh: &MeshEditBuffers, capped: CappedSurface) -> CappedSurface {
         let scan_vertices = mesh.vertices.len();
         let region_vertices = self.scan_vertices.len();
@@ -305,9 +299,8 @@ pub(crate) struct HoleLeftovers {
     pub(crate) piece_count: usize,
 }
 
-/// Unmarked connected pieces (rags) that touch no region-edge face, hang on marked faces
-/// (at least one side against a marked face and at least as many open sides as marked
-/// sides), and lie inside one inclusive `(min, max)` box of `holes`; `mesh` must be welded.
+/// Unmarked connected pieces (rags) with no region-edge face, at least one side against a
+/// marked face and at least as many open sides, inside one inclusive `(min, max)` box of `holes`; `mesh` must be welded.
 pub(crate) fn hole_leftovers(
     mesh: &MeshEditBuffers,
     mark: &MarkedFaces,

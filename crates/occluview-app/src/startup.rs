@@ -19,8 +19,7 @@ pub struct StartupArgs {
     pub files: Vec<PathBuf>,
 }
 
-/// Parse flags and file paths from argument values after the executable name; flags match
-/// anywhere and are kept out of `files`.
+/// Parse launcher flags and file paths from argument values after the executable name.
 pub fn parse_args_from<I, S>(args: I) -> StartupArgs
 where
     I: IntoIterator<Item = S>,
@@ -59,8 +58,7 @@ pub fn file_extensions(files: &[PathBuf]) -> Vec<String> {
     extensions
 }
 
-/// Whether an incoming single-instance open request appends rather than replaces: true when a
-/// scene, an active load, or a queued load exists.
+/// Whether an incoming single-instance open request appends; true when a scene, load or queued load exists.
 pub fn should_append_incoming_open_state(
     has_scene: bool,
     has_active_load: bool,

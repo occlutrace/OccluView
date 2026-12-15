@@ -1,6 +1,3 @@
-//! End-to-end GPU color fidelity tests for the measured deviation map. Ramp fixtures
-//! are copied from `occluview-align`; the deviation-to-color mapping is tested there.
-
 #![allow(clippy::expect_used)]
 
 mod common;
@@ -29,7 +26,6 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let uniform = GpuMeshUniform {
         measured_map: 1,
-        // A measured map must ignore the layer tint.
         ..identity_uniform([0.98, 0.90, 0.80, 1.0], 1.0)
     };
     let entries = [SceneDrawEntry {
@@ -50,7 +46,6 @@ fn is_background(px: &[u8]) -> bool {
     px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1
 }
 
-/// Deviation ramp endpoints; they mirror `occluview-align`, unchecked.
 const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
 
 const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];

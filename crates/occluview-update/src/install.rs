@@ -44,7 +44,6 @@ pub fn verify_and_launch_installer(
     launch_installer(installer)
 }
 
-/// Build the `/usr/bin/open` command for a `.pkg` payload.
 #[cfg(target_os = "macos")]
 pub(super) fn macos_installer_command(
     installer: &Path,
@@ -62,7 +61,6 @@ pub(super) fn macos_installer_command(
     Ok(command)
 }
 
-/// Hand an installer to the OS: `msiexec /i`, `xdg-open`, or `open`.
 fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
     #[cfg(target_os = "windows")]
     {

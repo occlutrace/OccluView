@@ -22,7 +22,6 @@ struct CollapsePlan {
     removals: Vec<CollapseRemoval>,
 }
 
-/// One swap-deleted face removal, captured before any mutation.
 struct CollapseRemoval {
     slot: u32,
     last: u32,
@@ -155,7 +154,6 @@ impl SculptSession {
         let survivor_material = (!survivor_pinned).then(|| {
             (self.reference_group_v(a) + self.reference_group_v(b)) * 0.5
         });
-        // The chord midpoint stands in for the surface point; the patch checks bound the offset.
         let survivor_target = if survivor_pinned {
             self.group_v(survivor)
         } else {
@@ -227,8 +225,7 @@ impl SculptSession {
             && merged.within(self.group_v(b), tolerance, None)
     }
 
-    /// Two faces and opposite corners `c` and `d` across `(a, b)` when the edge is two-face, both groups are
-    /// single-member live groups on one sheet component with common neighbors `{c, d}` and a manifold collapse.
+    /// Two faces and opposite corners `c` and `d` across `(a, b)` when the edge is two-face, both groups single-member live groups on one sheet with common neighbors `{c, d}` and a manifold collapse.
     fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
         let a = site.a;
         let b = site.b;

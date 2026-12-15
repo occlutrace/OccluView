@@ -29,8 +29,7 @@ use super::PreviewHandler;
 const BASE_ICON_PX: u32 = 16;
 
 impl PreviewHandler {
-    /// Show the modal context menu at `client_point` and run the chosen command; a command runs
-    /// only if `hwnd` still belongs to this handler.
+    /// Show the modal context menu at `client_point`; a command runs only if `hwnd` still owns this handler.
     #[expect(clippy::too_many_lines, reason = "one block per menu entry")]
     pub(super) fn show_context_menu(&self, hwnd: HWND, client_point: POINT) {
         let wireframe_on = self
@@ -46,7 +45,7 @@ impl PreviewHandler {
         let icon_px = menu_icon_size_px(hwnd);
         let locale = LocalizedCatalog::for_system();
 
-        // SAFETY: creates a fresh, unowned popup menu that is destroyed below.
+        // SAFETY: fresh unowned popup menu, destroyed below.
         let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
             return;
         };
@@ -66,7 +65,7 @@ impl PreviewHandler {
                         fType: MFT_SEPARATOR,
                         ..Default::default()
                     };
-                    // SAFETY: `menu` is live and `info` is a valid separator descriptor.
+                    // SAFETY: `menu` is live and `info` is a valid separator.
                     let _ = unsafe { InsertMenuItemW(menu, u32::MAX, true, &info) };
                 }
                 PreviewMenuEntry::Command(command) => {
@@ -117,24 +116,24 @@ impl PreviewHandler {
         }
 
         if let Some(id) = default_id {
-            // SAFETY: sets the bold default item by command id.
+            // SAFETY: sets the default item by command id.
             let _ = unsafe { SetMenuDefaultItem(menu, id, 0) };
         }
 
         let mut screen_point = client_point;
-        // SAFETY: `hwnd` is the preview child window; `screen_point` is a valid out-param.
+        // SAFETY: `hwnd` is the preview window; `screen_point` is a valid out-param.
         let _ = unsafe { ClientToScreen(hwnd, &mut screen_point) };
 
         let flags =
             TPM_RETURNCMD.0 | TPM_NONOTIFY.0 | TPM_LEFTALIGN.0 | TPM_TOPALIGN.0 | TPM_RIGHTBUTTON.0;
         let selection =
-            // SAFETY: modal tracking on the menu; TPM_RETURNCMD returns the id in BOOL.
+            // SAFETY: modal tracking; TPM_RETURNCMD returns the id in BOOL.
             unsafe { TrackPopupMenuEx(menu, flags, screen_point.x, screen_point.y, hwnd, None) };
 
-        // SAFETY: destroy the menu, then the app-owned icon bitmaps it referenced.
+        // SAFETY: destroy the menu, then the icon bitmaps it referenced.
         let _ = unsafe { DestroyMenu(menu) };
         for bitmap in icons {
-            // SAFETY: each bitmap was created here; the menu is destroyed above.
+            // SAFETY: each bitmap was created here; the menu is gone.
             let _ = unsafe { DeleteObject(HGDIOBJ(bitmap.0)) };
         }
 
@@ -142,7 +141,7 @@ impl PreviewHandler {
             return;
         }
 
-        // TPM_RETURNCMD packs the id into the BOOL; menu ids are positive, 0 means none.
+        // TPM_RETURNCMD packs the id into BOOL; ids are positive, 0 means none.
         let selected_id = u32::try_from(selection.0).unwrap_or(0);
         if selected_id != 0 {
             if let Some(command) = PreviewMenuCommand::from_id(selected_id) {
@@ -151,12 +150,10 @@ impl PreviewHandler {
         }
     }
 
-    /// Run the fit-view command for the `F` key.
     pub(super) fn key_fit_view(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::FitView);
     }
 
-    /// Run the wireframe toggle command for the `W` key.
     pub(super) fn key_toggle_wireframe(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::ToggleWireframe);
     }
@@ -196,7 +193,7 @@ fn menu_icon_size_px(hwnd: HWND) -> u32 {
 
 fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
     let mask = icon.rasterize(size_px);
-    // SAFETY: a pure system-color query with no resources involved.
+    // SAFETY: pure system-color query.
     let color = unsafe { GetSysColor(COLOR_MENUTEXT) };
     let (cr, cg, cb) = (color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF);
 

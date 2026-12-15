@@ -33,8 +33,7 @@ pub fn two_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     .ok()
 }
 
-/// Square spanning `-1..=1` in X and Y, split into two triangles.
-/// Returns `None` if the mesh data is rejected.
+/// Square spanning `-1..=1` in X and Y as two triangles; `None` if the data is rejected.
 pub fn quad_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),

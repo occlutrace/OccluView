@@ -12,7 +12,6 @@ pub(super) const ROBUST_BOUNDS_SAMPLE_LIMIT: usize = 16_384;
 
 pub(super) const CLUSTER_GRID_CELLS: u32 = 256;
 
-/// Step that keeps at most `target` items; `target` must be non-zero.
 pub(super) fn sample_stride(total: usize, target: usize) -> usize {
     if total <= target {
         1
@@ -57,7 +56,6 @@ impl RobustBoundsSampler {
     }
 }
 
-/// Sorted `(min, max)` after trimming 1% per side; no trim below 128 samples.
 pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     if values.is_empty() {
         return None;
@@ -75,7 +73,6 @@ pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
 pub(super) struct SurfaceGridCluster {
     min: Vec3,
     max: Vec3,
-    /// `grid / extent` per axis; zero on a degenerate axis.
     scale: Vec3,
     last_cell: u32,
     grid: u64,
@@ -125,7 +122,6 @@ impl SurfaceGridCluster {
         cx + cy * self.grid + cz * self.grid * self.grid
     }
 
-    /// Representative index for `vertex`'s cell; the position is clamped into the box first.
     fn corner(&mut self, mut vertex: Vertex) -> u32 {
         vertex.position = Vec3::from_array(vertex.position)
             .clamp(self.min, self.max)

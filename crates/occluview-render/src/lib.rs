@@ -1,9 +1,6 @@
-//! `occluview-render`: the wgpu renderer behind the live GUI viewport, the shell
-//! preview pane and the headless thumbnail worker. WGSL sources live in `shaders/`;
-//! the crate forbids `unsafe`.
+//! `occluview-render`: the wgpu renderer behind the live viewport, shell preview pane and headless thumbnail worker.
 
 #![forbid(unsafe_code)]
-// GPU sizes cross usize, u64 and u32 by nature.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,

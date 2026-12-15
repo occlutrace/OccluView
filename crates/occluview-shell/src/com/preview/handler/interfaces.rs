@@ -1,5 +1,4 @@
-//! COM interfaces for `PreviewHandler`: preview lifecycle, window parenting, site,
-//! `IInitializeWith*` sources and the class factory. State lives in the parent module.
+//! COM interfaces for `PreviewHandler`: lifecycle, window parenting, site, `IInitializeWith*` sources and the class factory.
 
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
@@ -38,11 +37,11 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 let previous_parent = self.this.parent_hwnd.get();
                 let preview = self.this.preview_hwnd.get();
                 if !preview.0.is_null() && previous_parent != hwnd {
-                    // SAFETY: `preview` is the live child preview window.
+                    // SAFETY: `preview` is the live preview window.
                     let _ = unsafe { SetParent(preview, Some(hwnd))? };
                 }
                 self.this.parent_hwnd.set(hwnd);
-                // SAFETY: `prc` is a caller-owned RECT pointer valid for this call.
+                // SAFETY: `prc` is a caller-owned RECT valid for this call.
                 *self.this.rect.borrow_mut() = unsafe { *prc };
                 self.this.resize_preview_window()?;
                 Ok(())
@@ -58,7 +57,7 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 if prc.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: `prc` is a caller-owned RECT pointer valid for this call.
+                // SAFETY: `prc` is a caller-owned RECT valid for this call.
                 *self.this.rect.borrow_mut() = unsafe { *prc };
                 self.this.resize_preview_window()?;
                 Ok(())
@@ -103,13 +102,13 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
         if target.0.is_null() {
             return Err(e_fail());
         }
-        // SAFETY: `target` is either the preview child or the host parent.
+        // SAFETY: `target` is the preview child or host parent.
         let _ = unsafe { SetKeyboardFocus(Some(target)) };
         Ok(())
     }
 
     fn QueryFocus(&self) -> windows::core::Result<HWND> {
-        // SAFETY: Win32 returns the HWND with focus for the current thread.
+        // SAFETY: returns the window with focus for this thread.
         Ok(unsafe { GetKeyboardFocus() })
     }
 
@@ -166,7 +165,7 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
                 if ppvsite.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: ppvsite is a checked non-null out-parameter owned by the caller.
+                // SAFETY: ppvsite is a checked non-null out-parameter.
                 unsafe { *ppvsite = std::ptr::null_mut() };
                 if riid.is_null() {
                     return Err(e_pointer());
@@ -176,7 +175,7 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
                 let Some(site) = site else {
                     return Err(e_fail());
                 };
-                // SAFETY: COM supplied `riid`/`ppvsite`.
+                // SAFETY: `riid`/`ppvsite` are COM-supplied.
                 let hr = unsafe { site.query(riid, ppvsite) };
                 if hr.is_ok() {
                     Ok(())
@@ -225,7 +224,7 @@ impl IInitializeWithFile_Impl for PreviewHandler_Impl {
                 if pszfilepath.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide string.
+                // SAFETY: `pszfilepath` is a NUL-terminated wide string.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())
@@ -268,7 +267,7 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                 if ppvobject.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: ppvobject is a checked non-null out-param owned by the caller.
+                // SAFETY: ppvobject is a checked non-null out-param.
                 unsafe { *ppvobject = std::ptr::null_mut() };
                 if riid.is_null() {
                     return Err(e_pointer());

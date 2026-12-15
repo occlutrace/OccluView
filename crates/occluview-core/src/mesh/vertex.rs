@@ -1,14 +1,13 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-/// `#[repr(C)]` GPU vertex; positions in millimeters.
+/// GPU vertex; positions in millimeters.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable, PartialEq)]
 pub struct Vertex {
     /// Position in millimeters.
     pub position: [f32; 3],
-    /// Zero when missing; `Mesh::new` repairs non-empty triangle meshes, and
-    /// `Mesh::new_for_preview` fills them only when no vertex has a usable normal.
+    /// Zero when missing; `Mesh::new` repairs non-empty triangle meshes.
     pub normal: [f32; 3],
     /// RGBA bytes; opaque white when missing.
     pub color: [u8; 4],

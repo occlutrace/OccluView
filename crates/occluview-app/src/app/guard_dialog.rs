@@ -6,7 +6,6 @@ use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
 pub(super) struct GuardDialogSpec<'a> {
-    /// Area id; callers pass a distinct id so egui state does not leak between dialogs.
     pub(super) id: &'static str,
     pub(super) title: &'a str,
     pub(super) headline: &'a str,
@@ -26,11 +25,7 @@ pub(super) struct GuardDialogResponse {
     pub(super) action: Option<GuardDialogAction>,
 }
 
-/// Draw the shared unsaved-work guard.
-///
-/// Save and Cancel resolve through `guard-save` and `guard-cancel`; the
-/// destructive label comes from the caller. Closing the modal without a
-/// button returns `Cancel`.
+/// Draw the shared unsaved-work guard; closing without choosing returns `Cancel`.
 pub(super) fn show_guard_dialog(
     ctx: &egui::Context,
     locale: &crate::i18n::LocaleManager,

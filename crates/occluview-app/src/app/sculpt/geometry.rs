@@ -1,4 +1,4 @@
-//! Surface hit testing, sculpt target resolution, and tool orientation for the sculpt cursor.
+//! Sculpt hit testing, target resolution, and tool orientation.
 
 use eframe::egui;
 use glam::{Quat, Vec3};
@@ -12,8 +12,7 @@ use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 
 impl SceneContext<'_> {
-    /// World-space hit under one viewport pointer, with the worker's local normal when it
-    /// answered. `Err` when the worker reports `Busy` or `Unavailable`.
+    /// World-space pointer hit with local normal; `Err` when the worker is busy or unavailable.
     pub(super) fn sculpt_surface_query(
         &self,
         viewport_rect: egui::Rect,
@@ -82,7 +81,6 @@ impl SceneContext<'_> {
         resolve().transpose()
     }
 
-    /// Id of the layer `sculpt_target` resolves for the open edit session.
     pub(super) fn sculpt_target_layer_id(
         &self,
         scene: &Scene,
@@ -92,8 +90,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Rotates `base` about `surface_normal` so its `+Y` follows `requested_axis` in the tangent
-/// plane; returns `base` for a degenerate input.
+/// Rotates `base` so `+Y` follows `requested_axis`; degenerate input returns `base`.
 pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis: Vec3) -> Quat {
     if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
         return base;
@@ -117,8 +114,6 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     Quat::from_axis_angle(surface_normal, angle) * base
 }
 
-/// World-space normal, facing the camera; `None` for a stale hit or a
-/// degenerate triangle or transform.
 pub(super) fn sculpt_face_normal(
     scene: &Scene,
     hit: &ScenePickHit,
@@ -160,8 +155,6 @@ pub(super) fn sculpt_face_normal(
     }
 }
 
-/// Index and id of the layer a brush may edit; the first sculptable layer when no layer is
-/// preferred. `None` when the preferred layer is not sculptable.
 pub(super) fn sculpt_target(
     scene: &Scene,
     preferred: Option<SceneMeshId>,

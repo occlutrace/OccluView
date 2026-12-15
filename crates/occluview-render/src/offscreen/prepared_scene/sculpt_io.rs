@@ -38,8 +38,7 @@ impl PreparedScene {
         true
     }
 
-    /// Write strictly ascending `touched` ids to the first `topology` match; `false` on
-    /// an invalid id, no match, or a count mismatch.
+    /// Write strictly ascending `touched` ids; `false` on an invalid id, no match or count mismatch.
     pub fn write_entry_vertices_sparse(
         &self,
         renderer: &Renderer,
@@ -108,11 +107,7 @@ impl PreparedScene {
             .write_sculpt_delta(renderer.device(), renderer.queue(), delta, entry.wireframe)
     }
 
-    /// Replace the vertex and index buffers of the first entry matching
-    /// `topology` from the live sculpt arrays; rebuilds its wireframe rows when
-    /// the entry draws wireframe and resets the wireframe index count otherwise.
-    /// Returns `None` when no entry matches, the entry is not a triangle mesh,
-    /// or the validation rejects the geometry.
+    /// Replace the entry's vertex and index buffers from the live sculpt arrays, rebuilding wireframe rows when enabled; `None` on no match, a non-triangle entry or rejected geometry.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,

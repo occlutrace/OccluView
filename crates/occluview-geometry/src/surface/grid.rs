@@ -1,11 +1,9 @@
-//! Grid sizing, flat indexing and the chessboard distance transform for the
-//! nearest-surface index; indices are `[x, y, z]` with x fastest.
+//! Grid sizing, flat indexing, and the chessboard distance transform; indices are `[x, y, z]` with x fastest.
 
 use glam::DVec3;
 
 use super::{GeometryControl, GeometryStop};
 
-/// Grid dimensions at positive `cell`, one cell minimum; negative or non-finite extent lanes are 0.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn grid_dims(extent: DVec3, cell: f64) -> [i64; 3] {
     let mut dims = [1i64; 3];
@@ -24,7 +22,6 @@ pub(super) fn cell_count(dims: [i64; 3]) -> usize {
     usize::try_from(product).unwrap_or(usize::MAX)
 }
 
-/// The 13 neighbours a forward sweep has already visited.
 const EARLIER_OFFSETS: [[i64; 3]; 13] = [
     [-1, -1, -1],
     [0, -1, -1],
@@ -41,13 +38,12 @@ const EARLIER_OFFSETS: [[i64; 3]; 13] = [
     [-1, 0, 0],
 ];
 
-pub(super) const COARSE_BLOCK: i64 = 4; // Cells per side of one coarse gap-map block.
+pub(super) const COARSE_BLOCK: i64 = 4;
 
 pub(super) fn block_count(cells: i64) -> i64 {
     (cells + COARSE_BLOCK - 1) / COARSE_BLOCK
 }
 
-/// Flat index of a cell, or `None` when it falls outside `dims`.
 pub(super) fn flat_index(dims: [i64; 3], cell: [i64; 3]) -> Option<usize> {
     if cell
         .iter()
@@ -64,7 +60,6 @@ fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
     [flat % dims[0], (flat / dims[0]) % dims[1], flat / plane]
 }
 
-/// One chessboard sweep over `gaps` (length `cell_count(dims)`, positive dims); saturates at 255.
 pub(super) fn sweep(
     dims: [i64; 3],
     gaps: &mut [u8],

@@ -1,6 +1,4 @@
-//! Adapter between the app's sculpt contract and the `occluview-sculpt` kernel.
-//! The kernel owns raycast, path, dose and remeshing; this adapter mirrors the
-//! render-side vertices and triangle rows.
+//! Adapter between the app's sculpt contract and `occluview-sculpt`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -26,23 +24,15 @@ pub(crate) enum BrushMode {
 pub(crate) struct BrushRayStep {
     pub(crate) origin: [f32; 3],
     pub(crate) direction: [f32; 3],
-    /// Visible interval start along `direction`, in local millimeters from `origin`.
     pub(crate) near_mm: f32,
-    /// Visible interval end along `direction`, in local millimeters from `origin`.
     pub(crate) far_mm: f32,
-    /// Active section plane as `n·p + d >= 0`, matching the kernel's test.
     pub(crate) clip_plane: Option<[f64; 4]>,
-    /// Falloff radius in local millimeters, already clamped to the tip range.
     pub(crate) radius_mm: f32,
-    /// Kernel strength in `0.0..=1.0`.
     pub(crate) strength: f32,
     pub(crate) mode: BrushMode,
     pub(crate) tip: SculptTip,
-    /// Knife edge axis in local space; `None` for other tips or a degenerate camera right.
     pub(crate) axis: Option<[f32; 3]>,
-    /// Button down without travel; controls path stamping.
     pub(crate) hold: bool,
-    /// Extend the brush falloff across the boundary skirt.
     pub(crate) preserve_skirt: bool,
 }
 
@@ -50,9 +40,7 @@ pub(crate) struct BrushRayStep {
 pub(crate) struct BrushSession {
     kernel: SculptSession,
     vertices: Vec<EditVertex>,
-    /// Live triangle indices, patched from the kernel's changed face rows.
     indices: Vec<u32>,
-    /// Whether a kernel stroke is open; the first dab opens it, `finish_stroke` closes it.
     stroke_open: bool,
 }
 
@@ -67,7 +55,6 @@ struct KernelStep {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::sculpt) struct BrushStrokeOutcome {
-    /// Vertex ids whose position or normal changed, sorted and deduplicated.
     pub(in crate::sculpt) touched_vertices: Vec<usize>,
     pub(in crate::sculpt) dirty_triangles: Vec<usize>,
     pub(in crate::sculpt) topology_delta: Option<SculptTopologyDelta>,
@@ -81,8 +68,7 @@ impl BrushStrokeOutcome {
 }
 
 impl BrushSession {
-    /// Prepare a session over `mesh`; errors with [`MeshEditError::MalformedMesh`]
-    /// for invalid topology, indices, positions or capacity.
+    /// Prepare a session over `mesh`, rejecting invalid topology, indices, positions, or capacity.
     pub(crate) fn prepare(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         if mesh.topology != MeshTopology::TriangleMesh {
             return Err(MeshEditError::MalformedMesh {
@@ -163,7 +149,6 @@ impl BrushSession {
         &self.vertices
     }
 
-    /// Current live triangle rows, including append and swap-delete updates.
     pub(in crate::sculpt) fn indices(&self) -> &[u32] {
         &self.indices
     }
@@ -171,7 +156,6 @@ impl BrushSession {
     /// Seal the current stroke, so the next dab opens a new one.
     pub(in crate::sculpt) fn finish_stroke(&mut self) {
         if self.stroke_open {
-            // The app commits from `stroke_start_mesh` and the shadow; the kernel record is unused.
             let _ = self.kernel.end_stroke();
             self.stroke_open = false;
         }
@@ -225,7 +209,6 @@ impl BrushSession {
         if cancel.load(Ordering::Relaxed) {
             return None;
         }
-        // `LiveTrace::words[1]` counts dabs applied in this call; zero means none ran.
         let applied = result.live.words[1] > 0;
         let added = if applied {
             self.kernel.dab_added_parents().to_vec()
@@ -411,7 +394,6 @@ fn kernel_axis(axis: Option<[f32; 3]>) -> Option<DVec3> {
     axis.map(|axis| DVec3::new(f64::from(axis[0]), f64::from(axis[1]), f64::from(axis[2])))
 }
 
-/// Starting attributes for a split vertex: mid-edge position and UVs, color 50/50.
 fn blend_parents(a: Option<&EditVertex>, b: Option<&EditVertex>) -> EditVertex {
     let (Some(a), Some(b)) = (a, b) else {
         return a.or(b).copied().unwrap_or_else(|| EditVertex::at([0.0; 3]));

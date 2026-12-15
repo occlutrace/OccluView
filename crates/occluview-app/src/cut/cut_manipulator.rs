@@ -1,9 +1,5 @@
-//! State machine for the interactive cut disc.
-//!
-//! A click plants the disc, body drag translates, Ctrl-drag tilts, the rim sets
-//! depth, the wheel sets radius. The viewport maps input into [`CutFrameInput`]
-//! and applies the returned [`CutUpdate`]; geometry helpers live in
-//! [`crate::cut::cut_geometry`].
+//! State machine for the interactive cut disc. [`CutFrameInput`] drives it and
+//! [`CutUpdate`] reports the result; geometry helpers live in [`crate::cut::cut_geometry`].
 
 use crate::cut::cut_geometry::{
     apply_drag, begin_drag, camera_keep_side, follow_plane_normal, hover_cursor, scale_radius,
@@ -20,8 +16,7 @@ pub(crate) const NORMAL_SMOOTH_BLEND: f32 = 0.68;
 pub(crate) const CENTER_GRAB_RADIUS_PX: f32 = 14.0;
 pub(crate) const RIM_GRAB_RADIUS_PX: f32 = 11.0;
 
-/// Adjust the disc radius for a section-window zoom change; the square-root factor
-/// keeps the mapping reversible.
+/// Adjust the disc radius for a section-window zoom change.
 pub(crate) fn radius_after_slice_zoom(radius_mm: f32, zoom_before: f32, zoom_after: f32) -> f32 {
     if !(radius_mm.is_finite() && zoom_before > 0.0 && zoom_after > 0.0) {
         return radius_mm;
@@ -33,7 +28,6 @@ pub(crate) fn radius_after_slice_zoom(radius_mm: f32, zoom_before: f32, zoom_aft
     wanted.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM)
 }
 
-/// Pose of the cut disc in world space; the disc plane is the GPU clip plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct DiscPose {
     pub(crate) center: Vec3,
@@ -42,7 +36,6 @@ pub(crate) struct DiscPose {
     pub(crate) radius_mm: f32,
 }
 
-/// Principal-axis frame for a stable local arch direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ArchFrame {
     pub(crate) centroid: Vec3,
@@ -51,14 +44,12 @@ pub(crate) struct ArchFrame {
     pub(crate) axis1: Vec3,
 }
 
-/// A freshly sampled hover point on the mesh, feeding the follow disc.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SurfaceSample {
     pub(crate) point: Vec3,
     /// Raw (unsmoothed) averaged world surface normal at the hit triangle.
     pub(crate) normal: Vec3,
-    /// The hit mesh's principal-axis frame; `None` for a point cloud or a mesh too
-    /// small.
+    /// The hit mesh's principal-axis frame; `None` for a point cloud or small mesh.
     pub(crate) arch_frame: Option<ArchFrame>,
 }
 
@@ -82,14 +73,12 @@ pub(crate) enum DiscDrag {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum CutMode {
     Off,
-    /// Armed and following the cursor. `pose` is `None` when the cursor is off
-    /// the mesh; `smoothed_normal` carries the temporal filter state.
+    /// Armed and following the cursor; `pose` is `None` when the cursor is off the mesh.
     Follow {
         pose: Option<DiscPose>,
         smoothed_normal: Option<Vec3>,
     },
-    /// Planted at a fixed world pose. Camera motion does not move the section;
-    /// handles change its pose. `keep_positive` is toggled by F.
+    /// Planted at a fixed world pose; F toggles `keep_positive`.
     Planted {
         pose: DiscPose,
         keep_positive: bool,
@@ -109,9 +98,7 @@ pub(crate) struct CutFrameInput {
     pub(crate) flip: bool,
     /// Wheel travel in notches (`+` = scroll away).
     pub(crate) wheel_notches: f32,
-    /// Camera eye (world).
     pub(crate) eye: Vec3,
-    /// Camera forward / view direction (world, unit).
     pub(crate) view_dir: Vec3,
     pub(crate) camera_right: Vec3,
     pub(crate) camera_up: Vec3,
@@ -125,18 +112,15 @@ pub(crate) struct CutFrameInput {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct CutUpdate {
-    /// The clip/section/slice plane changed and needs a refresh.
     pub(crate) pose_changed: bool,
     /// The cut consumed the pointer this frame (gate camera orbit/pan/retarget).
     pub(crate) consumed_pointer: bool,
     pub(crate) planted: bool,
-    /// The disc unplanted back to follow this frame (first Esc).
     pub(crate) unplanted: bool,
     pub(crate) exited: bool,
     pub(crate) cursor: CutCursor,
 }
 
-/// The cut tool's mode and the radius remembered across follow/planted transitions.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CutManipulator {
     mode: CutMode,
@@ -153,7 +137,6 @@ impl Default for CutManipulator {
 }
 
 impl CutManipulator {
-    /// Arm follow mode, keeping the remembered radius.
     pub(crate) fn arm(&mut self) {
         self.mode = CutMode::Follow {
             pose: None,
@@ -170,7 +153,6 @@ impl CutManipulator {
         self.mode = CutMode::Off;
     }
 
-    /// Cancel the live planted-disc drag, restoring the press-time pose.
     pub(crate) fn cancel_pointer_gesture(&mut self) -> bool {
         let CutMode::Planted { pose, drag, .. } = &mut self.mode else {
             return false;
@@ -187,7 +169,6 @@ impl CutManipulator {
         true
     }
 
-    /// Plant the disc at a fixed world pose, keeping its radius.
     pub(crate) fn plant_pose(&mut self, pose: DiscPose, keep_positive: bool) {
         self.radius_mm = pose.radius_mm;
         self.mode = CutMode::Planted {
@@ -197,7 +178,6 @@ impl CutManipulator {
         };
     }
 
-    /// Set the radius without synthesizing a pointer gesture.
     pub(crate) fn set_radius_mm(&mut self, radius_mm: f32) -> bool {
         if !self.is_active()
             || !radius_mm.is_finite()
@@ -238,8 +218,7 @@ impl CutManipulator {
         self.radius_mm
     }
 
-    /// The clip plane as `(normal, distance)`, the normal toward the kept side.
-    /// Following keeps the camera side; planted uses its frozen, F-flippable choice.
+    /// The clip plane as `(normal, distance)`, normal toward the kept side.
     pub(crate) fn clip(&self, eye: Vec3) -> Option<(Vec3, f32)> {
         let (pose, keep_positive) = match &self.mode {
             CutMode::Planted {
@@ -395,7 +374,6 @@ impl CutManipulator {
     }
 }
 
-/// Whether two poses differ enough to warrant a re-render.
 pub(crate) fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
     const POS_EPS: f32 = 1.0e-4;
     const NORMAL_EPS: f32 = 1.0e-5;
@@ -662,7 +640,6 @@ mod tests {
 
     #[test]
     fn plant_pose_produces_a_world_fixed_planted_disc() {
-        // The programmatic plant must match a manual plant's invariants.
         let mut m = CutManipulator::default();
         m.arm();
         let pose = DiscPose {
@@ -693,7 +670,6 @@ mod tests {
             surface_hit: sample(Vec3::ZERO, Vec3::Y),
             ..base_input()
         });
-        // Disc normal is +X (surface +Y, view -Z); eye on +X keeps +X.
         let clip = m.clip(Vec3::new(50.0, 0.0, 0.0)).expect("clip");
         assert!(
             clip.0.x > 0.0,

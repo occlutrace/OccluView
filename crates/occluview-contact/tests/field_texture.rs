@@ -1,5 +1,4 @@
-//! Packing the field for the GPU. Finite values round-trip bit for bit; a
-//! non-finite value becomes [`FIELD_FAR_SENTINEL_MM`].
+//! Packing the field for the GPU. Finite values round-trip bit for bit; non-finite becomes [`FIELD_FAR_SENTINEL_MM`].
 
 #![allow(
     clippy::unwrap_used,
@@ -11,7 +10,6 @@ use occluview_contact::{
     pack_field_texels, ContactScale, CLINICAL, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM, TIGHTNESS,
 };
 
-/// Finite readings round-trip; non-finite ones become the far sentinel.
 #[test]
 fn every_measured_value_survives_the_round_trip() {
     let values = [
@@ -50,7 +48,6 @@ fn every_measured_value_survives_the_round_trip() {
         );
     }
 
-    // Padding texels stay harmless if the vertex stage reads past the end.
     for texel in values.len()..usize::try_from(packed.width * packed.height).unwrap() {
         assert_eq!(decode(&packed.rgba, texel), FIELD_FAR_SENTINEL_MM);
     }

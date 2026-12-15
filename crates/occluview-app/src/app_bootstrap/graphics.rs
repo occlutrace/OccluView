@@ -15,7 +15,6 @@ pub(super) const LIVE_SURFACE_FORMATS: [wgpu::TextureFormat; 4] = [
     wgpu::TextureFormat::Bgra8UnormSrgb,
 ];
 
-/// Graphics facts established before eframe creates the window.
 #[derive(Clone, Debug)]
 pub(super) struct GraphicsPreflight {
     pub(super) adapters: Vec<AdapterIdentity>,
@@ -39,7 +38,6 @@ pub(super) fn native_options(preflight: &GraphicsPreflight) -> eframe::NativeOpt
         .clone()
         .unwrap_or_else(eframe::egui_wgpu::WgpuSetup::without_display_handle);
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(create_new) = &mut wgpu_setup {
-        // Limits come from the selected adapter; a fixed tier rejects low-limit GL devices.
         create_new.device_descriptor = Arc::new(device_descriptor_for_adapter);
         let power_preference = create_new.power_preference;
         let preflight = preflight.clone();
@@ -55,7 +53,6 @@ pub(super) fn native_options(preflight: &GraphicsPreflight) -> eframe::NativeOpt
         stencil_buffer: 8,
         multisampling: preflight.live_sample_count,
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
-            // Keep vsync without queueing stale camera frames behind the mouse.
             surface: eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY,
             wgpu_setup,
             ..Default::default()
@@ -97,7 +94,6 @@ pub(super) fn select_native_adapter(
             continue;
         }
         if !adapter_supports_live_sample_count(adapter, surface, preflight.live_sample_count) {
-            // Warned, not debugged: this skip can leave no adapter, and the default filter hides it.
             tracing::warn!(
                 adapter = %info.name,
                 backend = ?info.backend,
@@ -230,7 +226,6 @@ impl AdapterIdentity {
     }
 }
 
-/// Window-free capability check for choosing the startup profile.
 pub(super) fn adapter_supports_preflight_msaa_4(adapter: &wgpu::Adapter) -> bool {
     format_supports_live_render(
         adapter.get_texture_format_features(LIVE_DEPTH_FORMAT),
@@ -256,7 +251,6 @@ pub(super) fn select_live_sample_count(selected_adapter_supports_msaa_4: bool) -
 /// Environment switch for live multisampling: `1` single-sample, `4` multisampled.
 pub(super) const LIVE_MSAA_ENV: &str = "OCCLUVIEW_LIVE_MSAA";
 
-/// Parse [`LIVE_MSAA_ENV`]; unrecognized values leave the decision to the adapter.
 pub(super) fn live_msaa_override(value: Option<&str>) -> Option<u16> {
     match value.map(str::trim) {
         Some("1" | "off" | "false") => Some(LIVE_SAFE_SAMPLE_COUNT),
@@ -265,8 +259,7 @@ pub(super) fn live_msaa_override(value: Option<&str>) -> Option<u16> {
     }
 }
 
-/// Sample count for the adapters that passed preflight: 4x only when every
-/// candidate supports it. An override wins.
+/// Sample count for preflighted adapters; an override wins and 4x needs every candidate.
 pub(super) fn live_sample_count_for(
     adapters: &[AdapterIdentity],
     _power_preference: wgpu::PowerPreference,
@@ -313,8 +306,7 @@ pub(super) fn validate_graphics_environment_values(
     Ok(())
 }
 
-/// Request a device before the window exists so a bad driver is a startup error,
-/// trying every adapter so one broken driver cannot hide a usable one.
+/// Request a device before the window exists, trying every adapter.
 pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
     let (descriptor, power_preference) = native_graphics_profile();
     let backends = descriptor.backends;
@@ -333,7 +325,6 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
             "no graphics adapter was found for the selected backend; run `occluview --diagnostics` and install or update the GPU driver"
         ));
     }
-    // Software probing starts worker threads; defer it until no hardware candidate works.
     let (hardware, software): (Vec<_>, Vec<_>) = adapters
         .into_iter()
         .partition(|adapter| adapter.get_info().device_type != wgpu::DeviceType::Cpu);
@@ -361,7 +352,6 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
             Err(error) => Err(format!("{} ({:?}): {error}", info.name, info.backend)),
         }
     };
-    // Native hardware, then OpenGL, then software: unused devices cost driver state and threads.
     let (mut working_adapters, mut failures) = probe_preflight_candidates(native, gl, &mut probe);
     if working_adapters.is_empty() {
         let (working, failed) = probe_preflight_candidates(Vec::new(), software, &mut probe);
@@ -389,7 +379,6 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
             override_env = %LIVE_MSAA_ENV,
             "live viewport sample count selected"
         );
-        // Reuse the proved native device when one GPU is present; GL needs eframe's display handle.
         let shared_setup = if can_reuse_preflight_devices(&identities) {
             let (_, adapter, device, queue) = &working_adapters[0];
             let info = adapter.get_info();
@@ -421,8 +410,7 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
     ))
 }
 
-/// Whether the adapters are one PCI device reported once per backend. A single
-/// adapter is reused even without a PCI id.
+/// Whether the adapters are one PCI device; a single adapter is reused without a PCI id.
 pub(super) fn can_reuse_preflight_devices(adapters: &[AdapterIdentity]) -> bool {
     let Some(first) = adapters.first() else {
         return false;
@@ -463,7 +451,6 @@ pub(super) fn probe_preflight_candidates<T, U>(
     (working, failures)
 }
 
-/// Device limits for the selected adapter: egui defaults, reduced to what it supports.
 pub(super) fn device_limits_for_backend(
     backend: wgpu::Backend,
     supported: &wgpu::Limits,
@@ -475,7 +462,6 @@ pub(super) fn device_limits_for_backend(
     };
     wgpu::Limits {
         max_texture_dimension_2d: MAX_RENDER_TEXTURE_DIMENSION,
-        // Take the buffer ceiling from the adapter; the default tier caps it at 256 MiB.
         max_buffer_size: supported.max_buffer_size,
         ..base_limits
     }
@@ -595,7 +581,6 @@ pub(super) fn graphics_diagnostics_report() -> String {
         };
         let _ = writeln!(report, "  device_request: {device_status}");
     }
-    // Same adapter set as startup, so the report describes a startup that could happen.
     let live_sample_count = live_sample_count_for(
         &working_identities,
         power_preference,

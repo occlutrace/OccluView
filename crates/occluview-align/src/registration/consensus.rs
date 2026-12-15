@@ -6,31 +6,22 @@ use rayon::prelude::*;
 use super::solve::rigid_from_pairs;
 use crate::Rigid;
 
-/// Smallest accepted moving and fixed pair separation, in cloud spacings.
 const MIN_APART: f64 = 4.;
 
-/// Largest accepted change in pair separation, in cloud spacings.
 const LENGTH_TOLERANCE: f64 = 1.2;
 
-/// Largest accepted difference between corresponding normal cosines, unitless.
 const ANGLE_TOLERANCE: f64 = 0.35;
 
-/// Most partners beyond the seed that may join its group.
 const SUPPORTERS: usize = 16;
 
-/// Follow and duplicate detection distance threshold, in cloud spacings.
 const FOLLOW: f64 = 1.5;
 
-/// Most refit passes over the following pairs.
 const REFITS: usize = 3;
 
-/// Fewest agreeing partners and fewest followers a motion needs.
 const MIN_PARTNERS: u32 = 3;
 
-/// Most leading seeds whose order is refined by triple support.
 const LEADING: usize = 192;
 
-/// A candidate match from one moving point to one fixed point, in the work frame and millimeters; `moving_normal` already carries the facing sign.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
@@ -39,14 +30,12 @@ pub(super) struct Pairing {
     pub fixed_normal: DVec3,
 }
 
-/// A motion and the number of pairs that follow it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hypothesis {
     pub pose: Rigid,
     pub support: u32,
 }
 
-/// Whether two pairs can share one rigid motion: both separations clear [`MIN_APART`] spacings, their length change is within [`LENGTH_TOLERANCE`] spacings, and the three normal cosine comparisons hold within [`ANGLE_TOLERANCE`].
 fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
     let (moving, fixed) = (b.moving - a.moving, b.fixed - a.fixed);
     let (from, to) = (moving.length(), fixed.length());
@@ -110,9 +99,7 @@ impl AgreementBits {
     }
 }
 
-/// Up to `limit` motions from `pairs` (work-frame millimeters), best supported first, dropping a
-/// motion when every sampled pair moves within [`FOLLOW`] spacings of one already found; `stop` is
-/// polled before the pair agreement and between seeds.
+/// Up to `limit` motions from `pairs`, best supported first. Drops motions within [`FOLLOW`] spacings of one already found.
 pub(super) fn consensus(
     pairs: &[Pairing],
     spacing: f64,
@@ -189,7 +176,6 @@ pub(super) fn consensus(
     found
 }
 
-/// Refit `pose` to every pair whose moving point lands at or within `follow` millimeters of its fixed target, at most [`REFITS`] passes; returns the pose and the followers of the last pass.
 fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid, Vec<usize>) {
     let mut followers = Vec::new();
     for _ in 0..REFITS {
@@ -209,7 +195,6 @@ fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid
     (pose, followers)
 }
 
-/// Whether some motion in `found` places every `stride`-th pair's moving point within `follow` of where `pose` places it.
 fn repeats(
     found: &[Hypothesis],
     pairs: &[Pairing],

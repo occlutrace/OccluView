@@ -1,4 +1,4 @@
-/// Adapter-selection policy for one headless offscreen renderer.
+/// Adapter-selection policy for a headless offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterPolicy {
     /// Hardware with a draw probe, falling back on failure.
@@ -12,7 +12,7 @@ pub enum AdapterPolicy {
 pub enum AdapterResult {
     /// Integrated or discrete GPU.
     Hardware,
-    /// CPU, virtual, or other adapter.
+    /// CPU, virtual or other adapter.
     Fallback,
 }
 

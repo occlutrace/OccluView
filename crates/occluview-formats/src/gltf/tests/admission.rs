@@ -9,7 +9,6 @@ use super::super::{glb, read_admitted};
 use super::fixtures::{assert_source_estimate_fits, one_triangle_glb};
 use crate::error::FormatError;
 
-/// The estimate counts decoded elements, not source strides.
 #[test]
 fn the_estimate_counts_decoded_elements_not_source_strides() {
     assert_eq!(decoded_element_bytes(DecodedChannel::Position), 12);
@@ -19,7 +18,6 @@ fn the_estimate_counts_decoded_elements_not_source_strides() {
     assert_eq!(decoded_element_bytes(DecodedChannel::Index), 4);
 }
 
-/// The estimate covers the mesh the same fixture decodes to.
 #[test]
 fn the_estimate_covers_the_fixture_it_admits() {
     let glb = one_triangle_glb();
@@ -32,7 +30,6 @@ fn the_estimate_covers_the_fixture_it_admits() {
     );
 }
 
-/// Compact node records must be charged before typed deserialization.
 #[test]
 fn node_records_are_admitted_before_typed_document_deserialization() {
     const TEST_BUDGET: u64 = 16 * 1024;
@@ -55,7 +52,6 @@ fn node_records_are_admitted_before_typed_document_deserialization() {
     );
 }
 
-/// A positional root array must be rejected before typed parsing.
 #[test]
 fn positional_root_record_is_rejected_before_typed_document_deserialization() {
     const TEST_BUDGET: u64 = 48 * 1024;
@@ -78,7 +74,6 @@ fn positional_root_record_is_rejected_before_typed_document_deserialization() {
     );
 }
 
-/// A positional nested node must be rejected before typed parsing.
 #[test]
 fn positional_nested_node_is_rejected_before_typed_document_deserialization() {
     const TEST_BUDGET: u64 = 12 * 1024;

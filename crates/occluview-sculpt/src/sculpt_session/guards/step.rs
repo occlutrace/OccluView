@@ -2,14 +2,11 @@ use glam::DVec3;
 
 use super::*;
 
-/// Largest fraction of a group's altitude budget one dab step may take.
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
-/// Minimum fraction of a neighbor's pre-step distance a step keeps.
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {
-    /// Smallest incident-face altitude per group, in millimeters; 1 mm when no usable face.
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {
         (0..self.topology.group_count() as u32)
             .map(|group| self.step_budget_mm_for(group) as f32)
@@ -53,7 +50,6 @@ impl SculptSession {
         smallest
     }
 
-    /// Shortest neighbor edge in millimeters, capped at 1 mm; 1 mm when none is valid.
     pub(in crate::sculpt_session) fn shortest_incident_edge(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut shortest = f64::MAX;
@@ -98,7 +94,6 @@ impl SculptSession {
         }
     }
 
-    /// Clamp `proposed` to the one-dab altitude bound, then to one-ring clearance.
     pub(in crate::sculpt_session) fn clamp_step_at(
         &self,
         group: u32,
@@ -135,7 +130,6 @@ impl SculptSession {
         self.hold_neighbour_distance(group, here, clamped)
     }
 
-    /// Cap the step so each neighbor keeps [`MIN_NEIGHBOUR_APPROACH_SHARE`] of its prior distance.
     fn hold_neighbour_distance(&self, group: u32, here: DVec3, proposed: DVec3) -> DVec3 {
         let step = proposed - here;
         let length_squared = step.dot(step);

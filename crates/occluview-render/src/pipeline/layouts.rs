@@ -25,7 +25,6 @@ fn uniform_bind_layout(
     })
 }
 
-/// Camera uniform layout (group 0, binding 0).
 pub(super) fn camera_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,
@@ -35,7 +34,6 @@ pub(super) fn camera_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout
     )
 }
 
-/// Per-mesh uniform layout (group 1).
 pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,
@@ -45,7 +43,6 @@ pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     )
 }
 
-/// Sculpt brush uniform layout (group 3, Sculpt feedback pass).
 pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,
@@ -55,7 +52,6 @@ pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     )
 }
 
-/// Sculpt tool uniform layout; group 1 of the Sculpt tool pass.
 pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,
@@ -65,7 +61,6 @@ pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupL
     )
 }
 
-/// Clip plane uniform layout (group 3 in mesh, group 2 in the Sculpt passes).
 pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,
@@ -75,7 +70,6 @@ pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLa
     )
 }
 
-/// Texture layout (group 2): color, filtering sampler, contact field.
 pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview texture layout"),
@@ -110,7 +104,6 @@ pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayou
     })
 }
 
-/// Cap color uniform layout (group 1 of the cap fill pass).
 pub(super) fn cap_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,

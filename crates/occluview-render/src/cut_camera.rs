@@ -1,5 +1,3 @@
-//! Orthographic cut-view cameras fitted to the cross-section; not steerable.
-
 use glam::Vec3;
 
 use occluview_core::Aabb;
@@ -7,9 +5,7 @@ use occluview_core::Aabb;
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 
-/// Orthographic camera on the cut-away side of `plane`, at the bbox center,
-/// framed to `bbox`; `plane.normal` must be unit length. An empty bbox returns
-/// a fixed camera at `(0, 0, 100)` looking at the origin.
+/// Orthographic camera on the cut-away side of `plane`, at the bbox center, framed to `bbox`; an empty bbox returns a fixed camera at `(0, 0, 100)`.
 #[must_use]
 pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     if bbox.is_empty() {
@@ -106,7 +102,6 @@ pub fn cut_view_camera_focused_with_up(
     let normal = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
     let half_extent = half_extent.max(0.1);
     let scene_extent = scene_extent.max(half_extent);
-    // Stand off past the mesh so the section face is nearest.
     let back_off = scene_extent * 2.0 + 1.0;
     let eye = focus - normal * back_off;
     let (_, up) = slice_view_basis_with_up(normal, up_hint);

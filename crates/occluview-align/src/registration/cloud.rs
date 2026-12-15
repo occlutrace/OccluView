@@ -1,28 +1,20 @@
-//! Evenly spaced point clouds of a surface and bounded nearest-point lookup. Each
-//! cell and facing holds at most one representative, in first-fill order.
+//! Evenly spaced point clouds of a surface and bounded nearest-point lookup.
 
 use std::collections::HashMap;
 
 use glam::DVec3;
 
-/// Upper bound on lookup-grid cells; the cell size grows until the grid fits.
 const MAX_GRID_CELLS: usize = 4_000_000;
 
-/// Most steps each triangle edge is cut into when sampling.
 const MAX_SPLIT: usize = 64;
 
-/// Double area at or below this is treated as no surface.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Point {
-    /// Area-weighted mean position of the patch, in millimeters.
     pub position: DVec3,
-    /// Unit normal of the patch.
     pub normal: DVec3,
-    /// Area the patch stands for, in square millimeters.
     pub area: f64,
-    /// Position of the largest-area contributing sample, in millimeters; probes are placed here.
     pub anchor: DVec3,
 }
 
@@ -59,7 +51,6 @@ impl Bin {
 
 struct Cell {
     facing: DVec3,
-    /// Surface bins facing with and against the cell's first normal.
     sides: [Bin; 2],
 }
 
@@ -71,7 +62,7 @@ pub(super) struct CloudBuilder {
 }
 
 impl CloudBuilder {
-    /// Empty builder sampling at `spacing`, in millimeters; `spacing` must be finite and positive.
+    /// Empty builder sampling at `spacing` in millimeters; `spacing` must be finite and positive.
     pub(super) fn new(spacing: f64) -> Self {
         Self {
             spacing,
@@ -93,7 +84,6 @@ impl CloudBuilder {
         })
     }
 
-    /// Add one sample; a position whose scaled grid coordinates are non-finite or at least 1e9 is dropped without its area.
     fn add(&mut self, position: DVec3, normal: DVec3, area: f64, anchor: DVec3) {
         let Some(key) = self.key(position) else {
             return;
@@ -119,8 +109,7 @@ impl CloudBuilder {
         self.add_triangle_with_normal(corners, None);
     }
 
-    /// Add one triangle split into at most [`MAX_SPLIT`] steps per edge; zero-area or non-finite
-    /// triangles add nothing; `authored_normal` must be a finite unit normal and replaces the world-winding normal.
+    /// Add one triangle split into at most [`MAX_SPLIT`] steps per edge; `authored_normal` must be a finite unit normal.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -146,7 +135,6 @@ impl CloudBuilder {
         let split = ((longest / self.spacing).ceil() as usize).clamp(1, MAX_SPLIT);
         let step = 1. / split as f64;
         let share = area * step * step;
-        // `thirds` is 1 for an upright piece, 2 for an inverted one.
         let centre = |row: usize, column: usize, thirds: f64| {
             apex + along * ((row as f64 + thirds / 3.) * step)
                 + across * ((column as f64 + thirds / 3.) * step)
@@ -163,7 +151,6 @@ impl CloudBuilder {
         }
     }
 
-    /// Total area of the samples added, in square millimeters.
     pub(super) fn area(&self) -> f64 {
         self.area
     }
@@ -179,17 +166,13 @@ impl CloudBuilder {
 }
 
 pub(super) struct Cloud {
-    /// Representatives in insertion order.
     pub points: Vec<Point>,
-    /// Sampling spacing of the cloud, in millimeters.
     pub spacing: f64,
     min: DVec3,
     max: DVec3,
-    /// Lookup cell side in millimeters; at least twice the spacing.
     cell: f64,
     dims: [usize; 3],
     starts: Vec<u32>,
-    /// Point ordinals grouped by grid cell; the runs are in `starts`.
     order: Vec<u32>,
 }
 
@@ -260,7 +243,6 @@ impl Cloud {
         cloud
     }
 
-    /// Cloud of the current representatives rebinned at `spacing`, in millimeters; `spacing` must be finite and positive.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
         let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {
@@ -269,7 +251,6 @@ impl Cloud {
         gather.finish()
     }
 
-    /// Axis-aligned bounds of the representatives, in millimeters; both zero when the cloud is empty.
     pub(super) fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
@@ -307,7 +288,7 @@ impl Cloud {
             || position.cmpgt(self.max + radius).any()
     }
 
-    /// Nearest representative at or within `radius` and its squared distance; ties go to the lower ordinal. `None` when the cloud is empty, `position` is not finite, or none is found.
+    /// Nearest representative at or within `radius` and its squared distance; ties go to the lower ordinal.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub(super) fn nearest(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         if self.outside(position, radius) {
@@ -343,7 +324,6 @@ impl Cloud {
                     }
                 }
             }
-            // Every point not yet visited is at least `ring` cells away.
             let safe = ring as f64 * self.cell;
             if best.is_some_and(|(_, distance)| distance <= safe * safe) {
                 break;
@@ -352,7 +332,6 @@ impl Cloud {
         best
     }
 
-    /// Visit every representative at or within `radius` with its squared distance, in unspecified order.
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {
@@ -377,10 +356,7 @@ impl Cloud {
         }
     }
 
-    /// Ordinal of the hit and its absolute offset, in millimeters, along the nearest
-    /// representative's normal; the search radius is `radius` plus one spacing.
-    /// `None` when the offset exceeds `radius`, the hit is more than one and a half
-    /// spacings beside `position`, or none is found.
+    /// Ordinal and absolute offset along the nearest normal; searches `radius` plus one spacing and rejects offsets over `radius` or hits over 1.5 spacings beside `position`.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
         let point = &self.points[ordinal as usize];

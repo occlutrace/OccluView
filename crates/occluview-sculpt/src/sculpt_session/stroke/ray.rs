@@ -9,8 +9,6 @@ fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
     )
 }
 
-/// Möller–Trumbore, front and back faces; `dir` is unit length and `t` is the
-/// distance along it. Near-parallel faces and hits with `t <= 1e-9` return `None`.
 fn ray_triangle(origin: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
     let e1 = b - a;
     let e2 = c - a;
@@ -50,7 +48,6 @@ struct RayTest<'mesh, 'state, 'planes> {
 }
 
 impl RayTest<'_, '_, '_> {
-    /// Test one triangle once per epoch; ties keep the lower triangle id.
     fn test(&mut self, triangle: u32) {
         let mark = &mut self.marks[triangle as usize];
         if *mark == self.epoch {
@@ -81,20 +78,13 @@ impl RayTest<'_, '_, '_> {
 }
 
 impl SculptSession {
-    /// Raycast the live surface: mesh-local hit point in millimeters and shading
-    /// normal, blended from the hit face's shading normals with a face-normal
-    /// fallback. `dir` is normalized internally. An invalid ray (non-finite value,
-    /// or a direction length not finite or at most 1e-12) returns `None`; any call
-    /// returning `None` clears the cached face.
+    /// Raycast the live surface; returns mesh-local hit point and shading normal.
+    /// An invalid ray returns `None`; any `None` call clears the cached face.
     pub fn raycast(&mut self, origin: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
         self.raycast_visible(origin, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to the visible interval `near..=far` and the
-    /// clip halfspaces. An invalid ray, a non-finite or negative `near`,
-    /// `near > far`, a NaN or negative-infinite `far`, a non-finite plane
-    /// coefficient, or a non-finite or zero plane normal returns `None`; a
-    /// `None` result clears the cached hit face.
+    /// [`Self::raycast`] restricted to the visible interval and clip halfspaces; invalid constraints return `None`.
     pub fn raycast_visible(
         &mut self,
         origin: DVec3,
@@ -145,8 +135,6 @@ impl SculptSession {
         self.raycast_visible_with_normal_inner(origin, dir, constraints, true, cancel)
     }
 
-    /// Shared raycast for the public and brush entry points; `brush_normal` selects
-    /// welded brush normals instead of display normals, and the hit face is cached.
     #[expect(
         clippy::too_many_lines,
         reason = "the DDA walk, exact fallback and normal reconstruction share one ray setup"
@@ -241,8 +229,7 @@ impl SculptSession {
                 intersects_grid = false;
             }
             if intersects_grid {
-                // A start at the near limit is not nudged; a farther box entry gets
-                // 1e-9 so the first cell lookup lands inside.
+                // Nudge a box entry past near by 1e-9 so the first cell lookup lands inside.
                 let nudge = if t0 > constraints.near { 1e-9 } else { 0.0 };
                 let start = origin + (dir * (t0 + nudge));
                 let mut cx = ((start.x - lo.x) / cell).floor() as i64;
@@ -268,7 +255,6 @@ impl SculptSession {
                     (cell / dir.y.abs()).abs(),
                     (cell / dir.z.abs()).abs(),
                 );
-                // Bounded by cell span and face count; a cutover tests every unmarked face.
                 let cell_span = (max_cell.0 - min_cell.0)
                     .max(max_cell.1 - min_cell.1)
                     .max(max_cell.2 - min_cell.2);
@@ -304,7 +290,6 @@ impl SculptSession {
                             ray_test.test(triangle);
                         }
                     }
-                    // A hit inside this cell ends the walk; later cells are farther.
                     if let Some((best_t, _)) = *ray_test.best {
                         let cell_exit = tmx.min(tmy).min(tmz);
                         if best_t < cell_exit {
@@ -373,7 +358,6 @@ impl SculptSession {
                 + corner_normal(tris[k + 1]) * wb
                 + corner_normal(tris[k + 2]) * wc)
                 .normalize_or_zero();
-            // Reject a zero blend or one whose cosine with the face normal is at most 0.2.
             if smooth.length() > 0.5 && smooth.dot(face_normal) > 0.2 {
                 smooth
             } else {

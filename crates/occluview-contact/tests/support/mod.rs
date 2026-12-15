@@ -8,7 +8,6 @@ use occluview_geometry::surface::{CancelFlag, Soup};
 
 #[derive(Clone, Debug, Default)]
 pub struct Mesh {
-    /// Interleaved xyz positions, in millimeters.
     pub positions: Vec<f32>,
     pub indices: Vec<u32>,
 }
@@ -39,7 +38,6 @@ impl Mesh {
         self.positions.len() / 3
     }
 
-    /// Vertex `index` in millimeters; panics when out of range.
     pub fn vertex(&self, index: usize) -> [f64; 3] {
         let offset = index * 3;
         [
@@ -50,8 +48,6 @@ impl Mesh {
     }
 }
 
-/// Flat plate at height `z_mm` split into a `cells_x` by `cells_y` quad grid.
-/// The normal is +z unless `flip`.
 // Six independent geometry parameters.
 #[allow(clippy::too_many_arguments)]
 pub fn plate(
@@ -90,7 +86,6 @@ pub fn plate(
     Mesh::new(&points, &indices)
 }
 
-/// One quad spanning `[x0, x1]` by `[y0, y1]` at `z_mm`; normal is +z unless `flip`.
 // Six independent geometry parameters.
 #[allow(clippy::too_many_arguments)]
 pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
@@ -128,7 +123,6 @@ pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) 
     measure(subject, antagonist, settings, &CancelFlag::new())
 }
 
-/// Contact field for a job whose cancel flag is set before the first vertex.
 pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     let cancel = CancelFlag::new();
     cancel.cancel();
@@ -166,7 +160,6 @@ pub fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|value| value.to_bits()).collect()
 }
 
-/// Rotate 90 degrees about +z: (x, y, z) becomes (-y, x, z).
 pub fn rotate_z_90(mesh: &Mesh) -> Mesh {
     let points: Vec<[f64; 3]> = mesh
         .positions

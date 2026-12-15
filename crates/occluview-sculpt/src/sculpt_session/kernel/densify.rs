@@ -1,13 +1,9 @@
-//! Densify: the split stage of the isotropic cycle, run under the live dab.
-//!
-//! Edges past the policy split threshold split at their f32-rounded midpoint, so
-//! no existing vertex moves. The journal records rewires, appended faces and minted vertices.
+//! Densify: the split stage of the isotropic cycle.
 
 use super::*;
 use super::topology_journal::{TopoAddedVert, TopoRewire};
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// One incident face of the edge being split.
 #[derive(Clone, Copy)]
 struct EdgeSplitFace {
     tri: u32,
@@ -38,7 +34,7 @@ fn position_key(p: DVec3) -> (u32, u32, u32) {
 }
 
 impl SculptSession {
-    /// Incident faces of edge (a, b); empty when the edge has gone stale.
+    /// Incident faces of edge (a, b); empty when stale.
     fn edge_split_plan(
         &self,
         a_group: u32,
@@ -75,7 +71,6 @@ impl SculptSession {
         plan
     }
 
-    /// The two halves of one cut, each keeping the stored winding.
     #[allow(clippy::too_many_arguments)]
     fn split_corners(
         before: [u32; 3],
@@ -102,7 +97,6 @@ impl SculptSession {
         }
     }
 
-    /// Rewire the incident triangles of edge (a, b) onto `split_vertex`.
     #[allow(clippy::too_many_arguments)]
     fn rewire_edge_split(
         &mut self,
@@ -154,14 +148,12 @@ impl SculptSession {
                 after: in_place,
             });
             journal.push_added_tri(added);
-            // Appends extend the dense live prefix.
             self.live_tris += 1;
             journal.live_tris += 1;
             let origin = self.face_origin[tri as usize];
             self.face_origin.push(origin);
             journal.added_origins.push(origin);
             new_tris.push(new_id);
-            // Keep the incident rows in sync with each rewritten and added face.
             let added_triple = [
                 self.topology.group_of(added[0]),
                 self.topology.group_of(added[1]),
@@ -240,8 +232,7 @@ impl SculptSession {
         true
     }
 
-    /// Lowest-id live group on `a_group`'s sheet at `mid`'s stored f32 position; signed
-    /// zeros compare equal. Excludes the edge ends; `None` when no live group matches.
+    /// Lowest-id live same-sheet group at `mid`'s stored f32 position; excludes the edge ends.
     fn grid_snapped_group(&self, mid: DVec3, a_group: u32, b_group: u32) -> Option<u32> {
         let mut nearby = Vec::new();
         self.brush_grid.query_radius(mid, 1e-4, &mut nearby);
@@ -262,8 +253,7 @@ impl SculptSession {
         found
     }
 
-    /// Split or weld edge (a, b) at its midpoint, returning the new or reused group;
-    /// `None` for more than two faces, an empty plan, an unusable midpoint or a low-quality child.
+    /// Split or weld edge (a, b) at its midpoint, returning the new or reused group.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,
@@ -298,7 +288,6 @@ impl SculptSession {
                     .filter(|&existing| self.weld_candidate(existing, a_group, b_group))
             })
         {
-            // Reuse a manifold-compatible group already at the midpoint.
             let vertex = self.topology.representative(existing);
             self.rewire_edge_split(&plan, journal, a_group, b_group, vertex, existing, new_tris);
             return Some(existing);
@@ -362,7 +351,6 @@ impl SculptSession {
 }
 
 impl SculptSession {
-    /// Whether `existing` can replace the edge as a live same-sheet group with a manifold link.
     fn weld_candidate(&self, existing: u32, a_group: u32, b_group: u32) -> bool {
         existing != a_group
             && existing != b_group
@@ -372,7 +360,6 @@ impl SculptSession {
             && self.weld_is_manifold_preserving(existing, a_group, b_group)
     }
 
-    /// Whether `existing` is live and either has no incident face or is adjacent to both `a` and `b`.
     fn weld_is_manifold_preserving(&self, existing: u32, a: u32, b: u32) -> bool {
         if !self.group_is_live(existing) {
             return false;
@@ -384,7 +371,7 @@ impl SculptSession {
             && self.topology.neighbors(existing).contains(&b)
     }
 
-    /// Split footprint edges past the policy split threshold, longest first, within budget.
+    /// Split footprint edges past the policy threshold, longest first, within budget.
     #[allow(clippy::too_many_lines)]
     pub(super) fn split_footprint_edges(
         &mut self,
@@ -409,7 +396,6 @@ impl SculptSession {
         {
             return;
         }
-        // Unique groups of the footprint in region order; split children join during the sweeps.
         let mut region_set: HashSet<u32> = HashSet::default();
         let mut region_list: Vec<u32> = Vec::new();
         for point in &self.region_points {
@@ -445,7 +431,6 @@ impl SculptSession {
             let mut candidates: Vec<(f64, (u32, u32))> = Vec::new();
             for &group in &region_list {
                 for &neighbor in self.topology.neighbors(group) {
-                    // The neighbor may lie outside the region and still split.
                     let key = if group <= neighbor {
                         (group, neighbor)
                     } else {
@@ -454,7 +439,6 @@ impl SculptSession {
                     if !seen.insert(key) {
                         continue;
                     }
-                    // Retired groups have no faces; only same-component edges split.
                     if !self.group_is_live(group)
                         || !self.group_is_live(neighbor)
                         || self.sheet_component.get(group as usize).copied()
@@ -462,19 +446,16 @@ impl SculptSession {
                     {
                         continue;
                     }
-                    // Budget is checked before each split; this scan tests length only.
                     let length = (self.group_v(group) - self.group_v(neighbor)).length();
                     if !policy.should_split(length, target) {
                         continue;
                     }
-                    // Collect all candidates first so the cap picks the longest edges.
                     candidates.push((length, key));
                 }
             }
             if candidates.is_empty() {
                 break;
             }
-            // Longest first; equal lengths break ties by edge key.
             let order = |left: &(f64, (u32, u32)), right: &(f64, (u32, u32))| {
                 right
                     .0
@@ -541,10 +522,8 @@ impl SculptSession {
             self.tri_marks.push(0);
             self.ray_test_marks.push(0);
         }
-        // Index appended faces from the final buffers, then move rewired faces.
         self.rays
             .insert_triangles(&self.verts, &self.tris, tri_base, self.live_tris);
-        // Rewired faces move cells.
         {
             let mut rewired: Vec<u32> = journal.rewired[rewired_mark..]
                 .iter()

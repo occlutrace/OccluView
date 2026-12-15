@@ -145,7 +145,6 @@ pub struct SurfaceHit {
     pub triangle: u32,
     /// Unit pseudonormal of the closest feature; `(query - point) · pseudo_normal` gives the side.
     pub pseudo_normal: DVec3,
-    /// Whether the closest feature lies on an open mesh boundary.
     pub on_border: bool,
 }
 
@@ -184,8 +183,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Build in `local_to_query`; `Complete` holds the index, a stop or non-finite mapped
-    /// geometry is `Partial`, and no kept facet is `Empty`.
+    /// Build in `local_to_query`; stop or non-finite geometry is `Partial`, no kept facet is `Empty`.
     pub fn build_controlled(
         soup: Soup<'_>,
         local_to_query: DAffine3,
@@ -228,8 +226,7 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether every edge of a kept triangle has at most two total uses (connectors
-    /// included), zero net kept direction when used twice, and every kept facet normal maps.
+    /// Whether every edge has at most two uses, zero net direction when doubled, and facet normals map.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }

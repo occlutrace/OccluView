@@ -3,7 +3,6 @@
 use occluview_formats::{FormatError, FormatKind, probe};
 
 /// Format of `bytes`, from the optional extension and the content; [`FormatKind::Gltf`] means GLB.
-///
 /// # Errors
 /// [`FormatError::Unsupported`] for 3MF, glTF without the GLB magic, and unrecognized input.
 pub fn infer_thumbnail_format(

@@ -1,6 +1,4 @@
-//! Explorer integration for OccluView: a thumbnail provider, a preview handler and shell self-registration.
-//!
-//! `unsafe_code` is denied outside tests; the COM, registration and diagnostic-log modules re-enable it.
+//! Explorer integration: a thumbnail provider, a preview handler and shell self-registration.
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
 

@@ -65,8 +65,7 @@ pub(crate) enum EditSessionStartFailure {
     HistoryCapacityUnavailable,
 }
 
-/// Edit-mode state for one document: per-layer face marks, the session and busy
-/// state machine, and the scene-scoped undo journal.
+/// Edit-mode state for one document: face marks, session state and scene-scoped undo journal.
 pub(crate) struct EditModeController {
     state: EditModeState,
     history: WorkspaceHistoryHandle,
@@ -91,7 +90,6 @@ impl Default for EditModeController {
 }
 
 impl EditModeController {
-    /// Controller over a new journal with the given step and byte limits, scoped to no scene.
     pub(crate) fn new(max_undo_count: usize, max_undo_bytes: usize) -> Self {
         Self::new_with_history(
             WorkspaceHistory::shared(max_undo_count, max_undo_bytes),
@@ -99,9 +97,7 @@ impl EditModeController {
         )
     }
 
-    /// Controller over a journal shared with the workspace, recording steps under
-    /// `scene_key` and keeping the journal's limits at or below `max_undo_count`
-    /// steps and `max_undo_bytes` bytes.
+    /// Controller over a journal shared with the workspace, with clamped limits and steps scoped to `scene_key`.
     pub(crate) fn new_for_scene(
         history: WorkspaceHistoryHandle,
         scene_key: SceneKey,
@@ -139,17 +135,15 @@ impl EditModeController {
         token
     }
 
-    /// Whether lasso capture is armed.
     pub(crate) fn lasso_armed(&self) -> bool {
         matches!(self.gesture, SelectGesture::Lasso)
     }
 
-    /// Whether a click selects a connected component rather than one face.
     pub(crate) fn object_mode(&self) -> bool {
         matches!(self.gesture, SelectGesture::Object)
     }
 
-    /// Arm or disarm lasso capture; disarming returns to marquee. True when the gesture changed.
+    /// Arm or disarm lasso capture; true when the gesture changed.
     pub(crate) fn set_lasso_armed(&mut self, armed: bool) -> bool {
         self.set_gesture(if armed {
             SelectGesture::Lasso
@@ -158,7 +152,7 @@ impl EditModeController {
         })
     }
 
-    /// Arm or disarm object mode; disarming returns to marquee. True when the gesture changed.
+    /// Arm or disarm object mode; true when the gesture changed.
     pub(crate) fn set_object_mode(&mut self, active: bool) -> bool {
         self.set_gesture(if active {
             SelectGesture::Object
@@ -175,17 +169,14 @@ impl EditModeController {
         true
     }
 
-    /// Whether region selection includes back-facing and degenerate triangles.
     pub(crate) fn through_mesh(&self) -> bool {
         self.through_mesh
     }
 
-    /// Layer of the open edit session, or None when no session is open.
     pub(crate) fn session_layer_id(&self) -> Option<SceneMeshId> {
         self.session_layer_id
     }
 
-    /// Whether an edit session is open with its Cancel baseline stored.
     pub(crate) fn has_active_session(&self) -> bool {
         self.edit_checkpoint.is_some()
     }
@@ -195,7 +186,6 @@ impl EditModeController {
         self.session_start_failure.take()
     }
 
-    /// Set the through-mesh mode; true when changed.
     pub(crate) fn set_through_mesh(&mut self, through_mesh: bool) -> bool {
         if self.through_mesh == through_mesh {
             return false;
@@ -204,15 +194,13 @@ impl EditModeController {
         true
     }
 
-    /// Top Undo or Redo step in this controller's history scope.
     pub(crate) fn next_history_step(&self, direction: HistoryDirection) -> Option<HistoryStepInfo> {
         self.history
             .borrow()
             .top_step(self.history_scope, direction)
     }
 
-    /// Start a new scene lifetime under `new_key`; the session and the previous
-    /// scope's steps are dropped.
+    /// Start a new scene lifetime under `new_key`, dropping the session and prior scope.
     pub(crate) fn rebind_scene_scope(&mut self, new_key: SceneKey) {
         self.clear();
         self.history_scope = Some(new_key);

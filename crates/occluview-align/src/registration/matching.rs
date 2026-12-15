@@ -4,7 +4,6 @@ use rayon::prelude::*;
 
 use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 
-/// One candidate descriptor pair: `moving` and `fixed` index the descriptors, `distance` is their squared distance, and `mutual` marks each as the other's nearest neighbor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Match {
     pub moving: u32,
@@ -20,7 +19,6 @@ const SUMS_PER_BLOCK: usize = 8;
 // The chunked sums read whole descriptor blocks and whole lanes.
 const _: () = assert!(DESCRIPTOR_LEN.is_multiple_of(BLOCK) && BLOCK.is_multiple_of(SUMS_PER_BLOCK));
 
-/// Squared Euclidean distance between two descriptors, stopping once the partial sum exceeds `limit`; a stopped result is above `limit`.
 fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     let mut total = 0f32;
     for (left, right) in a
@@ -49,7 +47,6 @@ fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     total
 }
 
-/// Nearest entry in `to` for every `stride`-th entry of `from`; `stride` must be positive, skipped entries and entries with no neighbor are `None`, ties keep the lower `to` index, and one entry is returned per element of `from`.
 fn nearest_descriptions(
     from: &[Descriptor],
     to: &[Descriptor],
@@ -74,7 +71,7 @@ fn nearest_descriptions(
         .collect()
 }
 
-/// Nearest-neighbor matches in both directions, sampling at most `asked` entries per non-empty side (zero counts as one, first entry always sampled); mutual matches first, then distance and indices, at most `limit` returned.
+/// Nearest-neighbor matches in both directions, sampled at most `asked` per side (zero means one); mutual first, then distance and indices, at most `limit`.
 pub(super) fn match_descriptions(
     moving: &[Descriptor],
     fixed: &[Descriptor],

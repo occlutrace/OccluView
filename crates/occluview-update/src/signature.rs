@@ -2,8 +2,7 @@ use minisign_verify::{PublicKey, Signature};
 
 use super::UpdateError;
 
-/// Accept `signature` for `message` when any parseable trusted key verifies it;
-/// unparseable keys are skipped and legacy signatures are refused.
+/// Accept `signature` for `message` when any parseable trusted key verifies it.
 /// # Errors
 /// [`UpdateError::BadSignature`] when the signature does not decode or no key verifies it.
 pub(super) fn verify_signature(

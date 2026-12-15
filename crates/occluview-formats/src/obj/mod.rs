@@ -1,8 +1,4 @@
-//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, and `usemtl`. A `v` line may carry
-//! three RGB color channels. Faces must share one material; polygons are
-//! fan-triangulated, so concave faces are approximated. A file without `f` becomes
-//! a point cloud whose vertices take matching `vn` and `vt` entries by index;
-//! other directives are ignored.
+//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, `usemtl`, and per-vertex RGB colors.
 
 use glam::Vec3;
 
@@ -51,7 +47,6 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     }
 
     let output_vertices = if has_faces { face_corners } else { positions };
-    // Byte reservations per element; the doubled sum is a safety margin.
     let parser_bytes = positions
         .saturating_mul(16)
         .saturating_add(normals.saturating_mul(12))
@@ -66,8 +61,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
 
 /// As [`read`], choosing how triangle-mesh normals are produced.
 /// # Errors
-/// [`FormatError`] for malformed syntax, an out-of-range index, mixed face
-/// materials, an exceeded memory budget, or a mesh build failure.
+/// [`FormatError`] for malformed syntax, an out-of-range index, mixed face materials, an exceeded memory budget, or a mesh build failure.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Obj,

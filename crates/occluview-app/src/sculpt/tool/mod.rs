@@ -1,5 +1,4 @@
-//! Sculpt tool arming, queued presses, background session preparation and the
-//! stroke input buffer.
+//! Sculpt tool arming, queued presses, background session preparation and the stroke input buffer.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,27 +25,19 @@ pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 pub(crate) use session::{DabFailure, DabOutcome, SculptSession};
 
-/// Seconds between repeated dabs while the pointer is held still.
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 
-/// Refused pointer samples retained for replay during one stroke.
 const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
 
-/// Presses kept while no session exists; further presses are refused.
 const MAX_PENDING_SCULPT_PRESSES: usize = 64;
 
-/// Input, background session and pending work for the sculpt brush.
 #[derive(Default)]
 pub(crate) struct SculptTool {
     pub(crate) armed: Option<SculptToolKind>,
-    /// Background kernel kept alive across strokes on the same layer.
     pub(crate) worker: Option<SculptWorker>,
     pub(crate) stroke: Option<StrokeState>,
-    /// Presses waiting for a session, in pointer order.
     pub(crate) pending_presses: VecDeque<PendingSculptPress>,
-    /// A finish was requested while the worker was busy; completed after it drains.
     pub(crate) finish_requested: bool,
-    /// The last finish could not queue its stroke; retried on the next frame.
     pub(crate) finish_retry: bool,
     /// Pending undo or redo: `Some(true)` is redo; waits for sculpt to finish.
     pub(crate) pending_history: Option<bool>,
@@ -55,7 +46,6 @@ pub(crate) struct SculptTool {
     retired_preparations: Vec<thread::JoinHandle<()>>,
 }
 
-/// Pointer press queued until its layer session and worker are ready.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PendingSculptPress {
     pub(crate) layer_id: SceneMeshId,
@@ -68,7 +58,6 @@ pub(crate) struct PendingSculptPress {
     pub(crate) start_step: BrushRayStep,
     pub(crate) latest_step: BrushRayStep,
     pub(crate) moved: bool,
-    /// Start a fresh kernel path at the latest sample without closing history.
     pub(crate) break_before_latest: bool,
     pub(crate) released: bool,
 }
@@ -81,7 +70,6 @@ struct PendingSculptPreparation {
     thread: thread::JoinHandle<()>,
 }
 
-/// Whether a layer is visible and has at least one triangle.
 pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
@@ -102,7 +90,6 @@ impl SculptTool {
         self.invalidate_session();
     }
 
-    /// Drop the stroke, worker session and pending work; the next press prepares again.
     pub(crate) fn invalidate_session(&mut self) {
         self.stroke = None;
         self.pending_presses.clear();
@@ -153,9 +140,7 @@ impl SculptTool {
         true
     }
 
-    /// Prepare a session for one layer. `true` only when a session for the same
-    /// layer and topology is already ready. `false` when preparation was queued
-    /// or refused, or an earlier preparation thread is still winding down.
+    /// Prepare a session for one layer; `true` only when a session for the same layer and topology is already ready.
     pub(crate) fn queue_preparation(&mut self, scene: Arc<Scene>, index: usize) -> bool {
         self.reap_finished_preparations();
         let Some(entry) = scene.meshes().get(index) else {
@@ -164,7 +149,6 @@ impl SculptTool {
         if !is_sculptable(entry) {
             return false;
         }
-        // A scalar brush radius needs a rigid or uniform-scale transform.
         if uniform_scale_factor(&entry.transform).is_none() {
             return false;
         }
@@ -177,7 +161,6 @@ impl SculptTool {
         }
 
         self.cancel_pending_preparation();
-        // A cancelled worker may still be in a non-cancellable phase.
         if !self.retired_preparations.is_empty() {
             return false;
         }
@@ -196,7 +179,6 @@ impl SculptTool {
                 if worker_cancel.load(Ordering::Relaxed) {
                     return;
                 }
-                // The BVH build cannot be interrupted.
                 if !worker_cancel.load(Ordering::Relaxed) {
                     mesh.warm_bvh();
                 }
@@ -290,12 +272,9 @@ impl Drop for SculptTool {
     }
 }
 
-/// One open drag: the last accepted ray and any retained input.
 pub(crate) struct StrokeState {
     pub(crate) layer_id: SceneMeshId,
-    /// Pointer of the last sample the worker accepted.
     pub(crate) last_pointer: [f32; 2],
-    /// Pointer of the last sample retained or accepted.
     pub(crate) input_pointer: [f32; 2],
     pub(crate) last_ray: Option<BrushRayStep>,
     pub(crate) hold_seconds: f32,
@@ -304,7 +283,6 @@ pub(crate) struct StrokeState {
     pub(crate) retained_samples: VecDeque<RetainedSculptSample>,
 }
 
-/// One refused pointer sample retained for replay.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RetainedSculptSample {
     pub(crate) step: BrushRayStep,
@@ -313,8 +291,6 @@ pub(crate) struct RetainedSculptSample {
 }
 
 impl StrokeState {
-    /// Retain one refused sample; adjacent continuations collapse into the newest.
-    /// Returns `false` when the queue is full and the sample is dropped.
     pub(crate) fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
         if let Some(previous) = self.retained_samples.back_mut() {
             if !previous.break_before

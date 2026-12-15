@@ -16,7 +16,6 @@ const PREVIEW_LIGHT_CANVAS_RGBA: [u8; 4] = [204, 209, 214, 255];
 
 const PREVIEW_DARK_CANVAS_RGBA: [u8; 4] = [0, 0, 0, 255];
 
-/// Preview pane color scheme selected from the Windows personalization value.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum PreviewTheme {
     Light,
@@ -24,7 +23,6 @@ pub(super) enum PreviewTheme {
 }
 
 impl PreviewTheme {
-    /// Clear color as sRGB-encoded RGBA in 0..1.
     pub(super) const fn background_srgb(self) -> [f64; 4] {
         match self {
             Self::Light => PREVIEW_LIGHT_BACKGROUND_SRGB,
@@ -32,7 +30,6 @@ impl PreviewTheme {
         }
     }
 
-    /// Pane canvas color as opaque RGBA bytes.
     pub(super) const fn canvas_rgba(self) -> [u8; 4] {
         match self {
             Self::Light => PREVIEW_LIGHT_CANVAS_RGBA,
@@ -41,7 +38,6 @@ impl PreviewTheme {
     }
 }
 
-/// Pane theme from the Windows registry; missing or unreadable means `Light`.
 pub(super) fn preview_theme() -> PreviewTheme {
     preview_theme_from_apps_use_light_theme(windows_apps_use_light_theme())
 }

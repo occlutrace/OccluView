@@ -17,14 +17,11 @@ pub trait FairingSurface {
     fn position(&self, vertex: u32) -> DVec3;
     /// Area in mm²; the solve floors it before using it as the mass diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
-    /// One-ring neighbor indices of `vertex`, each below `vertex_count`, unique and
-    /// reciprocal: a neighbor lists `vertex` in turn.
+    /// One-ring neighbor indices of `vertex`, each below `vertex_count`, unique and reciprocal.
     fn neighbors(&self, vertex: u32) -> &[u32];
 }
 
-/// Reusable buffers for repeated fairing solves. A full solve warm-starts from the
-/// previous full solve when `feature_size_mm` matches bit for bit; brush passes
-/// clear the stored start, and a fresh scratch gives an independent result.
+/// Reusable buffers for repeated fairing solves; a full solve warm-starts when `feature_size_mm` matches bit for bit.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,
@@ -135,9 +132,8 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x.dot(*y)).sum()
 }
 
-/// Fair one selection into `out` as moved `(vertex, target)` pairs in mm in graph row
-/// order, not selection order; unique ids, weights `0..=1` (zero holds) scale
-/// displacement; `feature_size_mm` detail size in mm; non-finite/unchanged omitted; invalid clears `out`.
+/// Fair one selection into `out` as moved `(vertex, target)` pairs in mm in graph row order;
+/// zero weights hold, non-finite or unchanged targets are omitted, invalid input clears `out`.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -160,9 +156,7 @@ pub(super) struct FairingSolveBounds {
     pub(super) steps: usize,
 }
 
-/// Bounded brush solve in selection row order without a warm start; stops at
-/// relative residual `bounds.tolerance` or after `bounds.steps` iterations (capped
-/// by `MAX_SOLVE_STEPS`); returns moved targets.
+/// Bounded brush solve in selection row order without a warm start; stops at relative residual `bounds.tolerance` after at most `bounds.steps` iterations.
 pub(super) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -187,9 +181,7 @@ pub(super) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
     out
 }
 
-/// True when `selection` is non-empty, every weight is finite in `0..=1`, every
-/// selected vertex id is unique, and every selected vertex and neighbor id is
-/// below `vertex_count`.
+/// True when `selection` is non-empty, weights are finite in `0..=1`, ids are unique, and ids and neighbors are below `vertex_count`.
 pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -208,7 +200,6 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
         })
 }
 
-/// Reset touched slots, then map each selected vertex to its row in `scratch`.
 fn map_selection_slots<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

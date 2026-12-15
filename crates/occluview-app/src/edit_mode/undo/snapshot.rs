@@ -4,7 +4,6 @@ use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::history::{HistoryPayload, MemoryContribution};
 
-/// Undo payload: a layer snapshot, or a whole scene with its layer-id guard.
 #[derive(Clone, Debug)]
 pub(crate) enum MeshEditUndoSnapshot {
     Layer(SceneMesh),

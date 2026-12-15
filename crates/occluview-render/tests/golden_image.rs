@@ -1,5 +1,4 @@
-//! Golden-image and feature tests for the offscreen renderer.
-//! Regenerate the baseline with `cargo test -p occluview-render --test golden_image -- --ignored regenerate_golden_triangle`.
+//! Golden-image tests for the offscreen renderer; regenerate the baseline with `cargo test -p occluview-render --test golden_image -- --ignored regenerate_golden_triangle`.
 
 #![allow(clippy::expect_used)]
 
@@ -69,7 +68,6 @@ fn golden_triangle_matches_baseline() {
         "rendered size differs from baseline"
     );
     let mut max_diff = 0u8;
-    // Count differing channel samples, not pixels.
     let mut diffs_above = 0usize;
     for (a, b) in pixels.iter().zip(baseline.iter()) {
         let d = a.abs_diff(*b);

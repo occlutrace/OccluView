@@ -3,7 +3,6 @@
 use super::*;
 
 impl SculptSession {
-    /// Grow every per-group slot by one after appending the group to the topology; callers must extend the vertex arrays.
     pub(super) fn grow_group_slot(&mut self) {
         self.sheet_component.push(u32::MAX);
         self.group_retired.push(false);
@@ -28,7 +27,6 @@ impl SculptSession {
         debug_assert_eq!(self.group_stamp.len(), self.topology.group_count());
     }
 
-    /// Replace a group's incident-face row with the sorted, deduplicated `row`.
     pub(super) fn set_incident_row(topology: &mut SurfaceTopology, group: u32, mut row: Vec<u32>) {
         row.sort_unstable();
         row.dedup();

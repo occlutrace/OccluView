@@ -1,5 +1,4 @@
-//! Independent reference metrics and result pose checks, after Gelfand et al. (2003),
-//! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>.
+//! Independent reference metrics and pose checks, after Gelfand et al. (2003).
 
 use glam::{DMat3, DVec3};
 
@@ -44,8 +43,7 @@ pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2]
     [(squared / probes.len().max(1) as f64).sqrt(), max]
 }
 
-/// Probe positions computed from `spec` alone on the analytic band surface;
-/// the probes are not fed to search.
+/// Probe positions computed from `spec` alone; not fed to search.
 pub fn analytic_probes(spec: &ArchSpec) -> Vec<DVec3> {
     (0..1024)
         .map(|i| {
@@ -63,9 +61,6 @@ pub fn information_eigenvalues(pairs: &[(DVec3, DVec3)]) -> [f64; 6] {
     weighted_information(&pairs.iter().map(|&(p, n)| (p, n, 1.)).collect::<Vec<_>>())
 }
 
-/// Six ascending eigenvalues of the weighted point/normal information matrix:
-/// weights normalize by their sum, torque by the RMS radius about the centroid,
-/// and empty input gives zeros. Slots are not individual degrees of freedom.
 #[expect(
     clippy::many_single_char_names,
     clippy::needless_range_loop,
@@ -134,10 +129,7 @@ fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
     values
 }
 
-/// Area-weighted information eigenvalues of the analytic surface sampled by
-/// `mesh`, evaluated at each triangle's mean parameter (region 1 reads negative
-/// `v` as `r = 1`), and the count of integer-millimeter cells those points hit;
-/// panics if `mesh.spec` is `None`.
+/// Area-weighted information eigenvalues from `mesh` plus the count of integer-mm cells hit; panics if `mesh.spec` is `None`.
 #[expect(clippy::unwrap_used)] // requires the analytic spec
 pub fn reference_information(mesh: &SyntheticMesh) -> ([f64; 6], usize) {
     let spec = mesh.spec.as_ref().unwrap();

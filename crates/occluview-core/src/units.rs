@@ -1,6 +1,4 @@
-//! Units of measure and per-layer import provenance: [`Millimeters`] for reported
-//! sizes, [`SourceUnit`] for a declared unit or its absence, and [`UnitConfidence`]
-//! and [`UnitInterpretation`] for how a unit and its scale to millimeters are recorded.
+//! Units of measure and per-layer import provenance.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -68,11 +66,8 @@ impl fmt::Display for Millimeters {
 /// The unit a source format declares, or its absence.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
-    /// Coordinates measured in millimeters.
     Millimeters,
-    /// Coordinates measured in meters.
     Meters,
-    /// No declared unit; readers without a unit declaration report this variant.
     Unitless,
 }
 
@@ -99,24 +94,17 @@ impl SourceUnit {
 /// How the source unit and its scale were established.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
-    /// The source declares its unit explicitly; no reader reports this variant.
     Certain,
-    /// Unitless coordinates treated as millimeters without scaling.
     AssumedMillimeters,
-    /// glTF declares meters but may already be millimeters; nothing is scaled.
     Ambiguous,
-    /// Operator-selected: provenance, not verification.
     ConfirmedByOperator,
 }
 
 /// Per-layer import units: declared unit, scale factor to millimeters, and confidence.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
-    /// Unit the file declares, or [`SourceUnit::Unitless`] when absent.
     pub declared: SourceUnit,
-    /// File coordinates to millimeters; `1.0` means no conversion.
     pub scale_to_mm: f32,
-    /// How the declared unit and scale were established.
     pub confidence: UnitConfidence,
 }
 

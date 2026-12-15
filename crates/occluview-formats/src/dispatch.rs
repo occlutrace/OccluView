@@ -16,7 +16,6 @@ pub use crate::read::{
 use crate::units::{UnitInterpretation, policy_for};
 
 /// Read `bytes` as `kind` with reconstructed shading.
-///
 /// # Errors
 /// Fails when the reader rejects the bytes or the peak estimate exceeds the budget.
 pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -35,7 +34,6 @@ pub struct LoadedMesh {
 }
 
 /// Dispatch bytes the caller already owns; `path` only locates companion images.
-///
 /// # Errors
 /// Fails when dispatch fails or a companion material uses an unsupported property.
 pub fn dispatch_file_bytes_loaded_shaded_with_companions(
@@ -61,9 +59,7 @@ pub fn dispatch_file_bytes_loaded_shaded_with_companions(
     Ok(loaded)
 }
 
-/// Read `bytes` as `kind`. STL, PLY and OBJ apply `shading` to triangle meshes; Gltf and Off
-/// always reconstruct.
-///
+/// Read `bytes` as `kind`. STL, PLY and OBJ apply `shading`; Gltf and Off always reconstruct.
 /// # Errors
 /// Fails when the reader rejects the bytes or the peak estimate exceeds the budget.
 pub fn dispatch_by_kind_shaded(
@@ -75,7 +71,6 @@ pub fn dispatch_by_kind_shaded(
 }
 
 /// Read `bytes` as `kind` and return the mesh with its kind and units.
-///
 /// # Errors
 /// Fails when the reader rejects the bytes or the peak estimate exceeds the budget.
 pub fn dispatch_by_kind_loaded(
@@ -87,8 +82,7 @@ pub fn dispatch_by_kind_loaded(
     dispatch_by_kind_loaded_admitted(kind, bytes, shading, false)
 }
 
-/// As [`dispatch_by_kind_loaded`], for bytes whose peak the caller admitted.
-/// `atlas_beside` keeps per-corner PLY texture coordinates.
+/// As [`dispatch_by_kind_loaded`] for caller-admitted bytes; `atlas_beside` keeps per-corner PLY texture coordinates.
 pub(crate) fn dispatch_by_kind_loaded_admitted(
     kind: FormatKind,
     bytes: &[u8],
@@ -119,18 +113,14 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
     })
 }
 
-/// Read `bytes` with reconstructed shading; lowercase `extension` without a leading
-/// dot picks the reader only when the magic bytes do not decide.
-///
+/// Read `bytes` with reconstructed shading; `extension` picks the reader only if magic bytes do not decide.
 /// # Errors
 /// Fails when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension(extension: &str, bytes: &[u8]) -> Result<Mesh, FormatError> {
     dispatch_by_extension_shaded(extension, bytes, crate::MeshShading::Reconstructed)
 }
 
-/// Read `bytes` with the requested shading; lowercase `extension` without a leading
-/// dot picks the reader only when the magic bytes do not decide.
-///
+/// Read `bytes` with the requested shading; `extension` picks the reader only if magic bytes do not decide.
 /// # Errors
 /// Fails when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension_shaded(
@@ -142,7 +132,6 @@ pub fn dispatch_by_extension_shaded(
 }
 
 /// As [`dispatch_by_extension_shaded`], also reporting the probed kind and units.
-///
 /// # Errors
 /// Fails when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension_loaded(

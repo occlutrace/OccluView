@@ -37,7 +37,6 @@ impl Default for SculptRayConstraints<'_> {
     }
 }
 impl SculptRayConstraints<'_> {
-    /// Fail-closed gate: all values finite, `0 <= near <= far`, nonzero direction.
     pub(super) fn valid(self, origin: DVec3, dir: DVec3) -> bool {
         [origin.x, origin.y, origin.z, dir.x, dir.y, dir.z]
             .iter()

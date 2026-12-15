@@ -15,7 +15,6 @@ use std::sync::Arc;
 /// Wheel travel (screen px) per disc-radius notch in cut mode.
 pub(super) const CUT_WHEEL_PX_PER_NOTCH: f32 = 50.0;
 
-/// Sample the follow disc's surface: hit point, world normal, and arch frame.
 fn surface_sample(
     camera: &occluview_core::Camera,
     viewport_rect: egui::Rect,
@@ -37,11 +36,8 @@ fn surface_sample(
 
 /// Who owns the pointer this frame: the bare viewport, or egui chrome over it.
 pub(super) struct ViewportPointer {
-    /// Pointer position used for this frame's hit tests.
     pub(super) pointer: Option<egui::Pos2>,
-    /// Over the docked Section panel, which owns its own wheel.
     pub(super) over_section_panel: bool,
-    /// Bare viewport: inside the rect and under no egui chrome.
     pub(super) over_viewport: bool,
 }
 
@@ -57,7 +53,7 @@ impl SceneContext<'_> {
         self.viewport_pointer_at(ctx, viewport_rect, slice_visible, pointer)
     }
 
-    /// True when a press at `point` lands on the bare viewport rather than egui chrome; false when there is no document scene.
+    /// Whether a press at `point` lands on the bare viewport; false without a document scene.
     pub(super) fn viewport_press_owned(
         &self,
         ctx: &egui::Context,
@@ -90,7 +86,6 @@ impl SceneContext<'_> {
         pointer: Option<egui::Pos2>,
     ) -> ViewportPointer {
         let over_rect = pointer.is_some_and(|point| viewport_rect.contains(point));
-        // The layers panel paints on Background, so it needs an explicit rect test.
         let layers_rect = self.layers_panel_rect(ctx, viewport_rect);
         let over_section_panel = slice_visible
             && pointer.is_some_and(|point| {
@@ -109,7 +104,6 @@ impl SceneContext<'_> {
             });
         let over_egui = pointer.is_some_and(|point| {
             layers_rect.contains(point)
-                // The contact bar paints on Background, so it needs a rect test.
                 || (self.tools.contacts.is_open()
                     && self.scene_contact_bar_rect(ctx, viewport_rect)
                     .contains(point))
@@ -154,7 +148,6 @@ impl SceneContext<'_> {
         viewport_rect: egui::Rect,
         ctx: &egui::Context,
     ) -> bool {
-        // A probe-linked cut belongs to the measure tool and closes with it.
         if self.tools.cut_view.is_probe_linked() && !self.tools.measure.is_active() {
             self.tools.cut_view.disable();
             self.render.invalidation.overlay_tools_changed();
@@ -227,7 +220,6 @@ impl SceneContext<'_> {
         }
 
         let section = self.cut_section(&scene);
-        // One tint per layer, shared by the 3D overlay and the panel's Lines mode.
         let color_for = contour_tint(&scene);
         self.paint_cut_overlay(ui, &camera, viewport_rect, section.as_deref(), &color_for);
 
@@ -244,7 +236,6 @@ impl SceneContext<'_> {
         update.consumed_pointer || panel_consumed
     }
 
-    /// Paint the section contour and the disc for the current pose.
     fn paint_cut_overlay(
         &self,
         ui: &mut egui::Ui,
@@ -331,7 +322,7 @@ impl SceneContext<'_> {
         self.section_for_plane(scene, self.tools.cut_view.section_plane())
     }
 
-    /// Cached section for `plane`, shared by the Cut View and bridge-split panels; `None` when there is no plane.
+    /// Cached section for `plane`, shared by the Cut View and bridge-split panels.
     pub(super) fn section_for_plane(
         &mut self,
         scene: &Scene,
@@ -351,7 +342,6 @@ impl SceneContext<'_> {
         let raw_pressed = ctx.input(|i| i.pointer.button_pressed(egui::PointerButton::Primary));
         let primary_down = ctx.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
         let ctrl = ctx.input(|i| i.modifiers.command);
-        // The disc owns only the bare viewport; the panel and gizmo need rect tests.
         let ViewportPointer {
             pointer,
             over_section_panel,
@@ -362,10 +352,8 @@ impl SceneContext<'_> {
             self.tools.cut_view.slice_visible(),
         );
 
-        // A probe-linked cut is passive: measure owns the pointer and Esc/F.
         let probe_linked = self.tools.cut_view.is_probe_linked();
 
-        // An armed lasso owns primary clicks; follow-mode planting is suppressed.
         let lasso_owns_lmb =
             self.document.edit_mode.lasso_armed() && self.document.edit_mode.has_active_session();
         let plant_suppressed = lasso_owns_lmb && !self.tools.cut_view.is_planted();
@@ -378,7 +366,6 @@ impl SceneContext<'_> {
             && self.tools.cut_view.is_planted()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F));
 
-        // Panel Ctrl+wheel sizes the disc, plain wheel zooms the slice.
         let (wheel_notches, panel_zoom_notches) =
             super::disc_frame::section_panel_wheel(ctx, over_section_panel, ctrl);
 

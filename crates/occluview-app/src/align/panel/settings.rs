@@ -6,7 +6,6 @@ use occluview_align::Orientation;
 use crate::align::settings::AlignSettings;
 use crate::ui::ui_theme;
 
-/// The reach slider and the orientation rule of best-fit matching.
 pub(super) fn matching(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
@@ -59,7 +58,6 @@ pub(super) fn matching(
     );
 }
 
-/// The surface-orientation rule for matching; disabled while a fit runs.
 fn orientation_controls(
     ui: &mut egui::Ui,
     orientation: &mut Orientation,
@@ -104,7 +102,6 @@ fn orientation_controls(
     });
 }
 
-/// The exclude-selected-parts checkbox; edits the armed flag in place.
 pub(super) fn exclude(
     ui: &mut egui::Ui,
     excluding: &mut bool,

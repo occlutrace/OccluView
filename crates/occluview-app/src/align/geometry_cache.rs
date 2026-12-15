@@ -1,6 +1,4 @@
-//! Geometry caches for fit, contact and overlay work: flat vertex arrays and triangle indices
-//! keyed by geometry (world positions also by pose), and painted vertex buffers keyed by
-//! geometry.
+//! Geometry caches: flat vertex arrays, triangle indices and painted vertex buffers, keyed by geometry or pose.
 
 use std::sync::Arc;
 
@@ -11,7 +9,6 @@ use occluview_core::{Mesh, SceneMesh, Vertex};
 
 const SLOTS: usize = 4;
 
-/// Hash of every float in `transform`, used as the pose part of cache and job keys.
 pub(crate) fn transform_key(transform: Affine3A) -> u64 {
     let mut key = 0u64;
     for value in transform.to_cols_array() {
@@ -33,7 +30,7 @@ pub(crate) struct AlignGeometry {
 }
 
 impl AlignGeometry {
-    /// Vertex positions as flat xyz triples in layer-local millimeters, cached by geometry.
+    /// Vertex positions as flat xyz triples in layer-local millimeters.
     pub(crate) fn local_positions(&mut self, entry: &SceneMesh) -> Arc<Vec<f32>> {
         let key = entry.mesh.geometry_id();
         remember_keyed(&mut self.local, key, || {
@@ -46,8 +43,7 @@ impl AlignGeometry {
         })
     }
 
-    /// Vertex positions as flat xyz triples in world millimeters at the mesh's pose,
-    /// cached by geometry and pose.
+    /// Vertex positions as flat xyz triples in world millimeters at the mesh pose.
     pub(crate) fn world_positions(&mut self, entry: &SceneMesh) -> Arc<Vec<f32>> {
         let key = (entry.mesh.geometry_id(), transform_key(entry.transform));
         remember_keyed(&mut self.world, key, || {
@@ -65,7 +61,6 @@ impl AlignGeometry {
         })
     }
 
-    /// Triangle indices, cached by geometry.
     pub(crate) fn indices(&mut self, entry: &SceneMesh) -> Arc<Vec<u32>> {
         let key = entry.mesh.geometry_id();
         remember_keyed(&mut self.indices, key, || entry.mesh.indices().to_vec())
@@ -78,8 +73,7 @@ impl AlignGeometry {
     }
 }
 
-/// Return the array cached under `key`, or build it; keeps at most `SLOTS`
-/// entries and drops the least recently used.
+/// Return the array cached under `key`, or build it; drops the least recently used past `SLOTS`.
 fn remember_keyed<K: PartialEq + Copy, T, F: FnOnce() -> T>(
     entries: &mut Entries<K, T>,
     key: K,
@@ -103,7 +97,7 @@ struct PaintedSlot {
     vertices: Vec<Vertex>,
 }
 
-/// Painted copies of up to two meshes, so both scans of a pair can hold a mark overlay at once.
+/// Painted copies of two meshes, so both scans of a pair can hold a mark overlay.
 #[derive(Default)]
 pub(crate) struct PaintedVertexCache {
     slots: [PaintedSlot; 2],
@@ -174,7 +168,6 @@ impl PaintedVertexCache {
         Some(&slot.vertices)
     }
 
-    /// Whether a painted buffer for this mesh and vertex count is already resident.
     pub(crate) fn has_slot_for(&self, mesh: &Mesh, count: usize) -> bool {
         let id = mesh.geometry_id();
         self.slots

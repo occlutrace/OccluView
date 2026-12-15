@@ -1,5 +1,4 @@
-//! Opt-in JSONL lifecycle log for the Windows shell hosts, gated by a registry DWORD.
-//! Keys and enum strings are the schema; scan names, paths, mesh data and error text are never written.
+//! Opt-in JSONL lifecycle log for the Windows shell hosts; scan names, paths, mesh data and error text are never written.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
 // Test builds compile this module on every host; the shell hosts are Windows-only.
 
@@ -12,7 +11,6 @@ use occluview_render::RenderError;
 
 use crate::ShellError;
 
-/// Diagnostic log size limit in bytes, checked before each append.
 const MAX_DIAGNOSTIC_LOG_BYTES: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -191,7 +189,6 @@ impl Event {
     }
 }
 
-/// Classify an error for the log; the message is never recorded, and `ShellError::Platform` covers file and preview-state failures too.
 const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     match error {
         ShellError::Render(RenderError::ReadbackTimeout { .. }) => {
@@ -203,13 +200,11 @@ const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     }
 }
 
-/// Milliseconds elapsed since `started`, saturating at `u64::MAX`.
 #[cfg_attr(not(all(windows, feature = "diagnostic-logs")), allow(dead_code))]
 pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Append one line up to the ceiling; a full file and an oversize line are no-ops.
 fn append_diagnostic_line(path: &Path, line: &str) -> std::io::Result<()> {
     let line_len = u64::try_from(line.len()).unwrap_or(MAX_DIAGNOSTIC_LOG_BYTES);
     if line_len > MAX_DIAGNOSTIC_LOG_BYTES {

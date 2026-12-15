@@ -14,7 +14,6 @@ pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
     pub(in crate::render_thumb) cache_key: ThumbnailFileCacheKey,
 }
 
-/// Why a path cannot be rendered.
 #[derive(Debug)]
 pub(in crate::render_thumb) enum FileThumbnailPreflightError {
     UnsupportedExtension,
@@ -32,14 +31,12 @@ pub(in crate::render_thumb) struct StreamThumbnailRenderPlan {
     pub(in crate::render_thumb) cache_key: ThumbnailStreamCacheKey,
 }
 
-/// Why a stream cannot be rendered.
 #[derive(Debug)]
 pub(in crate::render_thumb) enum StreamThumbnailPreflightError {
     Oversize { byte_len: usize },
     Format(FormatError),
 }
 
-/// Whether `path`'s extension is in [`crate::SUPPORTED_EXTENSIONS`], ASCII case-insensitively.
 pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
@@ -51,8 +48,6 @@ pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Pat
         })
 }
 
-/// Gate a file: supported extension, regular file, at most `MAX_THUMBNAIL_FILE_BYTES`;
-/// the cache key comes from the snapshot.
 pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     path: &Path,
 ) -> Result<FileThumbnailRenderPlan, FileThumbnailPreflightError> {
@@ -77,7 +72,6 @@ pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     })
 }
 
-/// Gate stream bytes at `MAX_THUMBNAIL_INPUT_BYTES` before format inference.
 pub(in crate::render_thumb) fn prepare_stream_thumbnail_render(
     extension: Option<&str>,
     bytes: &[u8],

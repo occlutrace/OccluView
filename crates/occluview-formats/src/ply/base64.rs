@@ -1,8 +1,7 @@
 // Each cast keeps the byte selected by the preceding shift.
 #![expect(clippy::cast_possible_truncation)]
 
-/// Decode standard base64. A partial final group requires padding; ASCII
-/// whitespace is ignored and malformed or non-canonical input yields `None`.
+/// Decode standard base64; padding is required, ASCII whitespace is skipped, and malformed or non-canonical input returns `None`.
 pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let mut accumulator = 0u32;

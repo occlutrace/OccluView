@@ -6,11 +6,7 @@ use crate::align::geometry_cache::transform_key;
 use super::state::ContactPair;
 use super::worker::ContactJobKeys;
 
-/// Visible triangle meshes other than `layer`, nearest first by world-space
-/// bounding-box center distance, ties by id.
-///
-/// Meshes with an empty bounding box or fewer than three indices are skipped.
-/// Empty when `layer` is missing or is a point cloud.
+/// Visible triangle meshes other than `layer`, nearest by world-box center distance.
 pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<SceneMeshId> {
     let Some(subject) = scene.meshes().iter().find(|entry| entry.id() == layer) else {
         return Vec::new();
@@ -41,13 +37,11 @@ pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<Sc
     candidates.into_iter().map(|(_, id)| id).collect()
 }
 
-/// Nearest visible triangle-mesh antagonist for `layer`, or `None`.
 pub(crate) fn antagonist_for(scene: &Scene, layer: SceneMeshId) -> Option<SceneMeshId> {
     antagonist_candidates(scene, layer).into_iter().next()
 }
 
-/// Center of the world box that encloses the transformed local bounding-box
-/// corners.
+/// Center of the world box enclosing the transformed local box corners.
 fn world_center(entry: &SceneMesh) -> Vec3 {
     let bbox = entry.mesh.bbox();
     if bbox.is_empty() {
@@ -73,21 +67,18 @@ fn world_center(entry: &SceneMesh) -> Vec3 {
     (min + max) * 0.5
 }
 
-/// Whether `layer` is a visible non-point-cloud mesh with at least one triangle.
 pub(crate) fn is_measurable_surface(scene: &Scene, layer: SceneMeshId) -> bool {
     scene.meshes().iter().find(|entry| entry.id() == layer).is_some_and(|entry| {
         entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.indices().len() >= 3
     })
 }
 
-/// Whether `layer` is a visible triangle mesh with a visible triangle-mesh
-/// antagonist.
+/// Whether `layer` is a visible triangle mesh with a visible antagonist.
 pub(crate) fn can_read_contacts(scene: &Scene, layer: SceneMeshId) -> bool {
     is_measurable_surface(scene, layer) && antagonist_for(scene, layer).is_some()
 }
 
-/// Build the identity of a measurement from its pair, geometry, poses, and
-/// rule; `None` when either layer is absent from the scene.
+/// Identity of a measurement from its pair, geometry, poses, and flatten flag.
 pub(crate) fn contact_job_keys(
     scene: &Scene,
     pair: ContactPair,

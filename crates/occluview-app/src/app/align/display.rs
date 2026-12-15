@@ -1,6 +1,4 @@
-//! Attach, upload, and fade per-vertex alignment overlays without replacing
-//! scene geometry. An overlay lives on the live scene entry, so an export does not
-//! capture it.
+//! Attach, upload, and fade per-vertex alignment overlays on the live scene entry.
 
 use std::sync::Arc;
 
@@ -13,12 +11,10 @@ use super::layer_of;
 
 use crate::align::state::AlignOverlay;
 
-/// Upper bound on the other scan's drawn opacity while the deviation map is up.
 const GHOST_OPACITY: f32 = 0.16;
 
 impl SceneContext<'_> {
     /// Attach the measured colors to the moving layer and fade the fixed one.
-    /// Returns false when there is no moving layer or the attach is refused.
     pub(in crate::app) fn apply_deviation_colors(&mut self, colors: Vec<[u8; 4]>) -> bool {
         let Some(layer) = self.tools.align.tool.moving_layer() else {
             return false;
@@ -30,7 +26,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Attach `colors` as `Map` or `Marks`; false for `Nothing`, no live scene, a missing layer, or a color count mismatch.
+    /// Attach `colors` as `Map` or `Marks`; false when the layer or color count does not match.
     pub(in crate::app) fn attach_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -64,9 +60,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Patch the `touched` vertices of one layer's overlay and upload only those.
-    /// `touched` must be strictly increasing and in range, with one color each; on false
-    /// the colors may be partly updated, so the caller repaints fully.
+    /// Patch the `touched` vertices of one layer's overlay; on false the caller repaints fully.
     pub(super) fn patch_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -138,7 +132,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Remove one layer's overlay and retained colors; restore its vertex colors and clear the overlay state when none remain.
+    /// Remove one layer's overlay and retained colors, restoring its vertex colors.
     pub(super) fn detach_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align
@@ -166,9 +160,7 @@ impl SceneContext<'_> {
         self.render.invalidation.overlay_tools_changed();
     }
 
-    /// Upload the retained overlay colors for every overlaid layer.
-    /// Returns false when the scene, a layer, or the renderer is not ready, so the
-    /// caller keeps the request pending.
+    /// Upload retained overlay colors; false when the scene, a layer, or the renderer is not ready.
     pub(in crate::app) fn push_overlay_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
@@ -177,7 +169,6 @@ impl SceneContext<'_> {
             return false;
         };
         if self.tools.align.overlay_colors.is_empty() {
-            // Already restored; return true so the caller retires the pending flag.
             return true;
         }
         let pending = self.tools.align.overlay_colors.clone();
@@ -207,7 +198,6 @@ impl SceneContext<'_> {
         self.unghost_layers();
         let had_overlay = !self.tools.align.overlay_colors.is_empty();
         self.tools.align.overlay_colors.clear();
-        // The offscreen path needs one queued write; its prepared scene is retained.
         self.tools.align.painted.clear();
         let Some(live) = self.document.live_scene_mut() else {
             self.tools.align.overlay_push_pending = had_overlay;
@@ -236,7 +226,6 @@ impl SceneContext<'_> {
         !self.tools.align.overlay_colors.is_empty()
     }
 
-    /// Put the meshes' own vertex colors back on the GPU for `layers`; no other layer.
     fn restore_layer_colors(&mut self, layers: &[SceneMeshId]) {
         if layers.is_empty() {
             return;
@@ -260,7 +249,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Fade the other scan while the map is up. The layer's own opacity is untouched.
     fn ghost_other_layer(&mut self) {
         if !self.tools.align.ghosted.is_empty() {
             return;
@@ -298,7 +286,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Whether `touched` holds `patched_len` strictly increasing vertex indices below `vertex_count`.
 fn sparse_overlay_indices_valid(touched: &[u32], patched_len: usize, vertex_count: usize) -> bool {
     touched.len() == patched_len
         && touched.windows(2).all(|pair| pair[0] < pair[1])
@@ -307,8 +294,6 @@ fn sparse_overlay_indices_valid(touched: &[u32], patched_len: usize, vertex_coun
             .any(|index| usize::try_from(*index).map_or(true, |at| at >= vertex_count))
 }
 
-/// Write `patched` over `touched` in `colors` and give the live entry the same
-/// array; releasing its other handle keeps the edit in place.
 fn write_overlay_colors(
     document: &mut DocumentState,
     layer: SceneMeshId,

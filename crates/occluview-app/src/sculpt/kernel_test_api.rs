@@ -21,14 +21,11 @@ pub(crate) struct BrushStroke {
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) struct DabDose {
-    /// Repeats the previous position while the button is held.
     pub(crate) hold: bool,
-    /// Dwell this dab stands for, in milliseconds, when `hold`.
     pub(crate) elapsed_ms: f32,
 }
 
 impl DabDose {
-    /// A dab that travelled its own spacing, or the first of a stroke.
     pub(crate) const FULL_DOSE: Self = Self {
         hold: false,
         elapsed_ms: 0.0,
@@ -43,7 +40,6 @@ impl DabDose {
 }
 
 impl BrushSession {
-    /// Apply one test dab standing for `dose` of dwell, with the knife along `axis`.
     #[expect(clippy::too_many_arguments)]
     pub(in crate::sculpt) fn apply_dab(
         &mut self,
@@ -104,7 +100,6 @@ impl BrushSession {
             f64::from(stroke.center[1]),
             f64::from(stroke.center[2]),
         );
-        // Project the center onto the surface the kernel floods around.
         if view.length() > 1e-12 {
             let origin = center - view.normalize_or_zero() * (radius * 2.0 + 1.0);
             if let Some((hit, _)) = self.kernel.raycast(origin, view) {

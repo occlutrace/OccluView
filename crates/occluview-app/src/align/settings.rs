@@ -8,7 +8,6 @@ const DISPLAY_MIN_MM: f64 = 0.0;
 /// Lowest display range the panel accepts, in millimeters.
 pub(in crate::align) const WORKING_SCALE_MIN_MM: f64 = 0.0;
 
-/// Default tolerance band for the deviation statistics, in millimeters.
 const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 
 /// Align Scans settings; distances in millimeters.
@@ -76,7 +75,7 @@ impl AlignSettings {
         (min_mm, scale_mm)
     }
 
-    /// Heatmap color ramp from the clamped display range, tolerance, and ramp mode.
+    /// Heatmap color ramp from the clamped display range and ramp mode.
     pub(in crate::align) fn ramp(self) -> RampSettings {
         let (min_mm, scale_mm) = self.display_limits();
         RampSettings {

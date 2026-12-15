@@ -30,7 +30,7 @@ pub struct SceneSection {
 }
 
 impl SceneSection {
-    /// Compute world-space contours for `plane` for every visible triangle mesh layer in scene order; layers with a degenerate plane or no contour are skipped.
+    /// Compute world-space contours for every visible triangle mesh in scene order.
     #[must_use]
     pub fn compute(scene: &Scene, plane: SectionPlane) -> Self {
         let mut per_layer = Vec::new();
@@ -59,7 +59,6 @@ fn layer_positions(entry: &SceneMesh) -> Vec<[f32; 3]> {
     entry.mesh.vertices().iter().map(|v| v.position).collect()
 }
 
-/// Map the world plane `n·x = d` into `transform`'s local space; `None` if degenerate.
 fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DVec3, f64)> {
     let normal = plane.normal.as_dvec3();
     let matrix = matrix_f64(transform);
@@ -152,21 +151,20 @@ fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     bits
 }
 
-/// Memoizes the last [`SceneSection`] by input fingerprint: plane bits and each visible triangle-mesh layer's id, geometry id, and transform.
+/// Memoizes the last [`SceneSection`] by input fingerprint.
 #[derive(Default)]
 pub struct SectionCache {
     cached: Option<(SectionKey, Arc<SceneSection>)>,
 }
 
 impl SectionCache {
-    /// Creates an empty cache with nothing cached.
+    /// Empty cache.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Returns the cached section on a hit, otherwise computes and caches one, replacing any
-    /// previous entry; a layer's tint is not part of the fingerprint.
+    /// Cached section on a hit, otherwise computed and cached; tint is not part of the fingerprint.
     pub fn get_or_compute(&mut self, scene: &Scene, plane: SectionPlane) -> Arc<SceneSection> {
         let key = section_key(scene, plane);
         if let Some((cached_key, cached)) = &self.cached {

@@ -12,15 +12,10 @@ use super::validate::{
 use super::{BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};
 use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers};
 
-/// Split one closed, oriented manifold bridge mesh into two closed parts at the planes
-/// `±kerf_mm / 2` along the normalized `request.normal` through `request.center`.
-/// Part A is the positive side and part B the negative side. Input normals are ignored
-/// and rebuilt from the clipped geometry; positions and UVs must be finite.
+/// Split one closed, oriented manifold bridge mesh into two closed parts at `±kerf_mm / 2` along `request.normal`; part A is the positive side.
+/// Input normals are rebuilt; positions and UVs must be finite.
 /// # Errors
-/// Returns [`BridgeSplitError`] for malformed buffers, empty, degenerate, disconnected or
-/// non-manifold input, an invalid request, a disc that is too small or above the limit, a
-/// missed or tangent cut, a damaged or ambiguous cut rim, a failed cap, invalid capped output,
-/// or parts closer than `kerf_mm`.
+/// Returns [`BridgeSplitError`] for malformed, empty, degenerate, disconnected or non-manifold input, an invalid request, or a failed cut, cap or validation.
 pub fn split_bridge(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -60,12 +55,10 @@ pub fn split_bridge(
     })
 }
 
-/// Clip one triangle mesh surface and cap only simple closed cut rims; a refused rim stays
-/// open, so the parts may remain open and `report.parts_closed` is false. Input normals are
-/// ignored and rebuilt from the clipped geometry; positions and UVs must be finite.
+/// Clip one triangle mesh surface and cap only simple closed cut rims; refused rims stay open, so `report.parts_closed` is false.
+/// Input normals are rebuilt; positions and UVs must be finite.
 /// # Errors
-/// Returns [`BridgeSplitError`] for malformed buffers, invalid request, a disc too small or above
-/// the limit, a missed or tangent cut, non-finite attributes, or parts closer than `kerf_mm`.
+/// Returns [`BridgeSplitError`] for malformed buffers, an invalid request, a missed or tangent cut, non-finite attributes, or parts closer than `kerf_mm`.
 pub fn split_bridge_surface(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -112,8 +105,7 @@ fn clone_with_rebuilt_normals(
     Ok(prepared)
 }
 
-/// Cap a surface part, falling back to the strict rim walker and then to the uncapped part;
-/// returns the part and the number of capped rims.
+/// Cap a surface part, falling back to the strict rim walker and then the uncapped part; returns the part and the number of capped rims.
 fn cap_surface_rims_best_effort(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],

@@ -13,7 +13,7 @@ pub struct GpuCamera {
     pub view: [f32; 16],
     /// Column-major view-to-clip matrix.
     pub projection: [f32; 16],
-    /// Direction toward the key light in world space; the shader normalizes it.
+    /// Key light direction in world space; the shader normalizes it.
     pub light_dir: [f32; 3],
     /// Point-splat viewport width in pixels; zero from `new`.
     pub pad0: f32,

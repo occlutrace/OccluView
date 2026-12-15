@@ -39,7 +39,6 @@ pub(super) fn split_edges(
     detach.sort_unstable();
     detach.dedup();
 
-    // Match against a snapshot; re-pointing overwrites the live slot.
     let snapshot = mesh.indices.clone();
     for &(triangle, vertex) in &detach {
         let duplicate = push_duplicate_vertex(mesh, vertex)?;
@@ -56,8 +55,7 @@ pub(super) fn split_edges(
     Ok(())
 }
 
-/// Split each vertex's faces into edge-connected fans, keeping the original vertex
-/// on the fan that contains the lowest-indexed face.
+/// Split each vertex's faces into edge-connected fans; the original keeps the lowest-indexed face.
 pub(super) fn split_bowties(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,

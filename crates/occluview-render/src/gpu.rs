@@ -9,7 +9,6 @@ pub use sculpt_buffers::{
     SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
 };
 
-/// Vertex and index buffers for one mesh, plus optional wireframe indices.
 pub(crate) struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
@@ -24,12 +23,10 @@ pub(crate) struct GpuMesh {
 }
 
 impl GpuMesh {
-    /// Upload a CPU mesh into fresh buffers with `COPY_DST` usage.
     pub(crate) fn upload(device: &wgpu::Device, queue: &wgpu::Queue, mesh: &Mesh) -> Self {
         Self::upload_with_wireframe(device, queue, mesh, false)
     }
 
-    /// Upload a CPU mesh, optionally with line indices for wireframe drawing.
     pub(crate) fn upload_with_wireframe(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -165,7 +162,6 @@ impl GpuMesh {
     }
 }
 
-/// Three line edges per triangle; a trailing partial triangle is ignored.
 fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
     let mut lines = Vec::with_capacity(indices.len() * 2);
     for tri in indices.as_chunks::<3>().0 {

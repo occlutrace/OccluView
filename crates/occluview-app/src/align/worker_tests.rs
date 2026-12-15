@@ -1,5 +1,4 @@
-//! Tests for the background align worker. A `#[path]` child of `worker.rs`, so
-//! the tests reach its private items.
+//! Tests for the background align worker; a `#[path]` child of `worker.rs`.
 #![expect(clippy::expect_used, reason = "Fixtures and assertions call expect on fixed inputs.")]
 #![expect(clippy::cast_precision_loss, reason = "Fixture grid indices stay far below 2^24.")]
 
@@ -67,7 +66,6 @@ fn measure_key_fixture() -> MeasureKey {
     }
 }
 
-/// A change that only repaints keeps the key; one that changes distances does not.
 #[test]
 fn only_the_settings_that_change_the_distances_change_the_key() {
     let base = measure_key_fixture();
@@ -102,7 +100,6 @@ fn fixed_sheet() -> (Vec<f32>, Vec<u32>) {
     )
 }
 
-/// A sheet standing off the fixed one by 0 to `offset_mm` millimeters.
 fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
@@ -130,7 +127,6 @@ fn grid_indices(steps: usize) -> Vec<u32> {
     indices
 }
 
-/// End to end at a 0.30 mm standoff: a transition the legend agrees with.
 #[test]
 fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
     let (fixed_positions, fixed_indices) = fixed_sheet();
@@ -233,7 +229,6 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
     }
 }
 
-/// Rank-deficient evidence stays Ambiguous or Weak, never Probable or Verified.
 #[test]
 fn worker_does_not_authorize_a_rank_deficient_refinement() {
     let mut job = measure_job(0);
@@ -257,7 +252,6 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
     );
 }
 
-/// A display-only edit re-colors the cached map instead of re-measuring it.
 #[test]
 fn numeric_range_edits_recolour_the_cached_map() {
     let cancel = CancelFlag::new();
@@ -296,7 +290,6 @@ fn numeric_range_edits_recolour_the_cached_map() {
     );
 }
 
-/// The cache is keyed by the measurement, not by the job kind.
 #[test]
 fn a_recolour_is_refused_when_the_measurement_identity_changed() {
     let cancel = CancelFlag::new();
@@ -320,7 +313,6 @@ fn a_recolour_is_refused_when_the_measurement_identity_changed() {
     );
 }
 
-/// One real measurement job, on geometry small enough to finish immediately.
 fn measure_job(generation: u64) -> super::AlignJob {
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let (moving_positions, moving_indices) = tilted_sheet(0.30);
@@ -335,7 +327,6 @@ fn measure_job(generation: u64) -> super::AlignJob {
     )
 }
 
-/// A measurement job that uses the same scan as both the moving and fixed surface.
 fn identical_scan_measure_job(
     generation: u64,
     positions: Vec<f32>,
@@ -356,7 +347,6 @@ fn identical_scan_measure_job(
     )
 }
 
-/// A bumpy surface that constrains all six rigid modes, used as both scans.
 fn observable_measure_job(generation: u64) -> super::AlignJob {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
@@ -388,7 +378,6 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
     )
 }
 
-/// Enough vertices for a summary but rank deficient, so the measurement is rejected.
 fn line_measure_job(generation: u64) -> super::AlignJob {
     let mut positions = Vec::new();
     for index in 0..100 {
@@ -475,7 +464,6 @@ fn harvest_one(
     }
 }
 
-/// Wait for a fixed window, using completion repaints instead of polling.
 fn harvest_quiet(
     worker: &super::AlignWorker,
     repaint_rx: &std::sync::mpsc::Receiver<()>,
@@ -508,7 +496,6 @@ fn a_job_of_the_current_generation_comes_back() {
     ));
 }
 
-/// A point fit returns a correction to the submitted placement.
 #[test]
 fn a_point_fit_corrects_the_submitted_placement() {
     use glam::{Affine3A, DQuat, DVec3, Quat, Vec3};
@@ -565,8 +552,6 @@ fn a_point_fit_corrects_the_submitted_placement() {
     );
 }
 
-/// Publishing wakes the UI independently of the busy flag, which can clear before
-/// the frame's last `is_busy` check.
 #[test]
 fn a_published_result_requests_a_ui_frame() {
     let (worker, receiver) = worker_with_repaint();
@@ -597,7 +582,6 @@ fn a_line_measurement_with_a_summary_is_rejected_as_unobservable() {
     ));
 }
 
-/// A poisoned queue becomes an observable terminal failure.
 #[test]
 fn a_worker_lock_failure_is_observable() {
     let (mut worker, receiver) = worker_with_repaint();
@@ -615,7 +599,6 @@ fn a_worker_lock_failure_is_observable() {
     );
 }
 
-/// A poisoned completion lock reports no output, so polling stops.
 #[test]
 fn a_poisoned_completion_lock_ends_the_poll() {
     let worker = super::AlignWorker::spawn();
@@ -630,7 +613,6 @@ fn a_poisoned_completion_lock_ends_the_poll() {
     assert!(worker.has_failed());
 }
 
-/// An overtaken result is dropped.
 #[test]
 fn a_result_from_an_abandoned_generation_is_dropped() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -644,7 +626,6 @@ fn a_result_from_an_abandoned_generation_is_dropped() {
     );
 }
 
-/// Abandoning empties the queue, and the worker still takes work afterwards.
 #[test]
 fn abandoning_clears_work_that_had_not_started() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -664,7 +645,6 @@ fn abandoning_clears_work_that_had_not_started() {
     );
 }
 
-/// Measurements queued back to back collapse.
 #[test]
 fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -680,7 +660,6 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     );
 }
 
-/// The request id is the latest-wins guard when cancellation races a completion.
 #[test]
 fn an_older_same_generation_completion_is_not_applied() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -697,7 +676,6 @@ fn an_older_same_generation_completion_is_not_applied() {
     assert_eq!(completions[0].request_id, 2);
 }
 
-/// A cylinder: full rank but weak along its axis, so `observability()` returns `Some`.
 fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> Vec<f32> {
     let mut positions = Vec::new();
     for ring in 0..along {
@@ -726,8 +704,6 @@ fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     indices
 }
 
-/// A cylinder is weak along its axis but still measured: the estimate is produced,
-/// not withheld.
 #[test]
 fn a_weakly_observable_surface_still_produces_its_map() {
     let cancel = CancelFlag::new();

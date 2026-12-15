@@ -144,7 +144,6 @@ impl PreviewHandler {
         drop(retired);
     }
 
-    /// Pane size from the stored rectangle, each edge in `1..=i32::MAX`.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
@@ -153,7 +152,6 @@ impl PreviewHandler {
         )
     }
 
-    /// Pane size for camera input, capped to the rendered frame size.
     fn preview_size_u16(&self) -> [u16; 2] {
         let (width, height) = self.preview_size();
         [
@@ -162,10 +160,7 @@ impl PreviewHandler {
         ]
     }
 
-    /// Render the current scene at `width` x `height`, each edge clamped to `MAX_OFFSCREEN_EDGE`.
-    /// A render failure returns a placeholder; a superseded result fails.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
-        // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
         let width = width.clamp(1, MAX_OFFSCREEN_EDGE);
         let height = height.clamp(1, MAX_OFFSCREEN_EDGE);
@@ -202,7 +197,6 @@ impl PreviewHandler {
         pixels_to_hbitmap(&pixels, width, height)
     }
 
-    /// Pixels of one frame over `background_srgb`; an over-cap stream yields its placeholder.
     fn render_preview_pixels(
         &self,
         size_px: [u16; 2],
@@ -280,8 +274,6 @@ impl PreviewHandler {
         rendered
     }
 
-    /// Load the path or staged stream once and install the scene. An over-cap stream
-    /// records its length instead; a result installs only while its activation is current.
     fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -328,7 +320,6 @@ impl PreviewHandler {
             ));
         }
 
-        // Fence again before installing a late result; Release can reenter.
         if !self.source.borrow().is_current(activation) {
             return Err(source_changed_error());
         }
@@ -418,8 +409,7 @@ impl PreviewHandler {
     pub(super) fn destroy_preview_window(&self) {
         let hwnd = self.preview_hwnd.replace(HWND::default());
         if !hwnd.0.is_null() {
-            // Clear `GWLP_USERDATA` so a surviving window cannot hold a dangling pointer.
-            // SAFETY: `hwnd` is a child window created by this object.
+            // SAFETY: `hwnd` is our child window; clear `GWLP_USERDATA` so it cannot hold a dangling pointer.
             unsafe {
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0)
             };
@@ -471,7 +461,6 @@ impl PreviewHandler {
             };
             match self.drag_mode.get() {
                 PreviewDragMode::Orbit => {
-                    // Raw motion maps to the shared camera.
                     state.orbit_drag_delta(delta, size_px)
                 }
                 PreviewDragMode::Pan => state.pan_drag(delta, size_px),
@@ -529,7 +518,6 @@ impl PreviewHandler {
             if !memory_dc.0.is_null() {
                 // SAFETY: the bitmap handle is owned by this module.
                 let previous = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
-                // Frames are capped at MAX_OFFSCREEN_EDGE, so a larger pane loses an edge.
                 let blit_width = width.min(MAX_OFFSCREEN_EDGE);
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);
                 // SAFETY: both DCs are valid for this paint cycle.
@@ -559,7 +547,6 @@ impl PreviewHandler {
     }
 }
 
-/// Fill the client area a `covered` frame did not reach with the preview canvas color.
 fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32)) {
     let rects = uncovered_preview_rects(width, height, covered.0, covered.1);
     if rects.is_empty() {
@@ -578,12 +565,10 @@ fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32
         // SAFETY: `hdc` is valid and `rect` is a client-relative rectangle.
         let _ = unsafe { FillRect(hdc, &rect, brush) };
     }
-    // SAFETY: `brush` is the handle created by `CreateSolidBrush` above,
-    // and the fill loop has finished with it.
+    // SAFETY: `brush` was created above and the fills are done.
     let _ = unsafe { DeleteObject(HGDIOBJ(brush.0)) };
 }
 
-/// Client rectangles left unpainted by a `covered_width` x `covered_height` frame.
 fn uncovered_preview_rects(
     width: u32,
     height: u32,
@@ -643,7 +628,6 @@ impl Default for PreviewHandler {
 
 impl Drop for PreviewHandler {
     fn drop(&mut self) {
-        // Unload can be skipped, so Drop must detach the window and free the bitmap.
         self.destroy_preview_window();
         ACTIVE_COM_OBJECTS.fetch_sub(1, Ordering::AcqRel);
     }

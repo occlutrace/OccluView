@@ -1,6 +1,4 @@
-//! Construction entry point for `SurfaceIndex`: frame mapping, welding, facet
-//! filtering, component grouping and the initial allocation. Bucket and gap-map
-//! storage are filled by `with_buckets` and `with_gaps` below.
+//! Builds `SurfaceIndex`: frame mapping, welding, facet filtering, component grouping and allocation.
 
 use std::collections::HashMap;
 
@@ -26,10 +24,7 @@ fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
 }
 
 impl SurfaceIndex {
-    /// Weld triangle corners by exact position bits with signed zero canonicalized, keep
-    /// facets whose double area exceeds `MIN_DOUBLE_AREA` (at or below become edge connectors),
-    /// group connected kept facets into components, then fill buckets and the coarse gap map.
-    /// `None` if no kept facet remains.
+    /// Build the index from `soup` under `affine`; `None` when no kept facet remains.
     #[allow(clippy::cast_precision_loss)]
     #[expect(
         clippy::too_many_lines,
@@ -61,7 +56,7 @@ impl SurfaceIndex {
         {
             return Err(control.stop(GeometryStop::ResourceLimit));
         }
-        // Conservative estimate for hash tables, topology and builder storage at peak.
+        // Conservative peak estimate for hash tables, topology and builder storage.
         let bytes = triangles
             .checked_mul(1024)
             .and_then(|n| vertices.checked_mul(256).and_then(|v| n.checked_add(v)))
@@ -185,8 +180,7 @@ impl SurfaceIndex {
         drop(sizes);
         drop(positions);
         drop(roots);
-        // Scratch is dropped; charge resident arrays: 256 bytes per allocated triangle slot for
-        // facet, topology and component arrays, 16 per dense vertex normal, 4096 fixed overhead.
+        // Scratch is dropped; charge resident arrays.
         let resident = corners
             .capacity()
             .saturating_mul(256)

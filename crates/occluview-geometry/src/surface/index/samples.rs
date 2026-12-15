@@ -1,5 +1,3 @@
-//! Deterministic area-weighted feature points and component-spread triangle samples.
-
 use std::collections::BTreeMap;
 
 use glam::DVec3;
@@ -43,7 +41,6 @@ pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
     ))
 }
 
-/// Radical inverse of `index` in `base`, in `[0, 1)`; `base` must be at least 2.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
     let mut result = 0.0;
@@ -150,7 +147,6 @@ impl SurfaceIndex {
         let mut selected = vec![false; self.corners.len()];
         let mut slots = Vec::with_capacity(target);
 
-        // Seed components first so one dense component cannot take the whole budget.
         let component_slots = target.min(self.components.len());
         let mut first_component_slots = vec![None; self.components.len()];
         for (slot, &component) in self.triangle_components.iter().enumerate() {

@@ -34,8 +34,7 @@ impl OpenedFileBytes {
     }
 
     /// Re-query the opened handle.
-    /// # Errors
-    /// [`FormatError::Io`] when the handle's metadata cannot be read.
+    /// # Errors: [`FormatError::Io`] when the handle's metadata cannot be read.
     pub fn current_metadata(&self) -> Result<std::fs::Metadata, FormatError> {
         self.file.metadata().map_err(FormatError::Io)
     }
@@ -55,9 +54,7 @@ impl FileBytes {
     }
 
     /// Decode the bytes, preferring magic bytes over the stored extension.
-    ///
-    /// # Errors
-    /// Fails when no format matches, the memory estimate exceeds the budget, or the reader rejects the bytes.
+    /// # Errors: no matching format, memory estimate over budget, or reader rejection.
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }
@@ -73,22 +70,19 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
 }
 
 /// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].
-/// # Errors
-/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] or [`FormatError::Io`] on read.
+/// # Errors: [`FormatError::Unsupported`], [`FormatError::TooLarge`] or [`FormatError::Io`] on read.
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }
 
 /// As [`read_file_bytes`], with a caller-chosen limit on opened length and bytes read.
-/// # Errors
-/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
+/// # Errors: [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
 pub fn read_file_bytes_with_limit(path: &Path, limit: u64) -> Result<FileBytes, FormatError> {
     read_opened_file_bytes_with_limit(path, limit).map(|opened| opened.bytes)
 }
 
 /// Open a file once into a bounded buffer; a length or mtime change during the read fails.
-/// # Errors
-/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
+/// # Errors: [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
 pub fn read_opened_file_bytes_with_limit(
     path: &Path,
     limit: u64,

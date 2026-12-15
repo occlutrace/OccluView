@@ -12,14 +12,11 @@ const DAMPING_TRIES: usize = 5;
 
 const JACOBI_SWEEPS: usize = 64;
 
-/// True only for a finite, strictly positive value.
 pub(super) fn positive(value: f64) -> bool {
     value.is_finite() && value > 0.
 }
 
-/// Weighted least-squares rigid motion carrying the moving points onto their
-/// fixed partners. `None` for fewer than three pairs, a total weight that is not
-/// finite and positive, or a non-finite pose.
+/// Weighted least-squares rigid motion; `None` below three pairs, with non-positive total weight, or with a non-finite pose.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
@@ -64,9 +61,7 @@ impl PlaneSystem {
         }
     }
 
-    /// Add the weighted plane term of `point`: its signed `offset` along the unit
-    /// `normal` enters the residual `offset + torque · rotation + normal · shift` about
-    /// `pivot`, with `torque = (point - pivot) × normal`.
+    /// Add the weighted plane term of `point` with signed `offset` along unit `normal`.
     pub(super) fn add(&mut self, point: DVec3, normal: DVec3, offset: f64, weight: f64) {
         let torque = (point - self.pivot).cross(normal);
         let row = [torque.x, torque.y, torque.z, normal.x, normal.y, normal.z];
@@ -79,9 +74,7 @@ impl PlaneSystem {
         self.weight += weight;
     }
 
-    /// Step from the damped normal equations of the weighted squared plane offsets;
-    /// `None` when the total weight is not finite and positive or no damped Cholesky
-    /// solve succeeds within `DAMPING_TRIES` loads.
+    /// Step from the damped normal equations; `None` with non-positive total weight or when every damping load fails.
     pub(super) fn step(&self) -> Option<Rigid> {
         if !positive(self.weight) {
             return None;
@@ -90,7 +83,6 @@ impl PlaneSystem {
         for _ in 0..DAMPING_TRIES {
             let mut damped = self.matrix;
             for (index, row) in damped.iter_mut().enumerate() {
-                // Diagonal load: `damping` times the diagonal, with the diagonal floored at `weight * 1e-12`.
                 row[index] += damping * row[index].max(self.weight * 1e-12);
             }
             if let Some(found) = solve_symmetric(&damped, &self.gradient) {
@@ -107,9 +99,7 @@ impl PlaneSystem {
     }
 }
 
-/// Cholesky solution of the symmetric positive definite system `matrix * x = right`;
-/// only the lower triangle of `matrix` is read. `None` when a pivot is not finite or
-/// not above `f64::MIN_POSITIVE`, or when an entry of `x` is not finite.
+/// Cholesky solution of `matrix * x = right`; only the lower triangle is read. `None` on a bad pivot or non-finite result.
 pub(super) fn solve_symmetric<const N: usize>(
     matrix: &[[f64; N]; N],
     right: &[f64; N],
@@ -152,9 +142,7 @@ pub(super) fn solve_symmetric<const N: usize>(
     out.iter().all(|value| value.is_finite()).then_some(out)
 }
 
-/// Eigenvalues in rising order and their unit vectors, by cyclic Jacobi rotations.
-/// `matrix` must be finite and symmetric; `vectors[mode][component]` belongs
-/// to `values[mode]`.
+/// Eigenvalues in rising order and their unit vectors; `matrix` must be finite and symmetric.
 pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f64; N]; N]) {
     let mut vectors = [[0f64; N]; N];
     for (index, row) in vectors.iter_mut().enumerate() {

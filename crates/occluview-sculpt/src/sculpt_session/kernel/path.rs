@@ -28,7 +28,6 @@ impl SculptSession {
         }
     }
 
-    /// Standard remesh policy with the per-dab operation, candidate and journal byte caps scaled by `step_dabs`.
     pub(super) fn step_remesh_policy(&self) -> RemeshPolicy {
         let mut policy = RemeshPolicy::standard();
         let dabs = self.step_dabs();
@@ -47,7 +46,6 @@ impl SculptSession {
             .clamp(1.0, MAX_STEP_DABS) as usize
     }
 
-    /// Swept path length in millimeters; zero when the path has fewer than two points.
     pub(in crate::sculpt_session) fn path_length(&self) -> f64 {
         self.dab_path
             .windows(2)
@@ -63,7 +61,6 @@ impl SculptSession {
             .fold(f64::INFINITY, f64::min)
     }
 
-    /// Length-weighted mean stamp weight at `point`, clamped to `[0, 1]`; zero when the path has no length.
     pub(super) fn path_mean_stamp(&self, point: DVec3, radius: f64) -> f64 {
         let mut stamped = 0.0;
         let mut length = 0.0;

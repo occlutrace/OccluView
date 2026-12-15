@@ -1,11 +1,9 @@
 //! Units, math, mesh, scene and camera logic for OccluView.
-//!
-//! Lengths are in millimeters; the world frame is right-handed with +Y up. Triangle meshes validate their index buffer against the vertex count on construction; point clouds hold vertices only. Bounds and the lazy picking tree are stored in `Arc<OnceLock<_>>` cells shared by clones; the principal frame is an optional value stored on the mesh and copied with it.
-//! Default-feature production code performs no I/O, GPU access or platform calls. The `test-support` feature exposes fixtures under [`test_support`].
+//! Lengths are in millimeters; +Y is up; production code performs no I/O or platform calls.
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]
-// Test code may use unwrap, expect, panic and numeric casts.
+// Test code may unwrap, panic and cast.
 #![cfg_attr(
     test,
     allow(
