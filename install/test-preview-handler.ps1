@@ -64,7 +64,7 @@ function New-SmokeStl {
     return $path
 }
 
-# Add-Type keeps one type per name per session; the MSI lifecycle test runs this script twice.
+# Add-Type keeps one type per name per session; the MSI lifecycle test runs this script more than once.
 if (-not ("OccluViewShellPreviewSmoke" -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot "OccluViewShellPreviewSmoke.cs")
 }
