@@ -19,7 +19,6 @@ pub(super) struct QueueState {
     pub(super) commands: VecDeque<SculptCommand>,
     shutdown: bool,
     pub(super) next_stroke_id: u64,
-    /// Stroke that accepts samples and breaks until `push_finish` clears it.
     pub(super) open_stroke: Option<u64>,
 }
 
@@ -169,8 +168,7 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `true` when it
-    /// is queued or replaced, `false` while a stroke is open, the queue is full or shut down.
+    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, the queue is full or shut down.
     pub(super) fn push_prime_wall_region(
         &self,
         center: DVec3,
@@ -266,8 +264,7 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue a Finish marker for the open stroke; `true` when no stroke is open or the marker
-    /// is queued, `false` when the queue is full or shut down.
+    /// Queue a Finish marker for the open stroke; `true` when no stroke is open or the marker is queued.
     pub(super) fn push_finish(&self) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
