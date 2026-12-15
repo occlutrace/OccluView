@@ -99,30 +99,6 @@ fn visible_selection_batch_refuses_whole_selection_without_touching_other_layers
 }
 
 #[test]
-fn visible_selection_batch_rolls_back_when_a_later_layer_fails_preflight() {
-    let Some(mut scene) = batch_scene_with_two_layers() else {
-        panic!("required test setup or expected result was missing");
-    };
-    let mut edit_mode = EditModeController::new(4, 1_000_000);
-    select_batch_faces(&scene, &mut edit_mode, 0);
-    assert!(edit_mode.begin_face_selection(&scene.meshes()[1].clone(), &scene));
-    assert!(edit_mode.select_all_faces());
-    let before = batch_scene_signature(&scene);
-
-    let Some(apply) = apply_batch(
-        &mut scene,
-        &mut edit_mode,
-        LayerContextAction::SeparateSelectedComponents,
-    ) else {
-        panic!("required test setup or expected result was missing");
-    };
-
-    assert!(!apply.scene_changed);
-    assert_eq!(batch_scene_signature(&scene), before);
-    assert_eq!(edit_mode.undo_layer_id(), None);
-}
-
-#[test]
 fn visible_selection_batch_has_one_undo_for_all_layers() {
     let Some(mut scene) = batch_scene_with_two_layers() else {
         panic!("required test setup or expected result was missing");

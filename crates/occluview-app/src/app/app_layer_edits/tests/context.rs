@@ -11,10 +11,9 @@ use crate::app::OccluViewApp;
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 use super::super::apply_layer_context_action_with_status;
-use super::commit::commit_scene;
 use super::{
-    batch_scene_signature, batch_scene_with_two_layers, request, scene_with_two_triangles,
-    select_batch_faces,
+    batch_scene_signature, batch_scene_with_two_layers, commit_scene, request,
+    scene_with_two_triangles, select_batch_faces,
 };
 
 #[test]

@@ -72,6 +72,24 @@ fn scene_with_two_triangles() -> Option<Scene> {
     Some(scene)
 }
 
+/// One-layer scene named "commit" with a two-triangle quad.
+fn commit_scene() -> Option<Scene> {
+    let mesh = Mesh::new(
+        Some("commit".into()),
+        vec![
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+            vertex(1.0, 1.0, 0.0),
+        ],
+        vec![0, 1, 2, 1, 3, 2],
+    )
+    .ok()?;
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    Some(scene)
+}
+
 fn assert_same_color(left: [f32; 4], right: [f32; 4]) {
     assert!(
         left.into_iter()

@@ -16,11 +16,11 @@ use super::{
     commit_layer_edit, refuse_busy_layer_edit, resolve_layer, structural_apply, LayerEditResolution,
 };
 
-/// Result of running the repair pipeline and committing it.
+/// Outcome of running the repair pipeline on one requested layer.
 pub(super) enum LayerRepairOutcome {
     /// The request no longer names a live layer.
     Stale,
-    /// Nothing to fix; the mesh is untouched.
+    /// No removable defects; mesh untouched.
     Clean(RepairReport),
     /// The layer's mesh was replaced.
     Repaired(RepairReport),

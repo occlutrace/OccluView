@@ -2,6 +2,7 @@
 //! points, whole-mesh and component guards, status text, and the face-edit adapter.
 
 use std::path::PathBuf;
+#[cfg(test)]
 use std::sync::Arc;
 
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
@@ -17,15 +18,19 @@ use crate::i18n::{message_id, LocaleManager};
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 use crate::layers_overlay::layer_label;
 
-use super::cut_separate::{
-    apply_cut_selection_to_new_layer, apply_separate_selected_components, MAX_SEPARATE_COMPONENTS,
-};
+use super::cut_separate::MAX_SEPARATE_COMPONENTS;
+#[cfg(test)]
+use super::cut_separate::{apply_cut_selection_to_new_layer, apply_separate_selected_components};
 use super::selection_batch::{
     apply_visible_selected_face_mesh_edit_action_with_limit, SelectionBatchOutcome,
     SelectionBatchRefusal,
 };
-use super::whole_mesh::{batch_action_label, close_holes_status, edit_command_for_layer_action};
-use super::{resolve_layer, structural_apply, SelectedFaceEditContext};
+use super::whole_mesh::{batch_action_label, close_holes_status};
+#[cfg(test)]
+use super::whole_mesh::edit_command_for_layer_action;
+use super::resolve_layer;
+#[cfg(test)]
+use super::{structural_apply, SelectedFaceEditContext};
 
 /// One requested layer action and the millimeter limit used by its status.
 pub(in crate::app) struct SelectionActionOptions {
@@ -251,6 +256,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
 }
 
 /// Apply one selection action to the request layer; an ineligible selection leaves the scene unchanged.
+#[cfg(test)]
 pub(super) fn apply_selection_action(
     scene: &mut Scene,
     request: LayerContextRequest,
@@ -328,6 +334,7 @@ pub(super) fn apply_selection_action(
     }
 }
 
+#[cfg(test)]
 fn apply_single_layer_selected_face_edit(
     scene: &mut Scene,
     context: SelectedFaceEditContext,

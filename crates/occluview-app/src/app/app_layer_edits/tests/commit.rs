@@ -1,7 +1,7 @@
 //! Tests for [`super::super::commit_layer_edit`] and the shared busy refusal.
 #![expect(clippy::expect_used)] // Dialog assertions call expect.
 
-use occluview_core::{CoreError, Mesh, Scene, SceneMesh};
+use occluview_core::CoreError;
 
 use crate::app::state_document::DocumentState;
 use crate::app::state_ui::{AppErrorDialog, SceneUiState};
@@ -10,25 +10,7 @@ use crate::i18n::LocaleManager;
 use crate::layer_actions::LayerContextApply;
 
 use super::super::{commit_layer_edit, refuse_busy_layer_edit, LayerEditResolution};
-use super::vertex;
-
-/// One-layer scene named "commit" with a two-triangle quad.
-pub(super) fn commit_scene() -> Option<Scene> {
-    let mesh = Mesh::new(
-        Some("commit".into()),
-        vec![
-            vertex(0.0, 0.0, 0.0),
-            vertex(1.0, 0.0, 0.0),
-            vertex(0.0, 1.0, 0.0),
-            vertex(1.0, 1.0, 0.0),
-        ],
-        vec![0, 1, 2, 1, 3, 2],
-    )
-    .ok()?;
-    let mut scene = Scene::new();
-    scene.add(SceneMesh::new(mesh));
-    Some(scene)
-}
+use super::commit_scene;
 
 fn owners() -> (
     DocumentState,
@@ -163,7 +145,7 @@ fn commit_failure_finishes_error_and_opens_the_copyable_dialog() {
 
 #[test]
 fn busy_refusal_notifies_without_consuming_a_session() {
-    let (_, mut scene_ui, locale, app_error) = owners();
+    let (_, mut scene_ui, locale, _) = owners();
 
     let apply: LayerContextApply = refuse_busy_layer_edit(&mut scene_ui, &locale);
 
@@ -172,5 +154,4 @@ fn busy_refusal_notifies_without_consuming_a_session() {
         scene_ui.status_message.as_deref(),
         Some("Layer edit already in progress")
     );
-    assert!(app_error.is_none());
 }

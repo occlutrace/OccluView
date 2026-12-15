@@ -10,7 +10,6 @@ use super::super::repair::{
     repaired_status, LayerRepairOutcome,
 };
 use super::*;
-use super::commit::commit_scene;
 
 /// A tetrahedron with one duplicated face, otherwise clean.
 fn dirty_tetrahedron() -> Option<Mesh> {
