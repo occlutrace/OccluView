@@ -4,11 +4,12 @@
 
 mod common;
 
+use occluview_render::Offscreen;
+
 use common::{
     camera_looking_at_origin, count_lit_pixels, dark_thumbnail_spec, gpu_test_lock, pixel_luma,
     point_cloud_mesh, test_render_deadline,
 };
-use occluview_render::Offscreen;
 
 fn render_point_cloud_to_pixels() -> Vec<u8> {
     let _gpu = gpu_test_lock();

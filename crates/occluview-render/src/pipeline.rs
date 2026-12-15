@@ -17,6 +17,7 @@ use crate::mesh_uniform::GpuMeshUniform;
 use crate::sculpt_cursor::{SculptBrushUniform, SculptToolShape, SculptToolUniform};
 
 mod builders;
+mod headless;
 mod init;
 mod layouts;
 
