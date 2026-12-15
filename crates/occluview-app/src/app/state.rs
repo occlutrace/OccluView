@@ -74,7 +74,7 @@ pub(crate) struct OccluViewApp {
     pub(super) platform: PlatformState,
 }
 
-/// One scene's operations, borrowing their exact owner and shared services.
+/// One scene's operations, borrowing the state they mutate and shared services.
 pub(super) struct SceneContext<'a> {
     pub(super) scene_key: SceneKey,
     pub(super) key_epoch: &'a mut SceneEpoch,
@@ -240,8 +240,9 @@ impl OccluViewApp {
 }
 
 impl SceneContext<'_> {
-    /// Edit hotkeys, refused while a dialog, a focused text field or the bridge
-    /// tool owns input. The `_unguarded` callee skips the dialog check.
+    /// Edit hotkeys, refused when input is not this scene's, a modal dialog or
+    /// focused keyboard field is up, or the bridge tool is active. The
+    /// `_unguarded` callee runs without these guards.
     pub(super) fn handle_edit_shortcuts(&mut self, ctx: &egui::Context) {
         // The bridge tool also blocks edit hotkeys; it is not a modal dialog.
         if !self.input_allowed
@@ -421,9 +422,7 @@ impl eframe::App for OccluViewApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app_settings::Settings;
     use crate::mesh_editor::overlay;
-    use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
     #[test]
     #[allow(
