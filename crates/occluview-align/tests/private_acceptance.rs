@@ -284,6 +284,20 @@ fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
         Confidence::Probable,
         "insufficient_support",
     ));
+
+    result.candidates[1].confidence = Confidence::Probable;
+    assert!(!not_verified_candidates_pass(
+        &result,
+        Confidence::Ambiguous,
+        "insufficient_support",
+    ));
+
+    result.candidates.clear();
+    assert!(!not_verified_candidates_pass(
+        &result,
+        Confidence::Probable,
+        "insufficient_support",
+    ));
 }
 
 /// A valid pose case; each validation test breaks exactly one field.
@@ -418,6 +432,24 @@ fn manifest_validation_requires_three_independent_landmarks() {
 }
 
 #[test]
+#[should_panic(expected = "3 to 128")]
+fn manifest_validation_rejects_more_than_128_landmarks() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose {
+        control_landmarks, ..
+    } = &mut case.expectation
+    {
+        for _ in 0..126 {
+            control_landmarks.push(ControlLandmark {
+                moving_mm: [0.0, 0.0, 0.0],
+                fixed_mm: [0.0, 0.0, 0.0],
+            });
+        }
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
 #[should_panic(expected = "below verified")]
 fn manifest_validation_caps_a_not_verified_ceiling_below_verified() {
     let mut case = valid_pose_case("case_0123456789ab");
@@ -447,11 +479,29 @@ fn manifest_validation_rejects_top_k_above_five() {
 }
 
 #[test]
+#[should_panic(expected = "between 1 and 5")]
+fn manifest_validation_rejects_top_k_zero() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    case.search.top_k = 0;
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
 #[should_panic(expected = "minimum overlap bound must be between zero and one")]
 fn manifest_validation_rejects_an_out_of_range_overlap_bound() {
     let mut case = valid_pose_case("case_0123456789ab");
     if let Expectation::Pose { quality, .. } = &mut case.expectation {
         quality.minimum_overlap_smaller = 1.5;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "minimum overlap bound must be between zero and one")]
+fn manifest_validation_rejects_a_negative_overlap_bound() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose { quality, .. } = &mut case.expectation {
+        quality.minimum_overlap_smaller = -0.1;
     }
     validate_manifest(&manifest_with(vec![case]));
 }

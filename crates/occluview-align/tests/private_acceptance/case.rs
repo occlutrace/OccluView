@@ -429,7 +429,10 @@ mod tests {
         ResidualSummary, Rigid, SearchProfile, SearchProvenance, SearchSettings, SearchWork,
     };
 
-    use super::{overlap_fraction, pose_result, residual_numbers, verify_corpus_unchanged};
+    use super::{
+        not_verified_result, overlap_fraction, pose_result, residual_numbers,
+        verify_corpus_unchanged,
+    };
     use crate::{
         AssetSpec, Case, ConfidenceSpec, Expectation, ExpectedReason, NormalPolicySpec,
         ProfileSpec, RegionSpec, SearchSpec,
@@ -661,6 +664,53 @@ mod tests {
         let mut landmark_result = passing.clone();
         landmark_result.candidates[0].pose.translation = DVec3::new(0.5, 0.0, 0.0);
         assert!(!pose_result(&landmark_case, &landmark_result).passed);
+    }
+
+    #[test]
+    fn not_verified_result_enforces_the_ceiling_and_complete_search() {
+        let mut case = crate::valid_pose_case("case_0123456789ab");
+        case.expectation = Expectation::NotVerified {
+            maximum_confidence: ConfidenceSpec::Probable,
+            required_reason: ExpectedReason::InsufficientSupport,
+        };
+        let result = AlignmentSearchResult {
+            candidates: vec![AlignmentCandidate {
+                id: CandidateId {
+                    family: 0,
+                    proposal: 0,
+                },
+                pose: Rigid::IDENTITY,
+                confidence: Confidence::Weak,
+                evidence: CandidateEvidence::default(),
+                reasons: vec![EvidenceReason::InsufficientSupport],
+                seeds: Vec::new(),
+                refinement: RefinementTermination::NotStarted,
+            }],
+            completion: Completion::Complete,
+            input_check: InputCheck::Complete,
+            work: SearchWork::default(),
+            provenance: SearchProvenance {
+                settings: SearchSettings::for_profile(SearchProfile::Standard),
+                threshold_set_id: "private-acceptance-test",
+                algorithm_version: 1,
+                input_revisions: [0, 0],
+                masked: [false, false],
+            },
+        };
+        let row = not_verified_result(&case, &result);
+        assert!(row.passed);
+        assert_eq!(row.reasons, vec!["insufficient_support"]);
+        assert!(row.rotation_error_deg.is_none());
+        assert!(row.maximum_control_landmark_error_mm.is_none());
+        let mut partial = result.clone();
+        partial.input_check = InputCheck::Partial {
+            checked: 0,
+            total: 1,
+        };
+        assert!(!not_verified_result(&case, &partial).passed);
+        let mut deadline = result.clone();
+        deadline.completion = Completion::Deadline;
+        assert!(!not_verified_result(&case, &deadline).passed);
     }
 
     #[test]
