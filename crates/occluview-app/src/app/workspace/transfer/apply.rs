@@ -2,12 +2,13 @@
 
 use std::collections::HashMap;
 
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
+
 use super::record::{DocumentDraft, MoveDirection};
 use crate::app::workspace::history::TransferRecord;
 use crate::app::workspace::state::{SceneSession, WorkspaceState};
 use crate::app::OccluViewApp;
 use crate::viewer::home_camera_for_scene;
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 impl OccluViewApp {
     /// Applies `record` in `direction` to both session documents.

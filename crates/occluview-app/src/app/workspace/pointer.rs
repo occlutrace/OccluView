@@ -169,10 +169,12 @@ impl OccluViewApp {
 
         // Establish pointer ownership before F6 so a held gesture is not retargeted.
         if !ctx.text_edit_focused() {
-            let forward =
-                ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F6));
             let backward =
                 ctx.input_mut(|input| input.consume_key(egui::Modifiers::SHIFT, egui::Key::F6));
+            let forward = !backward
+                && ctx.input_mut(|input| {
+                    input.consume_key(egui::Modifiers::NONE, egui::Key::F6)
+                });
             if forward || backward {
                 self.queue_focus_cycle(backward);
             }
