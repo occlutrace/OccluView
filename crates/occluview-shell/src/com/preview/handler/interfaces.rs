@@ -5,7 +5,7 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use windows::core::{Interface, Ref, BOOL, GUID, PCWSTR, IUnknown};
+use windows::core::{Error, Interface, Ref, BOOL, GUID, PCWSTR, IUnknown};
 use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, HWND, RECT};
 use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory_Impl, IStream};
 use windows::Win32::System::Ole::{IObjectWithSite_Impl, IOleWindow_Impl};
@@ -39,7 +39,7 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 let previous_parent = self.this.parent_hwnd.get();
                 let preview = self.this.preview_hwnd.get();
                 if !preview.0.is_null() && previous_parent != hwnd {
-                    // SAFETY: `preview` is our live child preview window.
+                    // SAFETY: `preview` is the live child preview window.
                     let _ = unsafe { SetParent(preview, Some(hwnd))? };
                 }
                 self.this.parent_hwnd.set(hwnd);
@@ -104,7 +104,7 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
         if target.0.is_null() {
             return Err(e_fail());
         }
-        // SAFETY: `target` is either our preview child or the host parent.
+        // SAFETY: `target` is either the preview child or the host parent.
         let _ = unsafe { SetKeyboardFocus(Some(target)) };
         Ok(())
     }
@@ -182,7 +182,7 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
                 if hr.is_ok() {
                     Ok(())
                 } else {
-                    Err(windows::core::Error::from_hresult(hr))
+                    Err(Error::from_hresult(hr))
                 }
             },
         )
@@ -208,6 +208,7 @@ impl IInitializeWithStream_Impl for PreviewHandler_Impl {
                     .initialize_stream(stream);
                 self.this.preview_scene.borrow_mut().take();
                 self.this.oversize_stream_len.set(None);
+                self.this.reset_drag();
                 // Drop the retired reference after the borrow; Release can reenter.
                 drop(retired);
                 Ok(())
@@ -282,7 +283,7 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                     return Err(e_pointer());
                 }
                 if !punkouter.is_null() {
-                    return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
+                    return Err(Error::from_hresult(CLASS_E_NOAGGREGATION));
                 }
                 let provider = PreviewHandler::new();
                 let unknown: IUnknown = provider.into();
@@ -291,7 +292,7 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                 if hr.is_ok() {
                     Ok(())
                 } else {
-                    Err(windows::core::Error::from_hresult(hr))
+                    Err(Error::from_hresult(hr))
                 }
             },
         )
