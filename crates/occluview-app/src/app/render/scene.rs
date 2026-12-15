@@ -169,7 +169,7 @@ impl SceneContext<'_> {
             self.handle_viewport_input(ctx, response, response.rect, axis_snap.is_some());
         }
         // The sculpt hit resolves once and is reused by the cursor and its GPU uniforms.
-        self.paint_sculpt_cursor_impl(ui, response);
+        self.paint_sculpt_cursor(ui, response);
     }
 
     fn log_skipped_tool_input_for_pane(&mut self, ctx: &egui::Context, viewport: egui::Rect) {

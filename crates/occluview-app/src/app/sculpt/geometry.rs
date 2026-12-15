@@ -98,6 +98,10 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
         return base;
     }
+    let surface_normal = surface_normal.normalize();
+    if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
+        return base;
+    }
     let target =
         (requested_axis - surface_normal * requested_axis.dot(surface_normal)).normalize_or_zero();
     let current = (base * Vec3::Y).normalize_or_zero();

@@ -276,3 +276,10 @@ fn orient_tool_axis_returns_base_for_a_zero_normal() {
     let base = Quat::from_rotation_z(0.25);
     assert_eq!(orient_tool_axis(base, Vec3::ZERO, Vec3::NEG_Y), base);
 }
+
+#[test]
+fn orient_tool_axis_normalizes_a_non_unit_surface_normal() {
+    let oriented = orient_tool_axis(Quat::IDENTITY, Vec3::Z * 2.0, Vec3::X);
+    let axis = oriented * Vec3::Y;
+    assert!((axis - Vec3::X).length() < 1e-4);
+}
