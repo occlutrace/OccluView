@@ -6,8 +6,9 @@
     clippy::too_many_arguments
 )]
 
-use super::*;
 use occluview_render::slice_view_basis;
+
+use super::*;
 
 fn proof_viewport() -> egui::Rect {
     egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1000.0, 820.0))

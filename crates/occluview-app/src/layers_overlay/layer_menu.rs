@@ -11,8 +11,10 @@ use super::menu_row::{menu_item, menu_item_state, menu_title};
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH_PX};
 
 /// What the layer context menu needs about one layer.
-// Independent per-layer menu flags, not a state machine; see SceneMesh.
-#[expect(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent per-layer menu flags, not a state machine; see SceneMesh."
+)]
 #[derive(Clone)]
 pub(crate) struct LayerMenuTarget {
     /// Row label, shown elided as the menu title.
@@ -38,7 +40,10 @@ pub(crate) struct LayerMenuTarget {
 }
 
 /// Attach the layer context menu to a widget response (row controls / row body).
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The menu needs its response, target, and each collected output."
+)]
 pub(super) fn attach_layer_context_menu(
     response: egui::Response,
     target: &LayerMenuTarget,

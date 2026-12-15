@@ -145,7 +145,10 @@ pub fn coincident_position_key(position: [f32; 3]) -> [i32; 3] {
     ]
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the scaled value is clamped to the i32 range before the cast"
+)]
 fn position_lane_key(value: f32) -> i32 {
     if !value.is_finite() {
         return 0;

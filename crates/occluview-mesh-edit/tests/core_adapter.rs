@@ -1,5 +1,6 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits,
 //! component queries, repair, and sculpt commits.
+// Tests compare exact float coordinates.
 #![allow(clippy::float_cmp)]
 
 use glam::Vec3;

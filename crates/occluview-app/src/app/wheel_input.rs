@@ -2,8 +2,9 @@
 //! consuming events, `take_*` drains events and clears egui's smoothed delta.
 //! A Shift wheel folds its vertical component into x.
 
-use crate::app_settings::ScrollBehavior;
 use eframe::egui;
+
+use crate::app_settings::ScrollBehavior;
 
 fn shift_folded_delta(delta: egui::Vec2, modifiers: egui::Modifiers) -> egui::Vec2 {
     if modifiers.shift {

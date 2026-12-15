@@ -12,10 +12,10 @@ const PER_SCALE: usize = 3 * BINS;
 
 const SCALES: usize = 2;
 
-/** Entries in one descriptor: one block of three angle histograms per scale. */
+/// Entries in one descriptor: one block of three angle histograms per scale.
 pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
-/** One point's descriptor: square roots of three angle histograms per scale. */
+/// One point's descriptor: square roots of three angle histograms per scale.
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
 /// Three FPFH angles mapped onto the unit interval and equal from either end; `None` when the points coincide or are not finite, or the line is parallel to a normal.
@@ -47,7 +47,8 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::cast_precision_loss
+    clippy::cast_precision_loss,
+    reason = "bin indices and histogram weights stay in small non-negative ranges"
 )]
 fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     let last = (BINS - 1) as f64;
@@ -160,7 +161,10 @@ fn normalize(histogram: &mut [f64; PER_SCALE]) {
 }
 
 /// Describe every point at the given radii in millimeters, one block per scale in input order; `sign` is 1 for the stored normal side and -1 for the opposite.
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "normalized histogram bins narrow from f64 to f32"
+)]
 pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<Descriptor> {
     let mut out = vec![[0f32; DESCRIPTOR_LEN]; cloud.points.len()];
     for (scale, radius) in radii.into_iter().enumerate() {

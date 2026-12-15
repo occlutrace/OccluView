@@ -4,6 +4,7 @@ use glam::{DMat3, DQuat};
 
 const HORN_SWEEPS: usize = 24;
 
+/// Unit quaternion aligning centered moving points to fixed from their cross-covariance.
 pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     let entries = covariance.to_cols_array_2d();
     let (sxx, sxy, sxz) = (entries[0][0], entries[1][0], entries[2][0]);

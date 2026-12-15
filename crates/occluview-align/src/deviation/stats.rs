@@ -43,7 +43,10 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
         };
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "measured count fits f64 exactly"
+    )]
     let count = values.len() as f64;
     let inside = values
         .iter()
@@ -64,7 +67,8 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
     #[allow(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
-        clippy::cast_sign_loss
+        clippy::cast_sign_loss,
+        reason = "count is at most the measured vertex count and the rank is positive"
     )]
     let p95_index = (count * 0.95).ceil() as usize;
 
@@ -72,7 +76,10 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
         measured,
         unmeasured,
         summary: Some(DeviationSummary {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "measured count fits f64 exactly"
+            )]
             within_tolerance: inside as f64 / count,
             mean_abs,
             rms,

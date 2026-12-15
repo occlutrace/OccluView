@@ -1,7 +1,7 @@
 //! Self-registration for the shell DLL and shell-association notification.
 //! `DllRegisterServer` writes handler CLSIDs and extension keys; `DllUnregisterServer` removes them.
 
-// FFI needs raw pointers and ABI casts; the matching lints are relaxed here.
+// FFI and COM registration relax raw-pointer, cast and documentation lints.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,

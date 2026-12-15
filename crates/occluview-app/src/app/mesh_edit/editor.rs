@@ -277,7 +277,7 @@ impl SceneContext<'_> {
     }
 
     /// Set the status line to the visible selected face count, or faces across layers.
-    pub(super) fn update_visible_selection_status(&mut self) {
+    fn update_visible_selection_status(&mut self) {
         self.scene_ui.status_message = self.document.scene.as_ref().map(|scene| {
             let faces = self.document.edit_mode.visible_selected_face_count(scene);
             let layers = self.document.edit_mode.visible_selected_layer_count(scene);

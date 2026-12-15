@@ -16,6 +16,7 @@ use crate::ui::theme::ThemeTokens;
 /// Distance outside an edge band that keeps the split-edge target active
 /// after the pointer leaves the band.
 const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
+
 const MAX_DRAG_LABEL_CHARS: usize = 64;
 
 impl OccluViewApp {
@@ -236,6 +237,7 @@ impl OccluViewApp {
         accepted: bool,
     ) {
         const PAD: f32 = 8.0;
+
         const BADGE: f32 = 34.0;
         let tokens = ThemeTokens::from_painter(painter);
         let tint = color32_from_tint(payload.tint);

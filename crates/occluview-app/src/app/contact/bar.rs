@@ -511,10 +511,16 @@ fn paint_legend(
     response.on_hover_text(format!("{gap_label}\n{penetration_label}"));
     let ramp = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), LEGEND_HEIGHT));
     let painter = ui.painter();
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "The 96 legend steps and their indices fit f32 exactly."
+    )]
     let steps = LEGEND_STEPS as f32;
     for step in 0..LEGEND_STEPS {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "The 96 legend steps and their indices fit f32 exactly."
+        )]
         let fraction = step as f32 / steps;
         let signed = f64::from(fraction).mul_add(deepest - far, far);
         let [red, green, blue, alpha] = scale.color_at(signed);

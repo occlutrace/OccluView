@@ -1,6 +1,7 @@
 use super::DVec3;
 
 type GridCell = (i32, i32, i32);
+
 pub(super) type CellSpan = (GridCell, GridCell);
 
 /// Maximum triangle-to-cell references in the ray index; excess spans spill.
@@ -41,7 +42,7 @@ fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
 }
 
 pub(super) struct TriBuckets {
-    /// Cell edge length in millimetres; must be positive, else every span spills.
+    /// Cell edge length in millimeters; must be positive, else every span spills.
     pub(super) cell_size_mm: f64,
     pub(super) origin_mm: DVec3,
     pub(super) min_cell: GridCell,

@@ -2,9 +2,13 @@
 //! The panel and pointer readout UI live in `crate::app::contact`.
 
 mod packing;
+
 mod readout;
+
 mod selection;
+
 pub(crate) mod state;
+
 pub(crate) mod worker;
 
 pub(crate) use packing::{contact_field_width, CONTACT_FIELD_TEXTURE_WIDTH};

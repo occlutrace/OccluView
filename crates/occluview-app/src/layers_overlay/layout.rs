@@ -32,15 +32,20 @@ const LAYER_ROW_CONTROL_WIDTH_PX: f32 = LAYER_ROW_EYE_WIDTH_PX
 /// Fixed chrome: frame margins, heading and footer. Rows get the remaining height.
 pub(super) const LAYER_OVERLAY_CHROME_HEIGHT_PX: f32 =
     16.0 + LAYER_OVERLAY_HEADER_HEIGHT_PX + LAYER_SCENE_FOOTER_HEIGHT_PX;
+
 /// Inset of the panel from the viewport's top-left corner.
 pub(crate) const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
+
 /// Space kept clear at the bottom for the scale bar and status pill.
 pub(crate) const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 82.0;
 
 /// Full height for `layer_count` rows without scrolling; an empty scene reserves
 /// one row. Viewport-independent.
 pub(crate) fn layer_overlay_desired_height(layer_count: usize) -> f32 {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "The layer count is a small UI value; layout height tolerates rounding."
+    )]
     let rows = layer_count.max(1) as f32;
     LAYER_OVERLAY_CHROME_HEIGHT_PX + LAYER_ROW_HEIGHT_PX * rows
 }

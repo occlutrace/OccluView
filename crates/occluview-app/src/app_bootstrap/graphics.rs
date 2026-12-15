@@ -1,14 +1,19 @@
-use super::{load_window_icon, MAX_RENDER_TEXTURE_DIMENSION};
+use std::sync::Arc;
+
 use anyhow::Result;
 use eframe::egui;
 use eframe::egui_wgpu::wgpu;
-use std::sync::Arc;
 
-pub(super) const LIVE_MSAA_SAMPLE_COUNT: u16 = 4;
+use super::{load_window_icon, MAX_RENDER_TEXTURE_DIMENSION};
+
+const LIVE_MSAA_SAMPLE_COUNT: u16 = 4;
+
 pub(super) const LIVE_SAFE_SAMPLE_COUNT: u16 = 1;
+
 /// Depth/stencil format the live-pass pipelines declare, shared with the render crate.
 pub(super) const LIVE_DEPTH_FORMAT: wgpu::TextureFormat = occluview_render::live_depth_format();
-pub(super) const LIVE_SURFACE_FORMATS: [wgpu::TextureFormat; 4] = [
+
+const LIVE_SURFACE_FORMATS: [wgpu::TextureFormat; 4] = [
     wgpu::TextureFormat::Rgba8Unorm,
     wgpu::TextureFormat::Bgra8Unorm,
     wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -61,7 +66,7 @@ pub(super) fn native_options(preflight: &GraphicsPreflight) -> eframe::NativeOpt
     }
 }
 
-pub(super) fn native_graphics_profile() -> (wgpu::InstanceDescriptor, wgpu::PowerPreference) {
+fn native_graphics_profile() -> (wgpu::InstanceDescriptor, wgpu::PowerPreference) {
     let eframe::egui_wgpu::WgpuSetup::CreateNew(create_new) =
         eframe::egui_wgpu::WgpuSetup::without_display_handle()
     else {
@@ -71,7 +76,7 @@ pub(super) fn native_graphics_profile() -> (wgpu::InstanceDescriptor, wgpu::Powe
 }
 
 /// Best adapter that can present to the desktop surface, ranked by power preference.
-pub(super) fn select_native_adapter(
+fn select_native_adapter(
     adapters: &[wgpu::Adapter],
     surface: Option<&wgpu::Surface<'_>>,
     power_preference: wgpu::PowerPreference,
@@ -127,7 +132,7 @@ pub(super) fn select_native_adapter(
 }
 
 /// Whether the adapter can build the live targets in this surface's formats.
-pub(super) fn adapter_supports_live_sample_count(
+fn adapter_supports_live_sample_count(
     adapter: &wgpu::Adapter,
     surface: Option<&wgpu::Surface<'_>>,
     sample_count: u16,
@@ -226,7 +231,7 @@ impl AdapterIdentity {
     }
 }
 
-pub(super) fn adapter_supports_preflight_msaa_4(adapter: &wgpu::Adapter) -> bool {
+fn adapter_supports_preflight_msaa_4(adapter: &wgpu::Adapter) -> bool {
     format_supports_live_render(
         adapter.get_texture_format_features(LIVE_DEPTH_FORMAT),
         LIVE_MSAA_SAMPLE_COUNT,
@@ -249,7 +254,7 @@ pub(super) fn select_live_sample_count(selected_adapter_supports_msaa_4: bool) -
 }
 
 /// Environment switch for live multisampling: `1` single-sample, `4` multisampled.
-pub(super) const LIVE_MSAA_ENV: &str = "OCCLUVIEW_LIVE_MSAA";
+const LIVE_MSAA_ENV: &str = "OCCLUVIEW_LIVE_MSAA";
 
 pub(super) fn live_msaa_override(value: Option<&str>) -> Option<u16> {
     match value.map(str::trim) {
@@ -468,9 +473,7 @@ pub(super) fn device_limits_for_backend(
     .or_worse_values_from(supported)
 }
 
-pub(super) fn device_descriptor_for_adapter(
-    adapter: &wgpu::Adapter,
-) -> wgpu::DeviceDescriptor<'static> {
+fn device_descriptor_for_adapter(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     let info = adapter.get_info();
     let supported = adapter.limits();
     let required_limits = device_limits_for_backend(info.backend, &supported);
@@ -505,7 +508,7 @@ pub(super) fn root_viewport_builder() -> egui::ViewportBuilder {
     }
 }
 
-pub(super) fn graphics_diagnostics_report() -> String {
+fn graphics_diagnostics_report() -> String {
     use std::fmt::Write as _;
 
     let (descriptor, power_preference) = native_graphics_profile();
@@ -604,7 +607,7 @@ pub(super) fn graphics_diagnostics_details(validation: Result<()>) -> String {
     }
 }
 
-pub(super) fn environment_state(name: &str) -> &'static str {
+fn environment_state(name: &str) -> &'static str {
     if std::env::var_os(name).is_some() {
         "set"
     } else {

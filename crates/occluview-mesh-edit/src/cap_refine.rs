@@ -17,8 +17,8 @@ const MAX_GENERATED_PER_RIM: usize = 32;
 
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 /// `Plane` uses the rim plane; `Space` uses 3D.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum CapDomain {
     Plane,
     Space,

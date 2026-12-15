@@ -4,7 +4,10 @@ use glam::DVec3;
 
 use super::{GeometryControl, GeometryStop};
 
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "finite spans floor into a positive i64 count and saturate for extreme values"
+)]
 pub(super) fn grid_dims(extent: DVec3, cell: f64) -> [i64; 3] {
     let mut dims = [1i64; 3];
     for (dim, raw) in dims.iter_mut().zip(extent.to_array()) {

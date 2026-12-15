@@ -8,16 +8,25 @@ use crate::cut::cut_geometry::snap_to_contour;
 use crate::{cut::probe_section, ui::theme};
 
 const MAX_IMAGE_SIDE_PX: f32 = 300.0;
+
 const IMAGE_SIDE_VIEWPORT_FRACTION: f32 = 0.40;
+
 const MIN_IMAGE_SIDE_PX: f32 = 170.0;
+
 const CHROME_GAP_PX: f32 = 8.0;
+
 const PANEL_PAD_PX: f32 = 6.0;
+
 const PANEL_HEADER_PX: f32 = 22.0;
+
 const PANEL_FOOTER_PX: f32 = 15.0;
+
 const PANEL_MARGIN_PX: f32 = 14.0;
+
 const PANEL_BOTTOM_GAP_PX: f32 = 16.0;
 
 const SECTION_LINE_PX: f32 = 1.5;
+
 const SNAP_RADIUS_PX: f32 = 8.0;
 
 /// Whether the panel draws contours or the shaded slice.
@@ -129,7 +138,10 @@ fn section_image_rect(panel_rect: egui::Rect) -> egui::Rect {
 
 /// Draw the Section panel and handle its frame of pointer input.
 #[cfg(test)]
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Panel entry takes UI, viewport, camera, ruler, render config, and locale."
+)]
 pub(crate) fn show_section_panel<F>(
     ui: &mut egui::Ui,
     viewport_rect: egui::Rect,
@@ -153,7 +165,10 @@ where
 }
 
 /// Draw the panel using the viewport's in-plane orientation.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Panel entry takes UI, viewport, camera, basis, ruler, render config, and locale."
+)]
 pub(crate) fn show_section_panel_with_basis<F>(
     ui: &mut egui::Ui,
     viewport_rect: egui::Rect,

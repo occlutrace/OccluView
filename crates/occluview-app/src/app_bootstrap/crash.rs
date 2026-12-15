@@ -1,4 +1,3 @@
-use crate::desktop::app_paths;
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -6,12 +5,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
+use crate::desktop::app_paths;
+
 pub(super) const CRASH_LOG_CAPACITY: usize = 50;
+
 /// Startup boundaries kept in `startup-journal.log` (metadata only, no paths).
 const STARTUP_JOURNAL_CAPACITY: usize = 64;
+
 /// Journal size above which it is trimmed to the last `STARTUP_JOURNAL_CAPACITY` lines.
 const STARTUP_JOURNAL_MAX_BYTES: u64 = 64 * 1024;
+
 const STARTUP_JOURNAL_FILE: &str = "startup-journal.log";
+
 const SCENE_LOAD_LOG_ENV: &str = "OCCLUVIEW_SCENE_LOAD_LOG";
 
 /// Write a report with `create_new`, so a failure cannot overwrite an earlier report.

@@ -1,4 +1,5 @@
 //! Bridge Split worker: one mailbox per worker and one shared scheduler in production.
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 #[cfg(not(test))]
@@ -34,7 +35,9 @@ pub(super) struct BridgeSplitJobOutput {
 }
 
 type BridgeSplitJobResult = Result<CoreBridgeSplitResult, BridgeSplitToolError>;
+
 type BridgeSplitComputeFn = dyn Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync;
+
 type BridgeSplitWarmFn = dyn Fn(Arc<Mesh>) -> Result<(), BridgeSplitToolError> + Send + Sync;
 
 pub(super) struct BridgeSplitWarmFailure {

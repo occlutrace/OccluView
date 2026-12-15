@@ -54,7 +54,8 @@ pub(super) fn resolve_material_texture(
     let tex_idx = base_color_tex
         .get("index")
         .and_then(serde_json::Value::as_u64)
-        .ok_or_else(|| malformed("baseColorTexture has no index"))? as usize;
+        .ok_or_else(|| malformed("baseColorTexture has no index"))?;
+    let tex_idx = usize::try_from(tex_idx).map_err(|_| malformed("texture index out of range"))?;
     let texture = doc
         .textures
         .get(tex_idx)

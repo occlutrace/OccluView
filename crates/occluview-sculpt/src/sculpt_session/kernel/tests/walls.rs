@@ -1,5 +1,5 @@
-use super::super::*;
 use super::fixtures::*;
+use crate::sculpt_session::kernel::*;
 
 #[test]
 fn smooth_brings_a_post_wall_down_instead_of_leaving_a_well() {

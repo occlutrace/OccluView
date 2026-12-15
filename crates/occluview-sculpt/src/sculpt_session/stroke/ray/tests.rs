@@ -1,4 +1,4 @@
-use super::super::tests::flat_grid;
+use crate::sculpt_session::stroke::tests::flat_grid;
 
 use super::*;
 

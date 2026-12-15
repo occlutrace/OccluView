@@ -1,14 +1,16 @@
 //! Persisted viewer preferences: schema, defaults, legacy migration, loading, and atomic save.
 
-use anyhow::{Context as _, Result};
-use eframe::egui;
-use serde::{Deserialize, Serialize};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use anyhow::{Context as _, Result};
+use eframe::egui;
+use serde::{Deserialize, Serialize};
+
 const SETTINGS_FILE: &str = "settings.json";
-pub(crate) const SETTINGS_RETRY_DELAY: Duration = Duration::from_secs(5);
+
+const SETTINGS_RETRY_DELAY: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum ViewportBackground {
@@ -114,7 +116,10 @@ impl ScrollBehavior {
 
 pub(crate) const RECENT_FILES_LIMIT: usize = 8;
 
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each field is an independent persisted preference."
+)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Settings {
@@ -203,6 +208,7 @@ where
 }
 
 const LEGACY_SCULPT_SIZE_DEFAULT: f32 = 40.0;
+
 const LEGACY_SCULPT_INTENSITY_DEFAULT: f32 = 50.0;
 
 impl Default for Settings {
@@ -247,8 +253,10 @@ impl Settings {
         self.ui_scale.clamp(0.85, 1.5)
     }
 
-    // Exact equality: a tolerance could overwrite a saved preference.
-    #[allow(clippy::float_cmp)]
+    #[allow(
+        clippy::float_cmp,
+        reason = "A tolerance could overwrite a saved preference."
+    )]
     fn migrate_legacy_sculpt_preferences(
         &mut self,
         has_explicit_radii: bool,
@@ -289,6 +297,7 @@ impl Settings {
         settings.migrate_legacy_sculpt_preferences(has_explicit_radii, has_explicit_strengths);
         Ok(settings)
     }
+
     fn path() -> Option<PathBuf> {
         crate::desktop::app_paths::app_state_dir().map(|dir| dir.join(SETTINGS_FILE))
     }

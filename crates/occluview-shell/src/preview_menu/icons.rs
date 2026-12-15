@@ -1,6 +1,6 @@
 //! CPU rasterizer for the Explorer preview context-menu icons: white straight-alpha masks.
 
-// Casts and short math names are intentional.
+// Casts and short math names are intentional for normalized icon rasterization.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,

@@ -12,6 +12,7 @@ use super::information_dialog::InformationDialog;
 use super::SceneContext;
 
 const HELP_ROW_HEIGHT: f32 = 22.0;
+
 const HELP_GESTURE_WIDTH: f32 = 172.0;
 
 enum HelpAction {

@@ -1,7 +1,15 @@
 //! Manual GPU acceptance render over a real scan pair. Ignored by default; set
 //! `OCCLUVIEW_CONTACT_FIXTURES` to an `upper`/`lower` pair and run with `--ignored`.
 
-#![allow(clippy::expect_used, clippy::panic)]
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "Manual acceptance setup asserts its fixture preconditions."
+)]
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 
 use glam::Vec3;
 use occluview_align::{CancelFlag, Soup};
@@ -15,9 +23,6 @@ use occluview_render::{
     AdapterPolicy, ContactFieldTexels, ContactPaintSource, GpuCamera, GpuMeshUniform, Offscreen,
     PreparedScene, PreparedSceneSource, RenderDeadline, RenderError, ViewportSpec,
 };
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
 
 const FIELD_TEXTURE_WIDTH: u32 = 1024;
 
@@ -345,7 +350,10 @@ fn a_pair_that_cannot_meet_paints_nothing() {
     let (mut antagonist_positions, antagonist_indices) = layer_soup(&lower_entry.mesh);
     // Shift past the diagonal plus 5 mm, so nothing is in the search radius.
     let extent = pair_diagonal_mm(&subject_positions, &antagonist_positions);
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "The scene diagonal fits well inside the f32 range."
+    )]
     let shift = (extent + 5.0) as f32;
     for value in antagonist_positions.iter_mut().step_by(3) {
         *value += shift;

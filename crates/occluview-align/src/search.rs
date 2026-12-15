@@ -23,7 +23,8 @@ const CHECK_BLOCK: usize = 4_096;
 
 const SIZE_CONFLICT: f64 = 0.01;
 
-/// Search for reviewable finite corrections. `top_k` clamps to 1..=5 and oversized inputs return one first-seed candidate with `Completion::ResourceLimit`.
+/// Search for reviewable finite corrections. `top_k` clamps to 1..=5 and oversized
+/// inputs return one first-seed candidate with `Completion::ResourceLimit`.
 /// # Errors
 /// Returns the field and index of the first non-finite scalar. A canceled validation does not run the search.
 pub fn search_alignment(

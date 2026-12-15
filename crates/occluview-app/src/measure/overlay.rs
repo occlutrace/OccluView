@@ -282,7 +282,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         );
     }
 
-    /// The angle mark where `ruler` meets its base. Returns where the value was labelled.
+    /// The angle mark where `ruler` meets its base. Returns where the value was labeled.
     fn angle_at_end(
         &self,
         ruler: &RulerSegment,

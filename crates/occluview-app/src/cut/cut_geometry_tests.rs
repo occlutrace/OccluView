@@ -1,8 +1,10 @@
 //! Unit tests for the cut-disc geometry helpers.
 
 #![allow(clippy::float_cmp, clippy::expect_used)]
-use super::*;
+
 use eframe::egui::pos2;
+
+use super::*;
 
 fn probe_input(center: Pos2, pointer: Pos2, radius_px: f32, ctrl: bool) -> CutFrameInput {
     CutFrameInput {

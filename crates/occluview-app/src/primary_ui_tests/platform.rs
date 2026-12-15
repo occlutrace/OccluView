@@ -1,8 +1,10 @@
 #![allow(clippy::expect_used)]
 
-use super::*;
-use roxmltree::{Document, Node};
 use std::collections::BTreeSet;
+
+use roxmltree::{Document, Node};
+
+use super::*;
 
 const MACOS_CONTENT_TYPES: [(&str, &str); 5] = [
     ("stl", "public.standard-tesselated-geometry-format"),

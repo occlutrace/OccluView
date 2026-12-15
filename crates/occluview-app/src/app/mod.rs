@@ -10,9 +10,6 @@ use std::sync::Arc;
 #[cfg(test)]
 use std::time::Instant;
 
-use eframe::egui;
-use occluview_core::Scene;
-
 use super::cut::cut_tool::CutTool;
 use super::layer_actions::LayerContextAction;
 #[cfg(test)]

@@ -1,5 +1,5 @@
-use super::super::*;
 use super::fixtures::*;
+use crate::sculpt_session::kernel::*;
 
 #[test]
 fn flip_uses_group_ids_then_journals_raw_vertices() {

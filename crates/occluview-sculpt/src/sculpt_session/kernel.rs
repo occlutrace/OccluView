@@ -181,7 +181,10 @@ impl SculptSession {
     }
 
     /// Flood the footprint from the seed through faces whose normal dot the carried normal exceeds `SHEET_MIN_NORMAL_DOT`.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the footprint flood, seed setup and candidate emit share one borrow"
+    )]
     fn build_region(
         &mut self,
         seed_triangle: u32,

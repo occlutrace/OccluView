@@ -112,7 +112,7 @@ impl SculptSession {
         Some(self.restore_inner(indices, positions))
     }
 
-    /// Replay (`redo`) or invert one stroke; `None` on a stale revision or mismatch.
+    /// Replay (`redo`) or invert one stroke; `None` on malformed history, a stale revision or a journal mismatch.
     pub fn restore_topo(
         &mut self,
         indices: &[u32],

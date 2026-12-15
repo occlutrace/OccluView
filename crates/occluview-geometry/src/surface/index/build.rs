@@ -25,7 +25,10 @@ fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
 
 impl SurfaceIndex {
     /// Build the index from `soup` under `affine`; `None` when no kept facet remains.
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "triangle and corner counts are small relative to f64 precision"
+    )]
     #[expect(
         clippy::too_many_lines,
         reason = "one ordered topology and allocation transaction"

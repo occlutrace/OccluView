@@ -141,7 +141,10 @@ impl ReadScan {
 /// One probe for every `stride`-th cloud point, carrying its anchor and `stride` times its area.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "stride is bounded by the cloud point count"
+    )]
     let scale = stride as f64;
     cloud
         .points

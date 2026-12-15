@@ -1,4 +1,5 @@
 #![allow(clippy::float_cmp, clippy::expect_used)]
+
 use super::*;
 use crate::cut::cut_manipulator::SurfaceSample;
 use crate::cut::cut_ruler::{SectionDisplay, SliceCam, SliceMeasureMode};

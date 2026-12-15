@@ -1,17 +1,19 @@
 //! Cut View overlay, pointer arbitration shared by the disc tools, and the shared section-plane lookup.
 
+use std::sync::Arc;
+
 use eframe::egui;
+use glam::Vec3;
+use occluview_core::Scene;
+use occluview_mesh_edit::scene::SceneSection;
 
 use super::disc_frame::{contour_tint, triangle_world_normal, world_arch_frame};
-use super::{pick_scene_hit, CutTool, Scene, SceneContext};
+use super::{pick_scene_hit, CutTool, SceneContext};
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::cut_overlay;
 use crate::cut::section_view::SectionMainView;
 use crate::measure::format;
 use crate::measure::tool::{ThicknessProbe, ThicknessReading};
-use glam::Vec3;
-use occluview_mesh_edit::scene::SceneSection;
-use std::sync::Arc;
 
 /// Sample the follow disc's surface: hit point, world normal, and arch frame.
 fn surface_sample(

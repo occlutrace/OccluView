@@ -1,7 +1,8 @@
 //! Pre-edit surface for a live remesh edit; a fixed-capacity face patch.
 
-use super::*;
 use occluview_geometry::closest_point_on_triangle;
+
+use super::*;
 
 pub(in crate::sculpt_session::kernel) struct LocalSurface {
     faces: [(u32, [DVec3; 3]); Self::CAPACITY],

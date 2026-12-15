@@ -499,6 +499,7 @@ align-pair-swap = Inverser
 align-pair-swap-hint = Ajuster dans l’autre sens — les flèches suivent
 
 align-brush-title = Pinceau
+align-brush-close = Fermer le pinceau — les marques sont conservées
 align-brush-mesh-selection = Sélection du maillage
 align-brush-moving = Mobile
 align-brush-fixed = Fixe

@@ -29,7 +29,7 @@ fn marked(markings: &Markings, side: AlignSide, vertices: usize, vertex: usize) 
         .is_some_and(|slot| slot == EXCLUDED)
 }
 
-/// A flat grid of vertices 1 mm apart, centred on the origin.
+/// A flat grid of vertices 1 mm apart, centered on the origin.
 fn grid(side_vertices: usize) -> Vec<f32> {
     let mut positions = Vec::with_capacity(side_vertices * side_vertices * 3);
     #[allow(clippy::cast_precision_loss)]

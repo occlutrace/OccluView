@@ -120,7 +120,10 @@ fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatE
 }
 
 fn available_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
-    let declared_end = STL_FIRST_TRIANGLE_OFFSET + declared_count * STL_TRIANGLE_SIZE;
+    let declared_end = declared_count
+        .checked_mul(STL_TRIANGLE_SIZE)
+        .and_then(|payload| payload.checked_add(STL_FIRST_TRIANGLE_OFFSET))
+        .unwrap_or(usize::MAX);
     if bytes.len() > declared_end {
         return Err(FormatError::Malformed {
             format: "STL (binary)",

@@ -1,5 +1,5 @@
-use super::super::*;
 use super::fixtures::*;
+use crate::sculpt_session::kernel::*;
 use crate::sculpt_session::PathSample;
 
 #[test]

@@ -3,11 +3,13 @@
 //! component, each taking the next layer tint. The unmarked remainder stays
 //! in the source layer.
 
-use super::super::LayerContextAction;
-use super::selection_ops::run_face_edit;
+use std::collections::BTreeMap;
+
 use occluview_core::{CoreError, Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::FaceSelection;
-use std::collections::BTreeMap;
+
+use super::super::LayerContextAction;
+use super::selection_ops::run_face_edit;
 
 /// Maximum number of components one Separate may extract; a larger count is
 /// refused.

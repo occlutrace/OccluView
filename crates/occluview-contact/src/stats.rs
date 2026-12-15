@@ -18,9 +18,11 @@ pub struct ContactStats {
     pub contacts: u32,
     /// Deepest normal-projected penetration, in millimeters.
     pub deepest_mm: f64,
-    /// Touching area below the mean vertex X, in square millimeters.
+    /// Touching area of triangles whose centroid X lies below the mean finite vertex X,
+    /// in square millimeters.
     pub minus_x_area_mm2: f64,
-    /// Touching area at or above the mean vertex X, in square millimeters.
+    /// Touching area of triangles whose centroid X lies at or above the mean finite
+    /// vertex X, in square millimeters.
     pub plus_x_area_mm2: f64,
 }
 
@@ -127,7 +129,10 @@ fn deepest_penetration(values: &[f32]) -> f64 {
     deepest
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "vertex counts are small relative to f64 precision"
+)]
 fn to_f64(value: usize) -> f64 {
     value as f64
 }

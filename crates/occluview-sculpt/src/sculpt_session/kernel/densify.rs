@@ -67,7 +67,10 @@ impl SculptSession {
         plan
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the split needs the face corners, split slot, edge pair and new vertex"
+    )]
     fn split_corners(
         before: [u32; 3],
         slot: usize,
@@ -93,7 +96,10 @@ impl SculptSession {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one split rewires its faces, journal, groups and fresh triangle list"
+    )]
     fn rewire_edge_split(
         &mut self,
         plan: &[EdgeSplitFace],
@@ -250,7 +256,10 @@ impl SculptSession {
     }
 
     /// Split or weld edge (a, b) at its midpoint, returning the new or reused group.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one edge split carries the journal, snap index, groups and output lists"
+    )]
     fn split_welded_edge(
         &mut self,
         journal: &mut TopoJournal,
@@ -368,7 +377,10 @@ impl SculptSession {
     }
 
     /// Split footprint edges past the policy threshold, longest first, within budget.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the split sweeps, budgets, journals and publishes one footprint pass"
+    )]
     pub(super) fn split_footprint_edges(
         &mut self,
         dab: &Dab,

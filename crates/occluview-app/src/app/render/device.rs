@@ -13,6 +13,7 @@ use crate::app::SceneContext;
 use crate::i18n::message_id;
 
 const OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
+
 /// Wait before retrying the offscreen path after a readback timeout.
 pub(super) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
 

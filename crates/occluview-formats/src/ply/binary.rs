@@ -1,9 +1,9 @@
 //! PLY binary reader for little- and big-endian files; unknown elements are refused.
-// Scalars narrow into f32 fields; colors clamp to 0..=255; list counts and indices are range-checked.
 #![expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::cast_precision_loss
+    clippy::cast_precision_loss,
+    reason = "scalars narrow to f32, colors clamp to 0..=255, and list counts and indices are range-checked"
 )]
 
 use glam::Vec3;
@@ -50,15 +50,22 @@ impl<'a> Cursor<'a> {
     }
 
     fn take(&mut self, n: usize) -> Result<&'a [u8], FormatError> {
-        if self.pos + n > self.bytes.len() {
+        let Some(end) = self.pos.checked_add(n) else {
             return Err(FormatError::Truncated {
                 format: "PLY (binary)",
-                expected: self.pos + n,
+                expected: self.pos.saturating_add(n),
+                got: self.bytes.len(),
+            });
+        };
+        if end > self.bytes.len() {
+            return Err(FormatError::Truncated {
+                format: "PLY (binary)",
+                expected: end,
                 got: self.bytes.len(),
             });
         }
-        let slice = &self.bytes[self.pos..self.pos + n];
-        self.pos += n;
+        let slice = &self.bytes[self.pos..end];
+        self.pos = end;
         Ok(slice)
     }
 
@@ -260,7 +267,10 @@ fn read_vertices(
 }
 
 // One routed value and its four destination arrays.
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one routed value and the four destination arrays it fills"
+)]
 fn route_value(
     v: ScalarValue,
     route: FieldPlan,

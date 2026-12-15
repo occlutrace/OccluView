@@ -1,5 +1,6 @@
-use crate::{ball_weight, cylinder_weight, TipStamp, CYLINDER_PLATEAU, KNIFE_CROSS_RADIUS_SHARE};
 use glam::DVec3;
+
+use crate::{ball_weight, cylinder_weight, TipStamp, CYLINDER_PLATEAU, KNIFE_CROSS_RADIUS_SHARE};
 
 /// Five-point Gauss-Legendre nodes on [-1, 1].
 const GAUSS_NODES: [f64; 5] = [
@@ -9,6 +10,7 @@ const GAUSS_NODES: [f64; 5] = [
     0.538_469_310_105_683,
     0.906_179_845_938_664,
 ];
+
 const GAUSS_WEIGHTS: [f64; 5] = [
     0.236_926_885_056_189,
     0.478_628_670_499_366,
@@ -17,7 +19,7 @@ const GAUSS_WEIGHTS: [f64; 5] = [
     0.236_926_885_056_189,
 ];
 
-/// Tip share integrated along the travel segment, in millimetres; `offset` runs from the segment start and `segment` sets the knife bearing.
+/// Tip share integrated along the travel segment, in millimeters; `offset` runs from the segment start and `segment` sets the knife bearing.
 pub fn segment_stamp_weight(tip: TipStamp, offset: DVec3, segment: DVec3, radius_mm: f64) -> f64 {
     let length = segment.length();
     if !(length > 1e-12) || !(radius_mm > 0.0) || !offset.is_finite() || !length.is_finite() {

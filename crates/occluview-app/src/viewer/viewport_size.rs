@@ -4,7 +4,9 @@ use eframe::egui;
 pub(crate) const DEFAULT_RENDER_EXTENT_PX: [u16; 2] = [768, 512];
 
 const MIN_RENDER_EXTENT_PX: u16 = 256;
+
 const MAX_RENDER_EXTENT_PX: u16 = 2560;
+
 /// Axis change that triggers a rerender; smaller changes are hysteresis.
 const RENDER_SIZE_UPDATE_THRESHOLD_PX: u16 = 32;
 

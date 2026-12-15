@@ -1,12 +1,4 @@
-use windows::core::{w, PCWSTR};
-use windows::Win32::System::Registry::{
-    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
-    REG_DWORD, REG_VALUE_TYPE,
-};
-
-const ERROR_SUCCESS: u32 = 0;
-
-const ERROR_FILE_NOT_FOUND: u32 = 2;
+use windows::core::w;
 
 const PREVIEW_LIGHT_BACKGROUND_SRGB: [f64; 4] = [0.80, 0.82, 0.84, 1.0];
 
@@ -50,49 +42,11 @@ fn preview_theme_from_apps_use_light_theme(apps_use_light_theme: Option<bool>) -
 }
 
 fn windows_apps_use_light_theme() -> Option<bool> {
-    let mut hkey = HKEY::default();
-    // SAFETY: `hkey` is a stack out-param and the literals are null-terminated.
-    let open = unsafe {
-        RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
-            None,
-            KEY_QUERY_VALUE,
-            &mut hkey,
-        )
-    };
-    if open.0 != ERROR_SUCCESS {
-        return None;
-    }
-    let value = query_registry_dword(hkey, w!("AppsUseLightTheme")).map(|value| value != 0);
-    // SAFETY: `hkey` was opened successfully above.
-    let _ = unsafe { RegCloseKey(hkey) };
-    value
-}
-
-fn query_registry_dword(hkey: HKEY, value_name: PCWSTR) -> Option<u32> {
-    let mut value_type = REG_VALUE_TYPE::default();
-    let mut bytes = [0_u8; 4];
-    let mut byte_len = bytes.len() as u32;
-    // SAFETY: `bytes` is four bytes and `value_name` is a live null-terminated string.
-    let query = unsafe {
-        RegQueryValueExW(
-            hkey,
-            value_name,
-            None,
-            Some(&mut value_type),
-            Some(bytes.as_mut_ptr()),
-            Some(&mut byte_len),
-        )
-    };
-    if query.0 == ERROR_FILE_NOT_FOUND {
-        return None;
-    }
-    if query.0 == ERROR_SUCCESS && value_type == REG_DWORD && byte_len >= 4 {
-        Some(u32::from_le_bytes(bytes))
-    } else {
-        None
-    }
+    crate::com::query_hkcu_dword(
+        w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+        w!("AppsUseLightTheme"),
+    )
+    .map(|value| value != 0)
 }
 
 #[cfg(test)]

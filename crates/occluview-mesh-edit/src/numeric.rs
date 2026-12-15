@@ -24,7 +24,10 @@ pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
 }
 
 /// Narrow a finite `f64` to `f32`; magnitudes above `f32::MAX` become infinity.
-#[expect(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite f64 narrowed to f32 storage"
+)]
 pub(crate) fn finite_f64_to_f32(value: f64) -> f32 {
     debug_assert!(value.is_finite());
     value as f32

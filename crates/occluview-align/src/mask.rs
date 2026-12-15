@@ -25,7 +25,9 @@ pub struct MaskEdit {
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
-/// Applies one dab in the posed frame, appends changed indices to `touched` in ascending order, and returns their count; invalid inputs and unchanged vertices are skipped.
+/// Applies one dab in the posed frame, appends changed indices to `touched` in ascending
+/// order, and returns their count; vertices at exactly `radius_mm` are included. Invalid
+/// inputs and unchanged vertices are skipped.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

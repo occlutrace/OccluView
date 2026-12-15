@@ -1,12 +1,14 @@
 //! Bounded decoding for embedded PNG and JPEG textures.
 
-use crate::error::FormatError;
-use image::GenericImageView;
-use occluview_core::MeshTexture;
 use std::io::Cursor;
 
+use image::GenericImageView;
+use occluview_core::MeshTexture;
+
+use crate::error::FormatError;
+
 /// Largest accepted image edge, in pixels.
-pub(crate) const MAX_TEXTURE_DIMENSION_PX: u32 = 8_192;
+const MAX_TEXTURE_DIMENSION_PX: u32 = 8_192;
 /// Maximum decoded RGBA bytes for one image.
 pub(crate) const MAX_TEXTURE_RGBA_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -55,7 +57,7 @@ fn accepted_embedded_raster_format(
     }
 }
 
-pub(crate) fn validate_texture_dimensions(
+fn validate_texture_dimensions(
     width: u32,
     height: u32,
     format: &'static str,

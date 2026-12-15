@@ -8,7 +8,8 @@ use super::principal_axis;
 use super::{next_mesh_geometry_id, Mesh, Vertex};
 
 impl Mesh {
-    /// Rebuild from new geometry with authored normals kept and fresh ids; keeps the name and texture.
+    /// Rebuild from new geometry with authored normals kept and fresh ids; keeps the name,
+    /// the UV flag, and the texture when UVs are present.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty() {
@@ -58,7 +59,8 @@ impl Mesh {
         })
     }
 
-    /// Copy with new positions and normals without recomputing caches; bounds and picking tree start cold.
+    /// Copy with new positions and normals without recomputing caches; keeps the cached
+    /// principal frame, while bounds and picking tree start cold.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

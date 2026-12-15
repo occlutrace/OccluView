@@ -1,3 +1,12 @@
+use std::sync::Arc;
+
+use glam::{Affine3A, DAffine3, DMat3, DVec3, Vec3};
+use occluview_core::{CoreError, Mesh};
+use thiserror::Error;
+
+use crate::core_adapter::{
+    mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_named_preserving_texture,
+};
 #[cfg(feature = "robust-csg")]
 use crate::robust::PreparedRobustSolid;
 use crate::{
@@ -5,21 +14,16 @@ use crate::{
     validate_bridge_split_part, validate_bridge_split_request, BridgeSplitError, BridgeSplitReport,
     BridgeSplitRequest, MeshEditBuffers, MeshEditOptions, RepairOptions, RepairReport,
 };
-use glam::{Affine3A, DAffine3, DMat3, DVec3, Vec3};
-use std::sync::Arc;
-use thiserror::Error;
-
-use crate::core_adapter::{
-    mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_named_preserving_texture,
-};
-use occluview_core::{CoreError, Mesh};
 
 #[cfg(feature = "robust-csg")]
 mod robust;
 
 const MAX_AUTOMATIC_IMPORT_RIM_EDGES: usize = 32;
+
 const MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM: f32 = 2.0;
+
 const MIN_RESTORED_GAP_RELATIVE_TOLERANCE: f64 = 1.0e-3;
+
 const MAX_RESTORED_GAP_RELATIVE_TOLERANCE: f64 = 1.0e-2;
 
 /// Two local-space meshes produced by one world-space separator disc.
@@ -539,7 +543,10 @@ fn validate_restored_gap(
 }
 
 #[cfg(feature = "robust-csg")]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the disc filter carries the mesh, transform, disc plane, radius, fold and initial value"
+)]
 fn projected_world_extreme_in_disc(
     mesh: &MeshEditBuffers,
     transform: DAffine3,

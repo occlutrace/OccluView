@@ -1,13 +1,15 @@
 //! Stateless geometry for the cut disc: orientation, normal smoothing, radius scaling, hit-testing and drags.
 
+use eframe::egui::Pos2;
+use glam::{Quat, Vec2, Vec3};
+
 use crate::cut::cut_manipulator::{
     ArchFrame, CutCursor, CutFrameInput, DiscDrag, DiscPose, CENTER_GRAB_RADIUS_PX,
     MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM, RADIUS_WHEEL_STEP, RIM_GRAB_RADIUS_PX,
 };
-use eframe::egui::Pos2;
-use glam::{Quat, Vec2, Vec3};
 
 const FOLLOW_BLEND_START: f32 = 0.015;
+
 const FOLLOW_BLEND_END: f32 = 0.12;
 
 pub(crate) fn follow_plane_normal(
@@ -178,7 +180,10 @@ pub(crate) fn push_pull(
     center0 + normal * along
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Arcball rotation takes the drag endpoints, radius, and camera basis."
+)]
 pub(crate) fn arcball_rotation(
     center: Pos2,
     pointer0: Pos2,
@@ -210,7 +215,10 @@ pub(crate) fn arcball_rotation(
     Quat::from_rotation_arc(s0.normalize(), s1.normalize())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Sphere projection takes the pointer, radius, and camera basis."
+)]
 fn arcball_sphere_vec(
     center: Pos2,
     pointer: Pos2,

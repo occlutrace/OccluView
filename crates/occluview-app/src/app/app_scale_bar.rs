@@ -9,7 +9,10 @@ use crate::ui::theme::{viewport_ink, viewport_ink_halo};
 
 /// Draw the camera-scaled scale bar in the viewport's bottom-left corner.
 /// Draws nothing when the scale is invalid or the bar does not fit inside the margins.
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The scale bar takes its viewport, camera, unit, background, and locale."
+)]
 pub(super) fn paint_scale_bar(
     ui: &egui::Ui,
     image_rect: egui::Rect,

@@ -1,5 +1,6 @@
-use super::*;
 use std::path::PathBuf;
+
+use super::*;
 
 #[test]
 fn source_collector_ignores_generated_target_directories() {

@@ -102,7 +102,10 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
         .unwrap_or(0)
 }
 
-#[expect(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
+#[expect(
+    clippy::float_cmp,
+    reason = "exact equality intentionally detects on-plane vertices"
+)]
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {
         return from;

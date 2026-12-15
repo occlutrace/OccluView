@@ -18,7 +18,7 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 pub struct LayerSection {
     /// `Scene` mesh id of the layer these contours came from.
     pub layer_id: SceneMeshId,
-    /// Contours in world space, ordered by their first point.
+    /// Contours in world space, in the local section's first-point order.
     pub polylines: Vec<SectionPolyline>,
 }
 

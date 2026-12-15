@@ -500,6 +500,7 @@ align-pair-swap = Trocar
 align-pair-swap-hint = Ajustar ao contrário — as setas acompanham
 
 align-brush-title = Pincel
+align-brush-close = Fechar o pincel — as marcações são mantidas
 align-brush-mesh-selection = Seleção de malha
 align-brush-moving = Móvel
 align-brush-fixed = Fixo

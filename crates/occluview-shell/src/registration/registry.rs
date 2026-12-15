@@ -23,8 +23,11 @@ impl Drop for RegistryKey {
 
 // Missing keys and values are success on unregister paths.
 const ERROR_SUCCESS: u32 = 0;
+
 const ERROR_FILE_NOT_FOUND: u32 = 2;
+
 const ERROR_PATH_NOT_FOUND: u32 = 3;
+
 const MAX_STRING_VALUE_BYTES: u32 = 128 * 1024;
 
 pub(super) fn create_key(subkey: &HSTRING) -> windows::core::Result<RegistryKey> {

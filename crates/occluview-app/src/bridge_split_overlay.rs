@@ -1,5 +1,9 @@
 //! Compact Bridge Split controls and separator-disc overlay.
 
+use eframe::egui;
+use glam::Vec3;
+use occluview_core::Camera;
+
 use crate::app::workspace::id::SceneKey;
 use crate::bridge_split::{
     BridgeSplitMode, BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
@@ -7,15 +11,17 @@ use crate::bridge_split::{
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
 use crate::ui::theme;
 use crate::viewer::project_world_to_viewport;
-use eframe::egui;
-use glam::Vec3;
-use occluview_core::Camera;
 
 const PANEL_WIDTH: f32 = 224.0;
+
 const RIM_SEGMENTS: u16 = 72;
+
 const HALO: egui::Color32 = egui::Color32::from_rgba_premultiplied(245, 247, 249, 180);
+
 const READY: egui::Color32 = egui::Color32::from_rgb(38, 121, 92);
+
 const PENDING: egui::Color32 = egui::Color32::from_rgb(177, 116, 24);
+
 const FOLLOW: egui::Color32 = egui::Color32::from_rgb(49, 96, 165);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,7 +106,7 @@ pub(crate) fn show_panel(
             if response.changed() {
                 action = Some(BridgeSplitPanelAction::SetKerfMm(kerf));
             }
-            // The panel edits diameter; the session stores radius in millimetres.
+            // The panel edits diameter; the session stores radius in millimeters.
             let mut diameter_mm = state.disc_radius_mm * 2.0;
             let size_response = ui.add_enabled(
                 !matches!(state.mode, BridgeSplitMode::PlantedPending),

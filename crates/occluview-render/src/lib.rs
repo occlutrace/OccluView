@@ -3,13 +3,19 @@
 //! the crate forbids `unsafe`.
 
 #![forbid(unsafe_code)]
-// GPU sizes cross usize, u64 and u32 by nature.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    clippy::cast_sign_loss
+    clippy::cast_sign_loss,
+    reason = "GPU and viewport sizes cross usize, u64, u32 and f32"
 )]
-#![cfg_attr(test, allow(clippy::float_cmp))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::float_cmp,
+        reason = "render tests compare exact shader and geometry outputs"
+    )
+)]
 
 pub mod camera;
 pub mod clipping;

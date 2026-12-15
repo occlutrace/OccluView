@@ -10,9 +10,10 @@ use crate::{
 
 /// Normal and offset tolerances for "the same section".
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
+
 const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 
-/// Slice camera framing for mapping panel pixels to section millimetres.
+/// Slice camera framing for mapping panel pixels to section millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceCam {
     pub(crate) focus: Vec3,
@@ -95,7 +96,10 @@ impl SlicePlaneMap {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "World and panel coordinates are f32; f64 intermediates keep the mapping stable."
+    )]
     pub(crate) fn panel_to_world(&self, pos: egui::Pos2) -> Vec3 {
         let w = f64::from(self.image_rect.width().max(1.0));
         let h = f64::from(self.image_rect.height().max(1.0));
@@ -110,7 +114,10 @@ impl SlicePlaneMap {
         self.panel_to_world(pointer - drag_delta) - self.panel_to_world(pointer)
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "World and panel coordinates are f32; f64 intermediates keep the mapping stable."
+    )]
     pub(crate) fn world_to_panel(&self, world: Vec3) -> egui::Pos2 {
         let d = world - self.focus;
         let ndc_x = f64::from(self.right.dot(d)) / self.half_extent;
@@ -128,7 +135,11 @@ impl SlicePlaneMap {
     /// Zoom to cursor: the point under `cursor` keeps its pixel; `half_ratio < 1` magnifies.
     #[cfg(test)]
     #[must_use]
-    #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::too_many_arguments,
+        reason = "Cursor mapping takes focus, extent, cursor, ratio, and basis."
+    )]
     pub(crate) fn zoom_focus_at_cursor(
         focus: Vec3,
         half_extent: f32,
@@ -148,7 +159,11 @@ impl SlicePlaneMap {
     }
 
     #[must_use]
-    #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::too_many_arguments,
+        reason = "Cursor mapping takes focus, extent, cursor, ratio, and basis."
+    )]
     pub(crate) fn zoom_focus_at_cursor_with_basis(
         focus: Vec3,
         half_extent: f32,

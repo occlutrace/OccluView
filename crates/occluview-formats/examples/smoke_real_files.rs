@@ -1,16 +1,17 @@
 //! Parse each file named on the command line and print its mesh statistics.
 
-// This is a CLI: stdout and stderr are its output.
 #![allow(
     clippy::print_stdout,
     clippy::print_stderr,
     clippy::cast_precision_loss,
-    clippy::doc_markdown
+    clippy::doc_markdown,
+    reason = "the example CLI prints its report and formats byte counts as floats"
 )]
 
-use occluview_formats::dispatch::dispatch_by_extension;
 use std::path::Path;
 use std::process::ExitCode;
+
+use occluview_formats::dispatch::dispatch_by_extension;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

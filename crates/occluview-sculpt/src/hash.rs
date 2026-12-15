@@ -56,7 +56,9 @@ impl Hasher for FxHasher {
 }
 
 pub(crate) type FxBuildHasher = BuildHasherDefault<FxHasher>;
+
 pub(crate) type FxHashMap<K, V> = std::collections::HashMap<K, V, FxBuildHasher>;
+
 pub(crate) type FxHashSet<K> = std::collections::HashSet<K, FxBuildHasher>;
 
 #[cfg(test)]

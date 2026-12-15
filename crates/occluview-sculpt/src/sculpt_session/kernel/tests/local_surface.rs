@@ -1,5 +1,5 @@
-use super::super::remesh::LocalSurface;
-use super::super::*;
+use crate::sculpt_session::kernel::remesh::LocalSurface;
+use crate::sculpt_session::kernel::*;
 
 #[test]
 fn local_surface_accepts_a_flat_retriangulation_but_not_a_cut_across_a_ridge() {
@@ -43,7 +43,7 @@ fn local_surface_refuses_a_face_after_its_capacity_is_full() {
 
 #[test]
 fn local_surface_within_falls_back_when_the_hint_face_misses() {
-    use super::super::remesh::LocalSurface;
+    use crate::sculpt_session::kernel::remesh::LocalSurface;
     let mut patch = LocalSurface::new();
     assert!(patch.push(0, [DVec3::ZERO, DVec3::X, DVec3::Y]));
     assert!(patch.push(

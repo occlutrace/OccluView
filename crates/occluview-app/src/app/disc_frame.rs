@@ -13,7 +13,7 @@ use crate::cut::cut_overlay;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
 
 /// Wheel travel in screen pixels per disc-radius notch in Cut View and Bridge Split.
-pub(super) const DISC_WHEEL_PX_PER_NOTCH: f32 = 50.0;
+const DISC_WHEEL_PX_PER_NOTCH: f32 = 50.0;
 
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
 pub(super) fn contour_tint(scene: &Scene) -> impl Fn(SceneMeshId) -> egui::Color32 + '_ {

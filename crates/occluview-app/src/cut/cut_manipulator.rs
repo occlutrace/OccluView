@@ -1,19 +1,26 @@
 //! State machine for the interactive cut disc. [`CutFrameInput`] drives it and
 //! [`CutUpdate`] reports the result; geometry helpers live in [`crate::cut::cut_geometry`].
 
+use eframe::egui::Pos2;
+use glam::Vec3;
+
 use crate::cut::cut_geometry::{
     apply_drag, begin_drag, camera_keep_side, follow_plane_normal, hover_cursor, scale_radius,
     smooth_normal,
 };
-use eframe::egui::Pos2;
-use glam::Vec3;
 
 pub(crate) const DEFAULT_DISC_RADIUS_MM: f32 = 8.0;
+
 pub(crate) const MIN_DISC_RADIUS_MM: f32 = 2.0;
+
 pub(crate) const MAX_DISC_RADIUS_MM: f32 = 60.0;
+
 pub(crate) const RADIUS_WHEEL_STEP: f32 = 1.1;
-pub(crate) const NORMAL_SMOOTH_BLEND: f32 = 0.68;
+
+const NORMAL_SMOOTH_BLEND: f32 = 0.68;
+
 pub(crate) const CENTER_GRAB_RADIUS_PX: f32 = 14.0;
+
 pub(crate) const RIM_GRAB_RADIUS_PX: f32 = 11.0;
 
 /// Adjust the disc radius for a section-window zoom change.
@@ -80,7 +87,7 @@ pub(crate) enum DiscDrag {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum CutMode {
+enum CutMode {
     Off,
     /// Armed and following the cursor; `pose` is `None` when the cursor is off the mesh.
     Follow {
@@ -95,7 +102,10 @@ pub(crate) enum CutMode {
     },
 }
 
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each bool is an independent input event or state flag."
+)]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CutFrameInput {
     pub(crate) pointer: Option<Pos2>,
@@ -118,7 +128,10 @@ pub(crate) struct CutFrameInput {
     pub(crate) disc_radius_screen: f32,
 }
 
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each bool is an independent update flag."
+)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct CutUpdate {
     pub(crate) pose_changed: bool,
@@ -321,7 +334,10 @@ impl CutManipulator {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Planted drag update takes the prior pose, drag state, input, and output."
+    )]
     fn step_planted(
         &mut self,
         prev_pose: DiscPose,
@@ -385,6 +401,7 @@ impl CutManipulator {
 
 pub(crate) fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
     const POS_EPS: f32 = 1.0e-4;
+
     const NORMAL_EPS: f32 = 1.0e-5;
     a.center.distance_squared(b.center) > POS_EPS * POS_EPS
         || a.plane_normal.dot(b.plane_normal) < 1.0 - NORMAL_EPS

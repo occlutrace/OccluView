@@ -123,7 +123,10 @@ pub(super) fn build_sculpt_tool_pipeline(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "pipeline builders share target, depth, multisample and layout parameters"
+)]
 pub(super) fn build_stencil_back_faces_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
@@ -181,7 +184,10 @@ pub(super) fn build_stencil_back_faces_pipeline(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "pipeline builders share target, depth, multisample and layout parameters"
+)]
 pub(super) fn build_stencil_front_faces_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
@@ -237,7 +243,10 @@ pub(super) fn build_stencil_front_faces_pipeline(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "pipeline builders share target, depth, multisample and layout parameters"
+)]
 pub(super) fn build_cap_pipeline(
     device: &wgpu::Device,
     cap_shader: &wgpu::ShaderModule,
@@ -307,8 +316,14 @@ pub(super) struct LivePipelines {
     pub(super) wireframe: wgpu::RenderPipeline,
 }
 
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_lines)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "pipeline builders share target, depth, multisample and layout parameters"
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one builder creates the five mesh pipelines with shared state"
+)]
 pub(super) fn build_live_pipelines(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
@@ -498,7 +513,10 @@ pub(super) fn build_live_pipelines(
 }
 
 /// Build the ghost pipeline; it shares `layout` and `shader` with the mesh pipeline.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "pipeline builders share target, depth, multisample and layout parameters"
+)]
 pub(super) fn build_ghost_pipeline(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,

@@ -1,5 +1,7 @@
-// Each cast keeps the byte selected by the preceding shift.
-#![expect(clippy::cast_possible_truncation)]
+#![expect(
+    clippy::cast_possible_truncation,
+    reason = "shifted bytes are masked to their low eight bits before narrowing"
+)]
 
 /// Decode standard base64; padding is required, ASCII whitespace is skipped, and malformed or non-canonical input returns `None`.
 pub(super) fn decode(text: &str) -> Option<Vec<u8>> {

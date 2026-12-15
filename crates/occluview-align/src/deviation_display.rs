@@ -8,13 +8,15 @@ use crate::{DeviationMap, Validity};
 /// Neighbor-averaging passes; each pass reaches one triangle-edge ring farther.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Softened copy of `map` for display; `validity` is copied unchanged.
+/// Softened copy of `map` for display; a vertex-count mismatch returns a clone, and
+/// `validity` is copied unchanged.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy of `map`, or `None` when `cancel` fires; `validity` is copied unchanged.
+/// Softened copy of `map`, or `None` when `cancel` fires; a vertex-count mismatch
+/// returns a clone and `validity` is copied unchanged.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,

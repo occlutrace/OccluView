@@ -9,10 +9,15 @@ use crate::app_settings::ViewportBackground;
 
 /// Arm length in pixels.
 const AXIS_GIZMO_ARM_PX: f32 = 36.0;
+
 const AXIS_GIZMO_FOOTPRINT_PX: f32 = 96.0;
+
 const AXIS_GIZMO_MARGIN_PX: f32 = 14.0;
+
 const AXIS_GIZMO_GAP_PX: f32 = 8.0;
+
 const AXIS_GIZMO_HIT_RADIUS_PX: f32 = 10.0;
+
 const AXIS_GIZMO_ARROW_PX: f32 = 7.0;
 
 /// Vertical room the triad needs above the Section panel.

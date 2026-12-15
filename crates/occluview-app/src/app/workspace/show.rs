@@ -11,6 +11,7 @@ use crate::app::OccluViewApp;
 use crate::i18n::message_id;
 
 const DIVIDER_WIDTH: f32 = 8.0;
+
 const MIN_PANE_WIDTH: f32 = 320.0;
 
 const LAYOUT_CONSTRAINTS: LayoutConstraints = LayoutConstraints {

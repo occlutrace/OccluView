@@ -52,10 +52,6 @@ pub(crate) fn check_estimate(estimated_bytes: u64) -> Result<(), FormatError> {
     Ok(())
 }
 
-pub(crate) fn check_scene_estimate(estimated_bytes: u64) -> Result<(), FormatError> {
-    check_estimate(estimated_bytes)
-}
-
 fn may_decode_texture(kind: FormatKind, bytes: &[u8]) -> bool {
     match kind {
         FormatKind::Stl | FormatKind::Off | FormatKind::Threemf | FormatKind::Obj => false,

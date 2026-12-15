@@ -690,11 +690,7 @@ impl SceneContext<'_> {
         ))
     }
 
-    pub(super) fn open_paths_from_external_source(
-        &mut self,
-        paths: &[PathBuf],
-        source: &'static str,
-    ) {
+    fn open_paths_from_external_source(&mut self, paths: &[PathBuf], source: &'static str) {
         if self.document.scene.is_some() || self.loader.has_work_for(self.scene_key) {
             self.append_paths(paths, source);
         } else {
@@ -735,7 +731,7 @@ impl SceneContext<'_> {
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
-    pub(super) fn raise_window_for_incoming_open(&mut self, ctx: &egui::Context) {
+    fn raise_window_for_incoming_open(&mut self, ctx: &egui::Context) {
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         let token = self.platform.pending_raise_token.clone();

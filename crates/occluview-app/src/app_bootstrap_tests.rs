@@ -1,14 +1,14 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::crash::*;
-use super::notice::*;
-use super::*;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use eframe::egui_wgpu::wgpu;
+#[cfg(target_os = "linux")]
+use roxmltree::Document;
 
+use super::crash::*;
 #[cfg(target_os = "linux")]
 use super::graphics::root_viewport_builder;
 use super::graphics::{
@@ -17,8 +17,8 @@ use super::graphics::{
     validate_graphics_environment_values, AdapterIdentity, GraphicsPreflight, LIVE_DEPTH_FORMAT,
     LIVE_SAFE_SAMPLE_COUNT,
 };
-#[cfg(target_os = "linux")]
-use roxmltree::Document;
+use super::notice::*;
+use super::*;
 
 #[test]
 fn preflight_candidates_fall_back_after_every_hardware_probe_fails() {

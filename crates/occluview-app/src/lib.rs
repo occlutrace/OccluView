@@ -1,7 +1,6 @@
 //! Desktop viewer library behind the `occluview` binary; `main.rs` is the platform
 //! shim that calls [`main_entry`].
 
-// Test setup failures must fail the test instead of passing through an early return.
 // Platform FFI code opts in with its own `allow(unsafe_code)` attribute.
 #![deny(unsafe_code)]
 // Tests compare exact floating-point fixtures and rendered values.

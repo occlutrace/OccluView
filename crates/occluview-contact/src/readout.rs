@@ -1,6 +1,7 @@
 //! Formatting of contact magnitudes for display.
 
-/// Format a magnitude in millimeters: whole micrometers below 0.9995 mm, two decimals at or above; non-finite reads `-- µm`.
+/// Format a magnitude in millimeters: whole micrometers below 0.9995 mm, two
+/// decimals at or above; non-finite reads `-- µm` and negative input keeps its sign.
 pub fn format_contact_value(magnitude_mm: f64) -> String {
     if !magnitude_mm.is_finite() {
         return "-- µm".to_owned();
@@ -12,7 +13,8 @@ pub fn format_contact_value(magnitude_mm: f64) -> String {
     }
 }
 
-/// Format `magnitude_mm` in `unit`; `Inches` uses four decimals and non-finite reads `-- µm` or `-- in`.
+/// Format `magnitude_mm` in `unit`; `Inches` uses four decimals, non-finite reads
+/// `-- µm` or `-- in`, and negative input keeps its sign.
 #[must_use]
 pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {
     match unit {

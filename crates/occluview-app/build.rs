@@ -1,9 +1,11 @@
 //! Windows resource embedding and i18n build checks for the `occluview` GUI binary.
 //! Shared VERSIONINFO and `rc.exe` helpers are `include!`d from `build/windows_resource_helpers.rs`.
 
-#![allow(clippy::print_stdout)]
+#![allow(
+    clippy::print_stdout,
+    reason = "The build script writes cargo directives to stdout."
+)]
 
-use fluent_syntax::ast::Entry;
 use std::collections::BTreeSet;
 use std::env;
 use std::error::Error;
@@ -11,6 +13,8 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use fluent_syntax::ast::Entry;
 
 /// VERSIONINFO and `rc.exe` helpers shared with the other two Windows build scripts.
 mod versioninfo {

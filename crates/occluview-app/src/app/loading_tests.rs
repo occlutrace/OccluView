@@ -2,6 +2,10 @@
 
 use std::path::PathBuf;
 
+use anyhow::Result;
+use glam::Affine3A;
+use occluview_core::Scene;
+
 use super::app_test_support::{
     delivered_load_for, named_scene, push_named_layer, scene_names_for_context, test_app,
 };
@@ -12,8 +16,6 @@ use super::*;
 use crate::align::state::AlignDrag;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::scene_loading::{PendingSceneLoad, SceneLoadRequest};
-use anyhow::Result;
-use glam::Affine3A;
 
 fn delivered_load_for_scene(
     scene_key: workspace::id::SceneKey,

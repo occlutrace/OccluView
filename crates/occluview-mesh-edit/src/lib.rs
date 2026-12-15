@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
+// Tests assert with unwraps and compare floats exactly.
 #![cfg_attr(
     test,
     allow(

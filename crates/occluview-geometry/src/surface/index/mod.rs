@@ -70,6 +70,7 @@ pub struct SurfaceQueryScratch {
 
 impl SurfaceQueryScratch {
     /// Reserve the scratch once and release it on drop.
+    ///
     /// # Errors
     /// Fails when the control is stopped or its memory ceiling rejects the scratch bytes.
     pub fn new(control: &GeometryControl) -> Result<Self, GeometryStop> {
@@ -413,7 +414,10 @@ impl SurfaceIndex {
     }
 
     /// Lower bound on squared distance to cell ring `ring`; infinity when the ring has no cells.
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "grid cell coordinates fit f64 exactly (at most 4M cells)"
+    )]
     fn ring_floor(&self, query: &QueryWindow, ring: i64) -> f64 {
         let point = query.point.to_array();
         let origin = self.min.to_array();
@@ -559,7 +563,10 @@ impl SurfaceIndex {
                 }
                 let source = self.sources.get(slot).copied().unwrap_or(u32::MAX);
                 // Exact tie: the lower source index wins, as in a full scan.
-                #[allow(clippy::float_cmp)]
+                #[allow(
+                    clippy::float_cmp,
+                    reason = "equal squared distances are compared exactly for the tie break"
+                )]
                 let better = match traversal.best {
                     None => true,
                     Some(found) => {
@@ -582,7 +589,11 @@ impl SurfaceIndex {
     }
 
     /// Grid cell coordinate of `point`; lanes clamp to `[0, dims - 1]`, NaN is 0.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "clamped cell coordinates and grid dimensions are small integer counts"
+    )]
     fn cell_of(&self, point: DVec3) -> [i64; 3] {
         let local = (point - self.min) / self.cell;
         let mut out = [0i64; 3];
@@ -619,7 +630,11 @@ impl SurfaceIndex {
         clear.saturating_add(1).max(0)
     }
 
-    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        reason = "grid cell coordinates and dimensions are small integer counts"
+    )]
     fn cell_distance_squared(&self, point: DVec3, cell: [i64; 3]) -> f64 {
         let low = self.min + DVec3::new(cell[0] as f64, cell[1] as f64, cell[2] as f64) * self.cell;
         let high = low + DVec3::splat(self.cell);

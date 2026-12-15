@@ -133,7 +133,8 @@ pub struct TextureComments {
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
     /// Whether V is flipped to the renderer's top-left convention: `false` when
-    /// `uv_top_left` is `Some(true)`, or when it is `None` and an embedded payload is present.
+    /// `uv_top_left` is `Some(true)`, or when it is `None` and an embedded payload is present;
+    /// `true` otherwise.
     pub flip_uv_v: bool,
     /// Byte layout used for the payload.
     pub format: Format,

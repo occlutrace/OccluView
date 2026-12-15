@@ -46,7 +46,10 @@ pub(super) struct Reading {
 }
 
 /// Read `probes` under `pose` against `target`; `trained(ordinal)` marks probes that seat the pose.
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "1 mm cell coordinates floor into i64 cell indices"
+)]
 pub(super) fn read_pose<T: Target>(
     probes: &[Probe],
     trained: &(dyn Fn(usize) -> bool + Sync),

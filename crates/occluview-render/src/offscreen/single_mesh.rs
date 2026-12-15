@@ -307,7 +307,10 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "stencil setup carries explicit targets, bind groups and mesh state"
+    )]
     fn encode_cut_stencil_mask(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -376,7 +379,10 @@ impl Offscreen {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "cap drawing carries explicit targets, bind groups and cut styling"
+    )]
     fn encode_cut_cap(
         &self,
         device: &wgpu::Device,
@@ -454,7 +460,10 @@ impl Offscreen {
         drop(rpass);
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "single mesh drawing carries explicit targets, bind groups and mesh state"
+    )]
     fn encode_single_mesh_pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,

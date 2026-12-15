@@ -1,5 +1,5 @@
-use super::super::*;
 use super::fixtures::*;
+use crate::sculpt_session::kernel::*;
 
 #[test]
 fn dab_snapshot_survives_scratch_traversal_and_relocates_raycast() {

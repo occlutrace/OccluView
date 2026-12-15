@@ -38,8 +38,10 @@ impl MeshWriteFormat {
 }
 
 /// Optional payloads to include in the export; every flag defaults to true.
-// Each flag is an independent payload choice.
-#[expect(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent payload choice"
+)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
     /// Write vertex normals.

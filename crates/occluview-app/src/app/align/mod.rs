@@ -1,12 +1,19 @@
 //! Align Scans: click routing, painting, and worker job submission.
 
 mod brush;
+
 mod display;
+
 mod drag;
+
 mod fit;
+
 mod panel;
+
 mod pose_mutation;
+
 mod results;
+
 mod session;
 
 use eframe::egui;

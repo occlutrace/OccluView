@@ -66,7 +66,10 @@ pub fn deviation(
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "signed distance is checked against the f32 range before narrowing"
+)]
 fn measure_vertex(
     pass: &MeasurePass<'_>,
     vertex: usize,

@@ -1,4 +1,4 @@
-use super::super::remesh::link_edges_are_one_fan;
+use crate::sculpt_session::kernel::remesh::link_edges_are_one_fan;
 
 #[test]
 fn link_edges_form_one_fan_only_for_a_single_path_or_cycle() {

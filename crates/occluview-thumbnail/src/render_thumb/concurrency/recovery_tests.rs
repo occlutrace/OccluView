@@ -22,7 +22,7 @@ mod capacity_tests {
 
     #[test]
     fn shell_renderer_parallelism_stays_inside_the_process_budget() {
-        // Bounds, not exact values: tuning inside the budget must not edit this test.
+        // Bounds, not exact values, so budget tuning keeps this valid.
         let renderers = default_thumbnail_renderer_pool_size();
         assert!(
             (1..=2).contains(&renderers),

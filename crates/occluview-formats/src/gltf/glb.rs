@@ -4,8 +4,8 @@ use super::error::malformed;
 use crate::error::FormatError;
 
 const MAGIC: &[u8; 4] = b"glTF";
-const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
-const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
+pub(crate) const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
+pub(crate) const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
 /// Split a GLB into its JSON chunk and the optional BIN chunk, borrowed from `bytes` when present.
 pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {

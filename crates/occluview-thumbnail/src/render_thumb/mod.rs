@@ -34,7 +34,11 @@ mod stream;
 mod test_support;
 
 #[cfg(test)]
-#[allow(clippy::cast_possible_wrap, clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    reason = "thumbnail tests convert pixel dimensions and small fixture coordinates"
+)]
 mod tests;
 
 pub use fallback::placeholder_for_oversize_input;

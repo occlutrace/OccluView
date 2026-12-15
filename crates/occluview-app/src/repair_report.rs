@@ -10,21 +10,21 @@ use crate::ui::theme;
 
 /// Gutter glyph for a report line: removal, closed rim, or neutral fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LineIcon {
+enum LineIcon {
     Removed,
     Closed,
     Fixed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ReportLine {
-    pub(crate) icon: LineIcon,
-    pub(crate) text: String,
+struct ReportLine {
+    icon: LineIcon,
+    text: String,
 }
 
 /// One line per non-zero pass, in pipeline order; a clean report yields none.
 #[must_use]
-pub(crate) fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine> {
+fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine> {
     let number_format = locale.number_format();
     let passes: [(LineIcon, usize, crate::i18n::MessageId); 10] = [
         (
@@ -94,7 +94,7 @@ pub(crate) fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec
 
 /// Informational line for rims left open; `None` when there are none.
 #[must_use]
-pub(crate) fn open_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
+fn open_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
     let rims = report.open_rims_left;
     (rims > 0).then(|| {
         locale.tr_plural(
@@ -107,7 +107,7 @@ pub(crate) fn open_rims_line(report: &RepairReport, locale: &LocaleManager) -> O
 
 /// Informational line for rims the fill refused; `None` when there are none.
 #[must_use]
-pub(crate) fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
+fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
     let count = report.warnings.len();
     (count > 0).then(|| {
         locale.tr_plural(
@@ -236,10 +236,15 @@ pub(crate) struct RepairReportDialog {
 }
 
 const REPAIR_MODAL_ID: &str = "repair_report_card";
+
 const REPAIR_MODAL_DEFAULT_SIZE: egui::Vec2 = egui::vec2(440.0, 320.0);
+
 const REPAIR_MODAL_CONTENT_WIDTH: f32 = 400.0;
+
 const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = 22.0;
+
 const REPAIR_MODAL_BODY_MIN_HEIGHT: f32 = 42.0;
+
 const REPAIR_MODAL_BODY_MAX_HEIGHT: f32 = 230.0;
 
 fn show_repair_modal<T>(
@@ -289,14 +294,17 @@ impl RepairReportDialog {
     }
 
     #[cfg(test)]
-    pub(crate) fn showing_clean(&self) -> Option<bool> {
+    fn showing_clean(&self) -> Option<bool> {
         self.card
             .as_ref()
             .map(|card| !card.report.changed_content())
     }
 
     /// Draw the card if open; closing clears it.
-    #[allow(clippy::too_many_lines)]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "The report modal lays out its header, lines, and actions in one frame."
+    )]
     pub(crate) fn ui(&mut self, ctx: &egui::Context, locale: &LocaleManager) {
         let Some(card) = self.card.as_ref() else {
             return;

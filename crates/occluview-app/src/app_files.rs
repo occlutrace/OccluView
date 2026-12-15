@@ -1,5 +1,6 @@
-use crate::desktop::recent_files::{RecentEntry, RecentFiles, RecentFilesDecode};
 use std::path::PathBuf;
+
+use crate::desktop::recent_files::{RecentEntry, RecentFiles, RecentFilesDecode};
 
 const RECENT_FILES_FILE: &str = "recent-files.txt";
 
@@ -53,7 +54,7 @@ fn decode_recent_files(limit: usize, stored: &str) -> LoadedRecentFiles {
     }
 }
 
-pub(crate) fn recent_files_path() -> Option<PathBuf> {
+fn recent_files_path() -> Option<PathBuf> {
     crate::desktop::app_paths::app_state_dir().map(|base| base.join(RECENT_FILES_FILE))
 }
 

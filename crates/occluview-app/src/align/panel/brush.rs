@@ -10,7 +10,6 @@ use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 
 const WINDOW_WIDTH: f32 = 236.0;
-const CLOSE_LABEL: &str = "Close the brush — the markings are kept";
 
 /// What the operator asked for in the Brush window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,8 +92,9 @@ fn header(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> Option<Brus
                     egui::StrokeKind::Inside,
                 );
             }
-            crate::ui::accessibility::button(&close_response, CLOSE_LABEL, true, None);
-            if close_response.on_hover_text(CLOSE_LABEL).clicked() {
+            let close_label = locale.tr(crate::i18n::message_id!("align-brush-close"));
+            crate::ui::accessibility::button(&close_response, &close_label, true, None);
+            if close_response.on_hover_text(&close_label).clicked() {
                 action = Some(BrushPanelAction::Close);
             }
         });

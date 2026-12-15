@@ -1,14 +1,14 @@
 //! Deterministic self-contained GLB export for textured triangle meshes.
 
-use crate::FormatError;
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder};
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 use serde_json::{json, Map, Value};
 
+use crate::gltf::glb::{BIN_CHUNK_TYPE, JSON_CHUNK_TYPE};
+use crate::FormatError;
+
 const GLB_VERSION: u32 = 2;
-const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
-const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 const ARRAY_BUFFER: u32 = 34_962;
 const ELEMENT_ARRAY_BUFFER: u32 = 34_963;
 const FLOAT: u32 = 5_126;

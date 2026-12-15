@@ -13,8 +13,11 @@ use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 
 mod history;
+
 mod layer_state;
+
 mod preflight;
+
 mod ruler_overlay;
 
 fn app_with_layer() -> (OccluViewApp, SceneKey, SceneMeshId, Arc<Mesh>) {

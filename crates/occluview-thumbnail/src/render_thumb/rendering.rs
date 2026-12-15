@@ -19,6 +19,7 @@ const THUMBNAIL_FRAME_SAMPLE_LIMIT: usize = 12_000;
 
 const THUMBNAIL_AREA_SAMPLE_LIMIT: usize = 12_000;
 
+// Largest output side rendered at doubled resolution; larger outputs render at the requested size.
 const MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX: u16 = 256;
 
 const EDGE_ON_FALLBACK_AREA_GAIN: f32 = 2.5;

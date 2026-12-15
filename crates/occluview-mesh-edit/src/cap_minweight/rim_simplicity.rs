@@ -83,8 +83,8 @@ fn segment_distance(a0: DVec3, a1: DVec3, b0: DVec3, b1: DVec3) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::super::MAX_RIM_EDGES_HIERARCHICAL;
     use super::*;
+    use crate::cap_minweight::MAX_RIM_EDGES_HIERARCHICAL;
 
     #[test]
     fn simplicity_budget_covers_the_hierarchical_rim_ceiling() {

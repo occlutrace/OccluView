@@ -443,7 +443,7 @@ impl SceneContext<'_> {
     }
 
     /// Which layers wear contact marks and which can open a reading.
-    pub(super) fn contact_rows(&self, scene: &Scene) -> (Vec<bool>, Vec<bool>) {
+    fn contact_rows(&self, scene: &Scene) -> (Vec<bool>, Vec<bool>) {
         let pair = self.tools.contacts.pair();
         let marked = scene
             .meshes()
@@ -707,7 +707,11 @@ impl SceneContext<'_> {
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
-    use super::{discard_lasso_outline, egui, MeshSelectionDrag};
+
+    use eframe::egui;
+    use occluview_core::Scene;
+
+    use super::{discard_lasso_outline, MeshSelectionDrag};
 
     #[test]
     fn a_reading_marks_both_of_its_arches() {
@@ -715,7 +719,7 @@ mod tests {
         use crate::contact::state::ContactPair;
 
         let mut app = test_app("reading-marks-both-arches");
-        let mut scene = super::Scene::new();
+        let mut scene = Scene::new();
         let subject = push_named_layer(&mut scene, "lower", 0.0);
         let antagonist = push_named_layer(&mut scene, "upper", 0.1);
         let _bystander = push_named_layer(&mut scene, "wax", 5.0);

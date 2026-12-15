@@ -1,17 +1,17 @@
-use crate::robust::{
-    normalize_closed_mesh, prepare_robust_solid, split_prepared_with_separator_disc,
-    validate_separator_clearance as validate_robust_separator_clearance, PreparedRobustSolid,
-    RobustMesh, RobustMeshPart, SeparatorDisc,
-};
-use crate::{BridgeSplitReport, BridgeSplitRequest, MeshEditBuffers};
 use glam::{DAffine3, DVec3};
+use occluview_core::{Mesh, Vertex};
 
 use super::{
     conversion, part_name, validate_restored_finite_result, CoreBridgeSplitError,
     CoreBridgeSplitResult,
 };
 use crate::core_adapter::mesh_edit_buffers_from_mesh;
-use occluview_core::{Mesh, Vertex};
+use crate::robust::{
+    normalize_closed_mesh, prepare_robust_solid, split_prepared_with_separator_disc,
+    validate_separator_clearance as validate_robust_separator_clearance, PreparedRobustSolid,
+    RobustMesh, RobustMeshPart, SeparatorDisc,
+};
+use crate::{BridgeSplitReport, BridgeSplitRequest, MeshEditBuffers};
 
 /// Accepts only plain position meshes; vertex attributes cannot survive the kernel.
 pub(super) fn supports(source: &Mesh) -> bool {

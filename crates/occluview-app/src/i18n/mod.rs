@@ -2,9 +2,12 @@
 //! English, and a missing English key renders `⟦id⟧`.
 
 pub(crate) mod catalog;
+
 #[cfg(test)]
 mod font_coverage;
+
 pub(crate) mod os;
+
 pub(crate) mod preference;
 
 include!(concat!(env!("OUT_DIR"), "/message_ids.rs"));

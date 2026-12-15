@@ -263,7 +263,8 @@ impl Search<'_> {
         rounds
     }
 
-    /// Seat and shortlist on fine clouds; returns rounds taken and best dropped support.
+    /// Seat and shortlist on fine clouds; returns rounds taken and the best support
+    /// among shortlist starts dropped by the rival share filter.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
         let reaches = self.fine_reaches();
         let mut rounds = 0;

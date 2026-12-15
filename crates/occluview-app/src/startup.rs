@@ -4,7 +4,10 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 
 /// Parsed process arguments: launcher flags plus candidate file paths.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each field is an independent launcher flag."
+)]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct StartupArgs {
     /// Usage output requested with `--help` or `-h`.
@@ -20,7 +23,7 @@ pub(crate) struct StartupArgs {
 }
 
 /// Parse launcher flags and file paths from argument values after the executable name.
-pub(crate) fn parse_args_from<I, S>(args: I) -> StartupArgs
+fn parse_args_from<I, S>(args: I) -> StartupArgs
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,

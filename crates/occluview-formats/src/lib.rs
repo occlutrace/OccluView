@@ -6,7 +6,6 @@
 //! [`MeshShading`] to triangle meshes; GLB and OFF always reconstruct.
 
 #![deny(unsafe_code)]
-// Test-only lint relaxation.
 #![cfg_attr(
     test,
     allow(
@@ -18,6 +17,7 @@
         clippy::cast_precision_loss,
         clippy::cast_lossless,
         clippy::cast_possible_wrap,
+        reason = "format tests use explicit fixture casts, expectations and floating comparisons"
     )
 )]
 

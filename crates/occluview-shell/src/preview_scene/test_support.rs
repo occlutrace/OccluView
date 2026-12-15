@@ -44,8 +44,10 @@ pub(super) fn binary_stl_marker_above_blob() -> Vec<u8> {
 }
 
 /// Mean row (0 = top) of lit pixels in one vertical half; `None` if unlit.
-// Preview row indices stay below 2^24, so `usize -> f32` is exact here.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "preview row indices stay below 2^24, so usize to f32 is exact"
+)]
 pub(super) fn lit_centroid_row_in_half(
     rgba: &[u8],
     width: usize,

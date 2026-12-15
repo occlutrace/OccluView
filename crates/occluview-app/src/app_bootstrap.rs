@@ -16,7 +16,9 @@ use crate::desktop::single_instance;
 use crate::live_viewport;
 
 mod crash;
+
 mod graphics;
+
 mod notice;
 
 use crash::{append_startup_stage, write_report, CrashLogLayer, SceneLoadLogLayer};
@@ -199,12 +201,12 @@ fn forward_to_running_instance(
 
 /// `--version` for scripts and packaging checks, printed before the
 /// single-instance handshake so it does not focus a running viewer.
-#[expect(clippy::print_stdout)]
+#[expect(clippy::print_stdout, reason = "Version output belongs on stdout.")]
 fn print_version_line() {
     println!("occluview {}", env!("CARGO_PKG_VERSION"));
 }
 
-#[expect(clippy::print_stdout)]
+#[expect(clippy::print_stdout, reason = "Help output belongs on stdout.")]
 fn print_help() {
     println!(
         "OccluView {}\n\nUsage: occluview [OPTIONS] [FILE ...]\n\nOptions:\n  -h, --help       Show this help\n  -V, --version    Show the installed version\n      --diagnostics  Check graphics adapters without opening a window",
@@ -276,7 +278,10 @@ fn load_window_icon() -> Arc<egui::IconData> {
 }
 
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[allow(
+    unsafe_code,
+    reason = "Sets the Windows process AppUserModelID through the shell API."
+)]
 fn set_process_app_user_model_id() {
     use windows::core::HSTRING;
     use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;

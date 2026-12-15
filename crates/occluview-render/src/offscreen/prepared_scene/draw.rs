@@ -33,7 +33,10 @@ impl PreparedScene {
     }
 
     /// Draw visible entries in entry order through opaque, blended, and wireframe passes with `clip_bg`.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "draw passes take explicit renderer, pass, camera, clip and fallback bindings"
+    )]
     pub fn draw_with_clip(
         &self,
         renderer: &Renderer,
@@ -128,7 +131,10 @@ impl PreparedScene {
     }
 
     /// Draw the cut-away side of every visible triangle mesh as a translucent ghost.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the ghost pass reuses the mesh draw bindings"
+    )]
     pub fn draw_ghost_side(
         &self,
         renderer: &Renderer,

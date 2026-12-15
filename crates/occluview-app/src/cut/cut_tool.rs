@@ -1,17 +1,19 @@
 //! Cut View tool: placement, clipping, and section view.
 
-use crate::cut::cut_manipulator::{CutFrameInput, CutManipulator, CutUpdate, DiscPose};
-use crate::cut::probe_section::SliceProbe;
-use crate::cut::section_view::{
-    SectionMainView, SectionView, SectionViewFrame, SectionViewUiOutcome,
-};
 use eframe::egui;
 use glam::Vec3;
 use occluview_core::{Aabb, SceneMeshId};
 use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
 use occluview_render::{ClipPlane, CutViewSpec};
 
+use crate::cut::cut_manipulator::{CutFrameInput, CutManipulator, CutUpdate, DiscPose};
+use crate::cut::probe_section::SliceProbe;
+use crate::cut::section_view::{
+    SectionMainView, SectionView, SectionViewFrame, SectionViewUiOutcome,
+};
+
 const CUT_PREVIEW_RENDER_SIZE_PX: u16 = 512;
+
 /// Gingiva-warm pink as sRGB fractions, written unencoded to the gamma target.
 const CAP_COLOR: [f32; 4] = [0.910, 0.298, 0.294, 1.0];
 
@@ -192,7 +194,10 @@ impl CutTool {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Panel entry takes UI, viewport, section, color map, and locale."
+    )]
     pub(crate) fn show_section_panel<F>(
         &mut self,
         ui: &mut egui::Ui,

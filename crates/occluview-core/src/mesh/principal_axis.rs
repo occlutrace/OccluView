@@ -27,7 +27,10 @@ pub(super) fn principal_frame(
     if count < 3 {
         return None;
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "point count is small relative to f32 precision"
+    )]
     let centroid = centroid / count as f32;
 
     let mut scatter = [[0.0_f64; 3]; 3];
@@ -66,7 +69,10 @@ pub(super) fn principal_frame(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "unit eigenvector components narrow to f32"
+    )]
     let eigenvector_column = |i: usize| -> Vec3 {
         Vec3::new(
             eigenvectors[0][i] as f32,
@@ -100,7 +106,10 @@ const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
-#[allow(clippy::many_single_char_names)]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "Jacobi loop indices follow matrix algebra"
+)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {
         for &entry in row {

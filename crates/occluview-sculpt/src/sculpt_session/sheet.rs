@@ -3,6 +3,7 @@
 use super::*;
 
 const SHEET_FULL_COS: f64 = 0.0;
+
 const SHEET_REVERSE_COS: f64 = -0.5;
 
 #[derive(Clone, Copy)]

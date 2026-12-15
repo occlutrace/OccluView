@@ -60,7 +60,10 @@ impl Renderer {
     /// Create a renderer with an explicit sample count (0 means 1) matching eframe's draw pass; installs the device-wide error handlers shared by [`Renderer::new_peer`].
     /// # Errors
     /// [`RenderError`] when a pipeline, layout or uniform buffer cannot be created.
-    #[allow(clippy::too_many_lines)]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one constructor assembles all pipeline resources and uniforms in order"
+    )]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -517,7 +520,10 @@ fn camera_uniform_buffer(device: &wgpu::Device, label: &str) -> Result<wgpu::Buf
     }))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "uniform binding carries the device, layout, labels and initial value"
+)]
 fn uniform_binding<T: bytemuck::Pod>(
     device: &wgpu::Device,
     queue: &wgpu::Queue,

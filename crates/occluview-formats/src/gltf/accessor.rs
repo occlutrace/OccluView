@@ -189,11 +189,12 @@ pub(super) fn read_indices(
     let mut out = Vec::with_capacity(acc.count);
     for i in 0..acc.count {
         let off = i * bytes_per;
-        let v = match bytes_per {
-            4 => u32_at(bytes.get(off..off + 4).unwrap_or(&[0; 4])),
-            2 => u32::from(u16_at(bytes.get(off..off + 2).unwrap_or(&[0; 2]))),
-            1 => u32::from(*bytes.get(off).unwrap_or(&0)),
-            _ => unreachable!(),
+        let v = if bytes_per == 4 {
+            u32_at(bytes.get(off..off + 4).unwrap_or(&[0; 4]))
+        } else if bytes_per == 2 {
+            u32::from(u16_at(bytes.get(off..off + 2).unwrap_or(&[0; 2])))
+        } else {
+            u32::from(*bytes.get(off).unwrap_or(&0))
         };
         out.push(v);
     }

@@ -10,9 +10,7 @@ use super::{
 };
 use crate::dispatch::{dispatch_by_kind_loaded_admitted, probe_kind, LoadedMesh};
 use crate::error::FormatError;
-use crate::memory::{
-    check_scene_estimate, estimate_file_peak_bytes, SCENE_IMPORT_MEMORY_BUDGET_BYTES,
-};
+use crate::memory::{check_estimate, estimate_file_peak_bytes, SCENE_IMPORT_MEMORY_BUDGET_BYTES};
 use crate::probe::FormatKind;
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
@@ -63,7 +61,7 @@ pub fn read_files_with_memory_budget(
     let Some(first_path) = paths.first() else {
         return Ok(scene);
     };
-    check_scene_estimate(retained_scene_bytes).map_err(|error| (first_path.clone(), error))?;
+    check_estimate(retained_scene_bytes).map_err(|error| (first_path.clone(), error))?;
 
     let batches = import_batches(
         &file_sizes(paths),
@@ -92,7 +90,7 @@ pub fn read_files_with_memory_budget(
         }
     }
     let final_estimate = retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
-    check_scene_estimate(final_estimate).map_err(|error| (first_path.clone(), error))?;
+    check_estimate(final_estimate).map_err(|error| (first_path.clone(), error))?;
     Ok(scene)
 }
 
@@ -187,7 +185,7 @@ fn admit_batch(
         admitted.push(AdmittedInput { path, bytes, kind });
     }
     let total_estimate = current_scene_bytes.saturating_add(estimated_batch_bytes);
-    check_scene_estimate(total_estimate).map_err(|error| (first_path, error))?;
+    check_estimate(total_estimate).map_err(|error| (first_path, error))?;
     Ok(admitted)
 }
 

@@ -5,6 +5,7 @@ use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Quat, Vec3};
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 
 /// A rotation followed by a translation in millimeters; no scale.
+/// Constructors normalize `rotation`; direct field writes are assumed unit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rigid {
     /// Rotation quaternion.
@@ -75,7 +76,10 @@ impl Rigid {
 
     /// Convert to single-precision `Affine3A`; rotation renormalized in f32.
     #[must_use]
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "pose components narrow to f32 for the scene affine"
+    )]
     pub fn to_affine(&self) -> Affine3A {
         let rotation = Quat::from_xyzw(
             self.rotation.x as f32,

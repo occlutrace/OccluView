@@ -1,5 +1,5 @@
-use super::super::*;
 use super::fixtures::*;
+use crate::sculpt_session::kernel::*;
 
 #[test]
 fn smooth_keeps_an_irregular_planar_fan_in_place() {

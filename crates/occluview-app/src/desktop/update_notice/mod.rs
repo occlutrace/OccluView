@@ -478,7 +478,10 @@ fn draw_downloading(
     }
 }
 
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The ready notice takes UI, locale, update, installer path, flags, and next phase."
+)]
 fn draw_ready(
     ui: &mut egui::Ui,
     ctx: &egui::Context,

@@ -1,4 +1,6 @@
-//! Mesh data model: vertices, triangle indices, optional texture, and cached bounds, principal frame and picking tree. File parsing, GPU upload and rendering live elsewhere.
+//! Mesh data model: vertices, triangle indices, optional texture, and cached
+//! bounds, principal frame and picking tree. File parsing, GPU upload and
+//! rendering live elsewhere.
 
 mod builder;
 mod bvh;

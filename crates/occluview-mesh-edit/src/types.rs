@@ -83,11 +83,12 @@ impl Default for MeshEditAttributePolicy {
 pub struct MeshEditOptions {
     /// Drop unreferenced vertices and renumber the output indices.
     pub compact_vertices: bool,
-    /// Hard ceiling on boundary loop length, in edges; a selection raises it.
+    /// Hard ceiling on boundary loop length, in edges; a selection raises it to
+    /// at least `CLOSE_HOLES_EDGE_CEILING`.
     pub max_boundary_loop: usize,
     /// Attribute rules for geometry created by the edit.
     pub attribute_policy: MeshEditAttributePolicy,
-    /// Optional rim perimeter cap in millimetres; `None` means no cap.
+    /// Optional rim perimeter cap in millimeters; `None` means no cap.
     pub max_rim_perimeter_mm: Option<f32>,
     /// Whole-mesh fill only: leave the scan's natural outer boundary open.
     pub protect_scan_border: bool,

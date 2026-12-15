@@ -1,4 +1,5 @@
 //! Placement of the contact strip and details popover.
+
 #![allow(clippy::expect_used)]
 
 use std::sync::Arc;

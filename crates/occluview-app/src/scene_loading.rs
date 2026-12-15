@@ -1,11 +1,13 @@
 //! Scene load request, queue and policy types shared by the loader and the app.
 
-use crate::app::workspace::id::SceneKey;
-use anyhow::Result;
-use occluview_core::Scene;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
+
+use anyhow::Result;
+use occluview_core::Scene;
+
+use crate::app::workspace::id::SceneKey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SceneLoadMode {

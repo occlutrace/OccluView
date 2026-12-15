@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use super::super::*;
+use crate::sculpt_session::kernel::*;
 
 /// Square XY grid of `half_cells` cells from center to edge with one center vertex raised by `spike_height`.
 pub(super) fn grid_session(half_cells: usize, spacing: f64, spike_height: f64) -> SculptSession {
@@ -417,7 +417,7 @@ pub(super) fn post_session(
     (session, rim, centre)
 }
 
-/// Full-dose Smooth dabs at a wide radius, enough to force live remeshing.
+/// Full-dose Smooth dabs at a wide radius, enough to trigger live remeshing.
 pub(super) fn run_long_remesh_stroke(session: &mut SculptSession) {
     session.start_stroke();
     let dab = centered_dab(12.0, BrushMode::Smooth, 0.5);

@@ -1,6 +1,7 @@
 //! Tests for the measurement tool state and reading formatting.
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
+
 use super::*;
 use crate::i18n::catalog::NumberFormat;
 use crate::measure::format::format_mm;

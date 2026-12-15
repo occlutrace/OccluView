@@ -433,7 +433,10 @@ fn grown_capacity(current_capacity: u64, required_bytes: u64) -> Option<u64> {
     Some(capacity)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "buffer growth carries explicit device, queue, buffer and capacity state"
+)]
 fn grow_buffer(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -465,7 +468,10 @@ fn grow_buffer(
     Some((buffer, capacity, copied))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "capacity growth carries the buffer, required size and copy range"
+)]
 fn ensure_capacity(
     device: &wgpu::Device,
     queue: &wgpu::Queue,

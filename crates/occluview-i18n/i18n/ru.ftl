@@ -574,6 +574,7 @@ align-pair-swap = Поменять
 align-pair-swap-hint = Совместить наоборот — стрелки двигаются вместе
 
 align-brush-title = Кисть
+align-brush-close = Закрыть кисть — пометки сохранятся
 align-brush-mesh-selection = Выбор сетки
 align-brush-moving = Подвижный
 align-brush-fixed = Неподвижный

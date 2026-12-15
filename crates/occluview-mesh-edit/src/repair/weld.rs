@@ -11,7 +11,7 @@ enum WeldKey {
     Quantized([u64; 3], [u8; 4], [u32; 2]),
 }
 
-/// Merge vertices with equal weld keys into the lowest-index representative and remap indices; `weld_epsilon` is in mesh units.
+/// Merge vertices with equal weld keys into the lowest-index representative and remap indices; `weld_epsilon` is in millimeters.
 pub(super) fn merge_vertices(
     mesh: &mut MeshEditBuffers,
     weld_epsilon: f32,

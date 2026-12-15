@@ -1,7 +1,8 @@
 //! Uniform-grid spatial index over surface-group positions for brush-radius queries.
 
-use crate::hash::FxHashMap;
 use glam::DVec3;
+
+use crate::hash::FxHashMap;
 
 type CellKey = (i32, i32, i32);
 

@@ -26,7 +26,9 @@ impl ContactFieldTexels {
         if width == 0 || height == 0 {
             return None;
         }
-        let expected = usize::try_from(width).ok()? * usize::try_from(height).ok()?;
+        let width_usize = usize::try_from(width).ok()?;
+        let height_usize = usize::try_from(height).ok()?;
+        let expected = width_usize.checked_mul(height_usize)?;
         let expected = expected.checked_mul(FIELD_TEXEL_BYTES)?;
         if rgba.len() != expected {
             return None;
@@ -39,6 +41,7 @@ impl ContactFieldTexels {
     }
 
     /// Pack one value per vertex into rows at most `max_width` wide; non-finite values and unused cells become the sentinel.
+    /// `None` for empty `values`, zero `max_width`, or a packed size that does not fit `usize`.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
         if values.is_empty() || max_width == 0 {
@@ -46,8 +49,11 @@ impl ContactFieldTexels {
         }
         let width = max_width.min(u32::try_from(values.len()).ok()?);
         let height = u32::try_from(values.len()).ok()?.div_ceil(width);
-        let texels = usize::try_from(width).ok()? * usize::try_from(height).ok()?;
-        let mut rgba = Vec::with_capacity(texels * FIELD_TEXEL_BYTES);
+        let texels = usize::try_from(width)
+            .ok()?
+            .checked_mul(usize::try_from(height).ok()?)?;
+        let byte_count = texels.checked_mul(FIELD_TEXEL_BYTES)?;
+        let mut rgba = Vec::with_capacity(byte_count);
         for index in 0..texels {
             let value = values.get(index).copied().unwrap_or(FIELD_FAR_SENTINEL_MM);
             let value = if value.is_finite() {
@@ -128,7 +134,10 @@ impl GpuContactMaterial {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "binds the field texture to a base texture, sampler and renderer"
+)]
 fn build_bind_group(
     renderer: &Renderer,
     device: &wgpu::Device,

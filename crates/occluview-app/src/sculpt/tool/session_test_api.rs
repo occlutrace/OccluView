@@ -21,7 +21,7 @@ impl SculptSession {
             .unwrap_or_default()
     }
 
-    /// Cancellable variant; `None` means the dab was cancelled.
+    /// Cancellable variant; `None` means the dab was canceled.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn apply_dab_cancellable(
         &mut self,

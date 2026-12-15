@@ -37,9 +37,11 @@ fn information_blocked_by_foreground(
     close_guard_open || pending_replace_open || app_error_open
 }
 
-// Each flag is an independent dialog or presentation state.
 /// Dialog, presentation flag, locale, and title-sync state shared by the app.
-#[expect(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each flag is an independent dialog or presentation state."
+)]
 pub(super) struct UiState {
     pub(super) repaint_ctx: egui::Context,
     pub(super) scene_report_open: bool,

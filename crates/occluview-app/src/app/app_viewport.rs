@@ -152,7 +152,7 @@ fn orbit_cursor_commands(locked: bool) -> (egui::CursorGrab, bool) {
 
 impl SceneContext<'_> {
     /// Latch the orbit cursor grab unless this viewport already holds it.
-    pub(super) fn grab_viewport_orbit_cursor(&mut self, ctx: &egui::Context) {
+    fn grab_viewport_orbit_cursor(&mut self, ctx: &egui::Context) {
         if self.ui.viewport_orbit_cursor_grabbed {
             return;
         }

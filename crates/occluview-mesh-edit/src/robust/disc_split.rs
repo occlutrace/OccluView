@@ -10,7 +10,9 @@ use super::{
 };
 
 const MIN_CYLINDER_SEGMENTS: i32 = 96;
+
 const MAX_CYLINDER_SEGMENTS: i32 = 512;
+
 const CUTTER_CHORD_TOLERANCE_MM: f64 = 0.005;
 
 struct PhysicalComponent {
@@ -419,7 +421,10 @@ fn cylinder_segments(radius_mm: f64) -> i32 {
     let ratio = (1.0 - CUTTER_CHORD_TOLERANCE_MM / radius_mm).clamp(-1.0, 1.0);
     let segments = (std::f64::consts::PI / ratio.acos()).ceil();
     // The f64 estimate may be infinite; the cast saturates and the clamp bounds it.
-    #[expect(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the clamped f64 estimate narrows to the segment range"
+    )]
     let segments = segments as i32;
     segments.clamp(MIN_CYLINDER_SEGMENTS, MAX_CYLINDER_SEGMENTS)
 }

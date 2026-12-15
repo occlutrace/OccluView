@@ -1,19 +1,22 @@
 //! Passive Section view: framing, ruler, panel controls, and texture; a tool supplies the pose and normal.
 
-use crate::cut::cut_manipulator::{pose_moved, DiscPose};
-use crate::cut::cut_ruler::{
-    CutRuler, SectionDisplay, SectionPanelCommand, SectionRender, SliceBasis, SliceCam,
-    SliceMeasureMode,
-};
-use crate::cut::probe_section::SliceProbe;
 use eframe::egui;
 use glam::Vec3;
 use occluview_core::{Aabb, Camera, SceneMeshId};
 use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
 use occluview_render::ClipPlane;
 
+use crate::cut::cut_manipulator::{pose_moved, DiscPose};
+use crate::cut::cut_ruler::{
+    CutRuler, SectionDisplay, SectionPanelCommand, SectionRender, SliceBasis, SliceCam,
+    SliceMeasureMode,
+};
+use crate::cut::probe_section::SliceProbe;
+
 const SLICE_ZOOM_STEP: f32 = 1.15;
+
 const SLICE_ZOOM_MIN: f32 = 0.4;
+
 const SLICE_ZOOM_MAX: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -302,7 +305,10 @@ impl SectionView {
         true
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Panel entry takes UI, viewport, section, color map, and locale."
+    )]
     pub(crate) fn show<F>(
         &mut self,
         ui: &mut egui::Ui,
@@ -473,9 +479,10 @@ impl SectionView {
     }
 }
 
-/// Whether the plane centre or facing changed; the disc radius is ignored.
+/// Whether the plane center or facing changed; the disc radius is ignored.
 fn plane_moved(lhs: Option<SectionViewFrame>, rhs: Option<SectionViewFrame>) -> bool {
     const POS_EPS: f32 = 1.0e-4;
+
     const NORMAL_EPS: f32 = 1.0e-5;
     match (lhs, rhs) {
         (Some(lhs), Some(rhs)) => {

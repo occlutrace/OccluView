@@ -1,8 +1,11 @@
 //! The Align Scans window: roles, point pairs, fits, and deviation heatmap.
 
 pub(crate) mod brush;
+
 mod map;
+
 pub(crate) mod roles;
+
 mod settings;
 
 use eframe::egui;
@@ -15,6 +18,7 @@ use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 
 const WINDOW_WIDTH: f32 = 320.0;
+
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
 
 /// The tab open in the Align window.

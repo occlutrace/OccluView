@@ -1,13 +1,13 @@
 //! Deterministic CPU-only fallback thumbnails: a neutral studio cube on a transparent background; `Corrupt` adds a "!" badge. No GPU, filesystem, fonts, or platform APIs.
 
-// Bounded pixel-math casts and conventional short coordinate names.
 #![allow(
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss,
     clippy::many_single_char_names,
-    clippy::similar_names
+    clippy::similar_names,
+    reason = "bounded pixel-math casts and conventional short coordinate names"
 )]
 
 use occluview_render::ThumbnailSpec;

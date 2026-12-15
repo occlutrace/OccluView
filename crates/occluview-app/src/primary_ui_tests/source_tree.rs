@@ -1,7 +1,8 @@
 //! Repository contracts over workspace sources: no machine paths, no case numbers.
 
-use super::*;
 use std::path::Path;
+
+use super::*;
 
 const FIXTURE_HOME_NAMES: &[&str] = &["clinic", "me", "operator", "user"];
 

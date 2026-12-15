@@ -1,5 +1,6 @@
 //! Windows VERSIONINFO resource for `occluview_shell.dll`.
 
+// Build scripts print cargo directives for Cargo.
 #![allow(clippy::print_stdout)]
 
 use std::env;

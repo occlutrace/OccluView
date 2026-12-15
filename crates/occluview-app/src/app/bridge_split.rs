@@ -5,7 +5,10 @@
 //! the edit-mode transaction. The scene orchestrator calls
 //! `show_bridge_split_overlay` and treats `true` as consumed input.
 
-use super::{egui, Scene, SceneContext};
+use eframe::egui;
+use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId};
+
+use super::SceneContext;
 use crate::bridge_split::{apply_preview_to_scene, BridgeSplitMode, BridgeSplitTarget};
 use crate::bridge_split_overlay::{
     paint_separator_disc, show_panel, BridgeSplitPanelAction, BridgeSplitPanelState, SeparatorDisc,
@@ -14,7 +17,6 @@ use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::section_view::{SectionMainView, SectionViewFrame};
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::viewer::viewport_ray;
-use occluview_core::{Camera, SceneMesh, SceneMeshId};
 
 struct BridgeFrameContext<'a> {
     camera: &'a Camera,

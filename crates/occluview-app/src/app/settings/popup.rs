@@ -18,15 +18,20 @@ use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
 use rows::{checkbox_row, segmented_row, slider_f32_row, slider_row_deferred_commit};
 
 mod language;
+
 mod rows;
+
 mod update;
 
 #[cfg(test)]
 mod language_shots;
 
 const PANEL_MARGIN: i8 = 12;
+
 const ROW_HEIGHT: f32 = 26.0;
+
 const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
+
 const SETTINGS_PANEL_ID: &str = "settings-popover-v2";
 
 /// The egui id of the settings popup, shared by its toggle and close calls.

@@ -63,7 +63,10 @@ impl SculptSession {
     }
 
     /// Respace the footprint, landing each accepted vertex on its replacement star.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the respace pass derives, validates and lands each step in order"
+    )]
     fn respace_dab(&mut self, target_mm: f64, tolerance: f64, journal: &mut TopoJournal) {
         if self.region_points.is_empty() {
             return;

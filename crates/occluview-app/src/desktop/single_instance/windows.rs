@@ -29,7 +29,9 @@ use super::protocol::{parse_request, serialize_request, MAX_REQUEST_BYTES};
 use super::{OpenRequest, SingleInstance, FALLBACK_POLL_INTERVAL};
 
 const PIPE_BUFFER_BYTES: u32 = 256 * 1024;
+
 const PIPE_WAIT_TIMEOUT_MS: u32 = 150;
+
 const MAX_CONSECUTIVE_PIPE_FAILURES: u32 = 5;
 
 const PIPE_NAME: &str = "OccluTrace.OccluView.OpenRequests";

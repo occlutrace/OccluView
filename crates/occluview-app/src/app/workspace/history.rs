@@ -14,12 +14,18 @@ use super::id::{PaneId, SceneKey};
 use super::layout::WorkspaceLayout;
 
 mod budget;
+
 mod checkpoint;
+
 mod edit;
+
 mod journal;
+
 mod payload;
+
 #[cfg(test)]
 mod tests;
+
 mod transfer;
 
 pub(crate) use self::budget::MemoryContribution;
@@ -32,16 +38,16 @@ pub(crate) const DEFAULT_HISTORY_BYTES: usize = 1024 * 1024 * 1024;
 /// Default command-count target; `usize::MAX` disables the count limit.
 pub(crate) const DEFAULT_HISTORY_COUNT: usize = usize::MAX;
 
-/** Shared handle to the workspace history journal. */
+/// Shared handle to the workspace history journal.
 pub(crate) type WorkspaceHistoryHandle = Rc<RefCell<WorkspaceHistory>>;
 
-/** Identifier of one history command. */
+/// Identifier of one history command.
 pub(crate) type HistoryCommandId = u64;
 
-/** Identifier of one edit-session checkpoint. */
+/// Identifier of one edit-session checkpoint.
 pub(crate) type EditCheckpointId = u64;
 
-/** Direction a history timeline is traversed. */
+/// Direction a history timeline is traversed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HistoryDirection {
     Undo,
@@ -69,7 +75,7 @@ pub(crate) struct HistoryStepInfo {
     pub(crate) participants: Vec<SceneKey>,
 }
 
-/** Why a transfer history step was refused. */
+/// Why a transfer history step was refused.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::app::workspace) enum HistoryRecordError {
     EmptyTransfer,
@@ -81,7 +87,7 @@ pub(in crate::app::workspace) enum HistoryRecordError {
     BudgetExceeded,
 }
 
-/** Why a transfer undo or redo step was refused. */
+/// Why a transfer undo or redo step was refused.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::app::workspace) enum HistoryNavigateError {
     UnknownCommand(HistoryCommandId),
@@ -90,7 +96,7 @@ pub(in crate::app::workspace) enum HistoryNavigateError {
     EditSessionActive(SceneKey),
 }
 
-/** One transferred layer with its source and destination indices and hidden-stack positions. */
+/// One transferred layer with its source and destination indices and hidden-stack positions.
 #[derive(Clone, Debug)]
 pub(in crate::app::workspace) struct TransferredLayer {
     pub(in crate::app::workspace) layer_id: SceneMeshId,
@@ -101,7 +107,7 @@ pub(in crate::app::workspace) struct TransferredLayer {
     pub(in crate::app::workspace) destination_hidden_stack_position: Option<usize>,
 }
 
-/** Destination scene created by a transfer, with its pane, name, and before/after layouts. */
+/// Destination scene created by a transfer, with its pane, name, and before/after layouts.
 #[derive(Clone, Debug)]
 pub(in crate::app::workspace) struct AutoCreatedDestination {
     pub(in crate::app::workspace) pane_id: PaneId,
@@ -115,7 +121,7 @@ pub(in crate::app::workspace) struct AutoCreatedDestination {
     pub(in crate::app::workspace) retained_after_undo: bool,
 }
 
-/** Replay data for one transfer step between two scenes. */
+/// Replay data for one transfer step between two scenes.
 #[derive(Clone, Debug)]
 pub(in crate::app::workspace) struct TransferRecord {
     pub(in crate::app::workspace) source: SceneKey,
@@ -165,7 +171,7 @@ impl WorkspaceHistory {
         }
     }
 
-    /** Create a shared journal with the given count and byte targets. */
+    /// Create a shared journal with the given count and byte targets.
     pub(crate) fn shared(max_count: usize, max_bytes: usize) -> WorkspaceHistoryHandle {
         Rc::new(RefCell::new(Self::new(max_count, max_bytes)))
     }

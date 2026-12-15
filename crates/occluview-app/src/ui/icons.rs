@@ -160,7 +160,8 @@ impl AppIcon {
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    clippy::cast_sign_loss,
+    reason = "Icon pixel sizes are clamped to small display dimensions."
 )]
 fn rasterize(icon: AppIcon, px: usize, color: egui::Color32) -> Option<egui::ColorImage> {
     let svg = std::str::from_utf8(icon.svg()).ok()?;
@@ -211,7 +212,8 @@ const TEXTURE_CACHE_ID: &str = "occluview-icon-textures";
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    clippy::cast_sign_loss,
+    reason = "Icon pixel sizes are clamped to 8..=256."
 )]
 fn texture(
     ctx: &egui::Context,

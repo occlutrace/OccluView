@@ -50,14 +50,14 @@ fn slice_up_hint(normal: Vec3) -> Vec3 {
     }
 }
 
-/// World-space `(right, up)` matching `look_at_mat4`; offsets are in mm.
+/// World-space unit `(right, up)` axes for a view looking along `normal`, matching `look_at_mat4`.
 #[must_use]
 pub fn slice_view_basis(normal: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
     slice_view_basis_with_up(forward, slice_up_hint(forward))
 }
 
-/// In-plane axes from `up_hint`; a degenerate hint falls back.
+/// In-plane axes from `up_hint`; a parallel or degenerate hint falls back to a fixed perpendicular.
 #[must_use]
 pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);

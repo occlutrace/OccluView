@@ -7,7 +7,10 @@ pub trait FlattenSurface {
 }
 
 /// Displacement toward the plane, scaled by `clamp(strength, 0, 1) * weight`; zero on non-positive weight or non-finite input.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the dab displacement takes the surface, vertex, weight, strength and plane"
+)]
 pub fn flatten_displacement<S: FlattenSurface>(
     surface: &S,
     vertex: u32,

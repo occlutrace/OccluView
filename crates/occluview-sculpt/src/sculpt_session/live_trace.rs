@@ -80,8 +80,14 @@ pub(super) struct LiveKinematics {
 
 impl SculptSession {
     /// Build the fixed wire record for one pointer call; `before` is the counter snapshot.
-    #[expect(clippy::too_many_arguments)]
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one pointer call reports counters, journal sizes and outcomes together"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the fixed wire record assigns every slot in one pass"
+    )]
     pub(super) fn capture_live_trace(
         &self,
         before: DabDiagnostics,

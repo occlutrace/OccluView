@@ -5,8 +5,10 @@
     clippy::many_single_char_names,
     clippy::too_many_arguments
 )]
-use super::*;
+
 use occluview_render::slice_view_basis;
+
+use super::*;
 
 fn cam(normal: Vec3, half_extent: f32) -> SliceCam {
     SliceCam {

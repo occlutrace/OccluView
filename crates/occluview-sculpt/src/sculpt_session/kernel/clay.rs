@@ -158,7 +158,10 @@ impl SculptSession {
     }
 
     /// Deposit/Erode moves each group along its transported sheet axis; Taubin filters the displacement except at the knife tip; `direction` +1 deposits, -1 erodes.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the clay dab builds, denoises and commits one proposal set"
+    )]
     pub(super) fn dab_clay(
         &mut self,
         dab: &Dab,

@@ -10,10 +10,7 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     if limit == 0 || (tex.width <= limit && tex.height <= limit) {
         return None;
     }
-    let mut factor = 2u32;
-    while tex.width.div_ceil(factor) > limit || tex.height.div_ceil(factor) > limit {
-        factor = factor.checked_add(1)?;
-    }
+    let factor = tex.width.max(tex.height).div_ceil(limit);
 
     let width = tex.width.div_ceil(factor).max(1);
     let height = tex.height.div_ceil(factor).max(1);
@@ -146,7 +143,10 @@ pub struct GpuTexture {
 }
 
 impl GpuTexture {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "binds the base texture and inert contact field together"
+    )]
     fn with_base_texture(
         renderer: &Renderer,
         device: &wgpu::Device,

@@ -2,6 +2,10 @@
 
 #![allow(clippy::expect_used)]
 
+use eframe::egui;
+use glam::Vec3;
+use occluview_core::{Mesh, SceneMesh};
+
 use crate::align::brush::AlignBrush;
 use crate::align::drag::DragConstraint;
 use crate::align::panel::{AlignPanelView, AlignTab};
@@ -9,9 +13,6 @@ use crate::align::settings::AlignSettings;
 use crate::align::tool::{AlignPoint, AlignTool};
 use crate::mesh_editor::overlay::{EditorTab, MeshEditorPanelState};
 use crate::sculpt::tool::SculptToolKind;
-use eframe::egui;
-use glam::Vec3;
-use occluview_core::{Mesh, SceneMesh};
 
 const SCREEN: egui::Rect = egui::Rect::from_min_max(
     egui::Pos2::ZERO,

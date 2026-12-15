@@ -20,7 +20,9 @@ use crate::sculpt::tool::SculptSession;
 use crate::sculpt::tool::SculptTip;
 
 mod queue;
+
 mod run;
+
 mod state;
 
 use queue::SculptCommandQueue;

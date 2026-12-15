@@ -11,8 +11,11 @@ use crate::i18n::preference::UiLanguagePreference;
 use crate::i18n::LocaleManager;
 
 mod about;
+
 mod language;
+
 mod popup;
+
 mod screenshot;
 
 fn standard_screen() -> egui::Rect {

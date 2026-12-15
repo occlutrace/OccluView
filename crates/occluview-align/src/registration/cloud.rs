@@ -72,7 +72,10 @@ impl CloudBuilder {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "scaled coordinates are bounded below 1e9 before flooring to i32"
+    )]
     fn key(&self, position: DVec3) -> Option<[i32; 3]> {
         let scaled = position / self.spacing;
         (scaled.is_finite() && scaled.abs().max_element() < 1e9).then(|| {
@@ -113,7 +116,8 @@ impl CloudBuilder {
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        clippy::cast_precision_loss
+        clippy::cast_precision_loss,
+        reason = "split count clamps to MAX_SPLIT and triangle coordinates are finite"
     )]
     pub(super) fn add_triangle_with_normal(
         &mut self,
@@ -180,7 +184,8 @@ impl Cloud {
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        clippy::cast_precision_loss
+        clippy::cast_precision_loss,
+        reason = "grid dimensions are capped at MAX_GRID_CELLS and point counts fit usize"
     )]
     fn new(points: Vec<Point>, spacing: f64) -> Self {
         let mut min = DVec3::splat(f64::INFINITY);
@@ -260,7 +265,10 @@ impl Cloud {
         self.points.iter().map(|point| point.area).sum()
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "floored cell coordinates are clamped to +-1e12"
+    )]
     fn cell_of(&self, position: DVec3) -> [i64; 3] {
         let scaled = (position - self.min) / self.cell;
         [scaled.x, scaled.y, scaled.z].map(|value| value.floor().clamp(-1e12, 1e12) as i64)
@@ -271,7 +279,11 @@ impl Cloud {
             + x.min(self.dims[0] - 1)
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "inside() checked non-negative coordinates smaller than each dimension"
+    )]
     fn members(&self, [x, y, z]: [i64; 3]) -> &[u32] {
         let inside = |value: i64, size: usize| value >= 0 && (value as usize) < size;
         if !(inside(x, self.dims[0]) && inside(y, self.dims[1]) && inside(z, self.dims[2])) {
@@ -289,7 +301,11 @@ impl Cloud {
     }
 
     /// Nearest representative at or within `radius` and its squared distance; ties go to the lower ordinal.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "ring count is bounded by the finite radius and cell size"
+    )]
     pub(super) fn nearest(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         if self.outside(position, radius) {
             return None;
@@ -332,7 +348,10 @@ impl Cloud {
         best
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "cell coordinates are clamped to the bounded grid"
+    )]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {
             return;

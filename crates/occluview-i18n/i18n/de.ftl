@@ -499,6 +499,7 @@ align-pair-swap = Tauschen
 align-pair-swap-hint = Andersherum fitten — Pfeile wandern mit
 
 align-brush-title = Pinsel
+align-brush-close = Pinsel schließen — die Markierungen bleiben erhalten
 align-brush-mesh-selection = Netzauswahl
 align-brush-moving = Beweglich
 align-brush-fixed = Fest

@@ -18,7 +18,9 @@ use crate::sculpt::kernel::{BrushRayStep, BrushSession};
 use crate::sculpt::worker::SculptWorker;
 
 mod catalog;
+
 mod scale;
+
 mod session;
 
 pub(crate) use catalog::{SculptTip, SculptToolKind};

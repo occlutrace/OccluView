@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 const NATIVE_V2_HEADER: &str = "\0occluview-recent-v2:";
+
 const NATIVE_V2_VERSION: u8 = 2;
 
 #[derive(Serialize, Deserialize)]

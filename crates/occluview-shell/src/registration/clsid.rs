@@ -5,11 +5,16 @@ use super::registry::{create_key, create_key_at, delete_tree, delete_value_at, s
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 
 const FRIENDLY_NAME_H: &HSTRING = h!("OccluView Thumbnail Provider");
+
 const PREVIEW_FRIENDLY_NAME_H: &HSTRING = h!("OccluView Preview Handler");
+
 const THREADING_MODEL_H: &HSTRING = h!("Apartment");
+
 const PREVHOST_APPID: &HSTRING = h!("{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}");
+
 const APPROVED_SHELL_EXTENSIONS_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved";
+
 const PREVIEW_HANDLERS_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\PreviewHandlers";
 
 pub(super) fn register_clsid(dll_path: &HSTRING) -> windows::core::Result<()> {

@@ -1,18 +1,26 @@
-use super::*;
-use crate::layer_actions::{LayerContextAction, LayerContextRequest};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 use occluview_mesh_edit::{delete_selected_faces_in_mesh, FaceSelection, MeshEditOptions};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+
+use super::*;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 mod directory;
+
 mod folder;
+
 mod format;
+
 mod naming;
+
 mod pose;
+
 mod warnings;
+
 mod write;
 
 fn v(x: f32, y: f32, z: f32) -> Vertex {

@@ -27,7 +27,8 @@ pub(super) struct MarkedCorners {
     pub(super) edge: Vec<bool>,
 }
 
-/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops and updating `stats`; partial chains count once per marked rim, damaged ones when their start is marked.
+/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops and updating `stats`;
+/// partial chains count once per marked rim, damaged chains when their start is marked or no selection is given.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
     next_boundary_vertex: &BoundaryNextMap,
@@ -177,9 +178,9 @@ pub(super) fn rim_hold(
         marked += usize::from(mark.is_marked(owner));
         out_of_reach |= !mark.is_inside(owner);
     }
+    // Integer form of `marked / loop_len >= 0.5`.
     if marked == 0 {
         RimHold::Untouched
-    // Integer form of `marked / loop_len >= 0.5`.
     } else if out_of_reach || 2 * marked < loop_len {
         RimHold::Partial
     } else {

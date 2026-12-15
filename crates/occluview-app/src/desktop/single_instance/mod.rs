@@ -1,7 +1,8 @@
 //! Single-window handoff for file-association launches.
-
-// Per-platform handoff FFI; each unsafe block carries its own SAFETY note.
-#![allow(unsafe_code)]
+#![allow(
+    unsafe_code,
+    reason = "Per-platform handoff FFI with a SAFETY note on each unsafe block."
+)]
 
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};

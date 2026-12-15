@@ -260,7 +260,10 @@ impl Renderer {
         &self.disabled_clip_bind_group
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "draw helpers take explicit render pass, bind groups and mesh state"
+    )]
     pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -276,7 +279,10 @@ impl Renderer {
         );
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "draw helpers take explicit render pass, bind groups and mesh state"
+    )]
     pub(crate) fn draw_transparent(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -292,7 +298,10 @@ impl Renderer {
         );
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "overlay draw helpers take explicit render pass and bind groups"
+    )]
     pub(crate) fn draw_wireframe(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -310,7 +319,10 @@ impl Renderer {
         mesh.draw_wireframe(rpass);
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "overlay draw helpers take explicit render pass and bind groups"
+    )]
     pub(crate) fn draw_ghost(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -381,7 +393,10 @@ impl Renderer {
         self.sculpt_tool_shape.load(Ordering::Relaxed)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "shared pipeline selection takes explicit bind groups and mesh state"
+    )]
     fn draw_inner(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,

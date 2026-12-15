@@ -1,4 +1,5 @@
 //! Repository contract tests.
+// Fixtures assert with expects and panics on missing repository data.
 #![allow(clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;

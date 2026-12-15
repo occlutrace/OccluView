@@ -1,4 +1,4 @@
-//! Boundary maps and rim walking over validated triangle indices, with coincident-rim splitting.
+//! Boundary maps and rim walking over triangle indices, with coincident-rim splitting.
 
 use std::collections::{HashMap, HashSet};
 

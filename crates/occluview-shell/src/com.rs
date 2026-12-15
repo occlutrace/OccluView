@@ -24,11 +24,15 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
-use windows::core::{Error, IUnknown, Interface, GUID, HRESULT, HSTRING};
+use windows::core::{Error, IUnknown, Interface, GUID, HRESULT, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Registry::{
+    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
+    REG_DWORD, REG_VALUE_TYPE,
+};
 use windows::Win32::UI::Shell::{IShellItem, SIGDN_FILESYSPATH};
 
 mod app_launch;
@@ -114,6 +118,43 @@ pub(crate) fn sibling_path(path: &HSTRING, filename: &str) -> Option<HSTRING> {
     let mut full = dir.to_vec();
     full.extend_from_slice(&filename);
     Some(HSTRING::from_wide(&full))
+}
+
+/// Query one DWORD value under `HKEY_CURRENT_USER\subkey`; `None` when missing or not a DWORD.
+pub(crate) fn query_hkcu_dword(subkey: PCWSTR, value_name: PCWSTR) -> Option<u32> {
+    const ERROR_SUCCESS: u32 = 0;
+    let mut key = HKEY::default();
+    // SAFETY: `key` is a stack out-param and `subkey` is a NUL-terminated string.
+    let open = unsafe {
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey,
+            None,
+            KEY_QUERY_VALUE,
+            &raw mut key,
+        )
+    };
+    if open.0 != ERROR_SUCCESS {
+        return None;
+    }
+    let mut value_type = REG_VALUE_TYPE::default();
+    let mut bytes = [0u8; 4];
+    let mut byte_len = 4u32;
+    // SAFETY: `bytes` is a four-byte output buffer with `byte_len` set to its size; `value_name` is NUL-terminated.
+    let query = unsafe {
+        RegQueryValueExW(
+            key,
+            value_name,
+            None,
+            Some(&raw mut value_type),
+            Some(bytes.as_mut_ptr()),
+            Some(&raw mut byte_len),
+        )
+    };
+    // SAFETY: `key` was opened successfully above.
+    let _ = unsafe { RegCloseKey(key) };
+    (query.0 == ERROR_SUCCESS && value_type == REG_DWORD && byte_len >= 4)
+        .then(|| u32::from_le_bytes(bytes))
 }
 
 fn lock_server(flock: bool) {

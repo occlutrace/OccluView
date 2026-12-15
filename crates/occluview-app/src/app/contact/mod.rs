@@ -1,10 +1,14 @@
 //! Contact readings for one viewport: state sync, measurement jobs, and paint sources.
 
 mod bar;
+
 mod details;
+
 mod hover;
+
 #[cfg(test)]
 mod layout_tests;
+
 #[cfg(test)]
 mod tests;
 

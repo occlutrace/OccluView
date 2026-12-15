@@ -1,5 +1,5 @@
-use super::super::{input_spacing_mm, SculptSession};
 use super::fixtures::grid_session;
+use crate::sculpt_session::kernel::{input_spacing_mm, SculptSession};
 use crate::RemeshPolicy;
 
 #[test]

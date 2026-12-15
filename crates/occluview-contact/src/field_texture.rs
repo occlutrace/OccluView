@@ -17,7 +17,9 @@ pub struct FieldTexels {
     pub height: u32,
 }
 
-/// Pack values row-major into rows of at most `max_width` texels; empty input yields one sentinel texel, and non-finite values and padding hold [`FIELD_FAR_SENTINEL_MM`].
+/// Pack values row-major into rows of at most `max_width` texels (at least one column).
+/// Empty input yields one sentinel texel; non-finite values and padding hold
+/// [`FIELD_FAR_SENTINEL_MM`].
 pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     let count = values.len();
     if count == 0 {

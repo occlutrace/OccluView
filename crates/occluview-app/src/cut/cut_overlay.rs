@@ -1,16 +1,21 @@
 //! Cut-view painting: section contours and the disc manipulator.
 
-use crate::cut::cut_manipulator::DiscPose;
-use crate::viewer::project_world_to_viewport;
 use eframe::egui;
 use glam::Vec3;
 use occluview_core::{Camera, SceneMeshId};
 use occluview_mesh_edit::scene::SceneSection;
 
+use crate::cut::cut_manipulator::DiscPose;
+use crate::viewer::project_world_to_viewport;
+
 const HALO: egui::Color32 = egui::Color32::from_rgba_premultiplied(214, 219, 224, 168);
+
 const SLATE: egui::Color32 = egui::Color32::from_rgb(15, 23, 42);
+
 const HALO_WIDTH: f32 = 4.0;
+
 const STROKE_WIDTH: f32 = 2.0;
+
 const DISC_SEGMENTS: u16 = 72;
 
 pub(crate) fn paint_section_contour(
@@ -127,7 +132,11 @@ fn plane_basis(normal: Vec3) -> (Vec3, Vec3) {
 
 pub(crate) fn contour_color(tint: [f32; 4]) -> egui::Color32 {
     let channel = |value: f32| -> u8 {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "The clamped channel is rounded into an 8-bit color."
+        )]
         {
             (value.clamp(0.0, 1.0) * 255.0).round() as u8
         }

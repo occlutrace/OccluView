@@ -146,8 +146,11 @@ fn about_header(
 }
 
 const ABOUT_ACTION_WIDTH: f32 = 132.0;
+
 const ABOUT_ACTION_GAP: f32 = 6.0;
+
 const ABOUT_FOOTER_WIDTH: f32 = 146.0;
+
 const ABOUT_ACTION_ROW_HEIGHT: f32 = 27.0;
 
 /// Centers a fixed-width row without expanding the modal vertically.

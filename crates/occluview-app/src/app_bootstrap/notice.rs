@@ -1,5 +1,10 @@
-#![cfg_attr(windows, allow(unsafe_code))]
-// Windows message boxes are the only unsafe calls here.
+#![cfg_attr(
+    windows,
+    allow(
+        unsafe_code,
+        reason = "Windows message boxes are the only unsafe calls here."
+    )
+)]
 
 use std::path::Path;
 #[cfg(not(windows))]

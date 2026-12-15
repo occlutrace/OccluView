@@ -1,5 +1,5 @@
 //! Bridge Split controller tests: submits share the snapshot taken by `start`,
-//! a restart replaces it, and cancelled or restarted sessions reject stale results.
+//! a restart replaces it, and canceled or restarted sessions reject stale results.
 
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;

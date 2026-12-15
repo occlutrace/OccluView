@@ -1,9 +1,13 @@
 //! Viewer-side camera, picking, sizing and overlay helpers.
 
 pub(crate) mod axis_gizmo;
+
 mod camera;
+
 pub(crate) mod lasso_capture;
+
 mod picking;
+
 mod viewport_size;
 
 pub(crate) use axis_gizmo::{paint_axis_gizmo, AxisGizmoInput};

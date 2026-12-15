@@ -1,13 +1,14 @@
 //! Live `wgpu` viewport bridge for the desktop app.
 
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
 use eframe::{egui, egui_wgpu, wgpu};
 use occluview_render::{
     ClipPlane, GpuCamera, GpuTexture, PreparedScene, PreparedSceneSource, PreparedSceneTopology,
     PreparedSceneUpdate, RenderError, Renderer, SculptBufferUpdateStats, SculptToolUniform,
     SculptTopologyDelta,
 };
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 pub(super) type SharedLiveViewport = Arc<Mutex<LiveViewport>>;
 

@@ -1,9 +1,15 @@
 mod color;
+
 mod label;
+
 mod layer_menu;
+
 mod layout;
+
 mod menu_row;
+
 mod row;
+
 mod scene_menu;
 
 use std::path::PathBuf;
@@ -117,8 +123,14 @@ pub(crate) struct LayerContactRows<'a> {
 
 /// Draw the Layers panel, its row list, and the scene footer; returns the
 /// collected edits and actions without changing the scene.
-#[expect(clippy::too_many_arguments)]
-#[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Panel entry takes scene state, layer ids, tabs, contacts, and collected changes."
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "The panel paints rows, footer, and popup in one frame."
+)]
 pub(crate) fn show_panel(
     ui: &mut egui::Ui,
     viewport_rect: egui::Rect,
@@ -252,7 +264,10 @@ struct SceneFooterChanges {
     action: Option<LayerOverlaySceneAction>,
 }
 
-#[expect(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "The scene tab count is a small UI value represented in f32."
+)]
 fn show_scene_footer(
     ui: &mut egui::Ui,
     inner_width: f32,

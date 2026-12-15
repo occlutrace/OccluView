@@ -20,13 +20,14 @@ pub(super) fn interpolate_visible_segment(
 /// Ray parameter interval and clip halfspaces that bound visible sculpt hits.
 #[derive(Clone, Copy)]
 pub struct SculptRayConstraints<'a> {
-    /// Distance along the ray to the near limit, in mesh units.
+    /// Distance along the ray to the near limit, in mesh-local millimeters.
     pub near: f64,
-    /// Distance along the ray to the far limit; infinite means unbounded.
+    /// Distance along the ray to the far limit, in mesh-local millimeters; infinite means unbounded.
     pub far: f64,
     /// Visible mesh-local halfspaces `[nx, ny, nz, d]`; keeps `n·p + d >= 0`.
     pub clip_planes: &'a [[f64; 4]],
 }
+
 impl Default for SculptRayConstraints<'_> {
     fn default() -> Self {
         Self {
@@ -36,6 +37,7 @@ impl Default for SculptRayConstraints<'_> {
         }
     }
 }
+
 impl SculptRayConstraints<'_> {
     pub(super) fn valid(self, origin: DVec3, dir: DVec3) -> bool {
         [origin.x, origin.y, origin.z, dir.x, dir.y, dir.z]

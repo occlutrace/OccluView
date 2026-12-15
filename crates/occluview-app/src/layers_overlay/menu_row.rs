@@ -21,9 +21,13 @@ pub(super) fn menu_item_state(
     selected: Option<bool>,
 ) -> egui::Response {
     const ROW_H: f32 = 22.0;
+
     const PAD_L: f32 = 6.0;
+
     const GUTTER: f32 = 18.0;
+
     const ICON: f32 = 15.0;
+
     const LABEL_GAP: f32 = 8.0;
 
     let width = ui.available_width();

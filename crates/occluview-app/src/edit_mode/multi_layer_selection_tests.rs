@@ -1,5 +1,6 @@
-#![allow(clippy::expect_used)]
 //! Canonical multi-layer selection behavior.
+
+#![allow(clippy::expect_used)]
 
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Scene, SceneMesh, SceneMeshId};

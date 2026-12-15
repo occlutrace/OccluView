@@ -15,10 +15,15 @@ pub(crate) use self::settings::{
 };
 
 mod controls;
+
 mod icon_cell;
+
 mod sculpt_section;
+
 mod sections;
+
 mod session;
+
 mod settings;
 
 /// The two tabs of the editor window; exactly one is shown at a time.
@@ -74,6 +79,7 @@ pub(crate) struct MeshEditorPanelState {
 }
 
 const WINDOW_WIDTH_MIN: f32 = 200.0;
+
 const WINDOW_WIDTH_MAX: f32 = 320.0;
 
 fn window_width(viewport: egui::Rect) -> f32 {

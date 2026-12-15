@@ -9,18 +9,20 @@
     clippy::print_stdout
 )]
 
-use crate::sculpt::kernel::{BrushMode, BrushSession, BrushStroke};
-use crate::sculpt::tool::{mean_uniform_scale, SculptSession};
+use std::mem::size_of_val;
+use std::sync::Arc;
+use std::sync::RwLock;
+use std::time::Instant;
+
 use glam::Affine3A;
 use occluview_core::{Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::{mesh_edit_buffers_from_mesh, SculptSessionBuffers};
 use occluview_render::{
     GpuMeshUniform, Offscreen, PreparedSceneSource, PreparedSceneTopology, SculptTopologyDelta,
 };
-use std::mem::size_of_val;
-use std::sync::Arc;
-use std::sync::RwLock;
-use std::time::Instant;
+
+use crate::sculpt::kernel::{BrushMode, BrushSession, BrushStroke};
+use crate::sculpt::tool::{mean_uniform_scale, SculptSession};
 
 /// Panic when a case takes 10 s or more.
 fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
@@ -508,9 +510,9 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
 }
 
 struct HoldResult {
-    /// Farthest displacement along the brush axis, in millimetres.
+    /// Farthest displacement along the brush axis, in millimeters.
     peak: f32,
-    /// Deepest displacement against the brush axis, in millimetres.
+    /// Deepest displacement against the brush axis, in millimeters.
     deepest: f32,
     minted: usize,
 }

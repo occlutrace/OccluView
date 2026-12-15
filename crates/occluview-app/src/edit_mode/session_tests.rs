@@ -1,5 +1,6 @@
-#![allow(clippy::expect_used)]
 //! Session lifecycle, sync re-arming, redo and no-op controller tests.
+
+#![allow(clippy::expect_used)]
 
 use std::sync::Arc;
 

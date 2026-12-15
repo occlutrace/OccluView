@@ -44,7 +44,7 @@ pub(crate) const LAYER_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 10] = 
     ),
 ];
 
-/// Overlay tints: saturated colours for telling two scans apart.
+/// Overlay tints: saturated colors for telling two scans apart.
 pub(crate) const LAYER_OVERLAY_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 8] = [
     (
         [0.03, 0.15, 0.79, 1.0],
@@ -229,7 +229,7 @@ fn toggle_show_texture(scene: &mut Scene, index: usize) -> LayerContextApply {
     // The label reflects what is displayed, not the raw texture bit.
     let show = !(entry.show_texture && entry.show_vertex_colors);
     entry.show_texture = show;
-    // Texture off shows neutral material, not a vertex-colour copy of the scan.
+    // Texture off shows neutral material, not a vertex-color copy of the scan.
     entry.show_vertex_colors = show;
     LayerContextApply {
         scene_changed: true,
@@ -237,8 +237,8 @@ fn toggle_show_texture(scene: &mut Scene, index: usize) -> LayerContextApply {
     }
 }
 
-/// Every palette tint, model shades then overlay colours; the order cycling walks.
-pub(crate) fn all_layer_tints() -> impl Iterator<Item = ([f32; 4], crate::i18n::MessageId)> {
+/// Every palette tint, model shades then overlay colors; the order cycling walks.
+fn all_layer_tints() -> impl Iterator<Item = ([f32; 4], crate::i18n::MessageId)> {
     LAYER_TINT_PRESETS
         .into_iter()
         .chain(LAYER_OVERLAY_TINT_PRESETS)
@@ -259,7 +259,7 @@ fn is_overlay_tint(tint: [f32; 4]) -> bool {
         .any(|(color, _)| tint_matches(*color, tint))
 }
 
-/// Apply `tint`; a deliberate pick hides texture and vertex colours.
+/// Apply `tint`; a deliberate pick hides texture and vertex colors.
 pub(crate) fn apply_picked_tint(entry: &mut SceneMesh, tint: [f32; 4], clicked: bool) {
     let picked = clicked || !tint_matches(entry.tint, tint);
     if picked {

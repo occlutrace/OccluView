@@ -198,7 +198,10 @@ const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     }
 }
 
-#[cfg_attr(not(all(windows, feature = "diagnostic-logs")), allow(dead_code))]
+#[cfg_attr(
+    not(all(windows, feature = "diagnostic-logs")),
+    allow(dead_code, reason = "called only by the diagnostic-logs Windows hosts")
+)]
 pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }

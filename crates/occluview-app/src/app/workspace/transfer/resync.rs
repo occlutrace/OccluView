@@ -1,7 +1,8 @@
+use occluview_core::SceneMeshId;
+
 use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
 use crate::i18n::message_id;
-use occluview_core::SceneMeshId;
 
 impl OccluViewApp {
     /// Resets render caches in both scenes, updates contacts, align, sculpt, and cut view,

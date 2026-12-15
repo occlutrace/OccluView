@@ -363,6 +363,7 @@ fn get_site_without_a_site_nulls_the_out_pointer() {
     assert!(out.is_null());
 
     let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    // SAFETY: the site interface stays live and `out` is a writable slot.
     let hr = unsafe {
         (Interface::vtable(&site).GetSite)(Interface::as_raw(&site), std::ptr::null(), &mut out)
     };

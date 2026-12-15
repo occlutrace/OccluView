@@ -79,7 +79,7 @@ pub fn interpolate_field_at_triangle(
     Some(to_f32(blended))
 }
 
-/// Whether a value is unmeasured; the sentinel is measured.
+/// Whether `signed_mm` is non-finite (unmeasured); the finite far sentinel counts as measured.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
 }

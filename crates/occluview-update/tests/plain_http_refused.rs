@@ -1,4 +1,5 @@
-//! The shipped updater refuses plain-HTTP manifest URLs at the transport; stays an integration test because `download.rs` allows plain HTTP under `cfg(test)`.
+//! The shipped updater refuses plain-HTTP manifest URLs at the transport. This is an
+//! integration test because `download.rs` allows plain HTTP under `cfg(test)`.
 
 #![allow(clippy::expect_used)]
 

@@ -44,7 +44,7 @@ pub struct RobustSplitReport {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustSplit {
     /// Geometry on the side the separator disc normal points towards. A component the
-    /// disc does not cut joins the side of its projection midpoint, with zero joining part A.
+    /// disc does not cut joins the side of its projection midpoint.
     pub part_a: RobustMeshPart,
     /// Geometry on the side opposite the separator disc normal under the same rule.
     pub part_b: RobustMeshPart,

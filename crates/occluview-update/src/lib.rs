@@ -81,7 +81,7 @@ pub enum UpdateError {
     /// Installer exceeds the size limit, on disk or during download.
     #[error("update installer exceeds the size limit")]
     ArtifactTooLarge,
-    /// Manifest content or a version string is invalid or unsupported.
+    /// Manifest content, a version string, or an artifact URL is invalid or unsupported.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
     /// Release publishes no artifact for [`PLATFORM`].

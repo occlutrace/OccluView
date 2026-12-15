@@ -1,6 +1,6 @@
-use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
-use crate::app::SceneContext;
-use crate::layer_actions::{LayerContextAction, LayerContextRequest};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
 use anyhow::{bail, Context, Result};
 use eframe::egui;
 use glam::{Affine3A, DAffine3, DMat3, DVec3};
@@ -8,8 +8,10 @@ use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_formats::write::{
     write_mesh_overwrite, MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
 };
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 mod naming;
 

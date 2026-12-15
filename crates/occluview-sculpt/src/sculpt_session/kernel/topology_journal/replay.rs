@@ -240,7 +240,7 @@ impl TopoJournal {
 
 impl SculptSession {
     /// Apply one journal record; callers validate the whole journal first because some arms write before failing.
-    #[allow(
+    #[expect(
         clippy::too_many_lines,
         reason = "one arm per record and direction; splitting it hides the pairing"
     )]
@@ -496,7 +496,6 @@ impl SculptSession {
     }
 
     /// Undo one stroke's journal; the caller must have accepted it with [`Self::topology_history_is_valid`].
-    #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
         if self.tris.len() / 3 != journal.live_tris as usize
             || self.topology.triangle_len() as usize != journal.live_tris as usize
@@ -599,7 +598,6 @@ impl SculptSession {
     }
 
     /// Redo one stroke's journal in record order; the caller must have accepted it with [`Self::topology_history_is_valid`].
-    #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_forward(&mut self, journal: &TopoJournal) -> bool {
         if self.verts.len() / 3 != journal.base_verts
             || self.tris.len() / 3 != journal.base_tris

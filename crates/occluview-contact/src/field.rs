@@ -60,13 +60,14 @@ pub struct ContactField {
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
-    /// Aggregate area, contact and depth figures for the pair.
+    /// Aggregate contact statistics over the subject surface.
     pub stats: ContactStats,
     /// Counters and timing recorded during this run.
     pub diagnostics: ContactDiagnostics,
 }
 
-/// Measure `subject` against `antagonist` in world space; cancellation is advisory.
+/// Measure `subject` against `antagonist` in world space; cancellation is advisory and a
+/// cancelled run may return a partial field.
 ///
 /// Reversing an antagonist triangle's winding reverses the normal used for penetration
 /// classification.
@@ -133,7 +134,8 @@ pub fn compute_contact_field(
     }
 }
 
-/// Vertex stride for advisory cancellation checks; a canceled check skips only that vertex query.
+/// Vertex stride for advisory cancellation checks; a canceled check skips only that vertex
+/// query, and the parallel loop continues for other vertices.
 const CANCEL_CHECK_STRIDE: usize = 4096;
 
 fn probe(

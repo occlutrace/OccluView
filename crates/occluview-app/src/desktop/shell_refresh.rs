@@ -1,7 +1,8 @@
 //! Refresh the registered mesh type names and tell the shell the associations changed.
-
-// Registry writes and `SHChangeNotify` are FFI; each unsafe block has its own SAFETY note.
-#![allow(unsafe_code)]
+#![allow(
+    unsafe_code,
+    reason = "Registry writes and SHChangeNotify are FFI with a SAFETY note per block."
+)]
 
 use windows::core::{h, HSTRING, PCWSTR};
 use windows::Win32::System::Registry::{

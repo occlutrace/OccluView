@@ -9,6 +9,7 @@ use crate::ShellError;
 use super::*;
 
 const PARITY_SIZE: [u16; 2] = [64, 64];
+
 const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 
 impl PreviewSceneState {

@@ -31,7 +31,9 @@ pub(super) fn checkbox_row(
 }
 
 const NUMERIC_VALUE_WIDTH: f32 = 48.0;
+
 const SLIDER_END_ROOM: f32 = 10.0;
+
 const NUMERIC_LABEL_HEIGHT: f32 = 16.0;
 
 /// Numeric slider row with immediate preview.

@@ -1,7 +1,8 @@
 //! Windows Jump List publisher.
-
-// Shell COM and PROPVARIANT cleanup are `unsafe` by construction.
-#![allow(unsafe_code)]
+#![allow(
+    unsafe_code,
+    reason = "Shell COM and PROPVARIANT cleanup are unsafe by construction."
+)]
 
 use std::mem::ManuallyDrop;
 use std::path::Path;

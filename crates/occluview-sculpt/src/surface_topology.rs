@@ -43,8 +43,8 @@ pub(crate) fn position_key(point: [f32; 3]) -> (u32, u32, u32) {
     (bits[0], bits[1], bits[2])
 }
 
-#[derive(Clone, Copy, Debug)]
 /// A welded group and its distance from a dab center.
+#[derive(Clone, Copy, Debug)]
 pub struct SurfacePoint {
     /// Welded group shared by duplicate corners.
     pub group: u32,
@@ -92,7 +92,10 @@ impl SurfaceTopology {
     /// Weld `tris` over `verts` into groups and build adjacency.
     /// # Errors
     /// Refuses malformed buffers, non-finite positions, bad corners or counts past u32.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one pass validates the buffers and builds every row table"
+    )]
     pub fn new(verts: &[f32], tris: &[u32]) -> Result<SurfaceTopology, SculptInputError> {
         if !verts.len().is_multiple_of(3) {
             return Err(SculptInputError::IncompletePositions);

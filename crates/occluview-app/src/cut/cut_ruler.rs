@@ -1,6 +1,7 @@
 //! In-slice measuring ruler and the docked Section panel.
 
 mod model;
+
 mod panel;
 
 pub(crate) use model::{CutRuler, SliceBasis, SliceCam, SlicePlaneMap};

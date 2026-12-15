@@ -1,13 +1,16 @@
 //! Section-plane geometry for the wall-thickness probe: the cut disc through a
 //! probe chord and the in-slice wall measurement.
 
-use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
 use glam::{Vec2, Vec3};
 use occluview_render::slice_view_basis;
 
+use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
+
 const MIN_CHORD_MM: f32 = 1.0e-4;
+
 /// Hits closer than this are the probe's own segment, not the far wall.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
+
 const RADIUS_PER_THICKNESS: f32 = 4.0;
 
 /// Cut disc whose plane contains the probe chord; `None` for a degenerate chord.
@@ -89,15 +92,15 @@ pub(crate) fn slice_wall_thickness(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct WallProbe2d {
-    pub(crate) entry: Vec2,
-    pub(crate) exit: Vec2,
-    pub(crate) thickness_mm: f32,
+struct WallProbe2d {
+    entry: Vec2,
+    exit: Vec2,
+    thickness_mm: f32,
 }
 
 /// Snap `click` to the nearest segment and measure across its normal; `None` without an opposite edge.
 #[must_use]
-pub(crate) fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<WallProbe2d> {
+fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<WallProbe2d> {
     let (origin_index, entry) = nearest_segment_point(click, segments)?;
     let (a, b) = segments[origin_index];
     let along = (b - a).normalize_or_zero();

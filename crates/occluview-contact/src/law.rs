@@ -122,7 +122,8 @@ impl ContactScale {
         self.law.load_mm * self.load_scale
     }
 
-    /// Position of stop `index` after scaling, mm; negative stops are capped at `-SEARCH_RADIUS_MM`.
+    /// Position of stop `index` after scaling, mm; out-of-range indexes clamp to the last stop
+    /// and negative stops are capped at `-SEARCH_RADIUS_MM`. An empty law yields `0.0`.
     pub fn stop_mm(&self, index: usize) -> f64 {
         let index = index.min(self.law.stops.len().saturating_sub(1));
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {

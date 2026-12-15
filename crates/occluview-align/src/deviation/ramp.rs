@@ -39,6 +39,7 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
 }
 
 /// Opaque sRGB color for one deviation value in millimeters; `ramp.tolerance_mm` is ignored.
+/// Non-finite magnitudes clamp to the high end; signed mode keeps the value's sign bit.
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();
@@ -66,7 +67,11 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
 }
 
 /// Piecewise-linear sRGB lookup in an ascending stop table with at least one stop; positions outside `0..=1` read the end stops.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "blended channel values are clamped to the byte range"
+)]
 fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     let mut low = stops[0];
     for stop in stops.iter().copied() {

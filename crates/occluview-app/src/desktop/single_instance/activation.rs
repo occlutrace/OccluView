@@ -134,7 +134,10 @@ impl RaiseTarget {
 
     /// Returns `false`; window activation is unsupported on this platform.
     #[cfg(not(target_os = "linux"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "Matches the Linux method signature on platforms without activation."
+    )]
     pub(crate) fn try_activate(&self, _token: Option<&str>) -> bool {
         false
     }

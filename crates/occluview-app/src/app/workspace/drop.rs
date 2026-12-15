@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::vec2;
+use eframe::egui::{self, vec2};
 
 use crate::app::loading::native_drop_paths;
 use crate::app::workspace::id::SceneKey;
-use crate::app::{egui, OccluViewApp};
+use crate::app::OccluViewApp;
 
 /// Dropped file paths this frame, skipping entries the backend left empty.
 pub(super) fn dropped_paths(ctx: &egui::Context) -> Vec<PathBuf> {

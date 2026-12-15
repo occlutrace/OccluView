@@ -1,10 +1,12 @@
-use super::mesh_write_extension;
-use super::source_path_for_export_defaults;
-use occluview_core::Scene;
-use occluview_formats::write::MeshWriteFormat;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+
+use occluview_core::Scene;
+use occluview_formats::write::MeshWriteFormat;
+
+use super::mesh_write_extension;
+use super::source_path_for_export_defaults;
 
 /// One destination per layer, unique within `directory` ignoring case and existing files;
 /// a clash gets " (2)", " (3)", ... before the extension.

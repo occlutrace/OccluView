@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 
 mod platform;
+
 mod source_tree;
+
 mod viewport;
 
 /// Recursively collect `.rs` files, skipping symlinks and `target`.

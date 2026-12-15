@@ -1,9 +1,9 @@
 //! Per-dab upkeep of ray buckets, step budgets, normal caches and the dirty list.
 
-use super::*;
-
 use glam::Vec3;
 use occluview_geometry::{average_duplicate_normal_group, facet_contributes_normal};
+
+use super::*;
 
 const NO_FACE_SLOT: u32 = u32::MAX;
 

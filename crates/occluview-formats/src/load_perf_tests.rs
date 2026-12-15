@@ -3,7 +3,11 @@
 //! cargo test -p occluview-formats --release -- --ignored --nocapture load_
 //! ```
 
-#![allow(clippy::print_stdout, clippy::expect_used)]
+#![allow(
+    clippy::print_stdout,
+    clippy::expect_used,
+    reason = "the ignored benchmark prints timings and checks its own fixtures"
+)]
 
 use std::time::{Duration, Instant};
 

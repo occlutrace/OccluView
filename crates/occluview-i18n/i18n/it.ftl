@@ -499,6 +499,7 @@ align-pair-swap = Scambia
 align-pair-swap-hint = Adatta al contrario — le frecce seguono
 
 align-brush-title = Pennello
+align-brush-close = Chiudi il pennello — i segni vengono mantenuti
 align-brush-mesh-selection = Selezione mesh
 align-brush-moving = Mobile
 align-brush-fixed = Fissa

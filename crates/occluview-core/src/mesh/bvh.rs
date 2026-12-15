@@ -117,7 +117,10 @@ impl TriangleBvh {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one entry point carries the tree, geometry, ray and keep filter"
+    )]
     pub(super) fn pick<K>(
         &self,
         vertices: &[Vertex],

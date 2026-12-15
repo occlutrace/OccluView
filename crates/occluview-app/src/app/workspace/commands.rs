@@ -1,10 +1,11 @@
 //! Workspace commands and the drag data that produces them.
 
+use eframe::egui;
+use occluview_core::SceneMeshId;
+
 use super::id::{PaneId, SceneKey};
 use super::input::PaneTarget;
 use super::layout::WorkspaceLayout;
-use eframe::egui;
-use occluview_core::SceneMeshId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum SplitSide {

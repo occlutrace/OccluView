@@ -42,7 +42,10 @@ fn uv_sphere(radius: f64, nlat: usize, nlon: usize) -> (Vec<[f32; 3]>, Vec<u32>)
 }
 
 /// Squared distance from `p` to triangle `abc` (Ericson closest-point).
-#[expect(clippy::many_single_char_names)] // p/a/b/c + barycentric d1..d6 are the standard notation
+#[expect(
+    clippy::many_single_char_names,
+    reason = "p/a/b/c and barycentric d1..d6 are the standard notation"
+)]
 fn tri_dist_sq(p: DVec3, a: DVec3, b: DVec3, c: DVec3) -> f64 {
     let ab = b - a;
     let ac = c - a;

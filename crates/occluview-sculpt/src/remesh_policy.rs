@@ -35,7 +35,7 @@ pub struct RemeshPolicy {
     pub max_added_groups_per_stroke: usize,
     /// Face groups one session may add.
     pub max_added_groups_per_session: usize,
-    /// Cap on the target edge length in millimetres; `None` is uncapped.
+    /// Cap on the target edge length in millimeters; `None` is uncapped.
     pub max_target_mm: Option<f64>,
 }
 

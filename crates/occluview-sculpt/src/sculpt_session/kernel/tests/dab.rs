@@ -1,7 +1,7 @@
 use glam::Vec3;
 
-use super::super::*;
 use super::fixtures::*;
+use crate::sculpt_session::kernel::*;
 
 #[test]
 fn deposit_geometry_is_identical_from_normal_and_grazing_camera_angles() {

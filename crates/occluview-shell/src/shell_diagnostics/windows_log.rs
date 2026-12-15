@@ -2,10 +2,6 @@ use std::sync::{mpsc, Mutex, OnceLock};
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::System::Registry::{
-    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
-    REG_DWORD, REG_VALUE_TYPE,
-};
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppDataLow, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
 
 use super::{
@@ -21,8 +17,6 @@ const DIAGNOSTIC_REGISTRY_KEY: PCWSTR = w!("Software\\OccluTrace\\OccluView\\Dia
 const DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("ShellEventLogEnabled");
 
 const LEGACY_DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("PreviewFailureLogEnabled");
-
-const ERROR_SUCCESS: u32 = 0;
 
 static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<Event>> = OnceLock::new();
 
@@ -153,54 +147,11 @@ fn current_diagnostic_process() -> ProcessContext {
 }
 
 fn shell_diagnostic_switch_value() -> Option<u32> {
-    diagnostic_switch_value(DIAGNOSTIC_ENABLED_VALUE)
+    crate::com::query_hkcu_dword(DIAGNOSTIC_REGISTRY_KEY, DIAGNOSTIC_ENABLED_VALUE)
 }
 
 fn legacy_preview_diagnostic_switch_value() -> Option<u32> {
-    diagnostic_switch_value(LEGACY_DIAGNOSTIC_ENABLED_VALUE)
-}
-
-fn diagnostic_switch_value(name: PCWSTR) -> Option<u32> {
-    let mut key = HKEY::default();
-    // SAFETY: `key` is a stack out-param and the literal is NUL-terminated.
-    let open = unsafe {
-        RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            DIAGNOSTIC_REGISTRY_KEY,
-            None,
-            KEY_QUERY_VALUE,
-            &raw mut key,
-        )
-    };
-    if open.0 != ERROR_SUCCESS {
-        return None;
-    }
-    let value = query_registry_dword(key, name);
-    // SAFETY: `key` was opened successfully above.
-    let _ = unsafe { RegCloseKey(key) };
-    value
-}
-
-fn query_registry_dword(key: HKEY, name: PCWSTR) -> Option<u32> {
-    let mut value_type = REG_VALUE_TYPE::default();
-    let mut bytes = [0_u8; 4];
-    let mut byte_len = u32::try_from(bytes.len()).ok()?;
-    // SAFETY: `bytes` is a four-byte output buffer with `byte_len` set to its size; `name` is NUL-terminated.
-    let query = unsafe {
-        RegQueryValueExW(
-            key,
-            name,
-            None,
-            Some(&raw mut value_type),
-            Some(bytes.as_mut_ptr()),
-            Some(&raw mut byte_len),
-        )
-    };
-    if query.0 == ERROR_SUCCESS && value_type == REG_DWORD && byte_len >= 4 {
-        Some(u32::from_le_bytes(bytes))
-    } else {
-        None
-    }
+    crate::com::query_hkcu_dword(DIAGNOSTIC_REGISTRY_KEY, LEGACY_DIAGNOSTIC_ENABLED_VALUE)
 }
 
 fn local_app_data_low_directory() -> Option<std::path::PathBuf> {

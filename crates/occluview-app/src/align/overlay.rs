@@ -113,6 +113,7 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
 
 fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: egui::Stroke) {
     const BARB_PX: f32 = 7.0;
+
     /// Half-angle between the shaft and each barb, in radians.
     const SPREAD: f32 = 0.45;
 
@@ -154,7 +155,7 @@ fn marker(
 
 pub(in crate::align) const LEGEND_STEPS: usize = 64;
 
-/// Value in millimetres at `step` of `steps` along the legend bar; `steps` below 2 are read as 2.
+/// Value in millimeters at `step` of `steps` along the legend bar; `steps` below 2 are read as 2.
 pub(in crate::align) fn legend_value_mm(
     step: usize,
     steps: usize,
@@ -228,7 +229,9 @@ pub(in crate::align) fn paint_legend(
     locale: &LocaleManager,
 ) {
     const WIDTH: f32 = 200.0;
+
     const HEIGHT: f32 = 12.0;
+
     const STEPS: usize = LEGEND_STEPS;
 
     let (rect, _) = ui.allocate_exact_size(egui::vec2(WIDTH, HEIGHT), egui::Sense::hover());

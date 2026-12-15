@@ -18,7 +18,7 @@ impl CoverWeight {
     };
 
     fn beats(self, other: Self) -> bool {
-        #[expect(clippy::float_cmp)]
+        #[expect(clippy::float_cmp, reason = "equal straightness is the tie condition")]
         let alike = self.straightness == other.straightness;
         self.straightness > other.straightness || (alike && self.area < other.area)
     }

@@ -26,7 +26,8 @@ impl Camera {
         };
     }
 
-    /// Zoom around `pointer_px` in `viewport_px`, keeping that screen point fixed; returns whether `orthographic_height` changed or `false` on invalid input.
+    /// Zoom around `pointer_px` in `viewport_px`, keeping that screen point fixed.
+    /// Returns whether `orthographic_height` changed, or `false` on invalid input.
     #[expect(
         clippy::float_cmp,
         reason = "exact stored orthographic_height identity, not a tolerance check"
@@ -86,7 +87,9 @@ impl Camera {
         new_height != old_height
     }
 
-    /// Pan by a pixel delta with Y down; one pixel maps to `orthographic_height / viewport_px.y` and `orbit_pivot` stays fixed.
+    /// Pan by a pixel delta with Y down; one pixel maps to
+    /// `orthographic_height / max(viewport_px.y, 1)` and `orbit_pivot` stays fixed.
+    /// Invalid input or a non-finite height leaves the target unchanged.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
         if !delta_px.is_finite() || !viewport_px.is_finite() || viewport_px.y <= 0.0 {
             return;

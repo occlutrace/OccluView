@@ -37,4 +37,5 @@ pub const NO_CONTACT_MM: f32 = f32::INFINITY;
 /// [`ContactSettings::search_radius_mm`] can extend it; scaled penetration stops cap at this radius.
 pub const SEARCH_RADIUS_MM: f64 = 0.6;
 
+/// Below this magnitude, in millimeters, a signed value is a gap rather than penetration.
 pub(crate) const PENETRATION_EPS_MM: f32 = 0.001;

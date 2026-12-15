@@ -186,7 +186,10 @@ impl TopoJournal {
     }
 
     /// Decode one journal from its two streams; `None` on any structural mismatch.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one decoder validates the header, sections, events and floats in order"
+    )]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {
             return None;

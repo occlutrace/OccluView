@@ -46,7 +46,7 @@ pub fn canonicalize(raw: &str) -> Option<String> {
             out.push_str(&part.to_ascii_lowercase());
         }
     }
-    if out.starts_with("x-") || DENYLIST.contains(&out.as_str()) {
+    if DENYLIST.contains(&out.as_str()) {
         return None;
     }
     Some(out)
@@ -109,7 +109,8 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// First preferred member that maps to a known tag, else [`FALLBACK_TAG`]; `:`-separated members are tried in order.
+/// First preferred member that maps to a known tag, else [`FALLBACK_TAG`]; `:`-separated
+/// members are tried in order.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         for member in raw.as_ref().split(':') {

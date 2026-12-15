@@ -502,6 +502,7 @@ align-pair-swap = Swap
 align-pair-swap-hint = Fit the other way round — the arrows move with it
 
 align-brush-title = Brush tool
+align-brush-close = Close the brush — the markings are kept
 align-brush-mesh-selection = Mesh selection
 align-brush-moving = Moving
 align-brush-fixed = Fixed

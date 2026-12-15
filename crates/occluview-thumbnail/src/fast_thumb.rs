@@ -1,13 +1,13 @@
 //! Decimating thumbnail readers for binary STL, OBJ, and point-cloud PLY; other formats use the canonical readers.
 
-// Scalar decoding casts between integer widths; geometry helpers use x/y/z and a/b/c.
 #![allow(
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss,
-    clippy::many_single_char_names
+    clippy::many_single_char_names,
+    reason = "scalar decoding casts between integer widths and geometry helpers use x/y/z and a/b/c"
 )]
 
 mod cluster;

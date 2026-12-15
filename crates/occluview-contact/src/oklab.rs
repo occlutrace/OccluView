@@ -74,7 +74,11 @@ pub(super) fn oklab_to_linear(colour: Oklab) -> [f64; 3] {
     ]
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "value is clamped to 0..=1 and scaled to the byte range"
+)]
 pub(super) fn to_u8(value: f64) -> u8 {
     (value.clamp(0.0, 1.0) * 255.0).round() as u8
 }
