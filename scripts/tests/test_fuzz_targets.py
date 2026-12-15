@@ -31,6 +31,7 @@ class FuzzTargetTests(unittest.TestCase):
         invocations = re.findall(r"\bscripts/run-fuzz\.sh\s+(\S+)", workflow)
         for name in names:
             self.assertIn(name, invocations)
+        self.assertEqual(set(invocations), names)
 
     def test_run_fuzz_rejects_path_like_target(self):
         with tempfile.TemporaryDirectory() as directory:

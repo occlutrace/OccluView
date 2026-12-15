@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for scripts/report-shell-pin.sh.
+# Tests for scripts/report-shell-pin.sh.
 # Usage: bash scripts/tests/test-report-shell-pin.sh
 set -euo pipefail
 

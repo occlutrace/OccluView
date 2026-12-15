@@ -65,6 +65,11 @@ class PackageWorkflowTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(path, macos)
 
+    def test_diagnostic_run_never_publishes(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        publish = workflow[workflow.index("\n  publish:\n") :]
+        self.assertIn("inputs.windows_configuration != 'diagnostic'", publish)
+
     def test_no_unused_actions_read_permission(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertNotIn("actions: read", workflow)

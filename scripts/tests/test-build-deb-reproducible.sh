@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for reproducible Debian packaging in install/linux/build-deb.sh.
+# Test for reproducible Debian packaging in install/linux/build-deb.sh.
 # Run after one normal install/linux/build-deb.sh so the release binaries and
 # their provenance exist.
 # Usage: bash scripts/tests/test-build-deb-reproducible.sh

@@ -15,6 +15,13 @@ class ChecksWorkflowTests(unittest.TestCase):
             step_body(workflow, "cargo doc (no warnings)"),
         )
 
+    def test_cargo_doc_step_denies_warnings(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn(
+            "RUSTDOCFLAGS: -D warnings",
+            step_body(workflow, "cargo doc (no warnings)"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
