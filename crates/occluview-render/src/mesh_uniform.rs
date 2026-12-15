@@ -33,7 +33,7 @@ pub struct GpuMeshUniform {
     pub contact_gap: [f32; 4],
     /// `(mm, L, a, b)` per stop in Oklab, descending in mm.
     pub contact_stops: [[f32; 4]; CONTACT_STOP_CAPACITY],
-    /// Stops in use; at least 1 so the shader walk stays in range.
+    /// Stops in use, in `1..=CONTACT_STOP_CAPACITY`.
     pub contact_stop_count: u32,
     /// 1 = overlay colors are paint, not a measurement.
     pub overlay_paint: u32,

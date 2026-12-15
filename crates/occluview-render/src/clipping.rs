@@ -149,6 +149,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
     use core::mem::offset_of;
+
     use super::*;
 
     #[test]

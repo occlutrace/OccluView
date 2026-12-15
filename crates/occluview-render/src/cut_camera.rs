@@ -1,6 +1,7 @@
 //! Orthographic cut-view cameras fitted to the cross-section; not steerable.
 
 use glam::Vec3;
+
 use occluview_core::Aabb;
 
 use crate::camera::GpuCamera;
@@ -125,7 +126,9 @@ pub fn cut_view_camera_focused_with_up(
 #[cfg(test)]
 mod tests {
     use glam::Vec3;
+
     use occluview_core::Aabb;
+
     use super::*;
 
     fn unit_bbox() -> Aabb {
