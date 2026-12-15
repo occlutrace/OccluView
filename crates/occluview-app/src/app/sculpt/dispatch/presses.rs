@@ -13,6 +13,7 @@ use super::super::input::{
 };
 
 impl SceneContext<'_> {
+    /// Track the newest unreleased press endpoint; mark it released when the pointer is up.
     pub(super) fn update_pending_pointer(
         &mut self,
         ctx: &egui::Context,
@@ -60,6 +61,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Start the oldest queued press when its session is ready; `true` once one is dequeued.
     pub(super) fn process_next_pending_press(&mut self, ctx: &egui::Context) -> bool {
         let Some(pending) = self.tools.sculpt.pending_presses.pop_front() else {
             return false;
