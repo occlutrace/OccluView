@@ -45,10 +45,9 @@ fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn kernel_lock_selects_secondary_and_releases_with_file_handle() {

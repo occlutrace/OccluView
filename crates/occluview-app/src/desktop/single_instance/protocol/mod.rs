@@ -1,3 +1,5 @@
+//! Versioned single-instance request envelope and acknowledgements for the pipe, socket, and disk transports.
+
 #[cfg(unix)]
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 #[cfg(windows)]
@@ -59,7 +61,7 @@ pub(super) fn serialize_request(request: &OpenRequest) -> Result<Vec<u8>> {
     let mut payload = Vec::new();
     let native_paths = append_paths(&mut payload, &request.paths)?;
 
-    // Keep the no-token request byte-identical to v1 for older peers.
+    // Text-path requests without a token keep the v1 layout.
     let version = match request.activation_token.as_deref() {
         Some(token) => {
             append_activation_token(&mut payload, token)?;

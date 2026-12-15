@@ -218,10 +218,9 @@ unsafe extern "C-unwind" fn application_open_files(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
+    use objc2::runtime::ClassBuilder;
 
     use super::*;
-    use objc2::runtime::ClassBuilder;
 
     #[test]
     fn finder_open_methods_keep_the_appkit_callback_encoding() {

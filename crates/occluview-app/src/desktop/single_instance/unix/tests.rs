@@ -244,8 +244,6 @@ fn live_lock_file_is_treated_as_secondary() {
 
 #[test]
 fn listener_socket_and_directory_are_owner_only() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-socket-permissions-{}",
         std::process::id()

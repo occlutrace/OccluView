@@ -29,7 +29,7 @@ mod windows;
 
 pub(crate) use activation::{capture_activation_token, complete_startup_notification, RaiseTarget};
 
-/// Add the Finder document handlers before the event loop runs. macOS only.
+/// Register the Finder launch observer before the event loop. macOS only.
 pub(crate) fn install_open_files_at_launch() {
     #[cfg(target_os = "macos")]
     macos_open_files::install_when_launching();
