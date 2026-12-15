@@ -501,7 +501,7 @@ fn a_non_finite_wheel_delta_does_not_step_the_brush() {
         SculptToolKind::AddRemove,
         0.35,
     );
-    for delta in [f32::NAN, f32::NAN, f32::INFINITY] {
+    for delta in [f32::NAN, f32::NEG_INFINITY, f32::INFINITY] {
         let mut claimed = false;
         ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, delta)), |ui| {
             claimed = super::wheel::apply_sculpt_wheel_settings(
