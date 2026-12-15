@@ -7,7 +7,7 @@ use occluview_core::{OverlayKind, Scene, SceneMesh, SceneMeshId};
 use crate::app::align::test_support::app_with_a_pair;
 use crate::app::OccluViewApp;
 
-use super::{AlignOverlay, write_overlay_colors};
+use super::{AlignOverlay, sparse_overlay_indices_valid, write_overlay_colors};
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &SceneMesh {
     app.workspace.scenes[0]
@@ -342,40 +342,13 @@ fn a_rejected_sparse_overlay_upload_is_not_reported_as_success() {
 }
 
 #[test]
-fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
-    let (mut app, moving, _fixed) = app_with_a_pair("align-sparse-malformed");
-
-    let mesh = layer_entry(&app, moving).mesh.clone();
-    app.workspace.scenes[0]
-        .tools
-        .align
-        .painted
-        .repaint(&mesh, &[[1, 2, 3, 255]; 3])
-        .expect("the array matches the mesh");
-    assert!(app
-        .active_context()
-        .expect("live test scene")
-        .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 3], AlignOverlay::Marks));
-
-    let applied = app
-        .active_context()
-        .expect("live test scene")
-        .patch_overlay_colors(moving, &[2, 0], &[[9, 9, 9, 255]; 2]);
-
-    assert!(!applied, "an unsorted touched list must be refused");
-    let scratch = app.workspace.scenes[0]
-        .tools
-        .align
-        .painted
-        .patch(&mesh, &[[7, 7, 7, 255]; 3], &[1])
-        .expect("a sorted, in-range write is accepted");
-    assert_eq!(scratch[1].color, [7, 7, 7, 255]);
-    for index in [0, 2] {
-        assert_eq!(
-            scratch[index].color, [1, 2, 3, 255],
-            "the rejected write must leave the other vertices as the last repaint left them"
-        );
-    }
+fn sparse_overlay_indices_must_be_strictly_increasing_and_in_range() {
+    assert!(!sparse_overlay_indices_valid(&[2, 0], 2, 3));
+    assert!(!sparse_overlay_indices_valid(&[1, 1], 2, 3));
+    assert!(!sparse_overlay_indices_valid(&[0, 3], 2, 3));
+    assert!(!sparse_overlay_indices_valid(&[0, 1], 1, 3));
+    assert!(sparse_overlay_indices_valid(&[0, 1], 2, 3));
+    assert!(sparse_overlay_indices_valid(&[], 0, 3));
 }
 
 #[test]

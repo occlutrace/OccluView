@@ -62,3 +62,23 @@ fn a_collinear_triangle_falls_back_to_the_z_normal() {
         "a collinear triangle must not become a pair normal",
     );
 }
+
+#[test]
+fn a_valid_triangle_keeps_its_geometric_normal() {
+    let mesh = Mesh::new(
+        Some("in-plane".to_string()),
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::Y),
+            Vertex::at(Vec3::Z),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("test mesh");
+
+    assert_eq!(
+        super::triangle_normal(&SceneMesh::new(mesh), 0),
+        Vec3::X,
+        "a valid triangle must keep its own normal, not the +Z fallback",
+    );
+}

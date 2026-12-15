@@ -97,14 +97,7 @@ impl SceneContext<'_> {
             return false;
         }
 
-        if touched.len() != patched.len() {
-            return false;
-        }
-        if !touched.windows(2).all(|pair| pair[0] < pair[1])
-            || touched
-                .iter()
-                .any(|index| usize::try_from(*index).map_or(true, |at| at >= count))
-        {
+        if !sparse_overlay_indices_valid(touched, patched.len(), count) {
             return false;
         }
         let mesh = Arc::clone(&entry.mesh);
@@ -304,6 +297,15 @@ impl SceneContext<'_> {
             own
         }
     }
+}
+
+/// Whether `touched` holds `patched_len` strictly increasing vertex indices below `vertex_count`.
+fn sparse_overlay_indices_valid(touched: &[u32], patched_len: usize, vertex_count: usize) -> bool {
+    touched.len() == patched_len
+        && touched.windows(2).all(|pair| pair[0] < pair[1])
+        && !touched
+            .iter()
+            .any(|index| usize::try_from(*index).map_or(true, |at| at >= vertex_count))
 }
 
 /// Write `patched` over `touched` in `colors` and give the live entry the same
