@@ -302,7 +302,8 @@ pub(super) fn close_holes_status(
     }
 }
 
-/// Decimals needed to print a finite millimeter limit without rounding it.
+/// Decimal places (0 to 3) shown for a finite millimeter limit: whole, tenth,
+/// hundredth, otherwise thousandth; non-finite input returns 0.
 fn limit_decimals(limit_mm: f32) -> usize {
     if !limit_mm.is_finite() {
         return 0;
