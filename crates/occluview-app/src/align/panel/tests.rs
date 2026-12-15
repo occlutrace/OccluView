@@ -7,8 +7,8 @@ use occluview_core::test_support::simple_triangle_mesh;
 use occluview_core::{Scene, SceneMesh};
 
 use crate::align::drag::DragConstraint;
-use crate::align::tool::{AlignPoint, AlignTool};
 use crate::align::settings::AlignSettings;
+use crate::align::tool::{AlignPoint, AlignTool};
 
 #[test]
 fn unavailable_alignment_controls_expose_disabled_responses_for_tooltips() {

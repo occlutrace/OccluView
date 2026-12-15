@@ -1,19 +1,21 @@
 //! Per-scene state for Align Scans: tool, worker, settings, fit bookkeeping, caches,
 //! markings, overlay and drag.
 
+use std::sync::Arc;
+
+use glam::Affine3A;
+use occluview_core::SceneMeshId;
+
 use crate::align::brush::AlignBrush;
 use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::{AlignGeometry, PaintedVertexCache};
 use crate::align::markings::Markings;
 use crate::align::panel::AlignTab;
+use crate::align::settings::AlignSettings;
 use crate::align::tool::AlignTool;
 use crate::align::worker::AlignWorker;
-use crate::align::settings::AlignSettings;
 use crate::app::align::display::AlignOverlay;
 use crate::app::align::drag::AlignDrag;
-use glam::Affine3A;
-use occluview_core::SceneMeshId;
-use std::sync::Arc;
 
 #[derive(Default)]
 pub(crate) struct AlignState {
