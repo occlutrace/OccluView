@@ -1,4 +1,4 @@
-//! Edit-session lifecycle: entry, finish, cancel, dirty and busy state, full reset.
+//! Edit-session lifecycle: entry, finish, cancel, dirty, busy, and reset.
 
 use occluview_core::{Scene, SceneMesh};
 
@@ -9,9 +9,8 @@ use super::state::{EditModeState, LayerKey};
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {
-    /// Enter face selection on `layer`, storing the Cancel baseline on the first entry.
-    /// Returns false for a hidden, point-cloud or empty layer, while an edit is busy,
-    /// or when the history cannot hold the baseline, which `take_session_start_failure` reports.
+    /// Enters face selection on `layer`, storing the Cancel baseline on first entry.
+    /// Returns false when busy, unselectable, or history cannot hold the baseline.
     pub(crate) fn begin_face_selection(&mut self, layer: &SceneMesh, scene: &Scene) -> bool {
         self.session_start_failure = None;
         if self.is_busy() || !is_selectable(layer) {
@@ -48,7 +47,7 @@ impl EditModeController {
         true
     }
 
-    /// Close the session (Done): keep the edit steps, drop the checkpoint, marks and gesture.
+    /// Closes the session, keeping edits and dropping checkpoint, marks and gesture.
     pub(crate) fn finish_edit_session(&mut self) {
         self.reset_session_members();
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {
@@ -58,9 +57,7 @@ impl EditModeController {
         }
     }
 
-    /// Revert the whole session (Cancel) and return the baseline scene captured on entry;
-    /// `None` when no session is open or the history no longer stores the checkpoint.
-    /// An open session always ends here and its pending history command is discarded.
+    /// Reverts the session and returns the entry baseline; `None` when none is open.
     pub(crate) fn cancel_edit_session(&mut self) -> Option<Scene> {
         let checkpoint_id = self.edit_checkpoint.take()?;
         let baseline = self
@@ -75,17 +72,15 @@ impl EditModeController {
         baseline
     }
 
-    /// Whether any edit was applied during the open session; cleared by finish, cancel, and clear.
     pub(crate) fn is_dirty(&self) -> bool {
         self.session_dirty || self.state.is_dirty()
     }
 
-    /// Whether an edit step is currently running.
     pub(crate) fn is_busy(&self) -> bool {
         matches!(self.state, EditModeState::Busy { .. })
     }
 
-    /// End the session without reverting the scene and drop its history scope.
+    /// Ends the session without reverting and drops its history scope.
     pub(crate) fn clear(&mut self) {
         self.reset_session_members();
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {

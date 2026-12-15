@@ -1,28 +1,28 @@
-//! Surface-value readouts: which side of touch a reading lies on and the field blend inside a triangle.
+//! Surface value readouts and triangle field blending.
 
 use crate::narrow::to_f32;
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
-/// Side of touch for a reading; every gap and any penetration no deeper than the penetration epsilon count as `Gap`.
+/// Side of touch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
-    /// Every gap and penetration no deeper than the penetration epsilon.
+    /// Gap or penetration within the penetration epsilon.
     Gap,
-    /// Deeper than the penetration epsilon; `magnitude_mm` holds the depth.
+    /// Deeper than the penetration epsilon.
     Penetration,
 }
 
-/// A contact sample with its side and magnitude.
+/// A contact sample.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactReading {
-    /// Side of touch.
+    /// Gap or penetration.
     pub kind: ContactReadingKind,
-    /// Absolute signed-field value, in millimeters: the Euclidean gap or the normal-projected penetration depth.
+    /// Absolute field value, in millimeters.
     pub magnitude_mm: f64,
 }
 
 impl ContactReading {
-    /// Reading at a signed field value in millimeters; `None` when not finite.
+    /// Reading for a signed value in millimeters; `None` when not finite.
     pub fn from_signed_mm(signed_mm: f32) -> Option<Self> {
         if !signed_mm.is_finite() {
             return None;
@@ -42,8 +42,7 @@ impl ContactReading {
     }
 }
 
-/// Signed field value in millimeters at a point in `triangle` of `indices`, blended linearly from its corners; `None` when the triangle or a corner index or value is missing, no non-zero-weight corner was measured, weights sum non-positive, or the blend is not finite.
-/// A zero or non-finite weight skips a corner only after its index and value resolve; other weights need not sum to one, and a participating unmeasured corner enters as [`FIELD_FAR_SENTINEL_MM`].
+/// Blends corner field values at a triangle point, in millimeters; `None` on missing input, no measured corner, non-positive weights, or a non-finite blend.
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],

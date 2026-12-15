@@ -1,4 +1,4 @@
-//! Cap refinement: interior vertices for a rim-only cap; rim vertices and edges do not change.
+//! Interior-vertex cap refinement; the rim stays fixed.
 
 use std::collections::BTreeSet;
 
@@ -15,11 +15,10 @@ const MAX_REFINE_PASSES: usize = 16;
 
 const MAX_GENERATED_PER_RIM: usize = 32;
 
-/// Estimated cap triangle budget used to enlarge ring target lengths on large rims.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-/// Length and repair metric: `Plane` projects onto the rim plane, `Space` uses 3D positions.
+/// `Plane` measures on the rim plane; `Space` uses 3D positions.
 pub(super) enum CapDomain {
     Plane,
     Space,
@@ -31,11 +30,11 @@ pub(super) struct CapLevel {
 }
 
 pub(super) struct RefinedCap {
-    /// Interior vertices in creation order; index `i` is local vertex `rim_len + i`.
+    /// Interior vertices; `i` is local vertex `rim_len + i`.
     pub(super) generated: Vec<EditVertex>,
-    /// Split endpoints for `generated[i]`, both with a smaller local index.
+    /// Split endpoints for `generated[i]`, both lower local indices.
     pub(super) parents: Vec<[usize; 2]>,
-    /// Level snapshots from the repaired cap to the final triangulation.
+    /// Triangle snapshots from repair to the final cap.
     pub(super) levels: Vec<CapLevel>,
 }
 
@@ -47,8 +46,7 @@ impl RefinedCap {
     }
 }
 
-/// Refine a rim-only cap over `rim`, which must be in ring order with at least three vertices;
-/// `initial` indexes rim-local vertices and no flip produces a `taken` triangle.
+/// Refines a rim-only cap; `rim` is ring-ordered with at least three vertices and `initial` is rim-local.
 pub(super) fn refine_cap(
     rim: &[EditVertex],
     initial: Vec<[usize; 3]>,
@@ -79,7 +77,6 @@ pub(super) fn refine_cap(
     patch.scale = scale;
     patch.rescale_for_budget(rim_len, &initial);
 
-    // Repair the initial cap to Delaunay before splitting; the edge map stays live.
     let mut cap_mesh = CapMesh::with_taken(initial, taken.clone());
     let all_edges: BTreeSet<(usize, usize)> = cap_mesh.edges_sorted().into_iter().collect();
     patch.repair(&mut cap_mesh, all_edges);
@@ -113,7 +110,7 @@ fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
     }
     centroid /= count_as_f32(rim_len.max(1));
 
-    // Newell normal about the centroid, avoiding f32 cancellation far from origin.
+    // Newell normal about the centroid avoids far-origin cancellation.
     let mut normal = Vec3::ZERO;
     for index in 0..rim_len {
         let current = rim[index] - centroid;
@@ -182,7 +179,7 @@ impl CapPatch {
             if self.positions.len() - rim_len >= generated_limit {
                 break;
             }
-            // Rim edges and edges a split already removed fail the live lookup.
+            // Rim edges and removed split edges fail the live lookup.
             let Some(owners) = cap_mesh.owner_pair(key) else {
                 continue;
             };

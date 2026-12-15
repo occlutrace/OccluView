@@ -1,6 +1,4 @@
-//! STL reading: binary when the byte length equals an 80-byte header, a 4-byte little-endian
-//! count and 50-byte records; ASCII when `solid` plus space, tab, CR or LF leads and the first
-//! 512 bytes hold no control byte but whitespace; else binary. A leading UTF-8 BOM is tolerated.
+//! STL reader: binary and ASCII layout detection.
 
 use occluview_core::Mesh;
 
@@ -25,16 +23,16 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     binary::estimate_peak_bytes(bytes)
 }
 
-/// Read an STL, detecting binary or ASCII layout from the bytes.
+/// Reads an STL, detecting binary or ASCII layout.
 /// # Errors
-/// [`FormatError`] when the bytes match no STL layout, the estimate is over budget, or the mesh build fails.
+/// [`FormatError`] when no layout matches, the estimate is over budget, or the mesh build fails.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// Read an STL with the requested normal handling.
+/// Reads an STL with the requested normal handling.
 /// # Errors
-/// [`FormatError`] when the bytes match no STL layout, the estimate is over budget, or the mesh build fails.
+/// [`FormatError`] when no layout matches, the estimate is over budget, or the mesh build fails.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -44,7 +42,6 @@ pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
-    // Check raw bytes first: a binary header may itself start with a BOM.
     if binary_layout_matches(bytes) {
         return binary::read_admitted(bytes, shading);
     }
@@ -59,7 +56,6 @@ pub(crate) fn read_admitted(
     }
 }
 
-/// Whether `bytes` has the binary STL length: 80-byte header, count and 50-byte records.
 pub(crate) fn binary_layout_matches(bytes: &[u8]) -> bool {
     const HEADER: usize = 80;
     const COUNT: usize = 4;

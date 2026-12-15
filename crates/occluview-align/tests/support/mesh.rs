@@ -6,7 +6,6 @@ use occluview_align::Soup;
 
 use super::arch;
 
-/// One synthetic surface with per-triangle region tags.
 #[derive(Clone, Debug)]
 pub struct SyntheticMesh {
     pub positions: Vec<f32>,

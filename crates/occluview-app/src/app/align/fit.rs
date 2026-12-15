@@ -30,8 +30,7 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Apply the pending fit's correction as one undo step; false on a missing, stale,
-    /// non-finite, non-rigid, or refused edit.
+    /// Apply the pending fit's correction as one undo step; false when missing, stale, non-finite, non-rigid, or refused.
     pub(in crate::app::align) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;

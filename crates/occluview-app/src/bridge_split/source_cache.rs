@@ -17,9 +17,7 @@ pub(super) struct BridgeSplitSourceCache {
 }
 
 impl BridgeSplitSourceCache {
-    /// Prepared source for `source`, keyed by geometry id. The cache lock is
-    /// released while `prepare` runs, so a concurrent miss can prepare the same
-    /// source twice; the first stored entry is kept.
+    /// Prepared source for `source`; a concurrent miss may prepare twice and keeps the first stored entry.
     pub(super) fn get_or_prepare(
         cache: &Mutex<Self>,
         source: &Arc<Mesh>,
