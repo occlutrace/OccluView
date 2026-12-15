@@ -415,96 +415,102 @@ mod pose_tests;
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use occluview_align::Rigid;
+    use std::sync::Arc;
+
+    use glam::{Affine3A, DQuat, DVec3};
+
+    use occluview_align::{FitRejection, Rigid, MAX_PAIRS};
+    use occluview_core::{Mesh, SceneMesh};
+
+    use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+
+    use super::{align_failure_parts, change_affects_pair, fit_rejection_parts, AlignFailure};
 
     #[test]
     fn typed_failures_resolve_to_their_catalog_keys() {
         let cases = [
             (
-                super::AlignFailure::FixedSurfaceMissing,
+                AlignFailure::FixedSurfaceMissing,
                 "align-fail-no-surface-fixed",
             ),
             (
-                super::AlignFailure::MeasurementUnavailable,
+                AlignFailure::MeasurementUnavailable,
                 "align-fail-recolor",
             ),
             (
-                super::AlignFailure::MeasurementUnobservable,
+                AlignFailure::MeasurementUnobservable,
                 "align-fail-unobservable",
             ),
             (
-                super::AlignFailure::MovingSurfaceMissing,
+                AlignFailure::MovingSurfaceMissing,
                 "align-fail-no-surface-moving",
             ),
             (
-                super::AlignFailure::Fit(occluview_align::FitRejection::NonFinite),
+                AlignFailure::Fit(FitRejection::NonFinite),
                 "align-reject-nonfinite",
             ),
         ];
         for (failure, key) in cases {
-            assert_eq!(super::align_failure_parts(failure).0.as_str(), key);
+            assert_eq!(align_failure_parts(failure).0.as_str(), key);
         }
         for (reason, key) in [
             (
-                occluview_align::FitRejection::TooManyPairs {
+                FitRejection::TooManyPairs {
                     have: 129,
-                    max: occluview_align::MAX_PAIRS,
+                    max: MAX_PAIRS,
                 },
                 "align-reject-toomany",
             ),
             (
-                occluview_align::FitRejection::TooFewPairs { have: 2, need: 3 },
+                FitRejection::TooFewPairs { have: 2, need: 3 },
                 "align-reject-toofew",
             ),
             (
-                occluview_align::FitRejection::Unpaired {
+                FitRejection::Unpaired {
                     moving: 4,
                     fixed: 5,
                 },
                 "align-reject-unpaired",
             ),
             (
-                occluview_align::FitRejection::Degenerate {
+                FitRejection::Degenerate {
                     weak_axes: [false; 3],
                 },
                 "align-reject-degenerate-plain",
             ),
             (
-                occluview_align::FitRejection::Degenerate {
+                FitRejection::Degenerate {
                     weak_axes: [true, false, true],
                 },
                 "align-reject-degenerate-plain",
             ),
             (
-                occluview_align::FitRejection::UnitMismatch { ratio: 2.5 },
+                FitRejection::UnitMismatch { ratio: 2.5 },
                 "align-reject-unit",
             ),
             (
-                occluview_align::FitRejection::Apart {
+                FitRejection::Apart {
                     separation: 12.0,
                     allowed: 3.0,
                 },
                 "align-reject-apart",
             ),
             (
-                occluview_align::FitRejection::NonFinite,
+                FitRejection::NonFinite,
                 "align-reject-nonfinite",
             ),
         ] {
-            assert_eq!(super::fit_rejection_parts(reason).0.as_str(), key);
+            assert_eq!(fit_rejection_parts(reason).0.as_str(), key);
         }
     }
 
     #[test]
     fn a_committed_pose_is_applied_undoable_and_unsaved_work() {
-        use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-        use glam::Affine3A;
-
         let mut app = test_app("commit-align-pose");
         let mut scene = named_scene("lower", 0.0);
         let moving_id = push_named_layer(&mut scene, "upper", 5.0);
         let fixed_id = scene.meshes()[0].id();
-        app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
+        app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
         app.workspace.scenes[0].tools.align.tool.arm();
         app.workspace.scenes[0]
             .tools
@@ -519,7 +525,7 @@ mod tests {
                 .is_some(),
             "the fixture names two distinct live layers"
         );
-        let pose = Rigid::new(glam::DQuat::IDENTITY, glam::DVec3::new(1.5, -2.0, 0.25));
+        let pose = Rigid::new(DQuat::IDENTITY, DVec3::new(1.5, -2.0, 0.25));
         assert!(
             app.active_context()
                 .expect("live test scene")
@@ -558,9 +564,6 @@ mod tests {
 
     #[test]
     fn change_invalidation_is_scoped_to_the_selected_pair() {
-        use super::change_affects_pair;
-        use occluview_core::{Mesh, SceneMesh};
-
         let moving = SceneMesh::new(Mesh::empty()).id();
         let fixed = SceneMesh::new(Mesh::empty()).id();
         let unrelated = SceneMesh::new(Mesh::empty()).id();

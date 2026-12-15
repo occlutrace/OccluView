@@ -3,29 +3,12 @@
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
-use occluview_core::SceneMeshId;
 
 use crate::app::align::drag::AlignDrag;
+use crate::app::align::test_support::layer_pose;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-use crate::app::OccluViewApp;
 use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
-
-fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> Affine3A {
-    app.workspace
-        .scenes
-        .first()
-        .unwrap()
-        .document
-        .scene
-        .as_ref()
-        .unwrap()
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == layer)
-        .unwrap()
-        .transform
-}
 
 #[test]
 fn cancel_marks_restored_layers_unsaved_after_an_open_drag_or_export() {
