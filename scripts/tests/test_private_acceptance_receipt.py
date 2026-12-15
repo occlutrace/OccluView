@@ -79,7 +79,7 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         self.assertNotIn("Traceback", completed.stderr)
         self.assertFalse(receipt.exists())
 
-    def run_valid_receipt(self, case_updates=None, candidate_updates=None, expectation=None,
+    def run_valid_receipt(self, candidate_updates=None, expectation=None,
                           observed_updates=None, manifest_schema_version=None,
                           result_schema_version=None, receipt_path=None):
         if expectation is None and manifest_schema_version is None:
@@ -140,7 +140,6 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "iterations": 3,
             "elapsed_ms": 4.0,
             **(observed_updates or {}),
-            **(case_updates or {}),
         }
         result = {
             "schema_version": 1 if result_schema_version is None else result_schema_version,
@@ -298,6 +297,27 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "private acceptance asset is unavailable or uses a symlink; no receipt was written",
         )
 
+    @unittest.skipUnless(os.name == "posix", "symlinks require POSIX")
+    def test_symlink_directory_component_is_rejected(self):
+        manifest_text = json.dumps({
+            "schema_version": 1,
+            "cases": [{
+                "id": "case_0123456789ab",
+                "moving": {"file": "linked/moving.stl", "scale_to_mm": 1.0},
+                "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+            }],
+        })
+        completed, receipt = self.run_receipt(
+            manifest_text,
+            assets={"real/moving.stl": "a", "fixed.stl": "b"},
+            symlinks={"linked": "real"},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance asset is unavailable or uses a symlink; no receipt was written",
+        )
+
     def test_result_that_is_not_an_object_is_reported(self):
         completed, receipt = self.run_receipt(
             '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
@@ -353,7 +373,7 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         )
 
     def test_non_finite_counter_is_rejected(self):
-        completed, receipt = self.run_valid_receipt(case_updates={"examined_poses": float("nan")})
+        completed, receipt = self.run_valid_receipt(observed_updates={"examined_poses": float("nan")})
         self.assert_rejected(
             completed,
             receipt,
@@ -377,7 +397,7 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             )
 
     def test_numeric_result_that_overflows_a_float_is_rejected(self):
-        completed, receipt = self.run_valid_receipt(case_updates={"rms_mm": 10**400})
+        completed, receipt = self.run_valid_receipt(observed_updates={"rms_mm": 10**400})
         self.assert_rejected(
             completed,
             receipt,
@@ -476,6 +496,31 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             completed,
             receipt,
             "private acceptance manifest schema is invalid; no receipt was written",
+        )
+
+    def test_not_verified_verified_candidate_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(
+            candidate_updates={"confidence": "verified"},
+            observed_updates={"confidence": "verified"},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance rejection result does not meet the all-candidate confidence cap; no receipt was written",
+        )
+
+    def test_not_verified_missing_required_reason_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(
+            expectation={
+                "type": "not_verified",
+                "maximum_confidence": "probable",
+                "required_reason": "insufficient_support",
+            }
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance rejection reason is missing; no receipt was written",
         )
 
     @unittest.skipUnless(os.name == "posix", "symlinks require POSIX")
