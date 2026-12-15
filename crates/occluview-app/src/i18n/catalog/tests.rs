@@ -14,6 +14,7 @@ const PSEUDO_TAG: &str = "qps-ploc";
 
 const SOURCES: &[(&str, &str)] = EMBEDDED_SOURCES;
 
+/// Build the pseudo-locale catalog from the embedded English source.
 pub(in crate::i18n) fn pseudo_catalog() -> Result<Catalog, String> {
     let source = occluview_i18n::embedded_source(FALLBACK_TAG)
         .ok_or_else(|| "no embedded English source".to_owned())?;

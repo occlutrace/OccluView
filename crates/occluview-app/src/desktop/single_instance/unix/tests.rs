@@ -2,16 +2,35 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
 use super::*;
 
-#[test]
-fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
+fn socket_pair() -> (UnixStream, UnixStream) {
     let pair = UnixStream::pair();
     assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
+    let Ok((client, server)) = pair else {
         panic!("Unix stream pair setup failed");
     };
+    (client, server)
+}
+
+fn spawn_socket_handler(
+    server: UnixStream,
+    context: &egui::Context,
+) -> (
+    mpsc::Receiver<OpenRequest>,
+    thread::JoinHandle<std::io::Result<bool>>,
+) {
     let (sender, receiver) = mpsc::channel();
+    let handler_context = context.clone();
+    let handler = thread::spawn(move || {
+        handle_socket_open_request(server, &sender, &handler_context)
+    });
+    (receiver, handler)
+}
+
+#[test]
+fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
+    let (mut client, server) = socket_pair();
     let context = egui::Context::default();
-    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+    let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&CAPABILITY_PROBE).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
@@ -44,14 +63,9 @@ fn native_socket_ack_follows_queue_delivery() {
     let Ok(payload) = payload else {
         panic!("required test setup or expected result was missing");
     };
-    let pair = UnixStream::pair();
-    assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
-        panic!("Unix stream pair setup failed");
-    };
-    let (sender, receiver) = mpsc::channel();
+    let (mut client, server) = socket_pair();
     let context = egui::Context::default();
-    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+    let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&payload).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
@@ -80,17 +94,9 @@ fn queued_native_request_repaints_when_disconnected_peer_rejects_ack() {
     let Ok(payload) = payload else {
         panic!("required test setup or expected result was missing");
     };
-    let pair = UnixStream::pair();
-    assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
-        panic!("Unix stream pair setup failed");
-    };
-    let (sender, receiver) = mpsc::channel();
+    let (mut client, server) = socket_pair();
     let repaint_context = egui::Context::default();
-    let handler_context = repaint_context.clone();
-    let handler = thread::spawn(move || {
-        handle_socket_open_request(server, &sender, &handler_context)
-    });
+    let (receiver, handler) = spawn_socket_handler(server, &repaint_context);
 
     assert!(client.write_all(&payload).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Both).is_ok());
@@ -265,14 +271,9 @@ fn listener_socket_and_directory_are_owner_only() {
 
 #[test]
 fn socket_request_over_the_protocol_limit_is_rejected_without_queueing() {
-    let pair = UnixStream::pair();
-    assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
-        panic!("Unix stream pair setup failed");
-    };
-    let (sender, receiver) = mpsc::channel();
+    let (mut client, server) = socket_pair();
     let context = egui::Context::default();
-    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+    let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&vec![b'x'; MAX_REQUEST_BYTES + 1]).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
@@ -345,14 +346,9 @@ fn socket_request_write_times_out_instead_of_blocking() {
 
 #[test]
 fn legacy_socket_request_is_queued_without_an_ack() {
-    let pair = UnixStream::pair();
-    assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
-        panic!("Unix stream pair setup failed");
-    };
-    let (sender, receiver) = mpsc::channel();
+    let (mut client, server) = socket_pair();
     let context = egui::Context::default();
-    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+    let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(b"/tmp/a.stl\n/tmp/b.obj\n").is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());

@@ -78,6 +78,7 @@ fn poll_turns_disconnected_download_into_failure() {
 fn show_does_not_consume_worker_events() {
     let ctx = egui::Context::default();
     let mut notice = pending_manual_check();
+    notice.phase = Phase::Failed("network unavailable".to_string());
     let locale = crate::i18n::LocaleManager::for_tests();
 
     ctx.run_ui(egui::RawInput::default(), |ui| {

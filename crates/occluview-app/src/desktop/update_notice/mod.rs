@@ -99,7 +99,7 @@ pub(crate) struct UpdateNotice {
     download_rx: Option<mpsc::Receiver<DownloadEvent>>,
 }
 
-/// Path for a downloaded installer; on Unix, `occluview_update::download_update`
+/// Directory for downloaded installers; on Unix, `occluview_update::download_update`
 /// refuses a symlink, a non-directory, or a group- or other-writable directory.
 fn update_download_dir() -> Option<PathBuf> {
     app_state_dir().map(|dir| dir.join("updates"))
