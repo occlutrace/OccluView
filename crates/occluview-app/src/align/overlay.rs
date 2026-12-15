@@ -156,7 +156,7 @@ fn marker(
     );
 }
 
-const LEGEND_STEPS: usize = 64;
+pub(in crate::align) const LEGEND_STEPS: usize = 64;
 
 /// Value at `step` of `steps` along the legend bar, in millimeters. Magnitude runs
 /// from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`; `steps` below 2 are read as 2.

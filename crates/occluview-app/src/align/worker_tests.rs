@@ -12,7 +12,7 @@ use occluview_align::{
 };
 use occluview_geometry::surface::GeometryStop;
 
-use crate::align::overlay::legend_value_mm;
+use crate::align::overlay::{legend_value_mm, LEGEND_STEPS};
 use crate::align::settings::AlignSettings;
 
 use super::{MeasureKey, SurfaceKey};
@@ -133,7 +133,6 @@ fn grid_indices(steps: usize) -> Vec<u32> {
 /// End to end at a 0.30 mm standoff: a transition the legend agrees with.
 #[test]
 fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
-    const LEGEND_STEPS: usize = 64;
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let index = SurfaceIndex::build(Soup {
         positions: &fixed_positions,
