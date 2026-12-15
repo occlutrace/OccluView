@@ -1,9 +1,8 @@
-#![expect(clippy::expect_used, clippy::unwrap_used, reason = "Fixtures expect live scenes and unwrap their own test lookups.")]
-
 use std::sync::Arc;
 
 use eframe::egui;
 use glam::{Affine3A, DAffine3};
+
 use occluview_align::{
     search_alignment, AlignmentInput, AlignmentSearchResult, Confidence, MeshInput, Rigid,
     SearchControl, SearchSettings, Soup,

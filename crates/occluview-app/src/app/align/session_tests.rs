@@ -215,3 +215,25 @@ fn done_without_movement_closes_the_session_without_history() {
         "Done on an unchanged session reports a plain close"
     );
 }
+
+#[test]
+fn a_layer_without_a_session_pose_counts_as_moved() {
+    let mut app = test_app("align-unenrolled-layer");
+    let mut scene = named_scene("fixed", 0.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene.clone()));
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut context = app.active_context().expect("live test scene");
+    context.arm_align_tool(&ctx);
+    assert!(
+        !context.align_session_moved(),
+        "an unchanged enrolled layer must not count as moved"
+    );
+
+    push_named_layer(&mut scene, "arrival", 5.0);
+    context.document.scene = Some(Arc::new(scene));
+
+    assert!(
+        context.align_session_moved(),
+        "a live layer with no recorded session pose counts as moved"
+    );
+}
