@@ -2,6 +2,7 @@
 #![expect(clippy::expect_used, reason = "accesskit nodes are located by name in the rendered frame")]
 
 use eframe::egui;
+use glam::DVec2;
 
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
@@ -11,12 +12,16 @@ use super::{
     MeshEditorAction, MeshEditorPanelState, CLOSE_HOLES_LIMIT_DEFAULT_MM,
 };
 
+fn panel_viewport() -> egui::Rect {
+    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1024.0))
+}
+
 fn panel_frame(
     ctx: &egui::Context,
     state: &super::MeshEditorPanelState,
     events: Vec<egui::Event>,
 ) -> (egui::FullOutput, Option<super::MeshEditorAction>) {
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1024.0));
+    let viewport = panel_viewport();
     let mut action = None;
     let output = ctx.run_ui(
         egui::RawInput {
@@ -86,8 +91,8 @@ fn control_bounds(
                 .flatten()
         })
         .expect("named control bounds");
-    let min = glam::DVec2::new(bounds.x0, bounds.y0).as_vec2();
-    let max = glam::DVec2::new(bounds.x1, bounds.y1).as_vec2();
+    let min = DVec2::new(bounds.x0, bounds.y0).as_vec2();
+    let max = DVec2::new(bounds.x1, bounds.y1).as_vec2();
     egui::Rect::from_min_max(egui::pos2(min.x, min.y), egui::pos2(max.x, max.y))
 }
 
@@ -150,7 +155,7 @@ fn the_window_opens_clear_of_the_status_row() {
         let (mut output, _) = panel_frame(&ctx, &state, Vec::new());
         output.textures_delta.clear();
     }
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1024.0));
+    let viewport = panel_viewport();
     let window = ctx
         .memory(|memory| {
             memory.area_rect(scoped_id("occluview_mesh_editor_window", SceneKey::INITIAL))
