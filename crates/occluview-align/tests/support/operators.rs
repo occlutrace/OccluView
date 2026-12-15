@@ -5,8 +5,9 @@ use glam::DVec3;
 
 use occluview_align::Rigid;
 
-use super::arch;
-use super::{NoiseSpec, Rng, SyntheticMesh};
+use crate::support::arch;
+use crate::support::mesh::SyntheticMesh;
+use crate::support::rng::{NoiseSpec, Rng};
 
 /// Parameter windows for [`crop_by_area`].
 #[derive(Clone, Copy)]
@@ -19,7 +20,8 @@ pub enum CropWindow {
     TwoIslands,
 }
 
-/// Crop to the window whose measured area is closest to `fraction` of the total.
+/// Crop to the parameter window whose measured triangle area is `fraction` of
+/// the total, found by bisection; `fraction` is clamped to 0..=1.
 pub fn crop_by_area(mesh: &SyntheticMesh, fraction: f64, window: CropWindow) -> SyntheticMesh {
     let min = mesh
         .parameters
@@ -165,8 +167,8 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
 }
 
 /// Rebuild with cell counts scaled by `sqrt(factor)` and clamped as in
-/// `arch::dental_arch`. `factor == 1` selects the fixed 193x47 remesh with
-/// offset 0.37; a mesh without `spec` starts from `ArchSpec::default()`.
+/// `arch::dental_arch`. A `factor` with `|factor - 1| < 1e-12` selects the fixed
+/// 193x47 remesh with offset 0.37; a mesh without `spec` starts from `ArchSpec::default()`.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {
