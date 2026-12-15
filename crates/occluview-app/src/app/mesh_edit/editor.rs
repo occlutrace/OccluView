@@ -446,6 +446,7 @@ impl SceneContext<'_> {
             apply_last_mesh_edit_undo_with_status(self, &mut draft, &paths)
         };
         if !apply.scene_changed {
+            ctx.request_repaint();
             return;
         }
         self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);

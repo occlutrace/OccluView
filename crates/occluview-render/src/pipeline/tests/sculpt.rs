@@ -1,4 +1,5 @@
 use glam::{Mat4, Vec3};
+
 use occluview_core::{Mesh, Vertex};
 
 use crate::gpu::GpuMesh;
@@ -9,8 +10,8 @@ use crate::{
 };
 
 use super::readback::{
-    different_pixels, read_sculpt_profile_pixels, SculptProfileTarget,
-    SCULPT_PROFILE_BYTES_PER_ROW, SCULPT_PROFILE_HEIGHT, SCULPT_PROFILE_WIDTH,
+    count_different_rgb_pixels, render_profile_target, SculptProfileTarget,
+    SCULPT_PROFILE_HEIGHT, SCULPT_PROFILE_WIDTH,
 };
 
 #[test]
@@ -26,15 +27,15 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
     let iron = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 1.0]);
 
     assert!(
-        different_pixels(&add, &remove) > 16,
+        count_different_rgb_pixels(&add, &remove) > 16,
         "Add and Remove bodies match"
     );
     assert!(
-        different_pixels(&add, &iron) > 16,
+        count_different_rgb_pixels(&add, &iron) > 16,
         "Add and iron bodies match"
     );
     assert!(
-        different_pixels(&remove, &iron) > 16,
+        count_different_rgb_pixels(&remove, &iron) > 16,
         "Remove and iron bodies match"
     );
 }
@@ -48,9 +49,9 @@ fn sculpt_tool_shapes_render_distinct_body_profiles() {
     let cone = render_sculpt_tool_profile(&renderer, SculptToolShape::Cone, [0.0, 0.0]);
     let cylinder = render_sculpt_tool_profile(&renderer, SculptToolShape::Cylinder, [0.0, 0.0]);
     let knife = render_sculpt_tool_profile(&renderer, SculptToolShape::Knife, [0.0, 0.0]);
-    assert!(different_pixels(&cone, &cylinder) > 16, "Cone and Cylinder bodies match");
-    assert!(different_pixels(&cone, &knife) > 16, "Cone and Knife bodies match");
-    assert!(different_pixels(&cylinder, &knife) > 16, "Cylinder and Knife bodies match");
+    assert!(count_different_rgb_pixels(&cone, &cylinder) > 16, "Cone and Cylinder bodies match");
+    assert!(count_different_rgb_pixels(&cone, &knife) > 16, "Cone and Knife bodies match");
+    assert!(count_different_rgb_pixels(&cylinder, &knife) > 16, "Cylinder and Knife bodies match");
 }
 
 fn render_sculpt_tool_profile(
@@ -92,73 +93,6 @@ fn render_sculpt_tool_profile(
             );
         },
     )
-}
-
-/// Draw into `target` and return its stored color pixels.
-fn render_profile_target(
-    renderer: &Renderer,
-    target: &SculptProfileTarget,
-    labels: (&'static str, &'static str),
-    clear: wgpu::Color,
-    draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
-) -> Vec<[u8; 4]> {
-    let device = renderer.device();
-    let (encoder_label, pass_label) = labels;
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some(encoder_label),
-    });
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some(pass_label),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &target.color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(clear),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &target.depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        draw(&mut pass);
-    }
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture: &target.color,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &target.readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(SCULPT_PROFILE_BYTES_PER_ROW),
-                rows_per_image: Some(SCULPT_PROFILE_HEIGHT),
-            },
-        },
-        wgpu::Extent3d {
-            width: SCULPT_PROFILE_WIDTH,
-            height: SCULPT_PROFILE_HEIGHT,
-            depth_or_array_layers: 1,
-        },
-    );
-    renderer.queue().submit(std::iter::once(encoder.finish()));
-    read_sculpt_profile_pixels(device, &target.readback)
 }
 
 #[test]
@@ -236,7 +170,7 @@ fn sculpt_feedback_styles_render_distinct_rims() {
         SculptFeedbackStyle::Dashed,
     );
     assert!(
-        different_pixels(&solid, &dashed) > 16,
+        count_different_rgb_pixels(&solid, &dashed) > 16,
         "Solid and Dashed rims match"
     );
 }

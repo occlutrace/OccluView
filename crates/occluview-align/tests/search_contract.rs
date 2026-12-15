@@ -12,10 +12,9 @@ use occluview_align::{
     PointPair, Rigid, SearchControl, SearchProfile, SearchSettings, SeedOrigin, Soup,
 };
 
-use support::{alignment_input as input, arch, metrics, operators};
-
-/// Safety timeout for the correctness searches, not a performance budget.
-const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
+use support::{
+    alignment_input as input, arch, metrics, operators, TEST_SEARCH_SAFETY_ALLOWANCE,
+};
 
 fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
     search_alignment(

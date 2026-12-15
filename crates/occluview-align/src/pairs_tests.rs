@@ -136,11 +136,20 @@ fn collinear_pairs_are_refused_with_a_weak_axis() {
         Err(FitRejection::Degenerate { weak_axes }) => {
             assert!(weak_axes[0], "a line along x leaves rotation about x free");
         }
-        other => assert!(
-            matches!(other, Err(FitRejection::Degenerate { .. })),
-            "expected Degenerate, got {other:?}"
-        ),
+        other => panic!("expected Degenerate, got {other:?}"),
     }
+}
+
+#[test]
+fn coincident_pairs_are_refused_with_every_axis_weak() {
+    let points = vec![DVec3::new(2.0, -1.0, 0.75); 3];
+    let outcome = fit(&points, &points, None, 40.0);
+    assert_eq!(
+        outcome,
+        Err(FitRejection::Degenerate {
+            weak_axes: [true, true, true]
+        })
+    );
 }
 
 #[test]
@@ -155,10 +164,7 @@ fn a_unit_mismatch_is_reported_not_fitted() {
         Err(FitRejection::UnitMismatch { ratio }) => {
             assert!((ratio - 10.0).abs() < 0.5, "ratio was {ratio}");
         }
-        other => assert!(
-            matches!(other, Err(FitRejection::UnitMismatch { .. })),
-            "expected UnitMismatch, got {other:?}"
-        ),
+        other => panic!("expected UnitMismatch, got {other:?}"),
     }
 }
 
@@ -226,10 +232,7 @@ fn a_fit_that_throws_the_scan_clear_of_its_partner_is_refused() {
             separation,
             allowed,
         }) => assert!(separation > allowed, "{separation} should exceed {allowed}"),
-        other => assert!(
-            matches!(other, Err(FitRejection::Apart { .. })),
-            "expected Apart, got {other:?}"
-        ),
+        other => panic!("expected Apart, got {other:?}"),
     }
 }
 
@@ -412,6 +415,26 @@ fn two_pairs_with_a_zero_second_normal_are_refused() {
         matches!(outcome, Err(FitRejection::Degenerate { .. })),
         "a zero second normal cannot validate the two-pair frame: {outcome:?}"
     );
+}
+
+#[test]
+fn one_usable_normal_is_enough_for_two_pairs() {
+    let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
+    let moving_normals = vec![DVec3::Z, DVec3::X];
+    let fixed = posed(&moving);
+    let fixed_normals = vec![
+        pose().apply_normal(DVec3::Z),
+        pose().apply_normal(DVec3::X),
+    ];
+    let fit = fit(
+        &moving,
+        &fixed,
+        Some((&moving_normals, &fixed_normals)),
+        40.0,
+    )
+    .unwrap();
+    let error = (fit.rigid.apply(moving[0]) - pose().apply(moving[0])).length();
+    assert!(error < 1e-6, "one usable normal still defines the frame: {error}");
 }
 
 #[test]

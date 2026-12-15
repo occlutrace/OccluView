@@ -29,7 +29,7 @@ pub(super) fn commit_scene() -> Option<Scene> {
     Some(scene)
 }
 
-pub(super) fn owners() -> (
+fn owners() -> (
     DocumentState,
     SceneUiState,
     LocaleManager,

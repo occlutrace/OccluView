@@ -3,7 +3,7 @@ use std::mem::size_of;
 use occluview_core::{MeshKind, Vertex};
 
 use crate::offscreen::{PreparedScene, PreparedSceneTopology};
-use crate::offscreen::scene_types::PreparedSceneEntry;
+use super::PreparedSceneEntry;
 use crate::gpu::{SculptBufferUpdateStats, SculptGeometry, SculptTopologyDelta};
 use crate::pipeline::Renderer;
 

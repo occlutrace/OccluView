@@ -6,7 +6,7 @@
 mod support;
 
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use glam::{DMat3, DQuat, DVec3};
 
@@ -15,10 +15,9 @@ use occluview_align::{
     EvidenceReason, Metric, NormalPolicy, RegionPolicy, Rigid, SearchControl, SearchSettings,
 };
 
-use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
-
-/// Wall allowance for every search in this target. A safety timeout, not a performance budget.
-const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
+use support::{
+    alignment_input, arch, metrics, operators, SyntheticMesh, TEST_SEARCH_SAFETY_ALLOWANCE,
+};
 
 struct Accuracy<'a> {
     id: &'a str,

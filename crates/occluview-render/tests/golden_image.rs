@@ -13,6 +13,7 @@ use common::{
 };
 
 const TOLERANCE: u8 = 8; // per-channel diff allowed
+
 const TRANSPARENT_THUMBNAIL_BACKGROUND: [f64; 4] = [0.0, 0.0, 0.0, 0.0];
 
 const TRIANGLE_BASELINE: &str =

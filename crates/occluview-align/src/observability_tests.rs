@@ -8,7 +8,7 @@ use glam::{DMat3, DQuat, DVec3};
 
 use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
 
-use super::{observability, NEGLIGIBLE_SENSITIVITY};
+use super::{observability, MIN_SAMPLES, NEGLIGIBLE_SENSITIVITY};
 use crate::{deviation, deviation_stats, DeviationSettings, Observability, Orientation, Rigid};
 
 fn settings() -> DeviationSettings {
@@ -332,6 +332,35 @@ fn sensitivity_boundaries_are_inclusive_as_documented() {
     );
     assert!(!seen(0.1).has_blind_direction());
     assert!(seen(0.099).has_blind_direction());
+}
+
+#[test]
+fn observability_requires_at_least_the_minimum_sample_count() {
+    let (positions, indices) = plane(20.0, 12);
+    let mesh = soup(&positions, &indices);
+    let index = SurfaceIndex::build(mesh).unwrap();
+    let observed = |kept: usize| {
+        let mut mask = vec![crate::EXCLUDED; positions.len() / 3];
+        mask[..kept].fill(crate::INCLUDED);
+        let moving = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: Some(&mask),
+        };
+        observability(
+            moving,
+            &index,
+            Rigid::IDENTITY,
+            &settings(),
+            &CancelFlag::new(),
+        )
+    };
+    assert!(
+        observed(MIN_SAMPLES - 1).is_none(),
+        "one sample below the minimum must report nothing"
+    );
+    let seen = observed(MIN_SAMPLES).unwrap();
+    assert_eq!(seen.samples, u32::try_from(MIN_SAMPLES).unwrap());
 }
 
 #[test]

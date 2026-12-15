@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for caller-independent app bundle and package modes in
+# Test for caller-independent app bundle and package modes in
 # install/macos/build-app.sh and install/macos/build-pkg.sh.
 # Run on a native Apple Silicon Mac after one release build so the binaries exist.
 # Usage: bash scripts/tests/test-macos-package-modes.sh

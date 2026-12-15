@@ -65,7 +65,8 @@ impl Starts {
     }
 }
 
-/// RMS displacement of the probes under the two poses; zero when `probes` is empty.
+/// RMS displacement of at most `COMPARED` evenly spaced probes under the two
+/// poses; zero when `probes` is empty.
 pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     let stride = probes.len().div_ceil(COMPARED).max(1);
     let (mut sum, mut count) = (0., 0.);
@@ -192,7 +193,8 @@ pub(super) fn look_alike(
     consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
-/// The operator's landmarks as a motion in the work frame; `Some(Err)` when the fit refuses them.
+/// The operator's landmarks as a motion in the work frame; `None` when
+/// `input.landmarks` is empty, `Some(Err)` when the fit refuses them.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,

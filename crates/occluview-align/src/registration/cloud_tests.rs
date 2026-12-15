@@ -1,5 +1,7 @@
 //! Cloud binning, area, and nearest-point lookup tests.
 
+use glam::DVec3;
+
 use super::*;
 
 /// A 10 x 10 mm square in the plane z = 0, as quads of half a millimeter.
@@ -120,6 +122,24 @@ fn surface_distance_reads_the_offset_over_the_patch_only() {
 }
 
 #[test]
+fn surface_distance_accepts_hits_on_the_radius_and_beside_limits() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+    assert_eq!(
+        cloud.surface_distance(DVec3::new(0., 0., 0.5), 0.5),
+        Some((0, 0.5))
+    );
+    assert!(cloud
+        .surface_distance(DVec3::new(0., 0., 0.5 + 1e-9), 0.5)
+        .is_none());
+    assert!(cloud.surface_distance(DVec3::new(1.5, 0., 0.), 2.).is_some());
+    assert!(cloud
+        .surface_distance(DVec3::new(1.5 + 1e-9, 0., 0.), 2.)
+        .is_none());
+}
+
+#[test]
 fn a_point_beside_the_patch_has_no_surface_distance() {
     let mut gather = CloudBuilder::new(1.);
     gather.add_triangle([
@@ -147,6 +167,14 @@ fn non_finite_samples_are_dropped() {
     let mut gather = CloudBuilder::new(1.);
     gather.add(DVec3::new(f64::NAN, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
     gather.add(DVec3::new(f64::INFINITY, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    assert_eq!(gather.area(), 0.);
+    assert!(gather.finish().points.is_empty());
+}
+
+#[test]
+fn an_extreme_position_is_dropped_without_counting_its_area() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::new(1e10, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
     assert_eq!(gather.area(), 0.);
     assert!(gather.finish().points.is_empty());
 }
@@ -183,4 +211,21 @@ fn an_authored_normal_replaces_the_winding_normal() {
     let cloud = gather.finish();
     assert_eq!(cloud.points.len(), 1);
     assert!(cloud.points[0].normal.dot(-DVec3::Z) > 0.999);
+}
+
+#[test]
+fn a_zero_area_or_non_finite_triangle_adds_nothing() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add_triangle([
+        DVec3::ZERO,
+        DVec3::X,
+        DVec3::new(2., 0., 0.),
+    ]);
+    gather.add_triangle([
+        DVec3::ZERO,
+        DVec3::new(f64::NAN, 0., 0.),
+        DVec3::Y,
+    ]);
+    assert_eq!(gather.area(), 0.);
+    assert!(gather.finish().points.is_empty());
 }

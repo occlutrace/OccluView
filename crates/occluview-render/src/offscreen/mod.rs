@@ -26,8 +26,9 @@ mod targets;
 pub use adapter::{AdapterPolicy, AdapterResult};
 pub(crate) use adapter::adapter_result_for_device_type;
 pub use deadline::RenderDeadline;
+pub use prepared_scene::PreparedScene;
 pub use scene_types::{
-    ClippedMeshRequest, ContactPaintSource, CutMeshRequest, PreparedScene,
+    ClippedMeshRequest, ContactPaintSource, CutMeshRequest,
     PreparedSceneClipRequest, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate,
     PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry,
     SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,

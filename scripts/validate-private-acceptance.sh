@@ -126,15 +126,23 @@ try:
     result = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
 except (OSError, ValueError):
     raise SystemExit(0)
+if not isinstance(result, dict) or not isinstance(result.get("cases"), list):
+    raise SystemExit(0)
 print("structured results for cases actually invoked:")
-for case in result.get("cases", []):
-    print(json.dumps({key: case.get(key) for key in (
-        "case_id", "passed", "completion", "confidence", "reasons",
-        "candidate_family", "candidate_proposal", "candidate_evidence",
-        "rotation_error_deg", "translation_error_mm",
-        "maximum_control_landmark_error_mm", "overlap_smaller",
-        "rms_mm", "p95_mm", "examined_poses", "iterations", "elapsed_ms",
-    )}, allow_nan=False))
+for case in result["cases"]:
+    if not isinstance(case, dict):
+        continue
+    try:
+        line = json.dumps({key: case.get(key) for key in (
+            "case_id", "passed", "completion", "confidence", "reasons",
+            "candidate_family", "candidate_proposal", "candidate_evidence",
+            "rotation_error_deg", "translation_error_mm",
+            "maximum_control_landmark_error_mm", "overlap_smaller",
+            "rms_mm", "p95_mm", "examined_poses", "iterations", "elapsed_ms",
+        )}, allow_nan=False)
+    except (TypeError, ValueError):
+        continue
+    print(line)
 PYTHON
   fi
   exit "$status"

@@ -241,6 +241,52 @@ CARGO
   fi
 }
 
+test_license_section_without_used_by_is_rejected() {
+  mkdir -p "$work/bin-without-used-by"
+  cat > "$work/bin-without-used-by/cargo" <<'CARGO'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${1:-} == "about" && ${2:-} == "--version" ]]; then
+  echo "cargo-about 0.8.4"
+  exit 0
+fi
+while [[ $# -gt 0 ]]; do
+  if [[ $1 == "-o" ]]; then
+    out="$2"
+  fi
+  shift
+done
+{
+  printf '# Third-Party Notices\n'
+  printf '\n'
+  printf '## Licenses used\n'
+  printf '\n'
+  printf -- '- zlib License (1)\n'
+  printf '\n'
+  printf '## License texts\n'
+  printf '\n'
+  printf '### zlib License\n'
+  printf '\n'
+  printf 'zlib license text.\n'
+} > "$out"
+CARGO
+  chmod +x "$work/bin-without-used-by/cargo"
+
+  set +e
+  (cd "$fixture" && PATH="$work/bin-without-used-by:$PATH" bash scripts/gen-third-party.sh) \
+    > "$work/without-used-by-stdout" 2> "$work/without-used-by-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "a license section without Used by exited $status, expected 1"
+  grep -q "THIRD-PARTY-NOTICES.md has a license section without a Used by list" \
+    "$work/without-used-by-stderr" \
+    || fail "a license section without Used by did not report the missing Used by list"
+  if grep -q "Traceback" "$work/without-used-by-stderr"; then
+    fail "a license section without Used by raised a traceback"
+  fi
+}
+
 test_notice_normalization_preserves_mode
 test_cargo_about_version_mismatch_is_rejected
 test_cargo_about_longer_version_is_rejected
@@ -248,4 +294,5 @@ test_missing_ofl_text_is_rejected
 test_missing_ubuntu_text_is_rejected
 test_first_party_crate_is_rejected
 test_notice_without_license_sections_is_rejected
+test_license_section_without_used_by_is_rejected
 echo "gen-third-party tests passed."

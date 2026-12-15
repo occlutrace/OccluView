@@ -15,7 +15,8 @@
 mod common;
 
 use glam::Vec3;
-use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
+
+use occluview_core::{CoreError, Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{
     ClipPlane, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneClipRequest,
     PreparedSceneSource, PreparedViewportClipRequest, ThumbnailSpec, ViewportSpec,
@@ -24,19 +25,28 @@ use occluview_render::{
 use common::{gpu_test_lock, identity_uniform, test_render_deadline};
 
 const SIZE: u16 = 128;
+
 const DARK_BG: [f64; 4] = [0.04, 0.04, 0.04, 1.0];
 
-/// A warm off-white UV sphere, so the ghost's desaturation is visible.
-fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
+fn uv_sphere_with(
+    radius: f32,
+    stacks: usize,
+    slices: usize,
+    color: [u8; 4],
+    with_uv: bool,
+) -> Result<Mesh, CoreError> {
     let mut b = MeshBuilder::new();
-    let color = [214, 202, 188, 255];
     let mut grid = vec![vec![0u32; slices + 1]; stacks + 1];
     for (i, row) in grid.iter_mut().enumerate() {
         let phi = (i as f32 / stacks as f32) * std::f32::consts::PI;
         for (j, cell) in row.iter_mut().enumerate() {
             let theta = (j as f32 / slices as f32) * std::f32::consts::TAU;
             let n = Vec3::new(phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin());
-            *cell = b.push_vertex(Vertex::at(n * radius).with_normal(n).with_color(color));
+            let mut vertex = Vertex::at(n * radius).with_normal(n).with_color(color);
+            if with_uv {
+                vertex = vertex.with_uv([j as f32 / slices as f32, i as f32 / stacks as f32]);
+            }
+            *cell = b.push_vertex(vertex);
         }
     }
     for i in 0..stacks {
@@ -49,38 +59,19 @@ fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
             b.push_triangle(d, c, e);
         }
     }
-    b.build().expect("valid sphere mesh")
+    b.build()
+}
+
+/// A warm off-white UV sphere, so the ghost's desaturation is visible.
+fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
+    uv_sphere_with(radius, stacks, slices, [214, 202, 188, 255], false)
+        .expect("valid sphere mesh")
 }
 
 /// A UV sphere with white vertex color, so only the texture colors it.
 fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
-    let mut b = MeshBuilder::new();
-    let white = [255, 255, 255, 255];
-    let mut grid = vec![vec![0u32; slices + 1]; stacks + 1];
-    for (i, row) in grid.iter_mut().enumerate() {
-        let phi = (i as f32 / stacks as f32) * std::f32::consts::PI;
-        for (j, cell) in row.iter_mut().enumerate() {
-            let theta = (j as f32 / slices as f32) * std::f32::consts::TAU;
-            let n = Vec3::new(phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin());
-            *cell = b.push_vertex(
-                Vertex::at(n * radius)
-                    .with_normal(n)
-                    .with_color(white)
-                    .with_uv([j as f32 / slices as f32, i as f32 / stacks as f32]),
-            );
-        }
-    }
-    for i in 0..stacks {
-        for j in 0..slices {
-            let a = grid[i][j];
-            let c = grid[i + 1][j];
-            let d = grid[i][j + 1];
-            let e = grid[i + 1][j + 1];
-            b.push_triangle(a, c, d);
-            b.push_triangle(d, c, e);
-        }
-    }
-    b.build().expect("valid textured sphere mesh")
+    uv_sphere_with(radius, stacks, slices, [255, 255, 255, 255], true)
+        .expect("valid textured sphere mesh")
 }
 
 fn solid_texture(rgba: [u8; 4]) -> MeshTexture {

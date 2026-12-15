@@ -44,7 +44,7 @@ impl Renderer {
         Self::with_shared_device(Arc::new(device), Arc::new(queue), target_format)
     }
 
-    /// Create a renderer on a device and queue shared behind `Arc`.
+    /// Create a renderer on a shared device and queue; installs the device-wide error handlers that [`Renderer::new_peer`] shares.
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -53,8 +53,7 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Create a renderer with an explicit sample count, which must match the pass eframe
-    /// creates; 0 means 1.
+    /// Create a renderer with an explicit sample count (0 means 1) matching eframe's draw pass; installs the device-wide error handlers shared by [`Renderer::new_peer`].
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
@@ -68,7 +67,7 @@ impl Renderer {
 
         let (gpu_error, gpu_faulted) = install_fault_handlers(&device);
 
-        let layouts = create_pipeline_layouts(&device);
+        let layouts = create_pipeline_resources(&device);
         let pipelines = create_pipelines(
             &device,
             &layouts,
@@ -76,7 +75,7 @@ impl Renderer {
             depth_format,
             multisample,
         );
-        let PipelineLayouts {
+        let PipelineResources {
             camera_layout,
             mesh_layout,
             texture_layout,
@@ -205,7 +204,7 @@ impl Renderer {
         })
     }
 
-    /// Create a sibling viewport renderer on the same device and queue; errors if it is faulted.
+    /// Create a sibling viewport renderer on the same device, queue and fault latch; errors when the device is faulted.
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(
@@ -313,7 +312,7 @@ fn install_fault_handlers(device: &wgpu::Device) -> (GpuErrorLatch, Arc<AtomicBo
     (gpu_error, gpu_faulted)
 }
 
-struct PipelineLayouts {
+struct PipelineResources {
     shader: wgpu::ShaderModule,
     cap_shader: wgpu::ShaderModule,
     camera_layout: wgpu::BindGroupLayout,
@@ -343,7 +342,7 @@ struct RendererPipelines {
     cap_pipeline: wgpu::RenderPipeline,
 }
 
-fn create_pipeline_layouts(device: &wgpu::Device) -> PipelineLayouts {
+fn create_pipeline_resources(device: &wgpu::Device) -> PipelineResources {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("occluview mesh shader"),
         source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SHADER_SRC)),
@@ -398,7 +397,7 @@ fn create_pipeline_layouts(device: &wgpu::Device) -> PipelineLayouts {
         immediate_size: 0,
     });
 
-    PipelineLayouts {
+    PipelineResources {
         shader,
         cap_shader,
         camera_layout,
@@ -417,7 +416,7 @@ fn create_pipeline_layouts(device: &wgpu::Device) -> PipelineLayouts {
 
 fn create_pipelines(
     device: &wgpu::Device,
-    layouts: &PipelineLayouts,
+    layouts: &PipelineResources,
     target_format: wgpu::TextureFormat,
     depth_format: wgpu::TextureFormat,
     multisample: wgpu::MultisampleState,

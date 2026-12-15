@@ -32,7 +32,8 @@ impl SearchControl {
         self.cancel.cancel();
     }
 
-    /// Cancellation first, then the lesser wall allowance; `None` means continue.
+    /// Cancellation first, then `Deadline` when elapsed time reaches or exceeds the
+    /// smaller of the two wall limits; `None` means continue.
     pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)
