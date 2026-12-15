@@ -8,7 +8,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-use super::tags;
+use occluview_i18n::tags;
 
 const SIDECAR_FILE: &str = "ui-language-preference.json";
 

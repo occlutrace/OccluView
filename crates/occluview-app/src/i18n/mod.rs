@@ -6,7 +6,6 @@ pub(crate) mod catalog;
 mod font_coverage;
 pub(crate) mod os;
 pub(crate) mod preference;
-pub(crate) mod tags;
 
 include!(concat!(env!("OUT_DIR"), "/message_ids.rs"));
 
@@ -15,9 +14,10 @@ use std::path::Path;
 
 use fluent_bundle::FluentArgs;
 
+use occluview_i18n::tags::FALLBACK_TAG;
+
 use catalog::{Catalog, EMBEDDED_TAGS};
 use preference::{SidecarDiagnostic, UiLanguagePreference};
-use tags::FALLBACK_TAG;
 
 fn missing_marker(id: &str) -> String {
     format!("⟦{id}⟧")
@@ -84,7 +84,7 @@ fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
     rendered
 }
 
-pub(crate) const NATIVE_TITLE_KEY: MessageId = message_id!("app-window-title");
+const NATIVE_TITLE_KEY: MessageId = message_id!("app-window-title");
 
 /// Display name of `tag` in its own language; unknown tags return `tag`.
 pub(crate) fn endonym(tag: &'static str) -> &'static str {
@@ -106,17 +106,19 @@ pub(crate) fn endonym(tag: &'static str) -> &'static str {
 /// Resolved locale state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StartupSnapshot {
+    /// Saved preference when the sidecar loaded, otherwise Auto.
     pub preference: UiLanguagePreference,
+    /// Known tag resolved from the OS preferred-language list, before the saved preference.
     pub auto_resolved: &'static str,
     /// Effective tag, including unsupported tags.
     pub active_tag: &'static str,
     /// Embedded catalog used for rendering.
     pub render_tag: &'static str,
+    /// Why a saved preference was not used; None when no sidecar exists or it loaded.
     pub diagnostic: Option<SidecarDiagnostic>,
 }
 
-/// Embedded catalogs and the resolved language state; missing messages fall back
-/// to English and a missing English id renders the `⟦id⟧` marker.
+/// Embedded catalogs and the resolved language state.
 pub(crate) struct LocaleManager {
     catalogs: HashMap<&'static str, Catalog>,
     fallback: Catalog,
@@ -252,14 +254,6 @@ impl LocaleManager {
             return platform_shortcut_text(&rendered);
         }
         missing_marker(id)
-    }
-
-    #[cfg(test)]
-    fn text_unchecked(&self, id: &str) -> String {
-        self.active_catalog()
-            .format(id, None)
-            .or_else(|| self.fallback.format(id, None))
-            .unwrap_or_else(|| missing_marker(id))
     }
 }
 

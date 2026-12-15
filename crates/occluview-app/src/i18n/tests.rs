@@ -168,7 +168,7 @@ fn preference_survives_restart_through_sidecar() {
 fn missing_message_never_blanks_or_leaks_key() {
     let source = Fixed(vec!["ru"]);
     let (manager, _) = LocaleManager::startup(None, &source);
-    let rendered = manager.text_unchecked("no-such-key");
+    let rendered = manager.tr(MessageId::new("no-such-key"));
     assert_eq!(rendered, "⟦no-such-key⟧");
 }
 

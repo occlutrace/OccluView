@@ -75,7 +75,7 @@ fn preferred_from_env_or_system(env: Vec<String>, system: Vec<String>) -> Vec<St
 /// Resolve with any source: first known tag in the preferred languages, else `en`.
 pub(crate) fn resolve_with(source: &dyn OsLocaleSource) -> &'static str {
     let preferred = source.preferred_languages();
-    super::tags::resolve(&preferred)
+    occluview_i18n::tags::resolve(&preferred)
 }
 
 #[cfg(test)]
