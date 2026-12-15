@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![expect(
+    clippy::expect_used,
+    reason = "drag test fixtures expect the live scene and its layers"
+)]
 
 use std::sync::Arc;
 
