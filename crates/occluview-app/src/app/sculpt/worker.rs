@@ -224,7 +224,7 @@ impl SceneContext<'_> {
     }
 
     /// Report a terminal worker failure, disarm the brush and drop the session.
-    pub(in crate::app) fn fail_sculpt_session(
+    pub(super) fn fail_sculpt_session(
         &mut self,
         failure: &SculptFailure,
         ctx: &egui::Context,
@@ -520,12 +520,12 @@ fn sculpt_failure_dialog(locale: &LocaleManager, failure: &SculptFailure) -> App
 mod tests {
     #![allow(clippy::expect_used)]
 
+    use crate::i18n::LocaleManager;
+    use crate::sculpt::worker::SculptFailure;
+
     /// A terminal failure outlives the status line; no later result can explain it.
     #[test]
     fn a_terminal_failure_raises_the_error_dialog() {
-        use crate::i18n::LocaleManager;
-        use crate::sculpt::worker::SculptFailure;
-
         let locale = LocaleManager::for_tests();
         let failure = SculptFailure::WorkerStatePoisoned;
         let dialog = super::sculpt_failure_dialog(&locale, &failure);
@@ -548,9 +548,6 @@ mod tests {
 
     #[test]
     fn failure_details_use_the_localized_title() {
-        use crate::i18n::LocaleManager;
-        use crate::sculpt::worker::SculptFailure;
-
         let locale = LocaleManager::for_tests();
         let dialog =
             super::sculpt_failure_dialog(&locale, &SculptFailure::WorkerStatePoisoned);

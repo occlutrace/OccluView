@@ -45,7 +45,7 @@ impl SculptRaySample {
     }
 }
 
-/// Shift, and Control or Command folded into one flag.
+/// Shift and Control-or-Command flags.
 pub(super) fn modifier_flags(modifiers: egui::Modifiers) -> (bool, bool) {
     (modifiers.shift, modifiers.ctrl || modifiers.command)
 }

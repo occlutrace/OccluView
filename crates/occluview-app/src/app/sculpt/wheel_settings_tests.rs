@@ -389,7 +389,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     let output = ctx.run_ui(line_wheel_input(ctrl, egui::vec2(0.0, 1.0)), |ui| {
         if ui.ctx().current_pass_index() == 0 {
             // This is the released-but-busy Finish branch in the viewport.
-            pass_ownership.push(super::wheel::has_modified_sculpt_wheel(
+            pass_ownership.push(super::wheel::claim_modified_sculpt_wheel(
                 ui.ctx(),
                 SceneKey::INITIAL,
             ));
@@ -517,5 +517,35 @@ fn a_non_finite_wheel_delta_does_not_step_the_brush() {
         overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
         0.35,
         "a non-finite wheel delta must not step the brush"
+    );
+}
+
+#[test]
+fn a_zero_delta_modified_wheel_is_claimed_without_stepping_the_brush() {
+    let ctx = egui::Context::default();
+    let ctrl = egui::Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    overlay::set_sculpt_strength(
+        &ctx,
+        SceneKey::INITIAL,
+        SculptToolKind::AddRemove,
+        0.35,
+    );
+    let mut claimed = false;
+    ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, 0.0)), |ui| {
+        claimed = super::wheel::apply_sculpt_wheel_settings(
+            ui.ctx(),
+            SceneKey::INITIAL,
+            Some(SculptToolKind::AddRemove),
+        );
+    })
+    .drop_without_applying_deltas();
+    assert!(claimed, "a zero-delta modified wheel still claims the frame");
+    assert_eq!(
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
+        0.35,
+        "a zero-delta wheel must not step the brush"
     );
 }
