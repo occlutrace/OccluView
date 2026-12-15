@@ -137,6 +137,15 @@ fn the_sensitivities_are_ordered_and_bounded() {
 }
 
 #[test]
+fn the_pivot_is_the_centroid_of_the_measured_points() {
+    let (positions, indices) = plane(20.0, 12);
+    let offset = DVec3::Z;
+    let seen = measure(&positions, &indices, Rigid::new(DQuat::IDENTITY, offset));
+    assert_eq!(seen.samples, u32::try_from(positions.len() / 3).unwrap());
+    assert!((seen.pivot - offset).length() < 1e-4);
+}
+
+#[test]
 fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() {
     const APPLIED_MM: f64 = 0.10;
     /// First-order band: a tenth below to a quarter above the applied offset.
@@ -246,6 +255,17 @@ fn nothing_in_reach_reports_no_sensitivity_rather_than_a_made_up_one() {
         observability(mesh, &index, far, &settings(), &CancelFlag::new()).is_none(),
         "an unmeasurable pair has no sensitivity to report"
     );
+}
+
+#[test]
+fn settings_influence_radius_bounds_the_measured_samples() {
+    let (positions, indices) = plane(20.0, 12);
+    let mesh = soup(&positions, &indices);
+    let index = SurfaceIndex::build(mesh).unwrap();
+    let near = Rigid::new(DQuat::IDENTITY, DVec3::Z * 4.0);
+    assert!(observability(mesh, &index, near, &settings(), &CancelFlag::new()).is_some());
+    let far = Rigid::new(DQuat::IDENTITY, DVec3::Z * 6.0);
+    assert!(observability(mesh, &index, far, &settings(), &CancelFlag::new()).is_none());
 }
 
 #[test]

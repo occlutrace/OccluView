@@ -12,17 +12,6 @@ fn pose() -> Rigid {
     )
 }
 
-#[test]
-fn oversized_normal_arrays_are_rejected_before_numeric_scans() {
-    let points = [DVec3::ZERO, DVec3::X];
-    let normals = vec![DVec3::splat(f64::NAN); MAX_PAIRS + 1];
-    assert!(matches!(
-        fit(&points, &points, Some((&normals, &[DVec3::Z; 2])), 10.0),
-        Err(FitRejection::TooManyPairs { have, max })
-            if have == MAX_PAIRS + 1 && max == MAX_PAIRS
-    ));
-}
-
 fn spread() -> Vec<DVec3> {
     vec![
         DVec3::new(0.0, 0.0, 0.0),
@@ -125,6 +114,17 @@ fn more_than_the_pair_limit_is_refused_before_point_validation() {
             max: MAX_PAIRS,
         })
     );
+}
+
+#[test]
+fn oversized_normal_arrays_are_rejected_before_numeric_scans() {
+    let points = [DVec3::ZERO, DVec3::X];
+    let normals = vec![DVec3::splat(f64::NAN); MAX_PAIRS + 1];
+    assert!(matches!(
+        fit(&points, &points, Some((&normals, &[DVec3::Z; 2])), 10.0),
+        Err(FitRejection::TooManyPairs { have, max })
+            if have == MAX_PAIRS + 1 && max == MAX_PAIRS
+    ));
 }
 
 #[test]
