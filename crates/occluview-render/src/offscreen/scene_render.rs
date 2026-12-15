@@ -33,7 +33,7 @@ impl Offscreen {
         .await
     }
 
-    /// Render a multi-mesh scene; opaque groups draw first, each group in slice order.
+    /// Render a multi-mesh scene; opaque entries then blended entries, each pass in slice order.
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     #[allow(

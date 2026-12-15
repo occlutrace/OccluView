@@ -124,6 +124,66 @@ fn prepared_scene_rejects_same_length_different_mesh_topology() {
 }
 
 #[test]
+fn rejected_topology_update_leaves_every_entry_unchanged() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let other = render_triangle_mesh().expect("valid triangle mesh");
+    let cam = camera_at(2.0);
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mut prepared = offscreen.prepare_scene(&[
+        studio_source(&mesh),
+        studio_source(&mesh),
+    ]);
+    let spec = ViewportSpec {
+        size_px: [96, 64],
+        background: [0.78, 0.80, 0.82, 1.0],
+    };
+    let before = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &prepared,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render before rejected update");
+
+    let updated = prepared.update(
+        offscreen.renderer(),
+        &[
+            PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&mesh),
+                uniform: identity_uniform([1.0, 0.0, 0.0, 1.0], 1.0),
+                visible: false,
+                wireframe: false,
+                contact: None,
+            },
+            PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&other),
+                uniform: identity_uniform([0.0, 1.0, 0.0, 1.0], 1.0),
+                visible: false,
+                wireframe: false,
+                contact: None,
+            },
+        ],
+    );
+    assert!(
+        !updated,
+        "a differing second topology must reject the whole update"
+    );
+    let after = pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
+        &prepared,
+        &cam,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("render after rejected update");
+
+    assert_eq!(
+        before, after,
+        "a rejected update must not write any entry"
+    );
+}
+
+#[test]
 fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
