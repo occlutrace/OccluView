@@ -143,6 +143,7 @@ pub(super) fn acquire() -> Result<SingleInstance> {
     })
 }
 
+/// Serve pipe requests on a background thread until the receiver is gone or repeated failures stop it.
 pub(super) fn spawn_pipe_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {
     thread::spawn(move || {
         let mut failures = 0_u32;
@@ -175,6 +176,7 @@ pub(super) fn spawn_pipe_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx
     });
 }
 
+/// Send an unacknowledged request over the per-user named pipe.
 pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
     if request.paths.is_empty() {
         return Ok(());

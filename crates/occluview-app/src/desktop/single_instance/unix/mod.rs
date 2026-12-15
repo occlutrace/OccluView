@@ -24,11 +24,13 @@ const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// Timeout for one socket write to a peer.
 const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Acquire the per-user lock file; `secondary` is true when another process holds it.
 pub(super) fn acquire() -> Result<SingleInstance> {
     let lock_path = lock_file_path().context("locating single-instance lock file")?;
     acquire_lock_file(lock_path)
 }
 
+/// Serve socket open requests on a background thread until the channel receiver is gone.
 pub(super) fn spawn_socket_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {
     thread::spawn(move || {
         let listener = match bind_socket_listener() {
@@ -57,6 +59,7 @@ pub(super) fn spawn_socket_listener(sender: mpsc::Sender<OpenRequest>, repaint_c
     });
 }
 
+/// Send an unacknowledged request; success means the bytes reached the socket.
 pub(super) fn send_socket_open_request(request: &OpenRequest) -> Result<()> {
     if request.paths.is_empty() {
         return Ok(());

@@ -63,8 +63,9 @@ fn local_startup_queue_publishes_native_paths_without_a_peer_probe() -> Result<(
 fn a_disk_request_is_visible_only_after_its_payload_is_complete() -> Result<()> {
     use std::io::Write;
 
-    let dir =
+    let base =
         std::env::temp_dir().join(format!("occluview-request-publish-{}", std::process::id()));
+    let dir = base.join(unique_request_id());
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("request.open");
     let request = OpenRequest {
@@ -96,7 +97,7 @@ fn a_disk_request_is_visible_only_after_its_payload_is_complete() -> Result<()> 
         take_open_requests_in(&dir).is_empty(),
         "a request is delivered once"
     );
-    std::fs::remove_dir_all(dir)?;
+    std::fs::remove_dir_all(base)?;
     Ok(())
 }
 
@@ -217,5 +218,50 @@ fn disk_queue_directory_and_files_are_owner_only() -> Result<()> {
     let file_mode = entries[0].metadata()?.permissions().mode() & 0o777;
     assert_eq!(file_mode, 0o600, "queued request files must be owner-only");
     std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn disk_queue_tightens_a_preexisting_directory_to_owner_only() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-preexisting-queue-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755))?;
+
+    publish_new_open_request_in(&dir, b"payload")?;
+
+    assert_eq!(
+        std::fs::metadata(&dir)?.permissions().mode() & 0o777,
+        0o700
+    );
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn disk_queue_rejects_a_symlinked_request_directory() -> Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let base = std::env::temp_dir().join(format!(
+        "occluview-symlinked-queue-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let real = base.join("real");
+    let link = base.join("link");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&real)?;
+    symlink(&real, &link)?;
+
+    assert!(ensure_private_dir(&link).is_err());
+    std::fs::remove_dir_all(base)?;
     Ok(())
 }
