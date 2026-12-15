@@ -169,9 +169,13 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
         sample_assignment < first_use,
         "the sample input is assigned before its first use"
     );
+    let warm_first_use = lines
+        .iter()
+        .position(|line| line.contains("$warm_sample"))
+        .expect("the step uses the warm sample input");
     assert!(
-        warm_assignment < first_use,
-        "the warm sample input is assigned before the first sample use"
+        warm_assignment < warm_first_use,
+        "the warm sample input is assigned before its first use"
     );
 
     let sample = lines[sample_assignment]

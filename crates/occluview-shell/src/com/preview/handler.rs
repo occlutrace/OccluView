@@ -102,7 +102,7 @@ pub struct PreviewHandler {
 
 impl PreviewHandler {
     /// Create a handler with no staged source; counts toward `DllCanUnloadNow` until dropped.
-    pub fn new() -> Self {
+    pub(in crate::com) fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
             owner: std::cell::RefCell::new(windows::core::Weak::new()),
@@ -245,6 +245,14 @@ impl PreviewHandler {
             }
         }
         load_result?;
+        if let Some(byte_len) = self.oversize_stream_len.get() {
+            return Ok(oversize_preview_placeholder(
+                u32::from(size_px[0]),
+                u32::from(size_px[1]),
+                byte_len,
+                canvas_rgba,
+            ));
+        }
         let preview = self.preview_scene.borrow();
         let state = preview
             .as_ref()

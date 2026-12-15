@@ -30,7 +30,7 @@ impl PreviewSceneState {
         true
     }
 
-    /// Zoom by a wheel scroll in points; `false` when the factor is 1.0.
+    /// Zoom by a wheel scroll in points; `false` for a factor within `f32::EPSILON` of 1.0.
     pub(crate) fn zoom_scroll(&mut self, scroll_y: f32) -> bool {
         let scale = zoom_factor_from_scroll(scroll_y);
         if (scale - 1.0).abs() <= f32::EPSILON {

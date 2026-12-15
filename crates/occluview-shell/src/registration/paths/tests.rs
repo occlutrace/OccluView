@@ -1,16 +1,8 @@
 use super::{app_exe_path, sibling_path};
 use std::fs;
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 use windows::core::HSTRING;
 
-fn unique_temp_dir(name: &str) -> PathBuf {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system clock should be after unix epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!("occluview-{name}-{}-{stamp}", std::process::id()))
-}
+use crate::registration::test_support::unique_temp_dir;
 
 #[test]
 fn sibling_path_returns_none_without_a_directory_separator() {

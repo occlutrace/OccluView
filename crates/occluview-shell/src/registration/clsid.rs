@@ -34,6 +34,7 @@ pub(super) fn register_clsid(dll_path: &HSTRING) -> windows::core::Result<()> {
     Ok(())
 }
 
+/// Register the preview handler CLSID, prevhost AppID and InprocServer32 entry.
 pub(super) fn register_preview_handler_clsid(dll_path: &HSTRING) -> windows::core::Result<()> {
     let clsid_key = HSTRING::from(format!("CLSID\\{OCCLUVIEW_PREVIEW_CLSID}"));
     let inproc_key = HSTRING::from(format!("CLSID\\{OCCLUVIEW_PREVIEW_CLSID}\\InprocServer32"));
