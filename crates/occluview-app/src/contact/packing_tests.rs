@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used)]
 
+use crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION;
 use super::*;
 
 #[test]
@@ -30,7 +31,7 @@ fn packed_contact_fields_respect_both_device_dimensions() {
 /// A scan too large for the preferred row width widens its rows within the device limit.
 #[test]
 fn a_large_field_widens_its_rows_instead_of_overflowing_the_texture_limit() {
-    let limit = crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION;
+    let limit = MAX_RENDER_TEXTURE_DIMENSION;
 
     assert_eq!(
         contact_field_width(1_115_757, limit),

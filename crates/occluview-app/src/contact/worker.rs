@@ -7,6 +7,8 @@
 //! measurement request replaces it.
 
 use std::collections::VecDeque;
+use std::io;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
@@ -116,7 +118,7 @@ impl ContactWorker {
             Arc<Mutex<Option<CancelFlag>>>,
             Arc<AtomicU64>,
             Arc<AtomicBool>,
-        ) -> std::io::Result<JoinHandle<()>>,
+        ) -> io::Result<JoinHandle<()>>,
     {
         let queue = Arc::new(JobQueue {
             state: Mutex::new(QueueState {
@@ -158,7 +160,7 @@ impl ContactWorker {
 
     #[cfg(test)]
     pub(crate) fn spawn_failing() -> Self {
-        Self::spawn_with(|_, _, _, _, _| Err(std::io::Error::other("no thread for the test")))
+        Self::spawn_with(|_, _, _, _, _| Err(io::Error::other("no thread for the test")))
     }
 
     #[cfg(test)]
@@ -364,7 +366,7 @@ fn run_guarded<F>(failed: &Arc<AtomicBool>, body: F)
 where
     F: FnOnce(),
 {
-    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).is_err() {
+    if catch_unwind(AssertUnwindSafe(body)).is_err() {
         mark_failed(failed, "contact worker panicked");
     }
 }
@@ -474,7 +476,7 @@ fn world_soup<'a>(positions: &'a [f32], indices: &'a [u32]) -> Soup<'a> {
     }
 }
 
-/// Run one job; `Failed` when a layer carries no triangle or the field does not match its input.
+/// Run one job; unusable input or a mismatched field yields `Failed`.
 fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
     if !carries_triangle(&job.subject_positions, &job.subject_indices)
         || !carries_triangle(&job.antagonist_positions, &job.antagonist_indices)
