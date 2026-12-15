@@ -101,4 +101,14 @@ mod tests {
         }
         assert_eq!(ids.len(), MENU_COMMANDS.len());
     }
+
+    #[test]
+    fn open_is_default_and_wireframe_is_the_only_checkable_command() {
+        assert!(PreviewMenuCommand::Open.is_default());
+        assert!(!PreviewMenuCommand::FitView.is_default());
+        assert!(!PreviewMenuCommand::ToggleWireframe.is_default());
+        assert!(PreviewMenuCommand::ToggleWireframe.is_checkable());
+        assert!(!PreviewMenuCommand::Open.is_checkable());
+        assert!(!PreviewMenuCommand::FitView.is_checkable());
+    }
 }

@@ -63,7 +63,7 @@ impl SceneContext<'_> {
 
     /// Draw the panel and the Brush tool window, then run what they asked for.
     // Capture, render, apply: another order submits stale settings.
-    #[expect(clippy::too_many_lines)]
+    #[expect(clippy::too_many_lines, reason = "One frame captures, renders, and applies the panel and brush actions in order.")]
     pub(in crate::app) fn show_align_panel(
         &mut self,
         ctx: &egui::Context,
@@ -194,9 +194,7 @@ impl SceneContext<'_> {
             Some(AlignPanelAction::Refine) => self.run_align_refine(),
             Some(AlignPanelAction::Measure) => self.run_align_measure(),
             Some(AlignPanelAction::HideMap) => {
-                self.tools.align.settings.show_deviation = false;
-                self.abandon_align_jobs();
-                self.clear_deviation_overlay();
+                self.hide_align_map();
             }
             Some(AlignPanelAction::Back) => {
                 self.undo_align_arrow();
@@ -303,11 +301,17 @@ impl SceneContext<'_> {
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc;
+    use std::time::Duration;
 
     use eframe::egui;
+    use glam::{Affine3A, DQuat, DVec3, Vec3};
+
+    use occluview_align::Rigid;
 
     use crate::align::panel::{AlignPanelAction, AlignTab};
+    use crate::align::tool::AlignPoint;
     use crate::align::worker::{AlignFailure, AlignOutcome, AlignWorker};
+    use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 
     use super::{action_for_tab, heatmap_is_authorized, worker_needs_poll};
 
@@ -336,11 +340,6 @@ mod tests {
 
     #[test]
     fn removing_an_arrow_discards_the_fit_that_used_it() -> anyhow::Result<()> {
-        use crate::align::tool::AlignPoint;
-        use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-        use glam::{Affine3A, DQuat, DVec3, Vec3};
-        use occluview_align::Rigid;
-
         let mut app = test_app("align-back-obsolete-fit");
         let mut scene = named_scene("moving", 0.0);
         let moving = scene.meshes()[0].id();
@@ -412,7 +411,7 @@ mod tests {
         }
         assert!(
             receiver
-                .recv_timeout(std::time::Duration::from_secs(1))
+                .recv_timeout(Duration::from_secs(1))
                 .is_ok(),
             "an undrained result must keep the idle egui loop alive once"
         );

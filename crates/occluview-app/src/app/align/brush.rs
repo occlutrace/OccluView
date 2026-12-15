@@ -32,6 +32,15 @@ fn resize_align_brush_from_wheel(
     true
 }
 
+fn marked_mesh<'a>(entry: &SceneMesh, positions: &'a [f32], pose: Rigid) -> MarkedMesh<'a> {
+    MarkedMesh {
+        positions,
+        pose,
+        vertex_count: entry.mesh.vertices().len(),
+        geometry: entry.mesh.geometry_id(),
+    }
+}
+
 impl SceneContext<'_> {
     /// Paint or clear under the pointer; returns whether the brush owns the pointer.
     #[expect(
@@ -114,12 +123,7 @@ impl SceneContext<'_> {
                 );
                 // Cached: rebuilding positions per dab copies the whole vertex array.
                 let positions = self.tools.align.geometry.local_positions(entry);
-                let mesh = MarkedMesh {
-                    positions: &positions,
-                    pose,
-                    vertex_count: entry.mesh.vertices().len(),
-                    geometry: entry.mesh.geometry_id(),
-                };
+                let mesh = marked_mesh(entry, &positions, pose);
                 let changed = self.tools.align.markings.dab(
                     side,
                     &mesh,
@@ -259,17 +263,12 @@ impl SceneContext<'_> {
                 .iter()
                 .any(|(_, outcome)| outcome.marked == 0 && outcome.vertex_count > 0);
         if emptied {
-            self.tools.align.status = Some(
-                self.ui
-                    .locale
-                    .tr(crate::i18n::message_id!("align-mask-automatic-empty")),
-            );
-            self.invalidate_deviation_map(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("align-mask-automatic-empty")),
-            );
+            let reason = self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("align-mask-automatic-empty"));
+            self.tools.align.status = Some(reason.clone());
+            self.invalidate_deviation_map(&reason);
             return;
         }
         let reached: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
@@ -317,12 +316,7 @@ impl SceneContext<'_> {
             Vec::new()
         };
         let positions = self.tools.align.geometry.local_positions(entry);
-        let mesh = MarkedMesh {
-            positions: &positions,
-            pose,
-            vertex_count: entry.mesh.vertices().len(),
-            geometry: entry.mesh.geometry_id(),
-        };
+        let mesh = marked_mesh(entry, &positions, pose);
         let keep = AutomaticKeep {
             centres: &keep,
             radius_mm: f64::from(self.tools.align.brush.auto_radius_mm()),

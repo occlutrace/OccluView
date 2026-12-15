@@ -86,6 +86,10 @@ mod tests {
             RenderDeadline::unbounded().poll_timeout(),
             Ok(None)
         ));
+        assert_eq!(
+            RenderDeadline::unbounded().remaining().ok(),
+            Some(Duration::MAX)
+        );
     }
 
     #[test]

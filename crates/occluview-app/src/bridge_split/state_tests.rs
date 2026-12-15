@@ -369,3 +369,37 @@ fn preview_report_never_overwrites_the_placed_disc_radius() {
         Some(6.0_f32.to_bits())
     );
 }
+
+#[test]
+fn job_output_requires_live_target_and_matching_session_target() {
+    let target = sample_target();
+    let mut session = BridgeSplitSession::default();
+    session.start(target);
+    let Some(guard) = session.plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
+
+    assert!(!session.apply_job_output(
+        None,
+        BridgeSplitJobOutput {
+            guard,
+            result: Ok(sample_result(8.0)),
+        },
+    ));
+    let other_target = BridgeSplitTarget {
+        topology_id: target.topology_id.saturating_add(1),
+        ..target
+    };
+    assert!(!session.apply_job_output(
+        Some(other_target),
+        BridgeSplitJobOutput {
+            guard: BridgeSplitGuard {
+                target: other_target,
+                ..guard
+            },
+            result: Ok(sample_result(8.0)),
+        },
+    ));
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
+    assert!(session.preview().is_none());
+}

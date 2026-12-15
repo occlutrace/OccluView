@@ -4,9 +4,11 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use eframe::egui;
+
 use crate::sculpt::kernel::BrushRayStep;
 use crate::sculpt::tool::{PendingSculptPress, StrokeState};
-use super::super::super::SceneContext;
+
+use crate::app::SceneContext;
 use super::super::input::{
     pointer_changed, SculptFrameState, SculptRaySample, SculptSampleAdmission,
     SculptTargetRaySample,

@@ -67,3 +67,43 @@ pub(super) fn extent_rect(width: u32, height: u32) -> wgpu::Extent3d {
         depth_or_array_layers: 1,
     }
 }
+
+pub(super) fn begin_clear_color_depth_pass<'a>(
+    encoder: &'a mut wgpu::CommandEncoder,
+    color_view: &'a TextureView,
+    depth_view: &'a TextureView,
+    background: [f64; 4],
+    label: &'static str,
+) -> wgpu::RenderPass<'a> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: color_view,
+            resolve_target: None,
+            depth_slice: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: background[0],
+                    g: background[1],
+                    b: background[2],
+                    a: background[3],
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: depth_view,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(1.0),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(0),
+                store: wgpu::StoreOp::Store,
+            }),
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}

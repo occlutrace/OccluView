@@ -1,5 +1,8 @@
 //! Selection, state, and undo-history invalidation when the live scene changes.
 
+use std::sync::Arc;
+
+use glam::Vec3;
 use occluview_core::{Scene, SceneMesh, ScenePickHit};
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 
@@ -21,7 +24,7 @@ fn controller_sync_to_scene_clears_stale_or_hidden_selection() {
             layer_index,
             layer_id,
             triangle_index: 0,
-            point: glam::Vec3::new(0.25, 0.25, 0.0),
+            point: Vec3::new(0.25, 0.25, 0.0),
             distance: 10.0,
         },
     ));
@@ -56,7 +59,7 @@ fn controller_sync_to_scene_clears_selection_when_topology_changes() {
             layer_index,
             layer_id,
             triangle_index: 1,
-            point: glam::Vec3::new(2.25, 0.25, 0.0),
+            point: Vec3::new(2.25, 0.25, 0.0),
             distance: 10.0,
         },
     ));
@@ -64,7 +67,7 @@ fn controller_sync_to_scene_clears_selection_when_topology_changes() {
     let Some(single_triangle) = simple_triangle_mesh(Some("single")) else {
         panic!("required test setup or expected result was missing");
     };
-    scene.meshes_mut()[0].mesh = std::sync::Arc::new(single_triangle);
+    scene.meshes_mut()[0].mesh = Arc::new(single_triangle);
     controller.sync_to_scene(&scene);
     assert_eq!(controller.selected_layer_id(), None);
     assert_eq!(

@@ -131,7 +131,7 @@ impl SceneContext<'_> {
         }
 
         egui::Panel::top("toolbar")
-            .exact_size(ui_theme::MENUBAR_HEIGHT_PX)
+            .exact_size(ui_theme::TOOLBAR_HEIGHT_PX)
             .frame(
                 egui::Frame::default()
                     .fill(ui_theme::ThemeTokens::from_ui(root_ui).toolbar_fill())

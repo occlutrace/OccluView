@@ -12,6 +12,7 @@ use super::snapshot::{
 };
 
 impl EditModeController {
+    /// Start a busy layer edit and stage the layer snapshot; `None` while busy.
     pub(crate) fn begin_layer_edit(
         &mut self,
         layer: &SceneMesh,
@@ -39,6 +40,7 @@ impl EditModeController {
         Some(token)
     }
 
+    /// Start a busy whole-scene edit and stage the scene and layer-id guard; `None` while busy.
     pub(crate) fn begin_scene_edit(
         &mut self,
         scene: &Scene,
@@ -58,6 +60,7 @@ impl EditModeController {
         Some(token)
     }
 
+    /// Commit `token`'s pending snapshot and mark the session dirty; ignore stale or idle tokens.
     pub(crate) fn finish_layer_edit_success(&mut self, token: EditSessionToken) -> BusyFinish {
         let finish = self.state.finish_busy_success(token, true);
         if finish != BusyFinish::Applied {
@@ -94,6 +97,7 @@ impl EditModeController {
         finish
     }
 
+    /// Discard the pending snapshot and record `token`'s error; ignore stale or idle tokens.
     pub(crate) fn finish_edit_error(
         &mut self,
         token: EditSessionToken,

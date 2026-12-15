@@ -12,7 +12,7 @@ fn resolve_app_exe() -> Option<HSTRING> {
     let module = own_unpinned_dll_module().ok()?;
 
     let mut buffer = [0u16; 1024];
-    // SAFETY: `module` is our DLL handle; `buffer` is a valid write region.
+    // SAFETY: `module` is the DLL handle; `buffer` is a valid write region.
     let len = unsafe { GetModuleFileNameW(Some(module), &mut buffer) } as usize;
     if len == 0 || len >= buffer.len() {
         return None;

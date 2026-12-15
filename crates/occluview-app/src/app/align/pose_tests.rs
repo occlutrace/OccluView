@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+#![expect(clippy::expect_used, reason = "Test fixtures expect live scenes and layer lookups.")]
 
 use std::sync::Arc;
 

@@ -1,7 +1,6 @@
 use eframe::egui;
 
-use super::controls::tool_cell;
-use super::sections::{cell_row, section_heading};
+use super::controls::{cell_row, section_heading, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};

@@ -1,4 +1,5 @@
 use super::*;
+use super::super::test_api::{dab, ray_step};
 
 #[test]
 fn a_full_stroke_backlog_refuses_the_new_dab_and_keeps_the_earlier_ones() {

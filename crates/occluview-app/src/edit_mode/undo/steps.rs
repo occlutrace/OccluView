@@ -45,7 +45,7 @@ impl EditModeController {
         }
     }
 
-    /// Re-apply the last undone layer edit (Ctrl+Y).
+    /// Re-apply the last undone layer edit.
     pub(crate) fn redo_last_layer_edit(&mut self, current: &SceneMesh) -> Option<SceneMesh> {
         self.apply_layer_step(current, HistoryDirection::Redo)
     }
@@ -118,7 +118,7 @@ impl EditModeController {
         Some(restored)
     }
 
-    /// Undo or redo a whole-scene snapshot, refusing a restore when layer ids differ from the guard.
+    /// Undo or redo a whole-scene snapshot; layer ids must match the guard.
     fn apply_scene_step(
         &mut self,
         current: &Scene,

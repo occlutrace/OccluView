@@ -6,7 +6,7 @@ use crate::app_files::{recent_scene_hover, recent_scene_label};
 use crate::desktop::recent_files::RecentFiles;
 use crate::i18n::LocaleManager;
 
-/// Popup id; the -v1 suffix keeps this layout's egui state separate.
+/// Popup id of the recent-files menu; the version suffix scopes its egui state.
 const RECENT_FILES_POPUP_ID: &str = "recent-files-dropdown-v1";
 
 pub(super) fn recent_files_popup_id() -> egui::Id {

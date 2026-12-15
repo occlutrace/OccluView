@@ -9,15 +9,7 @@ use crate::ShellError;
 
 use super::PreviewSceneState;
 
-#[cfg(test)]
-const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
-
 impl PreviewSceneState {
-    #[cfg(test)]
-    pub(super) fn render_rgba(&self, size_px: [u16; 2]) -> Result<Vec<u8>, ShellError> {
-        self.render_rgba_with_background(size_px, PREVIEW_DARK_BACKGROUND_SRGB)
-    }
-
     /// Sets the wireframe flag on every mesh and returns whether any changed.
     pub(crate) fn set_wireframe(&mut self, enabled: bool) -> bool {
         let mut changed = false;
@@ -54,7 +46,7 @@ impl PreviewSceneState {
 
         let width = size_px[0].max(1);
         let height = size_px[1].max(1);
-        let aspect = f32::from(width) / f32::from(height.max(1));
+        let aspect = f32::from(width) / f32::from(height);
         let mut camera = self.camera;
         camera.fit_clip_planes_to_bbox(self.scene.bbox());
         let gpu_camera = GpuCamera::new(

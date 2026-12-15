@@ -17,6 +17,7 @@ use crate::mesh_uniform::GpuMeshUniform;
 use crate::sculpt_cursor::{SculptBrushUniform, SculptToolShape, SculptToolUniform};
 
 mod builders;
+mod headless;
 mod init;
 mod layouts;
 
@@ -240,7 +241,7 @@ impl Renderer {
         })
     }
 
-    /// Create a group-3 bind group over `uniform_buffer`.
+    /// Create a clip bind group over `uniform_buffer`.
     pub fn clip_bind_group(&self, uniform_buffer: &wgpu::Buffer) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview clip bind group"),
@@ -268,7 +269,7 @@ impl Renderer {
         &self.sculpt_brush_bind_group
     }
 
-    /// Group-3 bind group that applies no clipping.
+    /// Clip bind group that applies no clipping.
     pub(crate) fn disabled_clip_bind_group(&self) -> &wgpu::BindGroup {
         &self.disabled_clip_bind_group
     }

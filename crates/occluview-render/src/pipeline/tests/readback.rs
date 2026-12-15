@@ -51,7 +51,7 @@ pub(super) struct PeerIsolationTarget {
 }
 
 impl PeerIsolationTarget {
-    /// Two-pane target; `renderer` must be single-sample and `width * 4` a multiple of 256.
+    /// Color/depth target with a readback buffer; `renderer` must be single-sample and `width * 4` a multiple of 256.
     pub(super) fn new(renderer: &crate::Renderer, width: u32, height: u32) -> Self {
         let size = wgpu::Extent3d {
             width,
@@ -135,7 +135,9 @@ impl PeerIsolationTarget {
 }
 
 pub(super) const SCULPT_PROFILE_WIDTH: u32 = 64;
+
 pub(super) const SCULPT_PROFILE_HEIGHT: u32 = 64;
+
 /// Row stride for `copy_texture_to_buffer`; must be a 256-byte multiple.
 pub(super) const SCULPT_PROFILE_BYTES_PER_ROW: u32 = SCULPT_PROFILE_WIDTH * 4;
 
@@ -192,6 +194,73 @@ impl SculptProfileTarget {
     }
 }
 
+/// Draw into `target` and return its stored color pixels.
+pub(super) fn render_profile_target(
+    renderer: &crate::Renderer,
+    target: &SculptProfileTarget,
+    labels: (&'static str, &'static str),
+    clear: wgpu::Color,
+    draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
+) -> Vec<[u8; 4]> {
+    let device = renderer.device();
+    let (encoder_label, pass_label) = labels;
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some(encoder_label),
+    });
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some(pass_label),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &target.color_view,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(clear),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &target.depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(0),
+                    store: wgpu::StoreOp::Store,
+                }),
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        draw(&mut pass);
+    }
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture: &target.color,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &target.readback,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(SCULPT_PROFILE_BYTES_PER_ROW),
+                rows_per_image: Some(SCULPT_PROFILE_HEIGHT),
+            },
+        },
+        wgpu::Extent3d {
+            width: SCULPT_PROFILE_WIDTH,
+            height: SCULPT_PROFILE_HEIGHT,
+            depth_or_array_layers: 1,
+        },
+    );
+    renderer.queue().submit(std::iter::once(encoder.finish()));
+    read_sculpt_profile_pixels(device, &target.readback)
+}
+
 #[allow(clippy::expect_used)]
 fn map_read_pixels(
     device: &wgpu::Device,
@@ -233,7 +302,7 @@ pub(super) fn read_sculpt_profile_pixels(
     )
 }
 
-pub(super) fn different_pixels(left: &[[u8; 4]], right: &[[u8; 4]]) -> usize {
+pub(super) fn count_different_rgb_pixels(left: &[[u8; 4]], right: &[[u8; 4]]) -> usize {
     left.iter()
         .zip(right)
         .filter(|(a, b)| a[..3] != b[..3])

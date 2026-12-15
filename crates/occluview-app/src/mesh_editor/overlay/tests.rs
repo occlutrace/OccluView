@@ -1,22 +1,30 @@
-#![expect(clippy::float_cmp, reason = "tests compare brush settings written verbatim")]
-#![expect(clippy::expect_used, reason = "accesskit nodes are located by name in the rendered frame")]
+#![expect(clippy::float_cmp, reason = "tests compare live brush values")]
+#![expect(clippy::expect_used, reason = "test helpers unwrap rendered tree and layout queries")]
 
 use eframe::egui;
+use glam::DVec2;
 
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
+use super::sections::{close_holes, selection, selection_commands, tab_strip};
+use super::sculpt_section::sculpt;
+use super::session::{commit_bar, status_line};
 use super::{
     close_holes_limit_mm, scoped_id, sculpt_strength, sculpt_tip, set_sculpt_tip, EditorTab,
     MeshEditorAction, MeshEditorPanelState, CLOSE_HOLES_LIMIT_DEFAULT_MM,
 };
+
+fn panel_viewport() -> egui::Rect {
+    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1024.0))
+}
 
 fn panel_frame(
     ctx: &egui::Context,
     state: &super::MeshEditorPanelState,
     events: Vec<egui::Event>,
 ) -> (egui::FullOutput, Option<super::MeshEditorAction>) {
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1024.0));
+    let viewport = panel_viewport();
     let mut action = None;
     let output = ctx.run_ui(
         egui::RawInput {
@@ -86,8 +94,8 @@ fn control_bounds(
                 .flatten()
         })
         .expect("named control bounds");
-    let min = glam::DVec2::new(bounds.x0, bounds.y0).as_vec2();
-    let max = glam::DVec2::new(bounds.x1, bounds.y1).as_vec2();
+    let min = DVec2::new(bounds.x0, bounds.y0).as_vec2();
+    let max = DVec2::new(bounds.x1, bounds.y1).as_vec2();
     egui::Rect::from_min_max(egui::pos2(min.x, min.y), egui::pos2(max.x, max.y))
 }
 
@@ -150,7 +158,7 @@ fn the_window_opens_clear_of_the_status_row() {
         let (mut output, _) = panel_frame(&ctx, &state, Vec::new());
         output.textures_delta.clear();
     }
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1024.0));
+    let viewport = panel_viewport();
     let window = ctx
         .memory(|memory| {
             memory.area_rect(scoped_id("occluview_mesh_editor_window", SceneKey::INITIAL))
@@ -424,5 +432,51 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
                 !pending && label == "force"
             );
         }
+    }
+}
+
+#[test]
+fn every_group_renders_across_states_without_panicking() {
+    let states = [
+        MeshEditorPanelState::default(),
+        MeshEditorPanelState {
+            selected_face_count: 5,
+            can_undo: true,
+            can_redo: true,
+            lasso_armed: true,
+            object_mode: false,
+            through_mesh: true,
+            sculpt_armed: None,
+            dirty: true,
+            busy: false,
+            sculpt_pending: false,
+            active_tab: EditorTab::Sculpt,
+        },
+        MeshEditorPanelState {
+            object_mode: true,
+            ..Default::default()
+        },
+        MeshEditorPanelState {
+            sculpt_armed: Some(SculptToolKind::Smooth),
+            ..Default::default()
+        },
+        MeshEditorPanelState {
+            busy: true,
+            ..Default::default()
+        },
+    ];
+    for state in states {
+        let enabled = !state.busy && !state.sculpt_pending;
+        let locale = crate::i18n::LocaleManager::for_tests();
+        egui::__run_test_ui(|ui| {
+            ui.set_width(212.0);
+            let _ = tab_strip(ui, &state, &locale);
+            let _ = selection(ui, &state, enabled, &locale);
+            let _ = selection_commands(ui, &state, enabled, &locale);
+            let _ = close_holes(ui, SceneKey::INITIAL, &state, enabled, &locale);
+            let _ = sculpt(ui, SceneKey::INITIAL, &state, enabled, &locale);
+            status_line(ui, &state, &locale);
+            let _ = commit_bar(ui, &state, !state.busy, &locale);
+        });
     }
 }

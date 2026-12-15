@@ -1,15 +1,16 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::expect_used, clippy::unwrap_used, reason = "Fixtures expect live scenes and unwrap their own test lookups.")]
 
 use std::sync::Arc;
 
 use eframe::egui;
 use glam::DAffine3;
 use occluview_align::{
-    search_alignment, AlignmentInput, AlignmentSearchResult, MeshInput, Rigid, SearchControl,
-    SearchSettings, Soup,
+    search_alignment, AlignmentInput, AlignmentSearchResult, Confidence, MeshInput, Rigid,
+    SearchControl, SearchSettings, Soup,
 };
 use occluview_core::SceneMeshId;
 
+use crate::align::state::FittedAlignment;
 use crate::align::worker::AlignOutcome;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
@@ -31,7 +32,7 @@ pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMe
     (app, moving_id, fixed_id)
 }
 
-/// A live scene with an armed tool, one named pair, a `Weak` fit claim, and the
+/// A live scene with an armed tool, one implied pair, a `Weak` fit claim, and the
 /// heatmap toggle on; no pose is applied and no measurement is running.
 pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let (mut app, moving_id, fixed_id) = app_with_a_pair(name);
@@ -87,9 +88,23 @@ impl SceneContext<'_> {
     pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
         self.tools.align.fitted =
             self.current_fit_key()
-                .map(|key| crate::align::state::FittedAlignment {
+                .map(|key| FittedAlignment {
                     key,
-                    confidence: occluview_align::Confidence::Weak,
+                    confidence: Confidence::Weak,
                 });
     }
+}
+
+/// The current transform of `layer` in the first test scene.
+pub(super) fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> glam::Affine3A {
+    app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .find(|entry| entry.id() == layer)
+        .unwrap()
+        .transform
 }

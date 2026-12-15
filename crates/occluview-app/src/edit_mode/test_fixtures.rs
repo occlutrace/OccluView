@@ -100,7 +100,7 @@ pub(super) fn polygon_selected(
     (selection.selected_count(), triangle_count)
 }
 
-pub(super) fn circular_lasso(point_count: u32, radius: f32) -> Vec<egui::Pos2> {
+fn circular_lasso(point_count: u32, radius: f32) -> Vec<egui::Pos2> {
     let center = egui::pos2(200.0, 200.0);
     let point_count_f = f32::from(u16::try_from(point_count).unwrap_or(1)).max(1.0);
     (0..point_count)

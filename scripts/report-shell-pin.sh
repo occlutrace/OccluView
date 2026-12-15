@@ -46,7 +46,7 @@ def text_field(key, required):
 
 
 revision = text_field("revision", True)
-if not revision:
+if not re.fullmatch(r"[0-9a-f]{40}", revision):
     reject("revision", "has an invalid")
 tag = text_field("tag", False)
 if "shell_crates" not in pin:
@@ -177,7 +177,7 @@ report = {
     "shell_crates": pin["shell_crates"],
     "commits_behind": int(os.environ["REPORT_COMMITS"]),
     "commits": delta,
-    # Commit the delta was measured from, when it is not the pin itself.
+    # Commit the delta was measured from.
     "delta_base": delta_base,
     "why": pin["why"],
     "retire_when": pin["retire_when"],

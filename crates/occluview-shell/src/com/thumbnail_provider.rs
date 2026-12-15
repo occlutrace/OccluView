@@ -12,14 +12,14 @@ use std::time::Instant;
 use windows::core::{implement, Interface, Ref, BOOL, GUID, IUnknown, PCWSTR};
 use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
 use windows::Win32::Graphics::Gdi::HBITMAP;
-use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
+use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl, IStream};
 use windows::Win32::UI::Shell::PropertiesSystem::{
     IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithStream,
     IInitializeWithStream_Impl,
 };
 use windows::Win32::UI::Shell::{
     IInitializeWithItem, IInitializeWithItem_Impl, IShellItem, IThumbnailProvider,
-    IThumbnailProvider_Impl, SIGDN_FILESYSPATH, WTSAT_ARGB, WTS_ALPHATYPE,
+    IThumbnailProvider_Impl, WTSAT_ARGB, WTS_ALPHATYPE,
 };
 
 use occluview_render::ThumbnailSpec;
@@ -221,7 +221,7 @@ impl ThumbnailProvider {
             }
         };
 
-        // A stream Release can reenter Initialize/Unload, so fence again.
+        // A stream Release can reenter Initialize, so fence again.
         if !self.source.borrow().is_current(activation) {
             return ThumbnailAttempt::TransientFailure;
         }
@@ -434,19 +434,12 @@ impl IInitializeWithItem_Impl for ThumbnailProvider_Impl {
             || {
                 let activation = self.this.source.borrow().token();
                 let item = psi.ok()?;
-                // SAFETY: `GetDisplayName` returns a CoTaskMem UTF-16 path; copy before freeing.
-                let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
-                if path_ptr.is_null() {
-                    return Err(e_fail());
-                }
-                let path = std::ffi::OsString::from_wide(unsafe { path_ptr.as_wide() });
-                // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
-                unsafe { CoTaskMemFree(Some(path_ptr.as_ptr().cast())) };
+                let path = super::shell_item_path(&item)?;
                 let still_current = self.this.source.borrow().is_current(activation);
                 if !still_current {
                     return Err(e_fail());
                 }
-                self.this.initialize_path(PathBuf::from(path));
+                self.this.initialize_path(path);
                 Ok(())
             },
         )

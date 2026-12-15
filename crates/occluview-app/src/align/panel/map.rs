@@ -7,6 +7,7 @@ use crate::align::settings::{AlignSettings, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM
 use crate::ui::icons::AppIcon;
 use crate::{align::overlay, ui::ui_theme};
 
+/// Show the heatmap block; returns the action the operator asked for.
 pub(super) fn show(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,

@@ -10,7 +10,7 @@ use super::status_hint_key;
 use crate::app::workspace::id::SceneKey;
 use crate::app_settings::UnitDisplay;
 use crate::contact::antagonist_candidates;
-use crate::contact::state::ContactStatus;
+use crate::contact::state::{ContactPair, ContactStatus};
 use crate::i18n::message_id;
 use crate::ui::chip::chip;
 use crate::ui::ui_theme;
@@ -48,17 +48,11 @@ impl SceneContext<'_> {
         let mut toggle: Option<bool> = None;
         let mut close = false;
         let mut pick: Option<SceneMeshId> = None;
-        let pair = self.tools.contacts.pair();
-        let candidates: Vec<(SceneMeshId, String)> =
-            pair.map_or_else(Vec::new, |pair| {
-                self.document.scene.as_ref().map_or_else(Vec::new, |scene| {
-                    antagonist_candidates(scene, pair.subject)
-                        .into_iter()
-                        .filter(|id| *id != pair.antagonist)
-                        .filter_map(|id| self.layer_display_name(id).map(|name| (id, name)))
-                        .collect()
-                })
-            });
+        let candidates = self
+            .tools
+            .contacts
+            .pair()
+            .map_or_else(Vec::new, |pair| self.antagonist_picks(pair));
 
         let details_response = ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             ui.set_width(width);
@@ -124,7 +118,7 @@ impl SceneContext<'_> {
                     });
             });
         });
-        // Store the panel's real extent for viewport click ownership checks.
+        // Store the popover's extent for click ownership and hover checks.
         ui.ctx().data_mut(|data| {
             data.insert_temp(
                 egui::Id::new(("contact_details_occupied_rect", self.scene_key)),
@@ -132,6 +126,25 @@ impl SceneContext<'_> {
             );
         });
 
+        self.apply_details_actions(toggle, pick, close);
+    }
+
+    fn antagonist_picks(&self, pair: ContactPair) -> Vec<(SceneMeshId, String)> {
+        self.document.scene.as_ref().map_or_else(Vec::new, |scene| {
+            antagonist_candidates(scene, pair.subject)
+                .into_iter()
+                .filter(|id| *id != pair.antagonist)
+                .filter_map(|id| self.layer_display_name(id).map(|name| (id, name)))
+                .collect()
+        })
+    }
+
+    fn apply_details_actions(
+        &mut self,
+        toggle: Option<bool>,
+        pick: Option<SceneMeshId>,
+        close: bool,
+    ) {
         if let Some(next) = toggle {
             self.set_contacts_flatten_patches(next);
         }

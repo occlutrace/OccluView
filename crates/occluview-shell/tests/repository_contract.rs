@@ -5,9 +5,12 @@ use std::path::PathBuf;
 
 use roxmltree::Document;
 
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
 fn repo_file(path: &str) -> String {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    std::fs::read_to_string(root.join(path)).expect("repository contract input is readable")
+    std::fs::read_to_string(repo_root().join(path)).expect("repository contract input is readable")
 }
 
 #[cfg(target_os = "linux")]
@@ -110,7 +113,7 @@ fn check_deb_reports_missing_readme() {
         "the fixture package builds: {build_stderr}"
     );
 
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let repo = repo_root();
     let check = Command::new("bash")
         .arg(repo.join("install/linux/check-deb.sh"))
         .arg(&deb)
@@ -183,7 +186,7 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
         .map(|value| value.trim_matches('"'))
         .expect("the sample assignment is a quoted path");
     assert_eq!(sample, "fuzz/seeds/stl/one_triangle_ascii.stl");
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let repo = repo_root();
     let sample_path = repo.join(sample);
     let sample_bytes = std::fs::read(&sample_path)
         .unwrap_or_else(|error| panic!("the sample mesh is readable: {error}"));
@@ -198,7 +201,7 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
 
 #[test]
 fn workflow_secrets_and_tokens_stay_in_their_steps() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let root = repo_root().join(".github/workflows");
     let mut workflows = std::fs::read_dir(&root)
         .expect("the workflow directory is readable")
         .map(|entry| entry.expect("the workflow entry is readable").path())

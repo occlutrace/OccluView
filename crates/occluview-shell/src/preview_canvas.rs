@@ -75,11 +75,7 @@ mod tests {
         let mut square = vec![0u8; 4];
         square.copy_from_slice(&[0, 0, 0, 128]);
         let canvas = center_square_on_canvas(&square, 1, 1, 1, LIGHT);
-        assert!(
-            (100..=103).contains(&canvas[0]),
-            "expected the two to mix, got {}",
-            canvas[0]
-        );
+        assert_eq!(canvas[0], 102, "expected the two to mix, got {}", canvas[0]);
         assert_eq!(canvas[3], 255, "the pane's canvas stays opaque");
     }
 

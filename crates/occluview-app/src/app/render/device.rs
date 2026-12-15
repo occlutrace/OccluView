@@ -21,10 +21,6 @@ fn terminal_offscreen_render_error(error: &RenderError) -> bool {
     }
 }
 
-fn retryable_offscreen_render_error(error: &RenderError) -> bool {
-    !terminal_offscreen_render_error(error)
-}
-
 /// Why the offscreen path declined to start a frame.
 ///
 /// Neither arm submitted work, so neither is a `RenderError`: a request
@@ -124,9 +120,7 @@ impl SceneContext<'_> {
             self.render.offscreen_retry_after = None;
             return;
         }
-        if retryable_offscreen_render_error(error) {
-            self.render.offscreen_retry_after = Some(Instant::now() + OFFSCREEN_RETRY_DELAY);
-        }
+        self.render.offscreen_retry_after = Some(Instant::now() + OFFSCREEN_RETRY_DELAY);
     }
 
     /// Clear the latched graphics fault and request a repaint. Only this call clears the latch,
@@ -189,28 +183,5 @@ impl SceneContext<'_> {
             });
         }
         true
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_offscreen_render_error_is_classified_exactly_once() {
-        let variants = [
-            RenderError::Surface("x".to_string()),
-            RenderError::ReadbackTimeout {
-                timeout: Duration::ZERO,
-            },
-            RenderError::NoAdapter,
-        ];
-        for error in &variants {
-            assert_ne!(
-                terminal_offscreen_render_error(error),
-                retryable_offscreen_render_error(error),
-                "{error:?} must have exactly one classification"
-            );
-        }
     }
 }

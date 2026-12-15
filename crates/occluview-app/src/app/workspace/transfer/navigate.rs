@@ -18,6 +18,11 @@ struct HistoryNavigationRollback<'a> {
     rekeyed: bool,
 }
 
+struct TransferNavigationPlan {
+    retain_destination: bool,
+    recreate_destination: bool,
+}
+
 impl OccluViewApp {
     /// Undo or redo the head step of `scene_key`'s timeline; a transfer step moves both documents.
     pub(in crate::app) fn navigate_workspace_history(
@@ -46,17 +51,6 @@ impl OccluViewApp {
         };
 
         if step.kind != HistoryStepKind::Transfer {
-            if self
-                .workspace
-                .scenes
-                .iter()
-                .all(|scene| scene.key != scene_key)
-            {
-                return Err(self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("workspace-stale-target")));
-            }
             let ctx = self.ui.repaint_ctx.clone();
             let Some(mut scene) = self.scene_context(scene_key) else {
                 return Err(self
@@ -123,6 +117,177 @@ impl OccluViewApp {
             .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
 
         let auto = record.auto_created_destination.as_ref();
+        let plan = self.plan_transfer_navigation(&record, history_id, direction)?;
+
+        let mut staged = if plan.recreate_destination {
+            let auto =
+                auto.ok_or_else(|| "The created destination metadata is unavailable.".to_owned())?;
+            let new_key = self
+                .workspace
+                .ids
+                .allocate_scene_key(record.destination.id)
+                .map_err(|error| error.to_string())?;
+            let scene = self.make_scene_session(new_key, auto.pane_id, auto.name.clone())?;
+            self.workspace
+                .history
+                .borrow()
+                .validate_destination_rekey(history_id, record.destination, new_key)
+                .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
+            Some(scene)
+        } else {
+            None
+        };
+
+        if direction == HistoryDirection::Redo && !plan.recreate_destination {
+            self.workspace
+                .scenes
+                .iter()
+                .find(|scene| scene.key == record.destination)
+                .ok_or_else(|| {
+                    self.ui
+                        .locale
+                        .tr(crate::i18n::message_id!("workspace-stale-target"))
+                })?;
+        }
+
+        let mut applied_record = record.clone();
+        if let Some(scene) = staged.as_ref() {
+            applied_record.destination = scene.key;
+            applied_record.active_scene_after = scene.key;
+        }
+
+        if let Some(scene) = staged.take() {
+            self.workspace
+                .scenes
+                .try_reserve(1)
+                .map_err(|error| format!("Could not restore the destination scene: {error}"))?;
+            self.workspace.scenes.push(scene);
+        }
+
+        let move_direction = match direction {
+            HistoryDirection::Undo => MoveDirection::Undo,
+            HistoryDirection::Redo => MoveDirection::Redo,
+        };
+        if let Err(error) = self.apply_transfer_transaction(&applied_record, move_direction) {
+            if plan.recreate_destination {
+                self.workspace
+                    .scenes
+                    .retain(|scene| scene.key != applied_record.destination);
+            }
+            return Err(error);
+        }
+
+        let mut record_with_flags = applied_record.clone();
+        if let Some(created) = record_with_flags.auto_created_destination.as_mut() {
+            if direction == HistoryDirection::Undo {
+                created.preserve_on_undo = plan.retain_destination;
+                created.retained_after_undo = plan.retain_destination;
+            } else {
+                created.retained_after_undo = false;
+            }
+        }
+
+        if plan.recreate_destination {
+            let rekey_result = {
+                self.workspace
+                    .history
+                    .borrow_mut()
+                    .replace_destination_key(
+                        history_id,
+                        record.destination,
+                        applied_record.destination,
+                    )
+            };
+            if let Err(error) = rekey_result {
+                let rollback =
+                    self.apply_transfer_transaction(&applied_record, move_direction.opposite());
+                self.workspace
+                    .scenes
+                    .retain(|scene| scene.key != applied_record.destination);
+                return Err(format!(
+                    "{}; rollback: {}",
+                    navigation_error_text(error, &self.ui.locale),
+                    rollback.err().unwrap_or_else(|| "complete".to_owned())
+                ));
+            }
+        }
+        let history_updated = self
+            .workspace
+            .history
+            .borrow_mut()
+            .update_transfer_record(history_id, |stored| *stored = record_with_flags.clone());
+        if !history_updated {
+            self.rollback_history_navigation(HistoryNavigationRollback {
+                history_id,
+                before: &record,
+                working: &applied_record,
+                applied: move_direction,
+                rekeyed: plan.recreate_destination,
+            });
+            return Err("The transfer history entry changed during navigation.".to_owned());
+        }
+        let navigation_commit = self
+            .workspace
+            .history
+            .borrow_mut()
+            .commit_navigation(history_id, direction);
+        if let Err(error) = navigation_commit {
+            self.rollback_history_navigation(HistoryNavigationRollback {
+                history_id,
+                before: &record,
+                working: &applied_record,
+                applied: move_direction,
+                rekeyed: plan.recreate_destination,
+            });
+            return Err(navigation_error_text(error, &self.ui.locale));
+        }
+
+        if direction == HistoryDirection::Undo {
+            if let Some(created) = auto {
+                if !plan.retain_destination {
+                    self.retain_scene_frame_until_next_pass(record.destination);
+                    self.workspace
+                        .scenes
+                        .retain(|scene| scene.key != record.destination);
+                    self.workspace.layout = created.previous_layout;
+                    self.workspace.saved_split = created.previous_saved_split;
+                    self.workspace.scene_tab_rects.clear();
+                }
+            }
+            self.activate_scene(record.active_scene_before)?;
+        } else {
+            if plan.recreate_destination {
+                if let Some(created) = auto {
+                    self.workspace.layout = created.layout_with_destination;
+                    self.workspace.saved_split = Some(created.layout_with_destination);
+                }
+            }
+            self.activate_scene(applied_record.active_scene_after)?;
+        }
+
+        self.resync_scenes_after_transfer(
+            record.source,
+            applied_record.destination,
+            match direction {
+                HistoryDirection::Undo => applied_record.destination,
+                HistoryDirection::Redo => applied_record.source,
+            },
+            &record
+                .layers
+                .iter()
+                .map(|layer| layer.layer_id)
+                .collect::<Vec<_>>(),
+        );
+        Ok(())
+    }
+
+    fn plan_transfer_navigation(
+        &self,
+        record: &TransferRecord,
+        history_id: u64,
+        direction: HistoryDirection,
+    ) -> Result<TransferNavigationPlan, String> {
+        let auto = record.auto_created_destination.as_ref();
         let has_other_destination_history = self
             .workspace
             .history
@@ -163,166 +328,10 @@ impl OccluViewApp {
             self.ensure_transfer_ready(record.destination)?;
         }
 
-        let mut staged = if recreate_destination {
-            let auto =
-                auto.ok_or_else(|| "The created destination metadata is unavailable.".to_owned())?;
-            let new_key = self
-                .workspace
-                .ids
-                .allocate_scene_key(record.destination.id)
-                .map_err(|error| error.to_string())?;
-            let scene = self.make_scene_session(new_key, auto.pane_id, auto.name.clone())?;
-            self.workspace
-                .history
-                .borrow()
-                .validate_destination_rekey(history_id, record.destination, new_key)
-                .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
-            Some(scene)
-        } else {
-            None
-        };
-
-        if direction == HistoryDirection::Redo && !recreate_destination {
-            self.workspace
-                .scenes
-                .iter()
-                .find(|scene| scene.key == record.destination)
-                .ok_or_else(|| {
-                    self.ui
-                        .locale
-                        .tr(crate::i18n::message_id!("workspace-stale-target"))
-                })?;
-        }
-
-        let mut applied_record = record.clone();
-        if let Some(scene) = staged.as_ref() {
-            applied_record.destination = scene.key;
-            applied_record.active_scene_after = scene.key;
-        }
-
-        if let Some(scene) = staged.take() {
-            self.workspace
-                .scenes
-                .try_reserve(1)
-                .map_err(|error| format!("Could not restore the destination scene: {error}"))?;
-            self.workspace.scenes.push(scene);
-        }
-
-        let move_direction = match direction {
-            HistoryDirection::Undo => MoveDirection::Undo,
-            HistoryDirection::Redo => MoveDirection::Redo,
-        };
-        if let Err(error) = self.apply_transfer_transaction(&applied_record, move_direction) {
-            if recreate_destination {
-                self.workspace
-                    .scenes
-                    .retain(|scene| scene.key != applied_record.destination);
-            }
-            return Err(error);
-        }
-
-        let mut record_with_flags = applied_record.clone();
-        if let Some(created) = record_with_flags.auto_created_destination.as_mut() {
-            if direction == HistoryDirection::Undo {
-                created.preserve_on_undo = should_retain_destination;
-                created.retained_after_undo = should_retain_destination;
-            } else {
-                created.retained_after_undo = false;
-            }
-        }
-
-        if recreate_destination {
-            let rekey_result = {
-                self.workspace
-                    .history
-                    .borrow_mut()
-                    .replace_destination_key(
-                        history_id,
-                        record.destination,
-                        applied_record.destination,
-                    )
-            };
-            if let Err(error) = rekey_result {
-                let rollback =
-                    self.apply_transfer_transaction(&applied_record, move_direction.opposite());
-                self.workspace
-                    .scenes
-                    .retain(|scene| scene.key != applied_record.destination);
-                return Err(format!(
-                    "{}; rollback: {}",
-                    navigation_error_text(error, &self.ui.locale),
-                    rollback.err().unwrap_or_else(|| "complete".to_owned())
-                ));
-            }
-        }
-        let history_updated = self
-            .workspace
-            .history
-            .borrow_mut()
-            .update_transfer_record(history_id, |stored| *stored = record_with_flags.clone());
-        if !history_updated {
-            self.rollback_history_navigation(HistoryNavigationRollback {
-                history_id,
-                before: &record,
-                working: &applied_record,
-                applied: move_direction,
-                rekeyed: recreate_destination,
-            });
-            return Err("The transfer history entry changed during navigation.".to_owned());
-        }
-        let navigation_commit = self
-            .workspace
-            .history
-            .borrow_mut()
-            .commit_navigation(history_id, direction);
-        if let Err(error) = navigation_commit {
-            self.rollback_history_navigation(HistoryNavigationRollback {
-                history_id,
-                before: &record,
-                working: &applied_record,
-                applied: move_direction,
-                rekeyed: recreate_destination,
-            });
-            return Err(navigation_error_text(error, &self.ui.locale));
-        }
-
-        if direction == HistoryDirection::Undo {
-            if let Some(created) = auto {
-                if !should_retain_destination {
-                    self.retain_scene_frame_until_next_pass(record.destination);
-                    self.workspace
-                        .scenes
-                        .retain(|scene| scene.key != record.destination);
-                    self.workspace.layout = created.previous_layout;
-                    self.workspace.saved_split = created.previous_saved_split;
-                    self.workspace.scene_tab_rects.clear();
-                }
-            }
-            self.activate_scene(record.active_scene_before)?;
-        } else {
-            if recreate_destination {
-                if let Some(created) = auto {
-                    self.workspace.layout = created.layout_with_destination;
-                    self.workspace.saved_split = Some(created.layout_with_destination);
-                }
-            }
-            self.activate_scene(applied_record.active_scene_after)?;
-        }
-
-        self.resync_scenes_after_transfer(
-            record.source,
-            applied_record.destination,
-            match direction {
-                HistoryDirection::Undo => applied_record.destination,
-                HistoryDirection::Redo => applied_record.source,
-            },
-            &record
-                .layers
-                .iter()
-                .map(|layer| layer.layer_id)
-                .collect::<Vec<_>>(),
-        );
-        Ok(())
+        Ok(TransferNavigationPlan {
+            retain_destination: should_retain_destination,
+            recreate_destination,
+        })
     }
 
     fn rollback_history_navigation(&mut self, rollback: HistoryNavigationRollback<'_>) {

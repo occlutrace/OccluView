@@ -1,7 +1,8 @@
-use super::job::BridgeSplitJobOutput;
 use glam::{Affine3A, Vec3};
 use occluview_core::{SceneMesh, SceneMeshId};
 use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError};
+
+use super::job::BridgeSplitJobOutput;
 
 /// Default kerf width, in millimeters.
 pub(super) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
@@ -76,9 +77,9 @@ pub(crate) struct BridgeSplitGuard {
 
 /// Identity of one warm-up request: session and target only, no generation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct BridgeSplitWarmGuard {
-    pub(crate) session_id: u64,
-    pub(crate) target: BridgeSplitTarget,
+pub(super) struct BridgeSplitWarmGuard {
+    pub(super) session_id: u64,
+    pub(super) target: BridgeSplitTarget,
 }
 
 /// Why a preview or warm-up produced no result.
@@ -147,7 +148,7 @@ pub(crate) struct BridgeSplitSession {
     generation: u64,
     preview: Option<BridgeSplitPreview>,
     failure: Option<BridgeSplitToolError>,
-    /// Warm-BVH failure latched until `start`.
+    /// Warm-BVH failure latched; cleared by `start` or `cancel`.
     warm_failure: bool,
 }
 
@@ -279,8 +280,8 @@ impl BridgeSplitSession {
         None
     }
 
-    /// Guard for the planted session; `None` while following or off.
-    pub(crate) fn current_guard(&self) -> Option<BridgeSplitGuard> {
+    /// Guard for a planted or failed session; `None` while following or off.
+    pub(super) fn current_guard(&self) -> Option<BridgeSplitGuard> {
         let target = self.target?;
         if matches!(self.mode, BridgeSplitMode::Following | BridgeSplitMode::Off) {
             return None;
@@ -292,21 +293,21 @@ impl BridgeSplitSession {
         })
     }
 
-    pub(crate) fn warm_guard(&self) -> Option<BridgeSplitWarmGuard> {
+    pub(super) fn warm_guard(&self) -> Option<BridgeSplitWarmGuard> {
         Some(BridgeSplitWarmGuard {
             session_id: self.session_id,
             target: self.target?,
         })
     }
 
-    pub(crate) fn current_request(&self) -> Option<BridgeSplitRequest> {
+    pub(super) fn current_request(&self) -> Option<BridgeSplitRequest> {
         if self.mode != BridgeSplitMode::PlantedPending {
             return None;
         }
         self.pose.map(|pose| pose.to_request(self.kerf_mm))
     }
 
-    pub(crate) fn apply_job_output(
+    pub(super) fn apply_job_output(
         &mut self,
         live_target: Option<BridgeSplitTarget>,
         output: BridgeSplitJobOutput,
@@ -340,8 +341,9 @@ impl BridgeSplitSession {
         true
     }
 
-    /// Records a warm-BVH failure: moves to `Failed` until `start`.
-    pub(crate) fn apply_warm_failure(
+    /// Records a warm-BVH failure if session and live target match; moves to
+    /// `Failed` until `start` or `cancel`.
+    pub(super) fn apply_warm_failure(
         &mut self,
         live_target: Option<BridgeSplitTarget>,
         guard: BridgeSplitWarmGuard,
@@ -362,7 +364,7 @@ impl BridgeSplitSession {
     }
 
     /// End the session but keep its id, so a late result stays stale.
-    pub(crate) fn cancel(&mut self) {
+    pub(super) fn cancel(&mut self) {
         let session_id = self.session_id;
         *self = Self::default();
         self.session_id = session_id;

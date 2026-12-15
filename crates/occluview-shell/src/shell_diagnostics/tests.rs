@@ -243,6 +243,28 @@ fn diagnostic_events_keep_a_fixed_privacy_safe_shape() {
     )
     .json_line();
     let parsed: serde_json::Value = serde_json::from_str(&event).expect("diagnostic JSON parses");
+    let mut keys: Vec<&str> = parsed
+        .as_object()
+        .expect("diagnostic event is a JSON object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "adapter",
+            "component",
+            "elapsed_ms",
+            "error_class",
+            "outcome",
+            "pid",
+            "process_role",
+            "stage",
+            "timestamp_unix_ms",
+        ],
+        "diagnostic events carry only the fixed schema fields"
+    );
 
     for (field, expected) in [
         ("component", "preview"),

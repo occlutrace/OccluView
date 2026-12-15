@@ -157,6 +157,10 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         occluview_formats::probe::by_extension(extension).is_some(),
         "Explorer must not advertise an extension without a reader: {extension}"
     );
+    let shell_ex_entries = [
+        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
+        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
+    ];
     let class = progid_class(extension);
     let progid = format!("MeshFile.{class}");
     let progid_key = format!("Software\\Classes\\{progid}");
@@ -172,10 +176,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         "the registered file type name must describe {extension}"
     );
 
-    for (category, expected) in [
-        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
-        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
-    ] {
+    for (category, expected) in shell_ex_entries {
         let key = format!("{progid_key}\\ShellEx\\{category}");
         assert!(registry_key(wix, &key).is_some());
         assert_eq!(registry_value(wix, &key, None).as_deref(), Some(expected));
@@ -190,10 +191,7 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
     if !owned {
         assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
     }
-    for (category, expected) in [
-        (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
-        (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
-    ] {
+    for (category, expected) in shell_ex_entries {
         let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
         let system = format!(
             "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
@@ -373,21 +371,29 @@ fn open_with_lists_cover_every_supported_extension() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
     let manual = repo_file("install/occluview-shell-registration.reg");
-    let key = "Software\\Classes\\Applications\\occluview.exe\\SupportedTypes";
-    let manual_key = "HKEY_CLASSES_ROOT\\Applications\\occluview.exe\\SupportedTypes";
+    let key = format!("Software\\Classes\\Applications\\{APP_EXE_NAME}\\SupportedTypes");
+    let manual_key = format!("HKEY_CLASSES_ROOT\\Applications\\{APP_EXE_NAME}\\SupportedTypes");
     for extension in SUPPORTED_EXTENSIONS {
         let name = format!(".{extension}");
         assert_eq!(
-            registry_value(&wix, key, Some(name.as_str())).as_deref(),
+            registry_value(&wix, &key, Some(name.as_str())).as_deref(),
             Some(""),
             "the MSI Open with list offers {name}"
         );
         assert_eq!(
-            registry_string_value(&manual, manual_key, name.as_str()).as_deref(),
+            registry_string_value(&manual, &manual_key, name.as_str()).as_deref(),
             Some(""),
             "the manual registration Open with list offers {name}"
         );
     }
+}
+
+#[test]
+fn owns_extension_accepts_only_lowercase_supported_extensions() {
+    assert!(owns_extension("stl"));
+    assert!(!owns_extension("STL"));
+    assert!(!owns_extension(".stl"));
+    assert!(!owns_extension(""));
 }
 
 /// The installer's icon entries and this crate's declared list are

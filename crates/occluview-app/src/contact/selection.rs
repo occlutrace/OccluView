@@ -41,6 +41,7 @@ pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<Sc
     candidates.into_iter().map(|(_, id)| id).collect()
 }
 
+/// Nearest visible triangle-mesh antagonist for `layer`, or `None`.
 pub(crate) fn antagonist_for(scene: &Scene, layer: SceneMeshId) -> Option<SceneMeshId> {
     antagonist_candidates(scene, layer).into_iter().next()
 }

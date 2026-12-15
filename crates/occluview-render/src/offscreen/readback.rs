@@ -25,6 +25,40 @@ fn copy_rows(data: &[u8], row_stride_bytes: u32, size_px: [u16; 2]) -> Option<Ve
     Some(out)
 }
 
+pub(super) fn encode_color_readback(
+    device: &wgpu::Device,
+    encoder: &mut wgpu::CommandEncoder,
+    color_texture: &wgpu::Texture,
+    extent: wgpu::Extent3d,
+    label: &str,
+) -> (wgpu::Buffer, u32) {
+    let padded = padded_bytes_per_row(extent.width);
+    let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: u64::from(padded) * u64::from(extent.height),
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture: color_texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &output_buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded),
+                rows_per_image: Some(extent.height),
+            },
+        },
+        extent,
+    );
+    (output_buffer, padded)
+}
+
 fn readback_timeout(deadline: RenderDeadline) -> RenderError {
     deadline.timeout_error()
 }
@@ -81,11 +115,11 @@ impl Offscreen {
         deadline: RenderDeadline,
     ) -> Result<Vec<u8>, RenderError> {
         let slice = output_buffer.slice(..);
+        let poll_timeout = deadline.poll_timeout()?;
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = map_tx.send(result.map_err(|error| error.to_string()));
         });
-        let poll_timeout = deadline.poll_timeout()?;
         let poll_result = self.renderer.device().poll(wgpu::PollType::Wait {
             submission_index: None,
             timeout: poll_timeout,
@@ -204,5 +238,42 @@ mod tests {
             wait_for_map_callback(&map_rx, RenderDeadline::after(Duration::from_secs(1))),
             Err(RenderError::Surface(error)) if error == "offscreen readback callback dropped"
         ));
+    }
+
+    #[test]
+    #[allow(clippy::expect_used)]
+    fn expired_deadline_readback_does_not_leave_a_pending_map() {
+        let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+        let device = offscreen.renderer().device();
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("occluview expired deadline readback"),
+            size: 256,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        assert!(matches!(
+            offscreen.read_back_extent(
+                &buffer,
+                256,
+                [1, 1],
+                RenderDeadline::after(Duration::ZERO),
+            ),
+            Err(RenderError::ReadbackTimeout { .. })
+        ));
+
+        let slice = buffer.slice(..);
+        let (map_tx, map_rx) = mpsc::sync_channel(1);
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            let _ = map_tx.send(result);
+        });
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("poll for fresh readback map");
+        map_rx
+            .recv()
+            .expect("map callback arrives")
+            .expect("no pending map remains after an expired readback");
+        buffer.unmap();
     }
 }

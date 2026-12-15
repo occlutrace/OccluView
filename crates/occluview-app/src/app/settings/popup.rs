@@ -24,10 +24,12 @@ const ROW_HEIGHT: f32 = 26.0;
 const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
 const SETTINGS_PANEL_ID: &str = "settings-popover-v2";
 
+/// The egui id of the settings popup, shared by its toggle and close calls.
 pub(in crate::app) fn settings_popup_id() -> egui::Id {
     egui::Id::new(SETTINGS_PANEL_ID)
 }
 
+/// Toolbar button that opens the settings popup and reflects its open state.
 pub(in crate::app) fn show_settings_toolbar_toggle(
     ui: &mut egui::Ui,
     enabled: bool,
@@ -47,6 +49,7 @@ pub(in crate::app) fn show_settings_toolbar_toggle(
     )
 }
 
+/// Action chosen in the settings popup, applied by settings::actions.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::app) enum SettingsAction {
     SetRememberExportDir(bool),

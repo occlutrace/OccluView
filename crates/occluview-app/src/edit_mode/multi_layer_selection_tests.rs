@@ -1,3 +1,4 @@
+#![allow(clippy::expect_used)]
 //! Canonical multi-layer selection behavior.
 
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
@@ -20,9 +21,8 @@ fn full_viewport_request(polygon_px: &[egui::Pos2]) -> ScreenPolygonSelectionReq
 
 #[test]
 fn hidden_selection_is_retained_but_visible_plan_excludes_it() {
-    let Some(mesh) = simple_triangle_mesh(Some("hidden")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh = simple_triangle_mesh(Some("hidden"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     let index = scene.add(SceneMesh::new(mesh));
     let id = scene.meshes()[index].id();
@@ -48,12 +48,10 @@ fn hidden_selection_is_retained_but_visible_plan_excludes_it() {
 
 #[test]
 fn lasso_accumulates_selection_across_two_visible_layers() {
-    let Some(mesh_a) = simple_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = simple_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh_a = simple_triangle_mesh(Some("A"))
+        .expect("required test setup or expected result was missing");
+    let mesh_b = simple_triangle_mesh(Some("B"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(mesh_a));
     scene.add(SceneMesh::new(mesh_b));
@@ -79,12 +77,10 @@ fn lasso_accumulates_selection_across_two_visible_layers() {
 
 #[test]
 fn face_clicks_accumulate_by_hit_layer_without_switching_state() {
-    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = two_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh_a = two_triangle_mesh(Some("A"))
+        .expect("required test setup or expected result was missing");
+    let mesh_b = two_triangle_mesh(Some("B"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     let index_a = scene.add(SceneMesh::new(mesh_a));
     let index_b = scene.add(SceneMesh::new(mesh_b));
@@ -105,12 +101,10 @@ fn face_clicks_accumulate_by_hit_layer_without_switching_state() {
 
 #[test]
 fn object_picks_accumulate_components_across_two_visible_layers() {
-    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = two_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh_a = two_triangle_mesh(Some("A"))
+        .expect("required test setup or expected result was missing");
+    let mesh_b = two_triangle_mesh(Some("B"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     let index_a = scene.add(SceneMesh::new(mesh_a));
     let index_b = scene.add(SceneMesh::new(mesh_b));
@@ -131,15 +125,12 @@ fn object_picks_accumulate_components_across_two_visible_layers() {
 
 #[test]
 fn topology_sync_invalidates_only_the_affected_layer() {
-    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = two_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(rebuilt_a) = simple_triangle_mesh(Some("A-rebuilt")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh_a = two_triangle_mesh(Some("A"))
+        .expect("required test setup or expected result was missing");
+    let mesh_b = two_triangle_mesh(Some("B"))
+        .expect("required test setup or expected result was missing");
+    let rebuilt_a = simple_triangle_mesh(Some("A-rebuilt"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     let index_a = scene.add(SceneMesh::new(mesh_a));
     let index_b = scene.add(SceneMesh::new(mesh_b));
@@ -160,12 +151,10 @@ fn topology_sync_invalidates_only_the_affected_layer() {
 
 #[test]
 fn visible_bulk_operations_ignore_hidden_layers() {
-    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = two_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh_a = two_triangle_mesh(Some("A"))
+        .expect("required test setup or expected result was missing");
+    let mesh_b = two_triangle_mesh(Some("B"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(mesh_a));
     let index_b = scene.add(SceneMesh::new(mesh_b));
@@ -184,12 +173,10 @@ fn visible_bulk_operations_ignore_hidden_layers() {
 /// A layer-menu action targets every marked visible layer via the Mesh Editor selection plan.
 #[test]
 fn a_menu_action_targets_every_marked_visible_layer() {
-    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = two_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh_a = two_triangle_mesh(Some("A"))
+        .expect("required test setup or expected result was missing");
+    let mesh_b = two_triangle_mesh(Some("B"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     let index_a = scene.add(SceneMesh::new(mesh_a));
     let index_b = scene.add(SceneMesh::new(mesh_b));
@@ -232,12 +219,10 @@ fn a_menu_action_targets_every_marked_visible_layer() {
 
 #[test]
 fn lasso_skips_hidden_layers() {
-    let Some(mesh_a) = simple_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = simple_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh_a = simple_triangle_mesh(Some("A"))
+        .expect("required test setup or expected result was missing");
+    let mesh_b = simple_triangle_mesh(Some("B"))
+        .expect("required test setup or expected result was missing");
     let mut scene = Scene::new();
     let index_a = scene.add(SceneMesh::new(mesh_a));
     let index_b = scene.add(SceneMesh::new(mesh_b));

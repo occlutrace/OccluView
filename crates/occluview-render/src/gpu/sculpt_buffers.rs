@@ -103,11 +103,12 @@ impl GpuMesh {
     ) -> Option<SculptDeltaLayout> {
         let base_vertex_count = usize::try_from(self.vertex_count).ok()?;
         let base_index_count = usize::try_from(self.live_index_count).ok()?;
+        let wireframe_tracked = self.wireframe_index_buffer.is_some() && self.wireframe_index_count > 0;
         if delta.base_vertex_count != base_vertex_count
             || delta.base_index_count != base_index_count
             || !delta.live_index_count.is_multiple_of(3)
             || !delta.base_index_count.is_multiple_of(3)
-            || (draw_wireframe && self.wireframe_index_buffer.is_none())
+            || (draw_wireframe && !wireframe_tracked)
         {
             return None;
         }
@@ -149,7 +150,7 @@ impl GpuMesh {
                 .ok()?
                 .checked_mul(4)? as u64,
             wireframe_index_count: u32::try_from(draw_triangles.checked_mul(6)?).ok()?,
-            has_wireframe_buffer: self.wireframe_index_buffer.is_some(),
+            has_wireframe_buffer: wireframe_tracked,
         })
     }
 
@@ -217,18 +218,17 @@ impl GpuMesh {
                 u32::try_from(layout.base_triangles.saturating_sub(layout.live_triangles))
                     .unwrap_or(u32::MAX),
             );
-        let wireframe_tracked = self.wireframe_index_count > 0;
-        if let Some(buffer) = self.wireframe_index_buffer.as_ref() {
-            stats.bytes_written += write_wireframe_updates(queue, buffer, &delta.face_updates);
-            if layout.live_triangles < layout.base_triangles {
-                stats.bytes_written += write_degenerate_wireframe_faces(
-                    queue,
-                    buffer,
-                    layout.live_triangles,
-                    layout.base_triangles - layout.live_triangles,
-                );
-            }
-            if wireframe_tracked {
+        if layout.has_wireframe_buffer {
+            if let Some(buffer) = self.wireframe_index_buffer.as_ref() {
+                stats.bytes_written += write_wireframe_updates(queue, buffer, &delta.face_updates);
+                if layout.live_triangles < layout.base_triangles {
+                    stats.bytes_written += write_degenerate_wireframe_faces(
+                        queue,
+                        buffer,
+                        layout.live_triangles,
+                        layout.base_triangles - layout.live_triangles,
+                    );
+                }
                 self.wireframe_index_count = layout.wireframe_index_count;
             }
         }
@@ -414,7 +414,7 @@ fn every_new_triangle_has_an_update(
     })
 }
 
-/// Smallest capacity of at least `required_bytes`, doubling from `current_capacity`, or `None` on overflow.
+/// Smallest capacity of at least `required_bytes`, doubling from `max(current_capacity, 4)`, or `None` on overflow.
 fn grown_capacity(current_capacity: u64, required_bytes: u64) -> Option<u64> {
     let mut capacity = current_capacity.max(4);
     while capacity < required_bytes {
@@ -535,22 +535,32 @@ fn write_vertex_updates(
     bytes_written
 }
 
+fn write_degenerate_indices(
+    queue: &wgpu::Queue,
+    buffer: &wgpu::Buffer,
+    first_triangle: usize,
+    triangle_count: usize,
+    indices_per_triangle: usize,
+) -> u64 {
+    if triangle_count == 0 {
+        return 0;
+    }
+    let indices = vec![0u32; triangle_count * indices_per_triangle];
+    queue.write_buffer(
+        buffer,
+        (first_triangle * indices_per_triangle * size_of::<u32>()) as u64,
+        bytemuck::cast_slice(&indices),
+    );
+    indices.len() as u64 * size_of::<u32>() as u64
+}
+
 fn write_degenerate_faces(
     queue: &wgpu::Queue,
     buffer: &wgpu::Buffer,
     first_triangle: usize,
     triangle_count: usize,
 ) -> u64 {
-    if triangle_count == 0 {
-        return 0;
-    }
-    let indices = vec![0u32; triangle_count * 3];
-    queue.write_buffer(
-        buffer,
-        (first_triangle * 3 * size_of::<u32>()) as u64,
-        bytemuck::cast_slice(&indices),
-    );
-    indices.len() as u64 * size_of::<u32>() as u64
+    write_degenerate_indices(queue, buffer, first_triangle, triangle_count, 3)
 }
 
 fn write_wireframe_updates(
@@ -589,16 +599,7 @@ fn write_degenerate_wireframe_faces(
     first_triangle: usize,
     triangle_count: usize,
 ) -> u64 {
-    if triangle_count == 0 {
-        return 0;
-    }
-    let indices = vec![0u32; triangle_count * 6];
-    queue.write_buffer(
-        buffer,
-        (first_triangle * 6 * size_of::<u32>()) as u64,
-        bytemuck::cast_slice(&indices),
-    );
-    indices.len() as u64 * size_of::<u32>() as u64
+    write_degenerate_indices(queue, buffer, first_triangle, triangle_count, 6)
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+use std::mem::size_of;
 use std::sync::Arc;
 
 use glam::Vec3;
@@ -61,7 +62,7 @@ fn scene_memory_estimate_includes_render_residency_for_each_layer() {
     );
     assert!(
         scene.estimated_memory_bytes()
-            >= mesh_bytes + renderer_bytes + std::mem::size_of::<SceneMesh>() as u64,
+            >= mesh_bytes + renderer_bytes + size_of::<SceneMesh>() as u64,
         "the scene layer vector allocation is included"
     );
 }
