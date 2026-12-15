@@ -38,6 +38,7 @@ fn information_blocked_by_foreground(
 }
 
 // Each flag is an independent dialog or presentation state.
+/// Dialog, presentation flag, locale, and title-sync state shared by the app.
 #[expect(clippy::struct_excessive_bools)]
 pub(super) struct UiState {
     pub(super) repaint_ctx: egui::Context,
@@ -192,6 +193,7 @@ impl UiState {
         .any()
     }
 
+    /// Whether a foreground decision dialog, information dialog, or repair report blocks commands.
     pub(super) fn command_dialog_open(&self) -> bool {
         self.foreground_dialog_open() || self.information_dialog.is_open() || self.scene_report_open
     }

@@ -16,6 +16,7 @@ pub(super) struct JumpListItem {
 }
 
 impl RecentFiles {
+    /// Up to `limit` entries in most-recent-first order.
     #[must_use]
     pub(super) fn jump_list_items(&self, limit: usize) -> Vec<JumpListItem> {
         self.entries()
