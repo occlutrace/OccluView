@@ -85,7 +85,7 @@ struct DetentCatalog {
 
 /// Step one wheel notch inward or outward and snap to the catalog step. The result
 /// stays within `min..=max`.
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     reason = "The value is clamped to the catalog's f32 bounds before conversion."
 )]
@@ -181,7 +181,7 @@ impl SculptTip {
     }
 
     /// Tip value decoded by `occluview_sculpt::TipStamp::from_u32`; must match the geometry tip ids.
-    pub(crate) fn kernel_stamp(self) -> u32 {
+    pub(in crate::sculpt) fn kernel_stamp(self) -> u32 {
         match self {
             Self::Ball => 0,
             Self::Knife => 1,
