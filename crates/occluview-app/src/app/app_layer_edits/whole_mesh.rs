@@ -20,6 +20,7 @@ use super::{
     LayerEditResolution,
 };
 
+/// Apply Close Holes or Invert Normals to one layer and record the edit result.
 pub(super) fn apply_layer_mesh_edit_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -96,6 +97,7 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
     }
 }
 
+/// The edit-mode command paired with `action`, or `None` when the action starts no edit session.
 pub(super) fn edit_command_for_layer_action(action: LayerContextAction) -> Option<EditModeCommand> {
     match action {
         LayerContextAction::CloseHoles => Some(EditModeCommand::CloseHoles),
@@ -152,6 +154,7 @@ pub(super) fn apply_layer_mesh_edit(
     Ok((structural_apply(), Some(edited.report)))
 }
 
+/// Whether a Close Holes report records a mesh change.
 pub(super) fn close_holes_changes_content(report: &MeshEditReport) -> bool {
     report.filled_holes > 0
         || report.removed_triangles > 0
@@ -332,6 +335,7 @@ fn noop_status(layer_label: &str, locale: &LocaleManager) -> String {
     )
 }
 
+/// Status line naming `action` and `layer_label` for an applied layer edit.
 pub(super) fn layer_edit_status(
     layer_label: &str,
     action: LayerContextAction,
@@ -355,6 +359,7 @@ pub(super) fn layer_edit_status(
 }
 
 // Batch action labels render through the `batch-*` catalog keys.
+/// Localized label for a selection batch action.
 pub(super) fn batch_action_label(
     action: LayerContextAction,
     locale: &LocaleManager,

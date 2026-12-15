@@ -4,10 +4,13 @@
 use eframe::egui;
 
 use crate::app_settings::RulerLineAngle;
+use crate::i18n::message_id;
 use crate::measure::overlay::ruler_line_angle_key;
 use crate::measure::tool::MeasureMode;
+use crate::ui::chip::chip;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
+
 use super::SceneContext;
 
 const STRIP_ID: &str = "ruler-options-strip";
@@ -41,9 +44,9 @@ impl SceneContext<'_> {
             .map_or(STRIP_FIRST_WIDTH_PX, |rect| rect.width());
         let origin = self.ruler_options_origin(ctx, viewport_rect, width);
         let locale = &self.ui.locale;
-        let title = locale.tr(crate::i18n::message_id!("measure-line-angle"));
-        let hint = locale.tr(crate::i18n::message_id!("measure-line-angle-hint"));
-        let shift_note = locale.tr(crate::i18n::message_id!("measure-line-angle-shift"));
+        let title = locale.tr(message_id!("measure-line-angle"));
+        let hint = locale.tr(message_id!("measure-line-angle-hint"));
+        let shift_note = locale.tr(message_id!("measure-line-angle-shift"));
         let mut chosen = None;
         egui::Area::new(id)
             .order(egui::Order::Foreground)
@@ -74,7 +77,7 @@ impl SceneContext<'_> {
                                 )
                                 .rect
                                 .width();
-                            let response = crate::ui::chip::chip(
+                            let response = chip(
                                 ui,
                                 text_width + CHIP_GLYPH_PX + CHIP_PADDING_PX,
                                 Some(icon),
@@ -173,6 +176,7 @@ fn shift_keycap(ui: &mut egui::Ui, held: bool) {
 
 #[cfg(test)]
 mod tests {
+    use crate::app::app_test_support::test_app;
     use super::*;
 
     fn viewport() -> egui::Rect {
@@ -208,7 +212,7 @@ mod tests {
 
     #[test]
     fn shift_returns_the_other_line_angle_and_keeps_the_setting() -> anyhow::Result<()> {
-        let mut app = crate::app::app_test_support::test_app("ruler-shift");
+        let mut app = test_app("ruler-shift");
         let mut scene = app.active_context().ok_or_else(|| anyhow::anyhow!("live scene"))?;
         scene.persistence.settings.ruler_line_angle = RulerLineAngle::Free;
         let ctx = egui::Context::default();
