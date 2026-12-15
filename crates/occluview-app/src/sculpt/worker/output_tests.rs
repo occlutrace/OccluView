@@ -211,3 +211,20 @@ fn restore_overflow_escalates_to_full_sync() {
     let update = worker.take_update().expect("overflow must stay visible");
     assert!(update.full_sync);
 }
+
+#[test]
+fn restoring_an_update_under_a_busy_publication_boundary_falls_back_to_full_sync() {
+    let worker = test_worker();
+    let held = worker
+        .state
+        .publish_boundary
+        .lock()
+        .expect("test holds the publication boundary");
+    worker.restore_update(SculptUpdate {
+        touched: vec![1],
+        full_sync: false,
+    });
+    drop(held);
+    let update = worker.take_update().expect("the fallback update must drain");
+    assert!(update.full_sync);
+}

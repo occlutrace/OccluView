@@ -318,7 +318,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue a break in the swept pointer path; `false` when the queue is full, shut down or poisoned.
+    /// Queue a break in the swept pointer path; `true` when queued or a no-op on a running queue.
     pub(crate) fn try_break_ray_path(&self) -> bool {
         self.queue.push_break_path()
     }
@@ -354,8 +354,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue the commit of the open stroke; `true` when none is open,
-    /// `false` when the queue is full, shut down or poisoned.
+    /// Queue the commit of the open stroke; `true` when queued or a no-op on a running queue.
     pub(crate) fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
@@ -399,8 +398,8 @@ impl SculptWorker {
         (before == after).then_some((vertices, indices))
     }
 
-    /// Read the hit and interpolated normal; `Ok(None)` when no triangle is hit,
-    /// `Busy` while a worker mutation holds the lock, `Unavailable` when it is poisoned.
+    /// Read the hit triangle, point and normal; `Ok(None)` when no usable hit exists,
+    /// `Busy` while a worker mutation holds a lock, `Unavailable` when poisoned.
     pub(crate) fn pick_local_surface(
         &self,
         origin: Vec3,
