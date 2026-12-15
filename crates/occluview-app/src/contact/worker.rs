@@ -307,7 +307,7 @@ impl ContactWorker {
         Some(request_id)
     }
 
-    /// Take the completions for the current generation and the newest request; older answers are dropped.
+    /// Take completions for the current generation and newest request; older answers are dropped.
     #[must_use]
     pub(crate) fn drain(&self) -> Vec<ContactCompletion> {
         let current = self.generation();

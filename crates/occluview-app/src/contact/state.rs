@@ -205,6 +205,7 @@ impl ContactState {
         &mut self.geometry
     }
 
+    /// Start a reading of `pair`: reset the stop to the law default, drop fields, set `Measuring`.
     pub(crate) fn open(&mut self, pair: ContactPair) {
         self.pair = Some(pair);
         self.load_mm = self.mode.law().load_mm;
@@ -214,6 +215,7 @@ impl ContactState {
         self.status = Some(ContactStatus::Measuring);
     }
 
+    /// Close the reading and return its pair; clears fields, request, status, and details.
     pub(crate) fn close(&mut self) -> Option<ContactPair> {
         self.drop_fields();
         self.in_flight = None;
@@ -266,6 +268,7 @@ impl ContactState {
         moved
     }
 
+    /// Switch mode and reset the stop to the new law default; returns whether it changed.
     pub(crate) fn set_mode(&mut self, mode: ContactMode) -> bool {
         if self.mode == mode {
             return false;
