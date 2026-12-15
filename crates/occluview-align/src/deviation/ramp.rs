@@ -23,9 +23,14 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
         .par_iter()
-        .zip(map.validity.par_iter())
-        .map(|(value, state)| {
-            if *state == Validity::Measured && value.is_finite() {
+        .enumerate()
+        .map(|(vertex, value)| {
+            if map
+                .validity
+                .get(vertex)
+                .is_some_and(|state| *state == Validity::Measured)
+                && value.is_finite()
+            {
                 ramp_color(f64::from(*value), ramp)
             } else {
                 NO_DATA_COLOR

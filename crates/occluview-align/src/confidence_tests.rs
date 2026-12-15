@@ -168,6 +168,89 @@ fn a_degenerate_information_metric_is_ambiguous() {
 }
 
 #[test]
+fn each_failed_clause_records_its_evidence_reason() {
+    let cases: [(fn(&mut AlignmentCandidate), EvidenceReason, Confidence); 8] = [
+        (
+            |c| c.evidence.overlap_smaller = Metric::Measured(0.19),
+            EvidenceReason::InsufficientSupport,
+            Confidence::Weak,
+        ),
+        (
+            |c| c.evidence.orientation_fraction = Metric::Measured(0.74),
+            EvidenceReason::PolicyConflict,
+            Confidence::Weak,
+        ),
+        (
+            |c| c.evidence.orientation_fraction = Metric::Missing(MissingReason::NoSupport),
+            EvidenceReason::MissingNormals,
+            Confidence::Weak,
+        ),
+        (
+            |c| c.evidence.info_eigenvalues = Metric::Measured([0.; 6]),
+            EvidenceReason::UnobservableMotion,
+            Confidence::Ambiguous,
+        ),
+        (
+            |c| c.evidence.rival_gap = Metric::Measured(0.149),
+            EvidenceReason::CloseRival,
+            Confidence::Ambiguous,
+        ),
+        (
+            |c| c.evidence.jackknife_mm_deg = Metric::Measured([0.31, 0.]),
+            EvidenceReason::UnobservableMotion,
+            Confidence::Ambiguous,
+        ),
+        (
+            |c| c.evidence.rival_gap = Metric::Missing(MissingReason::NoSupport),
+            EvidenceReason::UniquenessNotEstablished,
+            Confidence::Probable,
+        ),
+        (
+            |c| c.evidence.rival_probes_complete = false,
+            EvidenceReason::UniquenessNotEstablished,
+            Confidence::Probable,
+        ),
+    ];
+    for (change, reason, confidence) in cases {
+        let mut candidate = clause_fixture();
+        change(&mut candidate);
+        classify(&mut candidate);
+        assert_eq!(candidate.confidence, confidence);
+        assert!(candidate.reasons.contains(&reason), "{reason:?} missing");
+    }
+
+    let mut partial = clause_fixture();
+    classify_candidate(
+        &mut partial,
+        Completion::Complete,
+        InputCheck::Partial { checked: 0, total: 1 },
+        SearchProfile::Standard,
+    );
+    assert_eq!(partial.confidence, Confidence::Weak);
+    assert!(partial.reasons.contains(&EvidenceReason::UnvalidatedInput));
+
+    let mut late = clause_fixture();
+    classify_candidate(
+        &mut late,
+        Completion::Deadline,
+        InputCheck::Complete,
+        SearchProfile::Standard,
+    );
+    assert_eq!(late.confidence, Confidence::Probable);
+    assert!(late.reasons.contains(&EvidenceReason::BudgetExhausted));
+
+    let mut local = clause_fixture();
+    classify_candidate(
+        &mut local,
+        Completion::Complete,
+        InputCheck::Complete,
+        SearchProfile::Local,
+    );
+    assert_eq!(local.confidence, Confidence::Probable);
+    assert!(local.reasons.contains(&EvidenceReason::UniquenessNotEstablished));
+}
+
+#[test]
 fn confidence_missing_and_incomplete_evidence_never_certifies() {
     for completion in [
         Completion::Deadline,

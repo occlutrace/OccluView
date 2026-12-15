@@ -7,8 +7,8 @@ use super::test_support::{
     all_measured, lifted, many_positions, map_of, offset_profile_grid, settings,
 };
 use super::{
-    deviation_colors, deviation_stats, DeviationMap, RampSettings, Validity, MIN_MEASURED,
-    NO_DATA_COLOR,
+    deviation_colors, deviation_stats, DeviationMap, RampSettings, Unmeasured, Validity,
+    MIN_MEASURED, NO_DATA_COLOR,
 };
 use crate::display_map;
 
@@ -253,4 +253,14 @@ fn within_tolerance_counts_magnitudes_at_the_tolerance_boundary() {
         deviation_stats(&map, 0.249_999).summary.unwrap().within_tolerance,
         0.0
     );
+}
+
+#[test]
+fn unmeasured_total_saturates_at_u32_max() {
+    let counts = Unmeasured {
+        excluded: u32::MAX,
+        out_of_reach: 1,
+        unusable: 1,
+    };
+    assert_eq!(counts.total(), u32::MAX);
 }
