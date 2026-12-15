@@ -68,7 +68,7 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
 
 /// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
 #[allow(clippy::float_cmp)]
-pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
+fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
         && a.tip == b.tip
         && a.radius_mm == b.radius_mm
@@ -81,7 +81,7 @@ pub(crate) fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
 }
 
 /// Whether two samples coalesce: origins within 1e-3 mm and a direction dot product of at least 1 - 1e-6; zero directions do not match.
-pub(crate) fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
+fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
     let a_direction = Vec3::from_array(a.direction).normalize_or_zero();
@@ -90,7 +90,7 @@ pub(crate) fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
 }
 
 /// Whether two samples coalesce: equal brush and clip settings and either both travel or both hold at one ray.
-pub(crate) fn ray_samples_coalesce(previous: &BrushRayStep, next: &BrushRayStep) -> bool {
+pub(in crate::sculpt) fn ray_samples_coalesce(previous: &BrushRayStep, next: &BrushRayStep) -> bool {
     let both_travel = !previous.hold && !next.hold;
     let same_held_ray = previous.hold && next.hold && same_ray(previous, next);
     same_brush_and_clip(previous, next) && (both_travel || same_held_ray)
@@ -318,7 +318,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue a break in the swept pointer path; `false` when the queue is full, shut down or poisoned.
+    /// Queue a break in the swept pointer path; `true` when queued or a no-op on a running queue.
     pub(crate) fn try_break_ray_path(&self) -> bool {
         self.queue.push_break_path()
     }
@@ -354,8 +354,7 @@ impl SculptWorker {
         accepted
     }
 
-    /// Queue the commit of the open stroke; `true` when none is open,
-    /// `false` when the queue is full, shut down or poisoned.
+    /// Queue the commit of the open stroke; `true` when queued or a no-op on a running queue.
     pub(crate) fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
@@ -399,8 +398,8 @@ impl SculptWorker {
         (before == after).then_some((vertices, indices))
     }
 
-    /// Read the hit and interpolated normal; `Ok(None)` when no triangle is hit,
-    /// `Busy` while a worker mutation holds the lock, `Unavailable` when it is poisoned.
+    /// Read the hit triangle, point and normal; `Ok(None)` when no usable hit exists,
+    /// `Busy` while a worker mutation holds a lock, `Unavailable` when poisoned.
     pub(crate) fn pick_local_surface(
         &self,
         origin: Vec3,

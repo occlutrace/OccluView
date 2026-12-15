@@ -81,7 +81,7 @@ struct PendingSculptPreparation {
     thread: thread::JoinHandle<()>,
 }
 
-/// Whether a layer is a visible triangle mesh.
+/// Whether a layer is visible and has at least one triangle.
 pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }

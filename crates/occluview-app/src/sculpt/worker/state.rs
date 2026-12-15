@@ -43,7 +43,8 @@ pub(super) struct WorkerState {
     pub(super) input_trace: Mutex<Vec<SculptWorkerInput>>,
 }
 
-pub(super) type SculptOutputSnapshot = (
+/// Drained topology deltas, completions and the pending sparse or full-sync update, in that order.
+pub(crate) type SculptOutputSnapshot = (
     VecDeque<SculptTopologyDelta>,
     VecDeque<SculptCompletion>,
     Option<SculptUpdate>,
