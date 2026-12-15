@@ -4,11 +4,11 @@ use std::collections::HashMap;
 
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use super::record::{DocumentDraft, MoveDirection};
 use crate::app::workspace::history::TransferRecord;
 use crate::app::workspace::state::{SceneSession, WorkspaceState};
 use crate::app::OccluViewApp;
 use crate::viewer::home_camera_for_scene;
+use super::record::{DocumentDraft, MoveDirection};
 
 impl OccluViewApp {
     /// Applies `record` in `direction` to both session documents.
@@ -295,9 +295,9 @@ fn available_focus(requested: Option<SceneMeshId>, scene: &Scene) -> Option<Scen
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
-
-    use super::{available_focus, two_sessions_mut, Scene, SceneMesh, SceneSession, WorkspaceState};
+    use occluview_core::{Mesh, Scene, SceneMesh};
+    use crate::app::workspace::state::{SceneSession, WorkspaceState};
+    use super::{available_focus, two_sessions_mut};
 
     #[test]
     fn two_sessions_mut_returns_source_then_destination_for_both_index_orders() {
@@ -318,12 +318,12 @@ mod tests {
 
     #[test]
     fn available_focus_falls_back_to_the_first_layer() {
-        let first = SceneMesh::new(std::sync::Arc::new(occluview_core::Mesh::empty()));
+        let first = SceneMesh::new(std::sync::Arc::new(Mesh::empty()));
         let first_id = first.id();
         let mut scene = Scene::new();
         scene.add(first);
-        scene.add(SceneMesh::new(std::sync::Arc::new(occluview_core::Mesh::empty())));
-        let missing = SceneMesh::new(std::sync::Arc::new(occluview_core::Mesh::empty())).id();
+        scene.add(SceneMesh::new(std::sync::Arc::new(Mesh::empty())));
+        let missing = SceneMesh::new(std::sync::Arc::new(Mesh::empty())).id();
 
         assert_eq!(available_focus(Some(first_id), &scene), Some(first_id));
         assert_eq!(available_focus(Some(missing), &scene), Some(first_id));

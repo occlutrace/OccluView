@@ -10,6 +10,7 @@ use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressR
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
 
+/// One visible pane: its scene key, pane id, title, and frame and canvas rectangles.
 #[derive(Clone)]
 pub(super) struct VisiblePane {
     pub(super) key: SceneKey,

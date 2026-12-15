@@ -1,5 +1,3 @@
-#![allow(clippy::expect_used, clippy::panic)]
-
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::input::{
     ActivationResult, GestureKind, GestureOwner, InputArbiter, PaneTarget, PointerButtons,
