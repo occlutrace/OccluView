@@ -52,7 +52,8 @@ fn legacy_text_request_is_still_accepted() {
 #[test]
 fn legacy_requests_obey_the_same_path_and_byte_limits() {
     let at_limit = "scan.stl\n".repeat(MAX_REQUEST_PATHS);
-    let parsed = parse_request(at_limit.as_bytes()).expect("a legacy request at the path limit must be accepted");
+    let parsed = parse_request(at_limit.as_bytes())
+        .expect("a legacy request at the path limit must be accepted");
     assert_eq!(parsed.paths.len(), MAX_REQUEST_PATHS);
 
     let too_many = "scan.stl\n".repeat(MAX_REQUEST_PATHS + 1);
@@ -85,7 +86,8 @@ fn request_parser_rejects_control_characters() {
 
 #[test]
 fn request_parser_rejects_token_with_control_characters() {
-    let mut payload = serialize_request(&request(&["/tmp/a.stl"], Some("token"))).expect("serialize failed");
+    let mut payload = serialize_request(&request(&["/tmp/a.stl"], Some("token")))
+        .expect("serialize failed");
     let Some(last) = payload.last_mut() else {
         panic!("required test setup or expected result was missing");
     };
@@ -120,7 +122,8 @@ fn request_parser_rejects_truncated_envelope() {
 
 #[test]
 fn request_parser_rejects_truncated_token() {
-    let payload = serialize_request(&request(&["/tmp/a.stl"], Some("token"))).expect("serialize failed");
+    let payload = serialize_request(&request(&["/tmp/a.stl"], Some("token")))
+        .expect("serialize failed");
     let truncated = &payload[..payload.len() - 1];
 
     let parsed = parse_request(truncated);
@@ -227,13 +230,15 @@ fn native_windows_request_serializer_admits_only_bounded_utf16_paths() {
 
 #[test]
 fn unicode_requests_keep_the_exact_v1_and_v2_wire_bytes() {
-    let no_token = serialize_request(&request(&["/tmp/π.stl"], None)).expect("serialize request failed");
+    let no_token = serialize_request(&request(&["/tmp/π.stl"], None))
+        .expect("serialize request failed");
     assert_eq!(
         no_token.as_slice(),
         b"OCVQ\x01\x00\x01\x00\x0f\x00\x00\x00\x0b\x00\x00\x00/tmp/\xcf\x80.stl"
     );
 
-    let with_token = serialize_request(&request(&["/tmp/π.stl"], Some("t"))).expect("serialize request failed");
+    let with_token = serialize_request(&request(&["/tmp/π.stl"], Some("t")))
+        .expect("serialize request failed");
     assert_eq!(
         with_token.as_slice(),
         b"OCVQ\x02\x00\x01\x00\x14\x00\x00\x00\x0b\x00\x00\x00/tmp/\xcf\x80.stl\x01\x00\x00\x00t"
@@ -320,7 +325,8 @@ fn windows_native_paths_round_trip_unpaired_utf16_units() {
 
 #[test]
 fn envelope_header_path_count_over_limit_is_rejected() {
-    let path_count = u16::try_from(MAX_REQUEST_PATHS + 1).expect("the path limit must fit a u16 header field");
+    let path_count = u16::try_from(MAX_REQUEST_PATHS + 1)
+        .expect("the path limit must fit a u16 header field");
     let mut payload = b"OCVQ".to_vec();
     payload.extend_from_slice(&REQUEST_VERSION_PATHS_ONLY.to_le_bytes());
     payload.extend_from_slice(&path_count.to_le_bytes());
@@ -355,7 +361,8 @@ fn envelope_path_length_past_the_payload_end_is_rejected() {
 
 #[test]
 fn request_parser_rejects_token_over_the_byte_limit() {
-    let token_len = u32::try_from(MAX_TOKEN_BYTES + 1).expect("the token limit must fit a u32 header field");
+    let token_len = u32::try_from(MAX_TOKEN_BYTES + 1)
+        .expect("the token limit must fit a u32 header field");
     let mut payload = b"OCVQ".to_vec();
     payload.extend_from_slice(&REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
     payload.extend_from_slice(&0_u16.to_le_bytes());

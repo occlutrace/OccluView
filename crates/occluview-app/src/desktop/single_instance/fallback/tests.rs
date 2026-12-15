@@ -1,4 +1,7 @@
-use std::time::Duration;
+#[cfg(unix)]
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 
 use super::*;
 
@@ -25,8 +28,6 @@ fn fallback_queue_reads_reject_files_just_over_the_protocol_limit() -> Result<()
 #[cfg(unix)]
 #[test]
 fn local_startup_queue_publishes_native_paths_without_a_peer_probe() -> Result<()> {
-    use std::os::unix::ffi::{OsStrExt, OsStringExt};
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-local-native-queue-{}-{}",
         std::process::id(),
@@ -123,6 +124,19 @@ fn disk_probe_ack_is_nonce_bound_and_published_before_probe_removal() -> Result<
     let ack = std::fs::read(&ack_path)?;
     assert!(is_fallback_ack(&ack, CAPABILITY_ACK, nonce));
     assert!(!is_fallback_ack(&ack, CAPABILITY_ACK, "probe-123-46"));
+
+    let blocked_nonce = "probe-999-88";
+    let blocked_probe = dir.join(format!("{blocked_nonce}.probe"));
+    let blocked_ack = dir.join(format!("{blocked_nonce}.ack"));
+    std::fs::write(&blocked_probe, CAPABILITY_PROBE)?;
+    std::fs::create_dir(&blocked_ack)?;
+
+    process_native_probes_in(&dir);
+
+    assert!(
+        blocked_probe.exists(),
+        "a probe stays in place while its acknowledgement cannot be published"
+    );
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
@@ -130,8 +144,6 @@ fn disk_probe_ack_is_nonce_bound_and_published_before_probe_removal() -> Result<
 #[cfg(unix)]
 #[test]
 fn native_request_is_claimed_until_queue_ack_is_published() -> Result<()> {
-    use std::os::unix::ffi::OsStringExt;
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-native-queue-{}-{}",
         std::process::id(),
@@ -205,8 +217,6 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
 #[cfg(unix)]
 #[test]
 fn disk_queue_directory_and_files_are_owner_only() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-private-queue-{}-{}",
         std::process::id(),
@@ -230,8 +240,6 @@ fn disk_queue_directory_and_files_are_owner_only() -> Result<()> {
 #[cfg(unix)]
 #[test]
 fn disk_queue_tightens_a_preexisting_directory_to_owner_only() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-preexisting-queue-{}-{}",
         std::process::id(),

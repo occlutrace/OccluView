@@ -14,16 +14,23 @@ use eframe::egui;
 use ::windows::Win32::Foundation::{CloseHandle, HANDLE};
 
 mod activation;
+
 mod fallback;
+
 #[cfg(not(windows))]
 mod lock;
+
 #[cfg(target_os = "macos")]
 mod macos_lock;
+
 #[cfg(target_os = "macos")]
 mod macos_open_files;
+
 mod protocol;
+
 #[cfg(all(not(windows), not(target_os = "macos")))]
 mod unix;
+
 #[cfg(windows)]
 mod windows;
 

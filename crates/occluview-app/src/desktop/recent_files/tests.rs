@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use super::{RecentFiles, RecentFilesDecode, NATIVE_V2_HEADER};
+use super::{path_display_name, RecentFiles, RecentFilesDecode, NATIVE_V2_HEADER};
 
 fn entry_paths(recent: &RecentFiles) -> Vec<Vec<PathBuf>> {
     recent
@@ -423,4 +423,22 @@ fn serialized_round_trip_preserves_tab_in_path() {
 
     let restored = deserialize_supported(2, &serialized);
     assert_eq!(entry_paths(&restored), entry_paths(&recent));
+}
+
+#[test]
+fn path_display_name_returns_last_component_or_none() {
+    assert_eq!(
+        path_display_name(Path::new(r"C:\cases\upper scan.stl")),
+        Some("upper scan.stl".to_owned())
+    );
+    assert_eq!(
+        path_display_name(Path::new("/home/clinic/upper.ply")),
+        Some("upper.ply".to_owned())
+    );
+    assert_eq!(
+        path_display_name(Path::new("folder\\")),
+        Some("folder".to_owned())
+    );
+    assert_eq!(path_display_name(Path::new("/")), None);
+    assert_eq!(path_display_name(Path::new("")), None);
 }
