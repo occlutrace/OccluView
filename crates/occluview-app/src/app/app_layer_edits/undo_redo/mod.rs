@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use occluview_core::{Scene, SceneMesh};
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use crate::app::state_document::DocumentState;
 use crate::app::SceneContext;
 use crate::edit_mode::{EditModeController, StructuralHistoryStep};
-use crate::i18n::message_id;
+use crate::i18n::{message_id, MessageId};
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 use crate::layers_overlay;
 
@@ -24,13 +24,7 @@ pub(in crate::app) fn apply_last_mesh_edit_undo_with_status(
     let Some(layer_id) = app.document.edit_mode.undo_layer_id() else {
         return LayerContextApply::default();
     };
-    let Some(index) = scene
-        .meshes()
-        .iter()
-        .position(|entry| entry.id() == layer_id)
-    else {
-        app.scene_ui.status_message =
-            Some(app.ui.locale.tr(message_id!("undo-nothing")));
+    let Some(index) = history_layer_index(app, scene, layer_id, message_id!("undo-nothing")) else {
         return LayerContextApply::default();
     };
     apply_layer_undo_with_status(
@@ -54,27 +48,21 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
     let Some(layer_id) = app.document.edit_mode.redo_layer_id() else {
         return LayerContextApply::default();
     };
-    let Some(index) = scene
-        .meshes()
-        .iter()
-        .position(|entry| entry.id() == layer_id)
-    else {
-        app.scene_ui.status_message =
-            Some(app.ui.locale.tr(message_id!("redo-nothing")));
+    let Some(index) = history_layer_index(app, scene, layer_id, message_id!("redo-nothing")) else {
         return LayerContextApply::default();
     };
     let Some(current) = scene.meshes().get(index).cloned() else {
         return LayerContextApply::default();
     };
     let layer_label = layers_overlay::layer_label(paths, &current, index, &app.ui.locale);
+    let redid_status = app.ui.locale.tr_with(
+        message_id!("redo-redid"),
+        &[("layer", &layer_label)],
+    );
 
     match app.document.edit_mode.redo_last_scene_edit(scene, layer_id) {
         StructuralHistoryStep::Restored(restored_scene) => {
-            let status = app.ui.locale.tr_with(
-                message_id!("redo-redid"),
-                &[("layer", &layer_label)],
-            );
-            return install_restored_scene(app, scene, restored_scene, status);
+            return install_restored_scene(app, scene, restored_scene, redid_status);
         }
         StructuralHistoryStep::SceneChanged => {
             app.scene_ui.status_message = Some(app.ui.locale.tr_with(
@@ -92,11 +80,21 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
         return LayerContextApply::default();
     }
     app.document.mark_mesh_edits_unsaved(layer_id);
-    app.scene_ui.status_message = Some(app.ui.locale.tr_with(
-        message_id!("redo-redid"),
-        &[("layer", &layer_label)],
-    ));
+    app.scene_ui.status_message = Some(redid_status);
     structural_apply()
+}
+
+fn history_layer_index(
+    app: &mut SceneContext<'_>,
+    scene: &Scene,
+    layer_id: SceneMeshId,
+    missing: MessageId,
+) -> Option<usize> {
+    let Some(index) = scene.meshes().iter().position(|entry| entry.id() == layer_id) else {
+        app.scene_ui.status_message = Some(app.ui.locale.tr(missing));
+        return None;
+    };
+    Some(index)
 }
 
 fn mark_restored_scene_unsaved(document: &mut DocumentState, current: &Scene, restored: &Scene) {
@@ -145,9 +143,16 @@ pub(super) fn apply_layer_undo_with_status(
     paths: &[PathBuf],
     request: LayerContextRequest,
 ) -> LayerContextApply {
+    if request.action != LayerContextAction::UndoLastMeshEdit {
+        return LayerContextApply::default();
+    }
     let Some((_, layer_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
         return LayerContextApply::default();
     };
+    let undid_status = app.ui.locale.tr_with(
+        message_id!("undo-undid"),
+        &[("layer", &layer_label)],
+    );
     // Structural undo refuses when the scene changed since the snapshot.
     match app
         .document
@@ -155,11 +160,7 @@ pub(super) fn apply_layer_undo_with_status(
         .undo_last_scene_edit(scene, request.layer_id)
     {
         StructuralHistoryStep::Restored(restored) => {
-            let status = app.ui.locale.tr_with(
-                message_id!("undo-undid"),
-                &[("layer", &layer_label)],
-            );
-            return install_restored_scene(app, scene, restored, status);
+            return install_restored_scene(app, scene, restored, undid_status);
         }
         StructuralHistoryStep::SceneChanged => {
             app.scene_ui.status_message = Some(app.ui.locale.tr_with(
@@ -173,10 +174,7 @@ pub(super) fn apply_layer_undo_with_status(
     let apply = apply_layer_undo(scene, request, &mut app.document.edit_mode);
     if apply.scene_changed {
         app.document.mark_mesh_edits_unsaved(request.layer_id);
-        app.scene_ui.status_message = Some(app.ui.locale.tr_with(
-            message_id!("undo-undid"),
-            &[("layer", &layer_label)],
-        ));
+        app.scene_ui.status_message = Some(undid_status);
     }
     apply
 }

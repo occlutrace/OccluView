@@ -99,6 +99,28 @@ fn visible_selection_batch_refuses_whole_selection_without_touching_other_layers
 }
 
 #[test]
+fn visible_selection_batch_refuses_deleting_every_layer() {
+    let Some(mut scene) = scene_with_two_triangles() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let before = batch_scene_signature(&scene);
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    assert!(edit_mode.begin_face_selection(&scene.meshes()[0].clone(), &scene));
+    assert!(edit_mode.select_all_faces());
+    let Some(apply) = apply_batch(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::DeleteSelectedFaces,
+    ) else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(!apply.scene_changed);
+    assert_eq!(batch_scene_signature(&scene), before);
+    assert_eq!(scene.meshes().len(), 1);
+    assert_eq!(edit_mode.undo_layer_id(), None);
+}
+
+#[test]
 fn visible_selection_batch_has_one_undo_for_all_layers() {
     let Some(mut scene) = batch_scene_with_two_layers() else {
         panic!("required test setup or expected result was missing");

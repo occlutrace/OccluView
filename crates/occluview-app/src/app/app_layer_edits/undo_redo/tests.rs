@@ -232,3 +232,40 @@ fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
     );
     assert!(context.document.unsaved_edit_layer_ids.contains(&layer_id));
 }
+
+#[test]
+fn apply_layer_undo_with_status_ignores_non_undo_requests() {
+    let Some(mesh) = two_triangle_mesh(Some("scan")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let Some(token) = context
+        .document
+        .edit_mode
+        .begin_scene_edit(&scene, layer_id, EditModeCommand::InvertNormals)
+    else {
+        panic!("the scene edit starts");
+    };
+    let _ = context
+        .document
+        .edit_mode
+        .finish_scene_edit_success(token, &scene);
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id,
+        action: LayerContextAction::InvertNormals,
+    };
+
+    let apply = apply_layer_undo_with_status(&mut context, &mut scene, &[], request);
+
+    assert!(!apply.scene_changed, "a non-undo request must not rewrite the scene");
+    assert_eq!(context.document.edit_mode.undo_layer_id(), Some(layer_id));
+    assert!(context.scene_ui.status_message.is_none());
+}
