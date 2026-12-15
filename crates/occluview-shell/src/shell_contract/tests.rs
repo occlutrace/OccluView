@@ -187,9 +187,12 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         owned.then_some(progid.as_str()),
         "the extension default names the ProgID only for an owned extension"
     );
-    if !owned {
-        assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
-    }
+    let dot_icon_key = format!("{dot_extension_key}\\DefaultIcon");
+    assert_eq!(registry_key(wix, &dot_icon_key).is_some(), owned);
+    assert_eq!(
+        registry_value(wix, &dot_icon_key, None).as_deref(),
+        owned.then_some("[INSTALLFOLDER]occluview-3d.ico")
+    );
     for (category, expected) in [
         (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
         (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
@@ -236,6 +239,30 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
         wix_variable(&wix, "PreviewHandlerCategory"),
         Some(PREVIEW_HANDLER_CATEGORY.to_owned())
     );
+    for extension in SUPPORTED_EXTENSIONS {
+        assert_supported_registry_entry(&wix, extension);
+    }
+
+    assert!(
+        OFFERED_ONLY_EXTENSIONS.is_empty(),
+        "every supported extension must be owned by the shell"
+    );
+    assert!(
+        registry_key(
+            &wix,
+            &format!("Software\\Classes\\Applications\\{APP_EXE_NAME}")
+        )
+        .is_some(),
+        "the Open with executable entry must name the shipped viewer"
+    );
+
+    assert_manual_registry_contract(&wix);
+}
+
+#[test]
+fn installer_ships_license_and_notice_files_and_schedules_upgrade_removal() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
     for (component, file) in [
         ("cmpLicenseFile", "filLicenseFile"),
         ("cmpNoticeFile", "filNoticeFile"),
@@ -262,25 +289,6 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
     assert!(versions.iter().any(|node| node.attribute("Property")
         == Some("WIX_DOWNGRADE_DETECTED")
         && node.attribute("OnlyDetect") == Some("yes")));
-
-    for extension in SUPPORTED_EXTENSIONS {
-        assert_supported_registry_entry(&wix, extension);
-    }
-
-    assert!(
-        OFFERED_ONLY_EXTENSIONS.is_empty(),
-        "every supported extension must be owned by the shell"
-    );
-    assert!(
-        registry_key(
-            &wix,
-            &format!("Software\\Classes\\Applications\\{APP_EXE_NAME}")
-        )
-        .is_some(),
-        "the Open with executable entry must name the shipped viewer"
-    );
-
-    assert_manual_registry_contract(&wix);
 }
 
 #[test]
