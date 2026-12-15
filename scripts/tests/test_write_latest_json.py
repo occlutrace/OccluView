@@ -56,6 +56,52 @@ class WriteLatestJsonTests(unittest.TestCase):
                 self.assertNotIn("Traceback", completed.stderr)
                 self.assertFalse(output.exists())
 
+    def test_invalid_manifest_arguments_are_rejected(self):
+        for version, tag, windows_sha256, expected in (
+            ("1.3", "v1.3.0", "0" * 64, "version must be X.Y.Z"),
+            ("1.3.0", "v1.4.0", "0" * 64, "tag must be v followed by version"),
+            (
+                "1.3.0",
+                "v1.3.0",
+                "0" * 63,
+                "windows_sha256 must be a lowercase hexadecimal SHA-256",
+            ),
+        ):
+            with self.subTest(
+                version=version, tag=tag, windows_sha256=windows_sha256
+            ):
+                directory = tempfile.TemporaryDirectory()
+                self.addCleanup(directory.cleanup)
+                root = Path(directory.name)
+                windows_signature = root / "OccluView-Windows-Setup.msi.minisig"
+                windows_signature.write_text("windows signature", encoding="utf-8")
+                linux_signature = root / "OccluView-Linux.deb.minisig"
+                linux_signature.write_text("linux signature", encoding="utf-8")
+                output = root / "dist" / "latest.json"
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        str(SCRIPT),
+                        version,
+                        tag,
+                        "OccluView-Windows-Setup.msi",
+                        windows_sha256,
+                        str(windows_signature),
+                        "OccluView-Linux.deb",
+                        "0" * 64,
+                        str(linux_signature),
+                        "--output",
+                        str(output),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(completed.returncode, 2)
+                self.assertIn(expected, completed.stderr)
+                self.assertNotIn("Traceback", completed.stderr)
+                self.assertFalse(output.exists())
+
     def test_unreadable_signature_file_is_rejected_without_traceback(self):
         for kind in ("missing", "directory", "non-utf8"):
             with self.subTest(kind=kind):
