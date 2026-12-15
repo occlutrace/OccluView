@@ -30,15 +30,15 @@ use super::whole_mesh::{
 use super::{resolve_layer, structural_apply, with_undoable_note, SelectedFaceEditContext};
 
 /// One requested layer action and the millimeter limit used by its status.
-pub(crate) struct SelectionActionOptions {
-    pub(crate) action: LayerContextAction,
+pub(in crate::app) struct SelectionActionOptions {
+    pub(in crate::app) action: LayerContextAction,
     /// Rim perimeter limit in millimeters shown in the Close Holes status.
-    pub(crate) close_holes_limit_mm: Option<f32>,
+    pub(in crate::app) close_holes_limit_mm: Option<f32>,
 }
 
 /// Status line for a batch outcome: the refusal, the per-layer Close Holes
 /// reports, or the count of changed and removed layers.
-pub(crate) fn selection_batch_status(
+pub(in crate::app) fn selection_batch_status(
     outcome: &SelectionBatchOutcome,
     scene: &Scene,
     paths: &[PathBuf],
