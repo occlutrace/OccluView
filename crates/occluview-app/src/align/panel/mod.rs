@@ -154,7 +154,7 @@ fn body(
     if *view.tab != AlignTab::Automatically {
         *view.excluding = false;
     }
-    // The Manually tab draws no arrows, so a pending point cannot be completed there.
+    // Only the Automatically tab places landmarks.
     *view.drop_pending = *view.tab != AlignTab::Automatically && view.tool.pending().is_some();
     ui.add_space(4.0);
 

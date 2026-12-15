@@ -169,3 +169,27 @@ fn both_scans_keep_a_painted_buffer_at_once() {
         "the two painted buffers collided"
     );
 }
+
+#[test]
+fn a_reused_pose_survives_the_next_eviction() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let mut cache = AlignGeometry::default();
+    let first = cache.world_positions(&entry);
+    for z in [1.0, 2.0, 3.0] {
+        entry.transform = Affine3A::from_translation(Vec3::new(0.0, 0.0, z));
+        cache.world_positions(&entry);
+    }
+    entry.transform = Affine3A::IDENTITY;
+    assert!(std::sync::Arc::ptr_eq(
+        &first,
+        &cache.world_positions(&entry)
+    ));
+
+    entry.transform = Affine3A::from_translation(Vec3::new(0.0, 0.0, 4.0));
+    cache.world_positions(&entry);
+    entry.transform = Affine3A::IDENTITY;
+    assert!(
+        std::sync::Arc::ptr_eq(&first, &cache.world_positions(&entry)),
+        "reusing a cached pose did not refresh its slot, so the next pose evicted it"
+    );
+}
