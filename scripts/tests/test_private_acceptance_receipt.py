@@ -10,6 +10,31 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / "write-private-acceptance-receipt.py"
 
 
+def pose_expectation():
+    return {
+        "type": "pose",
+        "transform_tolerance": {"rotation_deg": 5.0, "translation_mm": 5.0},
+        "maximum_control_landmark_error_mm": 1.0,
+        "quality": {
+            "minimum_overlap_smaller": 0.1,
+            "maximum_rms_mm": 1.0,
+            "maximum_p95_mm": 1.0,
+            "minimum_confidence": "weak",
+        },
+    }
+
+
+def pose_observed():
+    return {
+        "rotation_error_deg": 0.1,
+        "translation_error_mm": 0.1,
+        "maximum_control_landmark_error_mm": 0.1,
+        "overlap_smaller": 0.5,
+        "rms_mm": 0.1,
+        "p95_mm": 0.1,
+    }
+
+
 class PrivateAcceptanceReceiptTests(unittest.TestCase):
     def run_receipt(self, manifest_text, result_text=None, assets=None, extra_env=None, symlinks=None):
         directory = tempfile.TemporaryDirectory()
@@ -54,9 +79,9 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         self.assertNotIn("Traceback", completed.stderr)
         self.assertFalse(receipt.exists())
 
-    def run_valid_receipt(self, case_updates=None, candidate_updates=None, expectation=None,
+    def run_valid_receipt(self, candidate_updates=None, expectation=None,
                           observed_updates=None, manifest_schema_version=None,
-                          result_schema_version=None):
+                          result_schema_version=None, receipt_path=None):
         if expectation is None and manifest_schema_version is None:
             manifest_text = (
                 '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
@@ -115,7 +140,6 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "iterations": 3,
             "elapsed_ms": 4.0,
             **(observed_updates or {}),
-            **(case_updates or {}),
         }
         result = {
             "schema_version": 1 if result_schema_version is None else result_schema_version,
@@ -124,20 +148,23 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "corpus_sha256": corpus_digest.hexdigest(),
             "cases": [observed],
         }
+        extra_env = {
+            "PRIVATE_STARTED": "2026-01-01T00:00:00Z",
+            "PRIVATE_FINISHED": "2026-01-01T00:00:05Z",
+            "PRIVATE_REVISION": "0123456789abcdef0123456789abcdef01234567",
+            "PRIVATE_TREE": "clean " + "0123456789abcdef" * 4,
+            "PRIVATE_RUSTC": "rustc 1.98.0",
+            "PRIVATE_CARGO": "cargo 1.98.0",
+            "PRIVATE_PROFILE": "debug",
+            "PRIVATE_FEATURES": "",
+        }
+        if receipt_path is not None:
+            extra_env["PRIVATE_RECEIPT"] = str(receipt_path)
         return self.run_receipt(
             manifest_text,
             result_text=json.dumps(result),
             assets={"moving.stl": "a", "fixed.stl": "b"},
-            extra_env={
-                "PRIVATE_STARTED": "2026-01-01T00:00:00Z",
-                "PRIVATE_FINISHED": "2026-01-01T00:00:05Z",
-                "PRIVATE_REVISION": "0123456789abcdef0123456789abcdef01234567",
-                "PRIVATE_TREE": "clean " + "0123456789abcdef" * 4,
-                "PRIVATE_RUSTC": "rustc 1.98.0",
-                "PRIVATE_CARGO": "cargo 1.98.0",
-                "PRIVATE_PROFILE": "debug",
-                "PRIVATE_FEATURES": "",
-            },
+            extra_env=extra_env,
         )
 
     def test_malformed_manifest_is_reported(self):
@@ -194,6 +221,40 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
                     "private acceptance manifest has an unsafe asset path; no receipt was written",
                 )
 
+    def test_leading_current_directory_asset_path_is_rejected(self):
+        manifest_text = json.dumps({
+            "schema_version": 1,
+            "cases": [{
+                "id": "case_0123456789ab",
+                "moving": {"file": "./moving.stl", "scale_to_mm": 1.0},
+                "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+            }],
+        })
+        completed, receipt = self.run_receipt(manifest_text)
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance manifest has an unsafe asset path; no receipt was written",
+        )
+
+    def test_interior_current_directory_asset_path_is_rejected(self):
+        for asset in ("dir/./moving.stl", "dir//moving.stl"):
+            with self.subTest(asset=asset):
+                manifest_text = json.dumps({
+                    "schema_version": 1,
+                    "cases": [{
+                        "id": "case_0123456789ab",
+                        "moving": {"file": asset, "scale_to_mm": 1.0},
+                        "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+                    }],
+                })
+                completed, receipt = self.run_receipt(manifest_text)
+                self.assert_rejected(
+                    completed,
+                    receipt,
+                    "private acceptance manifest has an unsafe asset path; no receipt was written",
+                )
+
     @unittest.skipUnless(os.name == "posix", "symlinks require POSIX")
     def test_symlink_asset_is_rejected(self):
         manifest_text = json.dumps({
@@ -229,6 +290,27 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             manifest_text,
             assets={"fixed.stl": "b"},
             symlinks={"moving.stl": str(SCRIPT)},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance asset is unavailable or uses a symlink; no receipt was written",
+        )
+
+    @unittest.skipUnless(os.name == "posix", "symlinks require POSIX")
+    def test_symlink_directory_component_is_rejected(self):
+        manifest_text = json.dumps({
+            "schema_version": 1,
+            "cases": [{
+                "id": "case_0123456789ab",
+                "moving": {"file": "linked/moving.stl", "scale_to_mm": 1.0},
+                "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+            }],
+        })
+        completed, receipt = self.run_receipt(
+            manifest_text,
+            assets={"real/moving.stl": "a", "fixed.stl": "b"},
+            symlinks={"linked": "real"},
         )
         self.assert_rejected(
             completed,
@@ -291,7 +373,7 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         )
 
     def test_non_finite_counter_is_rejected(self):
-        completed, receipt = self.run_valid_receipt(case_updates={"examined_poses": float("nan")})
+        completed, receipt = self.run_valid_receipt(observed_updates={"examined_poses": float("nan")})
         self.assert_rejected(
             completed,
             receipt,
@@ -315,7 +397,7 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             )
 
     def test_numeric_result_that_overflows_a_float_is_rejected(self):
-        completed, receipt = self.run_valid_receipt(case_updates={"rms_mm": 10**400})
+        completed, receipt = self.run_valid_receipt(observed_updates={"rms_mm": 10**400})
         self.assert_rejected(
             completed,
             receipt,
@@ -323,36 +405,19 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         )
 
     def test_malformed_pose_expectation_is_rejected_cleanly(self):
-        pose_expectation = {
-            "type": "pose",
-            "transform_tolerance": {"rotation_deg": 5.0, "translation_mm": 5.0},
-            "maximum_control_landmark_error_mm": 1.0,
-            "quality": {
-                "minimum_overlap_smaller": 0.1,
-                "maximum_rms_mm": 1.0,
-                "maximum_p95_mm": 1.0,
-                "minimum_confidence": "weak",
-            },
-        }
-        observed = {
-            "rotation_error_deg": 0.1,
-            "translation_error_mm": 0.1,
-            "maximum_control_landmark_error_mm": 0.1,
-            "overlap_smaller": 0.5,
-            "rms_mm": 0.1,
-            "p95_mm": 0.1,
-        }
+        base = pose_expectation()
+        observed = pose_observed()
         malformed = {
             "non_object_expectation": "pose",
-            "string_transform_tolerance": {**pose_expectation, "transform_tolerance": "strict"},
-            "string_quality": {**pose_expectation, "quality": "strict"},
+            "string_transform_tolerance": {**base, "transform_tolerance": "strict"},
+            "string_quality": {**base, "quality": "strict"},
             "string_rotation_deg": {
-                **pose_expectation,
+                **base,
                 "transform_tolerance": {"rotation_deg": "5", "translation_mm": 5.0},
             },
             "list_minimum_confidence": {
-                **pose_expectation,
-                "quality": {**pose_expectation["quality"], "minimum_confidence": ["weak"]},
+                **base,
+                "quality": {**base["quality"], "minimum_confidence": ["weak"]},
             },
         }
         for name, expectation in malformed.items():
@@ -366,6 +431,118 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
                     receipt,
                     "private acceptance manifest schema is invalid; no receipt was written",
                 )
+
+    def test_invalid_minimum_confidence_is_rejected_as_an_invalid_manifest(self):
+        base = pose_expectation()
+        observed = pose_observed()
+        unknown = {
+            **base,
+            "quality": {**base["quality"], "minimum_confidence": "strongest"},
+        }
+        missing = {
+            **base,
+            "quality": {
+                key: value
+                for key, value in base["quality"].items()
+                if key != "minimum_confidence"
+            },
+        }
+        for name, expectation in (("unknown", unknown), ("missing", missing)):
+            with self.subTest(expectation=name):
+                completed, receipt = self.run_valid_receipt(
+                    expectation=expectation,
+                    observed_updates=observed,
+                )
+                self.assert_rejected(
+                    completed,
+                    receipt,
+                    "private acceptance manifest schema is invalid; no receipt was written",
+                )
+
+    def test_pose_result_within_all_bounds_writes_a_receipt(self):
+        completed, receipt = self.run_valid_receipt(
+            expectation=pose_expectation(),
+            observed_updates=pose_observed(),
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertTrue(receipt.exists())
+        self.assertEqual(
+            json.loads(receipt.read_text(encoding="utf-8"))["verdict"],
+            "passed",
+        )
+
+    def test_pose_result_over_p95_bound_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(
+            expectation=pose_expectation(),
+            observed_updates={**pose_observed(), "p95_mm": 1.1},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance pose result no longer satisfies its manifest; no receipt was written",
+        )
+
+    def test_manifest_cannot_require_a_result_only_reason(self):
+        completed, receipt = self.run_valid_receipt(
+            expectation={
+                "type": "not_verified",
+                "maximum_confidence": "probable",
+                "required_reason": "budget_exhausted",
+            },
+            candidate_updates={"reasons": ["budget_exhausted"]},
+            observed_updates={"reasons": ["budget_exhausted"]},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance manifest schema is invalid; no receipt was written",
+        )
+
+    def test_not_verified_verified_candidate_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(
+            candidate_updates={"confidence": "verified"},
+            observed_updates={"confidence": "verified"},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance rejection result does not meet the all-candidate confidence cap; no receipt was written",
+        )
+
+    def test_not_verified_missing_required_reason_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(
+            expectation={
+                "type": "not_verified",
+                "maximum_confidence": "probable",
+                "required_reason": "insufficient_support",
+            }
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance rejection reason is missing; no receipt was written",
+        )
+
+    @unittest.skipUnless(os.name == "posix", "symlinks require POSIX")
+    def test_existing_receipt_path_is_not_overwritten(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        regular_receipt = root / "existing.json"
+        regular_receipt.write_bytes(b"existing receipt")
+        symlink_receipt = root / "linked.json"
+        os.symlink(str(root / "sentinel.json"), symlink_receipt)
+        for receipt_path in (regular_receipt, symlink_receipt):
+            with self.subTest(receipt=receipt_path.name):
+                completed, _ = self.run_valid_receipt(receipt_path=receipt_path)
+                self.assertEqual(completed.returncode, 1)
+                self.assertIn(
+                    "private acceptance receipt path already exists; no receipt was written",
+                    completed.stderr,
+                )
+                self.assertNotIn("Traceback", completed.stderr)
+                self.assertEqual(regular_receipt.read_bytes(), b"existing receipt")
+                self.assertFalse((root / "sentinel.json").exists())
 
 
 if __name__ == "__main__":

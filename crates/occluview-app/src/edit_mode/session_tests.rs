@@ -192,7 +192,7 @@ fn cancel_edit_session_reverts_structural_edit_and_clears_history() {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(
-        controller.finish_layer_edit_success(token),
+        controller.finish_scene_edit_success(token, &scene),
         BusyFinish::Applied
     );
     scene.add(SceneMesh::new(Mesh::empty()));

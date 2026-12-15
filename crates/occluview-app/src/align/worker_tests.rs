@@ -1,7 +1,7 @@
 //! Tests for the background align worker. A `#[path]` child of `worker.rs`, so
 //! the tests reach its private items.
-#![allow(clippy::expect_used)]
-#![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
+#![expect(clippy::expect_used, reason = "Fixtures and assertions call expect on fixed inputs.")]
+#![expect(clippy::cast_precision_loss, reason = "Fixture grid indices stay far below 2^24.")]
 
 use eframe::egui;
 use occluview_align::{deviation_colors, Orientation, RampMode, RampSettings};
@@ -122,7 +122,6 @@ fn fixed_sheet() -> (Vec<f32>, Vec<u32>) {
 fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
-    let mut indices = Vec::new();
     for row in 0..=STEPS {
         for column in 0..=STEPS {
             let across = column as f32 / STEPS as f32;
@@ -130,15 +129,21 @@ fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
             positions.extend_from_slice(&[across * 10.0, along * 10.0, across * offset_mm]);
         }
     }
-    let width = u32::try_from(STEPS + 1).unwrap_or(1);
-    for row in 0..u32::try_from(STEPS).unwrap_or(0) {
-        for column in 0..u32::try_from(STEPS).unwrap_or(0) {
+    let indices = grid_indices(STEPS);
+    (positions, indices)
+}
+
+fn grid_indices(steps: usize) -> Vec<u32> {
+    let mut indices = Vec::new();
+    let width = u32::try_from(steps + 1).unwrap_or(1);
+    for row in 0..u32::try_from(steps).unwrap_or(0) {
+        for column in 0..u32::try_from(steps).unwrap_or(0) {
             let corner = row * width + column;
             indices.extend_from_slice(&[corner, corner + 1, corner + width]);
             indices.extend_from_slice(&[corner + 1, corner + width + 1, corner + width]);
         }
     }
-    (positions, indices)
+    indices
 }
 
 /// End to end at a 0.30 mm standoff: a transition the legend agrees with.
@@ -150,7 +155,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         SurfaceIndex,
     };
 
-    const STEPS: usize = 64;
+    const LEGEND_STEPS: usize = 64;
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let index = SurfaceIndex::build(Soup {
         positions: &fixed_positions,
@@ -225,9 +230,9 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
     );
 
     for (color, value) in colors.iter().zip(&map.signed_mm) {
-        let (_, legend) = (0..STEPS)
+        let (_, legend) = (0..LEGEND_STEPS)
             .map(|step| {
-                let at = legend_value_mm(step, STEPS, ramp.mode, ramp.scale_mm);
+                let at = legend_value_mm(step, LEGEND_STEPS, ramp.mode, ramp.scale_mm);
                 (
                     (at - f64::from(*value)).abs(),
                     occluview_align::ramp_color(at, &ramp),
@@ -364,34 +369,15 @@ fn measure_job(generation: u64) -> super::AlignJob {
     }
 }
 
-/// A bumpy surface that constrains all six rigid modes, used as both scans.
-fn observable_measure_job(generation: u64) -> super::AlignJob {
+/// A measurement job that uses the same scan as both the moving and fixed surface.
+fn identical_scan_measure_job(
+    generation: u64,
+    positions: Vec<f32>,
+    indices: Vec<u32>,
+    measure_key: MeasureKey,
+) -> super::AlignJob {
     use std::sync::Arc;
 
-    const STEPS: usize = 20;
-    let mut positions = Vec::new();
-    let mut indices = Vec::new();
-    for row in 0..=STEPS {
-        for column in 0..=STEPS {
-            let x = column as f32 / STEPS as f32 * 10.0;
-            let y = row as f32 / STEPS as f32 * 10.0;
-            let z = 0.35 * (x * 0.8).sin() + 0.25 * (y * 1.1).cos();
-            positions.extend_from_slice(&[x, y, z]);
-        }
-    }
-    let width = u32::try_from(STEPS + 1).unwrap_or(1);
-    for row in 0..u32::try_from(STEPS).unwrap_or(0) {
-        for column in 0..u32::try_from(STEPS).unwrap_or(0) {
-            let corner = row * width + column;
-            indices.extend_from_slice(&[corner, corner + 1, corner + width]);
-            indices.extend_from_slice(&[corner + 1, corner + width + 1, corner + width]);
-        }
-    }
-    let fixed_key = SurfaceKey {
-        geometry: 11,
-        pose: 12,
-        markings: 0,
-    };
     super::AlignJob {
         generation,
         request_id: 0,
@@ -400,13 +386,7 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(indices.clone()),
         fixed_world_positions: Arc::new(positions),
         fixed_indices: Arc::new(indices),
-        measure_key: MeasureKey {
-            moving: (13, 14),
-            fixed: fixed_key,
-            mask: 0,
-            influence_radius_bits: 2.0_f64.to_bits(),
-            orientation: Orientation::Match,
-        },
+        measure_key,
         pose: occluview_align::Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
         pairs: Vec::new(),
@@ -417,6 +397,38 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
             ..AlignSettings::default()
         },
     }
+}
+
+/// A bumpy surface that constrains all six rigid modes, used as both scans.
+fn observable_measure_job(generation: u64) -> super::AlignJob {
+    const STEPS: usize = 20;
+    let mut positions = Vec::new();
+    for row in 0..=STEPS {
+        for column in 0..=STEPS {
+            let x = column as f32 / STEPS as f32 * 10.0;
+            let y = row as f32 / STEPS as f32 * 10.0;
+            let z = 0.35 * (x * 0.8).sin() + 0.25 * (y * 1.1).cos();
+            positions.extend_from_slice(&[x, y, z]);
+        }
+    }
+    let indices = grid_indices(STEPS);
+    let fixed_key = SurfaceKey {
+        geometry: 11,
+        pose: 12,
+        markings: 0,
+    };
+    identical_scan_measure_job(
+        generation,
+        positions,
+        indices,
+        MeasureKey {
+            moving: (13, 14),
+            fixed: fixed_key,
+            mask: 0,
+            influence_radius_bits: 2.0_f64.to_bits(),
+            orientation: Orientation::Match,
+        },
+    )
 }
 
 /// Enough vertices for a summary but rank deficient, so the measurement is rejected.
@@ -724,7 +736,7 @@ fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> 
     positions
 }
 
-#[expect(clippy::cast_possible_truncation)] // Indices are bounded by the fixture grid.
+#[expect(clippy::cast_possible_truncation, reason = "Indices are bounded by the fixture grid.")]
 fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     let mut indices = Vec::new();
     for ring in 0..along - 1 {
@@ -754,37 +766,24 @@ fn a_weakly_observable_surface_still_produces_its_map() {
         pose: 32,
         markings: 0,
     };
-    let job = super::AlignJob {
-        generation: 0,
-        request_id: 0,
-        kind: super::AlignJobKind::Measure,
-        moving_positions: std::sync::Arc::new(positions.clone()),
-        moving_indices: std::sync::Arc::new(indices.clone()),
-        fixed_world_positions: std::sync::Arc::new(positions),
-        fixed_indices: std::sync::Arc::new(indices),
-        measure_key: MeasureKey {
+    let job = identical_scan_measure_job(
+        0,
+        positions,
+        indices,
+        MeasureKey {
             moving: (33, 34),
             fixed: fixed_key,
             mask: 0,
             influence_radius_bits: 2.0_f64.to_bits(),
             orientation: Orientation::Match,
         },
-        pose: occluview_align::Rigid::default(),
-        authored_pose: glam::Affine3A::IDENTITY,
-        pairs: Vec::new(),
-        mask: None,
-        fixed_mask: None,
-        settings: AlignSettings {
-            influence_radius_mm: 2.0,
-            ..AlignSettings::default()
-        },
-    };
+    );
 
     let outcome = super::run_job(&job, &cancel, &mut cache);
 
     match outcome {
         super::AlignOutcome::Measured { seen, stats, .. } => {
-            assert!(seen.is_some());
+            assert!(seen.is_some_and(|seen| seen.has_blind_direction()));
             assert!(stats.summary.is_some());
         }
         _ => panic!(

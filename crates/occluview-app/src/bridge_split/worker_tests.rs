@@ -1,4 +1,5 @@
 use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
 use std::time::Duration;
 
 use occluview_mesh_edit::BridgeSplitError;
@@ -124,7 +125,7 @@ fn dropping_worker_does_not_wait_for_active_compute() {
 
     let (drop_started_tx, drop_started_rx) = mpsc::channel::<()>();
     let (drop_done_tx, drop_done_rx) = mpsc::channel::<()>();
-    let dropper = std::thread::spawn(move || {
+    let dropper = thread::spawn(move || {
         let _ = drop_started_tx.send(());
         drop(worker);
         let _ = drop_done_tx.send(());

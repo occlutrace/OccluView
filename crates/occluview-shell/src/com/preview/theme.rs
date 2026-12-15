@@ -115,4 +115,21 @@ mod tests {
             PreviewTheme::Dark
         );
     }
+
+    #[test]
+    fn background_and_canvas_colors_describe_the_same_pane_color() {
+        for theme in [PreviewTheme::Light, PreviewTheme::Dark] {
+            let background = theme.background_srgb();
+            let canvas = theme.canvas_rgba();
+            assert_eq!(background[3], 1.0);
+            assert_eq!(canvas[3], 255);
+            for channel in 0..3 {
+                let expected = (background[channel] * 255.0).round();
+                assert!(
+                    (f64::from(canvas[channel]) - expected).abs() <= 0.5,
+                    "{theme:?} channel {channel} differs between the clear color and the canvas"
+                );
+            }
+        }
+    }
 }

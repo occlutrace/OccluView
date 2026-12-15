@@ -8,6 +8,7 @@ use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
 use crate::app::workspace::id::{PaneId, SceneKey};
+use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 
 mod history;
@@ -51,4 +52,20 @@ fn move_to_new_scene(
     )
     .unwrap();
     destination
+}
+
+fn scene(app: &OccluViewApp, key: SceneKey) -> &SceneSession {
+    app.workspace
+        .scenes
+        .iter()
+        .find(|scene| scene.key == key)
+        .unwrap()
+}
+
+fn scene_mut(app: &mut OccluViewApp, key: SceneKey) -> &mut SceneSession {
+    app.workspace
+        .scenes
+        .iter_mut()
+        .find(|scene| scene.key == key)
+        .unwrap()
 }

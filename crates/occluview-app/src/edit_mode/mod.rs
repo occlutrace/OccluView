@@ -54,7 +54,7 @@ use gesture::SelectGesture;
 use state::EditModeState;
 pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 #[cfg(test)]
-pub(crate) use state::LayerKey;
+pub(in crate::edit_mode) use state::LayerKey;
 pub(in crate::edit_mode) use undo::checkpoint_bytes;
 pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
 

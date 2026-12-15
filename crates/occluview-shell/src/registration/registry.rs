@@ -26,6 +26,7 @@ impl Drop for RegistryKey {
 const ERROR_SUCCESS: u32 = 0;
 const ERROR_FILE_NOT_FOUND: u32 = 2;
 const ERROR_PATH_NOT_FOUND: u32 = 3;
+const MAX_STRING_VALUE_BYTES: u32 = 128 * 1024;
 
 pub(super) fn create_key(subkey: &HSTRING) -> windows::core::Result<RegistryKey> {
     create_key_at(HKEY_CLASSES_ROOT, subkey)
@@ -226,6 +227,9 @@ fn query_string_value(
         return Err(r.into());
     }
     if value_type != REG_SZ || byte_len == 0 {
+        return Ok(None);
+    }
+    if byte_len > MAX_STRING_VALUE_BYTES {
         return Ok(None);
     }
 

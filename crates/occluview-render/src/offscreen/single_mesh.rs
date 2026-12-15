@@ -1,8 +1,10 @@
 use occluview_core::{Mesh, MeshKind};
 
 use super::{
-    readback::padded_bytes_per_row,
-    targets::{extent, make_color_target, make_depth_target, RenderTargets},
+    readback::encode_color_readback,
+    targets::{
+        begin_clear_color_depth_pass, extent, make_color_target, make_depth_target, RenderTargets,
+    },
     ClippedMeshRequest, CutMeshRequest, Offscreen, RenderDeadline, ThumbnailSpec,
 };
 use crate::camera::GpuCamera;
@@ -58,29 +60,12 @@ impl Offscreen {
             spec.background,
         );
 
-        let padded = padded_bytes_per_row(size);
-        let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview offscreen readback"),
-            size: u64::from(padded) * u64::from(size),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &color_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(size),
-                },
-            },
+        let (output_buffer, padded) = encode_color_readback(
+            device,
+            &mut encoder,
+            &color_texture,
             extent(size),
+            "occluview offscreen readback",
         );
         queue.submit(std::iter::once(encoder.finish()));
 
@@ -126,37 +111,13 @@ impl Offscreen {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("occluview clipped encoder"),
         });
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("occluview clipped pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &color_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: spec.background[0],
-                        g: spec.background[1],
-                        b: spec.background[2],
-                        a: spec.background[3],
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut rpass = begin_clear_color_depth_pass(
+            &mut encoder,
+            &color_view,
+            &depth_view,
+            spec.background,
+            "occluview clipped pass",
+        );
         self.renderer.draw(
             &mut rpass,
             &camera_bg,
@@ -168,29 +129,12 @@ impl Offscreen {
         );
         drop(rpass);
 
-        let padded = padded_bytes_per_row(size);
-        let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview clipped readback"),
-            size: u64::from(padded) * u64::from(size),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &color_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(size),
-                },
-            },
+        let (output_buffer, padded) = encode_color_readback(
+            device,
+            &mut encoder,
+            &color_texture,
             extent(size),
+            "occluview clipped readback",
         );
         queue.submit(std::iter::once(encoder.finish()));
 
@@ -265,132 +209,31 @@ impl Offscreen {
             label: Some("occluview cut encoder"),
         });
 
+        let targets = RenderTargets {
+            color: &color_view,
+            depth: &depth_view,
+        };
         let solid_cap = cut.plane.enabled != 0 && !cut.show_hollow;
         if solid_cap {
-            for (index, pipeline) in [
-                &self.renderer.stencil_back_faces_pipeline,
-                &self.renderer.stencil_front_faces_pipeline,
-            ]
-            .iter()
-            .enumerate()
-            {
-                let color_load = if index == 0 {
-                    wgpu::LoadOp::Clear(wgpu::Color {
-                        r: spec.background[0],
-                        g: spec.background[1],
-                        b: spec.background[2],
-                        a: spec.background[3],
-                    })
-                } else {
-                    wgpu::LoadOp::Load
-                };
-                let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("occluview stencil pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &color_view,
-                        resolve_target: None,
-                        depth_slice: None,
-                        ops: wgpu::Operations {
-                            load: color_load,
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                        view: &depth_view,
-                        depth_ops: Some(wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(1.0),
-                            store: wgpu::StoreOp::Store,
-                        }),
-                        stencil_ops: Some(wgpu::Operations {
-                            // Pass 2 consumes pass 1's mask; clearing here would zero the cap test.
-                            load: if index == 0 {
-                                wgpu::LoadOp::Clear(0)
-                            } else {
-                                wgpu::LoadOp::Load
-                            },
-                            store: wgpu::StoreOp::Store,
-                        }),
-                    }),
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-                rpass.set_pipeline(pipeline);
-                rpass.set_bind_group(0, &camera_bg, &[]);
-                rpass.set_bind_group(1, &self.mesh_bind_group, &[]);
-                rpass.set_bind_group(2, &self.texture_bind_group, &[]);
-                rpass.set_bind_group(3, &clip_bg, &[]);
-                gpu_mesh.draw(&mut rpass, mesh.kind());
-                drop(rpass);
-            }
-
-            let (cap_verts, cap_indices) = cap_quad(
-                &cut.plane,
-                mesh.bbox_uncached().center().to_array(),
+            self.encode_cut_stencil_mask(
+                &mut encoder,
+                &targets,
+                &camera_bg,
+                &clip_bg,
+                &gpu_mesh,
+                mesh.kind(),
+                spec.background,
+            );
+            self.encode_cut_cap(
+                device,
+                queue,
+                &mut encoder,
+                &targets,
+                &camera_bg,
+                mesh,
+                cut,
                 half_extent,
             );
-            let cap_vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("occluview cap vertex buffer"),
-                size: (cap_verts.len() * 12) as u64,
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            queue.write_buffer(&cap_vertex_buffer, 0, bytemuck::cast_slice(&cap_verts));
-            let cap_index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("occluview cap index buffer"),
-                size: (cap_indices.len() * 4) as u64,
-                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            queue.write_buffer(&cap_index_buffer, 0, bytemuck::cast_slice(&cap_indices));
-            let cap_color_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("occluview cap color uniform"),
-                size: 16,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            queue.write_buffer(&cap_color_buffer, 0, bytemuck::cast_slice(&cut.cap_color));
-            let cap_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("occluview cap bind group"),
-                layout: &self.renderer.cap_uniform_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: cap_color_buffer.as_entire_binding(),
-                }],
-            });
-            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("occluview cap pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &color_view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &depth_view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    }),
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            rpass.set_pipeline(&self.renderer.cap_pipeline);
-            rpass.set_bind_group(0, &camera_bg, &[]);
-            rpass.set_bind_group(1, &cap_bg, &[]);
-            rpass.set_vertex_buffer(0, cap_vertex_buffer.slice(..));
-            rpass.set_index_buffer(cap_index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            rpass.draw_indexed(0..cap_indices.len() as u32, 0, 0..1);
-            drop(rpass);
         }
 
         {
@@ -450,33 +293,166 @@ impl Offscreen {
             );
         }
 
-        let padded = padded_bytes_per_row(size);
-        let output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("occluview cut readback"),
-            size: u64::from(padded) * u64::from(size),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &color_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(size),
-                },
-            },
+        let (output_buffer, padded) = encode_color_readback(
+            device,
+            &mut encoder,
+            &color_texture,
             extent(size),
+            "occluview cut readback",
         );
         queue.submit(std::iter::once(encoder.finish()));
 
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn encode_cut_stencil_mask(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        targets: &RenderTargets<'_>,
+        camera_bg: &wgpu::BindGroup,
+        clip_bg: &wgpu::BindGroup,
+        gpu_mesh: &GpuMesh,
+        kind: MeshKind,
+        background: [f64; 4],
+    ) {
+        for (index, pipeline) in [
+            &self.renderer.stencil_back_faces_pipeline,
+            &self.renderer.stencil_front_faces_pipeline,
+        ]
+        .iter()
+        .enumerate()
+        {
+            let color_load = if index == 0 {
+                wgpu::LoadOp::Clear(wgpu::Color {
+                    r: background[0],
+                    g: background[1],
+                    b: background[2],
+                    a: background[3],
+                })
+            } else {
+                wgpu::LoadOp::Load
+            };
+            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("occluview stencil pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: targets.color,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: color_load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: targets.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: Some(wgpu::Operations {
+                        // Pass 2 consumes pass 1's mask; clearing here would zero the cap test.
+                        load: if index == 0 {
+                            wgpu::LoadOp::Clear(0)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
+                        store: wgpu::StoreOp::Store,
+                    }),
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            rpass.set_pipeline(pipeline);
+            rpass.set_bind_group(0, camera_bg, &[]);
+            rpass.set_bind_group(1, &self.mesh_bind_group, &[]);
+            rpass.set_bind_group(2, &self.texture_bind_group, &[]);
+            rpass.set_bind_group(3, clip_bg, &[]);
+            gpu_mesh.draw(&mut rpass, kind);
+            drop(rpass);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn encode_cut_cap(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        targets: &RenderTargets<'_>,
+        camera_bg: &wgpu::BindGroup,
+        mesh: &Mesh,
+        cut: &CutViewSpec,
+        half_extent: f32,
+    ) {
+        let (cap_verts, cap_indices) = cap_quad(
+            &cut.plane,
+            mesh.bbox_uncached().center().to_array(),
+            half_extent,
+        );
+        let cap_vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("occluview cap vertex buffer"),
+            size: (cap_verts.len() * 12) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&cap_vertex_buffer, 0, bytemuck::cast_slice(&cap_verts));
+        let cap_index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("occluview cap index buffer"),
+            size: (cap_indices.len() * 4) as u64,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&cap_index_buffer, 0, bytemuck::cast_slice(&cap_indices));
+        let cap_color_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("occluview cap color uniform"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&cap_color_buffer, 0, bytemuck::cast_slice(&cut.cap_color));
+        let cap_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("occluview cap bind group"),
+            layout: &self.renderer.cap_uniform_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: cap_color_buffer.as_entire_binding(),
+            }],
+        });
+        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("occluview cap pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: targets.color,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: targets.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        rpass.set_pipeline(&self.renderer.cap_pipeline);
+        rpass.set_bind_group(0, camera_bg, &[]);
+        rpass.set_bind_group(1, &cap_bg, &[]);
+        rpass.set_vertex_buffer(0, cap_vertex_buffer.slice(..));
+        rpass.set_index_buffer(cap_index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        rpass.draw_indexed(0..cap_indices.len() as u32, 0, 0..1);
+        drop(rpass);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -491,37 +467,13 @@ impl Offscreen {
         kind: MeshKind,
         background: [f64; 4],
     ) {
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("occluview offscreen pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: targets.color,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: background[0],
-                        g: background[1],
-                        b: background[2],
-                        a: background[3],
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: targets.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut rpass = begin_clear_color_depth_pass(
+            encoder,
+            targets.color,
+            targets.depth,
+            background,
+            "occluview offscreen pass",
+        );
         self.renderer.draw(
             &mut rpass,
             camera_bg,

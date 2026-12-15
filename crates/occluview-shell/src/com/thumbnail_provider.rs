@@ -12,14 +12,14 @@ use std::time::Instant;
 use windows::core::{implement, Interface, Ref, BOOL, GUID, IUnknown, PCWSTR};
 use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
 use windows::Win32::Graphics::Gdi::HBITMAP;
-use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
+use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl, IStream};
 use windows::Win32::UI::Shell::PropertiesSystem::{
     IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithStream,
     IInitializeWithStream_Impl,
 };
 use windows::Win32::UI::Shell::{
     IInitializeWithItem, IInitializeWithItem_Impl, IShellItem, IThumbnailProvider,
-    IThumbnailProvider_Impl, SIGDN_FILESYSPATH, WTSAT_ARGB, WTS_ALPHATYPE,
+    IThumbnailProvider_Impl, WTSAT_ARGB, WTS_ALPHATYPE,
 };
 
 use occluview_render::ThumbnailSpec;
@@ -221,7 +221,7 @@ impl ThumbnailProvider {
             }
         };
 
-        // A stream Release can reenter Initialize/Unload, so fence again.
+        // A stream Release can reenter Initialize, so fence again.
         if !self.source.borrow().is_current(activation) {
             return ThumbnailAttempt::TransientFailure;
         }
@@ -434,16 +434,12 @@ impl IInitializeWithItem_Impl for ThumbnailProvider_Impl {
             || {
                 let activation = self.this.source.borrow().token();
                 let item = psi.ok()?;
-                // SAFETY: `GetDisplayName` returns a CoTaskMem UTF-16 path; copy before freeing.
-                let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
-                let path = std::ffi::OsString::from_wide(unsafe { path_ptr.as_wide() });
-                // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
-                unsafe { CoTaskMemFree(Some(path_ptr.as_ptr().cast())) };
+                let path = super::shell_item_path(&item)?;
                 let still_current = self.this.source.borrow().is_current(activation);
                 if !still_current {
                     return Err(e_fail());
                 }
-                self.this.initialize_path(PathBuf::from(path));
+                self.this.initialize_path(path);
                 Ok(())
             },
         )
@@ -494,7 +490,53 @@ impl IClassFactory_Impl for ThumbnailProvider_Impl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::core::{ComObject, Interface};
+    use windows::core::{ComObject, Interface, PWSTR};
+    use windows::Win32::System::Com::IBindCtx;
+    use windows::Win32::System::SystemServices::SFGAO_FLAGS;
+    use windows::Win32::UI::Shell::{IShellItem_Impl, SIGDN};
+
+    use crate::com::e_notimpl;
+
+    #[implement(IShellItem, Agile = false)]
+    struct NullNameItem;
+
+    impl IShellItem_Impl for NullNameItem_Impl {
+        fn BindToHandler(
+            &self,
+            _pbc: Ref<'_, IBindCtx>,
+            _bhid: *const GUID,
+            _riid: *const GUID,
+            _ppv: *mut *mut std::ffi::c_void,
+        ) -> windows::core::Result<()> {
+            Err(e_notimpl())
+        }
+
+        fn GetParent(&self) -> windows::core::Result<IShellItem> {
+            Err(e_notimpl())
+        }
+
+        fn GetDisplayName(&self, _name: SIGDN) -> windows::core::Result<PWSTR> {
+            Ok(PWSTR(std::ptr::null_mut()))
+        }
+
+        fn GetAttributes(&self, _mask: SFGAO_FLAGS) -> windows::core::Result<SFGAO_FLAGS> {
+            Err(e_notimpl())
+        }
+
+        fn Compare(&self, _item: Ref<'_, IShellItem>, _hint: u32) -> windows::core::Result<i32> {
+            Err(e_notimpl())
+        }
+    }
+
+    #[test]
+    fn thumbnail_initialize_with_item_rejects_a_null_display_name() {
+        let provider = ComObject::new(ThumbnailProvider::new());
+        let initialize: IInitializeWithItem = provider.to_interface();
+        let item: IShellItem = NullNameItem.into();
+        // SAFETY: both interfaces stay live during the call.
+        assert!(unsafe { initialize.Initialize(&item, 0) }.is_err());
+        assert!(provider.source.borrow().path().is_none());
+    }
 
     #[test]
     fn thumbnail_initialize_with_file_rejects_a_null_path() {

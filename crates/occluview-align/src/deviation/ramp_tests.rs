@@ -351,3 +351,14 @@ fn a_non_finite_or_negative_scale_maps_nonzero_magnitudes_to_the_hot_stop() {
         assert_eq!(ramp_color(-0.001, &ramp), HOT_RGBA, "scale {scale_mm}");
     }
 }
+
+#[test]
+fn deviation_colors_keeps_one_color_per_signed_value_with_a_short_validity() {
+    let map = DeviationMap {
+        signed_mm: vec![0.05, 0.05],
+        validity: vec![Validity::Measured],
+    };
+    let colors = deviation_colors(&map, &RampSettings::default());
+    assert_eq!(colors.len(), 2);
+    assert_eq!(colors[1], NO_DATA_COLOR);
+}

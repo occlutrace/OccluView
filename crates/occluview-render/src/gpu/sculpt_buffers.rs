@@ -33,7 +33,7 @@ pub struct SculptTopologyDelta {
     pub appended_vertices: Vec<Vertex>,
     /// Moved vertices in the base range, strictly ascending by index.
     pub updated_vertices: Vec<SculptVertexUpdate>,
-    /// Index count the GPU buffer held before the delta.
+    /// Live index count before the delta.
     pub base_index_count: usize,
     /// Index count after the delta; a multiple of three.
     pub live_index_count: usize,
@@ -103,11 +103,12 @@ impl GpuMesh {
     ) -> Option<SculptDeltaLayout> {
         let base_vertex_count = usize::try_from(self.vertex_count).ok()?;
         let base_index_count = usize::try_from(self.live_index_count).ok()?;
+        let wireframe_tracked = self.wireframe_index_buffer.is_some() && self.wireframe_index_count > 0;
         if delta.base_vertex_count != base_vertex_count
             || delta.base_index_count != base_index_count
             || !delta.live_index_count.is_multiple_of(3)
             || !delta.base_index_count.is_multiple_of(3)
-            || (draw_wireframe && self.wireframe_index_buffer.is_none())
+            || (draw_wireframe && !wireframe_tracked)
         {
             return None;
         }
@@ -149,7 +150,7 @@ impl GpuMesh {
                 .ok()?
                 .checked_mul(4)? as u64,
             wireframe_index_count: u32::try_from(draw_triangles.checked_mul(6)?).ok()?,
-            has_wireframe_buffer: self.wireframe_index_buffer.is_some(),
+            has_wireframe_buffer: wireframe_tracked,
         })
     }
 
@@ -217,17 +218,19 @@ impl GpuMesh {
                 u32::try_from(layout.base_triangles.saturating_sub(layout.live_triangles))
                     .unwrap_or(u32::MAX),
             );
-        if let Some(buffer) = self.wireframe_index_buffer.as_ref() {
-            stats.bytes_written += write_wireframe_updates(queue, buffer, &delta.face_updates);
-            if layout.live_triangles < layout.base_triangles {
-                stats.bytes_written += write_degenerate_wireframe_faces(
-                    queue,
-                    buffer,
-                    layout.live_triangles,
-                    layout.base_triangles - layout.live_triangles,
-                );
+        if layout.has_wireframe_buffer {
+            if let Some(buffer) = self.wireframe_index_buffer.as_ref() {
+                stats.bytes_written += write_wireframe_updates(queue, buffer, &delta.face_updates);
+                if layout.live_triangles < layout.base_triangles {
+                    stats.bytes_written += write_degenerate_wireframe_faces(
+                        queue,
+                        buffer,
+                        layout.live_triangles,
+                        layout.base_triangles - layout.live_triangles,
+                    );
+                }
+                self.wireframe_index_count = layout.wireframe_index_count;
             }
-            self.wireframe_index_count = layout.wireframe_index_count;
         }
     }
 
@@ -251,6 +254,9 @@ impl GpuMesh {
         {
             return None;
         }
+        if draw_wireframe && self.wireframe_index_buffer.is_none() {
+            return None;
+        }
         let vertex_count = u32::try_from(vertices.len()).ok()?;
         let index_count = u32::try_from(indices.len()).ok()?;
         let vertex_bytes = vertices.len().checked_mul(size_of::<Vertex>())? as u64;
@@ -261,6 +267,20 @@ impl GpuMesh {
             Some(wire) => u64::try_from(wire.len().checked_mul(4)?).ok()?,
             None => 0,
         };
+        let wireframe_index_count = match wireframe_indices.as_ref() {
+            Some(wire) => u32::try_from(wire.len()).ok()?,
+            None => 0,
+        };
+        let max_buffer_size = device.limits().max_buffer_size;
+        for (current, required) in [
+            (self.vertex_capacity_bytes, vertex_bytes),
+            (self.index_capacity_bytes, index_bytes),
+            (self.wireframe_index_capacity_bytes, wireframe_bytes),
+        ] {
+            if required > current && grown_capacity(current, required)? > max_buffer_size {
+                return None;
+            }
+        }
         let mut stats = SculptBufferUpdateStats::default();
         let (grown, copied) = self.ensure_vertex_capacity(device, queue, vertex_bytes, 0)?;
         stats.buffers_grown += grown;
@@ -278,7 +298,7 @@ impl GpuMesh {
                 queue.write_buffer(buffer, 0, bytemuck::cast_slice(wireframe_indices));
                 stats.bytes_written += wireframe_bytes;
             }
-            self.wireframe_index_count = u32::try_from(wireframe_indices.len()).ok()?;
+            self.wireframe_index_count = wireframe_index_count;
         } else {
             self.wireframe_index_count = 0;
         }
@@ -394,6 +414,15 @@ fn every_new_triangle_has_an_update(
     })
 }
 
+/// Smallest capacity of at least `required_bytes`, doubling from `max(current_capacity, 4)`, or `None` on overflow.
+fn grown_capacity(current_capacity: u64, required_bytes: u64) -> Option<u64> {
+    let mut capacity = current_capacity.max(4);
+    while capacity < required_bytes {
+        capacity = capacity.checked_mul(2)?;
+    }
+    Some(capacity)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn grow_buffer(
     device: &wgpu::Device,
@@ -405,10 +434,7 @@ fn grow_buffer(
     label: &'static str,
     usage: wgpu::BufferUsages,
 ) -> Option<(wgpu::Buffer, u64, u64)> {
-    let mut capacity = current_capacity.max(4);
-    while capacity < required_bytes {
-        capacity = capacity.checked_mul(2)?;
-    }
+    let capacity = grown_capacity(current_capacity, required_bytes)?;
     if capacity > device.limits().max_buffer_size {
         return None;
     }
@@ -509,22 +535,32 @@ fn write_vertex_updates(
     bytes_written
 }
 
+fn write_degenerate_indices(
+    queue: &wgpu::Queue,
+    buffer: &wgpu::Buffer,
+    first_triangle: usize,
+    triangle_count: usize,
+    indices_per_triangle: usize,
+) -> u64 {
+    if triangle_count == 0 {
+        return 0;
+    }
+    let indices = vec![0u32; triangle_count * indices_per_triangle];
+    queue.write_buffer(
+        buffer,
+        (first_triangle * indices_per_triangle * size_of::<u32>()) as u64,
+        bytemuck::cast_slice(&indices),
+    );
+    indices.len() as u64 * size_of::<u32>() as u64
+}
+
 fn write_degenerate_faces(
     queue: &wgpu::Queue,
     buffer: &wgpu::Buffer,
     first_triangle: usize,
     triangle_count: usize,
 ) -> u64 {
-    if triangle_count == 0 {
-        return 0;
-    }
-    let indices = vec![0u32; triangle_count * 3];
-    queue.write_buffer(
-        buffer,
-        (first_triangle * 3 * size_of::<u32>()) as u64,
-        bytemuck::cast_slice(&indices),
-    );
-    indices.len() as u64 * size_of::<u32>() as u64
+    write_degenerate_indices(queue, buffer, first_triangle, triangle_count, 3)
 }
 
 fn write_wireframe_updates(
@@ -563,14 +599,43 @@ fn write_degenerate_wireframe_faces(
     first_triangle: usize,
     triangle_count: usize,
 ) -> u64 {
-    if triangle_count == 0 {
-        return 0;
+    write_degenerate_indices(queue, buffer, first_triangle, triangle_count, 6)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used)]
+
+    use glam::Vec3;
+    use occluview_core::test_support::render_triangle_mesh;
+    use occluview_core::Vertex;
+    use super::{GpuMesh, SculptGeometry};
+
+    #[test]
+    fn a_rejected_wireframe_geometry_write_keeps_the_existing_buffers() {
+        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+        let offscreen = pollster::block_on(crate::Offscreen::new()).expect("offscreen init");
+        let mesh = render_triangle_mesh().expect("valid triangle mesh");
+        let device = offscreen.renderer().device();
+        let queue = offscreen.renderer().queue();
+        let mut gpu_mesh = GpuMesh::upload(device, queue, &mesh);
+        let vertex_capacity = gpu_mesh.vertex_capacity_bytes;
+        let index_capacity = gpu_mesh.index_capacity_bytes;
+
+        let outcome = gpu_mesh.write_sculpt_geometry(
+            device,
+            queue,
+            SculptGeometry {
+                vertices: &[Vertex::at(Vec3::ZERO); 4],
+                indices: &[0, 1, 2],
+                draw_wireframe: true,
+            },
+        );
+
+        assert!(outcome.is_none());
+        assert_eq!(gpu_mesh.vertex_capacity_bytes, vertex_capacity);
+        assert_eq!(gpu_mesh.index_capacity_bytes, index_capacity);
+        assert_eq!(gpu_mesh.vertex_count, 3);
+        assert_eq!(gpu_mesh.live_index_count, 3);
     }
-    let indices = vec![0u32; triangle_count * 6];
-    queue.write_buffer(
-        buffer,
-        (first_triangle * 6 * size_of::<u32>()) as u64,
-        bytemuck::cast_slice(&indices),
-    );
-    indices.len() as u64 * size_of::<u32>() as u64
 }

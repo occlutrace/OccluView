@@ -11,13 +11,21 @@ use super::{DeviationMap, DeviationSettings, Orientation, Validity};
 use crate::sample::{surface_query_control, vertex_at};
 use crate::Rigid;
 
-/// Shortest usable mapped normal; below it the hit reads [`Validity::DegenerateNormal`].
+/// Shortest usable hit normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
 /// Minimum absolute cosine between offset and pseudonormal for a rim hit to count as over the rim; 0.966 is about 15 degrees.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Measure every moving vertex against the fixed surface in its frame; `pose` maps moving vertices there.
+/// Moving mesh, fixed index, pose and settings shared by one deviation pass.
+struct MeasurePass<'a> {
+    moving: Soup<'a>,
+    fixed: &'a SurfaceIndex,
+    pose: Rigid,
+    settings: &'a DeviationSettings,
+}
+
+/// Measure every moving vertex in the fixed surface's frame; `pose` maps moving vertices there.
 /// A vertex is [`Validity::Measured`] when a fixed triangle lies within the inclusive
 /// `settings.influence_radius_mm`, it is not excluded, and the boundary and finiteness rules pass;
 /// otherwise `signed_mm` keeps `0.0`, `validity` gives the cause, and cancellation or interruption yields [`Validity::OutOfReach`].
@@ -31,6 +39,12 @@ pub fn deviation(
 ) -> DeviationMap {
     let count = moving.vertex_count();
     let query_control = surface_query_control(cancel);
+    let pass = MeasurePass {
+        moving,
+        fixed,
+        pose,
+        settings,
+    };
     let measured: Vec<(f32, Validity)> = (0..count)
         .into_par_iter()
         .map_init(
@@ -39,7 +53,7 @@ pub fn deviation(
                 if cancel.is_cancelled() {
                     return (0.0, Validity::OutOfReach);
                 }
-                measure_vertex(moving, fixed, pose, settings, vertex, scratch.as_mut())
+                measure_vertex(&pass, vertex, scratch.as_mut())
             },
         )
         .collect();
@@ -58,27 +72,29 @@ pub fn deviation(
 
 #[allow(clippy::cast_possible_truncation)]
 fn measure_vertex(
-    moving: Soup<'_>,
-    fixed: &SurfaceIndex,
-    pose: Rigid,
-    settings: &DeviationSettings,
+    pass: &MeasurePass<'_>,
     vertex: usize,
     scratch: Option<&mut SurfaceQueryScratch>,
 ) -> (f32, Validity) {
-    if moving.is_excluded(vertex) {
+    if pass.moving.is_excluded(vertex) {
         return (0.0, Validity::Excluded);
     }
-    let Some(local) = vertex_at(moving.positions, vertex) else {
+    let Some(local) = vertex_at(pass.moving.positions, vertex) else {
         return (0.0, Validity::NonFinite);
     };
-    let point = pose.apply(local);
-    let hit = match measured_hit_with_scratch(fixed, point, settings.influence_radius_mm, scratch) {
+    let point = pass.pose.apply(local);
+    let hit = match measured_hit_with_scratch(
+        pass.fixed,
+        point,
+        pass.settings.influence_radius_mm,
+        scratch,
+    ) {
         Ok(hit) => hit,
         Err(validity) => return (0.0, validity),
     };
     let offset = point - hit.point;
     let distance = offset.length();
-    let signed = match settings.orientation {
+    let signed = match pass.settings.orientation {
         Orientation::Ignored => distance,
         Orientation::Match => signed_along(offset, hit.pseudo_normal, distance),
         Orientation::Inverted => -signed_along(offset, hit.pseudo_normal, distance),

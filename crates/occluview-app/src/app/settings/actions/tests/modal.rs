@@ -3,6 +3,27 @@ use crate::app::information_dialog::InformationDialog;
 use crate::app::settings::about::ABOUT_DIALOG_ID;
 use crate::ui::modal_surface::show_information_modal;
 
+fn responsive_information_modal_frame(
+    ctx: &egui::Context,
+    screen: egui::Rect,
+) -> anyhow::Result<egui::Rect> {
+    let id = egui::Id::new("information-modal-resize-contract");
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ui| {
+            show_information_modal(ui.ctx(), id, egui::vec2(560.0, 420.0), "Close", |ui| {
+                ui.set_width(304.0_f32.min(ui.available_width()));
+                ui.set_min_height(180.0_f32.min(ui.available_height()));
+            });
+        },
+    )
+    .drop_without_applying_deltas();
+    popup_rect(ctx, id)
+}
+
 fn information_modal_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> bool {
     let id = egui::Id::new("information-modal-backdrop-contract");
     let mut should_close = false;

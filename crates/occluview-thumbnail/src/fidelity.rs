@@ -5,7 +5,7 @@ use occluview_formats::{FormatKind, probe};
 /// Preview STL cutoff, in bytes.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
-/// Cutoff for every other format.
+/// Preview full-parse cutoff for all formats except STL, in bytes.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
 /// Thumbnail full-parse cutoff for all formats, in bytes.

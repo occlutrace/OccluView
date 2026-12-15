@@ -1,9 +1,10 @@
 use glam::{Mat4, Vec3};
 use occluview_core::{Mesh, Vertex};
 
+use crate::gpu::GpuMesh;
 use crate::pipeline::SculptSurfaceFeedbackBindings;
 use crate::{
-    GpuCamera, GpuMesh, GpuMeshUniform, Renderer, SculptBrushUniform, SculptToolShape,
+    GpuCamera, GpuMeshUniform, Renderer, SculptBrushUniform, SculptFeedbackStyle, SculptToolShape,
     SculptToolUniform,
 };
 
@@ -171,8 +172,18 @@ fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
     let center =
         (SCULPT_PROFILE_HEIGHT / 2 * SCULPT_PROFILE_WIDTH + SCULPT_PROFILE_WIDTH / 2) as usize;
     for light_ground in [false, true] {
-        let baseline = render_sculpt_feedback_ground(&renderer, light_ground, false);
-        let marked = render_sculpt_feedback_ground(&renderer, light_ground, true);
+        let baseline = render_sculpt_feedback_ground(
+            &renderer,
+            light_ground,
+            false,
+            SculptFeedbackStyle::Solid,
+        );
+        let marked = render_sculpt_feedback_ground(
+            &renderer,
+            light_ground,
+            true,
+            SculptFeedbackStyle::Solid,
+        );
         for (index, (pixel, original)) in marked.iter().zip(&baseline).enumerate() {
             let x = u32::try_from(index % SCULPT_PROFILE_WIDTH as usize).expect("pixel column");
             let y = u32::try_from(index / SCULPT_PROFILE_WIDTH as usize).expect("pixel row");
@@ -204,13 +215,40 @@ fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
     assert_eq!(renderer.take_gpu_error(), None);
 }
 
+#[test]
+#[allow(clippy::expect_used)]
+fn sculpt_feedback_styles_render_distinct_rims() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+    let renderer = pollster::block_on(Renderer::new_headless(
+        wgpu::TextureFormat::Rgba8Unorm,
+    ))
+    .expect("a headless renderer");
+    let solid = render_sculpt_feedback_ground(
+        &renderer,
+        false,
+        true,
+        SculptFeedbackStyle::Solid,
+    );
+    let dashed = render_sculpt_feedback_ground(
+        &renderer,
+        false,
+        true,
+        SculptFeedbackStyle::Dashed,
+    );
+    assert!(
+        different_pixels(&solid, &dashed) > 16,
+        "Solid and Dashed rims match"
+    );
+}
+
 fn render_sculpt_feedback_ground(
     renderer: &Renderer,
     light_ground: bool,
     visible: bool,
+    edge_style: SculptFeedbackStyle,
 ) -> Vec<[u8; 4]> {
     let target = SculptProfileTarget::new(renderer);
-    let (gpu_mesh, mesh_bg) = prepare_sculpt_feedback_ground(renderer, visible);
+    let (gpu_mesh, mesh_bg) = prepare_sculpt_feedback_ground(renderer, visible, edge_style);
     let camera_bg = renderer.camera_bind_group();
     let ground = if light_ground { 1.0 } else { 0.0 };
     render_profile_target(
@@ -244,6 +282,7 @@ fn render_sculpt_feedback_ground(
 fn prepare_sculpt_feedback_ground(
     renderer: &Renderer,
     visible: bool,
+    edge_style: SculptFeedbackStyle,
 ) -> (GpuMesh, wgpu::BindGroup) {
     let device = renderer.device();
     let mesh = Mesh::new(
@@ -273,6 +312,7 @@ fn prepare_sculpt_feedback_ground(
     ));
     let mut brush = SculptBrushUniform::hidden();
     brush.visible = u32::from(visible);
+    brush.edge_style = edge_style as u32;
     brush.center = [0.0, 0.0, 0.5];
     brush.radius = 0.5;
     brush.color = [0.1, 0.1, 0.1, 1.0];

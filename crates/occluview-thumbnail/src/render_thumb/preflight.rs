@@ -6,7 +6,7 @@ use crate::thumbnail_format::infer_thumbnail_format;
 use crate::ThumbnailError;
 
 use super::cache::{self, ThumbnailFileCacheKey, ThumbnailFileMetadata, ThumbnailStreamCacheKey};
-use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
+use super::limits::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
 
 #[derive(Debug)]
 pub(in crate::render_thumb) struct FileThumbnailRenderPlan {

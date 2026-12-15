@@ -104,6 +104,7 @@ pub(super) fn orientation_controls(
     });
 }
 
+/// The exclude-selected-parts checkbox; edits the armed flag in place.
 pub(super) fn exclude(
     ui: &mut egui::Ui,
     excluding: &mut bool,
@@ -120,3 +121,7 @@ pub(super) fn exclude(
         .on_hover_text(locale.tr(crate::i18n::message_id!("align-exclude-hint")));
     });
 }
+
+#[cfg(test)]
+#[path = "settings_tests.rs"]
+mod tests;

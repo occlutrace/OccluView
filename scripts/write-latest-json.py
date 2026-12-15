@@ -2,9 +2,9 @@
 """Write ``dist/latest.json``, the signed update manifest.
 
 The manifest shape is a contract with installed copies: the reader in
-``crates/occluview-update`` deserialises these fields and matches the platform
-keys. Adding a field is safe -- older clients ignore what they do not know --
-but changing an existing field's meaning must bump ``SCHEMA`` on both sides.
+``crates/occluview-update`` deserializes these fields and matches the platform
+keys. Older clients ignore unknown fields; changing an existing field's meaning
+must bump ``SCHEMA`` on both sides.
 """
 
 from __future__ import annotations
@@ -47,6 +47,14 @@ def parse_args() -> argparse.Namespace:
     macos_arguments = (args.macos_name, args.macos_sha256, args.macos_signature)
     if any(macos_arguments) and not all(macos_arguments):
         parser.error("the macOS artifact requires name, SHA-256, and signature together")
+    signatures = [args.windows_signature, args.linux_signature]
+    if args.macos_name:
+        signatures.append(args.macos_signature)
+    for signature in signatures:
+        try:
+            Path(signature).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            parser.error(f"signature file is unreadable: {signature}")
     return args
 
 
@@ -87,7 +95,7 @@ def main() -> int:
     manifest = {
         "schema": SCHEMA,
         "version": args.version,
-        "notes": f"OccluView {args.tag} \u2014 see the GitHub release for details.",
+        "notes": f"OccluView {args.tag} - see the GitHub release for details.",
         "platforms": platforms,
     }
     output = Path(args.output)

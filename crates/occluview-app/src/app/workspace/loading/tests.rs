@@ -1,12 +1,14 @@
 #![allow(clippy::expect_used)]
 
-use super::{DecoderPoll, LoadCoordinator};
-use crate::app::workspace::id::SceneKey;
-use crate::scene_loading::{PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
-use occluview_core::Scene;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;
+
+use occluview_core::Scene;
+
+use crate::app::workspace::id::SceneKey;
+use crate::scene_loading::{PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
+use super::{DecoderPoll, LoadCoordinator};
 
 #[test]
 fn retired_decoder_keeps_the_global_slot_until_its_late_result_is_drained() {

@@ -1,4 +1,4 @@
-# Rust toolchain pinned for local builds; CI installs the same version explicitly.
+# Rust toolchain for local builds; CI installs it for stable jobs.
 [toolchain]
 channel = "1.98.0"
 components = ["rustfmt", "clippy", "rust-src"]

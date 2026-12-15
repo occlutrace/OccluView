@@ -1,11 +1,21 @@
-use super::*;
+use glam::Vec2;
+
+use crate::ShellError;
 use crate::preview_scene::test_support::{
     binary_stl_marker_above_blob, binary_stl_preview_smoke_mesh, binary_stl_triangle, loaded_stl,
     lit_centroid_row_in_half,
 };
-use glam::Vec2;
+
+use super::*;
 
 const PARITY_SIZE: [u16; 2] = [64, 64];
+const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+
+impl PreviewSceneState {
+    fn render_rgba(&self, size_px: [u16; 2]) -> Result<Vec<u8>, ShellError> {
+        self.render_rgba_with_background(size_px, PREVIEW_DARK_BACKGROUND_SRGB)
+    }
+}
 
 #[test]
 fn preview_presented_buffer_is_app_convention_right_side_up() {

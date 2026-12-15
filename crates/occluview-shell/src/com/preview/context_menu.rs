@@ -122,13 +122,13 @@ impl PreviewHandler {
         }
 
         let mut screen_point = client_point;
-        // SAFETY: `hwnd` is our preview child window; `screen_point` is a valid out-param.
+        // SAFETY: `hwnd` is the preview child window; `screen_point` is a valid out-param.
         let _ = unsafe { ClientToScreen(hwnd, &mut screen_point) };
 
         let flags =
             TPM_RETURNCMD.0 | TPM_NONOTIFY.0 | TPM_LEFTALIGN.0 | TPM_TOPALIGN.0 | TPM_RIGHTBUTTON.0;
         let selection =
-            // SAFETY: modal tracking on our own menu; TPM_RETURNCMD returns the id in BOOL.
+            // SAFETY: modal tracking on the menu; TPM_RETURNCMD returns the id in BOOL.
             unsafe { TrackPopupMenuEx(menu, flags, screen_point.x, screen_point.y, hwnd, None) };
 
         // SAFETY: destroy the menu, then the app-owned icon bitmaps it referenced.
@@ -188,7 +188,7 @@ impl PreviewHandler {
 }
 
 fn menu_icon_size_px(hwnd: HWND) -> u32 {
-    // SAFETY: `hwnd` is our live preview window.
+    // SAFETY: `hwnd` is the live preview window.
     let dpi = unsafe { GetDpiForWindow(hwnd) };
     let dpi = if dpi == 0 { 96 } else { dpi };
     ((BASE_ICON_PX * dpi) / 96).clamp(BASE_ICON_PX, 48)

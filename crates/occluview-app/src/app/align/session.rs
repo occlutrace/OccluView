@@ -12,7 +12,8 @@ use crate::i18n::message_id;
 use super::super::SceneContext;
 
 impl SceneContext<'_> {
-    /// Restore every scan to its session pose and disarm the tool; a refused history step keeps the session open.
+    /// Restore every scan to its session pose and disarm the tool; a refused history step
+    /// keeps the session open.
     pub(in crate::app) fn cancel_align_session(&mut self, ctx: &egui::Context) {
         let Some(restored) = self.restore_session_poses() else {
             self.abandon_align_jobs();
@@ -63,6 +64,7 @@ impl SceneContext<'_> {
         });
     }
 
+    /// Whether any live layer is off its session pose; a layer with no session pose counts.
     pub(super) fn align_session_moved(&self) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;
@@ -73,6 +75,7 @@ impl SceneContext<'_> {
         })
     }
 
+    /// While armed, record the pose of every live layer that has no session pose yet.
     pub(in crate::app) fn enrol_align_arrivals(&mut self) {
         if !self.tools.align.tool.is_armed() {
             return;
@@ -99,7 +102,8 @@ impl SceneContext<'_> {
             .map(|(_, pose)| *pose)
     }
 
-    /// Restore every layer to its session pose as one undo step; `None` when the edit controller refuses, `Some(false)` when nothing moved.
+    /// Restore every layer to its session pose as one undo step; `None` when the edit
+    /// controller refuses, `Some(false)` when nothing moved.
     fn restore_session_poses(&mut self) -> Option<bool> {
         if !self.align_session_moved() {
             return Some(false);

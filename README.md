@@ -15,7 +15,7 @@
 - **Sculpt**: add, remove, or smooth local surface detail with adjustable brushes.
 - **Bridge Split**: position a separator disc, preview the split, and apply it to a bridge.
 - **Scenes**: keep two independent workspaces open and move scan layers between them.
-- **Mesh Editing and Repair**: select, cut, crop, separate, and repair scan geometry; close pinholes below the rim perimeter limit.
+- **Mesh Editing and Repair**: select, cut, crop, separate, and repair scan geometry; close pinholes at or below an optional rim perimeter limit.
 - **Windows Explorer**: the installer adds scan thumbnails and an interactive Preview Pane.
 
 <details>

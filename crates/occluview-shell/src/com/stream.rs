@@ -2,14 +2,15 @@
 
 use std::time::Instant;
 
+use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
+
 use occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES;
 use occluview_thumbnail::stream_read::{
     read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
 };
 
-use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
-
 const MIN_STREAM_BUFFER_BYTES: usize = 16 * 1024;
+
 const STREAM_READ_CHUNK_BYTES: usize = 1024 * 1024;
 
 /// Seek `stream` back to its start.
@@ -19,12 +20,7 @@ pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Read the stream capped at `MAX_THUMBNAIL_INPUT_BYTES`.
-pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
-    read_inner(stream, None)
-}
-
-fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
+pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
     if Instant::now() >= deadline {
         return Ok(StreamRead::TimedOut);
     }

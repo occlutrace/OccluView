@@ -1,8 +1,9 @@
 //! Pure geometry for one or two side-by-side scene panes.
 
+use eframe::egui::{pos2, vec2, Rect};
+
 use super::commands::SplitSide;
 use super::id::PaneId;
-use eframe::egui::{pos2, vec2, Rect};
 
 pub(super) const MIN_RATIO: f32 = 0.05;
 pub(super) const MAX_RATIO: f32 = 0.95;
@@ -28,7 +29,7 @@ pub(super) fn edge_drop_band(workspace_rect: Rect, side: SplitSide) -> Rect {
 /// Requested pane arrangement: one pane, or two panes at a stored width ratio.
 /// `effective_rects` may show a single pane while the frame is too narrow for both.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum WorkspaceLayout {
+pub(in crate::app) enum WorkspaceLayout {
     Single {
         pane: PaneId,
     },
@@ -40,14 +41,15 @@ pub(crate) enum WorkspaceLayout {
 }
 
 impl WorkspaceLayout {
+    /// Single-pane layout showing `pane`.
     #[must_use]
-    pub(crate) const fn single(pane: PaneId) -> Self {
+    pub(in crate::app) const fn single(pane: PaneId) -> Self {
         Self::Single { pane }
     }
 
     /// Split two distinct panes at `ratio` of the content width; `ratio` is clamped to
     /// `MIN_RATIO..=MAX_RATIO`, and a non-finite value becomes `DEFAULT_RATIO`.
-    pub(crate) fn side_by_side(
+    pub(in crate::app) fn side_by_side(
         left: PaneId,
         right: PaneId,
         ratio: f32,
@@ -62,8 +64,9 @@ impl WorkspaceLayout {
         })
     }
 
+    /// Set a split ratio, normalized like `side_by_side`; a single layout is unchanged.
     #[must_use]
-    pub(crate) fn with_ratio(self, ratio: f32) -> Self {
+    pub(in crate::app) fn with_ratio(self, ratio: f32) -> Self {
         match self {
             Self::Single { pane } => Self::Single { pane },
             Self::SideBySide { left, right, .. } => Self::SideBySide {
@@ -173,8 +176,9 @@ pub(super) enum SingleViewReason {
     InsufficientWidth,
 }
 
+/// Why a pane layout request was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LayoutError {
+pub(in crate::app) enum LayoutError {
     DuplicatePane,
 }
 
@@ -215,13 +219,14 @@ mod tests {
     #![allow(clippy::float_cmp)]
     #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
+    use eframe::egui::{pos2, vec2, Rect};
+
     use super::{
         EffectiveLayout, LayoutConstraints, LayoutError, SingleViewReason, WorkspaceLayout,
         edge_drop_band,
     };
     use crate::app::workspace::commands::SplitSide;
     use crate::app::workspace::id::PaneId;
-    use eframe::egui::{pos2, vec2, Rect};
 
     fn pane(id: u64) -> PaneId {
         PaneId::from_raw_for_test(id).unwrap()

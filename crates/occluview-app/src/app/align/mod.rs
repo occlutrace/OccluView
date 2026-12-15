@@ -148,12 +148,13 @@ impl SceneContext<'_> {
     }
 
     /// Disarm and drop all tool state; an open drag is committed first.
-    pub(in crate::app::align) fn disarm_align_tool(&mut self, ctx: &egui::Context) {
+    fn disarm_align_tool(&mut self, ctx: &egui::Context) {
         self.finish_align_drag();
         self.reset_align_state_for_scene_clear();
         ctx.request_repaint();
     }
 
+    /// Clear align tool state, overlays, masks, jobs, and session poses for a cleared or replaced scene.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
@@ -171,6 +172,7 @@ impl SceneContext<'_> {
         self.tools.align.constraint = DragConstraint::default();
     }
 
+    /// Display name of a live layer, or `None` when it is not in the scene.
     pub(super) fn layer_display_name(&self, layer: SceneMeshId) -> Option<String> {
         let scene = self.document.scene.as_ref()?;
         let index = scene
@@ -185,6 +187,7 @@ impl SceneContext<'_> {
         ))
     }
 
+    /// True while the Align Scans tool is armed.
     pub(super) fn align_active(&self) -> bool {
         self.tools.align.tool.is_armed()
     }
@@ -203,7 +206,7 @@ impl SceneContext<'_> {
     }
 
     /// Route one primary click onto a surface; true when the armed tool consumed it.
-    pub(in crate::app::align) fn handle_align_click(
+    fn handle_align_click(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -284,7 +287,7 @@ impl SceneContext<'_> {
         true
     }
 
-    pub(in crate::app::align) fn run_align_fit(&mut self) {
+    fn run_align_fit(&mut self) {
         if self.tools.align.tool.pairs().len() > occluview_align::MAX_PAIRS {
             self.tools.align.status = Some(
                 self.ui
@@ -300,11 +303,11 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Align, pairs);
     }
 
-    pub(in crate::app::align) fn run_align_refine(&mut self) {
+    fn run_align_refine(&mut self) {
         self.submit_align_job(AlignJobKind::Refine, Vec::new());
     }
 
-    pub(in crate::app::align) fn run_align_measure(&mut self) {
+    fn run_align_measure(&mut self) {
         if !self.align_measure_allowed(AlignJobKind::Measure) {
             return;
         }
@@ -501,7 +504,7 @@ impl SceneContext<'_> {
     }
 
     /// The align worker; a failed one refuses every job, so it is respawned.
-    pub(in crate::app::align) fn align_worker_mut(&mut self) -> &mut AlignWorker {
+    fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools
             .align
@@ -525,7 +528,7 @@ pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
 }
 
 /// The geometry id and vertex count that key a painted mask.
-pub(in crate::app::align) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
+fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     MaskIdentity {
         geometry: entry.mesh.geometry_id(),
         vertex_count: entry.mesh.vertices().len(),

@@ -15,17 +15,21 @@ Undo step; other scenes remain independent. The layer's translation and
 original import bounds are preserved; the geometry scales about the layer
 origin. Undo restores the previous interpretation and scale, and repeating a
 confirmation does not apply it twice.
+
 An operator decision is recorded separately from format-declared certainty. The
 layer list marks each layer whose units are unresolved, and its context menu
 offers millimeters or meters.
-Exported STL/PLY/OBJ geometry uses the accepted scene transform; these
-formats still do not carry the GLB decision as a project history.
+
+Exported STL/PLY/OBJ geometry has the layer's current transform baked in,
+including any confirmed unit scale; these formats record no unit, so a re-import
+reads the coordinates as millimeters.
 
 ## Deviation
 
 The summary uses measured vertices: the mean absolute deviation, the RMS, the
-signed median, the 95th percentile of the absolute values, and the share within
-the selected tolerance. Each finite measured vertex has weight one.
+signed median, the 95th percentile of the absolute values, and the share with
+absolute value at or below the selected tolerance. Each finite measured vertex
+has weight one.
 Remeshing the same surface can therefore change the summary without changing
 its physical shape.
 
@@ -51,8 +55,9 @@ the fraction of its three corners marked as touching. A corner counts as
 touching when its signed value is at or below 0.02 mm; penetration of any depth
 counts. This does not clip an exact contact contour through every triangle. The
 reported negative-X and positive-X portions assign each touching triangle's
-whole contribution by the sign of its centroid's X relative to the mean of the
-subject's finite vertex positions, rather than clipping at that plane or using
+whole contribution to the negative-X portion when its centroid's X is below the
+mean of the subject's finite vertex positions and to the positive-X portion when
+it is at or above that mean, rather than clipping at that plane or using
 anatomical left/right reference. Rotating or mirroring a scan can change that
 split.
 

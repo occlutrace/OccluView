@@ -2,36 +2,41 @@ from pathlib import Path
 import re
 import unittest
 
+from icon_sizes import (
+    BUILD_DEB,
+    CHECK_DEB,
+    GENERATOR,
+    ICONS,
+    EXPECTED_SIZES as EXPECTED_ICON_SIZES,
+    generator_sizes as generator_icon_sizes,
+    shell_icon_sizes,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 COLLECTOR = (
     ROOT / "install" / "diagnostics" / "Collect-PreviewDiagnostics.ps1"
 )
 INSTALLER = ROOT / "install" / "occluview.wxs"
-GENERATOR = ROOT / "install" / "assets" / "gen-hicolor-icons.py"
-BUILD_DEB = ROOT / "install" / "linux" / "build-deb.sh"
-CHECK_DEB = ROOT / "install" / "linux" / "check-deb.sh"
-ICONS = ROOT / "install" / "assets" / "icons" / "hicolor"
-EXPECTED_ICON_SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
 
 
 def powershell_value(text: str, name: str) -> str:
     match = re.search(rf'^\${name} = "([^"]+)"', text, re.MULTILINE)
     if match is None:
-        raise AssertionError(f"Collect-PreviewDiagnostics.ps1 declares ${name}")
+        raise AssertionError(f"Collect-PreviewDiagnostics.ps1 does not declare ${name}")
     return match.group(1)
 
 
 def powershell_extensions(text: str) -> set[str]:
     match = re.search(r"^\$extensions = @\(([^)]*)\)", text, re.MULTILINE)
     if match is None:
-        raise AssertionError("Collect-PreviewDiagnostics.ps1 declares $extensions")
+        raise AssertionError("Collect-PreviewDiagnostics.ps1 does not declare $extensions")
     return set(re.findall(r'"([^"]+)"', match.group(1)))
 
 
 def wxs_define(text: str, name: str) -> str:
     match = re.search(rf'<\?define {name} = "([^"]+)" \?>', text)
     if match is None:
-        raise AssertionError(f"occluview.wxs defines {name}")
+        raise AssertionError(f"occluview.wxs does not define {name}")
     return match.group(1)
 
 
@@ -42,27 +47,6 @@ def wxs_association_extensions(text: str) -> set[str]:
             text,
         )
     )
-
-
-def generator_icon_sizes() -> tuple[int, ...]:
-    match = re.search(
-        r"^SIZES = \(([^)]*)\)",
-        GENERATOR.read_text(encoding="utf-8"),
-        re.MULTILINE,
-    )
-    if match is None:
-        raise AssertionError("gen-hicolor-icons.py declares SIZES")
-    return tuple(int(value) for value in match.group(1).split(","))
-
-
-def shell_icon_sizes(script: Path) -> tuple[int, ...]:
-    match = re.search(
-        r"for icon_size in ([^;]+); do",
-        script.read_text(encoding="utf-8"),
-    )
-    if match is None:
-        raise AssertionError(f"{script.name} iterates over icon_size")
-    return tuple(int(value) for value in match.group(1).split())
 
 
 def hicolor_icon_sizes() -> tuple[int, ...]:
@@ -81,6 +65,14 @@ def hicolor_icon_sizes() -> tuple[int, ...]:
 
 
 class InstallContractTests(unittest.TestCase):
+    def test_missing_declaration_message_states_absence(self):
+        with self.assertRaisesRegex(AssertionError, "does not declare"):
+            powershell_value("", "thumbnailClsid")
+        with self.assertRaisesRegex(AssertionError, "does not declare"):
+            powershell_extensions("")
+        with self.assertRaisesRegex(AssertionError, "does not define"):
+            wxs_define("", "ShellClsid")
+
     def test_collector_registry_constants_match_installer(self):
         collector = COLLECTOR.read_text(encoding="utf-8")
         installer = INSTALLER.read_text(encoding="utf-8")
@@ -112,6 +104,36 @@ class InstallContractTests(unittest.TestCase):
         for name, sizes in script_sizes.items():
             with self.subTest(script=name):
                 self.assertEqual(sizes, hicolor)
+
+    def test_check_deb_requires_exact_exec_lines(self):
+        script = (ROOT / "install" / "linux" / "check-deb.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'grep -Fxq "Exec=occluview %F" '
+            '"$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null',
+            script,
+        )
+        self.assertIn(
+            'grep -Fxq "Exec=occluview-cli thumbnail %i -o %o --size %s" '
+            '"$root/usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer" >/dev/null',
+            script,
+        )
+        self.assertNotIn('grep -F "Exec=', script)
+
+    def test_build_msi_join_path_lines_use_single_separators(self):
+        script = ROOT / "install" / "build-msi.ps1"
+        join_path_lines = [
+            (number, line)
+            for number, line in enumerate(
+                script.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            if "Join-Path" in line
+        ]
+        self.assertTrue(join_path_lines)
+        for number, line in join_path_lines:
+            with self.subTest(line=number):
+                self.assertNotIn("\\\\", line)
 
 
 if __name__ == "__main__":

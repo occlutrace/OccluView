@@ -52,6 +52,7 @@ impl Support {
         })
     }
 
+    /// True when overlap is at least 0.20, common area at least 25 square millimeters, cells at least 64, and residual median, root mean square and p95 at most 0.15, 0.25 and 0.50 millimeters.
     pub(crate) fn sufficient(&self) -> bool {
         self.overlap >= 0.20
             && self.area >= 25.

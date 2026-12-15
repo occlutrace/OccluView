@@ -13,7 +13,7 @@
 - [ ] `cargo deny check`
 - [ ] `python3 scripts/check-layer-ranks.py`
 - [ ] `python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v`
-- [ ] `for test in scripts/tests/test-*.sh; do bash "$test"; done`
+- [ ] `for test in scripts/tests/test-*.sh; do status=0; bash "$test" || status=$?; case $status in 0) ;; 77) echo "skipped: $test";; *) exit $status;; esac; done`
 
 ## Checklist
 

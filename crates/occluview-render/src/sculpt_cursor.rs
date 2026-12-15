@@ -3,20 +3,20 @@
 use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
-use occluview_geometry::{CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE};
+use occluview_geometry::{
+    CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE, TipStamp,
+};
 
 #[cfg(test)]
 use glam::DVec3;
 #[cfg(test)]
 use occluview_geometry::stamp_weight;
 
-pub(crate) use occluview_geometry::TipStamp as SculptTipStamp;
-
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
-pub(crate) const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
 
 /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
-pub(crate) const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 
 const SEGMENTS: usize = 32;
 
@@ -93,7 +93,7 @@ impl SculptBrushUniform {
             normal: [0.0, 0.0, 1.0],
             intensity: 0.0,
             axis: [0.0; 3],
-            tip: SculptTipStamp::Ball as u32,
+            tip: TipStamp::Ball as u32,
             color: [0.0; 4],
             visible: 0,
             knife_cross_share: SCULPT_KNIFE_CROSS_SHARE,
@@ -110,8 +110,8 @@ impl SculptBrushUniform {
 /// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
 #[must_use]
 #[cfg(test)]
-pub(crate) fn sculpt_footprint_field(
-    tip: SculptTipStamp,
+fn sculpt_footprint_field(
+    tip: TipStamp,
     offset: [f32; 3],
     radius: f32,
     axis: [f32; 3],

@@ -96,18 +96,6 @@ pub fn try_render_thumbnail_file_with_request(
         return ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec));
     }
 
-    // Answer an unchanged path before it waits for a worker lane.
-    if let Some(pixels) = prepare_file_thumbnail_render(path)
-        .ok()
-        .and_then(|plan| file_path_cache_lookup(&plan.cache_key, spec))
-    {
-        return if Instant::now() < request.response_deadline() {
-            ThumbnailAttempt::Bitmap(pixels)
-        } else {
-            ThumbnailAttempt::TransientFailure
-        };
-    }
-
     let path = path.to_path_buf();
     let outcome = run_thumbnail_job_by_deadline(request.response_deadline(), move |progress| {
         render_file_thumbnail_worker(path, spec, request, progress);

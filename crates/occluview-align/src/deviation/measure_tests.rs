@@ -174,7 +174,12 @@ fn a_painted_out_vertex_is_excluded_from_the_map_and_the_numbers() {
     })
     .unwrap();
     let moving = lifted(&fixed_positions, 0.1);
-    let mask = [0u8, 1, 0, 0];
+    let mask = [
+        crate::INCLUDED,
+        crate::EXCLUDED,
+        crate::INCLUDED,
+        crate::INCLUDED,
+    ];
     let map = deviation(
         Soup {
             positions: &moving,

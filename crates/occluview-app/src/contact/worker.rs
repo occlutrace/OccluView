@@ -7,6 +7,8 @@
 //! measurement request replaces it.
 
 use std::collections::VecDeque;
+use std::io;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
@@ -16,6 +18,7 @@ use std::time::Duration;
 use occluview_align::{CancelFlag, Soup};
 use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettings, ContactStats};
 
+/// Measurement identity: both layers' geometry id and pose hash plus the patch rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactJobKeys {
     /// `(geometry id, pose hash)` of the marked layer.
@@ -26,6 +29,7 @@ pub(crate) struct ContactJobKeys {
     pub(crate) flatten_patches: bool,
 }
 
+/// Why a job produced no field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactFailure {
     /// A layer carries no triangle.
@@ -34,6 +38,7 @@ pub(crate) enum ContactFailure {
     WorkerFailed,
 }
 
+/// One measurement request: identity, world-space geometry, and settings.
 pub(crate) struct ContactJob {
     /// Generation that scopes results; another generation's result is stale.
     pub(crate) generation: u64,
@@ -49,6 +54,7 @@ pub(crate) struct ContactJob {
     pub(crate) settings: ContactSettings,
 }
 
+/// Result of one job: both signed fields, statistics, and diagnostics, or a failure.
 pub(crate) enum ContactOutcome {
     /// A field landed, one value per vertex on each side.
     Measured {
@@ -116,7 +122,7 @@ impl ContactWorker {
             Arc<Mutex<Option<CancelFlag>>>,
             Arc<AtomicU64>,
             Arc<AtomicBool>,
-        ) -> std::io::Result<JoinHandle<()>>,
+        ) -> io::Result<JoinHandle<()>>,
     {
         let queue = Arc::new(JobQueue {
             state: Mutex::new(QueueState {
@@ -158,7 +164,7 @@ impl ContactWorker {
 
     #[cfg(test)]
     pub(crate) fn spawn_failing() -> Self {
-        Self::spawn_with(|_, _, _, _, _| Err(std::io::Error::other("no thread for the test")))
+        Self::spawn_with(|_, _, _, _, _| Err(io::Error::other("no thread for the test")))
     }
 
     #[cfg(test)]
@@ -255,11 +261,13 @@ impl ContactWorker {
         if self.has_failed() {
             return false;
         }
-        let queued = self
-            .queue
-            .state
-            .lock()
-            .is_ok_and(|state| !state.jobs.is_empty());
+        let queued = match self.queue.state.lock() {
+            Ok(state) => !state.jobs.is_empty(),
+            Err(_) => {
+                mark_failed(&self.failed, "contact queue lock poisoned");
+                false
+            }
+        };
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
@@ -341,7 +349,6 @@ impl Drop for ContactWorker {
     }
 }
 
-/// Increments on construction and decrements on drop.
 struct BusyGuard(Arc<AtomicU64>);
 
 impl BusyGuard {
@@ -362,7 +369,7 @@ fn run_guarded<F>(failed: &Arc<AtomicBool>, body: F)
 where
     F: FnOnce(),
 {
-    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).is_err() {
+    if catch_unwind(AssertUnwindSafe(body)).is_err() {
         mark_failed(failed, "contact worker panicked");
     }
 }
@@ -434,14 +441,16 @@ where
         if abandoned {
             continue;
         }
-        if let Ok(mut published) = completions.lock() {
-            published.push(ContactCompletion {
-                generation: job.generation,
-                request_id: job.request_id,
-                keys: job.keys,
-                outcome,
-            });
-        }
+        let Ok(mut published) = completions.lock() else {
+            mark_failed(failed, "contact completion lock poisoned");
+            return;
+        };
+        published.push(ContactCompletion {
+            generation: job.generation,
+            request_id: job.request_id,
+            keys: job.keys,
+            outcome,
+        });
         #[cfg(test)]
         signal_waiters(queue);
     }
@@ -470,7 +479,7 @@ fn world_soup<'a>(positions: &'a [f32], indices: &'a [u32]) -> Soup<'a> {
     }
 }
 
-/// Run one job; `Failed` when a layer carries no triangle or the field does not match its input.
+/// Run one job; unusable input or a mismatched field yields `Failed`.
 fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
     if !carries_triangle(&job.subject_positions, &job.subject_indices)
         || !carries_triangle(&job.antagonist_positions, &job.antagonist_indices)
@@ -520,7 +529,7 @@ fn mark_failed(failed: &AtomicBool, reason: &'static str) {
     }
 }
 
-/// Whether the arrays can describe at least one triangle.
+/// Whether the arrays have the shape of at least one triangle.
 fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
     positions.len() >= 9 && positions.len().is_multiple_of(3) && indices.len() >= 3
 }

@@ -9,7 +9,6 @@ use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::os::OsLocaleSource;
 use crate::i18n::preference::UiLanguagePreference;
-use crate::ui::modal_surface::show_information_modal;
 
 mod popup;
 mod language;
@@ -307,25 +306,4 @@ fn text_center_containing(
 fn popup_rect(ctx: &egui::Context, id: egui::Id) -> anyhow::Result<egui::Rect> {
     ctx.memory(|memory| memory.area_rect(id))
         .ok_or_else(|| anyhow::anyhow!("the production popup {id:?} should render"))
-}
-
-fn responsive_information_modal_frame(
-    ctx: &egui::Context,
-    screen: egui::Rect,
-) -> anyhow::Result<egui::Rect> {
-    let id = egui::Id::new("information-modal-resize-contract");
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(screen),
-            ..Default::default()
-        },
-        |ui| {
-            show_information_modal(ui.ctx(), id, egui::vec2(560.0, 420.0), "Close", |ui| {
-                ui.set_width(304.0_f32.min(ui.available_width()));
-                ui.set_min_height(180.0_f32.min(ui.available_height()));
-            });
-        },
-    )
-    .drop_without_applying_deltas();
-    popup_rect(ctx, id)
 }
