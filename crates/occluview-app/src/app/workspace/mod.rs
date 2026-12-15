@@ -1,13 +1,13 @@
 //! Workspace identity, layout, input ownership, and user commands.
 //! A core `Scene` owns case contents; this module does not.
 
-pub(crate) mod commands;
+pub(in crate::app) mod commands;
 mod drop;
 pub(crate) mod history;
 pub(crate) mod id;
-pub(crate) mod input;
+pub(in crate::app) mod input;
 mod layer_drag;
-pub(crate) mod layout;
+pub(in crate::app) mod layout;
 pub(crate) mod loading;
 mod pane;
 mod pane_geometry;

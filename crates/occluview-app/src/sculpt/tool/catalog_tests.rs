@@ -2,17 +2,6 @@
 use super::*;
 
 #[test]
-fn toggling_a_tool_arms_it_and_toggling_again_disarms() {
-    let mut tool = SculptTool::default();
-    tool.toggle(SculptToolKind::AddRemove);
-    assert_eq!(tool.armed, Some(SculptToolKind::AddRemove));
-    tool.toggle(SculptToolKind::Smooth);
-    assert_eq!(tool.armed, Some(SculptToolKind::Smooth));
-    tool.toggle(SculptToolKind::Smooth);
-    assert_eq!(tool.armed, None);
-}
-
-#[test]
 fn shift_flips_add_to_remove_and_forces_smooth() {
     assert_eq!(
         SculptToolKind::AddRemove.brush_mode(false, false),

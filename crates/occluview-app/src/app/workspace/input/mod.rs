@@ -3,13 +3,13 @@
 use super::id::{PaneId, SceneKey};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct PaneTarget {
-    pub(crate) scene: SceneKey,
-    pub(crate) pane: PaneId,
+pub(in crate::app) struct PaneTarget {
+    pub(in crate::app) scene: SceneKey,
+    pub(in crate::app) pane: PaneId,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum GestureKind {
+pub(in crate::app) enum GestureKind {
     Click,
     CameraOrbit,
     CameraPan,
@@ -25,7 +25,7 @@ pub(crate) enum GestureKind {
 
 impl GestureKind {
     #[must_use]
-    pub(crate) const fn allows_viewport_input(self) -> bool {
+    pub(in crate::app) const fn allows_viewport_input(self) -> bool {
         matches!(
             self,
             Self::Click
@@ -40,15 +40,15 @@ impl GestureKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct GestureOwner {
-    pub(crate) target: PaneTarget,
-    pub(crate) kind: GestureKind,
+pub(in crate::app) struct GestureOwner {
+    pub(in crate::app) target: PaneTarget,
+    pub(in crate::app) kind: GestureKind,
     start: GestureStart,
 }
 
 impl GestureOwner {
     #[must_use]
-    pub(crate) fn divider_initial_ratio(self) -> Option<f32> {
+    pub(in crate::app) fn divider_initial_ratio(self) -> Option<f32> {
         match self.start {
             GestureStart::DividerResize { initial_ratio_bits } => {
                 Some(f32::from_bits(initial_ratio_bits))
@@ -68,14 +68,14 @@ enum GestureStart {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct PointerButtons {
-    pub(crate) primary: bool,
-    pub(crate) secondary: bool,
-    pub(crate) middle: bool,
+pub(in crate::app) struct PointerButtons {
+    pub(in crate::app) primary: bool,
+    pub(in crate::app) secondary: bool,
+    pub(in crate::app) middle: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ActivationResult {
+pub(in crate::app) enum ActivationResult {
     Unchanged,
     Activated,
     DeferredUntilInputIdle,
@@ -83,7 +83,7 @@ pub(crate) enum ActivationResult {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PressResult {
+pub(in crate::app) enum PressResult {
     Begin(GestureOwner),
     ActivateOnly(PaneTarget),
     RouteToCapture(GestureOwner),
@@ -91,14 +91,14 @@ pub(crate) enum PressResult {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PointerRoute {
+pub(in crate::app) enum PointerRoute {
     Target(PaneTarget),
     Captured(GestureOwner),
     Suppressed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ReleaseResult {
+pub(in crate::app) enum ReleaseResult {
     Finished(GestureOwner),
     Suppressed,
     Unclaimed,
@@ -110,7 +110,7 @@ pub(crate) enum ReleaseResult {
     clippy::struct_excessive_bools,
     reason = "one release fence per button; focus is tracked separately"
 )]
-pub(crate) struct InputArbiter {
+pub(in crate::app) struct InputArbiter {
     active: PaneTarget,
     capture: Option<GestureOwner>,
     suppress_primary_until_release: bool,
@@ -122,7 +122,7 @@ pub(crate) struct InputArbiter {
 
 impl InputArbiter {
     #[must_use]
-    pub(crate) const fn new(active: PaneTarget) -> Self {
+    pub(in crate::app) const fn new(active: PaneTarget) -> Self {
         Self {
             active,
             capture: None,
@@ -135,23 +135,23 @@ impl InputArbiter {
     }
 
     #[must_use]
-    pub(crate) const fn active(&self) -> PaneTarget {
+    pub(in crate::app) const fn active(&self) -> PaneTarget {
         self.active
     }
 
     #[must_use]
-    pub(crate) const fn capture(&self) -> Option<GestureOwner> {
+    pub(in crate::app) const fn capture(&self) -> Option<GestureOwner> {
         self.capture
     }
 
     #[must_use]
     #[cfg(test)]
-    pub(crate) const fn suppresses_primary(&self) -> bool {
+    pub(in crate::app) const fn suppresses_primary(&self) -> bool {
         self.suppress_primary_until_release
     }
 
     /// Deferred while a gesture or fence owns input.
-    pub(crate) fn request_activation(&mut self, target: PaneTarget) -> ActivationResult {
+    pub(in crate::app) fn request_activation(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             self.pending_activation = Some(target);
             return ActivationResult::DeferredUntilInputIdle;
@@ -165,7 +165,7 @@ impl InputArbiter {
     }
 
     /// A press on an inactive pane activates it and consumes the whole press/release.
-    pub(crate) fn primary_pressed(
+    pub(in crate::app) fn primary_pressed(
         &mut self,
         target: PaneTarget,
         kind: GestureKind,
@@ -190,7 +190,7 @@ impl InputArbiter {
         PressResult::Begin(owner)
     }
 
-    pub(crate) fn begin_divider_resize(
+    pub(in crate::app) fn begin_divider_resize(
         &mut self,
         target: PaneTarget,
         initial_ratio: f32,
@@ -207,7 +207,7 @@ impl InputArbiter {
         }
     }
 
-    pub(crate) fn begin_safe_gesture(
+    pub(in crate::app) fn begin_safe_gesture(
         &mut self,
         target: PaneTarget,
         kind: GestureKind,
@@ -228,7 +228,7 @@ impl InputArbiter {
         PressResult::Begin(owner)
     }
 
-    pub(crate) fn activate_under_pointer(&mut self, target: PaneTarget) -> ActivationResult {
+    pub(in crate::app) fn activate_under_pointer(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             return ActivationResult::IgnoredWhileInputFenced;
         }
@@ -238,7 +238,7 @@ impl InputArbiter {
     /// Route to the capture, else the hovered pane, else the active pane; suppressed while
     /// unfocused or fenced.
     #[must_use]
-    pub(crate) fn route_pointer(&self, hovered: Option<PaneTarget>) -> PointerRoute {
+    pub(in crate::app) fn route_pointer(&self, hovered: Option<PaneTarget>) -> PointerRoute {
         if !self.focused || self.pointer_is_suppressed() {
             PointerRoute::Suppressed
         } else if let Some(owner) = self.capture {
@@ -250,14 +250,14 @@ impl InputArbiter {
         }
     }
 
-    pub(crate) fn gesture_finished(&mut self) -> Option<GestureOwner> {
+    pub(in crate::app) fn gesture_finished(&mut self) -> Option<GestureOwner> {
         let owner = self.capture.take()?;
         self.apply_pending_activation_if_idle();
         Some(owner)
     }
 
-    /// Cancel the owner and fence the buttons it holds, so their release is consumed.
-    pub(crate) fn escape(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
+    /// Cancel the owner and fence held buttons so their releases are consumed.
+    pub(in crate::app) fn escape(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
         let owner = self.capture.take();
         self.suppress_down_buttons(buttons);
         if let Some(owner) = owner {
@@ -276,7 +276,7 @@ impl InputArbiter {
         owner
     }
 
-    pub(crate) fn focus_lost(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
+    pub(in crate::app) fn focus_lost(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
         self.focused = false;
         let owner = self.capture.take();
         self.suppress_down_buttons(buttons);
@@ -284,7 +284,7 @@ impl InputArbiter {
         owner
     }
 
-    pub(crate) fn focus_gained(&mut self, buttons: PointerButtons) {
+    pub(in crate::app) fn focus_gained(&mut self, buttons: PointerButtons) {
         let regained_focus = !self.focused;
         self.focused = true;
         if regained_focus && self.capture.is_none() {
@@ -292,7 +292,7 @@ impl InputArbiter {
         }
     }
 
-    pub(crate) fn primary_released(&mut self) -> ReleaseResult {
+    pub(in crate::app) fn primary_released(&mut self) -> ReleaseResult {
         if self.suppress_primary_until_release {
             self.suppress_primary_until_release = false;
             self.apply_pending_activation_if_idle();
@@ -313,7 +313,7 @@ impl InputArbiter {
     }
 
     /// Finish a camera gesture only on its own button; chords must not transfer it.
-    pub(crate) fn safe_gesture_released(&mut self, kind: GestureKind) -> ReleaseResult {
+    pub(in crate::app) fn safe_gesture_released(&mut self, kind: GestureKind) -> ReleaseResult {
         if !matches!(kind, GestureKind::CameraOrbit | GestureKind::CameraPan) {
             return ReleaseResult::Unclaimed;
         }
@@ -325,7 +325,7 @@ impl InputArbiter {
         }
     }
 
-    pub(crate) fn synchronize_pointer_state(&mut self, buttons: PointerButtons) {
+    pub(in crate::app) fn synchronize_pointer_state(&mut self, buttons: PointerButtons) {
         if !buttons.primary {
             self.suppress_primary_until_release = false;
         }
@@ -344,7 +344,7 @@ impl InputArbiter {
         self.suppress_middle_until_release |= buttons.middle;
     }
 
-    pub(crate) fn suppress_non_primary_buttons_until_release(&mut self, buttons: PointerButtons) {
+    pub(in crate::app) fn suppress_non_primary_buttons_until_release(&mut self, buttons: PointerButtons) {
         self.suppress_secondary_until_release |= buttons.secondary;
         self.suppress_middle_until_release |= buttons.middle;
     }

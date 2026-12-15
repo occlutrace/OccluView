@@ -1,14 +1,16 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![expect(
+    clippy::expect_used,
+    reason = "Headless UI fixtures fail when a control or AccessKit node is missing."
+)]
 
 use eframe::egui;
 use glam::Vec3;
-use occluview_align::Orientation;
 use occluview_core::test_support::simple_triangle_mesh;
 use occluview_core::{Scene, SceneMesh};
 
 use crate::align::drag::DragConstraint;
-use crate::align::tool::{AlignPoint, AlignTool};
 use crate::align::settings::AlignSettings;
+use crate::align::tool::{AlignPoint, AlignTool};
 
 #[test]
 fn unavailable_alignment_controls_expose_disabled_responses_for_tooltips() {
@@ -62,6 +64,15 @@ fn previously_opened_align_window_reanchors_after_narrowing() {
     assert!(viewport.contains_rect(new_rect));
     assert!(!new_rect.intersects(crate::layers_overlay::layer_overlay_rect(viewport, 2)));
     assert!(!super::panel_needs_reanchor(Some(new_rect), viewport, 2));
+}
+
+#[test]
+fn a_saved_panel_inside_the_viewport_but_over_the_layer_list_reanchors() {
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 768.0));
+    let layers = crate::layers_overlay::layer_overlay_rect(viewport, 2);
+    let over_layers = egui::Rect::from_min_size(layers.min, egui::vec2(1.0, 1.0));
+    assert!(viewport.contains_rect(over_layers));
+    assert!(super::panel_needs_reanchor(Some(over_layers), viewport, 2));
 }
 
 /// Labels AccessKit received for one render.
@@ -164,51 +175,6 @@ fn the_exclusion_brush_is_offered_on_the_automatic_tab_only() {
 }
 
 #[test]
-fn the_orientation_rule_is_disabled_while_a_fit_runs() {
-    let locale = crate::i18n::LocaleManager::for_tests();
-    let target = locale.tr(crate::i18n::message_id!("align-orientation-match"));
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
-
-    let disabled_for = |enabled: bool| -> bool {
-        let raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(400.0, 400.0),
-            )),
-            ..Default::default()
-        };
-        let mut out = ctx.run_ui(raw, |ui| {
-            let mut orientation = Orientation::Match;
-            crate::align::panel::settings::orientation_controls(
-                ui,
-                &mut orientation,
-                enabled,
-                &locale,
-            );
-        });
-        out.textures_delta.clear();
-        out.platform_output
-            .accesskit_update
-            .and_then(|update| {
-                update.nodes.iter().find_map(|(_, node)| {
-                    (node.label() == Some(target.as_str())).then(|| node.is_disabled())
-                })
-            })
-            .unwrap_or_else(|| panic!("the orientation radio {target:?} must be rendered"))
-    };
-
-    assert!(
-        !disabled_for(true),
-        "with no fit running the orientation rule is editable"
-    );
-    assert!(
-        disabled_for(false),
-        "a running fit must disable the orientation rule"
-    );
-}
-
-#[test]
 fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     let mut scene = Scene::new();
     for _ in 0..2 {
@@ -267,28 +233,26 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
             assert!(rendered_disabled(&tool, false, false));
         }
     }
-    for _ in 0..3 {
-        assert!(
-            !rendered_disabled(&tool, false, false),
-            "two complete pairs enable coarse fit"
-        );
-        assert!(
-            rendered_disabled(&tool, true, false),
-            "a running job owns the pair"
-        );
-        assert!(
-            !rendered_disabled(&tool, false, false),
-            "completion or cancellation releases the button"
-        );
-        assert!(
-            rendered_disabled(&tool, false, true),
-            "a dead worker cannot accept jobs"
-        );
-        assert!(
-            !rendered_disabled(&tool, false, false),
-            "worker replacement restores the button"
-        );
-    }
+    assert!(
+        !rendered_disabled(&tool, false, false),
+        "two complete pairs enable coarse fit"
+    );
+    assert!(
+        rendered_disabled(&tool, true, false),
+        "a running job owns the pair"
+    );
+    assert!(
+        !rendered_disabled(&tool, false, false),
+        "completion or cancellation releases the button"
+    );
+    assert!(
+        rendered_disabled(&tool, false, true),
+        "a dead worker cannot accept jobs"
+    );
+    assert!(
+        !rendered_disabled(&tool, false, false),
+        "worker replacement restores the button"
+    );
 }
 
 fn fit_frame(

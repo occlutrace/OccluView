@@ -1,10 +1,11 @@
 //! One decoder queue for every live scene; requests carry their scene lifetime, so a switch
 //! cannot redirect one.
 
-use crate::app::workspace::id::SceneKey;
-use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
 use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::TryRecvError;
+
+use crate::app::workspace::id::SceneKey;
+use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
 
 /// Decode queue shared by every open scene: at most one load runs, one result waits.
 #[derive(Default)]
@@ -32,7 +33,7 @@ pub(crate) struct ParkedLoadMeta {
 }
 
 impl LoadCoordinator {
-    /// Insert `request` in `requested_at` order; a Replace retires only earlier work for its scene.
+    /// Insert in `requested_at` order; a Replace retires earlier work for its scene and any queued Replace.
     pub(crate) fn enqueue(&mut self, request: SceneLoadRequest) {
         if request.mode == SceneLoadMode::Replace {
             self.supersede_before_replace(request.scene_key, request.requested_at);

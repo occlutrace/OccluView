@@ -203,16 +203,14 @@ fn sample_stats() -> DeviationStats {
     }
 }
 
-// The fixture mirrors the optional observation the apply path receives.
-#[expect(clippy::unnecessary_wraps)]
-fn observability_fixture() -> Option<Observability> {
-    Some(Observability {
+fn observability_fixture() -> Observability {
+    Observability {
         sensitivity: [1.0; 6],
         blind_rotation: glam::DVec3::ZERO,
         blind_translation: glam::DVec3::ZERO,
         pivot: glam::DVec3::ZERO,
         samples: 64,
-    })
+    }
 }
 
 #[test]
@@ -326,7 +324,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
         .apply_measured_outcome(
             colors.clone(),
             sample_stats(),
-            observability_fixture(),
+            Some(observability_fixture()),
             0.2,
         );
     assert_eq!(
@@ -349,7 +347,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
     app.workspace.scenes[0].tools.align.fitted = None;
     app.active_context()
         .expect("live test scene")
-        .apply_measured_outcome(colors, sample_stats(), observability_fixture(), 0.2);
+        .apply_measured_outcome(colors, sample_stats(), Some(observability_fixture()), 0.2);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Nothing
@@ -370,7 +368,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
     let colors = placeholder_colors(&app, moving_id);
     app.active_context()
         .expect("live test scene")
-        .apply_measured_outcome(colors, sample_stats(), observability_fixture(), 0.2);
+        .apply_measured_outcome(colors, sample_stats(), Some(observability_fixture()), 0.2);
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,
         AlignOverlay::Map
@@ -401,7 +399,7 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     let colors = placeholder_colors(&app, moving_id);
     app.active_context()
         .expect("live test scene")
-        .apply_measured_outcome(colors, stats, observability_fixture(), 0.2);
+        .apply_measured_outcome(colors, stats, Some(observability_fixture()), 0.2);
 
     assert_eq!(
         app.workspace.scenes[0].tools.align.overlay,

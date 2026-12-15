@@ -191,6 +191,14 @@ mod tests {
     }
 
     #[test]
+    fn a_zero_size_icon_rasterizes_a_single_pixel() {
+        for icon in ALL_ICONS {
+            let pixels = icon.rasterize(0);
+            assert_eq!(pixels.len(), 4, "icon {icon:?} at 0px should clamp to one pixel");
+        }
+    }
+
+    #[test]
     fn icons_draw_something_but_leave_transparent_padding() {
         let size = 16usize;
         for icon in ALL_ICONS {

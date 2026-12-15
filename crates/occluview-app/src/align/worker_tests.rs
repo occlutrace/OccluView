@@ -1,7 +1,7 @@
 //! Tests for the background align worker. A `#[path]` child of `worker.rs`, so
 //! the tests reach its private items.
-#![allow(clippy::expect_used)]
-#![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
+#![expect(clippy::expect_used, reason = "Fixtures and assertions call expect on fixed inputs.")]
+#![expect(clippy::cast_precision_loss, reason = "Fixture grid indices stay far below 2^24.")]
 
 use eframe::egui;
 use occluview_align::{deviation_colors, Orientation, RampMode, RampSettings};
@@ -122,7 +122,6 @@ fn fixed_sheet() -> (Vec<f32>, Vec<u32>) {
 fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
-    let mut indices = Vec::new();
     for row in 0..=STEPS {
         for column in 0..=STEPS {
             let across = column as f32 / STEPS as f32;
@@ -130,15 +129,21 @@ fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
             positions.extend_from_slice(&[across * 10.0, along * 10.0, across * offset_mm]);
         }
     }
-    let width = u32::try_from(STEPS + 1).unwrap_or(1);
-    for row in 0..u32::try_from(STEPS).unwrap_or(0) {
-        for column in 0..u32::try_from(STEPS).unwrap_or(0) {
+    let indices = grid_indices(STEPS);
+    (positions, indices)
+}
+
+fn grid_indices(steps: usize) -> Vec<u32> {
+    let mut indices = Vec::new();
+    let width = u32::try_from(steps + 1).unwrap_or(1);
+    for row in 0..u32::try_from(steps).unwrap_or(0) {
+        for column in 0..u32::try_from(steps).unwrap_or(0) {
             let corner = row * width + column;
             indices.extend_from_slice(&[corner, corner + 1, corner + width]);
             indices.extend_from_slice(&[corner + 1, corner + width + 1, corner + width]);
         }
     }
-    (positions, indices)
+    indices
 }
 
 /// End to end at a 0.30 mm standoff: a transition the legend agrees with.
@@ -150,7 +155,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         SurfaceIndex,
     };
 
-    const STEPS: usize = 64;
+    const LEGEND_STEPS: usize = 64;
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let index = SurfaceIndex::build(Soup {
         positions: &fixed_positions,
@@ -225,9 +230,9 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
     );
 
     for (color, value) in colors.iter().zip(&map.signed_mm) {
-        let (_, legend) = (0..STEPS)
+        let (_, legend) = (0..LEGEND_STEPS)
             .map(|step| {
-                let at = legend_value_mm(step, STEPS, ramp.mode, ramp.scale_mm);
+                let at = legend_value_mm(step, LEGEND_STEPS, ramp.mode, ramp.scale_mm);
                 (
                     (at - f64::from(*value)).abs(),
                     occluview_align::ramp_color(at, &ramp),
@@ -370,7 +375,6 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
 
     const STEPS: usize = 20;
     let mut positions = Vec::new();
-    let mut indices = Vec::new();
     for row in 0..=STEPS {
         for column in 0..=STEPS {
             let x = column as f32 / STEPS as f32 * 10.0;
@@ -379,14 +383,7 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
             positions.extend_from_slice(&[x, y, z]);
         }
     }
-    let width = u32::try_from(STEPS + 1).unwrap_or(1);
-    for row in 0..u32::try_from(STEPS).unwrap_or(0) {
-        for column in 0..u32::try_from(STEPS).unwrap_or(0) {
-            let corner = row * width + column;
-            indices.extend_from_slice(&[corner, corner + 1, corner + width]);
-            indices.extend_from_slice(&[corner + 1, corner + width + 1, corner + width]);
-        }
-    }
+    let indices = grid_indices(STEPS);
     let fixed_key = SurfaceKey {
         geometry: 11,
         pose: 12,
@@ -724,7 +721,7 @@ fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> 
     positions
 }
 
-#[expect(clippy::cast_possible_truncation)] // Indices are bounded by the fixture grid.
+#[expect(clippy::cast_possible_truncation, reason = "Indices are bounded by the fixture grid.")]
 fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     let mut indices = Vec::new();
     for ring in 0..along - 1 {
@@ -784,7 +781,7 @@ fn a_weakly_observable_surface_still_produces_its_map() {
 
     match outcome {
         super::AlignOutcome::Measured { seen, stats, .. } => {
-            assert!(seen.is_some());
+            assert!(seen.is_some_and(|seen| seen.has_blind_direction()));
             assert!(stats.summary.is_some());
         }
         _ => panic!(

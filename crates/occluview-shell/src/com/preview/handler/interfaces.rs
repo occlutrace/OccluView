@@ -5,9 +5,9 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use windows::core::{Interface, Ref, BOOL, GUID, PCWSTR, IUnknown};
+use windows::core::{Error, Interface, Ref, BOOL, GUID, PCWSTR, IUnknown};
 use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, HWND, RECT};
-use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory_Impl, IStream};
+use windows::Win32::System::Com::{IClassFactory_Impl, IStream};
 use windows::Win32::System::Ole::{IObjectWithSite_Impl, IOleWindow_Impl};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus as GetKeyboardFocus, SetFocus as SetKeyboardFocus,
@@ -17,7 +17,6 @@ use windows::Win32::UI::Shell::PropertiesSystem::{
 };
 use windows::Win32::UI::Shell::{
     IInitializeWithItem_Impl, IPreviewHandler, IPreviewHandler_Impl, IShellItem,
-    SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{MSG, SetParent};
 
@@ -39,7 +38,7 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 let previous_parent = self.this.parent_hwnd.get();
                 let preview = self.this.preview_hwnd.get();
                 if !preview.0.is_null() && previous_parent != hwnd {
-                    // SAFETY: `preview` is our live child preview window.
+                    // SAFETY: `preview` is the live child preview window.
                     let _ = unsafe { SetParent(preview, Some(hwnd))? };
                 }
                 self.this.parent_hwnd.set(hwnd);
@@ -104,7 +103,7 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
         if target.0.is_null() {
             return Err(e_fail());
         }
-        // SAFETY: `target` is either our preview child or the host parent.
+        // SAFETY: `target` is either the preview child or the host parent.
         let _ = unsafe { SetKeyboardFocus(Some(target)) };
         Ok(())
     }
@@ -182,7 +181,7 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
                 if hr.is_ok() {
                     Ok(())
                 } else {
-                    Err(windows::core::Error::from_hresult(hr))
+                    Err(Error::from_hresult(hr))
                 }
             },
         )
@@ -208,6 +207,7 @@ impl IInitializeWithStream_Impl for PreviewHandler_Impl {
                     .initialize_stream(stream);
                 self.this.preview_scene.borrow_mut().take();
                 self.this.oversize_stream_len.set(None);
+                self.this.reset_drag();
                 // Drop the retired reference after the borrow; Release can reenter.
                 drop(retired);
                 Ok(())
@@ -242,20 +242,12 @@ impl IInitializeWithItem_Impl for PreviewHandler_Impl {
             || {
                 let activation = self.this.source.borrow().token();
                 let item = psi.ok()?;
-                // SAFETY: `GetDisplayName(SIGDN_FILESYSPATH)` returns a CoTaskMem path.
-                let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
-                if path_ptr.is_null() {
-                    return Err(e_fail());
-                }
-                // SAFETY: GetDisplayName returned a live NUL-terminated path; copy it.
-                let path = std::ffi::OsString::from_wide(unsafe { path_ptr.as_wide() });
-                // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
-                unsafe { CoTaskMemFree(Some(path_ptr.as_ptr().cast())) };
+                let path = crate::com::shell_item_path(&item)?;
                 let still_current = self.this.source.borrow().is_current(activation);
                 if !still_current {
                     return Err(e_fail());
                 }
-                self.this.initialize_path(PathBuf::from(path));
+                self.this.initialize_path(path);
                 Ok(())
             },
         )
@@ -282,7 +274,7 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                     return Err(e_pointer());
                 }
                 if !punkouter.is_null() {
-                    return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
+                    return Err(Error::from_hresult(CLASS_E_NOAGGREGATION));
                 }
                 let provider = PreviewHandler::new();
                 let unknown: IUnknown = provider.into();
@@ -291,7 +283,7 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                 if hr.is_ok() {
                     Ok(())
                 } else {
-                    Err(windows::core::Error::from_hresult(hr))
+                    Err(Error::from_hresult(hr))
                 }
             },
         )

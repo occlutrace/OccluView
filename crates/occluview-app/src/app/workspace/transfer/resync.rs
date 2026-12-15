@@ -4,8 +4,8 @@ use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
 
 impl OccluViewApp {
-    /// Drops render caches and tool state that referenced `layer_ids` in both scenes.
-    /// Measurement points are cleared only on `removed_from`.
+    /// Resets render caches in both scenes, updates contacts, align, sculpt, and cut view,
+    /// and clears measurements only on `removed_from`.
     pub(super) fn resync_scenes_after_transfer(
         &mut self,
         source: SceneKey,

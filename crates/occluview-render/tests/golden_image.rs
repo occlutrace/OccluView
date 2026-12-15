@@ -5,11 +5,12 @@
 
 mod common;
 
+use occluview_core::test_support::render_triangle_mesh;
+use occluview_render::{Offscreen, ThumbnailSpec};
+
 use common::{
     camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline, SIZE,
 };
-use occluview_core::test_support::render_triangle_mesh;
-use occluview_render::{Offscreen, ThumbnailSpec};
 
 const TOLERANCE: u8 = 8; // per-channel diff allowed
 const TRANSPARENT_THUMBNAIL_BACKGROUND: [f64; 4] = [0.0, 0.0, 0.0, 0.0];

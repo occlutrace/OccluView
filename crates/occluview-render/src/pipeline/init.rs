@@ -9,7 +9,6 @@ use std::{
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::error::RenderError;
-use crate::offscreen::{adapter_result_for_device_type, AdapterResult};
 use crate::sculpt_cursor::{
     unit_tube_geometry, SculptBrushUniform, SculptToolUniform, SculptToolVertex,
 };
@@ -25,7 +24,8 @@ use super::{
         mesh_uniform_bind_layout, sculpt_brush_bind_layout, sculpt_tool_bind_layout,
         texture_bind_layout,
     },
-    multisample_state, Renderer, CAP_SHADER_SRC, DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
+    multisample_state, record_gpu_fault, GpuErrorLatch, Renderer, CAP_SHADER_SRC,
+    DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
 };
 
 /// Depth/stencil format of the live render pass.
@@ -35,65 +35,6 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a headless renderer on the fallback (software or virtual) adapter.
-    pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
-        Self::new_headless_with(target_format, true, None).await
-    }
-
-    /// Create a headless renderer on one explicit adapter kind; errors when it is missing or differs.
-    pub(crate) async fn new_headless_on_adapter(
-        target_format: wgpu::TextureFormat,
-        expected: AdapterResult,
-    ) -> Result<Self, RenderError> {
-        let force_fallback_adapter = matches!(expected, AdapterResult::Fallback);
-        Self::new_headless_with(target_format, force_fallback_adapter, Some(expected)).await
-    }
-
-    async fn new_headless_with(
-        target_format: wgpu::TextureFormat,
-        force_fallback_adapter: bool,
-        expected: Option<AdapterResult>,
-    ) -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: if force_fallback_adapter {
-                    wgpu::PowerPreference::LowPower
-                } else {
-                    wgpu::PowerPreference::HighPerformance
-                },
-                force_fallback_adapter,
-                compatible_surface: None,
-                apply_limit_buckets: false,
-            })
-            .await
-            .map_err(|_| RenderError::NoAdapter)?;
-        // Reject a mismatched adapter before creating any device.
-        let adapter_result =
-            adapter_result_for_device_type(adapter.get_info().device_type);
-        if expected.is_some_and(|required| required != adapter_result) {
-            return Err(RenderError::NoAdapter);
-        }
-
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("occluview headless device"),
-                required_features: wgpu::Features::empty(),
-                // `downlevel_defaults` caps textures at 2048 px; raise the limits to the adapter's.
-                required_limits: wgpu::Limits {
-                    max_buffer_size: adapter.limits().max_buffer_size,
-                    ..wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
-                },
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::default(),
-                trace: wgpu::Trace::Off,
-            })
-            .await
-            .map_err(|e| RenderError::Surface(e.to_string()))?;
-
-        Self::with_device(device, queue, target_format)
-    }
-
     /// Create a renderer on an owned device and queue; `target_format` must match the color attachment.
     pub fn with_device(
         device: wgpu::Device,
@@ -344,14 +285,14 @@ impl Renderer {
 }
 
 /// Install the uncaptured-error and device-lost handlers, returning their latch and fault flag.
-fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<AtomicBool>) {
-    let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
+fn install_fault_handlers(device: &wgpu::Device) -> (GpuErrorLatch, Arc<AtomicBool>) {
+    let gpu_error: GpuErrorLatch = Arc::new(Mutex::new(None));
     let gpu_faulted = Arc::new(AtomicBool::new(false));
     {
         let sink = Arc::clone(&gpu_error);
         let faulted = Arc::clone(&gpu_faulted);
         device.on_uncaptured_error(Arc::new(move |error| {
-            super::record_gpu_fault(&sink, &faulted, error.to_string());
+            record_gpu_fault(&sink, &faulted, error.to_string());
         }));
     }
     {
@@ -362,7 +303,7 @@ fn install_fault_handlers(device: &wgpu::Device) -> (super::GpuErrorLatch, Arc<A
             if matches!(reason, wgpu::DeviceLostReason::Destroyed) {
                 return;
             }
-            super::record_gpu_fault(
+            record_gpu_fault(
                 &sink,
                 &faulted,
                 format!("graphics device lost ({reason:?}): {message}"),

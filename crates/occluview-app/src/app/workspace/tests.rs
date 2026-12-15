@@ -109,3 +109,31 @@ fn deferred_activation_reconciles_the_single_visible_pane_after_release() {
     assert!(layout.collapse_to_active_pane(input.active().pane));
     assert_eq!(layout, WorkspaceLayout::single(second.pane));
 }
+
+#[test]
+fn restore_divider_ratio_returns_false_when_owner_is_not_divider_or_ratio_already_matches() {
+    let first = PaneTarget {
+        scene: SceneKey::from_raw_for_test(1, 1).expect("first scene key"),
+        pane: PaneId::from_raw_for_test(1).expect("first pane key"),
+    };
+    let second = PaneTarget {
+        scene: SceneKey::from_raw_for_test(2, 2).expect("second scene key"),
+        pane: PaneId::from_raw_for_test(2).expect("second pane key"),
+    };
+    let mut input = InputArbiter::new(first);
+    let mut layout =
+        WorkspaceLayout::side_by_side(first.pane, second.pane, 0.35).expect("distinct panes");
+    let PressResult::Begin(owner) = input.begin_divider_resize(first, 0.35) else {
+        panic!("the active divider should capture its pointer");
+    };
+
+    let expected = layout;
+    assert!(!restore_divider_ratio(&mut layout, owner));
+    assert_eq!(layout, expected);
+
+    let click = captured_owner(GestureKind::Click);
+    let mut changed = layout.with_ratio(0.7);
+    let expected = changed;
+    assert!(!restore_divider_ratio(&mut changed, click));
+    assert_eq!(changed, expected);
+}

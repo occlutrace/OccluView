@@ -5,7 +5,7 @@ use occluview_contact::{
     format_contact_value_in, ContactLengthUnit, ContactReading, ContactReadingKind,
 };
 
-use super::super::SceneContext;
+use super::SceneContext;
 use crate::contact::{field_value_at, reading_of};
 use crate::ui::ui_theme;
 

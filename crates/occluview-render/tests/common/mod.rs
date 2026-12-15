@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
+use occluview_render::{
+    GpuCamera, GpuMeshUniform, PreparedSceneSource, RenderDeadline, ThumbnailSpec,
+};
 
 pub(crate) const SIZE: u16 = 64;
 
@@ -98,6 +100,35 @@ pub(crate) fn point_cloud_mesh() -> Mesh {
     builder.as_point_cloud().build().expect("valid point cloud")
 }
 
+pub(crate) fn dome_mesh(ring: usize, color_at: impl Fn(usize) -> [u8; 4]) -> Mesh {
+    let mut builder = MeshBuilder::new();
+    let apex = builder.push_vertex(
+        Vertex::at(Vec3::new(0.0, 0.0, 0.45))
+            .with_normal(Vec3::Z)
+            .with_color(color_at(ring / 2)),
+    );
+    let rim: Vec<u32> = (0..ring)
+        .map(|step| {
+            #[allow(clippy::cast_precision_loss)]
+            let angle = std::f32::consts::TAU * step as f32 / ring as f32;
+            let position = Vec3::new(0.6 * angle.cos(), 0.6 * angle.sin(), 0.0);
+            builder.push_vertex(
+                Vertex::at(position)
+                    .with_normal((position + Vec3::Z * 0.35).normalize())
+                    .with_color(color_at(step)),
+            )
+        })
+        .collect();
+    for step in 0..ring {
+        builder.push_triangle(apex, rim[step], rim[(step + 1) % ring]);
+    }
+    builder.build().expect("valid dome mesh")
+}
+
+pub(crate) fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
+    dome_mesh(12, |_| color)
+}
+
 pub(crate) fn textured_triangle_mesh() -> Mesh {
     let mut b = MeshBuilder::new();
     let a = b.push_vertex(
@@ -150,6 +181,17 @@ pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     }
 }
 
+/// Source for `mesh` with the studio tint used by most prepared-scene tests.
+pub(crate) fn studio_source(mesh: &Mesh) -> PreparedSceneSource<'_> {
+    PreparedSceneSource {
+        mesh,
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }
+}
+
 pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8] {
     let start = (y * width + x) * 4;
     &pixels[start..start + 4]
@@ -172,8 +214,9 @@ pub(crate) fn pixel_luma(pixel: &[u8]) -> i32 {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
     use std::os::unix::fs::PermissionsExt;
+
+    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
 
     #[test]
     fn a_symlinked_test_runtime_dir_is_refused_without_touching_the_target() {
