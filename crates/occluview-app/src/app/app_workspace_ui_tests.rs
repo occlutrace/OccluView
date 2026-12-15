@@ -1,6 +1,7 @@
 #![expect(clippy::expect_used)] // Fixtures and widget lookups use expect on known values.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use eframe::egui;
 use glam::vec3;
@@ -67,7 +68,7 @@ fn app_with_viewport(ctx: &egui::Context) -> OccluViewApp {
     let model = named_scene("surface", 0.0);
     let scene = &mut app.workspace.scenes[0];
     scene.render.camera = Some(home_camera_for_scene(&model));
-    scene.document.scene = Some(std::sync::Arc::new(model));
+    scene.document.scene = Some(Arc::new(model));
     scene.render.rendered = Some(RenderedFrame {
         texture: ctx.load_texture(
             "viewport",
@@ -234,7 +235,7 @@ fn viewport_middle_drag_and_wheel_change_only_the_target_scene() {
         .clone();
     let model = named_scene("peer", 5.0);
     app.workspace.scenes[1].render.camera = camera;
-    app.workspace.scenes[1].document.scene = Some(std::sync::Arc::new(model));
+    app.workspace.scenes[1].document.scene = Some(Arc::new(model));
     app.workspace.scenes[1].render.rendered = Some(RenderedFrame {
         texture,
         pixels: vec![128, 128, 128, 255],

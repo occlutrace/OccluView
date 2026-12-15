@@ -453,7 +453,8 @@ impl SceneContext<'_> {
     }
 
     /// Queue moving one layer to `destination`, or to a new scene beside this one
-    /// when no destination is chosen; stops at the two-scene limit.
+    /// when none is chosen; creating a scene stops at the two-scene limit or when
+    /// an identity cannot be allocated.
     pub(super) fn queue_transfer(&mut self, layer: SceneMeshId, destination: Option<SceneKey>) {
         self.queue_layers_transfer(LayerIds::one(layer), destination);
     }

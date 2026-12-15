@@ -153,6 +153,7 @@ fn orbit_cursor_commands(locked: bool) -> (egui::CursorGrab, bool) {
 }
 
 impl SceneContext<'_> {
+    /// Latch the orbit cursor grab unless this viewport already holds it.
     pub(super) fn grab_viewport_orbit_cursor(&mut self, ctx: &egui::Context) {
         if self.ui.viewport_orbit_cursor_grabbed {
             return;
@@ -160,6 +161,7 @@ impl SceneContext<'_> {
         self.set_viewport_orbit_cursor(ctx, true);
     }
 
+    /// Release the orbit cursor grab when this viewport currently holds it.
     pub(super) fn release_viewport_orbit_cursor(&mut self, ctx: &egui::Context) {
         if !self.ui.viewport_orbit_cursor_grabbed {
             return;
@@ -175,6 +177,7 @@ impl SceneContext<'_> {
         self.ui.viewport_orbit_cursor_grabbed = locked;
     }
 
+    /// Release the orbit cursor grab unless the focused window still has the secondary button down.
     pub(super) fn release_viewport_orbit_cursor_if_inactive(&mut self, ctx: &egui::Context) {
         let secondary_drag_possible =
             ctx.input(|i| i.focused && i.pointer.button_down(egui::PointerButton::Secondary));
