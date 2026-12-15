@@ -281,3 +281,26 @@ fn socket_request_over_the_protocol_limit_is_rejected_without_queueing() {
     assert!(matches!(handler.join(), Ok(Err(_))));
     assert!(receiver.try_recv().is_err(), "an oversized request queues nothing");
 }
+
+#[test]
+fn bind_listener_replaces_a_stale_socket_path() {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-stale-socket-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let path = dir.join(SOCKET_NAME);
+    assert!(std::fs::write(&path, b"stale").is_ok());
+
+    let listener = bind_listener_at(&path);
+    assert!(listener.is_ok(), "socket bind failed: {listener:?}");
+    let Ok(_listener) = listener else {
+        panic!("socket bind failed");
+    };
+    assert!(
+        UnixStream::connect(&path).is_ok(),
+        "the stale path must become a listening socket"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -417,3 +417,47 @@ fn envelope_path_length_past_the_payload_end_is_rejected() {
         "unexpected error: {error:?}"
     );
 }
+
+#[test]
+fn request_parser_rejects_token_over_the_byte_limit() {
+    let token_len = u32::try_from(MAX_TOKEN_BYTES + 1);
+    assert!(token_len.is_ok(), "the token limit must fit a u32 header field");
+    let Ok(token_len) = token_len else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
+    payload.extend_from_slice(&0_u16.to_le_bytes());
+    payload.extend_from_slice(&(4 + token_len).to_le_bytes());
+    payload.extend_from_slice(&token_len.to_le_bytes());
+    payload.extend_from_slice(&vec![b't'; token_len as usize]);
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "an over-limit token must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("max is"),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn request_parser_rejects_empty_path() {
+    let mut payload = b"OCVQ".to_vec();
+    payload.extend_from_slice(&REQUEST_VERSION_PATHS_ONLY.to_le_bytes());
+    payload.extend_from_slice(&1_u16.to_le_bytes());
+    payload.extend_from_slice(&4_u32.to_le_bytes());
+    payload.extend_from_slice(&0_u32.to_le_bytes());
+
+    let parsed = parse_request(&payload);
+    assert!(parsed.is_err(), "an empty path must fail: {parsed:?}");
+    let Err(error) = parsed else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        error.to_string().contains("is empty"),
+        "unexpected error: {error:?}"
+    );
+}
