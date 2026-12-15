@@ -59,6 +59,10 @@ impl SceneContext<'_> {
 
     /// Render one offscreen viewport frame into the scene texture and record any failure.
     pub(super) fn render_now(&mut self, ctx: &egui::Context) {
+        if self.document.scene.is_none() {
+            self.render.invalidation.consume_redraw();
+            return;
+        }
         let render_started_at = Instant::now();
         let (spec, pixels) = match self.render_scene_pixels() {
             Ok(frame) => frame,
@@ -165,7 +169,7 @@ impl SceneContext<'_> {
             .store_slice(ctx, color_image, slice_cam);
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a section frame passes the scene, bounds, plane, focus, half extent and basis")]
     fn render_section_pixels(
         &mut self,
         scene: &Scene,

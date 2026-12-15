@@ -74,6 +74,33 @@ fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
 }
 
 #[test]
+fn a_redraw_without_a_scene_does_not_latch_the_offscreen_path_off() {
+    let mut app = test_app("offscreen-empty-redraw");
+    let ctx = egui::Context::default();
+    app.workspace.scenes[0].render.invalidation.request_redraw();
+    app.active_context()
+        .expect("live test scene")
+        .render_pending_frame(&ctx);
+    let scene = &app.workspace.scenes[0];
+    assert!(
+        !scene.render.offscreen_failed,
+        "an empty pane has no frame to fail, so it must not latch the offscreen path off"
+    );
+    assert!(
+        !scene.render.invalidation.redraw_pending(),
+        "the empty-pane redraw must be consumed"
+    );
+    assert!(
+        scene.presentation.status_message.is_none(),
+        "an empty pane must not report a render failure"
+    );
+    assert!(
+        app.ui.app_error.is_none(),
+        "an empty pane must not raise the render-failed dialog"
+    );
+}
+
+#[test]
 fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
     let mut app = test_app("offscreen-deadline-defers");
 

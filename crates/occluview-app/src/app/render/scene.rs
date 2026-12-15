@@ -40,7 +40,7 @@ impl SceneContext<'_> {
             let response = root_ui.allocate_rect(viewport_rect, sense);
             // The callback paints this rect in the render pass; its GPU state is scene-local.
             let live_px = response.rect.size() * ctx.pixels_per_point();
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "the rounded viewport pixel extent is clamped to at least one")]
             let live_viewport_px = [
                 live_px.x.round().max(1.0) as u32,
                 live_px.y.round().max(1.0) as u32,
