@@ -198,3 +198,22 @@ fn cancel_without_movement_closes_the_session_without_history() {
         "Cancel on an unchanged session reports a plain close"
     );
 }
+
+#[test]
+fn done_without_movement_closes_the_session_without_history() {
+    let mut app = test_app("align-done-still");
+    let scene = named_scene("fixed", 0.0);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut scene = app.active_context().expect("live test scene");
+    scene.arm_align_tool(&ctx);
+    scene.finish_align_session(&ctx);
+
+    assert!(!scene.tools.align.tool.is_armed());
+    assert_eq!(scene.document.edit_mode.undo_len(), 0, "an unchanged session records no history");
+    assert_eq!(
+        scene.scene_ui.status_message.as_deref(),
+        Some(scene.ui.locale.tr(message_id!("align-session-closed")).as_str()),
+        "Done on an unchanged session reports a plain close"
+    );
+}

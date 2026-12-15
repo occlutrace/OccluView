@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui;
-use glam::DAffine3;
+use glam::{Affine3A, DAffine3};
 use occluview_align::{
     search_alignment, AlignmentInput, AlignmentSearchResult, Confidence, MeshInput, Rigid,
     SearchControl, SearchSettings, Soup,
@@ -96,7 +96,7 @@ impl SceneContext<'_> {
 }
 
 /// The current transform of `layer` in the first test scene.
-pub(super) fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> glam::Affine3A {
+pub(super) fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> Affine3A {
     app.workspace.scenes[0]
         .document
         .scene
