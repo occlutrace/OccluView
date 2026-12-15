@@ -49,6 +49,14 @@ class PackageWorkflowTests(unittest.TestCase):
         self.assertIn("occluview-shell-revision.json", notes)
         self.assertIn("Explorer shell:", notes)
 
+    def test_no_unused_actions_read_permission(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertNotIn("actions: read", workflow)
+        publish = workflow[workflow.index("\n  publish:\n") :]
+        self.assertIn("contents: write", publish)
+        self.assertIn("id-token: write", publish)
+        self.assertIn("attestations: write", publish)
+
 
 if __name__ == "__main__":
     unittest.main()
