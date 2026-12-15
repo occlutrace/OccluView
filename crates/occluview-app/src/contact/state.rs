@@ -278,6 +278,7 @@ impl ContactState {
         true
     }
 
+    /// Read against `antagonist`: drop fields, request, refusal; set `Measuring`. True if changed.
     pub(crate) fn set_antagonist(&mut self, antagonist: SceneMeshId) -> bool {
         let Some(pair) = self.pair.as_mut() else {
             return false;
@@ -293,6 +294,7 @@ impl ContactState {
         true
     }
 
+    /// Change the patch rule and clear a refusal; returns whether it changed. Stored fields stay.
     pub(crate) fn set_flatten_patches(&mut self, flatten: bool) -> bool {
         if self.flatten_patches == flatten {
             return false;
@@ -321,6 +323,7 @@ impl ContactState {
             .filter(|request| request.request_id == request_id && request.keys == keys)
     }
 
+    /// True when `keys` is not held, measured, in flight, or refused.
     pub(crate) fn needs_measurement(&self, keys: ContactJobKeys) -> bool {
         !self.held
             && self.measured != Some(keys)
@@ -350,6 +353,7 @@ impl ContactState {
         true
     }
 
+    /// Release a matching request whose answer was dropped; sets `Remeasuring` unless failed.
     pub(crate) fn mark_answer_dropped(&mut self, request_id: u64, keys: ContactJobKeys) {
         if self.matching_request(request_id, keys).is_none() {
             return;
@@ -376,6 +380,7 @@ impl ContactState {
         true
     }
 
+    /// Abandon the reading for `keys`: drop fields, refuse `keys`, set `Failed(WorkerFailed)`.
     pub(crate) fn mark_unavailable(&mut self, keys: ContactJobKeys) {
         self.in_flight = None;
         self.drop_fields();
