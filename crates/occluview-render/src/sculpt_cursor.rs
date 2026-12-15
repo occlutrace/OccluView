@@ -1,4 +1,4 @@
-//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and CPU falloff helpers. Never scene geometry.
+//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and test-only CPU falloff.
 
 use std::f32::consts::TAU;
 
@@ -71,7 +71,7 @@ pub struct SculptBrushUniform {
     pub knife_cross_share: f32,
     /// Fraction of the radius over which the cylinder weight stays `1.0`.
     pub cylinder_plateau: f32,
-    /// Minimum axis length before the knife uses the directional footprint.
+    /// Knife uses the directional footprint only when the axis length exceeds this value.
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,

@@ -30,7 +30,7 @@ const FEATHER_PX: usize = 49;
 const BARE_PX: usize = 59;
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
-// The render crate does not depend on `occluview-contact`; this test copies the stop table.
+// `occluview-render` has no runtime `occluview-contact` dependency; the fixture stops copy the law table.
 
 /// A stop is `(position mm, Oklab L, a, b)`; index 0 is the signed field position.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
@@ -354,7 +354,7 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
             let table = scale.stop_table();
             let stops = &table.stops[..table.count as usize];
             let mut uniform = GpuMeshUniform::identity();
-            // `ramp[2]` and `ramp[3]` are the two gap edges.
+            // `ramp[2]` is the paint gate far edge and `ramp[3]` is the feather width, both in mm.
             let copied =
                 uniform.set_contact_paint(field_width, table.ramp[2], table.ramp[3], stops);
             assert_eq!(

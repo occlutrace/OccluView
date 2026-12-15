@@ -3,7 +3,8 @@ use occluview_core::{Mesh, Vertex};
 
 use crate::pipeline::SculptSurfaceFeedbackBindings;
 use crate::{
-    GpuCamera, GpuMesh, SculptBrushUniform, SculptToolShape, SculptToolUniform,
+    GpuCamera, GpuMesh, GpuMeshUniform, Renderer, SculptBrushUniform, SculptToolShape,
+    SculptToolUniform,
 };
 
 use super::readback::{
@@ -15,7 +16,7 @@ use super::readback::{
 #[allow(clippy::expect_used)]
 fn sculpt_tool_actions_render_distinct_body_profiles() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
-    let renderer = pollster::block_on(crate::Renderer::new_headless(
+    let renderer = pollster::block_on(Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
     .expect("a headless renderer");
@@ -37,7 +38,7 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
     );
 }
 
-fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> Vec<[u8; 4]> {
+fn render_sculpt_tool_profile(renderer: &Renderer, action: [f32; 2]) -> Vec<[u8; 4]> {
     let target = SculptProfileTarget::new(renderer);
 
     let eye = Vec3::new(3.0, 0.0, 0.4);
@@ -76,7 +77,7 @@ fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> V
 
 /// Draw into `target` and return its stored color pixels.
 fn render_profile_target(
-    renderer: &crate::Renderer,
+    renderer: &Renderer,
     target: &SculptProfileTarget,
     labels: (&'static str, &'static str),
     clear: wgpu::Color,
@@ -145,7 +146,7 @@ fn render_profile_target(
 #[allow(clippy::expect_used)]
 fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
-    let renderer = pollster::block_on(crate::Renderer::new_headless(
+    let renderer = pollster::block_on(Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
     .expect("a headless renderer");
@@ -186,7 +187,7 @@ fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
 }
 
 fn render_sculpt_feedback_ground(
-    renderer: &crate::Renderer,
+    renderer: &Renderer,
     light_ground: bool,
     visible: bool,
 ) -> Vec<[u8; 4]> {
@@ -223,7 +224,7 @@ fn render_sculpt_feedback_ground(
 
 #[allow(clippy::expect_used)]
 fn prepare_sculpt_feedback_ground(
-    renderer: &crate::Renderer,
+    renderer: &Renderer,
     visible: bool,
 ) -> (GpuMesh, wgpu::BindGroup) {
     let device = renderer.device();
@@ -243,7 +244,7 @@ fn prepare_sculpt_feedback_ground(
     renderer.queue().write_buffer(
         &uniform_buffer,
         0,
-        bytemuck::bytes_of(&crate::mesh_uniform::GpuMeshUniform::identity()),
+        bytemuck::bytes_of(&GpuMeshUniform::identity()),
     );
     let mesh_bg = renderer.mesh_bind_group(&uniform_buffer);
     renderer.set_camera(&GpuCamera::new(
