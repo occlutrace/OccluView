@@ -567,3 +567,79 @@ fn try_read_fast_thumbnail_mesh_from_file_handles_real_file_extensions() {
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_dir(&dir);
 }
+
+#[test]
+fn ply_fast_path_rejects_non_finite_float_colors() {
+    let ascii = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property float red
+property float green
+property float blue
+end_header
+0 0 0 nan 0.25 0.5
+";
+    assert!(matches!(
+        fast_ply_thumbnail_mesh(ascii),
+        Err(FormatError::Malformed { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, ascii).is_none());
+
+    let mut binary = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\n\
+property float x\nproperty float y\nproperty float z\n\
+property float red\nproperty float green\nproperty float blue\nend_header\n"
+        .to_vec();
+    for value in [0.0_f32, 0.0, 0.0, f32::NAN, 0.25, 0.5] {
+        binary.extend_from_slice(&value.to_le_bytes());
+    }
+    assert!(matches!(
+        fast_ply_thumbnail_mesh(&binary),
+        Err(FormatError::Malformed { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &binary).is_none());
+}
+
+#[test]
+fn ply_ascii_integer_color_field_rejects_fractional_token() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property uchar red
+property uchar green
+property uchar blue
+end_header
+0 0 0 0.5 0 0
+";
+
+    assert!(matches!(
+        fast_ply_thumbnail_mesh(bytes),
+        Err(FormatError::Malformed { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, bytes).is_none());
+}
+
+#[test]
+fn ply_fast_path_preserves_short_color_property_names() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property uchar r
+property uchar g
+property uchar b
+end_header
+0 0 0 10 20 30
+";
+
+    let mesh = fast_ply_thumbnail_mesh(bytes).expect("short color properties");
+
+    assert_eq!(mesh.vertices()[0].color, [10, 20, 30, 255]);
+}

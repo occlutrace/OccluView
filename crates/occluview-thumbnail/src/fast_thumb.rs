@@ -66,7 +66,7 @@ pub fn try_read_fast_thumbnail_mesh_from_file(path: &Path) -> Option<Mesh> {
     try_read_fast_thumbnail_mesh_from_file_with_limit(path, MAX_IMPORT_BYTES)
 }
 
-/// Clamp an OBJ/PLY integer or finite float color token to a byte; otherwise `None`.
+/// Clamp an OBJ integer or finite float color token to a byte; otherwise `None`.
 fn parse_color_channel(token: &str) -> Option<u8> {
     if let Ok(value) = token.parse::<i32>() {
         return Some(value.clamp(0, 255) as u8);
